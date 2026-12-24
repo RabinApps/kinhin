@@ -1,0 +1,135 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../i18n/translations.g.dart';
+import '../../state/shell_model.dart';
+import '../components/line_icon.dart';
+import '../theme/colors.dart';
+
+/// A section's name.
+String sectionName(Translations t, Section section) => switch (section) {
+  Section.fleet => t.sections.fleet,
+  Section.tasks => t.sections.tasks,
+  Section.runtimes => t.sections.runtimes,
+  Section.accounts => t.sections.accounts,
+  Section.toolchains => t.sections.toolchains,
+  Section.isolation => t.sections.isolation,
+  Section.diagnostics => t.sections.diagnostics,
+  Section.settings => t.sections.settings,
+};
+
+LineIcon _iconOf(Section section) => switch (section) {
+  Section.fleet => LineIcon.fleet,
+  Section.tasks => LineIcon.tasks,
+  Section.runtimes => LineIcon.runtimes,
+  Section.accounts => LineIcon.accounts,
+  Section.toolchains => LineIcon.toolchains,
+  Section.isolation => LineIcon.isolation,
+  Section.diagnostics => LineIcon.diagnostics,
+  Section.settings => LineIcon.settings,
+};
+
+/// The list of sections: the sidebar, the rail of icons, and the content of the drawer.
+class Navigation extends StatelessWidget {
+  /// Creates the list. [iconsOnly] makes it a rail, where the names are tooltips. [onSelected] runs after a choice.
+  const Navigation({super.key, this.iconsOnly = false, this.onSelected});
+
+  /// Whether to leave out the names.
+  final bool iconsOnly;
+
+  /// Runs after the user chose a section.
+  final VoidCallback? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final selected = context.select((ShellModel shell) => shell.section);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceMuted,
+        border: BorderDirectional(end: BorderSide(color: colors.line)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
+            child: Row(
+              spacing: 8,
+              mainAxisAlignment: iconsOnly ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.accentText, width: 2.6),
+                  ),
+                ),
+                if (!iconsOnly) Expanded(child: Text('kinhin', style: Theme.of(context).textTheme.titleMedium)),
+              ],
+            ),
+          ),
+          for (final section in Section.values)
+            _Destination(
+              section,
+              selected: section == selected,
+              iconOnly: iconsOnly,
+              onTap: () {
+                context.read<ShellModel>().select(section);
+                onSelected?.call();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Destination extends StatelessWidget {
+  const _Destination(this.section, {required this.selected, required this.iconOnly, required this.onTap});
+
+  final Section section;
+  final bool selected;
+  final bool iconOnly;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final name = sectionName(context.t, section);
+    final color = selected ? colors.accentText : null;
+    final icon = LineIconView(_iconOf(section), color: color);
+    final destination = Semantics(
+      label: iconOnly ? name : null,
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.accent.withValues(alpha: 0.14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: iconOnly ? 0 : 10, vertical: 6),
+            child: iconOnly
+                ? Center(child: icon)
+                : Row(
+                    spacing: 8,
+                    children: [
+                      icon,
+                      Expanded(
+                        child: Text(name, style: Theme.of(context).textTheme.labelLarge!.copyWith(color: color)),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: iconOnly ? Tooltip(message: name, excludeFromSemantics: true, child: destination) : destination,
+    );
+  }
+}

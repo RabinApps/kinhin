@@ -1,0 +1,129 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/line_icon.dart';
+import 'package:kinhin_app/ui/shell/navigation.dart';
+import 'package:kinhin_app/ui/theme/colors.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/app_driver.dart';
+
+void main() {
+  testWidgets('the sidebar goes to every section', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    for (final name in const [
+      'Tasks', 'Runtimes', 'Accounts', 'Toolchains', 'Isolation', 'Diagnostics', 'Settings', //
+    ]) {
+      await tester.tap(find.descendant(of: find.byType(Navigation), matching: find.text(name)));
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsNWidgets(2), reason: 'in the sidebar and as the title');
+      expect(find.textContaining('not in the Flutter app yet'), findsOneWidget);
+    }
+  });
+
+  testWidgets('the rail names its icons for a pointer and for a screen reader', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle), size: const Size(700, 600));
+    expect(find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == 'Tasks'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Tasks'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not in the Flutter app yet'), findsOneWidget);
+  });
+
+  testWidgets('the drawer opens, closes with a choice, and closes with Escape', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle), size: const Size(350, 500));
+    await tester.tap(find.byTooltip('Open navigation'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Navigation)).width, 264);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Navigation), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Open navigation'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(Navigation), findsNothing);
+  });
+
+  testWidgets('the shortcut folds the sidebar, only where there is one', (tester) async {
+    Future<void> press() async {
+      final modifier = defaultTargetPlatform == TargetPlatform.macOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+    }
+
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    double width() => tester.getSize(find.byType(Navigation)).width;
+    await press();
+    expect(width(), 56);
+    await resize(tester, const Size(700, 600));
+    await press();
+    await resize(tester, const Size(1000, 600));
+    expect(width(), 56, reason: 'the rail of Compact has nothing to unfold');
+    await press();
+    expect(width(), 208);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('polls slowly while the window is hidden', (tester) async {
+    final client = FakeKinhinClient(DemoFleet.idle);
+    await openApp(tester, client);
+    void become(AppLifecycleState state) => tester.binding.handleAppLifecycleStateChanged(state);
+    become(AppLifecycleState.inactive);
+    become(AppLifecycleState.hidden);
+    await client.stop();
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Running'), findsOneWidget);
+    become(AppLifecycleState.inactive);
+    become(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Stopped'), findsOneWidget);
+  });
+
+  test('every section has its own icon', () {
+    expect(LineIcon.values.length, greaterThanOrEqualTo(Section.values.length));
+    expect({for (final icon in LineIcon.values) icon.path}, hasLength(LineIcon.values.length));
+    for (final icon in LineIcon.values) {
+      final bounds = parsePath(icon.path).getBounds();
+      expect(
+        bounds.left >= 0 && bounds.top >= 0 && bounds.right <= 20 && bounds.bottom <= 20,
+        isTrue,
+        reason: icon.name,
+      );
+    }
+  });
+
+  test('the colours switch between light and dark without anything in between', () {
+    expect(KinhinColors.light.lerp(KinhinColors.dark, 0.4), KinhinColors.light);
+    expect(KinhinColors.light.lerp(KinhinColors.dark, 0.6), KinhinColors.dark);
+    expect(KinhinColors.light.lerp(null, 1), KinhinColors.light);
+    expect(KinhinColors.light.copyWith(), KinhinColors.light);
+  });
+
+  test('text has a contrast of at least 4.5 on the surfaces it stands on', () {
+    double contrast(Color a, Color b) {
+      final (x, y) = (a.computeLuminance() + 0.05, b.computeLuminance() + 0.05);
+      return x > y ? x / y : y / x;
+    }
+
+    for (final colors in const [KinhinColors.light, KinhinColors.dark]) {
+      for (final surface in [colors.surface, colors.surfaceMuted, colors.background]) {
+        for (final text in [
+          colors.text, colors.textMuted, colors.accentText, colors.ok, colors.warn, colors.error, //
+        ]) {
+          expect(contrast(text, surface), greaterThanOrEqualTo(4.5), reason: '$text on $surface');
+        }
+      }
+      expect(contrast(colors.onAccent, colors.accent), greaterThanOrEqualTo(4.5));
+    }
+  });
+}

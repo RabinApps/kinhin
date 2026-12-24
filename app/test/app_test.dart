@@ -1,0 +1,33 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/app.dart';
+import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/main.dart' as program;
+import 'package:kinhin_app/rpc/support_directory.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('a demo needs its name and a debug build', () {
+    Object client(String? demo, {bool allowDemo = true}) => chooseClient(
+      os: HostOs.linux,
+      environment: {'HOME': '/home/a', 'KINHIN_DEMO': ?demo},
+      workingDirectory: '/',
+      allowDemo: allowDemo,
+    );
+    expect(client('running'), isA<FakeKinhinClient>());
+    expect(client('running', allowDemo: false), isA<RpcKinhinClient>());
+    expect(client('nonsense'), isA<RpcKinhinClient>());
+    expect(client(null), isA<RpcKinhinClient>());
+  });
+
+  testWidgets('the program opens the window', (tester) async {
+    await tester.runAsync(() async {
+      program.main();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(find.text('Fleet'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+}

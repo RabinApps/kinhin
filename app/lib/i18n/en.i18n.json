@@ -1,0 +1,128 @@
+{
+  "sections": {
+    "fleet": "Fleet",
+    "tasks": "Tasks",
+    "runtimes": "Runtimes",
+    "accounts": "Accounts",
+    "toolchains": "Toolchains",
+    "isolation": "Isolation",
+    "diagnostics": "Diagnostics",
+    "settings": "Settings"
+  },
+  "shell": {
+    "openNavigation": "Open navigation",
+    "pageNotBuilt": "This page is not in the Flutter app yet. Use the current kinhin app for it."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "ok": "OK",
+    "dismiss": "Dismiss",
+    "delete": "Delete"
+  },
+  "time": {
+    "seconds": "{n}s",
+    "minutes": "{n}m",
+    "hours": "{h}h {m}m",
+    "days": "{d}d {h}h"
+  },
+  "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (Apple container)",
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "cloning": "cloning",
+    "booting": "booting",
+    "registering": "registering",
+    "warm": "warm",
+    "ready": "ready",
+    "busy": "busy",
+    "deleting": "deleting",
+    "failed": "failed"
+  },
+  "failures": {
+    "notRunning": "the daemon isn't running",
+    "pathTooLong": "the path of its socket is too long: {path}",
+    "timedOut": "no answer within {seconds}s",
+    "refused": "{message}",
+    "unreadable": "its answer could not be read ({detail})"
+  },
+  "fleet": {
+    "state": {
+      "checking": "Checking…",
+      "unreachable": "Not responding",
+      "stopped": "Stopped",
+      "running": "Running",
+      "paused": "Paused",
+      "starting": "Starting…",
+      "stopping": "Stopping…"
+    },
+    "actions": {
+      "start": "Start",
+      "stop": "Stop",
+      "pause": "Pause",
+      "resume": "Resume",
+      "runNext": "Run next",
+      "clearNext": "Clear"
+    },
+    "actionFailed": {
+      "start": "Couldn't start the fleet",
+      "stop": "Couldn't stop the fleet",
+      "pause": "Couldn't pause the fleet",
+      "resume": "Couldn't resume the fleet",
+      "deleteInstance": "Couldn't delete {id}",
+      "pinJob": "Couldn't pin {name}",
+      "unpinJob": "Couldn't clear {name}"
+    },
+    "notes": {
+      "checking": "Checking the fleet…",
+      "unreachable": "Fleet not responding — {reason}",
+      "stopped": "Fleet is stopped. Start it to pick up queued jobs.",
+      "autoResume": "Auto-resume is on — the fleet releases itself when the queue is empty."
+    },
+    "deleteInstance": {
+      "title": "Delete {id}?",
+      "message": "This stops the VM and removes it. Any job running on it is cancelled."
+    },
+    "summary": {
+      "counters": "Queue {queue} · Desired {desired} · Cap {cap}",
+      "jobSlots": "{n} job slots",
+      "queueAge": "Queue age {age}",
+      "checkingEvery": "checking every {seconds}s",
+      "host": "Host",
+      "queued": "queued: {repos}",
+      "running": "running: {repos}"
+    },
+    "lane": {
+      "idle": "idle",
+      "instances": {
+        "one": "{n} instance",
+        "other": "{n} instances"
+      },
+      "instancesWithCap": {
+        "one": "{n} instance · cap {cap}",
+        "other": "{n} instances · cap {cap}"
+      },
+      "pool": "pool {name}",
+      "jobs": "{n} jobs: {names}",
+      "cpu": "CPU {percent}%",
+      "memory": "RAM {used} GB",
+      "memoryOf": "RAM {used}/{limit} GB"
+    },
+    "jobs": {
+      "title": "Current jobs",
+      "none": "No jobs running.",
+      "unnamed": "Running a job"
+    },
+    "queue": {
+      "title": "Queued work",
+      "empty": "Oldest first",
+      "total": "Oldest first · {total} queued",
+      "totalPinned": "Oldest first · {pinned} pinned · {total} queued",
+      "next": "Next",
+      "waiting": "waiting {time}",
+      "more": "{n} more"
+    }
+  }
+}

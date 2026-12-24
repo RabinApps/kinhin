@@ -1,0 +1,53 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/width_class.dart';
+import 'line_icon.dart';
+
+/// A message across the page. The text is never shortened.
+class AppBanner extends StatelessWidget {
+  /// Creates a banner in [color], with an optional [action] button.
+  const AppBanner(this.message, {super.key, required this.widthClass, required this.color, this.action});
+
+  /// The message.
+  final String message;
+
+  /// The window's class: in Narrow the button goes under the text.
+  final WidthClass widthClass;
+
+  /// The warning or the error colour.
+  final Color color;
+
+  /// What the user can do about it.
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Text(message, style: Theme.of(context).textTheme.bodyMedium);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          spacing: 10,
+          crossAxisAlignment: widthClass.isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            LineIconView(LineIcon.alert, color: color),
+            Expanded(
+              child: widthClass.isNarrow
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [words, ?action])
+                  : words,
+            ),
+            if (!widthClass.isNarrow) ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}

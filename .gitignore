@@ -8,6 +8,9 @@
 # KMP keeps its generated Xcode project in iosApp/ (XcodeGen writes it; it is source, not a build output).
 !examples/kmp_app/iosApp/iosApp.xcodeproj/
 !examples/kmp_app/iosApp/iosApp.xcodeproj/**
+# Flutter's macOS project is source too.
+!/app/macos/Runner.xcodeproj/
+!/app/macos/Runner.xcodeproj/**
 dist/
 *.dmg
 kinhin-cli-*.zip

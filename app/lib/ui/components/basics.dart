@@ -1,0 +1,126 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/colors.dart';
+
+/// How much a button stands out.
+enum ButtonKind {
+  /// Most buttons.
+  plain,
+
+  /// The one thing to do next.
+  primary,
+
+  /// Removes something.
+  danger,
+}
+
+/// The design's button. It is as wide as its label and grows with the text size.
+class AppButton extends StatelessWidget {
+  /// Creates a button. A null [onPressed] disables it.
+  const AppButton(this.label, {super.key, required this.onPressed, this.kind = ButtonKind.plain, this.small = false});
+
+  /// What it does.
+  final String label;
+
+  /// Does it.
+  final VoidCallback? onPressed;
+
+  /// How much it stands out.
+  final ButtonKind kind;
+
+  /// Whether it is in a row, where it is lower.
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final (fill, text) = switch (kind) {
+      ButtonKind.plain => (colors.ink.withValues(alpha: 0.06), colors.text),
+      ButtonKind.primary => (colors.accent, colors.onAccent),
+      ButtonKind.danger => (colors.error.withValues(alpha: 0.12), colors.error),
+    };
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        backgroundColor: fill,
+        foregroundColor: text,
+        disabledForegroundColor: colors.textMuted.withValues(alpha: 0.6),
+        disabledBackgroundColor: colors.ink.withValues(alpha: 0.04),
+        textStyle: Theme.of(context).textTheme.labelLarge,
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: small ? 5 : 7),
+        minimumSize: Size(0, small ? 28 : 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+        side: kind == ButtonKind.primary ? BorderSide.none : BorderSide(color: colors.line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Text(label, textAlign: TextAlign.center),
+    );
+  }
+}
+
+/// A word in a tinted pill. [color] tints it; without one it is neutral.
+class AppBadge extends StatelessWidget {
+  /// Creates a badge.
+  const AppBadge(this.label, {super.key, this.color});
+
+  /// The word.
+  final String label;
+
+  /// Its colour.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: color?.withValues(alpha: 0.14) ?? colors.ink.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(label, style: Theme.of(context).textTheme.labelMedium!.copyWith(color: color ?? colors.textMuted)),
+    );
+  }
+}
+
+/// A coloured dot. The words beside it carry the meaning.
+class StatusDot extends StatelessWidget {
+  /// Creates a dot.
+  const StatusDot(this.color, {super.key});
+
+  /// Its colour.
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 8,
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    ),
+  );
+}
+
+/// The grey box of one instance or job inside a card.
+class RowBox extends StatelessWidget {
+  /// Creates a row around [child]; [highlighted] tints it.
+  const RowBox({super.key, required this.child, this.highlighted = false});
+
+  /// What is in the row.
+  final Widget child;
+
+  /// Whether it stands out from the rows around it.
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: highlighted ? context.colors.accent.withValues(alpha: 0.1) : context.colors.surfaceMuted,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: child,
+  );
+}

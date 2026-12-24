@@ -1,0 +1,86 @@
+{
+  "sections": {
+    "fleet": "צי",
+    "tasks": "משימות",
+    "runtimes": "סביבות",
+    "accounts": "חשבונות",
+    "toolchains": "Toolchains",
+    "isolation": "בידוד",
+    "settings": "הגדרות"
+  },
+  "common": {
+    "cancel": "ביטול",
+    "ok": "אישור",
+    "dismiss": "סגירה",
+    "delete": "מחיקה"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "failed": "נכשל"
+  },
+  "fleet": {
+    "state": {
+      "checking": "בודק…",
+      "running": "פועל",
+      "starting": "מפעיל…",
+      "stopping": "עוצר…"
+    },
+    "actions": {
+      "start": "הפעלה",
+      "stop": "עצירה",
+      "pause": "השהיה",
+      "resume": "חידוש",
+      "runNext": "הרץ הבא",
+      "clearNext": "ניקוי"
+    },
+    "actionFailed": {
+      "start": "לא ניתן להפעיל את הצי",
+      "stop": "לא ניתן לעצור את הצי",
+      "pause": "לא ניתן להשהות את הצי",
+      "resume": "לא ניתן לחדש את הצי",
+      "deleteInstance": "לא ניתן למחוק את {id}"
+    },
+    "notes": {
+      "checking": "בודק את הצי…",
+      "unreachable": "הצי לא מגיב — {reason}",
+      "autoResume": "החידוש האוטומטי פועל — הצי משתחרר מעצמו כשהתור ריק."
+    },
+    "deleteInstance": {
+      "title": "למחוק את {id}?",
+      "message": "פעולה זו עוצרת את ה-VM ומסירה אותו. כל משימה שרצה עליו מבוטלת."
+    },
+    "summary": {
+      "host": "Host"
+    },
+    "lane": {
+      "idle": "ממתין",
+      "instances": {
+        "many": "{n} מופעים",
+        "one": "{n} מופע",
+        "other": "{n} מופעים",
+        "two": "{n} מופעים"
+      },
+      "instancesWithCap": {
+        "many": "{n} מופעים · תקרה {cap}",
+        "one": "{n} מופע · תקרה {cap}",
+        "other": "{n} מופעים · תקרה {cap}",
+        "two": "{n} מופעים · תקרה {cap}"
+      },
+      "pool": "מאגר {name}"
+    },
+    "jobs": {
+      "title": "משימות נוכחיות",
+      "none": "אין משימות רצות."
+    },
+    "queue": {
+      "title": "עבודה בתור",
+      "empty": "הישנות ראשונות",
+      "total": "הישנות ראשונות · {total} בתור",
+      "totalPinned": "הישנות ראשונות · {pinned} מוצמדות · {total} בתור",
+      "next": "הבא"
+    }
+  }
+}
