@@ -42,7 +42,9 @@ async fn the_machine_says_what_it_is() {
     let info: HostInfoReply = ask(&daemon.client, RpcMethod::HostInfo).await;
     assert_eq!((info.cpus, info.memory_gb, info.setup_complete), (64, 128, false));
     assert_eq!(info.daemon_version, "1.2.3");
-    assert_eq!(info.runtimes, [RuntimeId::Docker, RuntimeId::Host]);
+    let of_a_mac = (host::OS == HostOs::MacOs).then_some(RuntimeId::AppleContainer);
+    let runtimes = of_a_mac.into_iter().chain([RuntimeId::Docker, RuntimeId::Host]);
+    assert_eq!(info.runtimes, runtimes.collect::<Vec<_>>());
     assert!(!info.name.is_empty() && !info.chip.is_empty());
     let system = match host::OS {
         HostOs::MacOs => HostInfoReplySystem::Macos,

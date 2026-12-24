@@ -287,6 +287,8 @@ async fn an_installation_of_another_shape_is_not_touched() {
     // What changed stays, and is told.
     change("UniqueID", "7");
     fs::remove_dir_all(mac.at("private/var/kinhin-sandbox/_kinhinsb2")).unwrap();
+    // Nobody but root can write into it: it is read-only.
+    fs::remove_file(mac.at(RULE)).unwrap();
     write(&mac.at(RULE), "# mine\n");
     let told = uninstall(&mac, 0, false).await.unwrap();
     for note in [

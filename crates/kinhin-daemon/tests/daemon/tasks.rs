@@ -168,19 +168,17 @@ async fn a_task_never_runs_without_its_sandbox() {
     world.environment.push(("PATH", empty));
     world.environment.push(("LANG", "C.UTF-8".to_owned()));
     let daemon = world.start().await;
-    let is_linux = kinhin_core::host::OS == kinhin_domain::HostOs::Linux;
+    let has_sandbox = kinhin_core::host::OS != kinhin_domain::HostOs::Windows;
     let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
     let is_placed = list.tasks[0].place == TaskListReplyTaskPlace::SandboxYou;
-    assert_eq!(is_placed, is_linux);
+    assert_eq!(is_placed, has_sandbox);
     if is_placed {
         run(&daemon.client, "closed").await;
         let run = newest(&daemon, "closed", TaskRunRecordStatus::Failed).await;
         assert_eq!(run.exit_code, None);
         let why = run.reason.unwrap().message;
-        assert!(
-            why.contains("the sandbox is not available, so nothing was run: "),
-            "{why}"
-        );
+        // A Mac also says whether an administrator allows it.
+        assert!(why.contains("so nothing was run"), "{why}");
     } else {
         let why = refusal(&daemon.client, RpcMethod::TaskRun, &named("closed")).await;
         assert!(
