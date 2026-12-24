@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use kinhin_core::os::{DiskSpace, FileInfo, OpenHow, Os, SystemOs};
+use kinhin_core::os::{DiskSpace, FileInfo, FileKind, OpenHow, Os, SystemOs};
 
 /// A method of [`Os`] that can fail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +63,7 @@ struct State {
     plans: Vec<Plan>,
     effective_user: Option<u32>,
     owner: Option<u32>,
+    kind: Option<FileKind>,
     transfer_limit: Option<usize>,
 }
 
@@ -106,6 +107,11 @@ impl FaultyOs {
     /// Reports `uid` as the owner of every file and directory.
     pub fn report_owner(&self, uid: u32) {
         self.state().owner = Some(uid);
+    }
+
+    /// Reports every open file as a `kind`, for the kinds that not every system can make.
+    pub fn report_open_as(&self, kind: FileKind) {
+        self.state().kind = Some(kind);
     }
 
     /// Lets one read or write move at most `bytes`, as a pipe or a nearly full disk does.
@@ -172,6 +178,13 @@ impl FaultyOs {
     fn with_owner(&self, info: FileInfo) -> FileInfo {
         FileInfo {
             owner: self.state().owner.unwrap_or(info.owner),
+            ..info
+        }
+    }
+
+    fn with_kind(&self, info: FileInfo) -> FileInfo {
+        FileInfo {
+            kind: self.state().kind.unwrap_or(info.kind),
             ..info
         }
     }
@@ -259,7 +272,7 @@ impl Os for FaultyOs {
     fn file_metadata(&self, file: &File) -> io::Result<FileInfo> {
         self.enter(Call::FileMetadata, None)
             .and_then(|()| self.real.file_metadata(file))
-            .map(|info| self.with_owner(info))
+            .map(|info| self.with_kind(self.with_owner(info)))
     }
 
     fn check_executable(&self, path: &Path) -> io::Result<()> {

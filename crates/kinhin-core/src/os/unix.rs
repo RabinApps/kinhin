@@ -8,7 +8,7 @@ use std::path::Path;
 
 use rustix::fs::{Access, FlockOperation, OFlags, access, flock, statvfs};
 
-use super::DiskSpace;
+use super::{DiskSpace, FileKind};
 
 pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
     options.custom_flags(OFlags::NONBLOCK.bits().cast_signed())
@@ -16,6 +16,15 @@ pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
 
 pub(super) fn with_mode(options: &mut OpenOptions, mode: u32) -> &mut OpenOptions {
     options.mode(mode)
+}
+
+/// What a file that is neither a directory nor a symbolic link is.
+pub(super) fn file_kind(metadata: &Metadata) -> FileKind {
+    if metadata.is_file() {
+        FileKind::Regular
+    } else {
+        FileKind::Other
+    }
 }
 
 pub(super) fn owner(metadata: &Metadata) -> u32 {

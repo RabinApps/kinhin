@@ -115,7 +115,7 @@ export function runCoverage({ manifestPath, exclusionsFile, packages = [] }) {
     };
     // No cfg(coverage), so code cannot hide from the gate behind it.
     const tests = ["nextest", "--manifest-path", manifestPath, "--all-features", "--locked", "--no-tests=pass"];
-    tests.push("--no-report", "--no-cfg-coverage");
+    tests.push("--no-report", "--no-cfg-coverage", "--no-fail-fast");
     tests.push(...(packages.length === 0 ? ["--workspace"] : packages.flatMap((name) => ["--package", name])));
     const tested = run(tests, "inherit");
     if (tested.status !== 0) return { problems: [`the tests failed (exit ${tested.status}): see above`], total: 0 };
