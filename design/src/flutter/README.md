@@ -10,6 +10,7 @@ node design/src/flutter/build.mjs "Narrow 350"     # every page at the minimum w
 node design/src/flutter/build.mjs "Settings updates" # the Updates card in every state, and the navigation's badge
 node design/src/flutter/build.mjs "Settings launch" # the Launch card in every state, at 1000, 650 and 350
 node design/src/flutter/build.mjs "Connection banners" "Settings daemon" # the app without a daemon, at 1000, 650 and 350
+node design/src/flutter/build.mjs "Isolation / " "Tasks / Cannot run" # what the daemon cannot check, refuses or cannot run
 openpencil lint design/kinhin-flutter.fig
 ```
 
@@ -21,6 +22,7 @@ layout, components and copy on every OS; only the window chrome (control side, t
 `launch.js` Settings > Launch in every state, the login alert, the notifications and the Mac app menu,
 `updates.js` Settings > Updates in every state and the navigation while a release waits,
 `daemon.js` the banner about the daemon that every page has and Settings > Daemon mode, in every state,
-`setup.js` setup step 2 once the tools are there. The width classes and the 350 × 500 minimum are in
+`setup.js` setup step 2 once the tools are there,
+`unchecked.js` what the daemon cannot check, save or run, and an account that `strict` refuses. The width classes and the 350 × 500 minimum are in
 [flutter-design.md](../../../docs/plans/rust-flutter/flutter-design.md). Monospace text is Roboto Mono, which the CLI downloads; offline, register the font in the CLI's
 `BUNDLED_FONTS` as `design/src/headless-fonts.py` does for SF Pro.
