@@ -9,6 +9,7 @@ import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
+import 'package:kinhin_app/ui/theme/colors.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,6 +122,9 @@ void main() {
       client.tasks.add(taskWith(name: 'lint', run: 'lint', runtime: ConfigTaskRuntime.docker));
       await open(tester, size: const Size(1000, 1000));
       expect(find.textContaining("lint can't run on this machine"), findsOneWidget);
+      await resize(tester, const Size(350, 3000));
+      final line = tester.widget<Text>(find.textContaining("Can't run · next"));
+      expect(line.style!.color, tester.element(find.byWidget(line)).colors.warn);
     });
 
     testWidgets('leads from a missed run to its output', (tester) async {

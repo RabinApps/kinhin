@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
+import '../../../rpc/rpc_failure.dart';
 import '../../../schema/host_info.dart';
 import '../../../schema/sandbox_status.dart';
 import '../../../state/config_controller.dart';
@@ -62,7 +63,12 @@ class _IsolationPageState extends State<IsolationPage> {
         title: t.sections.isolation,
         subtitle: onMac ? t.isolation.subtitle : t.isolation.subtitleMachine,
         banners: [
-          ...connectionBanners(context, [controller, configFile, host], widthClass: widthClass),
+          ...connectionBanners(context, [
+            // Without the sandbox status the rest of the page works, and the Sandbox card says what is not known.
+            if (controller.failure is! DaemonTooOld) controller,
+            configFile,
+            host,
+          ], widthClass: widthClass),
           ...notAppliedBanner(context, widthClass: widthClass),
           if (file?.problem case final problem?)
             AppBanner(

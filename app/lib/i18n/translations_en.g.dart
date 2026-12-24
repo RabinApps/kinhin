@@ -5544,9 +5544,9 @@ class Translations$tasks$list$en {
   String cannotRunMac({required Object name}) =>
       '${name} can\'t run: on a Mac, isolation strict doesn\'t allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml.';
 
-  /// en: '{name} can't run on this machine with its isolation and runtime. Change them in its settings.'
+  /// en: '{name} can't run on this machine with its isolation and runtime. Change them in config.yaml.'
   String cannotRun({required Object name}) =>
-      '${name} can\'t run on this machine with its isolation and runtime. Change them in its settings.';
+      '${name} can\'t run on this machine with its isolation and runtime. Change them in config.yaml.';
 }
 
 // Path: tasks.running

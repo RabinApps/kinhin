@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js", "unchecked.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -66,6 +66,10 @@ for (const theme of ["light", "dark"]) {
   // The app without a daemon: the banner of every page, and Settings > Daemon mode, at the three window widths.
   for (const [w, fw, h1, h2] of [[1000, 1584, 859, 1316], [650, 1188, 921, 1347], [350, 1464, 714, 977]]) { add(`Connection banners / States ${w}`, `connectionStates(${w})`, fw, h1, 32); add(`Settings daemon / States ${w}`, `daemonStates(${w})`, fw, h2, 33); }
   add("Notifications", "notifications()", 896, 560, 29); add("Menu / macOS / App menu", "appMenu()", 696, 420, 29);
+  // What a daemon cannot tell or do, and accounts that strict refuses. Rows 34 and 35 are at the end, so no other frame moves.
+  add("Isolation / Not checked", 'isolationState(1000, "unchecked")', 1000, 2000, 34); add("Isolation / Account refused", 'isolationState(1000, "refused")', 1000, 2600, 34); add("Accounts / Account refused", "accountsRefused(1000)", 1000, 1700, 34); add("Setup wizard / Step 1 refused", "setupRefused(720, 1)", 720, 900, 34); add("Setup wizard / Step 3 refused", "setupRefused(720, 3)", 720, 700, 34);
+  add("Settings / Sandbox not checked", "settingsUnchecked()", 1000, 560, 34); add("Confirm / Remove sandbox users too", "settingsUnchecked(true)", 1000, 560, 34); add("Sheet / New Task users not checked", "newTaskUnchecked()", 640, 1300, 34); add("Fleet / Isolation alert", "fleetRefusal()", 1000, 640, 34); add("Diagnostics / Health not checked", "healthUnchecked()", 1000, 640, 34); add("Tasks / Edit YAML", "tasksUnsaved(1000)", 1000, 900, 34); add("Tasks / Cannot run", "taskCannotRun(1000)", 1000, 800, 34);
+  n("Isolation not checked", 'isolationState(350, "unchecked")', 2800, 35); n("Isolation account refused", 'isolationState(350, "refused")', 3600, 35); n("Accounts account refused", "accountsRefused(350)", 2600, 35); n("Setup step 1 refused", "setupRefused(350, 1)", 1300, 35); n("Setup step 3 refused", "setupRefused(350, 3)", 900, 35); n("Tasks Edit YAML", "tasksUnsaved(350)", 1500, 35); n("Tasks cannot run", "taskCannotRun(350)", 1200, 35);
 }
 const filter = process.argv.slice(2);
 const only = (n) => !filter.length || filter.some((f) => n.toLowerCase().startsWith(f.toLowerCase()));

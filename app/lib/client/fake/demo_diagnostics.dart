@@ -57,6 +57,7 @@ const demoReport = DoctorReport(
 /// The part of [demoReport] that daemons have in their answer.
 const demoReply = DoctorReply(
   auth: DoctorReplyAuth(accounts: [], allGood: true, forges: []),
+  blockedTasks: [],
   capacity: DoctorReplyCapacity(
     bindingConstraint: 'memory',
     fits: true,

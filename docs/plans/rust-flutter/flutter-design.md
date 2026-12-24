@@ -21,12 +21,12 @@
 | Fleet | Status, start, stop, pause, banners, instances per runtime, current jobs, queued work | `Fleet/` | `Fleet`, `Fleet / …` |
 | Tasks | List, gallery of ready-made tasks (drawn in `design/exports/task-gallery.png`), task detail (check, history, log, artifacts, settings) | `Tasks/` | `Tasks`, `Tasks / …` |
 | Runtimes | Capacity, split, a card per runtime, routes, Apply bar | `Runtimes/`, `Capacity/`, `MacTools/` | `Runtimes` |
-| Accounts | Forge picker, a card per forge, more accounts | `Accounts/`, `Connect/` | `Accounts` |
+| Accounts | Forge picker, a card per forge, more accounts | `Accounts/`, `Connect/` | `Accounts`, `Accounts / …` |
 | Toolchains | Guide, repos, base images, catalog (read-only except rebuilds) | `Toolchains/` | `Toolchains` |
-| Isolation | Levels, CI jobs, runners per VM, profiles, sandbox engine and users | `Isolation/` | `Isolation` |
+| Isolation | Levels, CI jobs, runners per VM, profiles, sandbox engine and users | `Isolation/` | `Isolation`, `Isolation / …` |
 | Diagnostics | Health, Logs, Benchmarks, Containers, Tools, Isolation | `Diagnostics/`, `Logs/`, `Benchmarks/`, `Containers/`, `Shell/ToolsPane.swift` | `Diagnostics / …` |
-| Settings | Launch, updates, command line tool, files, telemetry, alerts, daemon, reset, support | `AppSection/`, `Sponsor/` | `Settings` |
-| Setup wizard | Connect your code, get this machine ready, review and start | `Wizard/` | `Setup wizard / Step 1` to `3` |
+| Settings | Launch, updates, command line tool, files, telemetry, alerts, daemon, reset, support | `AppSection/`, `Sponsor/` | `Settings`, `Settings / …` |
+| Setup wizard | Connect your code, get this machine ready, review and start | `Wizard/` | `Setup wizard / Step 1` to `3`, `Step 1 refused`, `Step 3 refused` |
 
 Over a section:
 
@@ -58,6 +58,22 @@ open drafts against `develop`; if their wording changes before they merge, these
 - **Two small differences from PR 284:** the building state has a progress bar, and confidence is a badge instead of a line of text.
 
 Frames: `Fleet`, `Fleet / Queue ETA states`, `Narrow 350 / min window ETA …`, `Sheet / Job detail`, `Sheet / Job steps`.
+
+### When the daemon cannot say or cannot do
+
+The Rust daemon does not check or save everything yet. The app then says "Not checked" and never shows an unknown as ready. When the `strict` level refuses an
+account, the reason stands under that account's level picker.
+
+| State | Frames |
+|---|---|
+| Sandbox not checked | `Isolation / Not checked`, `Settings / Sandbox not checked`, `Sheet / New Task users not checked` |
+| Reset asks about sandbox users it could not look for | `Confirm / Remove sandbox users too` |
+| Account refused by `strict` | `Isolation / Account refused`, `Accounts / Account refused`, `Setup wizard / Step 1 refused`, `Setup wizard / Step 3 refused`, `Fleet / Isolation alert` |
+| Health checks the daemon does not have (grey row) | `Diagnostics / Health not checked` |
+| Tasks the app cannot save: "Edit YAML…" replaces New Task | `Tasks / Edit YAML` |
+| A task that cannot run here, with the reason | `Tasks / Cannot run` |
+
+The Isolation, Accounts, Setup and Tasks frames are also drawn at 350 (`Narrow 350 / …`).
 
 ## 3. Navigation
 

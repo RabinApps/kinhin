@@ -10,6 +10,7 @@ import '../../components/fields.dart';
 import '../../components/line_icon.dart';
 import '../../components/selectable.dart';
 import '../../theme/colors.dart';
+import '../../words/common_words.dart';
 
 /// The title of a part of the form.
 class FormHeading extends StatelessWidget {
@@ -48,7 +49,7 @@ class FormHelp extends StatelessWidget {
   final String words;
 
   @override
-  Widget build(BuildContext context) => Text(words, style: Theme.of(context).textTheme.bodySmall);
+  Widget build(BuildContext context) => Text(words.withoutTicks, style: Theme.of(context).textTheme.bodySmall);
 }
 
 /// Why the form cannot be saved.

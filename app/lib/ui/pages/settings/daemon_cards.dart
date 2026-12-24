@@ -158,7 +158,10 @@ class UnknownSandboxCard extends StatelessWidget {
       widthClass: widthClass,
       title: t.title,
       children: [
-        AppRow(title: t.users, value: t.notChecked),
+        AppRow(
+          title: t.users,
+          trailing: AppBadge(t.notChecked, color: context.colors.warn),
+        ),
         Note(t.unknown, color: context.colors.warn),
       ],
     );

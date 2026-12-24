@@ -421,10 +421,12 @@ class _BlockRow extends StatelessWidget {
       last: t.runStateWord(task.lastRun?.status),
     );
     final danger = task.place == TaskListReplyTaskPlace.unisolated;
+    final warns = task.place == TaskListReplyTaskPlace.unavailable;
     return AppRow(
       highlighted: open,
       title: task.task.name,
-      lines: [_scheduleLine(context, task), if (!danger) isolationLine],
+      lines: [_scheduleLine(context, task), if (!danger && !warns) isolationLine],
+      warning: warns ? isolationLine : null,
       error: danger ? isolationLine : null,
       trailing: TaskSwitch(task),
       buttons: [RunNowButton(task, small: true)],

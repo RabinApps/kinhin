@@ -119,7 +119,7 @@ class RefusedAccounts extends StatelessWidget {
       children: [
         for (final account in refused) ...[
           AppRow(
-            title: only == null ? account.name : t.levels.title,
+            title: only == null ? t.accounts.level(name: account.name) : t.levels.title,
             trailing: LevelPicker(
               account,
               fleetMode: overview.fleetMode,
