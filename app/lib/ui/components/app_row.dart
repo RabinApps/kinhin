@@ -65,7 +65,12 @@ class AppRow extends StatelessWidget {
           final beside = constraints.maxWidth >= _roomBeside;
           final answer = value == null
               ? null
-              : Text(value!, style: text.bodyMedium!.copyWith(color: context.colors.textMuted));
+              : Text(
+                  value!,
+                  style: text.bodyMedium!.copyWith(color: context.colors.textMuted),
+                  // Two lines of it end at the row's end too.
+                  textAlign: beside ? TextAlign.end : null,
+                );
           return Row(
             spacing: 10,
             crossAxisAlignment: CrossAxisAlignment.start,
