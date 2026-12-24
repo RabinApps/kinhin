@@ -180,7 +180,12 @@ class TaskListCard extends StatelessWidget {
           widthClass: widthClass,
           title: t.title,
           subtitle: t.subtitle,
-          action: AppButton(context.t.common.refresh, small: true, onPressed: context.read<TasksController>().refresh),
+          action: AppButton(
+            context.t.common.refresh,
+            semanticLabel: context.t.common.about(action: context.t.common.refresh, name: t.title),
+            small: true,
+            onPressed: context.read<TasksController>().refresh,
+          ),
           children: [
             if (table)
               Padding(

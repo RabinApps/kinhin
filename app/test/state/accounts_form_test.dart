@@ -55,12 +55,12 @@ void main() {
     expect(it.card(ForgeId.gitea).status, isA<NotConnected>());
   });
 
-  test('a token goes in and is gone from the form at once', () async {
+  test('a token goes in and is gone from the form once it is stored', () async {
     final it = await _Setup.open(DemoFleet.setup);
     it.form.pick(ForgeId.gitlab);
     final card = it.card(ForgeId.gitlab)..token = ' secret-token ';
     final connecting = card.connect();
-    expect([card.token, card.isChecking, card.status], ['', true, isA<CheckingToken>()]);
+    expect([card.token, card.isChecking, card.status], [' secret-token ', true, isA<CheckingToken>()]);
     await card.connect();
     await connecting;
     expect(it.client.accounts.probes, 1, reason: 'a second press does nothing');
@@ -99,12 +99,14 @@ void main() {
     card.token = 'bad';
     await card.connect();
     expect((card.status as TokenRefused).reason, '401 unauthorized');
-    expect([card.token, card.hasToken], ['', false]);
+    expect([card.token, card.hasToken], ['bad', false], reason: 'the user can correct it');
 
     card.token = 'good';
     it.client.connection.failOnce = const DaemonRefused('busy');
     await card.connect();
-    expect(card.status, isA<TokenNotSaved>());
+    expect([card.status, card.token], [isA<TokenNotSaved>(), 'good']);
+    await card.connect();
+    expect([card.token, card.hasToken], ['', true]);
   });
 
   test('GitHub says whether the token can serve a new scope', () async {
@@ -152,7 +154,7 @@ void main() {
     final other = it.form.others.single..token = 'secret';
     it.client.accounts.scopeProblem = 'no access to runners';
     await other.connect();
-    expect([(other.status as TokenChecked).check.ok, other.hasToken], [false, false]);
+    expect([(other.status as TokenChecked).check.ok, other.hasToken, other.token], [false, false, 'secret']);
 
     it.client.accounts.scopeProblem = null;
     other.token = 'secret';
@@ -163,6 +165,17 @@ void main() {
     it.client.accounts.scopeProblem = 'no access to runners';
     await it.card(ForgeId.github).connect();
     expect(it.card(ForgeId.github).hasToken, isTrue, reason: 'the user can choose another scope');
+  });
+
+  test('a form that is closed forgets what was pasted', () async {
+    final it = await _Setup.open();
+    final form = AccountsForm(it.accounts, it.config);
+    final cards = [form.cards.first, form.others.single];
+    for (final card in cards) {
+      card.token = 'pasted';
+    }
+    form.dispose();
+    expect([for (final card in cards) card.token], ['', '']);
   });
 
   test('adds an account', () async {
@@ -196,7 +209,9 @@ void main() {
 
   test('removes an account and its token', () async {
     final it = await _Setup.open();
-    await it.form.remove(it.card(ForgeId.github));
+    final gitHub = it.card(ForgeId.github)..token = 'pasted';
+    await it.form.remove(gitHub);
+    expect(gitHub.token, isEmpty);
     expect([it.saved('github'), it.client.accounts.stored.containsKey('github')], [null, false]);
     expect(it.form.isPicked(ForgeId.github), isFalse);
     await it.form.remove(it.form.others.single);

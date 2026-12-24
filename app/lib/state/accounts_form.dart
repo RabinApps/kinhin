@@ -104,6 +104,7 @@ final class AccountsForm extends ChangeNotifier {
       // The token goes last: an account that could not be removed must keep it.
       await editWhenIdle(_config, (config) => removeAccountEdits(config, account.name));
       if (account.credential != null) await _accounts.deleteToken(account.forge, account.name);
+      account._token = '';
       if (account.isMain) {
         _picked.remove(account.forge);
       } else {
@@ -157,6 +158,9 @@ final class AccountsForm extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    for (final account in [..._cards.values, ..._others]) {
+      account._token = '';
+    }
     _accounts.removeListener(_follow);
     _config.removeListener(_follow);
     super.dispose();
@@ -191,7 +195,7 @@ final class AccountForm {
   /// Whether it is its forge's own account, with a card.
   bool get isMain => name == forge.raw;
 
-  /// The pasted token, until it is sent.
+  /// The pasted token, until the daemon has stored it. It is only ever here, and never in a status or a log.
   String get token => _token;
   set token(String token) => _form._set(() => _token = token);
 
@@ -241,13 +245,13 @@ final class AccountForm {
   );
 
   /// Checks the pasted token with the forge, stores it when it works, and saves the scope and server that were typed
-  /// before. The field is emptied at once: the token is not kept here.
+  /// before. The field is emptied as soon as the token is stored; one that was not stays, so that the user can correct it
+  /// or try again.
   Future<void> connect() async {
     if (_checking) return;
     if (forge.needsServer && _server.trim().isEmpty) return _say(const NeedsServer());
     final token = _token.trim();
     if (token.isEmpty) return _say(const NeedsToken());
-    _token = '';
     _checking = true;
     _say(const CheckingToken());
     try {
@@ -258,6 +262,7 @@ final class AccountForm {
       // have a fixed scope.
       if (!isMain && check != null && !check.ok) return _say(TokenChecked(check));
       await _form._accounts.saveToken(forge, name, token);
+      _token = '';
       repositories = answer.repositories;
       _listed = true;
       _say(Connected(answer.visible));

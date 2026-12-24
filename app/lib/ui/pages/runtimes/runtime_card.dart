@@ -20,6 +20,7 @@ import '../../components/runtime_tile.dart';
 import '../../sheets/install_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
 import '../../words/runtimes_text.dart';
 import 'container_card.dart';
 import 'docker_card.dart';
@@ -212,12 +213,14 @@ class _ToolRow extends StatelessWidget {
               AppButton(
                 words.install,
                 small: true,
+                semanticLabel: context.t.common.about(action: words.install, name: context.t.runtimeName(runtime)),
                 onPressed: free ? () => showInstall(context, runtime, view.status!) : null,
               ),
             if (stopped)
               AppButton(
                 words.startService,
                 small: true,
+                semanticLabel: context.t.common.about(action: words.startService, name: context.t.runtimeName(runtime)),
                 onPressed: free
                     ? () => runAction(context, controller.startContainerService, failureTitle: words.startFailed)
                     : null,

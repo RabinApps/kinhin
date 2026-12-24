@@ -90,7 +90,12 @@ class MacJobsCard extends StatelessWidget {
           lines: [context.t.toolState(tart)],
           buttons: [
             if (tart.state == ToolState.missing)
-              AppButton(t.tools.install, small: true, onPressed: free ? () => form.installing = RuntimeId.tart : null),
+              AppButton(
+                t.tools.install,
+                small: true,
+                semanticLabel: context.t.common.about(action: t.tools.install, name: t.mac.tart),
+                onPressed: free ? () => form.installing = RuntimeId.tart : null,
+              ),
           ],
         ),
         if (form.installing == RuntimeId.tart)
@@ -111,6 +116,10 @@ class MacJobsCard extends StatelessWidget {
             AppButton(
               ready ? t.mac.rebuild : t.mac.prepare,
               small: true,
+              semanticLabel: context.t.common.about(
+                action: ready ? t.mac.rebuild : t.mac.prepare,
+                name: t.mac.baseImage,
+              ),
               onPressed: free && installed && !plan.buildingImage ? () => _build(context) : null,
             ),
           ],
@@ -238,17 +247,20 @@ class _Runtime extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t.setup;
     final isTart = choice == LinuxChoice.tart;
+    final name = context.t.linuxName(choice);
     final isOn = plan.isOn(choice);
     final possible = isTart ? plan.isInstalled(RuntimeId.tart) : tool.state != ToolState.unsupported;
     final button = switch (tool.state) {
       ToolState.missing when !isTart => AppButton(
         t.tools.install,
         small: true,
+        semanticLabel: context.t.common.about(action: t.tools.install, name: name),
         onPressed: enabled ? () => form.installing = tool.runtime : null,
       ),
       ToolState.stopped when !isTart => AppButton(
         t.tools.startService,
         small: true,
+        semanticLabel: context.t.common.about(action: t.tools.startService, name: name),
         onPressed: enabled
             ? () => runAction(context, () => form.startService(tool.runtime), failureTitle: t.install.failed)
             : null,
@@ -256,6 +268,7 @@ class _Runtime extends StatelessWidget {
       ToolState.installed when isOn => AppButton(
         t.linux.buildImage,
         small: true,
+        semanticLabel: context.t.common.about(action: t.linux.buildImage, name: name),
         onPressed: enabled
             ? () => runAction(context, () => form.buildImage(tool.runtime), failureTitle: t.buildFailed)
             : null,
@@ -364,21 +377,24 @@ class _Chooser extends StatelessWidget {
                 },
               ],
               buttons: [
-                AppButton(
-                  switch (plan.tool(choice.runtime)!.state) {
-                    ToolState.missing => t.linux.installAndUse,
-                    ToolState.stopped => t.linux.startAndUse,
-                    _ => t.linux.use,
-                  },
-                  small: true,
-                  onPressed: enabled
-                      ? () => runAction(context, () => form.use(choice), failureTitle: t.install.failed)
-                      : null,
-                ),
+                _use(context, choice, switch (plan.tool(choice.runtime)!.state) {
+                  ToolState.missing => t.linux.installAndUse,
+                  ToolState.stopped => t.linux.startAndUse,
+                  _ => t.linux.use,
+                }),
               ],
             ),
         ],
       ),
     );
   }
+
+  Widget _use(BuildContext context, LinuxChoice choice, String label) => AppButton(
+    label,
+    semanticLabel: context.t.common.about(action: label, name: context.t.linuxName(choice)),
+    small: true,
+    onPressed: enabled
+        ? () => runAction(context, () => form.use(choice), failureTitle: context.t.setup.install.failed)
+        : null,
+  );
 }

@@ -60,7 +60,12 @@ class JobPanel extends StatelessWidget {
                       runAction(context, () => controller.cancel(place), failureTitle: t.jobs.cancelFailed),
                 )
               else
-                AppButton(t.common.dismiss, small: true, onPressed: () => controller.dismiss(place)),
+                AppButton(
+                  t.common.dismiss,
+                  semanticLabel: t.common.about(action: t.common.dismiss, name: words),
+                  small: true,
+                  onPressed: () => controller.dismiss(place),
+                ),
             ],
           ),
           if (job.failure case final failure? when job.isRunning)
