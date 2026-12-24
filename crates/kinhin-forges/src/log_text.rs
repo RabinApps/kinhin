@@ -1,5 +1,4 @@
-//! Making a job's output readable. Ported from `PipelineLogText.swift`, without the section marks of GitLab, which is
-//! not ported yet.
+//! Making a job's output readable. Ported from `PipelineLogText.swift`.
 
 use kinhin_core::terminal::{Keep, TerminalSanitizer};
 use kinhin_domain::{PipelineStep, Timestamp};
@@ -29,6 +28,7 @@ fn limited(raw: &str, read: usize, shown: usize) -> (String, bool) {
     })
     .append(tail);
     let last_state = |line: &str| {
+        let line = &without_section_marks(line);
         let states = line.strip_suffix('\r').unwrap_or(line).rsplit('\r');
         states
             .into_iter()
@@ -47,6 +47,25 @@ fn limited(raw: &str, read: usize, shown: usize) -> (String, bool) {
         return (text, start > 0);
     }
     (whole_lines(text.split_at(first).1).to_owned(), true)
+}
+
+/// `line` without the marks GitLab puts around the parts of a log, `section_start:1700000000:name[options]`, each of which
+/// ends with a carriage return or the line.
+fn without_section_marks(line: &str) -> String {
+    let parts = line.split_inclusive('\r').map(|part| {
+        let starts = ["section_start:", "section_end:"];
+        let marks = starts.iter().filter_map(|start| {
+            let mut found = part.match_indices(start);
+            found.find_map(|(index, _)| {
+                let (before, mark) = part.split_at(index);
+                let (time, _) = mark.split_at(start.len()).1.split_once(':')?;
+                let is_time = !time.is_empty() && time.bytes().all(|byte| byte.is_ascii_digit());
+                is_time.then_some(before)
+            })
+        });
+        marks.min_by_key(|before| before.len()).unwrap_or(part)
+    });
+    parts.collect()
 }
 
 /// `cut` without its first line, which lacks its start. A single line stays.
@@ -123,6 +142,17 @@ mod tests {
             ("10%\r50%\r100%\nnext", "100%\nnext"),
             ("cleared\r\r\n\r\nlast", "cleared\n\nlast"),
             ("", ""),
+            // GitLab's marks
+            (
+                "section_start:1:build\r\u{1b}[0K\u{1b}[32mcompiling\u{1b}[0m\n",
+                "compiling\n",
+            ),
+            (
+                "ok section_end:17:a\rsection_start:18:b[collapsed=true]\r\u{1b}[0Knext\nsection_end:19:b",
+                "ok next\n",
+            ),
+            ("section_start::x section_end:1", "section_start::x section_end:1"),
+            ("section_end:a:section_end:2:b section_start:1:c", "section_end:a:"),
         ] {
             assert_eq!(clean_log(raw), (expected.to_owned(), false), "{raw:?}");
         }

@@ -4,7 +4,7 @@
 use std::sync::PoisonError;
 
 use kinhin_domain::{ForgeId, ForgeRateLimit, RedactedText};
-use reqwest::header::{ACCEPT, CONTENT_LENGTH, ETAG, HeaderMap, HeaderValue, IF_NONE_MATCH};
+use reqwest::header::{ACCEPT, CONTENT_LENGTH, CONTENT_TYPE, ETAG, HeaderMap, HeaderValue, IF_NONE_MATCH};
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use tokio::sync::Semaphore;
 
@@ -24,6 +24,40 @@ pub(crate) struct Transport {
     style: Style,
     /// Held while a request is open. Never closed.
     permits: Semaphore,
+}
+
+/// A request that may be sent more than once.
+pub(crate) struct Call {
+    method: Method,
+    url: Url,
+    limit: usize,
+    accept: Option<&'static str>,
+    json: Option<String>,
+}
+
+impl Call {
+    /// The body of the answer may have at most `limit` bytes.
+    pub(crate) const fn new(method: Method, url: Url, limit: usize) -> Self {
+        Self {
+            method,
+            url,
+            limit,
+            accept: None,
+            json: None,
+        }
+    }
+
+    /// Asks for the media type `accept` instead of the one the forge is usually asked for.
+    pub(crate) const fn accepting(mut self, accept: &'static str) -> Self {
+        self.accept = Some(accept);
+        self
+    }
+
+    /// Sends `json` along.
+    pub(crate) fn with_json(mut self, json: String) -> Self {
+        self.json = Some(json);
+        self
+    }
 }
 
 /// An answer of any status.
@@ -54,38 +88,39 @@ impl Transport {
     /// Sends a request, again after a passing failure, and returns the body of the answer, which may have at most `limit`
     /// bytes.
     pub(crate) async fn send(&self, method: Method, url: Url, limit: usize) -> Result<Vec<u8>, Error> {
-        self.send_accepting(None, method, url, limit).await
+        let answer = self.call(Call::new(method, url, limit)).await?;
+        Ok(answer.body)
     }
 
-    /// The same, for an answer of the media type `accept` instead of the one the forge is usually asked for.
-    pub(crate) async fn send_accepting(
-        &self,
-        accept: Option<&'static str>,
-        method: Method,
-        url: Url,
-        limit: usize,
-    ) -> Result<Vec<u8>, Error> {
+    /// The same for any request, with the headers of the answer.
+    pub(crate) async fn call(&self, call: Call) -> Result<Answer, Error> {
         let mut headers = self.style.headers.clone();
-        if let Some(accept) = accept {
+        if let Some(accept) = call.accept {
             headers.insert(ACCEPT, HeaderValue::from_static(accept));
         }
-        if method == Method::POST {
+        if call.json.is_some() {
+            headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        } else if call.method == Method::POST {
             // Without it GitHub refuses a request that has no body.
             headers.insert(CONTENT_LENGTH, HeaderValue::from_static("0"));
         }
-        let attempt = || self.attempt(&headers, &method, &url, limit);
+        let attempt = || self.attempt(&headers, &call);
         retry::run(&*self.http.services.pacer, self.style.retries, attempt).await
     }
 
-    async fn attempt(&self, headers: &HeaderMap, method: &Method, url: &Url, limit: usize) -> Result<Vec<u8>, Failure> {
+    async fn attempt(&self, headers: &HeaderMap, call: &Call) -> Result<Answer, Failure> {
+        let Call { method, url, limit, .. } = call;
         let request = self.http.client.request(method.clone(), url.clone());
         let mut request = request.headers(headers.clone());
+        if let Some(json) = &call.json {
+            request = request.body(json.clone());
+        }
         let read_before = self.style.read_before.as_ref().filter(|_| *method == Method::GET);
         let known = read_before.and_then(|cache| cache.get(url.as_str()));
         if let Some(known) = &known {
             request = request.header(IF_NONE_MATCH, known.etag.clone());
         }
-        let Answer { status, headers, body } = self.exchange(request, limit).await.map_err(|error| Failure {
+        let mut answer = self.exchange(request, *limit).await.map_err(|error| Failure {
             // A server that sends too much will do it again.
             retry: if matches!(error, Error::TooLarge { .. }) {
                 Retry::Never
@@ -94,19 +129,20 @@ impl Transport {
             },
             error,
         })?;
-        self.style.note_budget(&headers);
-        if let Some(known) = known.filter(|_| status == StatusCode::NOT_MODIFIED) {
-            return Ok(known.body.to_vec());
+        self.style.note_budget(&answer.headers);
+        if let Some(known) = known.filter(|_| answer.status == StatusCode::NOT_MODIFIED) {
+            answer.body = known.body.to_vec();
+            return Ok(answer);
         }
-        if status.is_success() {
-            if let Some((cache, etag)) = read_before.zip(headers.get(ETAG)) {
-                cache.store(url.as_str(), etag.clone(), &body);
+        if answer.status.is_success() {
+            if let Some((cache, etag)) = read_before.zip(answer.headers.get(ETAG)) {
+                cache.store(url.as_str(), etag.clone(), &answer.body);
             }
-            return Ok(body);
+            return Ok(answer);
         }
         Err(Failure {
-            retry: retry::after_status(status, &headers, self.http.services.clock.wall()),
-            error: self.refusal(url, &Answer { status, headers, body }),
+            retry: retry::after_status(answer.status, &answer.headers, self.http.services.clock.wall()),
+            error: self.refusal(url, &answer),
         })
     }
 

@@ -51,7 +51,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
   Swift. Without a digest nothing is installed. An agent that is there is never replaced.
 - Rust takes the plain program instead of the `.xz` that Swift takes, so it unpacks nothing. Gitea has none for Windows on ARM: the command says so.
 
-`kinhin-bootstrap` has the registration script of Gitea and Forgejo for Linux containers and the script that installs the runner in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
+`kinhin-bootstrap` has the registration scripts of Gitea, Forgejo, GitHub, GitLab and Buildkite for Linux containers and the scripts that install their agents in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
 
 ## Suspected bugs in the Swift runtimes
 

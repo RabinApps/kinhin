@@ -58,6 +58,37 @@ impl Style {
         })
     }
 
+    /// `PRIVATE-TOKEN: <token>`. `None` as for [`gitea`](Self::gitea).
+    pub(crate) fn gitlab(token: &Secret<String>) -> Option<Self> {
+        let mut value = HeaderValue::try_from(token.expose()).ok()?;
+        value.set_sensitive(true);
+        let headers = [
+            (HeaderName::from_static("private-token"), value),
+            (ACCEPT, HeaderValue::from_static("application/json")),
+        ];
+        Some(Self {
+            forge: ForgeId::GitLab,
+            headers: HeaderMap::from_iter(headers),
+            retries: 2,
+            excerpt_bytes: 300,
+            read_before: None,
+            rate_limit: Mutex::default(),
+        })
+    }
+
+    /// `Authorization: Bearer <token>`, for Buildkite. `None` as for [`gitea`](Self::gitea).
+    pub(crate) fn buildkite(token: &Secret<String>) -> Option<Self> {
+        let accept = (ACCEPT, HeaderValue::from_static("application/json"));
+        Some(Self {
+            forge: ForgeId::Buildkite,
+            headers: HeaderMap::from_iter([(AUTHORIZATION, credential("Bearer", token)?), accept]),
+            retries: 2,
+            excerpt_bytes: 300,
+            read_before: None,
+            rate_limit: Mutex::default(),
+        })
+    }
+
     /// Keeps the budget that `headers` report, if they do.
     pub(super) fn note_budget(&self, headers: &HeaderMap) {
         let budget = ForgeRateLimit::from_headers(|name| headers.get(name)?.to_str().ok());

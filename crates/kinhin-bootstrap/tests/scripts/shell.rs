@@ -14,6 +14,9 @@ use tempfile::TempDir;
 use crate::golden::GOLDEN;
 use crate::request::Case;
 
+mod buildkite;
+mod gitlab;
+
 /// Runs `script` over standard input, as the runtimes do.
 fn run(command: &mut Command, script: &str) -> Output {
     let mut child = command

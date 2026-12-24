@@ -18,6 +18,16 @@ pub enum BootstrapError {
     /// A runner release that is not a plain dotted version. It would become part of a script and a download URL.
     #[error("'{0}' is not a runner version, such as 3.5.0")]
     InvalidVersion(String),
+    /// GitLab: `isolation: strict` revokes the token of the instance's one runner before its job. Nothing does that for
+    /// several runners, or for one in a sandbox.
+    #[error("a strict GitLab instance runs one unsandboxed runner")]
+    StrictGitLabShares,
+    /// GitLab: the forge made no token for the runner with this name.
+    #[error("no GitLab runner token for {0}")]
+    MissingRunnerToken(String),
+    /// Buildkite: the token is good for the job with this id only, and there are several agents.
+    #[error("a token for job {0} registers one runner, not several")]
+    SharedBuildkiteJob(String),
     /// A folder whose name is not text, which no setting of an agent can hold.
     #[error("{} has a name that is not text, so the runner cannot use it", .0.display())]
     UnreadablePath(PathBuf),
@@ -63,6 +73,18 @@ mod tests {
             (
                 BootstrapError::InvalidVersion("3".to_owned()),
                 "'3' is not a runner version, such as 3.5.0",
+            ),
+            (
+                BootstrapError::StrictGitLabShares,
+                "a strict GitLab instance runs one unsandboxed runner",
+            ),
+            (
+                BootstrapError::MissingRunnerToken("kinhin-1-r2".to_owned()),
+                "no GitLab runner token for kinhin-1-r2",
+            ),
+            (
+                BootstrapError::SharedBuildkiteJob("j-1".to_owned()),
+                "a token for job j-1 registers one runner, not several",
             ),
             (
                 BootstrapError::UnreadablePath("runs".into()),

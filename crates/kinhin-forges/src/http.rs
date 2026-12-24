@@ -25,7 +25,7 @@ use crate::Error;
 
 pub use pacer::{Pacer, SystemPacer};
 pub(crate) use style::Style;
-pub(crate) use transport::{Answer, MAX_RESPONSE_BYTES, Transport};
+pub(crate) use transport::{Answer, Call, MAX_RESPONSE_BYTES, Transport};
 
 /// How long a server may stay silent.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);

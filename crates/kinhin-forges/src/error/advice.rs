@@ -25,6 +25,15 @@ pub(super) fn unauthorized(forge: ForgeId) -> String {
     format!("{name} rejected {problem}. Fix: kinhin auth set{account} with a new token")
 }
 
+/// Which queues a cluster has.
+pub(super) fn queues(available: &[String]) -> String {
+    if available.is_empty() {
+        "it has none".to_owned()
+    } else {
+        format!("it has: {}", available.join(", "))
+    }
+}
+
 /// What follows the reason for a refusal.
 pub(super) const fn forbidden(forge: ForgeId) -> &'static str {
     match forge {

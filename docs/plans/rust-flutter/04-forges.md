@@ -25,12 +25,27 @@ Port every forge adapter and shared HTTP behavior so job demand, tokens and pipe
 1. Port the shared HTTP layer (retry, rate limit, pagination, transport). Exit: behavior matches on retry and rate-limit fixtures. Test: transport parity tests. Done for what Gitea and GitHub's classic runners use, with the conditional GET, list and registration token caches. Long polls come with the scale sets, and the other authorization schemes with the forges that need them.
 2. Record HTTP fixtures from the Swift tests into a shared fixture folder. Exit: every forge test has a replay fixture. Test: fixture replay run on Swift.
 3. Port GitHub including the scale-set listener, JIT and sessions. Exit: replay fixtures pass. Test: GitHub suite. Classic runners are ported in `kinhin_forges::github`, tested against a mock server only: no real GitHub was asked. Still to do: scale sets with their JIT runners and sessions, and host mode for GitHub's runner. The Rust engine refuses a config that asks for either.
-4. Port GitLab, Gitea/Forgejo. Exit: replay fixtures pass. Test: per-forge suites. Gitea and Forgejo are ported in `kinhin_forges::gitea`, tested against a mock server and tried by hand against Gitea 1.26.4. Not tried on a real server: Forgejo, deleting a runner, and a job that runs.
-5. Port Bitbucket, Azure DevOps, Buildkite. Exit: replay fixtures pass. Test: per-forge suites.
+4. Port GitLab, Gitea/Forgejo. Exit: replay fixtures pass. Test: per-forge suites. Gitea and Forgejo are ported in `kinhin_forges::gitea`, tested against a mock server and tried by hand against Gitea 1.26.4. Not tried on a real server: Forgejo, deleting a runner, and a job that runs. GitLab is ported in `kinhin_forges::gitlab` with its registration in Docker, also under `isolation: strict`, tested against a mock server only: [what is left](#gitlab-and-buildkite-in-rust).
+5. Port Bitbucket, Azure DevOps, Buildkite. Exit: replay fixtures pass. Test: per-forge suites. Buildkite is ported in `kinhin_forges::buildkite` for `isolation: shared` and `none` in Docker, tested against a mock server only: [what is left](#gitlab-and-buildkite-in-rust).
 6. Port caches and token health. Exit: cache hit and miss counts equal Swift on traces. Test: cache parity tests.
 7. Live smoke against the e2e forge setups (`scripts/e2e-forges-setup.sh`). Exit: demand and registration work end to end. Test: e2e forge scripts with `KINHIN_ENGINE=rust`.
 
 Steps 3 to 5 include each forge's list of finished jobs, which the [queue ETA](rust-core.md#queue-eta) rebuilds its history from.
+
+## GitLab and Buildkite in Rust
+
+What the Rust engine does not do for them yet. It refuses such a config and names the setting.
+
+- Buildkite under `isolation: strict`, the default. A strict agent starts with a token for one job. The script takes one already. Still to port: reserving the job and getting its token (`BuildkiteJobClaims.swift`, `BuildkiteStacksClient.swift`), and the loop of the engine that waits for a job before it registers an instance (`FleetLifecycle+JobAcquisition.swift`).
+- Runners on the machine itself. Host mode in `kinhin-runtimes` is made for Gitea's runner: its installer, the files of a registration and how it finds the processes. GitLab's runner needs no registration, gets its token when it starts and has to be deleted on the server afterwards.
+- Images. `kinhin-bootstrap` has the scripts that install both agents in a Linux image, and nothing runs them yet ([05](05-runtimes-images.md)). Until then `docker.image` has to be one that Swift baked.
+
+Where Rust differs from Swift:
+
+- It checks the scopes of a GitLab token, and that the server is GitLab 16 or newer, when it connects. Swift does so only in its token check. A server that does not say is accepted.
+- An empty part in a Buildkite rule (`a**b`) matches any text, as one `*` does. In Swift it matches nothing.
+
+Only a real server can show: that GitLab's runner keeps to the shell that revokes its token under `strict`, that it deletes itself, which scopes a fine-grained GitLab token reports, and that a Buildkite agent leaves the list after its job.
 
 ## Suspected bugs in the Swift forges
 
@@ -48,6 +63,9 @@ The Rust code behaves the same until Alex decides, unless the row says otherwise
 | `GitHubClient+QueueActions.swift:39` | One run that fails stops the others, which may then be cancelled but not queued again. Rust goes on with them |
 | `GitHubClient.swift:365` | The date of a registration token is read without fractions of a second, which GitHub's own example has. Not reproduced |
 | `PipelineLogText.swift:66` | GitHub's logs start with a byte order mark, so the time of the first line is not read. Rust skips the mark. Not reproduced on a real log |
+| `GitLabForge.swift:129` | The fresh runner list takes who is busy from the last read of the running jobs. A runner that has just taken a job can look idle and be deleted. Rust reads the jobs again |
+| `BuildkiteForge.swift` | It has no fresh runner list of its own, as GitHub. Rust asks Buildkite |
+| `BuildkiteForge.swift:265` | A pool's `key=value` labels become tags of its agents, but only the account's labels decide which jobs count. A job that asks for `node=22` of a pool gets no agent |
 | Error bodies | An error page larger than the limit of a request is reported as too large, not by its status. Not reproduced |
 
 ## Test migration

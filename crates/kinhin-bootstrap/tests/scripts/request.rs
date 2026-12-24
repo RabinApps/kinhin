@@ -18,6 +18,8 @@ pub struct Case {
     pub forge: ForgeId,
     pub url: String,
     pub token: String,
+    /// The tokens of the single runners, by their names.
+    pub runner_tokens: BTreeMap<String, String>,
     /// The forge's own labels.
     pub labels: Vec<String>,
     /// The pool's labels.
@@ -37,6 +39,7 @@ impl Default for Case {
             forge: ForgeId::Gitea,
             url: "https://gitea.example.com".to_owned(),
             token: "REGTOKEN".to_owned(),
+            runner_tokens: BTreeMap::new(),
             labels: strings(&["kinhin-linux", "ubuntu:docker://node:20"]),
             pool_labels: None,
             runners: 1,
@@ -66,6 +69,56 @@ impl Case {
             labels: strings(&["self-hosted", "kinhin-docker"]),
             registration: ForgeRegistration::SharedShortLived,
             ..Self::default()
+        }
+    }
+
+    /// One runner, whose token the forge made with it.
+    pub fn gitlab() -> Self {
+        Self {
+            forge: ForgeId::GitLab,
+            url: "https://gitlab.example.com/sub/".to_owned(),
+            registration: ForgeRegistration::PerRunner,
+            runner_tokens: BTreeMap::from([("kinhin-1".to_owned(), "glrt-1".to_owned())]),
+            ..Self::default()
+        }
+    }
+
+    /// Two runners, each with a token of its own.
+    pub fn two_on_gitlab() -> Self {
+        let token = |index| (format!("kinhin-1-r{index}"), format!("glrt-{index}"));
+        Self {
+            runners: 2,
+            runner_tokens: [token(1), token(2)].into(),
+            ..Self::gitlab()
+        }
+    }
+
+    /// One agent with the token of a cluster.
+    pub fn buildkite() -> Self {
+        Self {
+            forge: ForgeId::Buildkite,
+            url: "https://agent.buildkite.com/v3".to_owned(),
+            labels: strings(&["queue=kinhin", "os=linux"]),
+            ..Self::default()
+        }
+    }
+
+    /// One agent whose token is good for `job` only.
+    pub fn buildkite_job(job: &str) -> Self {
+        Self {
+            runner_tokens: BTreeMap::from([("kinhin-1".to_owned(), job.to_owned())]),
+            ..Self::buildkite()
+        }
+    }
+
+    /// The same runners with [`hostile`](Self::hostile) values.
+    pub fn with_hostile_values(self) -> Self {
+        let Self { url, token, .. } = Self::hostile();
+        let names = self.runner_tokens.into_keys();
+        Self {
+            url,
+            runner_tokens: names.map(|name| (name, token.clone())).collect(),
+            ..self
         }
     }
 
@@ -105,10 +158,12 @@ impl Case {
             runner_sandbox: self.sandbox,
             ..RepoRoute::new("acme/api", "img", self.ephemeral, Duration::from_secs(30))
         };
+        let runner_tokens = self.runner_tokens.iter();
+        let runner_tokens = runner_tokens.map(|(name, token)| (name.clone(), Secret::new(token.clone())));
         let request = RegistrationRequest {
             forge: &forge,
             token: &Secret::new(self.token.clone()),
-            runner_tokens: &BTreeMap::new(),
+            runner_tokens: &runner_tokens.collect(),
             instance: &InstanceNaming::default().instance_id("kinhin-1").unwrap(),
             runner_count: self.runners,
             route: &route,

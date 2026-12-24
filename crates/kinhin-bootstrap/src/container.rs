@@ -119,3 +119,13 @@ pub(crate) fn verified_download(url: &str, file: &str, digest_command: &str) -> 
         ],
     )
 }
+
+/// The command that prints the digest of `file` from the list at `url`, whose lines are a digest and a name.
+pub(crate) fn digest_from_list(url: &str, file: &str) -> String {
+    format!(
+        "curl --proto-redir '=https' --tlsv1.2 -fsSL {} | awk -v a={} \
+         '{{ sub(/^[*.\\/]+/, \"\", $2) }} $2 == a {{ print $1 }}' | head -1",
+        shell_quote(url),
+        shell_quote(file)
+    )
+}

@@ -1,7 +1,10 @@
 //! Whole scripts against the golden files.
 
 use kinhin_bootstrap::container::{self, CacheVariable};
-use kinhin_bootstrap::{BootstrapError, RunnerVersion, gitea_runner_install_script, github_runner_install_script};
+use kinhin_bootstrap::{
+    BootstrapError, RunnerVersion, buildkite_agent_install_script, gitea_runner_install_script,
+    github_runner_install_script, gitlab_runner_install_script,
+};
 use kinhin_domain::{ForgeId, ForgeRegistration, IsolationMode, LinuxPlatform, RegistrationGuest};
 
 use crate::request::{Case, strings};
@@ -14,6 +17,14 @@ macro_rules! golden {
 }
 
 golden![
+    "buildkite-lasting-one",
+    "buildkite-sandbox-one-with-a-job",
+    "buildkite-sandbox-two",
+    "buildkite-shared-one",
+    "buildkite-shared-one-hostile-values",
+    "buildkite-shared-two-hostile-values",
+    "buildkite-shared-two-with-sudo",
+    "buildkite-strict",
     "docker-everything-then-gitea-shared-one",
     "forgejo-sandbox-two",
     "forgejo-shared-three",
@@ -32,11 +43,23 @@ golden![
     "github-shared-one-hostile-values",
     "github-shared-two",
     "github-shared-two-hostile-values",
+    "gitlab-sandbox-one",
+    "gitlab-sandbox-two",
+    "gitlab-shared-one",
+    "gitlab-shared-one-hostile-values",
+    "gitlab-shared-two-hostile-values",
+    "gitlab-shared-two-with-sudo",
+    "gitlab-strict",
+    "gitlab-strict-hostile-values",
+    "image-buildkite-agent-amd64",
+    "image-buildkite-agent-arm64",
     "image-docker",
     "image-gitea-runner-arm64",
     "image-gitea-runner-newer-amd64",
     "image-github-runner-amd64",
     "image-github-runner-arm64",
+    "image-gitlab-runner-amd64",
+    "image-gitlab-runner-arm64",
     "image-prerequisites",
 ];
 
@@ -176,6 +199,157 @@ fn a_container_for_github_gets_the_script_swift_builds() {
     }
 }
 
+// GitLabRegistrationScriptTests, GitLabTokenRevocationTests and RunnerSandboxScriptTests
+#[test]
+fn a_container_for_gitlab_gets_the_script_swift_builds() {
+    let (one, two) = (Case::gitlab(), Case::two_on_gitlab());
+    let strict = Case {
+        isolation: IsolationMode::Strict,
+        ..one.clone()
+    };
+    let sandbox = |case| Case { sandbox: true, ..case };
+    for (name, case) in [
+        ("gitlab-shared-one", one.clone()),
+        // One runner is root, and takes one job whatever the settings say.
+        (
+            "gitlab-shared-one",
+            Case {
+                runners: 0,
+                sudo: true,
+                ephemeral: false,
+                ..one.clone()
+            },
+        ),
+        ("gitlab-shared-one-hostile-values", one.clone().with_hostile_values()),
+        ("gitlab-strict", strict.clone()),
+        ("gitlab-strict-hostile-values", strict.with_hostile_values()),
+        (
+            "gitlab-shared-two-with-sudo",
+            Case {
+                sudo: true,
+                ..two.clone()
+            },
+        ),
+        ("gitlab-shared-two-hostile-values", two.clone().with_hostile_values()),
+        ("gitlab-sandbox-one", sandbox(one)),
+        ("gitlab-sandbox-two", sandbox(two)),
+    ] {
+        assert_golden(name, &case.script());
+    }
+}
+
+// GitLabTokenRevocationTests, a strict instance with several runners or a sandbox
+#[test]
+fn what_no_script_of_gitlab_can_do_is_refused() {
+    let guest = RegistrationGuest::LinuxContainer;
+    let strict = |case| Case {
+        isolation: IsolationMode::Strict,
+        ..case
+    };
+    for case in [
+        Case::two_on_gitlab(),
+        Case {
+            sandbox: true,
+            ..Case::gitlab()
+        },
+    ] {
+        let error = strict(case).build(guest).err();
+        assert_eq!(error, Some(BootstrapError::StrictGitLabShares));
+    }
+    let unknown = Case {
+        runners: 2,
+        ..Case::gitlab()
+    };
+    let missing = BootstrapError::MissingRunnerToken("kinhin-1-r1".to_owned());
+    assert_eq!(unknown.build(guest).err(), Some(missing));
+}
+
+// BuildkiteRegistrationScriptTests and RunnerSandboxScriptTests
+#[test]
+fn a_container_for_buildkite_gets_the_script_swift_builds() {
+    let one = Case::buildkite();
+    let two = Case {
+        runners: 2,
+        ..one.clone()
+    };
+    let hostile = Case {
+        forge: ForgeId::Buildkite,
+        ..Case::hostile()
+    };
+    for (name, case) in [
+        // What the pool runs on is a tag. Its other labels mean nothing to Buildkite.
+        (
+            "buildkite-shared-one",
+            Case {
+                pool_labels: Some(strings(&["self-hosted", "kinhin-docker", "x64"])),
+                sudo: true,
+                ..one.clone()
+            },
+        ),
+        (
+            "buildkite-lasting-one",
+            Case {
+                ephemeral: false,
+                ..one
+            },
+        ),
+        (
+            "buildkite-strict",
+            Case {
+                isolation: IsolationMode::Strict,
+                ..Case::buildkite_job("0190-j'ob")
+            },
+        ),
+        ("buildkite-shared-one-hostile-values", hostile.clone()),
+        (
+            "buildkite-shared-two-with-sudo",
+            Case {
+                sudo: true,
+                ..two.clone()
+            },
+        ),
+        (
+            "buildkite-shared-two-hostile-values",
+            Case {
+                runners: 2,
+                ephemeral: false,
+                ..hostile
+            },
+        ),
+        (
+            "buildkite-sandbox-two",
+            Case {
+                sandbox: true,
+                ephemeral: false,
+                ..two
+            },
+        ),
+        (
+            "buildkite-sandbox-one-with-a-job",
+            Case {
+                sandbox: true,
+                ..Case::buildkite_job("j-1")
+            },
+        ),
+    ] {
+        assert_golden(name, &case.script());
+    }
+}
+
+// BuildkiteRegistrationScriptTests, a job for several agents
+#[test]
+fn the_token_of_one_job_is_not_for_several_agents() {
+    let case = Case {
+        runners: 2,
+        runner_tokens: [("kinhin-1-r1".to_owned(), "j-1".to_owned())].into(),
+        ..Case::buildkite()
+    };
+    assert_eq!(
+        case.build(RegistrationGuest::LinuxContainer).err(),
+        Some(BootstrapError::SharedBuildkiteJob("j-1".to_owned()))
+    );
+}
+
 #[test]
 fn a_scale_set_is_refused() {
     let case = Case {
@@ -253,9 +427,9 @@ fn a_registration_that_is_not_ported_is_refused() {
         for guest in guests {
             let case = Case {
                 forge,
-                ..Case::default()
+                ..Case::gitlab()
             };
-            let is_ported = matches!(forge, ForgeId::Gitea | ForgeId::Forgejo | ForgeId::GitHub) && guest == guests[1];
+            let is_ported = !matches!(forge, ForgeId::AzureDevOps | ForgeId::Bitbucket) && guest == guests[1];
             let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
             assert_eq!(case.build(guest).err(), expected, "{forge:?} {guest:?}");
         }
@@ -267,6 +441,8 @@ fn a_registration_that_is_not_ported_is_refused() {
 fn an_image_gets_the_scripts_swift_builds() {
     let newer = RunnerVersion::new("9.9.9-rc.1").unwrap();
     let github = RunnerVersion::new("2.337.0").unwrap();
+    let gitlab = RunnerVersion::new("19.4.1").unwrap();
+    let buildkite = RunnerVersion::new("4.0.9").unwrap();
     for (name, script) in [
         ("image-prerequisites", container::image_prerequisites_script()),
         ("image-docker", container::image_docker_script()),
@@ -285,6 +461,22 @@ fn an_image_gets_the_scripts_swift_builds() {
         (
             "image-github-runner-amd64",
             github_runner_install_script(&github, LinuxPlatform::Amd64),
+        ),
+        (
+            "image-gitlab-runner-arm64",
+            gitlab_runner_install_script(&gitlab, LinuxPlatform::Arm64),
+        ),
+        (
+            "image-gitlab-runner-amd64",
+            gitlab_runner_install_script(&gitlab, LinuxPlatform::Amd64),
+        ),
+        (
+            "image-buildkite-agent-arm64",
+            buildkite_agent_install_script(&buildkite, LinuxPlatform::Arm64),
+        ),
+        (
+            "image-buildkite-agent-amd64",
+            buildkite_agent_install_script(&buildkite, LinuxPlatform::Amd64),
         ),
     ] {
         assert_golden(name, &script);

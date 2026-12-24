@@ -2,7 +2,7 @@
 
 use kinhin_domain::{ForgeId, ForgeRegistration, RegistrationGuest, RegistrationRequest, Secret};
 
-use crate::{BootstrapError, gitea, github};
+use crate::{BootstrapError, buildkite, gitea, github, gitlab};
 
 /// The script that registers and starts the runners of `request` in a `guest`. It holds the registration token: send it
 /// over standard input, never as an argument.
@@ -11,8 +11,11 @@ use crate::{BootstrapError, gitea, github};
 /// [`container`](crate::container) and [`container::cache_prefix`](crate::container::cache_prefix). It also refuses a
 /// route whose runner stays outside the guest, which no script registers.
 ///
-/// # Errors [`BootstrapError::NotPorted`] for a forge or a guest that has no script here, and for a scale set of
-/// GitHub: the host itself never has one, see [`host_registration`](crate::host_registration).
+/// # Errors
+/// What GitLab cannot do: [`BootstrapError::StrictGitLabShares`] and [`BootstrapError::MissingRunnerToken`].
+/// [`BootstrapError::SharedBuildkiteJob`] for several Buildkite agents with the token of one job.
+/// [`BootstrapError::NotPorted`] for a forge or a guest that has no script here, and for a scale set of GitHub. The host
+/// itself never has one, see [`host_registration`](crate::host_registration).
 pub fn registration_script(
     request: &RegistrationRequest<'_>,
     guest: RegistrationGuest,
@@ -28,7 +31,19 @@ pub fn registration_script(
         {
             github::container_registration_script(request)
         }
+        (ForgeId::GitLab, RegistrationGuest::LinuxContainer) => gitlab::container_registration_script(request)?,
+        (ForgeId::Buildkite, RegistrationGuest::LinuxContainer) => buildkite::container_registration_script(request)?,
         _ => return Err(BootstrapError::NotPorted { forge, guest }),
     };
     Ok(Secret::new(script))
+}
+
+/// The names of the instance's runners. The fleet looks for a single one under the instance's own name.
+pub(crate) fn runner_names(request: &RegistrationRequest<'_>) -> Vec<String> {
+    match request.runner_count {
+        0 | 1 => vec![request.instance.to_string()],
+        count => (1..=count)
+            .map(|index| format!("{}-r{index}", request.instance))
+            .collect(),
+    }
 }

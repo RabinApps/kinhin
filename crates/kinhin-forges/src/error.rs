@@ -87,7 +87,7 @@ pub enum Error {
         limit: usize,
     },
     /// A repository name that would reshape the request; the request was not sent.
-    #[error("{} HTTP 0: invalid repository {repository}", .forge.display_name())]
+    #[error("{} HTTP 0: invalid {} {repository}", .forge.display_name(), repository_word(*.forge))]
     InvalidRepository {
         /// The forge.
         forge: ForgeId,
@@ -119,6 +119,61 @@ pub enum Error {
     /// The account's `instance` is no address requests can go to.
     #[error("invalid Gitea instance URL: {0} — use https://gitea.example.com (no /api suffix)")]
     InvalidGiteaInstance(RedactedText),
+    /// The account's `instance` is no address requests can go to.
+    #[error("invalid GitLab instance URL: {0}. Use https://gitlab.example.com (no /api suffix)")]
+    InvalidGitLabInstance(RedactedText),
+    /// The GitLab token cannot do all that kinhin needs.
+    #[error(
+        "the GitLab token is missing scopes: {}. It needs create_runner, manage_runner and read_api",
+        .0.join(", ")
+    )]
+    InsufficientGitLabScopes(Vec<&'static str>),
+    /// The GitLab release cannot create runners.
+    #[error("GitLab {0} is too old: kinhin needs GitLab 16.0 or later (the runner creation API)")]
+    UnsupportedGitLab(String),
+    /// The answer can be read, but holds something that is not used as it is.
+    #[error("Could not decode {} response: {what}", .forge.display_name())]
+    UnusableAnswer {
+        /// The forge.
+        forge: ForgeId,
+        /// What is wrong with it.
+        what: &'static str,
+    },
+    /// The Buildkite account names no organization and cluster.
+    #[error("invalid Buildkite scope '{0}': use 'org-slug/cluster' (the cluster's name or id)")]
+    InvalidBuildkiteScope(String),
+    /// The Buildkite organization has no such cluster.
+    #[error("no cluster '{cluster}' in the Buildkite organization '{organization}'")]
+    UnknownBuildkiteCluster {
+        /// The organization.
+        organization: String,
+        /// The name or id the account has.
+        cluster: String,
+    },
+    /// The Buildkite token cannot do all that kinhin needs.
+    #[error(
+        "the Buildkite token is missing scopes: {}. It needs read_agents, write_agents, read_builds, read_clusters, \
+         write_clusters",
+        .0.join(", ")
+    )]
+    InsufficientBuildkiteScopes(Vec<&'static str>),
+    /// The agents would join a queue that the Buildkite cluster does not have.
+    #[error(
+        "the Buildkite cluster '{cluster}' has no queue '{queue}' ({}); set the account's labels to `queue=<key>` of an \
+         existing queue",
+        advice::queues(.available)
+    )]
+    UnknownBuildkiteQueue {
+        /// The name of the cluster.
+        cluster: String,
+        /// The queue the labels name.
+        queue: String,
+        /// The queues it has.
+        available: Vec<String>,
+    },
+    /// The next page of a list is not on Buildkite's API, and the token would go there.
+    #[error("Buildkite returned a pagination link outside its API ({0}); refusing to send the token there")]
+    UntrustedBuildkiteLink(RedactedText),
     /// The account says `forge: gitea`, but its server is Forgejo, whose waiting jobs are listed elsewhere. Swift shows an
     /// empty queue.
     #[error(
@@ -149,6 +204,15 @@ fn causes(error: &(dyn StdError + 'static)) -> String {
     texts.join(": ")
 }
 
+/// What a forge calls a repository.
+fn repository_word(forge: ForgeId) -> &'static str {
+    if forge == ForgeId::GitLab {
+        "project"
+    } else {
+        "repository"
+    }
+}
+
 impl CategorizedError for Error {
     /// Credential and access problems are [`ErrorCategory::Auth`]; outages, throttling and malformed answers are not the
     /// token's fault.
@@ -157,11 +221,20 @@ impl CategorizedError for Error {
             Self::Unauthorized { .. }
             | Self::Forbidden { .. }
             | Self::NotFound { .. }
-            | Self::InvalidGiteaInstance(_) => ErrorCategory::Auth,
+            | Self::InvalidGiteaInstance(_)
+            | Self::InvalidGitLabInstance(_)
+            | Self::InsufficientGitLabScopes(_)
+            | Self::UnsupportedGitLab(_)
+            | Self::InvalidBuildkiteScope(_)
+            | Self::UnknownBuildkiteCluster { .. }
+            | Self::InsufficientBuildkiteScopes(_)
+            | Self::UnknownBuildkiteQueue { .. }
+            | Self::UntrustedBuildkiteLink(_) => ErrorCategory::Auth,
             Self::Unverified { source, .. } => source.category(),
             Self::RateLimited { .. }
             | Self::Http { .. }
             | Self::Decoding { .. }
+            | Self::UnusableAnswer { .. }
             | Self::TooLarge { .. }
             | Self::InvalidRepository { .. }
             | Self::InvalidGitHubScope(_)
@@ -301,6 +374,22 @@ mod tests {
                 ErrorCategory::Auth,
             ),
             (
+                Error::InvalidGitLabInstance(masked("https://t0ken@h")),
+                "invalid GitLab instance URL: https://[REDACTED]@h. Use https://gitlab.example.com (no /api suffix)",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::InsufficientGitLabScopes(vec!["create_runner", "read_api"]),
+                "the GitLab token is missing scopes: create_runner, read_api. It needs create_runner, manage_runner \
+                 and read_api",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::UnsupportedGitLab("15.11.2".to_owned()),
+                "GitLab 15.11.2 is too old: kinhin needs GitLab 16.0 or later (the runner creation API)",
+                ErrorCategory::Auth,
+            ),
+            (
                 Error::ForgejoAsGitea(AccountName::new("work").unwrap()),
                 "the server of account 'work' is Forgejo, so kinhin does not see its waiting jobs with `forge: gitea` \
                  — set `forge: forgejo` for the account, then store its token again: kinhin auth set --account work",
@@ -310,6 +399,66 @@ mod tests {
                 Error::Setup(unsendable()),
                 "the HTTP client could not be set up: builder error",
                 ErrorCategory::Other,
+            ),
+        ] {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.category(), category, "{message}");
+        }
+    }
+
+    // BuildkiteError, and ErrorCategoryTests for it
+    #[test]
+    fn the_messages_only_buildkite_has_match_swift() {
+        let unknown_queue = |available: &[&str]| Error::UnknownBuildkiteQueue {
+            cluster: "Mac Fleet".to_owned(),
+            queue: "macs".to_owned(),
+            available: available.iter().map(|queue| (*queue).to_owned()).collect(),
+        };
+        for (error, message, category) in [
+            (
+                Error::UnusableAnswer {
+                    forge: ForgeId::Buildkite,
+                    what: "a name in the answer is not usable in an address",
+                },
+                "Could not decode Buildkite response: a name in the answer is not usable in an address",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::InvalidBuildkiteScope("acme".to_owned()),
+                "invalid Buildkite scope 'acme': use 'org-slug/cluster' (the cluster's name or id)",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::UnknownBuildkiteCluster {
+                    organization: "acme".to_owned(),
+                    cluster: "Mac Fleet".to_owned(),
+                },
+                "no cluster 'Mac Fleet' in the Buildkite organization 'acme'",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::InsufficientBuildkiteScopes(vec!["read_builds", "write_clusters"]),
+                "the Buildkite token is missing scopes: read_builds, write_clusters. It needs read_agents, \
+                 write_agents, read_builds, read_clusters, write_clusters",
+                ErrorCategory::Auth,
+            ),
+            (
+                unknown_queue(&["kinhin", "linux"]),
+                "the Buildkite cluster 'Mac Fleet' has no queue 'macs' (it has: kinhin, linux); set the account's \
+                 labels to `queue=<key>` of an existing queue",
+                ErrorCategory::Auth,
+            ),
+            (
+                unknown_queue(&[]),
+                "the Buildkite cluster 'Mac Fleet' has no queue 'macs' (it has none); set the account's labels to \
+                 `queue=<key>` of an existing queue",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::UntrustedBuildkiteLink(masked("https://t0ken.example.com")),
+                "Buildkite returned a pagination link outside its API (https://[REDACTED].example.com); refusing to \
+                 send the token there",
+                ErrorCategory::Auth,
             ),
         ] {
             assert_eq!(error.to_string(), message);

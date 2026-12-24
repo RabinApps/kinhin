@@ -10,7 +10,7 @@ use super::GitHubClient;
 use crate::github::credentials::is_repository;
 use crate::github::models::{PAGE_SIZE, Repository, Tree};
 use crate::http::encoding::{PATH, QUERY_VALUE};
-use crate::http::pagination;
+use crate::http::{Call, pagination};
 use crate::repository::{FILE_READ_BYTES, PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS};
 use crate::{Error, RepoRef};
 
@@ -78,12 +78,10 @@ impl GitHubClient {
             path = format!("{path}?ref={}", utf8_percent_encode(git_ref, QUERY_VALUE));
         }
         // The file itself, instead of JSON with the file in it.
-        let accept = Some("application/vnd.github.raw+json");
-        let file = self
-            .transport
-            .send_accepting(accept, Method::GET, self.url(&path), FILE_READ_BYTES);
-        match file.await {
-            Ok(file) => Ok(Some(file)),
+        let call = Call::new(Method::GET, self.url(&path), FILE_READ_BYTES);
+        let call = call.accepting("application/vnd.github.raw+json");
+        match self.transport.call(call).await {
+            Ok(file) => Ok(Some(file.body)),
             Err(Error::NotFound { .. }) => Ok(None),
             Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge {
                 limit: PROJECT_FILE_MAX_BYTES,
