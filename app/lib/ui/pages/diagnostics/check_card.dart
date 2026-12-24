@@ -63,10 +63,10 @@ class _CheckRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 10,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+          FirstLineMark(
+            style: text.labelLarge!,
             child: StatusDot(switch (check.ok) {
-              true => colors.ok,
+              true => check.warning == null ? colors.ok : colors.warn,
               false => colors.error,
               null => colors.textMuted,
             }),
