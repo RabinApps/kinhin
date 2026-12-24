@@ -103,6 +103,9 @@ eta:
   lookback_days: 30
   max_samples: 2000
   min_samples: ${MIN_SAMPLES}
+# A Linux host refuses a config without one; the demo starts no job.
+docker:
+  image: demo
 YAML
 
 export KINHIN_SUPPORT_DIR="$SUPPORT_DIR"
@@ -219,6 +222,10 @@ for name in 00-empty 01-building 02-final; do
   fi
 done
 
+# The Swift image has no Python. EtaReplayScriptTests checks the same payloads by itself.
+if ! command -v python3 >/dev/null; then
+  echo "note: python3 not found; the captured payloads were not checked" >&2
+else
 python3 - "$OUT_DIR" "$SUPPORT_DIR" "$MIN_SAMPLES" <<'PY'
 import json
 import os
@@ -326,6 +333,7 @@ print("00-empty:    " + summary(empty))
 print("01-building: " + summary(building))
 print("02-final:    " + summary(final))
 PY
+fi
 
 for name in 00-empty 01-building 02-final; do
   echo "wrote $OUT_DIR/$name.json"

@@ -62,6 +62,9 @@ final class EtaRebuildCommandTests: XCTestCase {
               lookback_days: 30
               max_samples: 2000
               min_samples: 20
+            # A Linux host refuses a config without one; the demo starts no job.
+            docker:
+              image: demo
             """
         try config.write(to: support.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
 
