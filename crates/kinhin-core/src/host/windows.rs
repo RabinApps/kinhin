@@ -6,6 +6,8 @@ use kinhin_domain::OsVersion;
 use winsafe::HKEY;
 use winsafe::co::RRF;
 
+use super::chip::in_registry;
+
 pub(super) fn logical_cores() -> u32 {
     let available = thread::available_parallelism().map_or(1, usize::from);
     u32::try_from(available).unwrap_or(u32::MAX)
@@ -29,6 +31,12 @@ pub(super) fn version() -> OsVersion {
 /// The short name that older networks use, at most 15 characters.
 pub(super) fn name() -> String {
     winsafe::GetComputerName().unwrap_or_default()
+}
+
+pub(super) fn chip() -> String {
+    let key = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
+    let value = HKEY::LOCAL_MACHINE.RegGetValue(Some(key), Some("ProcessorNameString"), RRF::RT_REG_SZ);
+    in_registry(&value.map(|text| text.to_string()).unwrap_or_default())
 }
 
 /// Windows counts its boots here for its own prefetcher.

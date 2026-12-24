@@ -15,8 +15,11 @@ use kinhin_core::host::HostResources;
 use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{Client, Connect, Daemon, Doorway, Error, Incoming, Listen, Outside, Stream, Terminal, Workshop};
-use kinhin_domain::{Forge, HostArch, InstanceNaming, Runtime, RuntimeId, Secret};
+use kinhin_daemon::{
+    Client, Connect, Daemon, DockerFindings, Doorway, Error, ImageFound, Incoming, Listen, Outside, Stream, Terminal,
+    Workshop,
+};
+use kinhin_domain::{Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_schema::rpc::FleetStatus;
 use kinhin_testkit::control::FakeError;
@@ -35,19 +38,26 @@ docker: {image: runner, max_slots: 20}
 runtimes: {default: docker, tart: {enabled: false}}
 isolation: shared
 ";
+/// A reason to [`refuse`](World::refuse) that makes the forge panic instead.
+pub const PANIC: &str = "panic";
 /// Nothing here takes longer. It only ends a test that hangs.
 const LIMIT: Duration = Duration::from_mins(1);
 
 /// Docker, the forges and the hardware.
 pub struct TestOutside {
     pub runtime: Arc<FakeRuntime>,
+    pub host: Arc<FakeRuntime>,
     pub forge: Arc<FakeForge>,
     /// What the next attempts to connect fail with, if they do.
     pub refusals: Arc<Mutex<VecDeque<Option<&'static str>>>>,
     pub has_no_connector: AtomicBool,
+    pub connector_panics: AtomicBool,
+    /// What the doctor finds.
+    pub docker: Mutex<DockerFindings>,
     pub panics: AtomicBool,
 }
 
+#[async_trait]
 impl Outside for TestOutside {
     fn resources(&self) -> HostResources {
         assert!(!self.panics.load(Ordering::SeqCst), "the probe panics");
@@ -67,7 +77,18 @@ impl Outside for TestOutside {
         self.runtime.clone()
     }
 
+    fn host_runtime(&self, _sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
+        self.host.clone()
+    }
+
+    async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {
+        let mut findings = self.docker.lock().unwrap().clone();
+        findings.health = findings.health.filter(|_| docker.is_some());
+        findings
+    }
+
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
+        assert!(!self.connector_panics.load(Ordering::SeqCst), "the connector panics");
         if self.has_no_connector.load(Ordering::SeqCst) {
             return Err(ConnectError::Forge(FakeError::new("no certificates").into()));
         }
@@ -94,7 +115,9 @@ impl ForgeConnector for TestConnector {
         token: Option<Secret<String>>,
     ) -> Result<Arc<dyn Forge>, ConnectError> {
         let name = &account.account.name;
-        if let Some(Some(why)) = self.refusals.lock().unwrap().pop_front() {
+        let refusal = self.refusals.lock().unwrap().pop_front();
+        assert_ne!(refusal, Some(Some(PANIC)));
+        if let Some(Some(why)) = refusal {
             return Err(ConnectError::Forge(FakeError::auth(why).into()));
         }
         let stored = self
@@ -212,9 +235,18 @@ impl World {
             os: Arc::new(FaultyOs::new()),
             outside: Arc::new(TestOutside {
                 runtime: Arc::new(FakeRuntime::new(RuntimeId::Docker)),
+                host: Arc::new(FakeRuntime::new(RuntimeId::Host)),
                 forge: Arc::new(FakeForge::gitea()),
                 refusals: Arc::default(),
                 has_no_connector: AtomicBool::new(false),
+                connector_panics: AtomicBool::new(false),
+                docker: Mutex::new(DockerFindings {
+                    is_installed: true,
+                    health: Some(RuntimeHealth::Ready),
+                    image: Some(ImageFound::Yes(String::new())),
+                    versions: None,
+                    has_sandbox: None,
+                }),
                 panics: AtomicBool::new(false),
             }),
             door: Arc::default(),

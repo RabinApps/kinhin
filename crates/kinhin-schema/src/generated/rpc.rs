@@ -1,5 +1,5 @@
 // Generated from docs/schema/rpc.schema.json by tests/codegen. Do not edit.
-//! The daemon's RPC messages: `docs/schema/rpc.schema.json`.
+//! The daemon's RPC messages: `docs/schema/rpc.schema.json`, and `rpc-rust.schema.json` for what only the Rust daemon has.
 #![allow(clippy::struct_excessive_bools, reason = "the fields mirror the schema")]
 
 use std::collections::BTreeMap;
@@ -449,6 +449,291 @@ pub struct BenchmarkSuiteResult {
     /// `toolchains`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub toolchains: Option<Vec<ToolchainBenchRow>>,
+}
+
+/// `ConfigReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigReply {
+    /// `masked`.
+    pub masked: bool,
+    /// `path`.
+    pub path: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `revision`.
+    pub revision: String,
+    /// `text`.
+    pub text: String,
+}
+
+/// `ConfigValidateRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ConfigValidateRequest {
+    /// `text`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+/// `ConfigValidation`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigValidation {
+    /// `accounts`.
+    pub accounts: Vec<ConfigValidationAccount>,
+    /// `error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// `labels`.
+    pub labels: Vec<String>,
+    /// `notes`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Vec<String>>,
+    /// `path`.
+    pub path: String,
+    /// `runtimeRoutes`.
+    #[serde(rename = "runtimeRoutes")]
+    pub runtime_routes: i64,
+    /// `valid`.
+    pub valid: bool,
+}
+
+/// `ConfigValidationAccount`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ConfigValidationAccount {
+    /// `forge`.
+    pub forge: String,
+    /// `name`.
+    pub name: String,
+    /// `scope`.
+    pub scope: String,
+}
+
+/// `DoctorReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReply {
+    /// `auth`.
+    pub auth: DoctorReplyAuth,
+    /// `capacity`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capacity: Option<DoctorReplyCapacity>,
+    /// `checks`.
+    pub checks: Vec<DoctorReplyCheck>,
+    /// `diskPressure`.
+    #[serde(rename = "diskPressure", skip_serializing_if = "Option::is_none")]
+    pub disk_pressure: Option<DoctorReplyDiskPressure>,
+    /// `docker`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub docker: Option<DoctorReplyDocker>,
+    /// `dockerAvailability`.
+    #[serde(rename = "dockerAvailability")]
+    pub docker_availability: DoctorReplyDockerAvailability,
+    /// `host`.
+    pub host: DoctorReplyHost,
+    /// `notChecked`.
+    #[serde(rename = "notChecked")]
+    pub not_checked: Vec<String>,
+    /// `ready`.
+    pub ready: bool,
+    /// `tokenChecks`.
+    #[serde(rename = "tokenChecks", skip_serializing_if = "Option::is_none")]
+    pub token_checks: Option<Vec<DoctorReplyTokenCheck>>,
+}
+
+/// `DoctorReplyAuth`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyAuth {
+    /// `accounts`.
+    pub accounts: Vec<DoctorReplyAuthAccount>,
+    /// `allGood`.
+    #[serde(rename = "allGood")]
+    pub all_good: bool,
+    /// `forges`.
+    pub forges: Vec<DoctorReplyAuthForge>,
+}
+
+/// `DoctorReplyAuthAccount`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyAuthAccount {
+    /// `detail`.
+    pub detail: String,
+    /// `forge`.
+    pub forge: String,
+    /// `instance`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `scope`.
+    pub scope: String,
+    /// `stored`.
+    pub stored: bool,
+}
+
+/// `DoctorReplyAuthForge`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyAuthForge {
+    /// `configured`.
+    pub configured: bool,
+    /// `detail`.
+    pub detail: String,
+    /// `id`.
+    pub id: String,
+    /// `instance`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    /// `scope`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    /// `stored`.
+    pub stored: bool,
+}
+
+/// `DoctorReplyCapacity`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyCapacity {
+    /// `bindingConstraint`.
+    #[serde(rename = "bindingConstraint")]
+    pub binding_constraint: String,
+    /// `fits`.
+    pub fits: bool,
+    /// `jobSlots`.
+    #[serde(rename = "jobSlots")]
+    pub job_slots: i64,
+    /// `maxConcurrent`.
+    #[serde(rename = "maxConcurrent")]
+    pub max_concurrent: i64,
+    /// `runnersPerVMIgnored`.
+    #[serde(rename = "runnersPerVMIgnored")]
+    pub runners_per_vm_ignored: bool,
+}
+
+/// `DoctorReplyCheck`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyCheck {
+    /// `action`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    /// `detail`.
+    pub detail: String,
+    /// `id`.
+    pub id: String,
+    /// `ok`.
+    pub ok: bool,
+    /// `title`.
+    pub title: String,
+}
+
+/// `DoctorReplyDiskPressure`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyDiskPressure {
+    /// `freeGB`.
+    #[serde(rename = "freeGB")]
+    pub free_gb: i64,
+    /// `instanceDiskGB`.
+    #[serde(rename = "instanceDiskGB")]
+    pub instance_disk_gb: i64,
+    /// `reserveGB`.
+    #[serde(rename = "reserveGB")]
+    pub reserve_gb: i64,
+    /// `runtime`.
+    pub runtime: String,
+}
+
+/// `DoctorReplyDocker`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyDocker {
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `image`.
+    pub image: String,
+    /// `imageArchitecture`.
+    #[serde(rename = "imageArchitecture", skip_serializing_if = "Option::is_none")]
+    pub image_architecture: Option<String>,
+    /// `imageFound`.
+    #[serde(rename = "imageFound")]
+    pub image_found: bool,
+    /// `note`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// `ok`.
+    pub ok: bool,
+    /// `platform`.
+    pub platform: String,
+    /// `runtimeSandbox`.
+    #[serde(rename = "runtimeSandbox", skip_serializing_if = "Option::is_none")]
+    pub runtime_sandbox: Option<String>,
+    /// `sandboxFound`.
+    #[serde(rename = "sandboxFound", skip_serializing_if = "Option::is_none")]
+    pub sandbox_found: Option<bool>,
+    /// `state`.
+    pub state: String,
+    /// `versions`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub versions: Option<DoctorReplyDockerVersions>,
+}
+
+/// `DoctorReplyDockerAvailability`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyDockerAvailability {
+    /// `installed`.
+    pub installed: bool,
+    /// `reason`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// `supported`.
+    pub supported: bool,
+}
+
+/// `DoctorReplyDockerVersions`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyDockerVersions {
+    /// `desktop`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desktop: Option<String>,
+    /// `runc`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runc: Option<String>,
+}
+
+/// `DoctorReplyHost`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyHost {
+    /// `arm64`.
+    pub arm64: bool,
+    /// `freeDiskGB`.
+    #[serde(rename = "freeDiskGB")]
+    pub free_disk_gb: i64,
+    /// `logicalCores`.
+    #[serde(rename = "logicalCores")]
+    pub logical_cores: i64,
+    /// `memoryGB`.
+    #[serde(rename = "memoryGB")]
+    pub memory_gb: i64,
+}
+
+/// `DoctorReplyTokenCheck`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyTokenCheck {
+    /// `account`.
+    pub account: String,
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `forge`.
+    pub forge: String,
+    /// `message`.
+    pub message: String,
+    /// `ok`.
+    pub ok: bool,
+}
+
+/// `DoctorRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct DoctorRequest {
+    /// `checkTokens`.
+    #[serde(rename = "checkTokens", skip_serializing_if = "Option::is_none")]
+    pub check_tokens: Option<bool>,
 }
 
 /// `FleetJobsReportEntry`.
@@ -1034,6 +1319,77 @@ pub struct HealingSnapshot {
     pub events: Vec<HealingEvent>,
 }
 
+/// `HostInfoReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct HostInfoReply {
+    /// `chip`.
+    pub chip: String,
+    /// `cpus`.
+    pub cpus: i64,
+    /// `daemonVersion`.
+    #[serde(rename = "daemonVersion")]
+    pub daemon_version: String,
+    /// `memoryGB`.
+    #[serde(rename = "memoryGB")]
+    pub memory_gb: i64,
+    /// `name`.
+    pub name: String,
+    /// `runtimes`.
+    pub runtimes: Vec<RuntimeId>,
+    /// `setupComplete`.
+    #[serde(rename = "setupComplete")]
+    pub setup_complete: bool,
+    /// `system`.
+    pub system: HostInfoReplySystem,
+}
+
+/// `HostInfoReplySystem`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum HostInfoReplySystem {
+    /// `linux`.
+    Linux,
+    /// `macos`.
+    Macos,
+    /// `windows`.
+    Windows,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl HostInfoReplySystem {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Linux, Self::Macos, Self::Windows];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Linux => "linux",
+            Self::Macos => "macos",
+            Self::Windows => "windows",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for HostInfoReplySystem {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "linux" => Self::Linux,
+            "macos" => Self::Macos,
+            "windows" => Self::Windows,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<HostInfoReplySystem> for String {
+    fn from(value: HostInfoReplySystem) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
 /// `HostUsage`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct HostUsage {
@@ -1415,6 +1771,14 @@ pub enum RpcMethod {
     HealingDismiss,
     /// `telemetry_status`.
     TelemetryStatus,
+    /// `config_get`.
+    ConfigGet,
+    /// `config_validate`.
+    ConfigValidate,
+    /// `doctor`.
+    Doctor,
+    /// `host_info`.
+    HostInfo,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -1451,6 +1815,10 @@ impl RpcMethod {
         Self::HealingApprove,
         Self::HealingDismiss,
         Self::TelemetryStatus,
+        Self::ConfigGet,
+        Self::ConfigValidate,
+        Self::Doctor,
+        Self::HostInfo,
     ];
 
     /// The value as it is written.
@@ -1486,6 +1854,10 @@ impl RpcMethod {
             Self::HealingApprove => "healing_approve",
             Self::HealingDismiss => "healing_dismiss",
             Self::TelemetryStatus => "telemetry_status",
+            Self::ConfigGet => "config_get",
+            Self::ConfigValidate => "config_validate",
+            Self::Doctor => "doctor",
+            Self::HostInfo => "host_info",
             Self::Unknown(raw) => raw,
         }
     }
@@ -1523,6 +1895,10 @@ impl From<String> for RpcMethod {
             "healing_approve" => Self::HealingApprove,
             "healing_dismiss" => Self::HealingDismiss,
             "telemetry_status" => Self::TelemetryStatus,
+            "config_get" => Self::ConfigGet,
+            "config_validate" => Self::ConfigValidate,
+            "doctor" => Self::Doctor,
+            "host_info" => Self::HostInfo,
             _ => Self::Unknown(raw),
         }
     }
@@ -2046,10 +2422,28 @@ pub const METHODS: &[MethodSpec] = &[
         response: None,
     },
     MethodSpec {
+        method: RpcMethod::ConfigGet,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("ConfigReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::ConfigValidate,
+        gated: false,
+        request: Some(PayloadSpec::optional("ConfigValidateRequest")),
+        response: Some(PayloadSpec::required("ConfigValidation")),
+    },
+    MethodSpec {
         method: RpcMethod::DeleteVm,
         gated: true,
         request: Some(PayloadSpec::required("VMDeleteRequest")),
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::Doctor,
+        gated: false,
+        request: Some(PayloadSpec::optional("DoctorRequest")),
+        response: Some(PayloadSpec::required("DoctorReply")),
     },
     MethodSpec {
         method: RpcMethod::Drain,
@@ -2074,6 +2468,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: None,
         response: Some(PayloadSpec::required("HealingSnapshot")),
+    },
+    MethodSpec {
+        method: RpcMethod::HostInfo,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("HostInfoReply")),
     },
     MethodSpec {
         method: RpcMethod::Logs,

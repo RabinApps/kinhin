@@ -1,6 +1,6 @@
 # 08 CLI
 
-> **Phase:** P4 · **Status:** Not started · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** G3
+> **Phase:** P4 · **Status:** Started · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** G3
 > **Primary sources:** `Sources/kinhin/` (10.2k; `Commands/*`, `MCP/`, `Spec/`), `scripts/golden/`, `Tests/KinhinCLITests/` (7.9k), `npm/`
 > **Destination:** `kinhin-cli` (clap)
 
@@ -29,6 +29,17 @@ RPC for daemon-backed commands; in-process crate calls for offline commands (con
 5. Heal, bench, telemetry, update, video, mobile, workflow, sandbox, reset, cleanup, issue, alerts. Exit: golden equal. Test: same.
 6. MCP server mode and spec export. Exit: spec output equal. Test: spec golden.
 7. Completions, error messages and interrupt handling (`InterruptBridge`). Exit: manual checklist plus `scripts/e2e.sh`. Test: e2e with the Rust CLI.
+
+### What exists
+
+`kinhin-rs` has `daemon`, `daemon install`, `daemon restart`, `daemon uninstall`, and the commands that control a fleet. A service has the same name
+as Swift's, so installing one replaces the other. What differs from Swift:
+
+- The service file is only readable by its user, and a variable that is not text is left out of it instead of dropping all of them.
+- A debug build refuses to install itself because of how it was built, not because of its path.
+- On Windows the three commands refuse with exit code 4 until [14](14-windows-host.md) brings the service.
+- `status` does not say yet that the daemon has another version than the command.
+- The systemd unit has `KillMode=process`, so that a restart of the service leaves the runners of [host mode](13-linux-host.md) alone.
 
 ## Test migration
 `KinhinCLITests/*` ported; `scripts/golden` is the cross-implementation suite; the Swift CLI keeps running them until deleted.

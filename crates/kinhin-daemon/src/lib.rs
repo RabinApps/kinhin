@@ -1,7 +1,7 @@
 //! RPC server, client and service lifecycle. The protocol is `docs/rpc-protocol.md`.
 //!
 //! [`Daemon`] is the whole daemon: it loads the config, runs the fleet engine and serves the RPC. [`Terminal`] runs the
-//! engine without the RPC, for `kinhin start` with no daemon. The restart and the service files are not ported yet.
+//! engine without the RPC, for `kinhin start` with no daemon. [`InstalledDaemon`] is the daemon as a service of the user's.
 //!
 //! Underneath, a daemon takes its [`DaemonLock`], [`bind`]s the socket and runs a [`Server`] until its token is cancelled:
 //!
@@ -45,8 +45,10 @@
 //! | `lock` | Lets one daemon run per support directory |
 //! | `workshop` | Turns the config file into an engine |
 //! | `service` | Carries out calls with that engine, or says why there is none |
+//! | `doctor` | Turns what was found on the machine into the doctor's report |
 //! | `fleet_status` | The engine's status on the wire |
 //! | `handoff` | What a restart passes on |
+//! | `installed` | Installs, restarts and removes the service that runs the daemon |
 //! | `run` | The daemon from its start to its end |
 //! | `signals` | Hears that the process has to end |
 #![forbid(unsafe_code)]
@@ -54,10 +56,12 @@
 mod call;
 mod client;
 mod dispatch;
+mod doctor;
 mod error;
 mod fleet_status;
 mod handler;
 mod handoff;
+mod installed;
 mod lock;
 mod run;
 mod server;
@@ -75,6 +79,7 @@ pub use call::{Call, DRAIN_LEASE};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
+pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
 pub use lock::DaemonLock;
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
@@ -82,7 +87,9 @@ pub use signals::EndRequests;
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
 pub use kinhin_fleet::Timings;
-pub use workshop::{Built, Outside, SetupError, ThisMachine, Workshop};
+// For the program of the daemon, which also has to be the process that looks after a runner.
+pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+pub use workshop::{Built, DockerFindings, ImageFound, Outside, SetupError, ThisMachine, Workshop};
 
 /// The daemon's socket.
 #[must_use]

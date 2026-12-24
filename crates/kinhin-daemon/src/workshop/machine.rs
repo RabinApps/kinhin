@@ -4,19 +4,22 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use kinhin_config::Docker;
 use kinhin_core::clock::Clock;
-use kinhin_core::command::{Reach, SystemRunner};
+use kinhin_core::command::CommandRunner;
 use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{InstanceNaming, Runtime};
+use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime};
 use kinhin_fleet::{ConnectError, ForgeConnector, GiteaConnector, TokenSource};
 use kinhin_forges::SystemPacer;
-use kinhin_runtimes::{ContainerSandbox, DockerRuntime, DockerSettings, Host, system_interfaces};
+use kinhin_runtimes::{
+    ContainerSandbox, DockerRuntime, DockerSettings, Host, HostRuntime, HostSettings, system_interfaces,
+};
 
-use super::Outside;
+use super::{DockerFindings, Outside};
 
 /// The machine this process runs on: its Docker, and the forges over HTTP.
 pub struct ThisMachine {
@@ -28,6 +31,10 @@ pub struct ThisMachine {
     pub path: Option<OsString>,
     /// The `docker` command, when it is not to be looked for.
     pub docker: Option<PathBuf>,
+    /// Runs that command.
+    pub runner: Arc<dyn CommandRunner>,
+    /// kinhin's own command, which looks after each runner on the machine itself.
+    pub supervisor: PathBuf,
     /// Where short-lived files go.
     pub temporary_directory: PathBuf,
     /// The file system.
@@ -42,6 +49,34 @@ pub struct ThisMachine {
     pub naming: InstanceNaming,
 }
 
+impl ThisMachine {
+    pub(super) fn docker_runtime(&self, docker: &Docker) -> DockerRuntime {
+        let host = Host {
+            os: host::OS,
+            home: self.home.clone(),
+            path: self.path.clone(),
+            temporary_directory: self.temporary_directory.clone(),
+            files: Arc::clone(&self.os),
+            interfaces: system_interfaces,
+        };
+        DockerRuntime::new(
+            settings(docker, self.docker.clone()),
+            self.naming.clone(),
+            host,
+            self.services(),
+        )
+    }
+
+    fn services(&self) -> kinhin_runtimes::Services {
+        kinhin_runtimes::Services {
+            runner: Arc::clone(&self.runner),
+            redactor: Arc::clone(&self.redactor),
+            log: self.log.clone(),
+        }
+    }
+}
+
+#[async_trait]
 impl Outside for ThisMachine {
     fn resources(&self) -> HostResources {
         HostResources::measure(&*self.os, &self.support)
@@ -52,25 +87,17 @@ impl Outside for ThisMachine {
     }
 
     fn runtime(&self, docker: &Docker) -> Arc<dyn Runtime> {
-        let services = kinhin_runtimes::Services {
-            runner: Arc::new(SystemRunner::new(Reach::Process)),
-            redactor: Arc::clone(&self.redactor),
-            log: self.log.clone(),
-        };
-        let host = Host {
-            os: host::OS,
-            home: self.home.clone(),
-            path: self.path.clone(),
-            temporary_directory: self.temporary_directory.clone(),
-            files: Arc::clone(&self.os),
-            interfaces: system_interfaces,
-        };
-        Arc::new(DockerRuntime::new(
-            settings(docker, self.docker.clone()),
-            self.naming.clone(),
-            host,
-            services,
-        ))
+        Arc::new(self.docker_runtime(docker))
+    }
+
+    fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
+        let settings = HostSettings::new(self.support.clone(), self.supervisor.clone(), sandbox);
+        let files = Arc::clone(&self.os);
+        Arc::new(HostRuntime::new(settings, self.naming.clone(), files, self.services()))
+    }
+
+    async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {
+        self.docker_findings(docker).await
     }
 
     fn connector(&self, tokens: Arc<dyn TokenSource>) -> Result<Arc<dyn ForgeConnector>, ConnectError> {
@@ -91,10 +118,14 @@ fn settings(docker: &Docker, binary: Option<PathBuf>) -> DockerSettings {
     DockerSettings {
         cpus: size(docker.cpus),
         memory_gb: size(docker.memory_gb),
-        sandbox: docker.runtime_sandbox.map(|kernel| match kernel {
-            kinhin_config::ContainerSandbox::Gvisor => ContainerSandbox::GVisor,
-        }),
+        sandbox: docker.runtime_sandbox.map(sandbox),
         binary,
         ..DockerSettings::new(&docker.image, docker.platform)
+    }
+}
+
+pub(super) const fn sandbox(kernel: kinhin_config::ContainerSandbox) -> ContainerSandbox {
+    match kernel {
+        kinhin_config::ContainerSandbox::Gvisor => ContainerSandbox::GVisor,
     }
 }

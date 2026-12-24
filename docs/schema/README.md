@@ -76,3 +76,13 @@ KINHIN_UPDATE_RPC_SCHEMA=1 swift test --filter RPCSchemaTests
 a key removed or retyped does. `RPCSchemaSamples` holds one fully filled sample per type, and `RPCMethod`'s contract is an
 exhaustive `switch`, so a new field or method needs its sample before the tests pass. `Tests/Contract` validates every call it
 makes to a real daemon against the file.
+
+## Methods of the Rust daemon
+
+[rpc-rust.schema.json](rpc-rust.schema.json) has the methods that only the Rust daemon answers, in the same form. It is written by hand,
+because there is no Swift type to generate it from. A reference to a type of the other file starts with its name:
+`rpc.schema.json#/$defs/RuntimeID`. After a change to either file, generate the Rust and Dart types, which are made from both:
+
+```bash
+KINHIN_UPDATE_SCHEMA_TYPES=1 cargo test -p kinhin-schema --test codegen
+```

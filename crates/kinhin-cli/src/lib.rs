@@ -32,6 +32,7 @@ use arguments::parse;
 /// | 1 | It ran, and something needs attention, such as no daemon; or a failure of no other kind |
 /// | 2 | The command line is wrong |
 /// | 3, 4, 5 | The config, the runtime or daemon, or a token is the problem |
+/// | 130 | The user asked it to end before it was done |
 pub async fn run(process: Process) -> u8 {
     let (machine, mut output) = process.split();
     match parse(&machine.arguments) {

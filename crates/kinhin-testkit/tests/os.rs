@@ -82,6 +82,9 @@ fn conforms(os: &dyn Os) {
     os.random(&mut second).unwrap();
     assert_ne!(first, second);
 
+    // The tests just wrote to it.
+    assert!(!os.is_read_only_volume(root.path()).unwrap());
+
     on_this_system(os, root.path());
 }
 
@@ -186,6 +189,7 @@ fn each_call_fails_when_planned_and_only_then() {
         LockExclusive => os.lock_exclusive(&lock_files[0]);
         TryLockExclusive => os.try_lock_exclusive(&lock_files[1]);
         TryLockShared => os.try_lock_shared(&lock_files[2]);
+        IsReadOnlyVolume => os.is_read_only_volume(root.path());
         Random => os.random(&mut buffer);
         Rename => os.rename(&path, &root.path().join("moved"));
         RemoveFile => os.remove_file(&root.path().join("moved"));
@@ -257,7 +261,9 @@ fn users_owners_and_transfer_sizes_can_be_set() {
     os.act_as(501);
     os.report_owner(502);
     os.limit_transfers(2);
+    os.report_read_only_volumes();
 
+    assert!(os.is_read_only_volume(root.path()).unwrap());
     assert_eq!(os.effective_user(), 501);
     assert_eq!(os.metadata(root.path()).unwrap().owner, 502);
     assert_eq!(os.file_metadata(&file).unwrap().owner, 502);

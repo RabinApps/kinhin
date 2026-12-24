@@ -2,18 +2,24 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::future::poll_fn;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 
 use async_trait::async_trait;
 use kinhin_cli::{EndRequest, Process};
 use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_core::paths::Platform;
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{Client, Connect, Error, Stream};
+use kinhin_domain::BuildKind;
+use kinhin_testkit::command::FakeRunner;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, duplex, split};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 /// A stream that keeps what is written to it.
 #[derive(Clone, Default)]
@@ -123,6 +129,14 @@ pub struct World {
     pub clock: Arc<dyn Clock>,
     pub redactor: fn() -> Result<LogRedactor, regex::Error>,
     pub listen: fn() -> io::Result<EndRequest>,
+    /// Requests to end a command that puts something back. Each `()` is one.
+    pub interrupts: Arc<Mutex<Option<UnboundedReceiver<()>>>>,
+    pub is_deaf: bool,
+    pub platform: Platform,
+    pub build: BuildKind,
+    pub executable: fn() -> io::Result<PathBuf>,
+    pub runner: Arc<FakeRunner>,
+    pub log: Buffer,
 }
 
 impl World {
@@ -135,6 +149,13 @@ impl World {
             redactor: LogRedactor::new,
             // The process is asked to end at once.
             listen: || Ok(Box::pin(async {})),
+            interrupts: Arc::default(),
+            is_deaf: false,
+            platform: Platform::CURRENT,
+            build: BuildKind::CURRENT,
+            executable: || Ok("/usr/local/bin/kinhin-rs".into()),
+            runner: Arc::new(FakeRunner::new()),
+            log: Buffer::default(),
             folder,
         };
         let support = world.support().into_os_string();
@@ -168,6 +189,7 @@ impl World {
     pub async fn run(&self, arguments: &[&str]) -> Outcome {
         let (stdout, stderr) = (Buffer::default(), Buffer::default());
         let daemon = self.daemon.clone();
+        let (interrupts, is_deaf) = (self.interrupts.clone(), self.is_deaf);
         let code = kinhin_cli::run(Process {
             arguments: ["kinhin-rs"].iter().chain(arguments).map(OsString::from).collect(),
             environment: self.environment.clone(),
@@ -176,10 +198,24 @@ impl World {
             temporary_directory: self.folder.path().to_owned(),
             stdout: Box::new(stdout.clone()),
             stderr: Box::new(stderr.clone()),
-            log: Box::new(io::sink()),
+            log: Box::new(self.log.clone()),
             clock: self.clock.clone(),
             redactor: self.redactor,
             listen: self.listen,
+            listen_in_terminal: Box::new(move || {
+                if is_deaf {
+                    return Err(io::ErrorKind::Unsupported.into());
+                }
+                let mut interrupts = interrupts.lock().unwrap().take();
+                Ok(Box::pin(poll_fn(move |context| match &mut interrupts {
+                    Some(interrupts) => interrupts.poll_recv(context).map(Option::unwrap),
+                    None => Poll::Pending,
+                })))
+            }),
+            platform: self.platform,
+            build: self.build,
+            executable: self.executable,
+            runner: self.runner.clone(),
             connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
         })
         .await;

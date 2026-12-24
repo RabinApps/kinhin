@@ -41,7 +41,7 @@ pub fn rpc(rpc: &Rpc) -> Result<String> {
     body.push_str("];\n");
     file(
         "rpc.schema.json",
-        "The daemon's RPC messages: `docs/schema/rpc.schema.json`.",
+        "The daemon's RPC messages: `docs/schema/rpc.schema.json`, and `rpc-rust.schema.json` for what only the Rust daemon has.",
         &body,
     )
 }

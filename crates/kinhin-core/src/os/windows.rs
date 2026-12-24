@@ -79,6 +79,11 @@ pub(super) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
     })
 }
 
+#[allow(clippy::unnecessary_wraps, reason = "the call can fail on the other systems")]
+pub(super) fn is_read_only_volume(_path: &Path) -> io::Result<bool> {
+    Ok(false)
+}
+
 pub(super) fn effective_user() -> u32 {
     0
 }

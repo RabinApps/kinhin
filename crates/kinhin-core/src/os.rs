@@ -150,6 +150,9 @@ pub trait Os: Send + Sync {
     fn try_lock_shared(&self, file: &File) -> io::Result<()>;
     /// Room on the file system that holds `path`, which must be a directory on Windows.
     fn disk_space(&self, path: &Path) -> io::Result<DiskSpace>;
+    /// Whether nothing can be written to the volume that holds `path`, such as a disk image. Always false on Windows, where
+    /// nothing asks yet.
+    fn is_read_only_volume(&self, path: &Path) -> io::Result<bool>;
     /// Fills `buffer` with unpredictable bytes.
     fn random(&self, buffer: &mut [u8]) -> io::Result<()>;
     /// The user id this process acts as; always 0 on Windows, which has none.
@@ -239,6 +242,10 @@ impl Os for SystemOs {
 
     fn disk_space(&self, path: &Path) -> io::Result<DiskSpace> {
         platform::disk_space(path)
+    }
+
+    fn is_read_only_volume(&self, path: &Path) -> io::Result<bool> {
+        platform::is_read_only_volume(path)
     }
 
     fn random(&self, buffer: &mut [u8]) -> io::Result<()> {

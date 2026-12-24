@@ -1,6 +1,7 @@
 //! The commands. `RunCommands.swift`.
 
 mod control;
+mod service;
 mod start;
 mod status;
 
@@ -21,7 +22,8 @@ const LOG_LINES: (usize, usize) = (50, 5_000);
 /// Runs `command` and returns the exit code of a command that did not fail.
 pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output) -> Result<u8, Failure> {
     match command {
-        Command::Daemon => daemon(machine).await,
+        Command::Daemon { service: None } => daemon(machine).await,
+        Command::Daemon { service: Some(command) } => service::run(machine, command, output).await,
         Command::Status(format) => status::run(machine, format, output).await,
         Command::Start => start::run(machine, output).await,
         Command::Stop(format) => control::run(&machine, Action::Stop, format, output).await,

@@ -17,6 +17,15 @@ impl EndRequests {
     pub fn listen() -> io::Result<Self> {
         platform::listen().map(Self)
     }
+
+    /// Starts to listen, also for the terminal being closed (SIGHUP). For a command that has something to put back when its
+    /// user goes away, not for a daemon: `nohup` keeps one running by having it ignore exactly that.
+    ///
+    /// # Errors
+    /// When the system does not let this process handle them.
+    pub fn listen_in_terminal() -> io::Result<Self> {
+        platform::listen_in_terminal().map(Self)
+    }
 }
 
 impl Future for EndRequests {
@@ -35,28 +44,31 @@ mod platform {
     use tokio::signal::unix::{Signal, SignalKind, signal};
 
     #[derive(Debug)]
-    pub(super) struct Signals {
-        terminate: Signal,
-        interrupt: Signal,
-    }
+    pub(super) struct Signals(Vec<Signal>);
 
     pub(super) fn listen() -> io::Result<Signals> {
-        on([SignalKind::terminate(), SignalKind::interrupt()])
+        on(&[SignalKind::terminate(), SignalKind::interrupt()])
     }
 
-    fn on([terminate, interrupt]: [SignalKind; 2]) -> io::Result<Signals> {
-        Ok(Signals {
-            terminate: signal(terminate)?,
-            interrupt: signal(interrupt)?,
-        })
+    pub(super) fn listen_in_terminal() -> io::Result<Signals> {
+        on(&[SignalKind::terminate(), SignalKind::interrupt(), SignalKind::hangup()])
+    }
+
+    fn on(kinds: &[SignalKind]) -> io::Result<Signals> {
+        kinds
+            .iter()
+            .copied()
+            .map(signal)
+            .collect::<io::Result<_>>()
+            .map(Signals)
     }
 
     impl Signals {
         pub(super) fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {
-            let signals = [&mut self.terminate, &mut self.interrupt];
             // Each has to be asked, so that each wakes the task.
-            let is_asked = signals.map(|signal| signal.poll_recv(context).is_ready());
-            if is_asked.contains(&true) {
+            let signals = self.0.iter_mut();
+            let asked = signals.filter_map(|signal| signal.poll_recv(context).is_ready().then_some(()));
+            if asked.count() > 0 {
                 Poll::Ready(())
             } else {
                 Poll::Pending
@@ -81,10 +93,19 @@ mod platform {
         }
 
         #[tokio::test]
+        async fn a_command_in_a_terminal_also_hears_that_it_closes() {
+            let mut signals = EndRequests::listen_in_terminal().unwrap();
+            for number in [Number::HUP, Number::TERM, Number::INT] {
+                kill_process(getpid(), number).unwrap();
+                (&mut signals).await;
+            }
+        }
+
+        #[tokio::test]
         async fn a_signal_nobody_may_handle_is_refused() {
             let kill = SignalKind::from_raw(9);
-            assert!(on([kill, SignalKind::interrupt()]).is_err());
-            assert!(on([SignalKind::terminate(), kill]).is_err());
+            assert!(on(&[kill, SignalKind::interrupt()]).is_err());
+            assert!(on(&[SignalKind::terminate(), kill]).is_err());
         }
     }
 }
@@ -103,6 +124,11 @@ mod platform {
         ctrl_c().map(Signals)
     }
 
+    /// Windows ends the processes of a terminal that closes, and leaves them no time for anything.
+    pub(super) fn listen_in_terminal() -> io::Result<Signals> {
+        listen()
+    }
+
     impl Signals {
         pub(super) fn poll(&mut self, context: &mut Context<'_>) -> Poll<()> {
             self.0.poll_recv(context).map(drop)
@@ -118,9 +144,10 @@ mod platform {
         /// Nothing can press Ctrl-C for this process alone, so this only shows that it waits.
         #[tokio::test(start_paused = true)]
         async fn it_waits_for_ctrl_c() {
-            let signals = EndRequests::listen().unwrap();
-            let waited = tokio::time::timeout(Duration::from_secs(1), signals).await;
-            assert!(waited.is_err());
+            for listen in [EndRequests::listen, EndRequests::listen_in_terminal] {
+                let waited = tokio::time::timeout(Duration::from_secs(1), listen().unwrap()).await;
+                assert!(waited.is_err());
+            }
         }
     }
 }

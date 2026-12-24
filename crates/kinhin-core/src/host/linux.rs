@@ -5,6 +5,7 @@ use std::{fs, thread};
 use kinhin_domain::OsVersion;
 use rustix::system::{sysinfo, uname};
 
+use super::chip::in_cpuinfo;
 use super::{cores, release};
 
 pub(super) fn logical_cores() -> u32 {
@@ -24,6 +25,10 @@ pub(super) fn version() -> OsVersion {
 
 pub(super) fn name() -> String {
     uname().nodename().to_string_lossy().into_owned()
+}
+
+pub(super) fn chip() -> String {
+    in_cpuinfo(&fs::read_to_string("/proc/cpuinfo").unwrap_or_default())
 }
 
 pub(super) fn boot_id() -> Option<String> {

@@ -67,6 +67,10 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::ReloadConfig, Call::ReloadConfig),
         (RpcMethod::HealingStatus, Call::HealingStatus),
         (RpcMethod::TelemetryStatus, Call::TelemetryStatus),
+        (RpcMethod::HostInfo, Call::HostInfo),
+        (RpcMethod::ConfigGet, Call::ConfigGet),
+        (RpcMethod::ConfigValidate, Call::ConfigValidate { text: None }),
+        (RpcMethod::Doctor, Call::Doctor { check_tokens: false }),
     ]
 }
 
@@ -156,6 +160,18 @@ fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
             Call::HealingApprove { id: id("vm") },
         ),
         (RpcMethod::HealingDismiss, named, Call::HealingDismiss { id: id("vm") }),
+        (
+            RpcMethod::ConfigValidate,
+            Some(json!({"text": "accounts: []"})),
+            Call::ConfigValidate {
+                text: Some(id("accounts: []")),
+            },
+        ),
+        (
+            RpcMethod::Doctor,
+            Some(json!({"checkTokens": true})),
+            Call::Doctor { check_tokens: true },
+        ),
     ]
 }
 
@@ -375,4 +391,13 @@ async fn logs_with_an_impossible_date_are_refused() {
         error.to_string(),
         "daemon rejected the request: the date is outside the years 1 to 9999"
     );
+}
+
+/// Another text than the client meant must not be checked in its place.
+#[tokio::test]
+async fn a_text_to_check_has_to_be_a_text() {
+    let daemon = Daemon::start();
+    let answer = daemon.call(RpcMethod::ConfigValidate, Some(json!({"text": 1})));
+    assert_eq!(shown(&answer.await.unwrap()), refused(r#"expected {"text": "..."}"#));
+    assert_eq!(daemon.engine.calls(), []);
 }

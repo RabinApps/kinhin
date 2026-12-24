@@ -89,3 +89,8 @@ fn every_machine_tells_its_boot() {
     assert!(!boot.is_empty());
     assert_eq!(host::boot_id(), Some(boot));
 }
+
+#[test]
+fn the_processor_has_a_name() {
+    assert!(!host::chip().is_empty());
+}

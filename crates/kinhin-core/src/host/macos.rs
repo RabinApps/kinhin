@@ -27,10 +27,18 @@ pub(super) fn name() -> String {
     uname().nodename().to_string_lossy().into_owned()
 }
 
-/// Asks the tool: the call behind it needs unsafe code. Takes a few milliseconds.
+pub(super) fn chip() -> String {
+    sysctl("machdep.cpu.brand_string").unwrap_or_default()
+}
+
 pub(super) fn boot_id() -> Option<String> {
+    sysctl("kern.bootsessionuuid")
+}
+
+/// Asks the tool: the call behind it needs unsafe code. Takes a few milliseconds.
+fn sysctl(name: &str) -> Option<String> {
     let mut sysctl = Command::new("/usr/sbin/sysctl");
-    let answer = sysctl.args(["-n", "kern.bootsessionuuid"]).output().ok();
-    let id = answer.map(|answer| String::from_utf8_lossy(&answer.stdout).trim().to_owned());
-    id.filter(|id| !id.is_empty())
+    let answer = sysctl.args(["-n", name]).output().ok();
+    let value = answer.map(|answer| String::from_utf8_lossy(&answer.stdout).trim().to_owned());
+    value.filter(|value| !value.is_empty())
 }
