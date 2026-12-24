@@ -28,7 +28,7 @@
 | `client/` | `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |
-| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake and the login item. Each has a real version and a fake one for tests |
+| `desktop/` | nothing | What the app uses of the system, an interface each: `Desktop` (links, paths, files), and in `SystemServices` the window, the Mac's menus, the tray, notifications, staying awake, the login item and the Mac's Shortcuts actions. Each has a real version and a fake one for tests |
 | `i18n/` | nothing | The strings and slang's generated code |
 | `ui/` | `desktop`, `i18n`, `models`, `rpc`, `schema`, `state` | `theme/`, `components/`, `words/`, `shell/`, `sheets/`, `pages/` |
 
@@ -155,6 +155,28 @@ A debug build cannot be on the list. After a moved app, the entry follows it.
 | macOS 13 and later | `macos/Runner/LoginItemChannel.swift` calls `SMAppService`. Not nativeapi: it answers "no" both for a refusal and for a missing approval. On macOS 12 the switch is disabled | Not yet |
 | Windows | nativeapi writes the Run key of the registry | Not yet |
 
+**Shortcuts and Siri.** The App Intents are in `macos/Runner/Intents/`, in the Runner target, because Xcode extracts what the system knows of them from there. They only ask Dart, over the
+channel `kinhin/intents`. `state/fleet_intents.dart` decides and acts through the app's own controllers, so the window, the menus and the tray follow. `ui/words/intents_text.dart` has the sentences,
+and `ui/system/intents_host.dart` connects the two.
+
+- **Start.** The system may start the app for an intent. `IntentChannel` waits up to 20 seconds until Dart says `ready`, and then the intent fails with a sentence. Whether a window opens is up to the
+  launch mode, as in the Swift app; an intent opens none.
+- **No old answers.** Each intent asks the daemon first, so it does not matter whether a poll has happened. It asks about setup too, and says so when setup is not finished.
+- **One action at a time.** `LiveController.act` ignores a second action, so an intent looks before it acts: during a start or stop it fails with "Try again in a moment", and any other action it
+  waits for.
+- **A second copy** of the app ends before Dart says `ready`, so only the first copy ever acts. If the system starts a second one for an intent, which takes two copies with one bundle id in different
+  folders, the shortcut fails and the first copy's window opens.
+- **Old daemons** have no `config_edit` and no `doctor`, so auto-resume and diagnostics say that they need a newer one.
+- **Words.** Titles, descriptions and parameters are in `Intents/Localizable.xcstrings`, a part of the Swift app's catalog. The phrases are in English only, as there. They contain the app's name,
+  which must be `kinhin` for them to be the same.
+- **Versions.** The actions need macOS 13 and the phrases macOS 14, and the app starts on 12. The Swift app needs 15. With the same minimum here the `@available` marks could go, and nobody who has
+  the Swift app would lose anything.
+- **Names.** Saved shortcuts depend on them; see [11](11-packaging-release.md#interfaces-and-contracts). `test/desktop/mac_intents_test.dart` compares every declaration and translation with the Swift
+  app's.
+
+Not run on a Mac yet. `app-check.sh --build` checks there that the metadata and the languages are in the app. By hand: run each action from Shortcuts with the app closed, hidden and open; pick a VM;
+say a phrase to Siri; and open a shortcut that was made with the Swift app.
+
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
 
 ## 7. Tests
@@ -190,7 +212,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Settings:** updates need a plugin. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
-- **macOS only:** no Shortcuts and Siri actions (`Intents/`).
+- **Shortcuts and Siri:** not tried on a Mac. Auto-resume and diagnostics wait for the daemon's methods. `doctor` must answer with `ready` and `checks`, as `kinhin doctor --json` does.
 - **"Menu bar only" at login on Linux:** if the app starts before the desktop's panel, it finds no tray and opens its window.
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs

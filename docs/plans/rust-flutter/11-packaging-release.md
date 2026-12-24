@@ -22,6 +22,12 @@ Produce signed, updatable artifacts for macOS, Linux and Windows from the Rust a
 ## Interfaces and contracts
 Update feed and signature format unchanged. Binary names `kinhin`, `kinhin-app`; install paths unchanged on macOS.
 
+**Saved shortcuts.** A shortcut that a user made with the Swift app names its action by the app's bundle id, its signing team and the name of the Swift type, and its values by the names of the parameters.
+Apple documents only the type's part (`persistentIdentifier`); the rest is what people found in exported shortcuts. So the bundle that replaces the Swift app must keep:
+- the bundle id `com.RabinApps.kinhin` (the Flutter app has `com.RabinApps.kinhinApp` until then) and the same Developer ID team;
+- the types and parameters in `app/macos/Runner/Intents/`, and the Swift module name `kinhin_app`: set `PRODUCT_MODULE_NAME` when `PRODUCT_NAME` changes;
+- the app's name `kinhin`, which is part of every Siri phrase.
+
 ## Work breakdown
 1. Build and sign macOS app bundle containing Flutter app, Rust daemon, CLI and helper. Exit: notarized DMG installs. Test: `install-test.sh`.
 2. Update path: old Swift install updates to the new bundle through the existing appcast. Exit: upgrade preserves state and Keychain access. Test: upgrade test from the last Swift release.
@@ -44,7 +50,7 @@ Ship the Rust CLI as an opt-in channel first. Rollback: appcast serves the previ
 
 ## Definition of done
 - [ ] Artifacts for the three OSes built and verified in CI.
-- [ ] Upgrade from the last Swift release verified.
+- [ ] Upgrade from the last Swift release verified, with a shortcut that was saved before it.
 - [ ] Update feed unchanged for old clients.
 
 **Open questions:** AppImage versus tarball for Linux; winget-only versus store listing on Windows.
