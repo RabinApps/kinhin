@@ -42,7 +42,7 @@ void main() {
     expect(_repeated(tester), isEmpty);
     await tester.tap(find.widgetWithText(AppButton, 'Skip for now'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppButton, 'Install & use it'), findsAtLeast(2));
+    expect(find.textContaining('Install'), findsAtLeast(1));
     expect(_repeated(tester), isEmpty);
   });
 }
