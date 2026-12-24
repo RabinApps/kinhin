@@ -35,4 +35,11 @@ void main() {
     expect(socket(HostOs.windows, {'KINHIN_SUPPORT_DIR': 's'}), r'C:\work\s\daemon.sock');
     expect(socket(HostOs.macos, {'HOME': '/U', 'KINHIN_SUPPORT_DIR': ''}), contains('Application Support'));
   });
+
+  test('the socket is in the support directory', () {
+    expect(
+      supportDirectory(os: HostOs.linux, environment: {'HOME': '/home/a'}, workingDirectory: '/'),
+      '/home/a/.local/share/Kinhin',
+    );
+  });
 }
