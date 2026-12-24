@@ -691,6 +691,29 @@ void main() {
     }
   });
 
+  testWidgets('a segment that has the keyboard has a ring, and a box that has it is lit', (tester) async {
+    await showWidget(
+      tester,
+      Column(
+        children: [
+          AppSegments(value: 1, options: const {1: 'One', 2: 'Two'}, onChanged: (_) {}),
+          ChoiceBox(selected: false, onTap: () {}, child: const Text('Box')),
+        ],
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final segment = tester.widget<Material>(
+      find.descendant(of: find.widgetWithText(TextButton, 'One'), matching: find.byType(Material)),
+    );
+    expect((segment.shape! as OutlinedBorder).side, BorderSide(color: KinhinColors.light.accentText, width: 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final box = tester.element(find.text('Box')).findAncestorWidgetOfExactType<Material>()!;
+    expect(box.color, KinhinColors.light.surface, reason: 'the light is drawn on the box, not behind it');
+  });
+
   testWidgets('the mark of the keyboard shows only while the keyboard is used', (tester) async {
     await showWidget(tester, FocusMarks(child: AppButton('Save', onPressed: () {})));
     FocusHighlightMode mode() => FocusManager.instance.highlightMode;

@@ -144,17 +144,23 @@ class AppSegments<T> extends StatelessWidget {
               inMutuallyExclusiveGroup: true,
               child: TextButton(
                 onPressed: onChanged == null ? null : () => onChanged!(option),
-                style: TextButton.styleFrom(
-                  backgroundColor: option == value ? colors.surface : null,
-                  foregroundColor: option == value ? colors.text : colors.textMuted,
-                  textStyle: Theme.of(context).textTheme.labelLarge,
-                  minimumSize: const Size(56, 28),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
-                  side: BorderSide(color: option == value ? colors.line : Colors.transparent),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                ),
+                style:
+                    TextButton.styleFrom(
+                      backgroundColor: option == value ? colors.surface : null,
+                      foregroundColor: option == value ? colors.text : colors.textMuted,
+                      textStyle: Theme.of(context).textTheme.labelLarge,
+                      minimumSize: const Size(56, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.standard,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    ).copyWith(
+                      side: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.focused)
+                            ? BorderSide(color: colors.accentText, width: 2)
+                            : BorderSide(color: option == value ? colors.line : Colors.transparent),
+                      ),
+                    ),
                 child: Text(name),
               ),
             ),
@@ -189,17 +195,17 @@ class ChoiceBox extends StatelessWidget {
         selected: single ? selected : null,
         checked: single ? null : selected,
         inMutuallyExclusiveGroup: single,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? colors.accent.withValues(alpha: 0.1) : colors.surface,
-              border: Border.all(color: selected ? colors.accent : colors.line),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: child,
+        // The light of the pointer and the keyboard is over the colour of the box.
+        child: Material(
+          color: selected ? colors.accent.withValues(alpha: 0.1) : colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: selected ? colors.accent : colors.line),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9), child: child),
           ),
         ),
       ),
