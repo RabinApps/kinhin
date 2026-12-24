@@ -56,6 +56,8 @@ class TranslationsJa extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$jobs$ja jobs = _Translations$jobs$ja._(_root);
   @override
   late final _Translations$fleet$ja fleet = _Translations$fleet$ja._(_root);
+  @override
+  late final _Translations$settings$ja settings = _Translations$settings$ja._(_root);
 }
 
 // Path: sections
@@ -197,6 +199,41 @@ class _Translations$fleet$ja extends Translations$fleet$en {
   late final _Translations$fleet$jobs$ja jobs = _Translations$fleet$jobs$ja._(_root);
   @override
   late final _Translations$fleet$queue$ja queue = _Translations$fleet$queue$ja._(_root);
+}
+
+// Path: settings
+class _Translations$settings$ja extends Translations$settings$en {
+  _Translations$settings$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String notSaved({required Object reason}) => '保存しませんでした — ${reason}';
+  @override
+  String get notApplied => '設定の変更は適用されませんでした';
+  @override
+  late final _Translations$settings$language$ja language = _Translations$settings$language$ja._(_root);
+  @override
+  late final _Translations$settings$launch$ja launch = _Translations$settings$launch$ja._(_root);
+  @override
+  late final _Translations$settings$commandLine$ja commandLine = _Translations$settings$commandLine$ja._(_root);
+  @override
+  late final _Translations$settings$files$ja files = _Translations$settings$files$ja._(_root);
+  @override
+  late final _Translations$settings$telemetry$ja telemetry = _Translations$settings$telemetry$ja._(_root);
+  @override
+  late final _Translations$settings$webhook$ja webhook = _Translations$settings$webhook$ja._(_root);
+  @override
+  late final _Translations$settings$daemon$ja daemon = _Translations$settings$daemon$ja._(_root);
+  @override
+  late final _Translations$settings$sandbox$ja sandbox = _Translations$settings$sandbox$ja._(_root);
+  @override
+  late final _Translations$settings$reset$ja reset = _Translations$settings$reset$ja._(_root);
+  @override
+  late final _Translations$settings$feedback$ja feedback = _Translations$settings$feedback$ja._(_root);
+  @override
+  late final _Translations$settings$support$ja support = _Translations$settings$support$ja._(_root);
 }
 
 // Path: fleet.state
@@ -344,4 +381,292 @@ class _Translations$fleet$queue$ja extends Translations$fleet$queue$en {
   String totalPinned({required Object pinned, required Object total}) => '古い順 · 固定 ${pinned} 件 · 待機 ${total} 件';
   @override
   String get next => '次';
+}
+
+// Path: settings.language
+class _Translations$settings$language$ja extends Translations$settings$language$en {
+  _Translations$settings$language$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '言語';
+}
+
+// Path: settings.launch
+class _Translations$settings$launch$ja extends Translations$settings$launch$en {
+  _Translations$settings$launch$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '起動';
+  @override
+  String get startFleet => 'ログイン時にフリートを開始';
+}
+
+// Path: settings.commandLine
+class _Translations$settings$commandLine$ja extends Translations$settings$commandLine$en {
+  _Translations$settings$commandLine$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'コマンドラインツール';
+  @override
+  String get subtitle => 'ターミナルで `kinhin` を使えるようにします。';
+  @override
+  String get installed => 'インストール済み';
+  @override
+  String get otherCopy => '別の kinhin を指しています';
+  @override
+  String get foreign => '別の kinhin がすでにインストールされています';
+  @override
+  String get notInstalled => '未インストール';
+  @override
+  String foreignFrom({required Object path, required Object source}) => '${path}（${source}）。kinhin は変更しません。';
+  @override
+  String foreignAt({required Object path}) => '${path}。kinhin は変更しません。';
+  @override
+  String linksInto({required Object folder}) => 'コマンドを ${folder} にリンクします。';
+  @override
+  String get noFolder => '書き込めるフォルダがありません：/opt/homebrew/bin、/usr/local/bin、~/.local/bin。';
+  @override
+  String get notBundled => 'インストール済みの kinhin.app で利用できます。';
+  @override
+  String get needsMove => '先に kinhin を「アプリケーション」フォルダに移動してください。';
+  @override
+  String get install => 'コマンドラインツールをインストール';
+  @override
+  String get useThisCopy => 'このコピーを使う';
+  @override
+  String get pathHint => 'ターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。';
+}
+
+// Path: settings.files
+class _Translations$settings$files$ja extends Translations$settings$files$en {
+  _Translations$settings$files$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'ファイル';
+  @override
+  String get openConfig => '設定ファイルを開く';
+  @override
+  String get openLogs => 'ログフォルダを開く';
+}
+
+// Path: settings.telemetry
+class _Translations$settings$telemetry$ja extends Translations$settings$telemetry$en {
+  _Translations$settings$telemetry$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'テレメトリ';
+  @override
+  String get send => 'テレメトリを送信';
+  @override
+  String on({required Object signals}) => 'テレメトリはオンで、${signals} をエクスポートしています。';
+  @override
+  String get notRunning =>
+      'テレメトリは config.yaml でオンになっていますが、動作していません。OTEL_SDK_DISABLED が設定されているか、エクスポーターを開始できなかった可能性があります。ログを確認してください。';
+  @override
+  String get waiting => 'テレメトリは config.yaml でオンになっており、フリートとともに開始します。';
+  @override
+  String get off => 'テレメトリはオフです。';
+  @override
+  String unreachable({required Object reason}) => 'daemon のテレメトリ状態を読み取れませんでした: ${reason}';
+  @override
+  String get exportedBy => 'daemon がエクスポートしています。';
+  @override
+  String get prometheusAddress => 'Prometheus のアドレス';
+  @override
+  String get noProblems => 'エクスポートの問題は報告されていません。';
+  @override
+  String recentProblem({required Object when, required Object count, required Object message}) =>
+      'エクスポートの問題 ${when}(これまで ${count} 件): ${message}';
+  @override
+  String lastProblem({required Object when, required Object count, required Object message}) =>
+      '直近のエクスポートの問題 ${when}(これまで ${count} 件): ${message}';
+  @override
+  String get turnedOn => 'config.yaml でテレメトリをオンにしました。';
+  @override
+  String get turnedOff => 'config.yaml でテレメトリをオフにしました。';
+  @override
+  String get addressSaved => 'Prometheus のアドレスを config.yaml に保存しました。';
+  @override
+  String get addressRemoved => 'Prometheus エンドポイントを config.yaml から削除しました。';
+  @override
+  String get hint =>
+      'コレクターのアドレス、シグナルなどは config.yaml で設定します。コレクターの認証情報はファイルではなく、環境変数 OTEL_EXPORTER_OTLP_HEADERS に設定してください。';
+}
+
+// Path: settings.webhook
+class _Translations$settings$webhook$ja extends Translations$settings$webhook$en {
+  _Translations$settings$webhook$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get name => '名前';
+  @override
+  String get defaultSeverity => 'デフォルト';
+}
+
+// Path: settings.daemon
+class _Translations$settings$daemon$ja extends Translations$settings$daemon$en {
+  _Translations$settings$daemon$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'デーモンモード';
+  @override
+  String get subtitleMac => 'フリートはバックグラウンドの LaunchAgent で動作し、kinhin を終了しても動き続けます。';
+  @override
+  String get installed => 'インストール済み';
+  @override
+  String get running => '実行中';
+  @override
+  String get serving => 'フリートを処理中';
+  @override
+  String get notServing => '処理していません';
+  @override
+  String get restart => 'デーモンを再起動';
+  @override
+  String get install => 'デーモンをインストール…';
+  @override
+  String get uninstall => 'デーモンをアンインストール…';
+  @override
+  String get restarting => 'デーモンを再起動しています…';
+  @override
+  String get installing => 'デーモンをインストール中…';
+  @override
+  String get uninstalling => 'デーモンをアンインストール中…';
+  @override
+  String get uninstallHint => 'アンインストールするとフリートは停止します。kinhin は次に開いたときにデーモンを再インストールします。';
+  @override
+  String get confirmTitle => 'デーモンをアンインストールしますか？';
+  @override
+  String get confirmMessage => 'フリートは停止し、VM は削除され、実行中のジョブはキャンセルされます。kinhin は次に開いたときにデーモンを再インストールします。';
+  @override
+  String get confirm => 'アンインストール';
+  @override
+  String get binaryMissing => 'デーモンの LaunchAgent はインストールされていますが、バイナリがありません — `kinhin daemon uninstall` を実行して削除してください';
+  @override
+  String mismatch({required Object daemon, required Object app}) => 'バックグラウンドデーモンは ${daemon} を実行中ですが、このアプリは ${app} です。';
+  @override
+  String olderBuild({required Object app}) => 'バックグラウンドデーモンはこのアプリ（${app}）より古いビルドを実行中です。';
+  @override
+  String get useThisCopy => 'このアプリのコピーを使う';
+}
+
+// Path: settings.sandbox
+class _Translations$settings$sandbox$ja extends Translations$settings$sandbox$en {
+  _Translations$settings$sandbox$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get users => 'サンドボックス用ユーザ';
+  @override
+  String get ready => 'インストール済み';
+  @override
+  String get notInstalled => '未インストール';
+  @override
+  String get needsAttention => '要確認';
+  @override
+  String get missing => 'サンドボックス用ユーザがインストールされていません。インストールするまで、strict のサンドボックスタスクは拒否されます。';
+  @override
+  String get broken => 'サンドボックス用ユーザの準備ができていません。strict のサンドボックスタスクは拒否される可能性があります。';
+  @override
+  String get installWith => 'ターミナルでサンドボックスユーザーとそのツールをインストールします (1 つのコマンド):';
+  @override
+  String get repairWith => 'ターミナルで修復します (1 つのコマンド):';
+  @override
+  String get copyCommand => 'コマンドをコピー';
+}
+
+// Path: settings.reset
+class _Translations$settings$reset$ja extends Translations$settings$reset$en {
+  _Translations$settings$reset$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'リセット';
+  @override
+  String get action => 'kinhin をリセット…';
+  @override
+  String get preparing => 'リセットを準備中…';
+  @override
+  String get scopeTitle => 'kinhin をリセット';
+  @override
+  String get scopeMessage => '消去する範囲を選択してください。次の画面で削除される内容を正確に確認できます — この操作は取り消せません。';
+  @override
+  String get next => '続ける';
+  @override
+  String planTitle({required Object scope}) => 'kinhin をリセット — ${scope}?';
+  @override
+  String get wordTitle => '確認のため reset と入力';
+  @override
+  String get wordMessage => 'kinhin は上記のすべてを完全に削除します。元に戻すことはできず、何も残りません。';
+  @override
+  String wordHint({required Object word}) => '${word} と入力';
+  @override
+  String get erase => '消去';
+  @override
+  late final _Translations$settings$reset$scopes$ja scopes = _Translations$settings$reset$scopes$ja._(_root);
+}
+
+// Path: settings.feedback
+class _Translations$settings$feedback$ja extends Translations$settings$feedback$en {
+  _Translations$settings$feedback$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'フィードバック';
+}
+
+// Path: settings.support
+class _Translations$settings$support$ja extends Translations$settings$support$en {
+  _Translations$settings$support$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'kinhin を支援';
+  @override
+  String get open => 'kinhin を支援…';
+  @override
+  String get message => 'kinhin は無料で、1 人の開発者が作っています。寄付とスポンサーが開発を支えています。';
+  @override
+  String get wantLogo => 'ロゴを掲載しませんか?';
+  @override
+  String get becomeSponsor => 'スポンサーになる';
+}
+
+// Path: settings.reset.scopes
+class _Translations$settings$reset$scopes$ja extends Translations$settings$reset$scopes$en {
+  _Translations$settings$reset$scopes$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get sandbox => 'サンドボックス用ユーザ';
 }

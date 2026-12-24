@@ -9,11 +9,16 @@ import 'desktop/system_desktop.dart';
 import 'i18n/translations.g.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
+import 'state/app_preferences.dart';
 import 'state/config_controller.dart';
 import 'state/fleet_controller.dart';
 import 'state/host_controller.dart';
 import 'state/jobs_controller.dart';
+import 'state/preferences_store.dart';
+import 'state/settings_controller.dart';
 import 'state/shell_model.dart';
+import 'state/telemetry_controller.dart';
+import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -34,8 +39,8 @@ KinhinClient chooseClient({
 
 /// The app. This is the only place that creates the state objects and hands them to the widgets.
 class KinhinApp extends StatelessWidget {
-  /// Creates the app on [client].
-  const KinhinApp({super.key, required this.client, this.desktop = const SystemDesktop()});
+  /// Creates the app on [client]. Without [preferences] the user's choices end with the program.
+  const KinhinApp({super.key, required this.client, this.desktop = const SystemDesktop(), this.preferences});
 
   /// How it reaches the daemon.
   final KinhinClient client;
@@ -43,16 +48,28 @@ class KinhinApp extends StatelessWidget {
   /// Opens links and chooses files.
   final Desktop desktop;
 
+  /// Where the app keeps its own settings.
+  final PreferencesStore? preferences;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider.value(value: desktop),
+      ChangeNotifierProvider(create: (_) => AppPreferences(preferences ?? MemoryPreferencesStore())),
       ChangeNotifierProvider(create: (_) => ShellModel()),
       ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
       ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => TelemetryController(client.settings)),
+      ChangeNotifierProvider(
+        create: (context) => SettingsController(client.settings, context.read(), context.read(), [
+          context.read<FleetController>(),
+          context.read<HostController>(),
+          context.read<ConfigController>(),
+        ]),
+      ),
     ],
     child: TranslationProvider(
       child: Builder(
@@ -65,7 +82,7 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const _WindowWatcher(child: AppShell()),
+          home: const LanguageFollower(child: _WindowWatcher(child: AppShell())),
         ),
       ),
     ),
