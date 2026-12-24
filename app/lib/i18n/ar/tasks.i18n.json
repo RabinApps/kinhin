@@ -110,7 +110,7 @@
       "zero": "{n} مهمة"
     },
     "places": "{sandboxed} في بيئة معزولة · {vm} في جهاز افتراضي · {unisolated} بلا عزل",
-    "docker": "{n} في Docker"
+    "docker": "{n} في Docker‏"
   },
   "list": {
     "title": "كل المهام",
@@ -219,10 +219,10 @@
     "hoursMinutes": "{h} س {m} د"
   },
   "bytes": {
-    "b": "{n} B",
-    "kb": "{n} KB",
-    "mb": "{n} MB",
-    "gb": "{n} GB"
+    "b": "‎{n} B",
+    "kb": "‎{n} KB",
+    "mb": "‎{n} MB",
+    "gb": "‎{n} GB"
   },
   "overlap": {
     "skip": "تخطي التشغيل الجديد",

@@ -208,7 +208,7 @@
     "summaries": {
       "config": "מחיקת קובץ התצורה, כל הטוקנים השמורים, היומנים והמצב המקומי. ה-VM, האימג'ים, מטמון ה-toolchains וה-daemon נשמרים.",
       "daemon": "עצירת הצי והסרת ה-daemon שברקע. כל השאר נשמר; `kinhin daemon install` מתקין אותו מחדש.",
-      "sandbox": "הסרת משתמשי ארגז החול של kinhin‏ (_kinhinsb*) וספריות הבית שלהם תחת /private/var/kinhin-sandbox. כל השאר נשמר; `kinhin sandbox setup` יוצר אותם מחדש.",
+      "sandbox": "הסרת משתמשי ארגז החול של kinhin‏ (_kinhinsb*) וספריות הבית שלהם תחת ‎/private/var/kinhin-sandbox. כל השאר נשמר; `kinhin sandbox setup` יוצר אותם מחדש.",
       "allMac": "איפוס להגדרות היצרן: תצורה, טוקנים, יומנים, מצב, ה-daemon, כל ה-VM והאימג'ים, מטמון ה-toolchains ומשתמשי ארגז החול של kinhin.",
       "all": "איפוס להגדרות היצרן: תצורה, טוקנים, יומנים, מצב, ה-daemon ומטמון ה-toolchains."
     }

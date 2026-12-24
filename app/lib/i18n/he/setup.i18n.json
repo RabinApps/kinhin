@@ -42,7 +42,7 @@
     "imageReady": "{image} מוכן ✓",
     "imageMissing": "{image} עדיין לא הוכן — לוקח זמן, פעם אחת",
     "imageBuilding": "מכין את אימג' ה-runner — זה לוקח זמן…",
-    "cost": "הכנת אימג' macOS מורידה ומאחסנת כ-{gb} GB ולוקחת בערך {time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.",
+    "cost": "הכנת אימג' macOS מורידה ומאחסנת כ-‎{gb} GB ולוקחת בערך {time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.",
     "imagesHint": "אימג'ים מוכנים נוספים, כמו אחד על בסיס Xcode או בסיס Linux. לכל אחד בסיס משלו והוא נבנה מחדש בנפרד. אימג' בשם Linux מסיר אוטומטית את התווית `macos` של הצי.",
     "servesLinux": "tart משרת משימות Linux — אימג' הבסיס שלו נבחר תחת משימות Linux למטה. הוסיפו אימג' macOS תחת אימג'ים נוספים כדי שלמשימות macOS עדיין יהיה מקום לרוץ.",
     "costTime": "20 עד 60 דקות",
@@ -71,9 +71,9 @@
     "chooseTitle": "בחירת סביבת Linux",
     "chooseHint": "בחרו איך ה-Mac הזה מריץ משימות Linux. אפשר לשנות זאת מאוחר יותר תחת סביבות.",
     "summaries": {
-      "appleContainer": "בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.",
+      "appleContainer": "בידוד ברמת VM, ללא daemon, צפיפות גבוהה, ‎8 GB לכל מופע — אימג' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.",
       "docker": "הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.",
-      "tart": "שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, 50 GB לכל מופע, דורש ISO או אימג' שפורסם."
+      "tart": "שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, ‎50 GB לכל מופע, דורש ISO או אימג' שפורסם."
     },
     "needs": {
       "appleContainer": "Apple container CLI (brew install container)",
@@ -115,7 +115,7 @@
     "servingNothing": "משרת:  — עדיין לא נבחר",
     "account": "•  {target} — {forge}, חשבון {name}",
     "runsOn": "רץ על:  {runtimes}",
-    "image": "אימג':  עדיין בהכנה (כ-{gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.",
+    "image": "אימג':  עדיין בהכנה (כ-‎{gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.",
     "capacity": "קיבולת:  {shares}",
     "needed": "עדיין נדרש:",
     "item": "•  {what}",
@@ -128,7 +128,7 @@
       "needed": "עדיין נדרש"
     },
     "nothingChosen": "עדיין לא נבחר",
-    "imageShort": "עדיין בהכנה (כ-{gb} GB)",
+    "imageShort": "עדיין בהכנה (כ-‎{gb} GB)",
     "accountShort": "{target} — {forge}, חשבון {name}"
   },
   "runsOn": {

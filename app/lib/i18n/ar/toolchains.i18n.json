@@ -55,7 +55,7 @@
     }
   },
   "images": {
-    "size": "{n} GB",
+    "size": "‎{n} GB",
     "lastUsed": "آخر استخدام {when}",
     "justNow": "الآن",
     "minutesAgo": {

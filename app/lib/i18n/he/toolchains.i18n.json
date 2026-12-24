@@ -53,7 +53,7 @@
     }
   },
   "images": {
-    "size": "{n} GB",
+    "size": "‎{n} GB",
     "lastUsed": "שימוש אחרון {when}",
     "justNow": "ממש עכשיו",
     "minutesAgo": {

@@ -1269,13 +1269,13 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   String get host => 'المضيف';
   @override
   String hostArm({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} نواة · ${memory} GB RAM · ${disk} GB متاحة · Apple silicon';
+      '${cores} نواة · ‎${memory} GB RAM · ‎${disk} GB متاحة · Apple silicon';
   @override
   String hostIntel({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} نواة · ${memory} GB RAM · ${disk} GB متاحة · Intel';
+      '${cores} نواة · ‎${memory} GB RAM · ‎${disk} GB متاحة · Intel';
   @override
   String hostOther({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} أنوية · ${memory} GB RAM · ${disk} GB متاحة';
+      '${cores} أنوية · ‎${memory} GB RAM · ‎${disk} GB متاحة';
   @override
   String get clt => 'Command Line Tools';
   @override
@@ -1313,7 +1313,7 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   String get capacity => 'السعة';
   @override
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
-      '${vms} VMs · ${slots} خانة مهام — ${limit}';
+      '‎${vms} VMs · ${slots} خانة مهام — ${limit}';
   @override
   String get diskPressure => 'ضغط القرص';
   @override
@@ -1323,7 +1323,7 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
     required Object disk,
     required Object reserve,
   }) =>
-      '${free} GB متاحة، ويحتاج instance جديد من ${runtime} إلى ${disk} GB + ${reserve} GB احتياطية — يؤجّل الأسطول عمليات البدء الجديدة';
+      '‎${free} GB متاحة، ويحتاج instance جديد من ${runtime} إلى ‎${disk} GB + ‎${reserve} GB احتياطية — يؤجّل الأسطول عمليات البدء الجديدة';
   @override
   String get isolation => 'العزل والنقل';
   @override
@@ -1345,10 +1345,10 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   @override
   String get toolchainCache => 'ذاكرة toolchains المؤقتة';
   @override
-  String cached({required Object size}) => '${size} مخزّنة مؤقتًا';
+  String cached({required Object size}) => '‎${size} مخزّنة مؤقتًا';
   @override
   String cachedEmpty({required Object size}) =>
-      '${size} مخزّنة مؤقتًا — مشتركة مع المشغّلات لكنها فارغة (شغّل image prepare)';
+      '‎${size} مخزّنة مؤقتًا — مشتركة مع المشغّلات لكنها فارغة (شغّل image prepare)';
   @override
   String get projectImages => 'صور المشاريع';
   @override
@@ -1372,7 +1372,7 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   @override
   String get hubIdle => 'لا تعمل — تبدأ مع أول مشغّل Docker';
   @override
-  String hubCached({required Object size, required Object folder}) => '${size} مخزّنة مؤقتًا في ${folder}';
+  String hubCached({required Object size, required Object folder}) => '‎${size} مخزّنة مؤقتًا في ${folder}';
   @override
   String hubEmpty({required Object folder}) => 'لا شيء مخزّن مؤقتًا في ${folder}';
   @override
@@ -1663,16 +1663,16 @@ class _Translations$diagnostics$benchmarks$ar extends Translations$diagnostics$b
   String confirmLive({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
     n,
     few:
-        'يضم الأسطول ${n} VMs نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
+        'يضم الأسطول ‎${n} VMs نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
     many:
-        'يضم الأسطول ${n} VM نشطًا. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
+        'يضم الأسطول ‎${n} VM نشطًا. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
     one: 'يضم الأسطول VM واحد نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
     other:
-        'يضم الأسطول ${n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
+        'يضم الأسطول ‎${n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
     two:
         'يضم الأسطول VMان نشطان. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
     zero:
-        'يضم الأسطول ${n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
+        'يضم الأسطول ‎${n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
   );
   @override
   String get confirmIdle => 'ينشئ اختبار الأداء VMs وحاويات مؤقتة ويزيلها عند انتهائه.';
@@ -1711,7 +1711,7 @@ class _Translations$diagnostics$benchmarks$ar extends Translations$diagnostics$b
   @override
   String get stepSkipped => 'تم التخطي';
   @override
-  String throughput({required Object size}) => '${size}/ث';
+  String throughput({required Object size}) => '‎${size}/ث';
   @override
   String get tool => 'الأداة';
   @override
@@ -2203,7 +2203,7 @@ class _Translations$intents$status$ar extends Translations$intents$status$en {
   String autoResumeCadence({required Object seconds}) =>
       'الاستئناف التلقائي مفعّل — يعيد فحص الطابور كل ${seconds} ث ويستأنف بمجرد أن يفرغ.';
   @override
-  String active({required Object active, required Object capacity}) => '${active} من ${capacity} VMs نشطة.';
+  String active({required Object active, required Object capacity}) => '${active} من ‎${capacity} VMs نشطة.';
   @override
   String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
     n,
@@ -2424,7 +2424,7 @@ class _Translations$isolation$reach$ar extends Translations$isolation$reach$en {
       'متغيرات برامجك الأخرى ووسائطها، والملفات خارج مجلدك الرئيسي مثل /Applications و /opt و /usr/local.';
   @override
   String get ownUserTextLinux =>
-      'بقية النظام، مثل ‎/etc و‎/opt، حيث يستطيع مستخدمك قراءتها. المجلدات الرئيسية و‎/tmp و‎/run والأقراص الأخرى مخفية، باستثناء مجلد المهمة نفسها وأدواتها وما يحدده `allow_read:`.';
+      'بقية النظام، مثل ‎/etc و‎/opt، حيث يستطيع مستخدمك قراءتها. المجلدات الرئيسية و‎/tmp و‎/run والأقراص الأخرى مخفية، باستثناء مجلد المهمة نفسها وأدواتها وما يحدده `allow_read:`‎.';
   @override
   String get kernel => 'النواة';
   @override
@@ -2442,7 +2442,7 @@ class _Translations$isolation$reach$ar extends Translations$isolation$reach$en {
   String get network => 'الشبكة';
   @override
   String get networkText =>
-      'فقط المضيفات المذكورة في `network:`. يمكن أن يُطلب من مضيف مسموح به مواقع أخرى يقدّمها، إلا إذا ضبطت المهمة `inspect_tls: true`.';
+      'فقط المضيفات المذكورة في `network:`‎. يمكن أن يُطلب من مضيف مسموح به مواقع أخرى يقدّمها، إلا إذا ضبطت المهمة `inspect_tls: true`.';
   @override
   String get closed => 'مغلق';
   @override
@@ -2485,7 +2485,7 @@ class _Translations$isolation$jobs$ar extends Translations$isolation$jobs$en {
   @override
   String get title => 'مهام CI';
   @override
-  String get fleet => '`isolation:` للأسطول كله';
+  String get fleet => '`isolation:`‎ للأسطول كله';
   @override
   String get unset => 'غير مضبوط (strict)';
   @override
@@ -2516,7 +2516,7 @@ class _Translations$isolation$jobs$ar extends Translations$isolation$jobs$en {
       'لم يُفحص: لا يوضح الـ daemon ما إذا كانت بيئة runsc موجودة. يفعّل `docker.runtime_sandbox: gvisor` في config.yaml هذا الخيار.';
   @override
   String get unsetMeans =>
-      'عدم الضبط يعني strict: ينفّذ كل مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:` الخاص بالحساب أو الذي في المستوى الأعلى.';
+      'عدم الضبط يعني strict: ينفّذ كل مشغّل مهمة واحدة أيًّا كان مصدرها. وفي حساب يضم مستودعات كثيرة، لا يخففه إلا `isolation:`‎ الخاص بالحساب أو الذي في المستوى الأعلى.';
   @override
   String get olderServers => 'قد تأخذ مشغّلات Gitea أو Forgejo على الخوادم الأقدم مهمة ثانية قبل حذفها.';
 }
@@ -2587,7 +2587,7 @@ class _Translations$isolation$profile$ar extends Translations$isolation$profile$
   String get title => 'ملف تعريف صندوق الحماية';
   @override
   String get subtitle =>
-      'تختار المهمة واحدًا باستخدام `profile:`، وتضيف المضيفين باستخدام `network:` والمسارات باستخدام `allow_read:`.';
+      'تختار المهمة واحدًا باستخدام `profile:`‎، وتضيف المضيفين باستخدام `network:`‎ والمسارات باستخدام `allow_read:`‎.';
   @override
   String get canWrite => 'تستطيع الكتابة في';
   @override
@@ -2595,7 +2595,7 @@ class _Translations$isolation$profile$ar extends Translations$isolation$profile$
   @override
   String get otherRuns => 'مجلدات المهام الأخرى';
   @override
-  String get stillReadable => 'يظل بالإمكان قراءة مجلد التشغيل نفسه وأدواته وما يسميه `allow_read:`.';
+  String get stillReadable => 'يظل بالإمكان قراءة مجلد التشغيل نفسه وأدواته وما يسميه `allow_read:`‎.';
   @override
   String get sharedTemp => 'يفتح هذا الملف الشخصي المجلد المؤقت الذي تتشاركه تطبيقاتك: استخدمه للشيفرة التي تثق بها.';
   @override
@@ -2938,7 +2938,7 @@ class _Translations$runtimesPage$idle$ar extends Translations$runtimesPage$idle$
   @override
   String get warmVms => 'VMs المهيّأة';
   @override
-  String get warmHint => 'مُقلعة لكن غير مسجّلة؛ ≤ أكبر عدد من VMs في وقت واحد';
+  String get warmHint => 'مُقلعة لكن غير مسجّلة؛ بما لا يتجاوز «أكبر عدد من VMs في وقت واحد»';
   @override
   String get vmsKeptReady => 'VMs جاهزة';
   @override
@@ -3120,7 +3120,7 @@ class _Translations$runtimesPage$image$ar extends Translations$runtimesPage$imag
   String get build => 'بناء الصورة…';
   @override
   String cost({required Object gb, required Object time}) =>
-      'يُنزّل تجهيز صورة macOS ويخزّن حوالي ${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
+      'يُنزّل تجهيز صورة macOS ويخزّن حوالي ‎${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
   @override
   String get other => 'أخرى…';
   @override
@@ -3277,7 +3277,7 @@ class _Translations$runtimesPage$pools$ar extends Translations$runtimesPage$pool
   @override
   String get kDefault => 'الافتراضي';
   @override
-  String size({required Object cpus, required Object memory}) => '${cpus} vCPU · ${memory} GB';
+  String size({required Object cpus, required Object memory}) => '‎${cpus} vCPU · ‎${memory} GB';
   @override
   String max({required Object n}) => '${n} كحد أقصى في وقت واحد';
   @override
@@ -3488,7 +3488,7 @@ class _Translations$runtimesPage$install$ar extends Translations$runtimesPage$in
   @override
   String get prepareImage => 'تنزيل الصورة الأساسية بعد ذلك';
   @override
-  String get prepareImageCost => 'نحو 60 GB؛ يستغرق من 20 إلى 60 دقيقة.';
+  String get prepareImageCost => 'نحو ‎60 GB؛ يستغرق من 20 إلى 60 دقيقة.';
   @override
   String get copyCommand => 'نسخ الأمر';
   @override
@@ -3536,13 +3536,13 @@ class _Translations$runtimesPage$linux$ar extends Translations$runtimesPage$linu
   String get tart => 'Tart (VM بنظام Linux)';
   @override
   String get containerSummary =>
-      'عزل بمستوى VM، بدون daemon، كثافة عالية، 8 GB لكل instance — صورة مبنية على Debian/Ubuntu فقط، بدون amd64، تجريبي.';
+      'عزل بمستوى VM، بدون daemon، كثافة عالية، ‎8 GB لكل instance — صورة مبنية على Debian/Ubuntu فقط، بدون amd64، تجريبي.';
   @override
   String get dockerSummary =>
       'أعلى كثافة إذا كان مزوّد Docker يعمل بالفعل؛ amd64 عبر المحاكاة مع تحفظات JIT/Go/Java/.NET؛ نواة مشتركة.';
   @override
   String get tartSummary =>
-      'تحكم كامل: توزيعتك ووحدات النواة وsudo طويل؛ أقل كثافة، 50 GB لكل instance، يحتاج إلى ISO أو صورة منشورة.';
+      'تحكم كامل: توزيعتك ووحدات النواة وsudo طويل؛ أقل كثافة، ‎50 GB لكل instance، يحتاج إلى ISO أو صورة منشورة.';
   @override
   String get containerNeeds => 'أداة container من Apple (brew install container)';
   @override
@@ -4135,7 +4135,7 @@ class _Translations$setup$mac$ar extends Translations$setup$mac$en {
   String get imageBuilding => 'جارٍ تجهيز صورة المشغّل — يستغرق وقتًا…';
   @override
   String cost({required Object gb, required Object time}) =>
-      'يُنزّل تجهيز صورة macOS ويخزّن حوالي ${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
+      'يُنزّل تجهيز صورة macOS ويخزّن حوالي ‎${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
   @override
   String get imagesHint =>
       'صور إضافية مُجهَّزة، مثل صورة على قاعدة Xcode أو قاعدة Linux. لكل منها قاعدتها الخاصة وتُعاد بناؤها بشكل منفصل. الصورة التي يحتوي اسمها على Linux تزيل تلقائيًا وسم `macos` من الأسطول.';
@@ -4277,7 +4277,7 @@ class _Translations$setup$review$ar extends Translations$setup$review$en {
   String runsOn({required Object runtimes}) => 'يعمل على:  ${runtimes}';
   @override
   String image({required Object gb}) =>
-      'الصورة:  لا تزال قيد التجهيز (حوالي ${gb} GB). تستمر في الخلفية؛ تبدأ مهام macOS بمجرد انتهائها.';
+      'الصورة:  لا تزال قيد التجهيز (حوالي ‎${gb} GB). تستمر في الخلفية؛ تبدأ مهام macOS بمجرد انتهائها.';
   @override
   String capacity({required Object shares}) => 'السعة:  ${shares}';
   @override
@@ -4291,7 +4291,7 @@ class _Translations$setup$review$ar extends Translations$setup$review$en {
   @override
   String get nothingChosen => 'لم يُختر بعد';
   @override
-  String imageShort({required Object gb}) => 'ما زالت قيد التجهيز (نحو ${gb} GB)';
+  String imageShort({required Object gb}) => 'ما زالت قيد التجهيز (نحو ‎${gb} GB)';
   @override
   String accountShort({required Object target, required Object forge, required Object name}) =>
       '${target} — ${forge}، الحساب ${name}';
@@ -4475,7 +4475,7 @@ class _Translations$tasks$tiles$ar extends Translations$tasks$tiles$en {
   String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
       '${sandboxed} في بيئة معزولة · ${vm} في جهاز افتراضي · ${unisolated} بلا عزل';
   @override
-  String docker({required Object n}) => '${n} في Docker';
+  String docker({required Object n}) => '${n} في Docker‏';
 }
 
 // Path: tasks.list
@@ -4700,13 +4700,13 @@ class _Translations$tasks$bytes$ar extends Translations$tasks$bytes$en {
 
   // Translations
   @override
-  String b({required Object n}) => '${n} B';
+  String b({required Object n}) => '‎${n} B';
   @override
-  String kb({required Object n}) => '${n} KB';
+  String kb({required Object n}) => '‎${n} KB';
   @override
-  String mb({required Object n}) => '${n} MB';
+  String mb({required Object n}) => '‎${n} MB';
   @override
-  String gb({required Object n}) => '${n} GB';
+  String gb({required Object n}) => '‎${n} GB';
 }
 
 // Path: tasks.overlap
@@ -5166,7 +5166,7 @@ class _Translations$toolchains$images$ar extends Translations$toolchains$images$
 
   // Translations
   @override
-  String size({required Object n}) => '${n} GB';
+  String size({required Object n}) => '‎${n} GB';
   @override
   String lastUsed({required Object when}) => 'آخر استخدام ${when}';
   @override
@@ -6192,13 +6192,13 @@ class _Translations$setup$linux$summaries$ar extends Translations$setup$linux$su
   // Translations
   @override
   String get appleContainer =>
-      'عزل بمستوى VM، بدون daemon، كثافة عالية، 8 GB لكل instance — صورة مبنية على Debian/Ubuntu فقط، بدون amd64، تجريبي.';
+      'عزل بمستوى VM، بدون daemon، كثافة عالية، ‎8 GB لكل instance — صورة مبنية على Debian/Ubuntu فقط، بدون amd64، تجريبي.';
   @override
   String get docker =>
       'أعلى كثافة إذا كان مزوّد Docker يعمل بالفعل؛ amd64 عبر المحاكاة مع تحفظات JIT/Go/Java/.NET؛ نواة مشتركة.';
   @override
   String get tart =>
-      'تحكم كامل: توزيعتك ووحدات النواة وsudo طويل؛ أقل كثافة، 50 GB لكل instance، يحتاج إلى ISO أو صورة منشورة.';
+      'تحكم كامل: توزيعتك ووحدات النواة وsudo طويل؛ أقل كثافة، ‎50 GB لكل instance، يحتاج إلى ISO أو صورة منشورة.';
 }
 
 // Path: setup.linux.needs

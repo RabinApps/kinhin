@@ -765,7 +765,7 @@ class _Translations$system$he extends Translations$system$en {
   @override
   String taskFailed({required Object name}) => 'המשימה ${name} נכשלה';
   @override
-  String taskMissed({required Object name}) => 'המשימה ${name} החמיצה הרצה';
+  String taskMissed({required Object name}) => 'המשימה ${name} החמיצה ריצה';
   @override
   String get servingJobs => 'kinhin משרת משימות CI';
   @override
@@ -822,7 +822,7 @@ class _Translations$tasks$he extends Translations$tasks$en {
   @override
   String get edit => 'עריכה…';
   @override
-  String get cancelRun => 'ביטול ההרצה';
+  String get cancelRun => 'ביטול הריצה';
   @override
   String nextRunAt({required Object schedule, required Object time}) => '${schedule} · הריצה הבאה ${time}';
   @override
@@ -1268,13 +1268,13 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String get host => 'Host';
   @override
   String hostArm({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} ליבות · ${memory} GB RAM · ${disk} GB פנויים · Apple silicon';
+      '${cores} ליבות · ‎${memory} GB RAM · ‎${disk} GB פנויים · Apple silicon';
   @override
   String hostIntel({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} ליבות · ${memory} GB RAM · ${disk} GB פנויים · Intel';
+      '${cores} ליבות · ‎${memory} GB RAM · ‎${disk} GB פנויים · Intel';
   @override
   String hostOther({required Object cores, required Object memory, required Object disk}) =>
-      '${cores} ליבות · ${memory} GB RAM · ${disk} GB פנויים';
+      '${cores} ליבות · ‎${memory} GB RAM · ‎${disk} GB פנויים';
   @override
   String get clt => 'Command Line Tools';
   @override
@@ -1313,7 +1313,7 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String get capacity => 'קיבולת';
   @override
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
-      '${vms} VM · ${slots} משבצות משימה — ${limit}';
+      '‎${vms} VM · ${slots} משבצות משימה — ${limit}';
   @override
   String get diskPressure => 'עומס דיסק';
   @override
@@ -1322,7 +1322,7 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
     required Object runtime,
     required Object disk,
     required Object reserve,
-  }) => '${free} GB פנויים, מופע ${runtime} חדש צריך ${disk} GB + ${reserve} GB רזרבה — הצי מעכב הפעלות חדשות';
+  }) => '‎${free} GB פנויים, מופע ${runtime} חדש צריך ‎${disk} GB + ‎${reserve} GB רזרבה — הצי מעכב הפעלות חדשות';
   @override
   String get isolation => 'בידוד והעברה';
   @override
@@ -1344,9 +1344,9 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   @override
   String get toolchainCache => 'מטמון toolchains';
   @override
-  String cached({required Object size}) => '${size} במטמון';
+  String cached({required Object size}) => '‎${size} במטמון';
   @override
-  String cachedEmpty({required Object size}) => '${size} במטמון — משותף עם runners אך ריק (הריצו image prepare)';
+  String cachedEmpty({required Object size}) => '‎${size} במטמון — משותף עם runners אך ריק (הריצו image prepare)';
   @override
   String get projectImages => 'אימג\'י פרויקטים';
   @override
@@ -1370,7 +1370,7 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   @override
   String get hubIdle => 'לא פועל — הוא מופעל עם ה-runner הראשון של Docker';
   @override
-  String hubCached({required Object size, required Object folder}) => '${size} במטמון בתוך ${folder}';
+  String hubCached({required Object size, required Object folder}) => '‎${size} במטמון בתוך ${folder}';
   @override
   String hubEmpty({required Object folder}) => 'אין דבר במטמון בתוך ${folder}';
   @override
@@ -1657,12 +1657,12 @@ class _Translations$diagnostics$benchmarks$he extends Translations$diagnostics$b
   String confirmLive({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
     n,
     many:
-        'בצי יש ${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
-    one: 'בצי יש ${n} VM חי. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
+        'בצי יש ‎${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
+    one: 'בצי יש ‎${n} VM חי. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
     other:
-        'בצי יש ${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
+        'בצי יש ‎${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
     two:
-        'בצי יש ${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
+        'בצי יש ‎${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
   );
   @override
   String get confirmIdle => 'בדיקת הביצועים יוצרת VM וקונטיינרים זמניים ומסירה אותם בסיומה.';
@@ -1699,7 +1699,7 @@ class _Translations$diagnostics$benchmarks$he extends Translations$diagnostics$b
   @override
   String get stepSkipped => 'דולג';
   @override
-  String throughput({required Object size}) => '${size}/שנ׳';
+  String throughput({required Object size}) => '‎${size}/שנ׳';
   @override
   String get tool => 'כלי';
   @override
@@ -2037,7 +2037,7 @@ class _Translations$fleet$lane$he extends Translations$fleet$lane$en {
   @override
   String pool({required Object name}) => 'מאגר ${name}';
   @override
-  String jobs({required Object n, required Object names}) => '${n} משימות: ${names}';
+  String jobs({required Object n, required Object names}) => 'משימות (${n}): ${names}';
   @override
   String cpu({required Object percent}) => 'CPU ${percent}%';
   @override
@@ -2180,7 +2180,7 @@ class _Translations$intents$status$he extends Translations$intents$status$en {
   String autoResumeCadence({required Object seconds}) =>
       'החידוש האוטומטי פועל — הוא בודק שוב את התור כל ${seconds} שנ׳ ומחדש ברגע שהוא ריק.';
   @override
-  String active({required Object active, required Object capacity}) => '${active} מתוך ${capacity} VM פעילים.';
+  String active({required Object active, required Object capacity}) => '${active} מתוך ‎${capacity} VM פעילים.';
   @override
   String queued({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
     n,
@@ -2398,7 +2398,7 @@ class _Translations$isolation$reach$he extends Translations$isolation$reach$en {
       'המשתנים והארגומנטים של התוכניות האחרות שלך, וקבצים מחוץ לתיקיית הבית שלך, כמו /Applications, ‏/opt ו-/usr/local.';
   @override
   String get ownUserTextLinux =>
-      'שאר המערכת, כמו /etc ו-/opt, במקומות שהמשתמש שלכם יכול לקרוא. תיקיות הבית, /tmp,‏ /run ודיסקים אחרים מוסתרים, מלבד התיקייה של המשימה עצמה, הכלים שלה ומה שמצוין ב-`allow_read:`.';
+      'שאר המערכת, כמו ‎/etc ו-‎/opt, במקומות שהמשתמש שלכם יכול לקרוא. תיקיות הבית, ‎/tmp, ‎/run ודיסקים אחרים מוסתרים, מלבד התיקייה של המשימה עצמה, הכלים שלה ומה שמצוין ב-`allow_read:`‎.';
   @override
   String get kernel => 'ליבה';
   @override
@@ -2416,7 +2416,7 @@ class _Translations$isolation$reach$he extends Translations$isolation$reach$en {
   String get network => 'רשת';
   @override
   String get networkText =>
-      'רק המארחים שב-`network:`. אפשר לבקש ממארח מורשה אתרים אחרים שהוא מגיש, אלא אם המשימה מגדירה `inspect_tls: true`.';
+      'רק המארחים שב-`network:`‎. אפשר לבקש ממארח מורשה אתרים אחרים שהוא מגיש, אלא אם המשימה מגדירה `inspect_tls: true`.';
   @override
   String get closed => 'נסגר';
   @override
@@ -2459,7 +2459,7 @@ class _Translations$isolation$jobs$he extends Translations$isolation$jobs$en {
   @override
   String get title => 'עבודות CI';
   @override
-  String get fleet => '`isolation:` לכל הצי';
+  String get fleet => '`isolation:`‎ לכל הצי';
   @override
   String get unset => 'לא מוגדר (strict)';
   @override
@@ -2490,7 +2490,7 @@ class _Translations$isolation$jobs$he extends Translations$isolation$jobs$en {
       'לא נבדק: ה-daemon לא מציין אם קיימת סביבת runsc. `docker.runtime_sandbox: gvisor` ב-config.yaml מפעיל זאת.';
   @override
   String get unsetMeans =>
-      'כשלא מוגדר, המצב הוא strict: כל runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:` של החשבון או ברמה העליונה יכול להקל.';
+      'כשלא מוגדר, המצב הוא strict: כל runner מטפל בעבודה אחת, יהיה מקורה אשר יהיה. בחשבון עם מאגרים רבים, רק `isolation:`‎ של החשבון או ברמה העליונה יכול להקל.';
   @override
   String get olderServers => 'runners של Gitea או Forgejo בשרתים ישנים יותר, עשויים לקבל עבודה שנייה לפני שהם נמחקים.';
 }
@@ -2561,7 +2561,7 @@ class _Translations$isolation$profile$he extends Translations$isolation$profile$
   String get title => 'פרופיל ארגז החול';
   @override
   String get subtitle =>
-      'משימה בוחרת אחד באמצעות `profile:`, ומוסיפה מארחים באמצעות `network:` ונתיבים באמצעות `allow_read:`.';
+      'משימה בוחרת אחד באמצעות `profile:`‎, ומוסיפה מארחים באמצעות `network:`‎ ונתיבים באמצעות `allow_read:`‎.';
   @override
   String get canWrite => 'יכולה לכתוב';
   @override
@@ -2569,7 +2569,7 @@ class _Translations$isolation$profile$he extends Translations$isolation$profile$
   @override
   String get otherRuns => 'תיקיות של משימות אחרות';
   @override
-  String get stillReadable => 'עדיין אפשר לקרוא את התיקייה של ההרצה, את הכלים שלה ואת מה שמצוין ב-`allow_read:`.';
+  String get stillReadable => 'עדיין אפשר לקרוא את התיקייה של ההרצה, את הכלים שלה ואת מה שמצוין ב-`allow_read:`‎.';
   @override
   String get sharedTemp => 'פרופיל זה פותח את התיקייה הזמנית המשותפת ליישומים שלך: להשתמש בו רק לקוד מהימן.';
   @override
@@ -2912,11 +2912,11 @@ class _Translations$runtimesPage$idle$he extends Translations$runtimesPage$idle$
   @override
   String get warmVms => 'VM חמים';
   @override
-  String get warmHint => 'מאותחלים אך לא רשומים; ≤ מספר מרבי של VM בו-זמנית';
+  String get warmHint => 'מאותחלים אך לא רשומים; לכל היותר ״מספר מרבי של VM בו-זמנית״';
   @override
   String get vmsKeptReady => 'VM מוכנים';
   @override
-  String macOsLimit({required Object n}) => 'macOS מאפשר ${n} VM לכל Mac, בכל האימג\'ים יחד';
+  String macOsLimit({required Object n}) => 'macOS מאפשר ‎${n} VM לכל Mac, בכל האימג\'ים יחד';
   @override
   String get defaultPoolHint => 'בשימוש על ידי מאגר ברירת המחדל';
   @override
@@ -3090,7 +3090,7 @@ class _Translations$runtimesPage$image$he extends Translations$runtimesPage$imag
   String get build => 'בניית אימג\'…';
   @override
   String cost({required Object gb, required Object time}) =>
-      'הכנת אימג\' macOS מורידה ומאחסנת כ-${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
+      'הכנת אימג\' macOS מורידה ומאחסנת כ-‎${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
   @override
   String get other => 'אחר…';
   @override
@@ -3248,7 +3248,7 @@ class _Translations$runtimesPage$pools$he extends Translations$runtimesPage$pool
   @override
   String get kDefault => 'ברירת מחדל';
   @override
-  String size({required Object cpus, required Object memory}) => '${cpus} vCPU · ${memory} GB';
+  String size({required Object cpus, required Object memory}) => '‎${cpus} vCPU · ‎${memory} GB';
   @override
   String max({required Object n}) => 'לכל היותר ${n} בו-זמנית';
   @override
@@ -3458,7 +3458,7 @@ class _Translations$runtimesPage$install$he extends Translations$runtimesPage$in
   @override
   String get prepareImage => 'להוריד לאחר מכן את אימג\' הבסיס';
   @override
-  String get prepareImageCost => 'כ-60 GB; לוקח 20 עד 60 דקות.';
+  String get prepareImageCost => 'כ-‎60 GB; לוקח 20 עד 60 דקות.';
   @override
   String get copyCommand => 'העתקת הפקודה';
   @override
@@ -3506,13 +3506,13 @@ class _Translations$runtimesPage$linux$he extends Translations$runtimesPage$linu
   String get tart => 'Tart (VM של Linux)';
   @override
   String get containerSummary =>
-      'בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג\' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.';
+      'בידוד ברמת VM, ללא daemon, צפיפות גבוהה, ‎8 GB לכל מופע — אימג\' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.';
   @override
   String get dockerSummary =>
       'הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.';
   @override
   String get tartSummary =>
-      'שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, 50 GB לכל מופע, דורש ISO או אימג\' שפורסם.';
+      'שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, ‎50 GB לכל מופע, דורש ISO או אימג\' שפורסם.';
   @override
   String get containerNeeds => 'Apple container CLI (brew install container)';
   @override
@@ -4104,7 +4104,7 @@ class _Translations$setup$mac$he extends Translations$setup$mac$en {
   String get imageBuilding => 'מכין את אימג\' ה-runner — זה לוקח זמן…';
   @override
   String cost({required Object gb, required Object time}) =>
-      'הכנת אימג\' macOS מורידה ומאחסנת כ-${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
+      'הכנת אימג\' macOS מורידה ומאחסנת כ-‎${gb} GB ולוקחת בערך ${time}, פעם אחת. אפשר להפעיל את הצי בזמן שהיא רצה: היא נמשכת ברקע ומשימות macOS מתחילות כשהיא מסתיימת. סביבות Linux קטנות הרבה יותר.';
   @override
   String get imagesHint =>
       'אימג\'ים מוכנים נוספים, כמו אחד על בסיס Xcode או בסיס Linux. לכל אחד בסיס משלו והוא נבנה מחדש בנפרד. אימג\' בשם Linux מסיר אוטומטית את התווית `macos` של הצי.';
@@ -4246,7 +4246,7 @@ class _Translations$setup$review$he extends Translations$setup$review$en {
   String runsOn({required Object runtimes}) => 'רץ על:  ${runtimes}';
   @override
   String image({required Object gb}) =>
-      'אימג\':  עדיין בהכנה (כ-${gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.';
+      'אימג\':  עדיין בהכנה (כ-‎${gb} GB). ההכנה נמשכת ברקע; משימות macOS יתחילו כשתסתיים.';
   @override
   String capacity({required Object shares}) => 'קיבולת:  ${shares}';
   @override
@@ -4260,7 +4260,7 @@ class _Translations$setup$review$he extends Translations$setup$review$en {
   @override
   String get nothingChosen => 'עדיין לא נבחר';
   @override
-  String imageShort({required Object gb}) => 'עדיין בהכנה (כ-${gb} GB)';
+  String imageShort({required Object gb}) => 'עדיין בהכנה (כ-‎${gb} GB)';
   @override
   String accountShort({required Object target, required Object forge, required Object name}) =>
       '${target} — ${forge}, חשבון ${name}';
@@ -4438,9 +4438,9 @@ class _Translations$tasks$tiles$he extends Translations$tasks$tiles$en {
   );
   @override
   String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
-      '${sandboxed} בארגז חול · ${vm} ב-VM · ${unisolated} ללא בידוד';
+      '${sandboxed} בארגז חול · ${vm} ב-VM‏ · ${unisolated} ללא בידוד';
   @override
-  String docker({required Object n}) => '${n} ב-Docker';
+  String docker({required Object n}) => '${n} ב-Docker‏';
 }
 
 // Path: tasks.list
@@ -4461,7 +4461,7 @@ class _Translations$tasks$list$he extends Translations$tasks$list$en {
   @override
   String get nextRun => 'הריצה הבאה';
   @override
-  String get lastRun => 'הרצה אחרונה';
+  String get lastRun => 'הריצה האחרונה';
   @override
   String get on => 'מופעל';
   @override
@@ -4493,7 +4493,7 @@ class _Translations$tasks$running$he extends Translations$tasks$running$en {
   @override
   String retries({required Object used, required Object all}) => 'נוצלו ${used} מתוך ${all} ניסיונות חוזרים';
   @override
-  String get note => 'הפלט מציג את 500 השורות האחרונות. היומן המלא נשמר בסיום ההרצה.';
+  String get note => 'הפלט מציג את 500 השורות האחרונות. היומן המלא נשמר בסיום הריצה.';
 }
 
 // Path: tasks.places
@@ -4661,13 +4661,13 @@ class _Translations$tasks$bytes$he extends Translations$tasks$bytes$en {
 
   // Translations
   @override
-  String b({required Object n}) => '${n} B';
+  String b({required Object n}) => '‎${n} B';
   @override
-  String kb({required Object n}) => '${n} KB';
+  String kb({required Object n}) => '‎${n} KB';
   @override
-  String mb({required Object n}) => '${n} MB';
+  String mb({required Object n}) => '‎${n} MB';
   @override
-  String gb({required Object n}) => '${n} GB';
+  String gb({required Object n}) => '‎${n} GB';
 }
 
 // Path: tasks.overlap
@@ -4809,7 +4809,7 @@ class _Translations$tasks$settings$he extends Translations$tasks$settings$en {
   @override
   String get title => 'הגדרות';
   @override
-  String get subtitle => 'השינויים חלים מההרצה הבאה.';
+  String get subtitle => 'השינויים חלים מהריצה הבאה.';
   @override
   String get schedule => 'תזמון';
   @override
@@ -4874,7 +4874,7 @@ class _Translations$tasks$failures$he extends Translations$tasks$failures$en {
   @override
   String run({required Object name}) => 'לא ניתן להריץ את ${name}';
   @override
-  String get cancel => 'לא ניתן לבטל את ההרצה';
+  String get cancel => 'לא ניתן לבטל את הריצה';
   @override
   String enabled({required Object name}) => 'לא ניתן לשנות את ${name}';
   @override
@@ -5126,7 +5126,7 @@ class _Translations$toolchains$images$he extends Translations$toolchains$images$
 
   // Translations
   @override
-  String size({required Object n}) => '${n} GB';
+  String size({required Object n}) => '‎${n} GB';
   @override
   String lastUsed({required Object when}) => 'שימוש אחרון ${when}';
   @override
@@ -6067,7 +6067,7 @@ class _Translations$settings$reset$summaries$he extends Translations$settings$re
   String get daemon => 'עצירת הצי והסרת ה-daemon שברקע. כל השאר נשמר; `kinhin daemon install` מתקין אותו מחדש.';
   @override
   String get sandbox =>
-      'הסרת משתמשי ארגז החול של kinhin‏ (_kinhinsb*) וספריות הבית שלהם תחת /private/var/kinhin-sandbox. כל השאר נשמר; `kinhin sandbox setup` יוצר אותם מחדש.';
+      'הסרת משתמשי ארגז החול של kinhin‏ (_kinhinsb*) וספריות הבית שלהם תחת ‎/private/var/kinhin-sandbox. כל השאר נשמר; `kinhin sandbox setup` יוצר אותם מחדש.';
   @override
   String get allMac =>
       'איפוס להגדרות היצרן: תצורה, טוקנים, יומנים, מצב, ה-daemon, כל ה-VM והאימג\'ים, מטמון ה-toolchains ומשתמשי ארגז החול של kinhin.';
@@ -6138,13 +6138,13 @@ class _Translations$setup$linux$summaries$he extends Translations$setup$linux$su
   // Translations
   @override
   String get appleContainer =>
-      'בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג\' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.';
+      'בידוד ברמת VM, ללא daemon, צפיפות גבוהה, ‎8 GB לכל מופע — אימג\' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.';
   @override
   String get docker =>
       'הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.';
   @override
   String get tart =>
-      'שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, 50 GB לכל מופע, דורש ISO או אימג\' שפורסם.';
+      'שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, ‎50 GB לכל מופע, דורש ISO או אימג\' שפורסם.';
 }
 
 // Path: setup.linux.needs
@@ -6219,7 +6219,7 @@ class _Translations$tasks$gallery$dependencyAudit$he extends Translations$tasks$
   String get name => 'ביקורת תלויות לילית';
   @override
   String get purpose =>
-      'משכפלת את מאגר הקוד, מריצה npm audit ושומרת את audit.json כארטיפקט. ההרצה נכשלת כשנמצאת התראת אבטחה ברמה שנבחרה או מעליה, וזה יוצר התראה.';
+      'משכפלת את מאגר הקוד, מריצה npm audit ושומרת את audit.json כארטיפקט. הריצה נכשלת כשנמצאת התראת אבטחה ברמה שנבחרה או מעליה, וזה יוצר התראה.';
 }
 
 // Path: tasks.gallery.staleBranches

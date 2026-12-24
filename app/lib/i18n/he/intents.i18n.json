@@ -5,7 +5,7 @@
     "running": "הצי פועל.",
     "autoResume": "החידוש האוטומטי פועל — הצי ישוחרר כשהתור יתרוקן.",
     "autoResumeCadence": "החידוש האוטומטי פועל — הוא בודק שוב את התור כל {seconds} שנ׳ ומחדש ברגע שהוא ריק.",
-    "active": "{active} מתוך {capacity} VM פעילים.",
+    "active": "{active} מתוך ‎{capacity} VM פעילים.",
     "queued": {
       "many": "{n} משימות בתור.",
       "one": "{n} משימה בתור.",

@@ -90,7 +90,7 @@
       "two": "{n} מופעים · תקרה {cap}"
     },
     "pool": "מאגר {name}",
-    "jobs": "{n} משימות: {names}",
+    "jobs": "משימות ({n}): {names}",
     "cpu": "CPU {percent}%",
     "memory": "RAM {used} GB",
     "memoryOf": "RAM {used}/{limit} GB",
