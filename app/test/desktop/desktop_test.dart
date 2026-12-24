@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
@@ -7,9 +9,15 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 final class _Launcher extends Fake with MockPlatformInterfaceMixin implements UrlLauncherPlatform {
   final List<String> urls = [];
+  bool hasApp = true;
+  bool fails = false;
+
+  @override
+  Future<bool> canLaunch(String url) async => hasApp;
 
   @override
   Future<bool> launchUrl(String url, LaunchOptions options) async {
+    if (fails) throw PlatformException(code: 'open_error');
     urls.add(url);
     return true;
   }
@@ -46,12 +54,29 @@ void main() {
     expect(launcher.urls.last, startsWith('file:///'));
   });
 
+  test('says when nothing could open a target', () async {
+    final launcher = _Launcher();
+    UrlLauncherPlatform.instance = launcher;
+    const desktop = SystemDesktop();
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(await desktop.openPath('/tmp/a'), isTrue);
+    launcher.hasApp = false;
+    expect(await desktop.openPath('/tmp/a'), isFalse);
+    // Windows knows no app for a file's address, and opens it all the same.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(await desktop.openPath('/tmp/a'), isTrue);
+    launcher.fails = true;
+    expect(await desktop.openPath('/tmp/a'), isFalse);
+  });
+
   test('chooses files of a kind, and folders', () async {
     final selector = _Selector();
     FileSelectorPlatform.instance = selector;
     const desktop = SystemDesktop();
     expect(await desktop.chooseFile(extensions: ['yml', 'yaml']), '/a/build.yml');
     expect(selector.groups!.single.extensions, ['yml', 'yaml']);
+    expect(selector.groups!.single.label, '*.yml, *.yaml');
     await desktop.chooseFile();
     expect(selector.groups, isEmpty);
     expect(await desktop.chooseFolder(), '/a');
