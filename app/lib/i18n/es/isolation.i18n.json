@@ -1,13 +1,22 @@
 {
+  "subtitle": "Cómo se mantienen separados los trabajos y las tareas de tu Mac y entre sí.",
+  "subtitleMachine": "Cómo se mantienen separados los trabajos y las tareas de este equipo y entre sí.",
   "openConfig": "Abrir config.yaml",
+  "saveFailed": "No se pudo guardar el ajuste",
+  "unchecked": "El daemon no puede saber si las tareas en sandbox pueden ejecutarse aquí, así que nada de esta lista cuenta como listo.",
   "banner": {
     "ownUserAllowed": "Probado en vivo contra trabajos hostiles. Una tarea en el sandbox que se ejecuta como tu propio usuario puede leer las variables de tus otros programas, y el perfil xcode también llega a launchd y a tu carpeta temporal.",
-    "ownUserOff": "Probado en vivo contra trabajos hostiles. Las tareas en el sandbox como tu propio usuario están desactivadas, así que una tarea en el sandbox se ejecuta como un usuario aparte y solo lee lo que cualquier usuario de este Mac puede leer."
+    "ownUserOff": "Probado en vivo contra trabajos hostiles. Las tareas en el sandbox como tu propio usuario están desactivadas, así que una tarea en el sandbox se ejecuta como un usuario aparte y solo lee lo que cualquier usuario de este Mac puede leer.",
+    "linux": "En Linux, el sandbox resistió frente a tareas hostiles en un contenedor en la nube. Aún no se ha probado en ninguna máquina Linux física. Una tarea en sandbox se ejecuta como tu propio usuario y comparte el kernel del equipo, así que dale solo código en el que confíes."
   },
   "reach": {
     "title": "Lo que una tarea en el sandbox aún puede alcanzar",
+    "details": "Detalles",
     "ownUser": "Como tu propio usuario (`isolation: shared`)",
     "ownUserText": "Las variables y los argumentos de tus otros programas, y archivos fuera de tu carpeta de inicio, como /Applications, /opt y /usr/local.",
+    "ownUserTextLinux": "El resto del sistema, como /etc y /opt, donde tu usuario pueda leerlo. Las carpetas personales, /tmp, /run y otros discos están ocultos, salvo la carpeta de la propia tarea, sus herramientas y lo que indique `allow_read:`.",
+    "kernel": "Kernel",
+    "kernelText": "Comparte el kernel del equipo, como una tarea de Docker, así que un exploit del kernel logra salir.",
     "xcode": "Con el perfil xcode, como tu propio usuario",
     "xcodeText": "También tu carpeta temporal y launchd: puede leer las variables definidas en launchd e iniciar, desactivar o eliminar trabajos cargados. kinhin restaura lo que puede.",
     "sandboxUser": "Como usuario del sandbox (`isolation: strict`)",
@@ -16,29 +25,45 @@
     "networkText": "Solo los hosts de `network:`. A un host permitido se le pueden pedir otros sitios que sirve, salvo que la tarea defina `inspect_tls: true`.",
     "closed": "Cerrado",
     "closedText": "La memoria compartida se rechaza, y un hook de git que una tarea coloca se queda en su ejecución.",
+    "closedTextLinux": "Solo ve sus propios procesos, memoria compartida y red, y no puede abrir sockets Unix, incluido el de Docker.",
     "guide": "Leer la guía de aislamiento"
   },
   "levels": {
+    "title": "Nivel de aislamiento",
+    "subtitle": "Qué puede ver y tocar un trabajo o una tarea. Se define en config.yaml.",
     "vm": {
       "name": "Máquina virtual",
       "badge": "Predeterminado",
       "summary": "Una VM de Tart o un contenedor de Apple nuevos. Es lo predeterminado, `isolation: strict`.",
       "ownKernel": "Kernel, disco y procesos propios",
       "oneRunner": "Un runner por VM de forma predeterminada",
+      "softnet": "Las VMs de Tart arrancan detrás de Softnet",
       "lan": "Los contenedores de Apple pueden acceder a tu red local",
       "twoVms": "Solo se ejecutan dos VM de macOS a la vez"
     },
     "sandboxed": {
       "name": "En sandbox",
       "badge": "Tareas",
-      "home": "No puede leer tu carpeta personal ni otros volúmenes"
+      "summary": "Una tarea se ejecuta en este Mac en un sandbox con sus propias carpetas personal y temporal.",
+      "summaryMachine": "Una tarea se ejecuta en este equipo en un sandbox con sus propias carpetas personal y temporal.",
+      "writes": "Solo puede escribir en las carpetas indicadas",
+      "home": "No puede leer tu carpeta personal ni otros volúmenes",
+      "network": "Sin red, salvo que se indiquen hosts",
+      "kernel": "Comparte el kernel del Mac: no es una barrera de VM",
+      "kernelMachine": "Comparte el kernel del equipo: no es una barrera de VM",
+      "simulator": "Sin simulador de iOS ni firma con el llavero de inicio de sesión"
     },
     "none": {
       "name": "Ninguno",
-      "badge": "Sin aislamiento"
+      "badge": "Sin aislamiento",
+      "summary": "Se ejecuta como tu usuario con acceso total.",
+      "xcode": "Xcode, los simuladores y el Llavero funcionan igual que para ti",
+      "files": "Todo lo que ejecute puede leer tus archivos"
     }
   },
   "jobs": {
+    "title": "Trabajos de CI",
+    "fleet": "`isolation:` de toda la flota",
     "unset": "sin definir (strict)",
     "project": "Proyecto {pattern}",
     "route": "Ruta {pattern}",
@@ -46,6 +71,12 @@
     "runnerSandboxIdle": "Sin efecto: aquí todos los runners son strict.",
     "on": "Sí",
     "off": "Desactivado",
+    "gvisor": "gVisor (runsc) para contenedores strict",
+    "gvisorDetail": "Ejecuta cada trabajo de contenedor strict con gVisor, un kernel en espacio de usuario. Es más lento, pero expone menos superficie de ataque del kernel.",
+    "gvisorMissing": "No disponible: no se encontró ningún runtime runsc en este Mac. Instala gVisor para activarlo.",
+    "gvisorMissingMachine": "No disponible: no se encontró ningún runtime runsc en este equipo. Instala gVisor para activarlo.",
+    "gvisorOff": "Se encontró runsc. `docker.runtime_sandbox: gvisor` en config.yaml lo activa.",
+    "gvisorNotChecked": "Sin comprobar: el daemon no indica si hay un runtime runsc. `docker.runtime_sandbox: gvisor` en config.yaml lo activa.",
     "unsetMeans": "Sin definir significa strict: cada runner atiende un solo trabajo, sea cual sea su origen. En una cuenta con muchos repositorios, solo su propio `isolation:` o el de nivel superior puede relajarlo.",
     "olderServers": "Los runners de Gitea o Forgejo en servidores antiguos pueden aceptar un segundo trabajo antes de eliminarse."
   },
@@ -55,29 +86,52 @@
     "level": "Nivel de aislamiento de {name}",
     "followsFleet": "Flota ({mode})",
     "refused": "Strict no inicia ningún runner para esta cuenta, así que sus trabajos esperan.",
+    "unreachable": "{host} está en este equipo o en una red privada a la que un runner strict no puede acceder, así que nunca podría registrarse.",
     "trust": "`shared` o `none` significa que confías en todo lo que ejecuta esa cuenta."
   },
   "runners": {
+    "title": "Runners por VM strict",
+    "subtitle": "runners_per_vm en config.yaml. Desactivado de forma predeterminada.",
+    "label": "Runners por VM",
+    "help": "De 1 a 8. Con 1, cada trabajo tiene una VM para él solo. Por encima de 1, los runners comparten una VM de Tart como usuarios invitados separados. No hay una barrera de VM entre esos trabajos.",
+    "held": "Limitado a 1",
+    "shared": "Los runners comparten cada VM. Esos trabajos comparten la red, el disco, la memoria y el kernel del invitado.",
     "strictShared": "Los trabajos comparten cada VM strict de macOS como usuarios invitados separados sin sudo, sin una barrera de VM entre ellos. Cada VM de Linux y cada contenedor acepta un solo trabajo.",
     "heldByAccounts": "Limitado a 1: {names} no puede compartir una VM strict, así que cada VM y cada contenedor acepta un solo trabajo.",
     "heldWithoutMacVm": "Limitado a 1: strict solo comparte las VM de macOS. Cada VM de Linux y cada contenedor acepta un solo trabajo."
   },
   "profile": {
+    "title": "Perfil del sandbox",
     "subtitle": "Una tarea elige uno con `profile:` y añade hosts con `network:` y rutas con `allow_read:`.",
+    "canWrite": "Puede escribir en",
+    "cannotRead": "No puede leer",
+    "otherRuns": "Carpetas de otras tareas",
     "stillReadable": "Se pueden seguir leyendo la carpeta de la ejecución, sus herramientas y lo que indique `allow_read:`.",
-    "sharedTemp": "Este perfil abre la carpeta temporal que comparten tus apps: úsalo con código en el que confíes."
+    "sharedTemp": "Este perfil abre la carpeta temporal que comparten tus apps: úsalo con código en el que confíes.",
+    "hosts": "Hosts de red permitidos",
+    "noNetwork": "Sin red.",
+    "noSimulator": "El simulador de iOS y la firma de código con el llavero de inicio de sesión no están disponibles."
   },
   "cache": {
+    "title": "Caché de toolchains compartida",
     "text": "Solo para proyectos con `share_cache` activado. Las instancias strict no la montan; las shared reciben una copia privada creada desde una base de solo lectura."
   },
   "engine": {
-    "copyCommand": "Copiar comando"
+    "title": "Motor del sandbox",
+    "subtitle": "kinhin usa sandbox-runtime (srt), un proyecto de código abierto de Anthropic en fase beta, para crear el sandbox.",
+    "missing": "Las tareas en sandbox no pueden iniciarse hasta que esté instalado todo lo siguiente.",
+    "notReady": "Las tareas en sandbox no pueden iniciarse hasta que esté listo todo lo siguiente.",
+    "copyCommand": "Copiar comando",
+    "minimum": "Necesita {version} o posterior",
+    "seatbelt": "Los sandboxes usan Seatbelt de Apple, que Apple ha declarado obsoleto pero sigue incluyendo."
   },
   "ownUser": {
     "title": "Sandbox como tu propio usuario",
     "allow": "Permitir tareas en el sandbox como tú",
     "keys": "`isolation: shared` con `runtime: sandboxed`",
-    "text": "Desactivado hasta que un administrador lo active, porque una tarea así puede leer las variables de tus otros programas. Cambiarlo pide el nombre y la contraseña de un administrador. Mientras está desactivado estas tareas se rechazan, y `isolation: strict` las ejecuta como usuario del sandbox."
+    "text": "Desactivado hasta que un administrador lo active, porque una tarea así puede leer las variables de tus otros programas. Cambiarlo pide el nombre y la contraseña de un administrador. Mientras está desactivado estas tareas se rechazan, y `isolation: strict` las ejecuta como usuario del sandbox.",
+    "fixed": "Este daemon aún no puede cambiar este ajuste.",
+    "failed": "El ajuste no se cambió"
   },
   "users": {
     "title": "Usuarios del sandbox",
@@ -89,8 +143,18 @@
     "uid": "uid {uid}",
     "busy": "Ocupado",
     "idle": "Libre",
+    "perTask": "Usuarios efímeros por tarea",
+    "perTaskYes": "Doctor: cada tarea obtiene un usuario nuevo de macOS, que se elimina cuando termina.",
+    "perTaskNo": "Doctor: este Mac no puede crear usuarios por tarea.",
+    "perTaskUnknown": "Doctor aún no lo ha comprobado. Ejecuta kinhin doctor para verlo.",
+    "available": "Disponible",
+    "notAvailable": "No disponible",
+    "notChecked": "Sin comprobar",
+    "removeHint": "La app no los instala. En Ajustes → Sandbox se pueden quitar.",
+    "installHint": "La app no los instala. Ejecuta tú estos comandos.",
     "ready": "Los usuarios del sandbox están instalados.",
     "checking": "Comprobando los usuarios del sandbox…",
+    "unknown": "Sin comprobar: el daemon no indica si los usuarios del sandbox están instalados. Las tareas estrictas en sandbox se rechazan hasta que lo estén.",
     "missingBanner": "Los usuarios del sandbox no están instalados. Hasta entonces se rechazan las tareas estrictas en sandbox.",
     "brokenBanner": "Los usuarios del sandbox no están listos. Las tareas estrictas en sandbox pueden rechazarse.",
     "installCommand": "Instala los usuarios del sandbox y sus herramientas en Terminal (un comando):",
@@ -98,7 +162,21 @@
   },
   "host": {
     "title": "Host (este Mac)",
+    "titleMachine": "Host (este equipo)",
+    "subtitle": "Tareas y rutas que se ejecutan directamente en tu Mac.",
+    "subtitleMachine": "Tareas y rutas que se ejecutan directamente en este equipo.",
     "unisolated": "Sin aislamiento",
-    "blocksSimulator": "el simulador de iOS"
+    "refused": "kinhin aún no puede poner un runner de CI en un sandbox, así que no se inicia ningún runner de host ({route} pide aislamiento).",
+    "refusedRoute": "la ruta de host {pattern}",
+    "warning": "Las rutas de host se ejecutan sin aislamiento. Una próxima versión las pondrá en un sandbox, lo que bloquearía:",
+    "blocksHooks": "instalar hooks de git y escribir .gitconfig o archivos de inicio del shell en el directorio de trabajo del trabajo",
+    "blocksKeys": "leer ~/.ssh y el llavero de inicio de sesión, así que no se podrá firmar código con una identidad guardada ahí",
+    "blocksKeysMachine": "leer ~/.ssh y otras credenciales del usuario",
+    "blocksDocker": "usar Docker",
+    "blocksSimulator": "el simulador de iOS",
+    "blocksWrites": "escribir fuera del directorio del propio trabajo",
+    "blocksNetwork": "el acceso de red a hosts que no estén en una lista de permitidos",
+    "nothing": "No hay nada configurado para ejecutarse sin aislamiento en este Mac.",
+    "nothingMachine": "No hay nada configurado para ejecutarse sin aislamiento en este equipo."
   }
 }

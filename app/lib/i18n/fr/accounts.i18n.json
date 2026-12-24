@@ -1,4 +1,10 @@
 {
+  "subtitle": {
+    "mac": "Où kinhin prend ses jobs. Les jetons sont conservés dans votre trousseau, jamais dans un fichier.",
+    "computer": "Où kinhin prend ses jobs. Les jetons sont conservés dans le magasin d’identifiants de cette machine, jamais dans config.yaml."
+  },
+  "configProblem": "config.yaml pose problème — {reason}. Corrigez-le dans Runtimes → Modifier le YAML.",
+  "openConfig": "Ouvrir la config",
   "picker": {
     "title": "Où se trouve votre code ?",
     "hint": "Sélectionnez chaque forge que kinhin doit servir ; chacune a sa propre carte ci-dessous.",
@@ -8,13 +14,16 @@
     "notConnected": "Pas encore connecté.",
     "noToken": "Aucun jeton — collez-en un pour vous connecter.",
     "stored": {
-      "mac": "Jeton enregistré dans votre trousseau ✓ — n’en collez un nouveau que pour le remplacer."
+      "mac": "Jeton enregistré dans votre trousseau ✓ — n’en collez un nouveau que pour le remplacer.",
+      "computer": "Jeton enregistré sur cette machine ✓ — n’en collez un nouveau que pour le remplacer."
     },
     "locked": {
-      "mac": "Erreur du trousseau — {reason}"
+      "mac": "Erreur du trousseau — {reason}",
+      "computer": "Erreur du magasin d’identifiants — {reason}"
     },
     "needsServer": "Saisissez d’abord l’adresse de votre serveur {forge}.",
     "needsToken": "Collez d’abord un jeton.",
+    "needsScope": "Remplissez d’abord « {field} » — kinhin ne peut vérifier ce jeton qu’avec cette information.",
     "checking": "Vérification du jeton…",
     "refused": "Ce jeton n’a pas fonctionné — {reason}\nIl nécessite — {needs}",
     "connected": {
@@ -24,23 +33,29 @@
     },
     "serving": "Sert maintenant {scope} ✓",
     "servingOn": "Sert maintenant {scope} sur {forge} ✓",
+    "notInUse": "Jeton enregistré ✓, mais la flotte ne l’utilise pas encore — {reason}",
     "tokenNotSaved": "Impossible d’enregistrer le jeton — {reason}",
     "notSaved": "Non enregistré — {reason}",
     "notRemoved": "Impossible de retirer — {reason}"
   },
   "card": {
+    "server": "Adresse du serveur",
     "serverOf": "Adresse du serveur {forge}",
+    "token": "Jeton d’accès",
     "tokenOf": "Jeton d’accès {name}",
     "pasteToken": "Collez un jeton d’accès {forge}",
     "connect": "Connecter",
     "replace": "Remplacer",
     "connectFirst": "Connectez-vous d’abord pour choisir un dépôt",
+    "showRepositories": "Afficher les dépôts que le jeton peut voir",
     "scopeOf": "Dépôt ou organisation {forge} à servir",
     "gitHubHint": {
-      "mac": "Utilisez owner/name pour un dépôt, ou simplement un nom d’organisation pour servir tous ses dépôts. Le jeton est conservé dans votre trousseau, jamais dans un fichier. GitHub est hébergé sur github.com par défaut. N’ajoutez un hôte d’entreprise que pour GHES (https://github.example.com) ou la résidence des données GHEC (https://acme.ghe.com)."
+      "mac": "Utilisez owner/name pour un dépôt, ou simplement un nom d’organisation pour servir tous ses dépôts. Le jeton est conservé dans votre trousseau, jamais dans un fichier. GitHub est hébergé sur github.com par défaut. N’ajoutez un hôte d’entreprise que pour GHES (https://github.example.com) ou la résidence des données GHEC (https://acme.ghe.com).",
+      "computer": "Utilisez owner/name pour un dépôt, ou simplement un nom d’organisation pour servir tous ses dépôts. Le jeton est conservé dans le magasin d’identifiants de cette machine, jamais dans config.yaml. GitHub est hébergé sur github.com par défaut. N’ajoutez un hôte d’entreprise que pour GHES (https://github.example.com) ou la résidence des données GHEC (https://acme.ghe.com)."
     },
     "hint": {
-      "mac": "Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans votre trousseau, jamais dans un fichier."
+      "mac": "Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans votre trousseau, jamais dans un fichier.",
+      "computer": "Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans le magasin d’identifiants de cette machine, jamais dans config.yaml."
     }
   },
   "scopeLabel": {
@@ -60,6 +75,7 @@
   "serverHint": {
     "github": "p. ex. https://github.example.com ou https://acme.ghe.com",
     "gitlab": "https://gitlab.com (facultatif)",
+    "gitea": "https://gitea.example.com",
     "azuredevops": "https://dev.azure.com/your-org"
   },
   "removal": {
@@ -70,16 +86,75 @@
   "more": {
     "title": "Autres comptes…",
     "subtitle": "Servez des comptes supplémentaires (une autre organisation, un second serveur, un groupe GitLab) avec leurs propres jetons.",
+    "hidden": "Le formulaire d’ajout est masqué tant que config.yaml ne se charge pas.",
     "add": "Ajouter un compte",
+    "forge": "Forge",
     "name": "Nom",
     "nameHint": "nom, p. ex. work",
     "addButton": "Ajouter un compte",
     "added": "« {name} » ajouté — collez son jeton ci-dessous.",
     "removed": "« {name} » retiré.",
     "notAdded": "Non ajouté — {reason}",
-    "needsServer": "Non ajouté — saisissez l’adresse du serveur {forge}."
+    "needsServer": "Non ajouté — saisissez l’adresse du serveur {forge}.",
+    "nameTaken": "un compte nommé « {name} » existe déjà"
   },
   "needs": {
-    "title": "Autorisations du jeton requises"
+    "title": "Autorisations du jeton requises",
+    "create": "Créer un jeton…",
+    "createFor": "Créer un jeton : {kind}",
+    "kinds": {
+      "fineGrained": "Jeton « Fine-grained »",
+      "classic": "Jeton « Classic »",
+      "oneRepository": "{kind}, un seul dépôt",
+      "organization": "{kind}, toute l’organisation",
+      "access": "Jeton d’accès",
+      "personal": "Jeton d’accès personnel",
+      "projectOrGroup": "Jeton d’accès de projet ou de groupe",
+      "api": "Jeton d’accès à l’API",
+      "repository": "Jeton d’accès de dépôt",
+      "workspace": "Jeton d’accès de workspace"
+    },
+    "github": {
+      "onlyRepository": "Repository access : uniquement « {scope} »",
+      "administration": "Repository permissions → Administration: Read and write (enregistrer et retirer des runners)",
+      "actions": "Repository permissions → Actions: Read-only (voir les jobs en file et en cours)",
+      "metadata": "Repository permissions → Metadata: Read-only (ajouté automatiquement)",
+      "owner": "Resource owner : l’organisation « {scope} »",
+      "allRepositories": "Repository access: All repositories",
+      "runners": "Organization permissions → Self-hosted runners: Read and write (enregistrer et retirer des runners ; la seule autorisation « Fine-grained » que les endpoints d’organisation acceptent)",
+      "orgActions": "Repository permissions → Actions: Read-only (voir les jobs en file et en cours — le seul accès « Fine-grained » aux exécutions ; GitHub n’a pas, pour les jetons, d’autorisation sur les exécutions au niveau de l’organisation)",
+      "classicRepository": "Scope : repo",
+      "classicOrganization": "Scopes : admin:org, repo — repo couvre les runners et les jobs de chaque dépôt ; admin:org gère les runners",
+      "note": "Les jetons « Fine-grained » et « Classic » ne peuvent pas lire d’un coup les exécutions de toute l’organisation (GitHub ne documente aucun endpoint d’exécutions au niveau de l’organisation) — kinhin lit séparément celles de chaque dépôt."
+    },
+    "gitea": {
+      "repository": "Scope : write:repository (enregistrer et retirer des runners, lire les jobs en file, lister les dépôts)",
+      "organization": "Scope : write:organization (enregistrer et retirer les runners de l’organisation)",
+      "read": "Scope : read:repository (lister les dépôts, lire les jobs en file)",
+      "onlyOrganization": "Uniquement pour une organisation — {scope}",
+      "repositoryNote": "L’utilisateur du jeton doit être propriétaire du dépôt (ou administrateur) ; les scopes seuls ne suffisent pas.",
+      "organizationNote": "L’utilisateur du jeton doit être propriétaire de l’organisation (ou administrateur) ; les scopes seuls ne suffisent pas."
+    },
+    "gitlab": {
+      "scopes": "Scopes : create_runner, manage_runner, read_api (ou api)",
+      "role": "Rôle : Maintainer (projet) ou Owner (groupe)",
+      "note": "Créer des runners nécessite d’être Maintainer d’un projet ou Owner d’un groupe, et GitLab 16.0 ou ultérieur."
+    },
+    "buildkite": {
+      "organization": "Organization access : {name}",
+      "anyOrganization": "Organization access : l’organisation à servir",
+      "scopes": "REST API scopes : {scopes}",
+      "note": "kinhin crée un jeton d’agent de cluster (« kinhin: <account> ») pour ses agents et le remplace à chaque démarrage."
+    },
+    "azuredevops": {
+      "scope": "Scope : Agent Pools (Read & manage) — rien d’autre",
+      "role": "Rôle : Administrator sur le pool d’agents",
+      "note": "Les agents s’enregistrent avec ce jeton, qui est donc copié dans chaque instance de runner : utilisez un jeton dédié n’ayant que ce scope."
+    },
+    "bitbucket": {
+      "repository": "Scopes : runner:write, runner:read, pipeline:read (jetons de dépôt)",
+      "workspace": "Scopes : runner (ou runner:write + runner:read), pipeline (ou pipeline:read)",
+      "note": "Les mots de passe d’application ne couvrent pas les runners — utilisez un jeton d’accès de workspace ou de dépôt. kinhin crée un runner par instance et récupère son secret OAuth à la création."
+    }
   }
 }

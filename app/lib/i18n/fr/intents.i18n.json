@@ -4,6 +4,7 @@
     "paused": "La flotte est en pause.",
     "running": "La flotte tourne.",
     "autoResume": "La reprise automatique est activée — elle libérera la flotte lorsque la file sera vide.",
+    "autoResumeCadence": "La reprise automatique est activée — elle revérifie la file toutes les {seconds} s et reprend dès qu’elle est vide.",
     "active": "{active} VM actives sur {capacity}.",
     "queued": {
       "many": "{n} jobs en file.",
@@ -38,7 +39,8 @@
     "deleted": "VM {id} supprimée.",
     "deletedAutoResume": "VM {id} supprimée. La flotte est en pause ; la reprise automatique la libérera lorsque la file sera vide.",
     "deletedPaused": "VM {id} supprimée. La flotte est en pause ; elle ne sera pas recréée avant la reprise.",
-    "deleting": "La suppression de {id} est en cours — vérifiez l’état de la flotte dans un instant."
+    "deleting": "La suppression de {id} est en cours — vérifiez l’état de la flotte dans un instant.",
+    "stillPaused": "La flotte est toujours en pause ; reprenez-la quand vous voulez que de nouveaux jobs s’exécutent."
   },
   "diagnosis": {
     "cloning": "La VM {id} est encore en cours de clonage.",
@@ -49,6 +51,7 @@
     "busy": "La VM {id} exécute un job.",
     "deleting": "La VM {id} est en cours de suppression.",
     "failed": "La VM {id} a échoué.",
+    "unknownPhase": "VM {id} : {phase}.",
     "job": "Elle traite le job {job}.",
     "lastJob": "Son dernier job était {job}.",
     "lastError": "Dernière erreur : {error}."
@@ -61,7 +64,14 @@
   },
   "doctor": {
     "ready": "Tout est en ordre.",
+    "readyInPart": "Tout ce qui a été vérifié est en ordre. Ouvrez le diagnostic pour voir ce que ce daemon ne vérifie pas.",
     "notReady": "kinhin n’est pas tout à fait prêt. Ouvrez le diagnostic pour plus de détails.",
+    "problem": "{title}: {detail}",
     "problems": "{title} : {detail} (et {more} de plus)"
+  },
+  "failed": {
+    "notSetUp": "kinhin n’est pas encore configuré. Ouvrez kinhin pour terminer la configuration.",
+    "busy": "La flotte est déjà en train de démarrer ou de s’arrêter. Réessayez dans un instant.",
+    "tooOld": "Cette action nécessite un daemon plus récent. Mettez le daemon à jour pour l’utiliser."
   }
 }

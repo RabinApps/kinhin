@@ -1,4 +1,10 @@
 {
+  "subtitle": {
+    "mac": "kinhin がジョブを受け取る場所です。トークンはファイルではなくキーチェーンに保存されます。",
+    "computer": "kinhin がジョブを受け取る場所です。トークンは config.yaml ではなく、このマシンの認証情報ストアに保存されます。"
+  },
+  "configProblem": "config.yaml に問題があります — {reason}。ランタイム →「YAML を編集」で修正してください。",
+  "openConfig": "設定を開く",
   "picker": {
     "title": "コードはどこにありますか?",
     "hint": "kinhin が処理するフォージをすべて選択してください。それぞれ下に専用のカードが表示されます。",
@@ -8,13 +14,16 @@
     "notConnected": "まだ接続されていません。",
     "noToken": "トークンがまだありません — 貼り付けて接続してください。",
     "stored": {
-      "mac": "トークンはキーチェーンに保存されています ✓ — 置き換える場合のみ新しいものを貼り付けてください。"
+      "mac": "トークンはキーチェーンに保存されています ✓ — 置き換える場合のみ新しいものを貼り付けてください。",
+      "computer": "トークンはこのマシンに保存されています ✓ — 置き換える場合のみ新しいものを貼り付けてください。"
     },
     "locked": {
-      "mac": "キーチェーンエラー — {reason}"
+      "mac": "キーチェーンエラー — {reason}",
+      "computer": "認証情報ストアのエラー — {reason}"
     },
     "needsServer": "先に {forge} のサーバアドレスを入力してください。",
     "needsToken": "先にトークンを貼り付けてください。",
+    "needsScope": "先に「{field}」を入力してください — kinhin はこの項目と合わせてのみトークンを確認できます。",
     "checking": "トークンを確認中…",
     "refused": "そのトークンは使用できませんでした — {reason}\n必要な権限 — {needs}",
     "connected": {
@@ -22,23 +31,29 @@
     },
     "serving": "{scope} を処理中 ✓",
     "servingOn": "{forge} の {scope} を処理中 ✓",
+    "notInUse": "トークンは保存されています ✓ が、フリートはまだ使用していません — {reason}",
     "tokenNotSaved": "トークンを保存できませんでした — {reason}",
     "notSaved": "保存しませんでした — {reason}",
     "notRemoved": "削除できませんでした — {reason}"
   },
   "card": {
+    "server": "サーバアドレス",
     "serverOf": "{forge} サーバアドレス",
+    "token": "アクセストークン",
     "tokenOf": "{name} アクセストークン",
     "pasteToken": "{forge} アクセストークンを貼り付け",
     "connect": "接続",
     "replace": "置き換え",
     "connectFirst": "先に接続してリポジトリを選択してください",
+    "showRepositories": "トークンで参照できるリポジトリを表示",
     "scopeOf": "{forge} の対象リポジトリまたは組織",
     "gitHubHint": {
-      "mac": "1 つのリポジトリには owner/name を、組織内のすべてのリポジトリを処理する場合は組織名のみを使用します。トークンはファイルではなくキーチェーンに保存されます。GitHub はデフォルトで github.com にホストされています。エンタープライズホストは、GHES (https://github.example.com) または GHEC のデータレジデンシー (https://acme.ghe.com) の場合のみ追加してください。"
+      "mac": "1 つのリポジトリには owner/name を、組織内のすべてのリポジトリを処理する場合は組織名のみを使用します。トークンはファイルではなくキーチェーンに保存されます。GitHub はデフォルトで github.com にホストされています。エンタープライズホストは、GHES (https://github.example.com) または GHEC のデータレジデンシー (https://acme.ghe.com) の場合のみ追加してください。",
+      "computer": "1 つのリポジトリには owner/name を、組織内のすべてのリポジトリを処理する場合は組織名のみを使用します。トークンは config.yaml ではなく、このマシンの認証情報ストアに保存されます。GitHub はデフォルトで github.com にホストされています。エンタープライズホストは、GHES (https://github.example.com) または GHEC のデータレジデンシー (https://acme.ghe.com) の場合のみ追加してください。"
     },
     "hint": {
-      "mac": "1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンはファイルではなくキーチェーンに保存されます。"
+      "mac": "1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンはファイルではなくキーチェーンに保存されます。",
+      "computer": "1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンは config.yaml ではなく、このマシンの認証情報ストアに保存されます。"
     }
   },
   "scopeLabel": {
@@ -58,6 +73,7 @@
   "serverHint": {
     "github": "例: https://github.example.com または https://acme.ghe.com",
     "gitlab": "https://gitlab.com (省略可)",
+    "gitea": "https://gitea.example.com",
     "azuredevops": "https://dev.azure.com/your-org"
   },
   "removal": {
@@ -68,16 +84,75 @@
   "more": {
     "title": "その他のアカウント…",
     "subtitle": "追加のアカウント (別の組織、2 番目のサーバ、GitLab グループなど) を、それぞれのトークンで処理します。",
+    "hidden": "config.yaml を読み込めるようになるまで、追加フォームは表示されません。",
     "add": "アカウントを追加",
+    "forge": "フォージ",
     "name": "名前",
     "nameHint": "名前 (例: work)",
     "addButton": "アカウントを追加",
     "added": "「{name}」を追加しました — 下にトークンを貼り付けてください。",
     "removed": "「{name}」を削除しました。",
     "notAdded": "追加しませんでした — {reason}",
-    "needsServer": "追加しませんでした — {forge} のサーバアドレスを入力してください。"
+    "needsServer": "追加しませんでした — {forge} のサーバアドレスを入力してください。",
+    "nameTaken": "「{name}」という名前のアカウントはすでに存在します"
   },
   "needs": {
-    "title": "トークンに必要な権限"
+    "title": "トークンに必要な権限",
+    "create": "トークンを作成…",
+    "createFor": "トークンを作成: {kind}",
+    "kinds": {
+      "fineGrained": "Fine-grained トークン",
+      "classic": "Classic トークン",
+      "oneRepository": "{kind}、1 つのリポジトリ",
+      "organization": "{kind}、組織全体",
+      "access": "アクセストークン",
+      "personal": "個人用アクセストークン",
+      "projectOrGroup": "プロジェクトまたはグループのアクセストークン",
+      "api": "API アクセストークン",
+      "repository": "リポジトリのアクセストークン",
+      "workspace": "ワークスペースのアクセストークン"
+    },
+    "github": {
+      "onlyRepository": "Repository access: 「{scope}」のみ",
+      "administration": "Repository permissions → Administration: Read and write (ランナーの登録と削除)",
+      "actions": "Repository permissions → Actions: Read-only (待機中と実行中のジョブの参照)",
+      "metadata": "Repository permissions → Metadata: Read-only (自動的に追加されます)",
+      "owner": "Resource owner: 組織「{scope}」",
+      "allRepositories": "Repository access: All repositories",
+      "runners": "Organization permissions → Self-hosted runners: Read and write (ランナーの登録と削除。組織のエンドポイントが受け付ける唯一の Fine-grained 権限です)",
+      "orgActions": "Repository permissions → Actions: Read-only (待機中と実行中のジョブの参照 — Fine-grained で実行を参照できる唯一の権限です。GitHub には、トークン用の組織単位の実行権限がありません)",
+      "classicRepository": "スコープ: repo",
+      "classicOrganization": "スコープ: admin:org、repo — repo は各リポジトリのランナーとジョブ、admin:org はランナーの管理に対応します",
+      "note": "Fine-grained トークンと Classic トークンでは、組織全体の実行を一度に読み取れません (GitHub には組織単位の実行エンドポイントの記載がありません) — kinhin は各リポジトリの実行を個別に読み取ります。"
+    },
+    "gitea": {
+      "repository": "スコープ: write:repository (ランナーの登録と削除、待機中のジョブの読み取り、リポジトリの一覧取得)",
+      "organization": "スコープ: write:organization (組織のランナーの登録と削除)",
+      "read": "スコープ: read:repository (リポジトリの一覧取得、待機中のジョブの読み取り)",
+      "onlyOrganization": "組織の場合のみ — {scope}",
+      "repositoryNote": "トークンのユーザーはリポジトリの所有者 (または管理者) である必要があります。スコープだけでは不十分です。",
+      "organizationNote": "トークンのユーザーは組織の所有者 (または管理者) である必要があります。スコープだけでは不十分です。"
+    },
+    "gitlab": {
+      "scopes": "スコープ: create_runner、manage_runner、read_api (または api)",
+      "role": "ロール: Maintainer (プロジェクト) または Owner (グループ)",
+      "note": "ランナーの作成には、プロジェクトの Maintainer またはグループの Owner と、GitLab 16.0 以降が必要です。"
+    },
+    "buildkite": {
+      "organization": "Organization access: {name}",
+      "anyOrganization": "Organization access: 処理する組織",
+      "scopes": "REST API scopes: {scopes}",
+      "note": "kinhin はエージェント用にクラスタのエージェントトークン (「kinhin: <account>」) を作成し、開始するたびに置き換えます。"
+    },
+    "azuredevops": {
+      "scope": "スコープ: Agent Pools (Read & manage) — それ以外は不要です",
+      "role": "ロール: エージェントプールの Administrator",
+      "note": "エージェントはこのトークンで登録されるため、トークンはすべてのランナーインスタンスにコピーされます。このスコープだけを持つ専用のトークンを使用してください。"
+    },
+    "bitbucket": {
+      "repository": "スコープ: runner:write、runner:read、pipeline:read (リポジトリトークン)",
+      "workspace": "スコープ: runner (または runner:write + runner:read)、pipeline (または pipeline:read)",
+      "note": "アプリパスワードはランナーに対応していません — ワークスペースまたはリポジトリのアクセストークンを使用してください。kinhin はインスタンスごとに 1 つのランナーを作成し、作成時にその OAuth シークレットを取得します。"
+    }
   }
 }

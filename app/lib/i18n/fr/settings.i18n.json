@@ -1,8 +1,12 @@
 {
   "notSaved": "Non enregistré — {reason}",
   "notApplied": "Modification de config non appliquée",
+  "unreadableConfig": "config.yaml pose problème — {reason}. Corrigez-le dans Runtimes → Modifier le YAML.",
+  "stillSaving": "Une autre modification est encore en cours d’enregistrement — réessayez dans un instant.",
   "language": {
-    "title": "Langage"
+    "title": "Langage",
+    "system": "Comme le système",
+    "notKept": "Cela vaut jusqu’à ce que vous quittiez kinhin, mais n’a pas pu être enregistré : {reason}"
   },
   "launch": {
     "title": "Lancement",
@@ -32,14 +36,18 @@
   "updates": {
     "title": "Mises à jour",
     "version": "kinhin {current}",
+    "unversioned": "version de développement",
     "lastChecked": "kinhin {current} — dernière vérification : {when}",
     "checking": "kinhin {current} — vérification…",
     "upToDate": "kinhin {current} est à jour",
     "upToDateSince": "kinhin {current} est à jour — dernière vérification : {when}",
     "available": "Mise à jour disponible — kinhin {version} (vous avez {current}).",
     "failed": "Échec de la recherche de mise à jour : {reason}",
+    "elsewhere": "Cette copie ne se met pas à jour toute seule. Mettez-la à jour comme vous l’avez installée.",
     "check": "Rechercher des mises à jour…",
-    "install": "Installer la mise à jour…"
+    "install": "Installer la mise à jour…",
+    "badge": "Mise à jour disponible",
+    "badgeHint": "Mise à jour disponible — kinhin {version}"
   },
   "commandLine": {
     "title": "Outil en ligne de commande",
@@ -56,15 +64,19 @@
     "needsMove": "Déplacez d’abord kinhin dans le dossier Applications.",
     "install": "Installer l’outil en ligne de commande",
     "useThisCopy": "Utiliser cette copie",
-    "pathHint": "Si Terminal ne trouve pas kinhin, ajoutez ~/.local/bin à votre PATH."
+    "pathHint": "Si Terminal ne trouve pas kinhin, ajoutez ~/.local/bin à votre PATH.",
+    "failed": "Impossible de créer le lien"
   },
   "files": {
     "title": "Fichiers",
+    "subtitle": "Tout ce qui se trouve ici est enregistré dans config.yaml — ouvrez-le pour les réglages sans commande.",
+    "logs": "Journaux",
     "openConfig": "Ouvrir le fichier de config",
     "openLogs": "Ouvrir le dossier des journaux"
   },
   "telemetry": {
     "title": "Télémétrie",
+    "subtitle": "Envoyer des métriques et des traces à votre propre collecteur",
     "send": "Envoyer la télémétrie",
     "on": "La télémétrie est activée et exporte {signals}.",
     "notRunning": "La télémétrie est activée dans config.yaml mais ne tourne pas. OTEL_SDK_DISABLED est peut-être définie, ou les exporteurs n’ont pas pu démarrer ; consultez les journaux.",
@@ -72,24 +84,60 @@
     "off": "La télémétrie est désactivée.",
     "unreachable": "Impossible de lire l’état de la télémétrie du daemon : {reason}",
     "exportedBy": "Exporté par le daemon.",
+    "prometheusUrl": "URL Prometheus",
     "prometheusAddress": "Adresse Prometheus",
     "noProblems": "Aucun problème d’export signalé.",
     "recentProblem": "Problème d’export {when} ({count} jusqu’ici) : {message}",
     "lastProblem": "Dernier problème d’export {when} ({count} jusqu’ici) : {message}",
+    "ago": "il y a {time}",
     "turnedOn": "Télémétrie activée dans config.yaml.",
     "turnedOff": "Télémétrie désactivée dans config.yaml.",
     "addressSaved": "Adresse Prometheus enregistrée dans config.yaml.",
     "addressRemoved": "Point de terminaison Prometheus supprimé de config.yaml.",
     "hint": "L’adresse du collecteur, les signaux et le reste se définissent dans config.yaml. Mettez les identifiants du collecteur dans la variable d’environnement OTEL_EXPORTER_OTLP_HEADERS, jamais dans le fichier."
   },
+  "alerts": {
+    "title": "Alertes",
+    "subtitle": "Webhooks pour les échecs et les événements d’auto-correction",
+    "send": "Envoyer des alertes",
+    "allEvents": "tous les événements",
+    "test": "Tester",
+    "none": "Aucun webhook pour l’instant. Ajoutez-en un pour commencer à recevoir des alertes.",
+    "add": "Ajouter un webhook…",
+    "turnedOn": "Alertes activées dans config.yaml.",
+    "turnedOff": "Alertes désactivées dans config.yaml.",
+    "removed": "Webhook {name} retiré.",
+    "saved": "Webhook {name} enregistré.",
+    "tested": "Alerte de test envoyée à {name}.",
+    "testFailed": "Échec du test vers {name} — {reason}",
+    "hintMac": "Les URL des webhooks sont conservées dans config.yaml et affichées ici sans leur chemin. Les jetons vont dans le trousseau, jamais dans le fichier.",
+    "hint": "Les URL des webhooks sont conservées dans config.yaml et affichées ici sans leur chemin. Les jetons vont dans le magasin d’identifiants du système, jamais dans le fichier."
+  },
   "webhook": {
+    "addTitle": "Ajouter un webhook",
+    "editTitle": "Modifier le webhook",
     "name": "Nom",
-    "defaultSeverity": "Par défaut"
+    "format": "Format",
+    "url": "URL",
+    "urlHint": "https://hooks.example.com/…",
+    "urlKept": "Laissez vide pour conserver l’URL enregistrée",
+    "token": "Jeton",
+    "tokenHintMac": "Jeton bearer facultatif, conservé dans le trousseau",
+    "tokenHint": "Jeton bearer facultatif, conservé hors de config.yaml",
+    "minSeverity": "Gravité minimale",
+    "defaultSeverity": "Par défaut",
+    "events": "Événements",
+    "allEvents": "Tous les types d’événements",
+    "noEvents": "Choisissez au moins un type d’événement, ou tous.",
+    "tokenNotStored": "Webhook enregistré, mais le jeton n’a pas pu être stocké — {reason}"
   },
   "daemon": {
     "title": "Mode daemon",
     "subtitleMac": "La flotte s’exécute dans un LaunchAgent en arrière-plan qui continue après avoir quitté kinhin.",
+    "subtitle": "La flotte s’exécute dans un service en arrière-plan qui continue après avoir quitté kinhin.",
     "installed": "Installé",
+    "yes": "Oui",
+    "no": "Non",
     "running": "En cours",
     "serving": "Dessert la flotte",
     "notServing": "Ne sert pas",
@@ -99,6 +147,9 @@
     "restarting": "Redémarrage du démon…",
     "installing": "Installation du daemon…",
     "uninstalling": "Désinstallation du daemon…",
+    "restartFailed": "Impossible de redémarrer le daemon",
+    "installFailed": "Impossible d’installer le daemon",
+    "uninstallFailed": "Impossible de désinstaller le daemon",
     "uninstallHint": "La désinstallation arrête la flotte. kinhin réinstallera le daemon à la prochaine ouverture.",
     "confirmTitle": "Désinstaller le daemon ?",
     "confirmMessage": "La flotte s’arrête, ses VM sont supprimées et les tâches en cours annulées. kinhin réinstallera le daemon à la prochaine ouverture.",
@@ -109,39 +160,74 @@
     "useThisCopy": "Utiliser la copie de cette app"
   },
   "sandbox": {
+    "title": "Bac à sable",
     "users": "Utilisateurs du bac à sable",
     "ready": "Installé",
     "notInstalled": "Non installé",
     "needsAttention": "À vérifier",
+    "notChecked": "Non vérifié",
+    "unknown": "Cette version ne peut pas vérifier les utilisateurs du bac à sable ; ils sont donc peut-être encore sur ce Mac.",
     "missing": "Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées.",
     "broken": "Les utilisateurs du bac à sable ne sont pas prêts. Les tâches strictes en bac à sable risquent d’être refusées.",
     "installWith": "Installez les utilisateurs du bac à sable et leurs outils dans Terminal (une commande) :",
     "repairWith": "Réparez-les dans Terminal (une commande) :",
-    "copyCommand": "Copier la commande"
+    "copyCommand": "Copier la commande",
+    "uninstall": "Désinstaller le bac à sable",
+    "uninstallHint": "Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Demande votre mot de passe d’administrateur.",
+    "uninstallFailed": "Impossible de désinstaller le bac à sable",
+    "confirmTitle": "Supprimer les utilisateurs du bac à sable ?",
+    "confirmMessage": "Ceci supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*), leurs dossiers personnels et leur règle sudoers. Les tâches strictes en bac à sable en ont besoin : elles ne fonctionneront plus avant une nouvelle exécution de `kinhin sandbox setup`. Cette action est irréversible.",
+    "confirm": "Les supprimer"
   },
   "reset": {
     "title": "Réinitialisation",
     "action": "Réinitialiser kinhin…",
+    "detail": "Effacez les identifiants, le daemon ou tout. Trois confirmations.",
     "preparing": "Préparation de la réinitialisation…",
+    "failed": "Impossible de réinitialiser kinhin",
     "scopeTitle": "Réinitialiser kinhin",
     "scopeMessage": "Choisissez ce qu’il faut effacer. L’écran suivant liste précisément ce qui sera supprimé — cette action est irréversible.",
     "next": "Continuer",
     "planTitle": "Réinitialiser kinhin — {scope} ?",
+    "planMessage": "Ceci sera effacé. Cette action est irréversible.",
     "wordTitle": "Saisissez reset pour confirmer",
     "wordMessage": "kinhin supprimera définitivement tout ce qui est listé ci-dessus. Aucune annulation possible et rien n’est conservé.",
     "wordHint": "saisissez {word}",
     "erase": "Effacer",
+    "sandboxToo": {
+      "title": "Supprimer aussi les utilisateurs du bac à sable ?",
+      "message": "L’étendue « Tout » supprime aussi les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels. Cette action est irréversible.",
+      "confirm": "Les supprimer"
+    },
     "scopes": {
-      "sandbox": "Utilisateurs du bac à sable"
+      "config": "Config et identifiants",
+      "daemon": "Daemon",
+      "sandbox": "Utilisateurs du bac à sable",
+      "all": "Tout"
+    },
+    "summaries": {
+      "config": "Supprime le fichier de config, tous les jetons enregistrés, les journaux et l’état local. Les VM, les images, le cache des toolchains et le daemon sont conservés.",
+      "daemon": "Arrête la flotte et retire le daemon en arrière-plan. Tout le reste est conservé ; `kinhin daemon install` le réinstalle.",
+      "sandbox": "Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels sous /private/var/kinhin-sandbox. Tout le reste est conservé ; `kinhin sandbox setup` les recrée.",
+      "allMac": "Une remise à zéro complète : config, jetons, journaux, état, le daemon, toutes les VM et images, le cache des toolchains et les utilisateurs du bac à sable de kinhin.",
+      "all": "Une remise à zéro complète : config, jetons, journaux, état, le daemon et le cache des toolchains."
     }
   },
   "feedback": {
-    "title": "Commentaires"
+    "title": "Commentaires",
+    "report": "Signaler un problème",
+    "hint": "Ouvre un ticket GitHub dans votre navigateur.",
+    "withSupport": "Commentaires et soutien"
   },
   "support": {
     "title": "Soutenir kinhin",
+    "subtitle": "kinhin est gratuit et développé par une seule personne.",
     "open": "Soutenir kinhin…",
+    "hint": "Ouvre la même fenêtre que l’étoile de la barre latérale.",
     "message": "kinhin est gratuit et développé par une seule personne. Les dons et sponsors le font vivre.",
+    "gitHub": "Parrainage mensuel ou ponctuel, avec paliers",
+    "payPal": "Don ponctuel",
+    "coffee": "Ponctuel ou 1 $/mois",
     "wantLogo": "Votre logo ici ?",
     "becomeSponsor": "Devenir sponsor"
   }

@@ -4,6 +4,7 @@
     "paused": "Die Flotte ist pausiert.",
     "running": "Die Flotte läuft.",
     "autoResume": "Auto-Resume ist an – es gibt die Flotte frei, sobald die Warteschlange leer ist.",
+    "autoResumeCadence": "Auto-Resume ist an – es prüft die Warteschlange alle {seconds} s und setzt fort, sobald sie leer ist.",
     "active": "{active} von {capacity} VMs aktiv.",
     "queued": {
       "one": "{n} Job in der Warteschlange.",
@@ -37,7 +38,8 @@
     "deleted": "VM {id} gelöscht.",
     "deletedAutoResume": "VM {id} gelöscht. Die Flotte ist pausiert; Auto-Resume gibt sie frei, sobald die Warteschlange leer ist.",
     "deletedPaused": "VM {id} gelöscht. Die Flotte ist pausiert, daher wird sie erst nach dem Fortsetzen neu erstellt.",
-    "deleting": "{id} wird gerade gelöscht – prüfe gleich den Flottenstatus."
+    "deleting": "{id} wird gerade gelöscht – prüfe gleich den Flottenstatus.",
+    "stillPaused": "Die Flotte ist weiterhin pausiert; setze sie fort, wenn neue Jobs laufen sollen."
   },
   "diagnosis": {
     "cloning": "VM {id} wird noch geklont.",
@@ -48,6 +50,7 @@
     "busy": "VM {id} führt einen Job aus.",
     "deleting": "VM {id} wird gelöscht.",
     "failed": "VM {id} ist fehlgeschlagen.",
+    "unknownPhase": "VM {id}: {phase}.",
     "job": "Sie arbeitet am Job {job}.",
     "lastJob": "Ihr letzter Job war {job}.",
     "lastError": "Letzter Fehler: {error}."
@@ -60,7 +63,14 @@
   },
   "doctor": {
     "ready": "Alles in Ordnung.",
+    "readyInPart": "Alles, was geprüft wurde, ist in Ordnung. Öffne die Diagnose, um zu sehen, was dieser Daemon nicht prüft.",
     "notReady": "kinhin ist nicht vollständig bereit. Öffne die Diagnose für Details.",
+    "problem": "{title}: {detail}",
     "problems": "{title}: {detail} (und {more} weitere)"
+  },
+  "failed": {
+    "notSetUp": "kinhin ist noch nicht eingerichtet. Öffne kinhin, um die Einrichtung abzuschließen.",
+    "busy": "Die Flotte startet oder stoppt bereits. Versuche es gleich noch einmal.",
+    "tooOld": "Diese Aktion braucht einen neueren Daemon. Aktualisiere den Daemon, um sie zu verwenden."
   }
 }

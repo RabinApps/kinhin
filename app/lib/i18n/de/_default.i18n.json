@@ -6,12 +6,16 @@
     "accounts": "Accounts",
     "toolchains": "Toolchains",
     "isolation": "Isolation",
+    "diagnostics": "Diagnose",
     "settings": "Einstellungen"
   },
   "shell": {
+    "openNavigation": "Navigation öffnen",
     "showSidebar": "Seitenleiste einblenden",
     "hideSidebar": "Seitenleiste ausblenden",
     "sidebarNeedsRoom": "Fenster verbreitern, um die Seitenleiste anzuzeigen",
+    "updateDaemon": "Diese Seite braucht einen neueren Daemon. Aktualisiere den Daemon, um sie zu verwenden.",
+    "connecting": "Verbindung wird hergestellt…",
     "notResponding": "Flotte antwortet nicht – {reason}"
   },
   "common": {
@@ -26,7 +30,9 @@
     "copied": "Kopiert",
     "copyNamed": "{name} kopieren",
     "deleteNamed": "{name} löschen",
+    "about": "{action}: {name}",
     "working": "In Arbeit",
+    "openFailed": "Konnte nicht geöffnet werden",
     "add": "Hinzufügen",
     "remove": "Entfernen",
     "edit": "Bearbeiten",
@@ -34,25 +40,59 @@
     "refresh": "Aktualisieren",
     "apply": "Anwenden",
     "revert": "Zurücksetzen",
+    "less": "{name}: weniger",
+    "more": "{name}: mehr",
     "showValue": "Wert einblenden",
     "hideValue": "Wert ausblenden"
   },
+  "time": {
+    "seconds": "{n} s",
+    "minutes": "{n} min",
+    "hours": "{h} h {m} min",
+    "days": "{d} d {h} h"
+  },
   "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (Apple-Container)",
     "docker": "Docker",
     "host": "Host"
   },
   "phases": {
+    "cloning": "wird geklont",
+    "booting": "bootet",
+    "registering": "registriert sich",
+    "warm": "vorgewärmt",
+    "ready": "bereit",
+    "busy": "belegt",
+    "deleting": "wird gelöscht",
     "failed": "fehlgeschlagen"
   },
+  "failures": {
+    "notRunning": "der Daemon läuft nicht",
+    "pathTooLong": "der Pfad seines Sockets ist zu lang: {path}",
+    "timedOut": "keine Antwort innerhalb von {seconds} s",
+    "refused": "{message}",
+    "unreadable": "seine Antwort konnte nicht gelesen werden ({detail})",
+    "tooOld": "der Daemon ist älter als diese App – aktualisiere ihn",
+    "configChanged": "config.yaml hat sich inzwischen geändert. Sie wurde neu gelesen; prüfe sie und versuche es noch einmal",
+    "cliMissing": "dieser Build von kinhin enthält kein Befehlszeilenwerkzeug",
+    "cliTooOld": "das Befehlszeilenwerkzeug in dieser App kann das noch nicht",
+    "stopped": "es wurde abgebrochen"
+  },
   "daemonStart": {
+    "start": "Daemon starten",
     "stillStarting": "Der Hintergrund-Daemon startet noch. Öffne kinhin in einer Minute erneut.",
     "failed": "kinhin konnte den Hintergrund-Daemon nicht starten: {reason}",
     "noAnswer": "er antwortet nicht",
     "needsMove": "kinhin konnte den Hintergrund-Daemon nicht starten: Verschiebe kinhin in den Ordner „Programme“ und öffne es erneut."
   },
   "jobs": {
+    "running": "In Arbeit…",
     "succeeded": "Fertig.",
+    "failed": "Fehlgeschlagen: {reason}",
     "byHand": "\nDu kannst dies auch im Terminal ausführen: {command}",
-    "cancelled": "Abgebrochen."
+    "cancelled": "Abgebrochen.",
+    "lost": "Im Moment keine Nachricht davon: {reason}",
+    "cancelFailed": "Konnte nicht gestoppt werden"
   }
 }

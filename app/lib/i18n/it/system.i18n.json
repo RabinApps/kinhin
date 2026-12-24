@@ -2,6 +2,8 @@
   "needsAttention": "kinhin richiede attenzione",
   "notResponding": "La flotta di kinhin non risponde",
   "fixedProblem": "kinhin ha risolto un problema",
+  "taskFailed": "L’attività {name} non è riuscita",
+  "taskMissed": "L’attività {name} ha perso un’esecuzione",
   "servingJobs": "kinhin sta eseguendo job CI",
   "failure": {
     "title": "kinhin ha riscontrato un problema",

@@ -1,18 +1,30 @@
 {
+  "subtitle": "الصحة والسجلات واختبارات الأداء والأدوات في مكان واحد.",
+  "sections": "أقسام التشخيص",
+  "ago": "قبل {time}",
   "panes": {
+    "health": "الصحة",
+    "logs": "السجلات",
     "benchmarks": "اختبارات الأداء",
     "containers": "الحاويات",
     "tools": "الأدوات",
     "isolation": "العزل"
   },
   "health": {
+    "title": "الصحة",
+    "posture": "وضع العزل",
+    "recheck": "إعادة الفحص",
     "probingMac": "جارٍ فحص هذا الـ Mac…",
-    "checked": "تم الفحص {time}"
+    "probingMachine": "جارٍ فحص هذا الجهاز…",
+    "checked": "تم الفحص {time}",
+    "whenProbed": "تُجرى الفحوص عند فتح التشخيص",
+    "none": "لا يوجد"
   },
   "checks": {
     "host": "المضيف",
-    "hostArm": "{cores} نواة · {memory} GB RAM · {disk} GB متاحة · Apple silicon",
-    "hostIntel": "{cores} نواة · {memory} GB RAM · {disk} GB متاحة · Intel",
+    "hostArm": "{cores} نواة · ‎{memory} GB RAM‏ · ‎{disk} GB متاحة · Apple silicon",
+    "hostIntel": "{cores} نواة · ‎{memory} GB RAM‏ · ‎{disk} GB متاحة · Intel",
+    "hostOther": "{cores} أنوية · ‎{memory} GB RAM‏ · ‎{disk} GB متاحة",
     "clt": "Command Line Tools",
     "tart": "Tart (VMs بنظام macOS)",
     "healthy": "سليم",
@@ -24,31 +36,76 @@
     "containerImageMissing": "الصورة {image} لم تُبنَ بعد (kinhin image prepare --container)",
     "dockerImageMissing": "الصورة {image} لم تُبنَ بعد (kinhin image prepare --docker)",
     "dockerUnsupportedMac": "غير مدعوم على هذا الـ Mac — {reason}",
+    "dockerUnsupportedMachine": "غير مدعوم على هذا الجهاز — {reason}",
+    "dockerNotEnabled": "مثبّت — غير مفعّل لمهام Linux (فعّله في بيئات التشغيل)",
+    "dockerNotInstalled": "غير مثبّت — اختياري، يشغّل مهام Linux (ثبّته من بيئات التشغيل)",
     "images": "استخدام قرص الصور",
     "unusedImages": "الصور غير المستخدمة",
     "capacity": "السعة",
-    "capacityDetail": "{vms} VMs · {slots} خانة مهام — {limit}",
+    "capacityDetail": "‎{vms} VMs‏ · {slots} خانة مهام — {limit}",
     "diskPressure": "ضغط القرص",
+    "diskPressureDetail": "‎{free} GB متاحة، ويحتاج instance جديد من {runtime} إلى ‎{disk} GB + ‎{reserve} GB احتياطية — يؤجّل الأسطول عمليات البدء الجديدة",
     "isolation": "العزل والنقل",
+    "isolationFine": "لم يُعثر على ما يضعفه",
+    "isolationRefused": "لا يبدأ أي مشغّل لـ: {names}",
+    "blockedTasks": "مهام لا يمكن تشغيلها",
+    "blockedTask": "{name}: {problem}",
     "softnetMissing": "‏Softnet مطلوب لكنه غير مثبّت — {fix}. لن تُقلِع أجهزة المشغّلات.",
     "softnetOn": "Softnet مفعّل — VMs المشغّلات معزولة عن بعضها وعن الشبكة المحلية",
     "softnetStrict": "‏Softnet مُفعَّل لأجهزة strict فقط — بقية أجهزة المشغّلات تتشارك شبكة واحدة",
     "softnetOff": "Softnet متوقف — تتشارك VMs المشغّلات شبكة واحدة",
     "toolchainCache": "ذاكرة toolchains المؤقتة",
-    "cached": "{size} مخزّنة مؤقتًا",
-    "cachedEmpty": "{size} مخزّنة مؤقتًا — مشتركة مع المشغّلات لكنها فارغة (شغّل image prepare)",
+    "cached": "‎{size} مخزّنة مؤقتًا",
+    "cachedEmpty": "‎{size} مخزّنة مؤقتًا — مشتركة مع المشغّلات لكنها فارغة (شغّل image prepare)",
     "projectImages": "صور المشاريع",
+    "storage": "التخزين · {key}",
+    "storageOn": "{path} · على {mount} ✓",
+    "storageOk": "{path} ✓",
+    "storageProblem": "{path} — {problem}",
+    "storageUnusable": "{path} — غير صالح للاستخدام",
+    "hubCache": "ذاكرة Docker Hub المؤقتة",
+    "hubRunningAt": "تعمل على {address} ✓",
+    "hubRunning": "تعمل ✓",
+    "hubProblem": "لا تعمل — {reason}",
+    "hubIdle": "لا تعمل — تبدأ مع أول مشغّل Docker",
+    "hubCached": "‎{size} مخزّنة مؤقتًا في {folder}",
+    "hubEmpty": "لا شيء مخزّن مؤقتًا في {folder}",
+    "hubTtlOff": "TTL متوقف — لا تنتهي صلاحية أي شيء",
+    "hubTtl": "TTL {time}",
+    "hubTtlNext": "القيمة في config.yaml هي {time}؛ تسري عند البدء التالي للذاكرة المؤقتة",
+    "hubBroken": "غير سليمة — المدخلات التالفة: {count}. تفشل عمليات سحبها مع unexpected EOF؛ يحذفها مشغّل Docker التالي كي تُجلب من جديد.",
+    "hubExamples": "مثل {names}",
+    "hubIntact": "المدخلات سليمة ✓",
+    "notChecked": "لم يُفحص",
+    "notCheckedDetail": "لا يفحص هذا الـ daemon: ‏{names}",
     "parts": {
-      "sandboxUsers": "مستخدمو صندوق الحماية"
+      "alerts": "التنبيهات",
+      "hostRuntime": "المهام على الجهاز نفسه",
+      "install": "التثبيت",
+      "sandboxUsers": "مستخدمو صندوق الحماية",
+      "storage": "التخزين"
     }
   },
   "posture": {
     "softnetMissing": "مطلوب لكنه غير مثبّت — لن تبدأ الأجهزة الافتراضية",
+    "softnetOn": "مفعّل — لا تستطيع VMs المشغّلات الوصول إلى بعضها ولا إلى شبكتك المحلية",
     "softnetStrict": "مُفعَّل لأجهزة strict فقط — بقية أجهزة المشغّلات تتشارك شبكة واحدة",
+    "softnetOff": "متوقف — تستطيع VMs المشغّلات الوصول إلى بعضها وإلى شبكتك المحلية",
+    "notChecked": "لا يفحصه هذا الـ daemon",
+    "engine": "محرّك صندوق الحماية",
+    "engineUnused": "لم يُفحص — لا شيء في الإعداد يستخدم صندوق الحماية",
+    "sharedGuests": "أنظمة ضيفة مشتركة",
+    "sharedGuestsDetail": "تستطيع المشغّلات قراءة بيانات اعتماد بعضها: {names}",
+    "unisolated": "مسارات ومهام غير معزولة",
+    "sharedCache": "ذاكرة toolchains المؤقتة المشتركة",
+    "sharedCacheWritable": "يمكن للمهام ذات isolation: none الكتابة فيها",
+    "sharedCacheSafe": "لا تكتب أي مهمة في الذاكرة المؤقتة المشتركة مباشرة",
     "runnerSandbox": "عزل المشغّلات",
     "runnerSandboxOn": "مُفعَّل — يُعزل كل مشغّل في ضيف Linux غير strict",
     "off": "متوقف",
-    "hostileSuiteDetail": "نُفِّذ — المهمة المعزولة التي تعمل بصفتك تستطيع قراءة متغيرات برامجك الأخرى (docs/isolation.md)"
+    "hostileSuite": "مجموعة اختبارات المهام العدائية",
+    "hostileSuiteDetail": "نُفِّذ — المهمة المعزولة التي تعمل بصفتك تستطيع قراءة متغيرات برامجك الأخرى (docs/isolation.md)",
+    "hostileSuiteNotRun": "صمدت على Linux في حاوية سحابية، ولم تُجرَّب على جهاز فعلي بعد (docs/isolation.md)"
   },
   "healing": {
     "title": "الإصلاح التلقائي",
@@ -82,6 +139,7 @@
     "subtitle": "استعد وصول هذا الإصدار إلى الرموز المحفوظة بواسطة إصدار سابق. انقر على «السماح دائمًا» في كل مطالبة.",
     "restore": "استعادة الوصول إلى Keychain",
     "restoring": "جارٍ الاستعادة…",
+    "failed": "تعذّرت استعادة الوصول إلى Keychain",
     "environment": "وضع متغيرات البيئة: لا يوجد وصول إلى Keychain لإصلاحه.",
     "empty": "لم يتم العثور على عناصر في Keychain.",
     "restored": "تمت استعادة الوصول إلى {count} من {total} من العناصر. تم التحقق في عملية جديدة.",
@@ -91,6 +149,15 @@
     "gone": "لم يعد موجودًا في Keychain: {names}."
   },
   "logs": {
+    "find": {
+      "field": "البحث في السجل",
+      "count": "{n} من {total}",
+      "none": "لا نتائج مطابقة",
+      "previous": "النتيجة السابقة",
+      "next": "النتيجة التالية",
+      "close": "إغلاق شريط البحث"
+    },
+    "title": "السجلات",
     "search": "بحث في السجلات (الرسالة، المكوّن، المستوى)",
     "searchShort": "بحث في السجلات",
     "level": "التصفية حسب مستوى السجل",
@@ -110,7 +177,9 @@
     "empty": "لا توجد أسطر في السجل بعد.",
     "noMatch": "لا توجد أسطر مطابقة.",
     "output": "خرج السجل",
-    "openFolder": "فتح مجلد السجلات"
+    "openFolder": "فتح مجلد السجلات",
+    "openFailed": "تعذّر فتح مجلد السجلات",
+    "notOpened": "لم يفتح أي تطبيق {path}"
   },
   "suites": {
     "boot": "Boot",
@@ -127,7 +196,9 @@
     "videoDetail": "سحب الصور وبناء الفيديو النظيف والمخزّن مؤقتًا في حاوية"
   },
   "benchmarks": {
+    "title": "تشغيل اختبار أداء",
     "subtitleMac": "قِس سرعة إقلاع بيئات التشغيل وتنفيذ أحمال العمل وتثبيت toolchains على هذا الـ Mac. تُزال VMs والحاويات المؤقتة بعد ذلك.",
+    "subtitleMachine": "قِس سرعة إقلاع بيئات التشغيل وتنفيذ أحمال العمل وتثبيت toolchains على هذا الجهاز. تُزال VMs والحاويات المؤقتة بعد ذلك.",
     "lastRun": "آخر تشغيل {when} على {chip}",
     "quick": "سريع",
     "thorough": "شامل",
@@ -135,21 +206,35 @@
     "toolchainsWarning": "تشغيل شامل للـ toolchains يثبّت كل أداة في الفهرس على guest جديد ويستغرق من 15 إلى 30 دقيقة أو أكثر.",
     "confirmTitle": "تشغيل اختبار الأداء؟",
     "confirmLive": {
-      "few": "يضم الأسطول {n} VMs نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
-      "many": "يضم الأسطول {n} VM نشطًا. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
+      "few": "يضم الأسطول ‎{n} VMs نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
+      "many": "يضم الأسطول ‎{n} VM نشطًا. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
       "one": "يضم الأسطول VM واحد نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
-      "other": "يضم الأسطول {n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
+      "other": "يضم الأسطول ‎{n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
       "two": "يضم الأسطول VMان نشطان. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.",
-      "zero": "يضم الأسطول {n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا."
+      "zero": "يضم الأسطول ‎{n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا."
     },
     "confirmIdle": "ينشئ اختبار الأداء VMs وحاويات مؤقتة ويزيلها عند انتهائه.",
     "confirm": "تشغيل",
+    "startFailed": "تعذّر بدء اختبار الأداء",
+    "cancelFailed": "تعذّر إيقاف اختبار الأداء",
+    "readFailed": "تعذّرت قراءة ذلك التقرير",
     "finished": "انتهى اختبار الأداء.",
     "cancelled": "أُلغي اختبار الأداء.",
     "running": "قيد التشغيل",
+    "comparison": "مقارنة الإقلاع",
+    "medianOf": {
+      "zero": "وسيط {n} عملية تشغيل",
+      "one": "وسيط عملية تشغيل واحدة",
+      "two": "وسيط عمليتي تشغيل",
+      "few": "وسيط {n} عمليات تشغيل",
+      "many": "وسيط {n} عملية تشغيل",
+      "other": "وسيط {n} عملية تشغيل"
+    },
+    "median": "الوسيط لكل مرحلة",
     "skipped": "تم التخطي — {reason}",
     "failed": "فشل — {reason}",
     "stepSkipped": "تم التخطي",
+    "throughput": "‎{size}/ث",
     "tool": "الأداة",
     "install": "تثبيت",
     "verify": "تحقق",
@@ -167,6 +252,7 @@
     "none": "لا توجد حاويات.",
     "noVolumes": "لا توجد مجلدات.",
     "notInstalledMac": "{tool} غير مثبّت على هذا الـ Mac. ثبّت Docker Desktop أو OrbStack أو colima، أو أداة container من Apple.",
+    "notInstalledMachine": "{tool} غير مثبّت على هذا الجهاز.",
     "start": "تشغيل",
     "stop": "إيقاف",
     "restart": "إعادة التشغيل",
@@ -188,10 +274,16 @@
     "deleted": "تم حذف الحاوية “{name}”.",
     "deleteVolumeTitle": "حذف المجلد “{name}”؟",
     "deleteVolumeMessage": "سيُحذف المجلد وكل البيانات المخزنة فيه نهائيًا. لا يمكن التراجع عن هذا.",
-    "deletedVolume": "تم حذف المجلد “{name}”."
+    "deletedVolume": "تم حذف المجلد “{name}”.",
+    "actionFailed": "تعذّر فعل ذلك مع “{name}”"
   },
   "tools": {
+    "workflowTitle": "اختبار سير عمل",
+    "workflowSubtitle": "تشغيل ملف سير عمل محليًا قبل الدفع",
     "chooseWorkflow": "اختيار ملف سير العمل…",
-    "makeVideo": "إنشاء فيديو…"
+    "videoTitle": "إنشاء فيديو",
+    "videoSubtitle": "فيديوهات إطلاق تُبنى في حاوية",
+    "makeVideo": "إنشاء فيديو…",
+    "videoHint": "ينزّل البناء الأول صورة الفيديو."
   }
 }

@@ -1,5 +1,11 @@
 {
+  "subtitle": "各ランナーイメージにインストールされているものです。",
+  "configProblem": "config.yaml に問題があります — {reason}。ランタイム →「YAML を編集」で修正してください。",
   "guide": {
+    "title": "ツールチェーンの仕組み",
+    "subtitle": "このアプリでは何も選択しません — 必要なものはリポジトリに記述します。",
+    "collapse": "折りたたむ",
+    "expand": "展開",
     "intro": "リポジトリごとに独自のツールチェーンが必要ですが、このアプリでは何も選択しません。リポジトリの .kinhin/config.yml (または旧 .kinhin.yml。config.yaml で projects: エントリに repo_file: true を指定すると有効) で宣言するか、config.yaml の projects[].toolchains に直接記載してください。",
     "neither": "どちらもないリポジトリはプレーンなベースイメージを使用し、ツールチェーンはビルドされません。ジョブごとに `kinhin-toolchain install` を実行することもできます。",
     "docs": "ドキュメントを読む: プロジェクトごとのツールチェーン",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "config.yaml で: リポジトリのファイルを使用",
-      "note": "デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。"
+      "note": "デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。",
+      "noteMachine": "デフォルトはオフ: このマシンにインストールする内容はリポジトリのファイルで指定します。"
     },
     "direct": {
       "title": "config.yaml で: ツールチェーンを直接記載",
@@ -18,7 +25,16 @@
   },
   "repos": {
     "title": "リポジトリ",
+    "derived": {
+      "other": "{n} 件のリポジトリが派生イメージを使用"
+    },
+    "unreadable": "config.yaml を読み取れませんでした。上のメッセージをご覧ください。",
+    "others": "その他のリポジトリ",
+    "tools": "ツール {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "スタック {names}",
     "baseImage": "ベースイメージ: {name}",
+    "derivedImage": "派生イメージ: {name}",
     "source": {
       "repoFile": ".kinhin/config.yml を使用",
       "project": "プロジェクトのツールチェーン",
@@ -34,16 +50,69 @@
     }
   },
   "images": {
+    "size": "{n} GB",
     "lastUsed": "最終使用 {when}",
+    "justNow": "たった今",
+    "minutesAgo": {
+      "other": "{n} 分前"
+    },
+    "hoursAgo": {
+      "other": "{n} 時間前"
+    },
+    "daysAgo": {
+      "other": "{n} 日前"
+    },
     "repoFileTitle": "次の .kinhin/config.yml ファイルのイメージ",
     "repoFileSubtitle": "固定のツールチェーンリストに含まれない派生イメージです。バージョンはジョブ実行時にリポジトリのファイルから取得されました。"
   },
   "inspect": {
-    "image": "イメージ"
+    "title": "リポジトリを調査",
+    "subtitle": "各リポジトリに必要なものと、設定ですでに宣言されているかどうかを示します。",
+    "start": "リポジトリを調査",
+    "again": "もう一度調査",
+    "failed": "リポジトリを調査できませんでした",
+    "never": "まだ調査していません。",
+    "running": "config.yaml が選択するリポジトリを読み取り中…",
+    "filter": "リポジトリを絞り込む",
+    "noneSelected": "config.yaml で選択されているリポジトリはありません。",
+    "noneMatch": "条件に一致するリポジトリはありません。",
+    "repos": {
+      "other": "{n} 件のリポジトリ"
+    },
+    "owners": {
+      "other": "所有者 {n} 件"
+    },
+    "withRepoFile": ".kinhin/config.yml あり {n} 件",
+    "withRecommendations": "推奨あり {n} 件",
+    "coveredCount": "対応済み {n} 件",
+    "missingCount": "不足 {n} 件",
+    "notInspectedCount": "未調査 {n} 件",
+    "covered": "対応済み",
+    "missing": "不足",
+    "noRecommendations": "推奨なし",
+    "notInspected": "未調査",
+    "nothingFound": "ツールチェーンのファイルなし · ベースイメージのみ",
+    "allDeclared": "推奨: {names} · すべて宣言済み",
+    "someMissing": "推奨: {names} · 不足: {missing}",
+    "dependencies": "依存関係",
+    "dependenciesNote": "リポジトリのファイルが必要とするものと、その記載元のファイルです。",
+    "noDependencies": "このリポジトリに依存関係のファイルは見つかりませんでした。",
+    "recommended": "推奨",
+    "recommendedNote": "kinhin がこのリポジトリに宣言するツールチェーンです。",
+    "nothingToRecommend": "推奨するものはありません。リポジトリのファイルに、kinhin がインストールできるツールチェーンの記載がありません。",
+    "declared": "宣言済み",
+    "declaredInRepo": "リポジトリの .kinhin/config.yml で指定されているツールチェーンです。",
+    "declaredInConfig": "config.yaml でこのリポジトリに指定されているツールチェーンです。",
+    "noneDeclared": "宣言はありません。",
+    "addMissing": "不足: {names}。このリポジトリの projects: エントリに追加してください。",
+    "image": "イメージ",
+    "imageNote": "このリポジトリのジョブが使用する派生イメージです。",
+    "noImage": "派生イメージはまだありません。このリポジトリの最初のジョブがビルドします。"
   },
   "base": {
     "title": "ベースイメージ",
     "subtitle": "すべてのジョブが開始時に使用するイメージです。ツールチェーンを含むリポジトリごとのイメージは、これからクローンされます。",
+    "none": "ランタイムはまだセットアップされていません。「ランタイム」でセットアップしてください。",
     "defaultImage": "デフォルト",
     "macos": "macOS イメージ (tart)",
     "appleContainer": "Linux イメージ (Apple コンテナ)",
@@ -52,11 +121,20 @@
     "confirmTitle": "{image}を再構築しますか?",
     "confirmMessage": "ベースイメージを、ランナーエージェントのみを含む新しいものに置き換えます。10〜30 分かかる場合があり、大量のダウンロードが発生します。ツールチェーンを含むリポジトリごとのイメージは、ジョブで必要になったときに別途ビルドされます。",
     "confirm": "イメージを再構築",
+    "failed": "再構築を開始できませんでした",
     "running": "{image}を再構築中… しばらくかかります。",
     "succeeded": "{image}を再構築しました ✓",
     "cancelled": "キャンセルしました — 以前のイメージは変更されていません"
   },
   "catalog": {
+    "title": "カタログ",
+    "subtitle": "指定できるものの一覧です。行をコピーしてリポジトリの .kinhin/config.yml に貼り付けてください。",
+    "group": "グループ",
+    "languages": "言語",
+    "javascript": "JavaScript",
+    "build": "ビルドツール",
+    "cloud": "クラウド",
+    "stacks": "スタック",
     "examples": "例",
     "stacksNote": "同梱レシピ: 複数のツールをまとめてインストールします。",
     "examplesNote": "リポジトリの .kinhin/config.yml (または config.yaml) にコピーします。",

@@ -1,4 +1,10 @@
 {
+  "subtitle": {
+    "mac": "Da dove kinhin prende i job. I token stanno nel Portachiavi, mai in un file.",
+    "computer": "Da dove kinhin prende i job. I token stanno nell’archivio credenziali di questo computer, mai in config.yaml."
+  },
+  "configProblem": "config.yaml ha un problema — {reason}. Correggilo in Runtime → Modifica YAML.",
+  "openConfig": "Apri configurazione",
   "picker": {
     "title": "Dove si trova il codice?",
     "hint": "Selezionare ogni forge che kinhin deve servire; ognuno ha la propria scheda qui sotto.",
@@ -8,13 +14,16 @@
     "notConnected": "Non ancora connesso.",
     "noToken": "Ancora nessun token — incollarne uno per connettersi.",
     "stored": {
-      "mac": "Token salvato nel Portachiavi ✓ — incollarne uno nuovo solo per sostituirlo."
+      "mac": "Token salvato nel Portachiavi ✓ — incollarne uno nuovo solo per sostituirlo.",
+      "computer": "Token salvato su questo computer ✓ — incollane uno nuovo solo per sostituirlo."
     },
     "locked": {
-      "mac": "Errore del Portachiavi — {reason}"
+      "mac": "Errore del Portachiavi — {reason}",
+      "computer": "Errore dell’archivio credenziali — {reason}"
     },
     "needsServer": "Inserire prima l'indirizzo del server {forge}.",
     "needsToken": "Incollare prima un token.",
+    "needsScope": "Compila prima “{field}” — kinhin può verificare questo token solo insieme a quel dato.",
     "checking": "Verifica del token…",
     "refused": "Il token non ha funzionato — {reason}\nServe — {needs}",
     "connected": {
@@ -24,23 +33,29 @@
     },
     "serving": "Ora in servizio: {scope} ✓",
     "servingOn": "Ora in servizio: {scope} su {forge} ✓",
+    "notInUse": "Token salvato ✓, ma la flotta non lo usa ancora — {reason}",
     "tokenNotSaved": "Impossibile salvare il token — {reason}",
     "notSaved": "Non salvato — {reason}",
     "notRemoved": "Impossibile rimuovere — {reason}"
   },
   "card": {
+    "server": "Indirizzo del server",
     "serverOf": "Indirizzo server {forge}",
+    "token": "Token di accesso",
     "tokenOf": "Token di accesso {name}",
     "pasteToken": "Incolla un token di accesso {forge}",
     "connect": "Connetti",
     "replace": "Sostituisci",
     "connectFirst": "Connettersi prima per scegliere un repository",
+    "showRepositories": "Mostra i repository che il token può vedere",
     "scopeOf": "Repository o organizzazione {forge} da servire",
     "gitHubHint": {
-      "mac": "Usare owner/name per un repo, o solo il nome di un'organizzazione per servire ogni repo al suo interno. Il token è conservato nel Portachiavi, mai in un file. GitHub è ospitato per impostazione predefinita su github.com. Aggiungere un host enterprise solo per GHES (https://github.example.com) o per la residenza dei dati GHEC (https://acme.ghe.com)."
+      "mac": "Usare owner/name per un repo, o solo il nome di un'organizzazione per servire ogni repo al suo interno. Il token è conservato nel Portachiavi, mai in un file. GitHub è ospitato per impostazione predefinita su github.com. Aggiungere un host enterprise solo per GHES (https://github.example.com) o per la residenza dei dati GHEC (https://acme.ghe.com).",
+      "computer": "Usa owner/name per un repo, o solo il nome di un’organizzazione per servire ogni repo al suo interno. Il token è conservato nell’archivio credenziali di questo computer, mai in config.yaml. GitHub è ospitato per impostazione predefinita su github.com. Aggiungi un host enterprise solo per GHES (https://github.example.com) o per la residenza dei dati GHEC (https://acme.ghe.com)."
     },
     "hint": {
-      "mac": "Usare un percorso per un repository (o progetto), oppure il nome di un gruppo/organizzazione per servire tutto ciò che contiene. Il token è conservato nel Portachiavi, mai in un file."
+      "mac": "Usare un percorso per un repository (o progetto), oppure il nome di un gruppo/organizzazione per servire tutto ciò che contiene. Il token è conservato nel Portachiavi, mai in un file.",
+      "computer": "Usa un percorso per un repository (o progetto), oppure il nome di un gruppo/organizzazione per servire tutto ciò che contiene. Il token è conservato nell’archivio credenziali di questo computer, mai in config.yaml."
     }
   },
   "scopeLabel": {
@@ -60,6 +75,7 @@
   "serverHint": {
     "github": "es. https://github.example.com o https://acme.ghe.com",
     "gitlab": "https://gitlab.com (facoltativo)",
+    "gitea": "https://gitea.example.com",
     "azuredevops": "https://dev.azure.com/your-org"
   },
   "removal": {
@@ -70,16 +86,75 @@
   "more": {
     "title": "Altri account…",
     "subtitle": "Servire account aggiuntivi (un'altra organizzazione, un secondo server, un gruppo GitLab) con token propri.",
+    "hidden": "Il modulo per aggiungere è nascosto finché config.yaml non può essere caricato.",
     "add": "Aggiungi un account",
+    "forge": "Forge",
     "name": "Nome",
     "nameHint": "nome, es. lavoro",
     "addButton": "Aggiungi account",
     "added": "Aggiunto '{name}': incollare qui sotto il suo token.",
     "removed": "Rimosso '{name}'.",
     "notAdded": "Non aggiunto — {reason}",
-    "needsServer": "Non aggiunto — inserire l'indirizzo del server {forge}."
+    "needsServer": "Non aggiunto — inserire l'indirizzo del server {forge}.",
+    "nameTaken": "esiste già un account di nome “{name}”"
   },
   "needs": {
-    "title": "Autorizzazioni del token necessarie"
+    "title": "Autorizzazioni del token necessarie",
+    "create": "Crea token…",
+    "createFor": "Crea token: {kind}",
+    "kinds": {
+      "fineGrained": "Token “Fine-grained”",
+      "classic": "Token “Classic”",
+      "oneRepository": "{kind}, un solo repository",
+      "organization": "{kind}, tutta l’organizzazione",
+      "access": "Token di accesso",
+      "personal": "Token di accesso personale",
+      "projectOrGroup": "Token di accesso di progetto o gruppo",
+      "api": "Token di accesso API",
+      "repository": "Token di accesso di repository",
+      "workspace": "Token di accesso di workspace"
+    },
+    "github": {
+      "onlyRepository": "Repository access: solo “{scope}”",
+      "administration": "Repository permissions → Administration: Read and write (registrare e rimuovere runner)",
+      "actions": "Repository permissions → Actions: Read-only (vedere i job in coda e in esecuzione)",
+      "metadata": "Repository permissions → Metadata: Read-only (aggiunta automaticamente)",
+      "owner": "Resource owner: l’organizzazione “{scope}”",
+      "allRepositories": "Repository access: All repositories",
+      "runners": "Organization permissions → Self-hosted runners: Read and write (registrare e rimuovere runner; l’unica autorizzazione “Fine-grained” accettata dagli endpoint delle organizzazioni)",
+      "orgActions": "Repository permissions → Actions: Read-only (vedere i job in coda e in esecuzione — l’unico accesso “Fine-grained” alle esecuzioni; GitHub non ha, per i token, un’autorizzazione sulle esecuzioni a livello di organizzazione)",
+      "classicRepository": "Scope: repo",
+      "classicOrganization": "Scope: admin:org, repo — repo copre runner e job di ogni repository; admin:org gestisce i runner",
+      "note": "I token “Fine-grained” e “Classic” non possono leggere in una volta le esecuzioni di tutta l’organizzazione (GitHub non documenta alcun endpoint per le esecuzioni a livello di organizzazione) — kinhin legge separatamente quelle di ogni repository."
+    },
+    "gitea": {
+      "repository": "Scope: write:repository (registrare e rimuovere runner, leggere i job in coda, elencare i repository)",
+      "organization": "Scope: write:organization (registrare e rimuovere i runner dell’organizzazione)",
+      "read": "Scope: read:repository (elencare i repository, leggere i job in coda)",
+      "onlyOrganization": "Solo per un’organizzazione — {scope}",
+      "repositoryNote": "L’utente del token deve essere proprietario del repository (o amministratore); gli scope da soli non bastano.",
+      "organizationNote": "L’utente del token deve essere proprietario dell’organizzazione (o amministratore); gli scope da soli non bastano."
+    },
+    "gitlab": {
+      "scopes": "Scope: create_runner, manage_runner, read_api (o api)",
+      "role": "Ruolo: Maintainer (progetto) o Owner (gruppo)",
+      "note": "Per creare runner serve essere Maintainer di un progetto o Owner di un gruppo, e GitLab 16.0 o successivo."
+    },
+    "buildkite": {
+      "organization": "Organization access: {name}",
+      "anyOrganization": "Organization access: l’organizzazione da servire",
+      "scopes": "REST API scopes: {scopes}",
+      "note": "kinhin crea un token agente del cluster (“kinhin: <account>”) per i suoi agenti e lo sostituisce a ogni avvio."
+    },
+    "azuredevops": {
+      "scope": "Scope: Agent Pools (Read & manage) — nient’altro",
+      "role": "Ruolo: Administrator sul pool di agenti",
+      "note": "Gli agenti si registrano con questo token, che viene quindi copiato in ogni istanza runner: usa un token dedicato che abbia solo questo scope."
+    },
+    "bitbucket": {
+      "repository": "Scope: runner:write, runner:read, pipeline:read (token di repository)",
+      "workspace": "Scope: runner (o runner:write + runner:read), pipeline (o pipeline:read)",
+      "note": "Le password per le app non coprono i runner — usa un token di accesso di workspace o di repository. kinhin crea un runner per istanza e ne acquisisce il segreto OAuth alla creazione."
+    }
   }
 }

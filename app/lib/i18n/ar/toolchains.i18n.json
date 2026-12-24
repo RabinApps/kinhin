@@ -1,5 +1,11 @@
 {
+  "subtitle": "ما هو مثبّت في كل صورة مشغّل.",
+  "configProblem": "توجد مشكلة في config.yaml — {reason}. أصلحها في بيئات التشغيل ← تحرير YAML.",
   "guide": {
+    "title": "كيف تعمل toolchains",
+    "subtitle": "لا يُختار شيء في هذا التطبيق — تصف المستودعات ما تحتاجه.",
+    "collapse": "طي",
+    "expand": "توسيع",
     "intro": "يحتاج كل مستودع إلى toolchains الخاصة به، ولا يُختار شيء في هذا التطبيق. صرّح بها في .kinhin/config.yml في المستودع (أو .kinhin.yml الأقدم؛ يُفعَّل بإدخال projects: مع repo_file: true في config.yaml)، أو اسردها مباشرة ضمن projects[].toolchains في config.yaml.",
     "neither": "المستودعات التي لا تملك أيًّا منهما تحصل على الصورة الأساسية العادية بدون toolchains مخبوزة. ويمكن لمهامها مع ذلك تشغيل `kinhin-toolchain install` لكل مهمة.",
     "docs": "اقرأ الوثائق: toolchains لكل مشروع",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "في config.yaml: اعتماد ملف المستودع",
-      "note": "متوقف افتراضيًا: يحدد ملف المستودع ما يُثبَّت على هذا الـ Mac."
+      "note": "متوقف افتراضيًا: يحدد ملف المستودع ما يُثبَّت على هذا الـ Mac.",
+      "noteMachine": "متوقف افتراضيًا: ملف في المستودع يحدد ما يُثبَّت على هذا الجهاز."
     },
     "direct": {
       "title": "في config.yaml: toolchains مدرجة مباشرة",
@@ -18,7 +25,21 @@
   },
   "repos": {
     "title": "المستودعات",
+    "derived": {
+      "zero": "{n} مستودع يستخدم صورًا مشتقة",
+      "one": "مستودع واحد يستخدم صورًا مشتقة",
+      "two": "مستودعان يستخدمان صورًا مشتقة",
+      "few": "{n} مستودعات تستخدم صورًا مشتقة",
+      "many": "{n} مستودعًا يستخدم صورًا مشتقة",
+      "other": "{n} مستودع يستخدم صورًا مشتقة"
+    },
+    "unreadable": "تعذّرت قراءة config.yaml؛ راجع الرسالة أعلاه.",
+    "others": "مستودعات أخرى",
+    "tools": "الأدوات {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stacks {names}",
     "baseImage": "الصورة الأساسية: {name}",
+    "derivedImage": "صورة مشتقة: {name}",
     "source": {
       "repoFile": "تم اعتماد .kinhin/config.yml",
       "project": "toolchains المشروع",
@@ -34,16 +55,94 @@
     }
   },
   "images": {
+    "size": "‎{n} GB",
     "lastUsed": "آخر استخدام {when}",
+    "justNow": "الآن",
+    "minutesAgo": {
+      "zero": "قبل {n} دقيقة",
+      "one": "قبل دقيقة",
+      "two": "قبل دقيقتين",
+      "few": "قبل {n} دقائق",
+      "many": "قبل {n} دقيقة",
+      "other": "قبل {n} دقيقة"
+    },
+    "hoursAgo": {
+      "zero": "قبل {n} ساعة",
+      "one": "قبل ساعة",
+      "two": "قبل ساعتين",
+      "few": "قبل {n} ساعات",
+      "many": "قبل {n} ساعة",
+      "other": "قبل {n} ساعة"
+    },
+    "daysAgo": {
+      "zero": "قبل {n} يوم",
+      "one": "قبل يوم",
+      "two": "قبل يومين",
+      "few": "قبل {n} أيام",
+      "many": "قبل {n} يومًا",
+      "other": "قبل {n} يوم"
+    },
     "repoFileTitle": "صور من ملفات .kinhin/config.yml",
     "repoFileSubtitle": "صور مشتقة لا تُفسّرها أي قائمة toolchains ثابتة. جاءت إصداراتها من ملفات المستودع وقت المهمة."
   },
   "inspect": {
-    "image": "الصورة"
+    "title": "فحص المستودعات",
+    "subtitle": "ما يحتاجه كل مستودع، وما إذا كان إعداده يصرّح به بالفعل.",
+    "start": "فحص المستودعات",
+    "again": "الفحص مرة أخرى",
+    "failed": "تعذّر فحص المستودعات",
+    "never": "لم تُفحص بعد.",
+    "running": "جارٍ قراءة المستودعات التي يحددها config.yaml…",
+    "filter": "تصفية المستودعات",
+    "noneSelected": "لا يحدد config.yaml أي مستودعات.",
+    "noneMatch": "لا مستودع يطابق التصفية.",
+    "repos": {
+      "zero": "{n} مستودع",
+      "one": "مستودع واحد",
+      "two": "مستودعان",
+      "few": "{n} مستودعات",
+      "many": "{n} مستودعًا",
+      "other": "{n} مستودع"
+    },
+    "owners": {
+      "zero": "{n} مالك",
+      "one": "مالك واحد",
+      "two": "مالكان",
+      "few": "{n} مالكين",
+      "many": "{n} مالكًا",
+      "other": "{n} مالك"
+    },
+    "withRepoFile": "{n} مع .kinhin/config.yml",
+    "withRecommendations": "{n} مع توصيات",
+    "coveredCount": "{n} مغطّاة",
+    "missingCount": "{n} ناقصة",
+    "notInspectedCount": "{n} لم تُفحص",
+    "covered": "مغطّى",
+    "missing": "ناقص",
+    "noRecommendations": "لا توصيات",
+    "notInspected": "لم يُفحص",
+    "nothingFound": "لم يُعثر على ملفات toolchain · الصورة الأساسية فقط",
+    "allDeclared": "يوصى بـ {names} · كلها مصرّح بها",
+    "someMissing": "يوصى بـ {names} · ينقص {missing}",
+    "dependencies": "التبعيات",
+    "dependenciesNote": "ما تحتاجه ملفات المستودع، مع الملف الذي جاء منه كل عنصر.",
+    "noDependencies": "لم يُعثر على ملفات تبعيات في هذا المستودع.",
+    "recommended": "الموصى به",
+    "recommendedNote": "الـ toolchains التي كان kinhin سيصرّح بها لهذا المستودع.",
+    "nothingToRecommend": "لا شيء للتوصية به: لا تذكر ملفات المستودع أي toolchain يستطيع kinhin تثبيتها.",
+    "declared": "المصرّح به",
+    "declaredInRepo": "الـ toolchains التي يمنحها ملف .kinhin/config.yml في المستودع له.",
+    "declaredInConfig": "الـ toolchains التي يمنحها config.yaml لهذا المستودع.",
+    "noneDeclared": "لم يُصرَّح بشيء.",
+    "addMissing": "الناقص: {names}. أضفها إلى مدخل projects: لهذا المستودع.",
+    "image": "الصورة",
+    "imageNote": "الصورة المشتقة التي تستخدمها مهام هذا المستودع.",
+    "noImage": "لا صورة مشتقة بعد. تبني أول مهمة لهذا المستودع واحدة."
   },
   "base": {
     "title": "الصور الأساسية",
     "subtitle": "الصورة التي تبدأ منها كل مهمة. تُستنسخ منها صور كل مستودع مع toolchains.",
+    "none": "لم تُعَدّ أي بيئة تشغيل بعد. أعدّ واحدة في بيئات التشغيل.",
     "defaultImage": "افتراضي",
     "macos": "صورة macOS (tart)",
     "appleContainer": "صورة Linux (حاوية Apple)",
@@ -52,11 +151,20 @@
     "confirmTitle": "إعادة بناء {image}؟",
     "confirmMessage": "يستبدل هذا الصورة الأساسية بصورة جديدة تحتوي على وكلاء المشغّلات فقط. قد يستغرق من 10 إلى 30 دقيقة وينزّل الكثير. تُخبَز صور كل مستودع مع toolchains بشكل منفصل عندما تحتاج إليها مهمة.",
     "confirm": "إعادة بناء الصورة",
+    "failed": "تعذّر بدء إعادة البناء",
     "running": "جارٍ إعادة بناء {image}… قد يستغرق هذا وقتًا.",
     "succeeded": "تمت إعادة بناء {image} ✓",
     "cancelled": "أُلغي — الصورة السابقة لم تتغير"
   },
   "catalog": {
+    "title": "الفهرس",
+    "subtitle": "ما يمكنك طلبه. انسخ سطرًا إلى .kinhin/config.yml في مستودع.",
+    "group": "المجموعة",
+    "languages": "اللغات",
+    "javascript": "JavaScript",
+    "build": "أدوات البناء",
+    "cloud": "السحابة",
+    "stacks": "Stacks",
     "examples": "أمثلة",
     "stacksNote": "وصفات مضمّنة: عدة أدوات تُثبَّت معًا.",
     "examplesNote": "انسخ إلى .kinhin/config.yml في مستودع (أو إلى config.yaml).",

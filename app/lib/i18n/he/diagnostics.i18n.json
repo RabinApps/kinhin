@@ -1,18 +1,30 @@
 {
+  "subtitle": "תקינות, יומנים, בדיקות ביצועים וכלים במקום אחד.",
+  "sections": "חלקי האבחון",
+  "ago": "לפני {time}",
   "panes": {
+    "health": "תקינות",
+    "logs": "יומנים",
     "benchmarks": "בדיקות ביצועים",
     "containers": "קונטיינרים",
     "tools": "כלים",
     "isolation": "בידוד"
   },
   "health": {
+    "title": "תקינות",
+    "posture": "מצב הבידוד",
+    "recheck": "בדיקה חוזרת",
     "probingMac": "בודק את ה-Mac הזה…",
-    "checked": "נבדק {time}"
+    "probingMachine": "בודק את המחשב הזה…",
+    "checked": "נבדק {time}",
+    "whenProbed": "הבדיקה מתבצעת בפתיחת האבחון",
+    "none": "אין"
   },
   "checks": {
     "host": "Host",
-    "hostArm": "{cores} ליבות · {memory} GB RAM · {disk} GB פנויים · Apple silicon",
-    "hostIntel": "{cores} ליבות · {memory} GB RAM · {disk} GB פנויים · Intel",
+    "hostArm": "{cores} ליבות · ‎{memory} GB RAM‏ · ‎{disk} GB פנויים · Apple silicon",
+    "hostIntel": "{cores} ליבות · ‎{memory} GB RAM‏ · ‎{disk} GB פנויים · Intel",
+    "hostOther": "{cores} ליבות · ‎{memory} GB RAM‏ · ‎{disk} GB פנויים",
     "clt": "Command Line Tools",
     "tart": "Tart (VM של macOS)",
     "healthy": "תקין",
@@ -24,31 +36,76 @@
     "containerImageMissing": "האימג' {image} עדיין לא נבנה (kinhin image prepare --container)",
     "dockerImageMissing": "האימג' {image} עדיין לא נבנה (kinhin image prepare --docker)",
     "dockerUnsupportedMac": "לא נתמך ב-Mac הזה — {reason}",
+    "dockerUnsupportedMachine": "לא נתמך במחשב הזה — {reason}",
+    "dockerNotEnabled": "מותקן — לא מופעל למשימות Linux (הפעילו אותו תחת סביבות)",
+    "dockerNotInstalled": "לא מותקן — אופציונלי, מריץ משימות Linux (התקינו אותו מתוך סביבות)",
     "images": "שימוש בדיסק של אימג'ים",
     "unusedImages": "אימג'ים שאינם בשימוש",
     "capacity": "קיבולת",
-    "capacityDetail": "{vms} VM · {slots} משבצות משימה — {limit}",
+    "capacityDetail": "‎{vms} VM‏ · {slots} משבצות משימה — {limit}",
     "diskPressure": "עומס דיסק",
+    "diskPressureDetail": "‎{free} GB פנויים, מופע {runtime} חדש צריך ‎{disk} GB + ‎{reserve} GB רזרבה — הצי מעכב הפעלות חדשות",
     "isolation": "בידוד והעברה",
+    "isolationFine": "לא נמצא דבר שמחליש אותו",
+    "isolationRefused": "אף runner לא מופעל עבור: {names}",
+    "blockedTasks": "משימות שלא יכולות לרוץ",
+    "blockedTask": "{name}: {problem}",
     "softnetMissing": "Softnet נדרש אך לא מותקן — {fix}. מכונות ה-runners לא יופעלו.",
     "softnetOn": "Softnet מופעל — VM של runners מבודדים זה מזה ומה-LAN",
     "softnetStrict": "Softnet פעיל רק ל-VM במצב strict — שאר מכונות ה-runners חולקות רשת אחת",
     "softnetOff": "Softnet כבוי — VM של runners חולקים רשת אחת",
     "toolchainCache": "מטמון toolchains",
-    "cached": "{size} במטמון",
-    "cachedEmpty": "{size} במטמון — משותף עם runners אך ריק (הריצו image prepare)",
+    "cached": "‎{size} במטמון",
+    "cachedEmpty": "‎{size} במטמון — משותף עם runners אך ריק (הריצו image prepare)",
     "projectImages": "אימג'י פרויקטים",
+    "storage": "אחסון · {key}",
+    "storageOn": "{path} · על {mount} ✓",
+    "storageOk": "{path} ✓",
+    "storageProblem": "{path} — {problem}",
+    "storageUnusable": "{path} — לא שמיש",
+    "hubCache": "מטמון Docker Hub",
+    "hubRunningAt": "פועל ב-{address} ✓",
+    "hubRunning": "פועל ✓",
+    "hubProblem": "לא פועל — {reason}",
+    "hubIdle": "לא פועל — הוא מופעל עם ה-runner הראשון של Docker",
+    "hubCached": "‎{size} במטמון בתוך {folder}",
+    "hubEmpty": "אין דבר במטמון בתוך {folder}",
+    "hubTtlOff": "TTL כבוי — שום דבר לא פג",
+    "hubTtl": "TTL {time}",
+    "hubTtlNext": "ב-config.yaml כתוב {time}; זה יחול בהפעלה הבאה של המטמון",
+    "hubBroken": "לא תקין — רשומות פגומות: {count}. משיכות שלהן נכשלות עם unexpected EOF; ה-runner הבא של Docker מוחק אותן כדי שיורדו מחדש.",
+    "hubExamples": "למשל {names}",
+    "hubIntact": "הרשומות תקינות ✓",
+    "notChecked": "לא נבדק",
+    "notCheckedDetail": "ה-daemon הזה לא בודק: {names}",
     "parts": {
-      "sandboxUsers": "משתמשי ארגז החול"
+      "alerts": "התראות",
+      "hostRuntime": "משימות על המחשב עצמו",
+      "install": "התקנה",
+      "sandboxUsers": "משתמשי ארגז החול",
+      "storage": "אחסון"
     }
   },
   "posture": {
     "softnetMissing": "נדרש אך לא מותקן — ה-VM לא יופעלו",
+    "softnetOn": "מופעל — VM של runners לא יכולים לגשת זה לזה או ל-LAN שלכם",
     "softnetStrict": "פעיל רק ל-VM במצב strict — שאר ה-VM של ה-runners חולקים רשת אחת",
+    "softnetOff": "כבוי — VM של runners יכולים לגשת זה לזה ול-LAN שלכם",
+    "notChecked": "לא נבדק על ידי ה-daemon הזה",
+    "engine": "מנוע ארגז החול",
+    "engineUnused": "לא נבדק — שום דבר בתצורה לא משתמש בארגז החול",
+    "sharedGuests": "אורחים משותפים",
+    "sharedGuestsDetail": "runners יכולים לקרוא זה את פרטי ההתחברות של זה: {names}",
+    "unisolated": "ניתובים ומשימות לא מבודדים",
+    "sharedCache": "מטמון toolchains משותף",
+    "sharedCacheWritable": "משימות עם isolation: none יכולות לכתוב אליו",
+    "sharedCacheSafe": "אף משימה לא כותבת ישירות למטמון המשותף",
     "runnerSandbox": "ארגז חול ל-runners",
     "runnerSandboxOn": "פעיל — כל runner באורח Linux שאינו strict רץ בארגז חול",
     "off": "כבוי",
-    "hostileSuiteDetail": "הורצה — משימה בארגז חול שרצה כמשתמש שלך יכולה לקרוא את המשתנים של התוכניות האחרות שלך (docs/isolation.md)"
+    "hostileSuite": "חבילת בדיקות עם עבודות עוינות",
+    "hostileSuiteDetail": "הורצה — משימה בארגז חול שרצה כמשתמש שלך יכולה לקרוא את המשתנים של התוכניות האחרות שלך (docs/isolation.md)",
+    "hostileSuiteNotRun": "עמד ב-Linux בקונטיינר בענן, עדיין לא נוסה במחשב פיזי (docs/isolation.md)"
   },
   "healing": {
     "title": "תיקון עצמי",
@@ -82,6 +139,7 @@
     "subtitle": "שחזרו את הגישה של גרסה זו לאסימונים ששמרה גרסה קודמת. לחצו על ״אפשר תמיד״ בכל בקשה.",
     "restore": "שחזור הגישה ל-Keychain",
     "restoring": "משחזר…",
+    "failed": "לא ניתן לשחזר את הגישה ל-Keychain",
     "environment": "מצב משתני סביבה: אין גישה ל-Keychain לתקן.",
     "empty": "לא נמצאו פריטים ב-Keychain.",
     "restored": "שוחזרה הגישה ל-{count} מתוך {total} פריטים. אומת בתהליך חדש.",
@@ -91,6 +149,15 @@
     "gone": "כבר לא נמצאים ב-Keychain: {names}."
   },
   "logs": {
+    "find": {
+      "field": "חיפוש ביומן",
+      "count": "{n} מתוך {total}",
+      "none": "אין התאמות",
+      "previous": "ההתאמה הקודמת",
+      "next": "ההתאמה הבאה",
+      "close": "סגירת סרגל החיפוש"
+    },
+    "title": "יומנים",
     "search": "חיפוש ביומנים (הודעה, רכיב, רמה)",
     "searchShort": "חיפוש ביומנים",
     "level": "סינון לפי רמת יומן",
@@ -108,7 +175,9 @@
     "empty": "אין עדיין שורות יומן.",
     "noMatch": "אין שורות תואמות.",
     "output": "פלט יומן",
-    "openFolder": "פתיחת תיקיית היומנים"
+    "openFolder": "פתיחת תיקיית היומנים",
+    "openFailed": "לא ניתן לפתוח את תיקיית היומנים",
+    "notOpened": "אף אפליקציה לא פתחה את {path}"
   },
   "suites": {
     "boot": "אתחול",
@@ -125,7 +194,9 @@
     "videoDetail": "משיכת אימג' ובניות וידאו נקיות ושמורות במטמון בקונטיינר"
   },
   "benchmarks": {
+    "title": "הרצת בדיקת ביצועים",
     "subtitleMac": "מדידה כמה מהר סביבות מאותחלות, עומסי עבודה רצים ו-toolchains מותקנים ב-Mac הזה. VM וקונטיינרים זמניים מוסרים לאחר מכן.",
+    "subtitleMachine": "מדידה כמה מהר סביבות מאותחלות, עומסי עבודה רצים ו-toolchains מותקנים במחשב הזה. VM וקונטיינרים זמניים מוסרים לאחר מכן.",
     "lastRun": "הרצה אחרונה {when} ב-{chip}",
     "quick": "מהיר",
     "thorough": "מקיף",
@@ -133,19 +204,31 @@
     "toolchainsWarning": "ריצה מקיפה של toolchains מתקינה כל כלי בקטלוג על אורח חדש ולוקחת 15 עד 30 דקות או יותר.",
     "confirmTitle": "להריץ את בדיקת הביצועים?",
     "confirmLive": {
-      "many": "בצי יש {n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.",
-      "one": "בצי יש {n} VM חי. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.",
-      "other": "בצי יש {n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.",
-      "two": "בצי יש {n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם."
+      "many": "בצי יש ‎{n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.",
+      "one": "בצי יש ‎{n} VM חי. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.",
+      "other": "בצי יש ‎{n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.",
+      "two": "בצי יש ‎{n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם."
     },
     "confirmIdle": "בדיקת הביצועים יוצרת VM וקונטיינרים זמניים ומסירה אותם בסיומה.",
     "confirm": "הרצה",
+    "startFailed": "לא ניתן להתחיל את בדיקת הביצועים",
+    "cancelFailed": "לא ניתן לעצור את בדיקת הביצועים",
+    "readFailed": "לא ניתן לקרוא את הדוח הזה",
     "finished": "בדיקת הביצועים הסתיימה.",
     "cancelled": "בדיקת הביצועים בוטלה.",
     "running": "פועל",
+    "comparison": "השוואת אתחול",
+    "medianOf": {
+      "one": "חציון של הרצה {n}",
+      "two": "חציון של {n} הרצות",
+      "many": "חציון של {n} הרצות",
+      "other": "חציון של {n} הרצות"
+    },
+    "median": "חציון לכל שלב",
     "skipped": "דולג — {reason}",
     "failed": "נכשל — {reason}",
     "stepSkipped": "דולג",
+    "throughput": "‎{size}/שנ׳",
     "tool": "כלי",
     "install": "התקנה",
     "verify": "אימות",
@@ -163,6 +246,7 @@
     "none": "אין קונטיינרים.",
     "noVolumes": "אין נפחים.",
     "notInstalledMac": "{tool} לא מותקן ב-Mac הזה. התקינו Docker Desktop, OrbStack או colima, או את container CLI של Apple.",
+    "notInstalledMachine": "{tool} לא מותקן במחשב הזה.",
     "start": "הפעלה",
     "stop": "עצירה",
     "restart": "הפעלה מחדש",
@@ -184,10 +268,16 @@
     "deleted": "הקונטיינר “{name}” נמחק.",
     "deleteVolumeTitle": "למחוק את הנפח “{name}”?",
     "deleteVolumeMessage": "הנפח וכל הנתונים שבו יימחקו לצמיתות. אי אפשר לבטל פעולה זו.",
-    "deletedVolume": "הנפח “{name}” נמחק."
+    "deletedVolume": "הנפח “{name}” נמחק.",
+    "actionFailed": "לא ניתן לעשות זאת עם “{name}”"
   },
   "tools": {
+    "workflowTitle": "בדיקת workflow",
+    "workflowSubtitle": "הרצת קובץ workflow באופן מקומי לפני push",
     "chooseWorkflow": "בחירת קובץ workflow…",
-    "makeVideo": "יצירת סרטון…"
+    "videoTitle": "יצירת סרטון",
+    "videoSubtitle": "סרטוני השקה שנבנים בקונטיינר",
+    "makeVideo": "יצירת סרטון…",
+    "videoHint": "הבנייה הראשונה מורידה את אימג' הווידאו."
   }
 }

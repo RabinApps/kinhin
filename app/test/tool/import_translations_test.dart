@@ -34,6 +34,19 @@ void main() {
     });
   });
 
+  test('tells placeholders without a number apart by their kind', () {
+    expect(import({'x': '{n} runs since {time}'}, {'%lld runs since %@': german(_text('Seit %@ %lld Läufe'))}), {
+      'x': 'Seit {time} {n} Läufe',
+    });
+  });
+
+  test('takes a group with a text called other for a group', () {
+    final group = {'mac': 'Show in Finder', 'other': 'Open Folder'};
+    expect(import({'x': group}, {'Open Folder': german(_text('Ordner öffnen'))}), {
+      'x': {'other': 'Ordner öffnen'},
+    });
+  });
+
   test('turns plural forms into plural forms', () {
     final strings = {
       '%lld instances': german({

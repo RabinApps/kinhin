@@ -1,6 +1,9 @@
 {
   "workflow": {
+    "title": "ワークフローをテスト",
+    "subtitle": "プッシュする前にワークフローファイルをローカルで実行します",
     "choose": "ワークフローファイルを選択…",
+    "name": "ワークフロー",
     "job": "ジョブ",
     "jobLabel": "ワークフローのジョブ",
     "allJobs": "すべてのジョブ",
@@ -8,11 +11,14 @@
     "run": "ワークフローを実行",
     "runAgain": "もう一度実行",
     "done": "完了",
+    "pending": "保留中",
     "running": "実行中",
     "partial": "一部 — {n} 件を未対応のためスキップ",
     "failedJobs": "{n} 件失敗"
   },
   "video": {
+    "title": "ビデオを作成",
+    "subtitle": "コンテナ内でビルドするローンチビデオ",
     "chooseRepository": "リポジトリを選択…",
     "changeRepository": "リポジトリを変更…",
     "repositoryHint": "ビデオを保持する .kinhin/videos/ フォルダがあるリポジトリを選択します。",
@@ -20,12 +26,27 @@
     "none": "ここにビデオはまだありません。下で作成してください。",
     "newName": "新しいビデオ名 (デフォルト: launch)",
     "create": "新規ビデオ",
+    "createFailed": "ビデオを作成できませんでした",
+    "openFailed": "ビデオを読み取れませんでした",
+    "buildFailed": "ビルドを開始できませんでした",
     "fast": "高速プレビュー",
     "build": "ビルド",
+    "showWhenDone": {
+      "mac": "完了したら Finder で表示",
+      "other": "完了したらフォルダを開く"
+    },
+    "show": {
+      "mac": "Finder で表示",
+      "other": "フォルダを開く"
+    },
+    "showFailed": "フォルダを開けませんでした",
     "imageNote": "ビルドはコンテナ (Apple コンテナまたは Docker) 内で実行されます。初回ビルドではビデオ用イメージをダウンロードします。",
+    "make": "ビデオを作成",
+    "music": "音楽",
     "searchHint": "無料の音楽を検索 (CC0 とパブリックドメイン)",
     "search": "検索",
     "addToVideo": "ビデオに追加",
+    "builtIn": "内蔵",
     "added": "「{title}」を {video} に追加しました。",
     "saved": "「{title}」を保存しました。次をビデオの設定に追加してください:\n{lines}",
     "license": "ライセンスは提供元の表記に従います。トラックの利用方法はご自身の責任となります。"

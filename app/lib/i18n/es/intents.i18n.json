@@ -4,6 +4,7 @@
     "paused": "La flota está en pausa.",
     "running": "La flota está en ejecución.",
     "autoResume": "La reanudación automática está activada: liberará la flota cuando la cola esté vacía.",
+    "autoResumeCadence": "La reanudación automática está activada: vuelve a comprobar la cola cada {seconds} s y reanuda cuando está vacía.",
     "active": "{active} de {capacity} VMs activas.",
     "queued": {
       "many": "{n} trabajos en cola.",
@@ -38,7 +39,8 @@
     "deleted": "VM {id} eliminada.",
     "deletedAutoResume": "VM {id} eliminada. La flota está en pausa; la reanudación automática la liberará cuando la cola esté vacía.",
     "deletedPaused": "VM {id} eliminada. La flota está en pausa, así que no se volverá a crear hasta que la reanudes.",
-    "deleting": "La eliminación de {id} está en curso: comprueba el estado de la flota en un momento."
+    "deleting": "La eliminación de {id} está en curso: comprueba el estado de la flota en un momento.",
+    "stillPaused": "La flota sigue en pausa; reanúdala cuando quieras que se ejecuten trabajos nuevos."
   },
   "diagnosis": {
     "cloning": "La VM {id} aún se está clonando.",
@@ -49,6 +51,7 @@
     "busy": "La VM {id} está ejecutando un trabajo.",
     "deleting": "La VM {id} se está eliminando.",
     "failed": "La VM {id} falló.",
+    "unknownPhase": "VM {id}: {phase}.",
     "job": "Está trabajando en el trabajo {job}.",
     "lastJob": "Su último trabajo fue {job}.",
     "lastError": "Último error: {error}."
@@ -61,7 +64,14 @@
   },
   "doctor": {
     "ready": "Todo parece estar bien.",
+    "readyInPart": "Todo lo que se comprobó está bien. Abre Diagnóstico para ver lo que este daemon no comprueba.",
     "notReady": "kinhin no está completamente listo. Abre Diagnóstico para ver los detalles.",
+    "problem": "{title}: {detail}",
     "problems": "{title}: {detail} (y {more} más)"
+  },
+  "failed": {
+    "notSetUp": "kinhin aún no está configurado. Abre kinhin para terminar la configuración.",
+    "busy": "La flota ya se está iniciando o deteniendo. Inténtalo de nuevo en un momento.",
+    "tooOld": "Esta acción necesita un daemon más reciente. Actualiza el daemon para usarla."
   }
 }

@@ -1,15 +1,32 @@
 {
   "title": "Pipeline",
+  "heading": "{forge} · {title}",
+  "jobHeading": "{job} — {repo}",
+  "stepsHeading": "{job} — étapes",
+  "minutes": "{m} min {s} s",
+  "timeLeft": "encore ≈ {time}",
   "states": {
+    "pending": "En file",
     "running": "En cours",
+    "succeeded": "Réussi",
+    "failed": "Échec",
+    "skipped": "Ignoré",
     "cancelled": "Annulé"
   },
+  "waiting": "en attente",
+  "runningFor": "En cours depuis {time}",
+  "finishedNow": "vient de se terminer",
+  "finishedAgo": "terminé il y a {time}",
   "thisVm": "cette VM",
+  "runner": "Runner {name}",
   "loading": "Chargement…",
   "none": "Aucun job ne s’exécute sur cette VM.",
   "ended": "Ce job est terminé ; dernier état connu affiché.",
   "jobsOnly": "{forge} signale des jobs, pas des étapes individuelles.",
+  "noSteps": "{forge} n’expose aucune étape pour ce job.",
+  "stepsNote": "Les étapes sont chargées depuis la forge. Utilisez « Ouvrir dans le navigateur » pour le journal complet.",
   "wholeJob": "Sortie du job entier",
+  "live": "en direct",
   "loadingOutput": "Chargement de la sortie…",
   "notStarted": "Pas encore démarré.",
   "noJobOutput": "{forge} n’a (encore) aucune sortie pour ce job.",
@@ -17,5 +34,7 @@
   "noOutput": "Aucune sortie pour l’instant.",
   "truncated": "Seule la sortie la plus récente est affichée.",
   "allJobs": "Tous les jobs",
-  "openInBrowser": "Ouvrir dans le navigateur"
+  "steps": "Étapes",
+  "openInBrowser": "Ouvrir dans le navigateur",
+  "openFailed": "Impossible d’ouvrir le navigateur"
 }

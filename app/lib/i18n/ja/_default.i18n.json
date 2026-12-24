@@ -6,12 +6,16 @@
     "accounts": "アカウント",
     "toolchains": "ツールチェーン",
     "isolation": "分離",
+    "diagnostics": "診断",
     "settings": "設定"
   },
   "shell": {
+    "openNavigation": "ナビゲーションを開く",
     "showSidebar": "サイドバーを表示",
     "hideSidebar": "サイドバーを隠す",
     "sidebarNeedsRoom": "ウインドウを広げるとサイドバーを表示できます",
+    "updateDaemon": "このページにはより新しいデーモンが必要です。使用するにはデーモンをアップデートしてください。",
+    "connecting": "接続中…",
     "notResponding": "フリートが応答しません — {reason}"
   },
   "common": {
@@ -26,7 +30,9 @@
     "copied": "コピーしました",
     "copyNamed": "{name} をコピー",
     "deleteNamed": "{name} を削除",
+    "about": "{action}: {name}",
     "working": "処理中",
+    "openFailed": "開けませんでした",
     "add": "追加",
     "remove": "削除",
     "edit": "編集",
@@ -34,25 +40,59 @@
     "refresh": "更新",
     "apply": "適用",
     "revert": "元に戻す",
+    "less": "{name}: 減らす",
+    "more": "{name}: 増やす",
     "showValue": "値を表示",
     "hideValue": "値を隠す"
   },
+  "time": {
+    "seconds": "{n} 秒",
+    "minutes": "{n} 分",
+    "hours": "{h} 時間 {m} 分",
+    "days": "{d} 日 {h} 時間"
+  },
   "runtimes": {
+    "tart": "macOS (Tart)",
+    "appleContainer": "Linux (Apple コンテナ)",
     "docker": "Docker",
     "host": "ホスト"
   },
   "phases": {
+    "cloning": "クローン中",
+    "booting": "起動中",
+    "registering": "登録中",
+    "warm": "ウォーム",
+    "ready": "準備完了",
+    "busy": "使用中",
+    "deleting": "削除中",
     "failed": "失敗"
   },
+  "failures": {
+    "notRunning": "デーモンが実行されていません",
+    "pathTooLong": "ソケットのパスが長すぎます: {path}",
+    "timedOut": "{seconds} 秒以内に応答がありません",
+    "refused": "{message}",
+    "unreadable": "応答を読み取れませんでした ({detail})",
+    "tooOld": "デーモンがこのアプリより古いバージョンです — アップデートしてください",
+    "configChanged": "その間に config.yaml が変更されました。読み込み直したので、内容を確認してもう一度お試しください",
+    "cliMissing": "この kinhin のビルドにはコマンドラインツールが含まれていません",
+    "cliTooOld": "このアプリのコマンドラインツールはまだこの操作に対応していません",
+    "stopped": "キャンセルされました"
+  },
   "daemonStart": {
+    "start": "デーモンを開始",
     "stillStarting": "バックグラウンドデーモンはまだ起動中です。1 分後に kinhin を開き直してください。",
     "failed": "kinhin はバックグラウンドデーモンを起動できませんでした: {reason}",
     "noAnswer": "応答がありません",
     "needsMove": "kinhin はバックグラウンドデーモンを起動できませんでした。kinhin をアプリケーションフォルダに移動してから開き直してください。"
   },
   "jobs": {
+    "running": "処理中…",
     "succeeded": "完了しました。",
+    "failed": "失敗しました: {reason}",
     "byHand": "\nTerminal でも実行できます: {command}",
-    "cancelled": "キャンセルしました。"
+    "cancelled": "キャンセルしました。",
+    "lost": "現在、状況を取得できません: {reason}",
+    "cancelFailed": "停止できませんでした"
   }
 }

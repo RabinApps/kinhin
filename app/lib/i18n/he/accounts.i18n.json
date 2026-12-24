@@ -1,4 +1,10 @@
 {
+  "subtitle": {
+    "mac": "מאיפה kinhin לוקח משימות. הטוקנים נשמרים ב-Keychain שלכם, לעולם לא בקובץ.",
+    "computer": "מאיפה kinhin לוקח משימות. הטוקנים נשמרים במאגר פרטי ההתחברות של המחשב הזה, לעולם לא ב-config.yaml."
+  },
+  "configProblem": "יש בעיה ב-config.yaml — {reason}. תקנו אותו תחת סביבות ← עריכת YAML.",
+  "openConfig": "פתיחת התצורה",
   "picker": {
     "title": "איפה הקוד שלכם נמצא?",
     "hint": "בחרו כל פורג' ש-kinhin צריך לשרת; לכל אחד כרטיס משלו למטה.",
@@ -8,13 +14,16 @@
     "notConnected": "עדיין לא מחובר.",
     "noToken": "אין עדיין טוקן — הדביקו אחד כדי להתחבר.",
     "stored": {
-      "mac": "הטוקן נשמר ב-Keychain שלכם ✓ — הדביקו חדש רק כדי להחליף אותו."
+      "mac": "הטוקן נשמר ב-Keychain שלכם ✓ — הדביקו חדש רק כדי להחליף אותו.",
+      "computer": "הטוקן נשמר במחשב הזה ✓ — הדביקו חדש רק כדי להחליף אותו."
     },
     "locked": {
-      "mac": "שגיאת Keychain — {reason}"
+      "mac": "שגיאת Keychain — {reason}",
+      "computer": "שגיאה במאגר פרטי ההתחברות — {reason}"
     },
     "needsServer": "הזינו קודם את כתובת שרת {forge}.",
     "needsToken": "הדביקו קודם טוקן.",
+    "needsScope": "מלאו קודם את “{field}” — kinhin יכול לבדוק את הטוקן הזה רק יחד עם השדה הזה.",
     "checking": "בודק את הטוקן…",
     "refused": "הטוקן הזה לא עבד — {reason}\nנדרש — {needs}",
     "connected": {
@@ -25,23 +34,29 @@
     },
     "serving": "משרת כעת את {scope} ✓",
     "servingOn": "משרת כעת את {scope} ב-{forge} ✓",
+    "notInUse": "הטוקן נשמר ✓, אבל הצי עדיין לא משתמש בו — {reason}",
     "tokenNotSaved": "לא ניתן לשמור את הטוקן — {reason}",
     "notSaved": "לא נשמר — {reason}",
     "notRemoved": "לא ניתן להסיר — {reason}"
   },
   "card": {
+    "server": "כתובת השרת",
     "serverOf": "כתובת שרת {forge}",
+    "token": "אסימון גישה",
     "tokenOf": "אסימון גישה של {name}",
     "pasteToken": "הדביקו אסימון גישה של {forge}",
     "connect": "התחברות",
     "replace": "החלפה",
     "connectFirst": "התחברו קודם כדי לבחור מאגר קוד",
+    "showRepositories": "הצגת מאגרי הקוד שהטוקן יכול לראות",
     "scopeOf": "מאגר קוד או ארגון של {forge} לשירות",
     "gitHubHint": {
-      "mac": "השתמשו ב-owner/name למאגר אחד, או רק בשם ארגון כדי לשרת כל מאגר בו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ. GitHub מתארח כברירת מחדל ב-github.com. הוסיפו host ארגוני רק עבור GHES‏ (https://github.example.com) או GHEC data residency‏ (https://acme.ghe.com)."
+      "mac": "השתמשו ב-owner/name למאגר אחד, או רק בשם ארגון כדי לשרת כל מאגר בו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ. GitHub מתארח כברירת מחדל ב-github.com. הוסיפו host ארגוני רק עבור GHES‏ (https://github.example.com) או GHEC data residency‏ (https://acme.ghe.com).",
+      "computer": "השתמשו ב-owner/name למאגר אחד, או רק בשם ארגון כדי לשרת כל מאגר בו. הטוקן נשמר במאגר פרטי ההתחברות של המחשב הזה, לעולם לא ב-config.yaml. GitHub מתארח כברירת מחדל ב-github.com. הוסיפו host ארגוני רק עבור GHES‏ (https://github.example.com) או GHEC data residency‏ (https://acme.ghe.com)."
     },
     "hint": {
-      "mac": "השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ."
+      "mac": "השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ.",
+      "computer": "השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר במאגר פרטי ההתחברות של המחשב הזה, לעולם לא ב-config.yaml."
     }
   },
   "scopeLabel": {
@@ -61,6 +76,7 @@
   "serverHint": {
     "github": "לדוגמה https://github.example.com או https://acme.ghe.com",
     "gitlab": "https://gitlab.com (אופציונלי)",
+    "gitea": "https://gitea.example.com",
     "azuredevops": "https://dev.azure.com/your-org"
   },
   "removal": {
@@ -71,16 +87,75 @@
   "more": {
     "title": "חשבונות נוספים…",
     "subtitle": "שירות חשבונות נוספים (ארגון אחר, שרת שני, קבוצת GitLab) עם טוקנים משלהם.",
+    "hidden": "טופס ההוספה מוסתר עד שאפשר יהיה לטעון את config.yaml.",
     "add": "הוספת חשבון",
+    "forge": "Forge",
     "name": "שם",
     "nameHint": "שם, לדוגמה work",
     "addButton": "הוספת חשבון",
     "added": "'{name}' נוסף — הדביקו את הטוקן שלו למטה.",
     "removed": "'{name}' הוסר.",
     "notAdded": "לא נוסף — {reason}",
-    "needsServer": "לא נוסף — הזינו את כתובת שרת {forge}."
+    "needsServer": "לא נוסף — הזינו את כתובת שרת {forge}.",
+    "nameTaken": "כבר קיים חשבון בשם “{name}”"
   },
   "needs": {
-    "title": "הרשאות טוקן נדרשות"
+    "title": "הרשאות טוקן נדרשות",
+    "create": "יצירת טוקן…",
+    "createFor": "יצירת טוקן: {kind}",
+    "kinds": {
+      "fineGrained": "טוקן Fine-grained",
+      "classic": "טוקן Classic",
+      "oneRepository": "{kind}, מאגר קוד אחד",
+      "organization": "{kind}, כל הארגון",
+      "access": "אסימון גישה",
+      "personal": "אסימון גישה אישי",
+      "projectOrGroup": "אסימון גישה של פרויקט או קבוצה",
+      "api": "אסימון גישה ל-API",
+      "repository": "אסימון גישה של מאגר קוד",
+      "workspace": "אסימון גישה של workspace"
+    },
+    "github": {
+      "onlyRepository": "Repository access: רק “{scope}”",
+      "administration": "Repository permissions → Administration: Read and write (רישום והסרה של runners)",
+      "actions": "Repository permissions → Actions: Read-only (צפייה במשימות שבתור ובמשימות רצות)",
+      "metadata": "Repository permissions → Metadata: Read-only (נוסף אוטומטית)",
+      "owner": "Resource owner: הארגון “{scope}”",
+      "allRepositories": "Repository access: All repositories",
+      "runners": "Organization permissions → Self-hosted runners: Read and write (רישום והסרה של runners; הרשאת ה-Fine-grained היחידה שנקודות הקצה של ארגונים מקבלות)",
+      "orgActions": "Repository permissions → Actions: Read-only (צפייה במשימות שבתור ובמשימות רצות — הגישה היחידה של Fine-grained להרצות; ל-GitHub אין הרשאת הרצות לטוקנים ברמת הארגון)",
+      "classicRepository": "Scope: repo",
+      "classicOrganization": "Scopes: admin:org, repo — repo מכסה runners ומשימות של כל מאגר קוד; admin:org מנהל runners",
+      "note": "טוקנים מסוג Fine-grained ו-Classic לא יכולים לקרוא בבת אחת את ההרצות של כל הארגון (GitHub לא מתעדת נקודת קצה להרצות ברמת הארגון) — kinhin קורא את ההרצות של כל מאגר קוד בנפרד."
+    },
+    "gitea": {
+      "repository": "Scope: write:repository (רישום והסרה של runners, קריאת משימות שבתור, הצגת רשימת מאגרי הקוד)",
+      "organization": "Scope: write:organization (רישום והסרה של ה-runners של הארגון)",
+      "read": "Scope: read:repository (הצגת רשימת מאגרי הקוד, קריאת משימות שבתור)",
+      "onlyOrganization": "רק עבור ארגון — {scope}",
+      "repositoryNote": "המשתמש של הטוקן חייב להיות הבעלים של מאגר הקוד (או מנהל מערכת); scopes לבדם אינם מספיקים.",
+      "organizationNote": "המשתמש של הטוקן חייב להיות הבעלים של הארגון (או מנהל מערכת); scopes לבדם אינם מספיקים."
+    },
+    "gitlab": {
+      "scopes": "Scopes: create_runner, manage_runner, read_api (או api)",
+      "role": "תפקיד: Maintainer (פרויקט) או Owner (קבוצה)",
+      "note": "יצירת runners דורשת Maintainer בפרויקט או Owner בקבוצה, ו-GitLab 16.0 ומעלה."
+    },
+    "buildkite": {
+      "organization": "Organization access: {name}",
+      "anyOrganization": "Organization access: הארגון שיש לשרת",
+      "scopes": "REST API scopes: {scopes}",
+      "note": "kinhin יוצר טוקן agent של cluster (“kinhin: <account>”) עבור ה-agents שלו ומחליף אותו בכל הפעלה."
+    },
+    "azuredevops": {
+      "scope": "Scope: Agent Pools (Read & manage) — שום דבר אחר",
+      "role": "תפקיד: Administrator ב-agent pool",
+      "note": "ה-agents נרשמים עם הטוקן הזה, ולכן הוא מועתק לכל מופע runner: השתמשו בטוקן ייעודי שיש לו רק ה-scope הזה."
+    },
+    "bitbucket": {
+      "repository": "Scopes: runner:write, runner:read, pipeline:read (טוקנים של מאגר קוד)",
+      "workspace": "Scopes: runner (או runner:write + runner:read), pipeline (או pipeline:read)",
+      "note": "סיסמאות אפליקציה לא מכסות runners — השתמשו באסימון גישה של workspace או של מאגר קוד. kinhin יוצר runner אחד לכל מופע ושומר את סוד ה-OAuth שלו בעת היצירה."
+    }
   }
 }

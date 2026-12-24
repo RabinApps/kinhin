@@ -1,18 +1,30 @@
 {
+  "subtitle": "Estado, registros, benchmarks y herramientas en un solo lugar.",
+  "sections": "Secciones de Diagnóstico",
+  "ago": "hace {time}",
   "panes": {
+    "health": "Estado",
+    "logs": "Registros",
     "benchmarks": "Benchmarks",
     "containers": "Contenedores",
     "tools": "Herramientas",
     "isolation": "Aislamiento"
   },
   "health": {
+    "title": "Estado",
+    "posture": "Situación del aislamiento",
+    "recheck": "Volver a comprobar",
     "probingMac": "Examinando este Mac…",
-    "checked": "Comprobado: {time}"
+    "probingMachine": "Examinando este equipo…",
+    "checked": "Comprobado: {time}",
+    "whenProbed": "se examina al abrir Diagnóstico",
+    "none": "ninguna"
   },
   "checks": {
     "host": "Host",
     "hostArm": "{cores} núcleos · {memory} GB de RAM · {disk} GB libres · Apple silicon",
     "hostIntel": "{cores} núcleos · {memory} GB de RAM · {disk} GB libres · Intel",
+    "hostOther": "{cores} núcleos · {memory} GB de RAM · {disk} GB libres",
     "clt": "Herramientas de línea de comandos",
     "tart": "Tart (VMs de macOS)",
     "healthy": "en buen estado",
@@ -24,12 +36,20 @@
     "containerImageMissing": "la imagen {image} aún no está compilada (kinhin image prepare --container)",
     "dockerImageMissing": "la imagen {image} aún no está compilada (kinhin image prepare --docker)",
     "dockerUnsupportedMac": "no compatible con este Mac: {reason}",
+    "dockerUnsupportedMachine": "no compatible con este equipo: {reason}",
+    "dockerNotEnabled": "instalado, sin activar para trabajos de Linux (actívalo en Entornos de ejecución)",
+    "dockerNotInstalled": "no instalado: opcional, ejecuta trabajos de Linux (instálalo desde Entornos de ejecución)",
     "images": "Uso de disco de imágenes",
     "unusedImages": "Imágenes sin usar",
     "capacity": "Capacidad",
     "capacityDetail": "{vms} VMs · {slots} slots de trabajo — {limit}",
     "diskPressure": "Presión de disco",
+    "diskPressureDetail": "{free} GB libres; una instancia nueva de {runtime} necesita {disk} GB + {reserve} GB de reserva: la flota retiene los inicios",
     "isolation": "Aislamiento y transporte",
+    "isolationFine": "No se encontró nada que lo debilite",
+    "isolationRefused": "No se inicia ningún runner para: {names}",
+    "blockedTasks": "Tareas que no pueden ejecutarse",
+    "blockedTask": "{name}: {problem}",
     "softnetMissing": "Softnet es necesario pero no está instalado: {fix}. Las VM de runners no arrancarán.",
     "softnetOn": "Softnet activado: las VMs de runner están aisladas entre sí y de la red local",
     "softnetStrict": "Softnet activado solo para VM strict: las demás VM de runners comparten red",
@@ -38,17 +58,54 @@
     "cached": "{size} en caché",
     "cachedEmpty": "{size} en caché: compartida con los runners pero vacía (ejecuta image prepare)",
     "projectImages": "Imágenes de proyecto",
+    "storage": "Almacenamiento · {key}",
+    "storageOn": "{path} · en {mount} ✓",
+    "storageOk": "{path} ✓",
+    "storageProblem": "{path}: {problem}",
+    "storageUnusable": "{path}: no se puede usar",
+    "hubCache": "Caché de Docker Hub",
+    "hubRunningAt": "en ejecución en {address} ✓",
+    "hubRunning": "en ejecución ✓",
+    "hubProblem": "no está en ejecución: {reason}",
+    "hubIdle": "no está en ejecución: se inicia con el primer runner de Docker",
+    "hubCached": "{size} en caché en {folder}",
+    "hubEmpty": "nada en caché en {folder}",
+    "hubTtlOff": "TTL desactivado: nada caduca",
+    "hubTtl": "TTL {time}",
+    "hubTtlNext": "config.yaml indica {time}; se aplica la próxima vez que se inicie la caché",
+    "hubBroken": "EN MAL ESTADO: entradas dañadas: {count}. Sus descargas fallan con unexpected EOF; el próximo runner de Docker las elimina para que se vuelvan a descargar.",
+    "hubExamples": "p. ej. {names}",
+    "hubIntact": "entradas intactas ✓",
+    "notChecked": "Sin comprobar",
+    "notCheckedDetail": "Este daemon no comprueba: {names}",
     "parts": {
-      "sandboxUsers": "Usuarios del sandbox"
+      "alerts": "Alertas",
+      "hostRuntime": "Trabajos en el propio equipo",
+      "install": "Instalación",
+      "sandboxUsers": "Usuarios del sandbox",
+      "storage": "Almacenamiento"
     }
   },
   "posture": {
     "softnetMissing": "necesario pero no instalado: las VM no arrancarán",
+    "softnetOn": "activado: las VMs de runner no pueden acceder unas a otras ni a tu red local",
     "softnetStrict": "activado solo para VM strict: las demás VM de runners comparten red",
+    "softnetOff": "desactivado: las VMs de runner pueden acceder unas a otras y a tu red local",
+    "notChecked": "este daemon no lo comprueba",
+    "engine": "Motor del sandbox",
+    "engineUnused": "sin comprobar: nada en la configuración usa el sandbox",
+    "sharedGuests": "Invitados compartidos",
+    "sharedGuestsDetail": "los runners pueden leer las credenciales de los demás: {names}",
+    "unisolated": "Rutas y tareas sin aislamiento",
+    "sharedCache": "Caché de toolchains compartida",
+    "sharedCacheWritable": "los trabajos con isolation: none pueden escribir en ella",
+    "sharedCacheSafe": "ningún trabajo escribe directamente en la caché compartida",
     "runnerSandbox": "Sandbox de runners",
     "runnerSandboxOn": "activado — cada runner de un invitado Linux no strict va en su sandbox",
     "off": "desactivado",
-    "hostileSuiteDetail": "ejecutada — una tarea en el sandbox que se ejecuta como tú puede leer las variables de tus otros programas (docs/isolation.md)"
+    "hostileSuite": "Batería de pruebas con trabajos hostiles",
+    "hostileSuiteDetail": "ejecutada — una tarea en el sandbox que se ejecuta como tú puede leer las variables de tus otros programas (docs/isolation.md)",
+    "hostileSuiteNotRun": "resistió en Linux en un contenedor en la nube; aún sin probar en una máquina física (docs/isolation.md)"
   },
   "healing": {
     "title": "Reparación",
@@ -82,6 +139,7 @@
     "subtitle": "Restaura el acceso de esta compilación a los tokens guardados por una compilación anterior. Haz clic en «Permitir siempre» en cada solicitud.",
     "restore": "Restaurar el acceso al Llavero",
     "restoring": "Restaurando…",
+    "failed": "No se pudo restaurar el acceso al Llavero",
     "environment": "Modo de entorno: no hay acceso al Llavero que reparar.",
     "empty": "No se encontraron elementos en el Llavero.",
     "restored": "Se restauró el acceso a {count} de {total} elementos. Verificado en un proceso nuevo.",
@@ -91,6 +149,15 @@
     "gone": "Ya no están en el Llavero: {names}."
   },
   "logs": {
+    "find": {
+      "field": "Buscar en el registro",
+      "count": "{n} de {total}",
+      "none": "Sin coincidencias",
+      "previous": "Coincidencia anterior",
+      "next": "Coincidencia siguiente",
+      "close": "Cerrar la barra de búsqueda"
+    },
+    "title": "Registros",
     "search": "Buscar en los registros (mensaje, componente, nivel)",
     "searchShort": "Buscar en los registros",
     "level": "Filtrar por nivel de registro",
@@ -107,7 +174,9 @@
     "empty": "Aún no hay líneas de registro.",
     "noMatch": "Ninguna línea coincide.",
     "output": "Salida del registro",
-    "openFolder": "Abrir carpeta de registros"
+    "openFolder": "Abrir carpeta de registros",
+    "openFailed": "No se pudo abrir la carpeta de registros",
+    "notOpened": "Ninguna app abrió {path}"
   },
   "suites": {
     "boot": "Arranque",
@@ -124,7 +193,9 @@
     "videoDetail": "Descarga de imágenes y compilaciones de video limpias y en caché en un contenedor"
   },
   "benchmarks": {
+    "title": "Ejecutar un benchmark",
     "subtitleMac": "Mide la rapidez con que arrancan los entornos de ejecución, se ejecutan las cargas de trabajo y se instalan los toolchains en este Mac. Las VMs y contenedores temporales se eliminan después.",
+    "subtitleMachine": "Mide la rapidez con que arrancan los entornos de ejecución, se ejecutan las cargas de trabajo y se instalan los toolchains en este equipo. Las VMs y contenedores temporales se eliminan después.",
     "lastRun": "Última ejecución {when} en {chip}",
     "quick": "Rápido",
     "thorough": "Exhaustivo",
@@ -138,12 +209,23 @@
     },
     "confirmIdle": "El benchmark crea VMs y contenedores temporales y los elimina al terminar.",
     "confirm": "Ejecutar",
+    "startFailed": "No se pudo iniciar el benchmark",
+    "cancelFailed": "No se pudo detener el benchmark",
+    "readFailed": "No se pudo leer ese informe",
     "finished": "Benchmark finalizado.",
     "cancelled": "Benchmark cancelado.",
     "running": "En ejecución",
+    "comparison": "Comparación de arranque",
+    "medianOf": {
+      "one": "Mediana de {n} ejecución",
+      "many": "Mediana de {n} ejecuciones",
+      "other": "Mediana de {n} ejecuciones"
+    },
+    "median": "Mediana por fase",
     "skipped": "Omitido: {reason}",
     "failed": "Error: {reason}",
     "stepSkipped": "omitido",
+    "throughput": "{size}/s",
     "tool": "Herramienta",
     "install": "Instalar",
     "verify": "Verificar",
@@ -161,6 +243,7 @@
     "none": "No hay contenedores.",
     "noVolumes": "No hay volúmenes.",
     "notInstalledMac": "{tool} no está instalado en este Mac. Instala Docker Desktop, OrbStack o colima, o la CLI container de Apple.",
+    "notInstalledMachine": "{tool} no está instalado en este equipo.",
     "start": "Iniciar",
     "stop": "Detener",
     "restart": "Reiniciar",
@@ -182,10 +265,16 @@
     "deleted": "Contenedor “{name}” eliminado.",
     "deleteVolumeTitle": "¿Eliminar el volumen “{name}”?",
     "deleteVolumeMessage": "El volumen y todos los datos almacenados en él se eliminarán de forma permanente. Esta acción no se puede deshacer.",
-    "deletedVolume": "Volumen “{name}” eliminado."
+    "deletedVolume": "Volumen “{name}” eliminado.",
+    "actionFailed": "No se pudo hacer eso con “{name}”"
   },
   "tools": {
+    "workflowTitle": "Probar un workflow",
+    "workflowSubtitle": "Ejecuta un archivo de workflow en local antes de hacer push",
     "chooseWorkflow": "Elegir archivo de workflow…",
-    "makeVideo": "Crear un video…"
+    "videoTitle": "Crear un video",
+    "videoSubtitle": "Videos de lanzamiento creados en un contenedor",
+    "makeVideo": "Crear un video…",
+    "videoHint": "La primera compilación descarga la imagen de video."
   }
 }

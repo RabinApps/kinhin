@@ -1,7 +1,10 @@
 {
   "state": {
     "checking": "Verifica…",
+    "unreachable": "Non risponde",
+    "stopped": "Arrestata",
     "running": "In esecuzione",
+    "paused": "In pausa",
     "starting": "Avvio…",
     "stopping": "Arresto…"
   },
@@ -24,6 +27,8 @@
     "starting": "Avvio della flotta",
     "stop": "Arresta la flotta",
     "stopping": "Arresto della flotta",
+    "pause": "Metti in pausa la flotta",
+    "resume": "Riprendi la flotta",
     "runNext": "Esegui {name} per prossimo",
     "clearNext": "Rimuovi «Esegui prossimo» da {name}",
     "pipeline": "Mostra pipeline di {id}",
@@ -38,21 +43,37 @@
     "pause": "Impossibile mettere in pausa la flotta",
     "resume": "Impossibile riprendere la flotta",
     "deleteInstance": "Impossibile eliminare {id}",
+    "pinJob": "Impossibile fissare {name}",
+    "unpinJob": "Impossibile rimuovere «Esegui prossimo» da {name}",
     "requeue": "Impossibile riaccodare i job in coda",
     "skip": "Impossibile saltare i job in coda"
   },
   "notes": {
     "checking": "Verifica della flotta…",
+    "stopped": "La flotta è arrestata. Avviala per prendere i job in coda.",
     "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota.",
+    "autoResumeEvery": "La ripresa automatica è attiva: il motore ricontrolla la coda ogni {seconds} s e riprende quando è vuota.",
+    "starting": "Avvio della flotta… (controlli disattivati)",
+    "stopping": "Arresto della flotta… (controlli disattivati)",
     "startDaemon": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.",
-    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente."
+    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
+    "updateDaemon": "Esegui `kinhin daemon install` nel Terminale per usare la versione di questa app."
   },
   "deleteInstance": {
     "title": "Eliminare {id}?",
     "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato."
   },
   "summary": {
-    "host": "Host"
+    "counters": "Coda {queue} · Desiderati {desired} · Limite {cap}",
+    "jobSlots": "{n} slot per job",
+    "queueAge": "Età della coda {age}",
+    "checkingEvery": "controllo ogni {seconds} s",
+    "slowed": "controllo ogni {seconds} s ({reason})",
+    "budgetLow": "Budget API basso",
+    "rateLimit": "Il budget API della forge si sta esaurendo; le interrogazioni sono rallentate finché non si ripristina alle {time}.",
+    "host": "Host",
+    "queued": "in coda: {repos}",
+    "running": "in esecuzione: {repos}"
   },
   "lane": {
     "idle": "inattivo",
@@ -67,15 +88,25 @@
       "other": "{n} istanze · limite {cap}"
     },
     "pool": "pool {name}",
+    "jobs": "{n} job: {names}",
+    "cpu": "CPU {percent}%",
+    "memory": "RAM {used} GB",
+    "memoryOf": "RAM {used}/{limit} GB",
+    "unisolated": "{summary} · non isolato",
     "isolation": {
       "vm": "VM",
       "container": "Contenitore",
       "none": "Non isolato"
+    },
+    "hostWarning": {
+      "mac": "Vengono eseguiti senza isolamento su questo Mac. Apri Isolamento per i dettagli.",
+      "other": "Vengono eseguiti senza isolamento su questo computer. Apri Isolamento per i dettagli."
     }
   },
   "jobs": {
     "title": "Job correnti",
-    "none": "Nessun job in esecuzione."
+    "none": "Nessun job in esecuzione.",
+    "unnamed": "Esegue un job"
   },
   "queue": {
     "title": "Lavoro in coda",
@@ -83,12 +114,54 @@
     "total": "Prima i più vecchi · {total} in coda",
     "totalPinned": "Prima i più vecchi · {pinned} fissati · {total} in coda",
     "next": "Prossimo",
+    "waiting": "in attesa da {time}",
+    "more": "altri {n}",
     "noForges": "Nessun forge collegato — la coda sarà sempre vuota.",
     "pinnedNote": "I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.",
-    "dragNote": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner."
+    "dragNote": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner.",
+    "move": "Sposta {name}"
   },
   "daemonBadge": "daemon in background",
   "eta": {
-    "off": "Disattivato"
+    "title": "Tempo stimato della coda",
+    "samples": {
+      "one": "Da {n} job terminato",
+      "many": "Da {n} job terminati",
+      "other": "Da {n} job terminati"
+    },
+    "lookback": {
+      "one": "ultimo {n} giorno",
+      "many": "ultimi {n} giorni",
+      "other": "ultimi {n} giorni"
+    },
+    "building": "Raccolta dei campioni",
+    "empty": "Ancora nessun dato",
+    "off": "Disattivato",
+    "clear": {
+      "one": "≈ {time} per smaltire {n} job in coda",
+      "many": "≈ {time} per smaltire {n} job in coda",
+      "other": "≈ {time} per smaltire {n} job in coda"
+    },
+    "nothingToClear": "La coda è vuota — niente da smaltire",
+    "blocked": "Nessuna stima — un job in coda non ha dove essere eseguito",
+    "typical": "Media {mean} · mediana {median}",
+    "recorded": "{n} di {needed} job terminati registrati",
+    "buildingHint": "La stima compare quando sono registrati {needed} job terminati.",
+    "emptyHint": "Ancora nessun job terminato registrato. I tempi compaiono man mano che i job finiscono.",
+    "offHint": "Imposta eta.enabled: true in config.yaml per registrare i tempi dei job terminati.",
+    "confidence": {
+      "low": "Affidabilità bassa",
+      "medium": "Affidabilità media",
+      "high": "Affidabilità alta"
+    },
+    "help": {
+      "title": "Come viene stimato il tempo",
+      "recording": "kinhin registra quanto durano i job terminati e i loro passaggi.",
+      "mean": "Il tempo stimato usa la media dei campioni riusciti nel periodo considerato, raggruppati per runtime quando ce ne sono abbastanza, e sottrae il tempo già trascorso dai job in esecuzione.",
+      "slots": "Ogni job in coda viene assegnato al prossimo slot per job libero del suo runtime. Ogni job e passaggio in esecuzione mostra il tempo rimanente rispetto alla sua durata abituale.",
+      "steps": "Le stime dei passaggi si basano sui passaggi terminati con lo stesso nome, preferendo quelli del runtime del job.",
+      "excluded": "I job non riusciti, annullati, saltati o andati in timeout non contano come campioni.",
+      "confidence": "L’affidabilità riflette la dispersione e la freschezza dei campioni e i runtime coperti."
+    }
   }
 }

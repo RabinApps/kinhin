@@ -15,8 +15,18 @@
     },
     "updatingQueue": "kinhin, aggiornamento della coda"
   },
+  "needsSetup": "Da configurare — apri la scheda Configurazione",
+  "status": {
+    "counters": "{state} — coda {queue} · desiderati {desired} · limite {cap}",
+    "autoResume": "ripresa automatica: rilascia la flotta quando la coda è vuota",
+    "queueAge": "età della coda: {n} s",
+    "queueAgeStale": "età della coda: {n} s (non aggiornata — un’interrogazione della forge non è riuscita o il motore è arrestato)",
+    "slowed": "controllo ogni {seconds} s ({reason})",
+    "apiBudget": "il budget API della forge si sta esaurendo; le interrogazioni sono rallentate finché non si ripristina alle {time}"
+  },
   "instances": "VM",
   "noInstances": "  (nessuna VM)",
+  "deleteHint": "(fai clic su una VM per eliminarla — prima chiede conferma)",
   "taskRunning": "  In esecuzione: {name} · {place}",
   "taskNext": "  Prossima: {name} · {when}",
   "taskFailed": "  Ultimo errore: {name} · {time}",

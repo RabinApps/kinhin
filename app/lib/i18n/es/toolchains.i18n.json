@@ -1,5 +1,11 @@
 {
+  "subtitle": "Lo que tiene instalado cada imagen de runner.",
+  "configProblem": "config.yaml tiene un problema: {reason}. Corrígelo en Entornos de ejecución → Editar YAML.",
   "guide": {
+    "title": "Cómo funcionan los toolchains",
+    "subtitle": "En esta app no se elige nada: los repositorios describen lo que necesitan.",
+    "collapse": "Contraer",
+    "expand": "Expandir",
     "intro": "Cada repositorio necesita sus propios toolchains, y en esta app no se elige nada. Decláralos en el .kinhin/config.yml del repositorio (o en el antiguo .kinhin.yml; se activa con una entrada projects: con repo_file: true en config.yaml), o enuméralos directamente en projects[].toolchains en config.yaml.",
     "neither": "Los repositorios sin ninguno de los dos usan la imagen base sin más, sin toolchains preparados. Sus trabajos aún pueden ejecutar `kinhin-toolchain install` en cada trabajo.",
     "docs": "Consulta la documentación: toolchains por proyecto",
@@ -9,7 +15,8 @@
     },
     "honor": {
       "title": "En config.yaml: respetar el archivo del repositorio",
-      "note": "Desactivado de forma predeterminada: un archivo del repositorio elige lo que se instala en este Mac."
+      "note": "Desactivado de forma predeterminada: un archivo del repositorio elige lo que se instala en este Mac.",
+      "noteMachine": "Desactivado de forma predeterminada: un archivo del repositorio elige lo que se instala en este equipo."
     },
     "direct": {
       "title": "En config.yaml: toolchains enumerados directamente",
@@ -18,7 +25,18 @@
   },
   "repos": {
     "title": "Repositorios",
+    "derived": {
+      "one": "{n} repositorio usa imágenes derivadas",
+      "many": "{n} repositorios usan imágenes derivadas",
+      "other": "{n} repositorios usan imágenes derivadas"
+    },
+    "unreadable": "No se pudo leer config.yaml; consulta el mensaje de arriba.",
+    "others": "Otros repositorios",
+    "tools": "Herramientas {names}",
+    "homebrew": "Homebrew {names}",
+    "stacks": "Stacks {names}",
     "baseImage": "Imagen base: {name}",
+    "derivedImage": "Imagen derivada: {name}",
     "source": {
       "repoFile": ".kinhin/config.yml aplicado",
       "project": "Toolchains del proyecto",
@@ -34,16 +52,79 @@
     }
   },
   "images": {
+    "size": "{n} GB",
     "lastUsed": "último uso {when}",
+    "justNow": "ahora mismo",
+    "minutesAgo": {
+      "one": "hace {n} minuto",
+      "many": "hace {n} minutos",
+      "other": "hace {n} minutos"
+    },
+    "hoursAgo": {
+      "one": "hace {n} hora",
+      "many": "hace {n} horas",
+      "other": "hace {n} horas"
+    },
+    "daysAgo": {
+      "one": "hace {n} día",
+      "many": "hace {n} días",
+      "other": "hace {n} días"
+    },
     "repoFileTitle": "Imágenes de archivos .kinhin/config.yml",
     "repoFileSubtitle": "Imágenes derivadas que ninguna lista fija de toolchains contempla. Sus versiones provienen de archivos del repositorio en el momento del trabajo."
   },
   "inspect": {
-    "image": "Imagen"
+    "title": "Inspeccionar repositorios",
+    "subtitle": "Lo que necesita cada repositorio y si su configuración ya lo declara.",
+    "start": "Inspeccionar repositorios",
+    "again": "Inspeccionar de nuevo",
+    "failed": "No se pudieron inspeccionar los repositorios",
+    "never": "Aún sin inspeccionar.",
+    "running": "Leyendo los repositorios que selecciona config.yaml…",
+    "filter": "Filtrar repositorios",
+    "noneSelected": "config.yaml no selecciona ningún repositorio.",
+    "noneMatch": "Ningún repositorio coincide con el filtro.",
+    "repos": {
+      "one": "{n} repositorio",
+      "many": "{n} repositorios",
+      "other": "{n} repositorios"
+    },
+    "owners": {
+      "one": "{n} propietario",
+      "many": "{n} propietarios",
+      "other": "{n} propietarios"
+    },
+    "withRepoFile": "{n} con .kinhin/config.yml",
+    "withRecommendations": "{n} con recomendaciones",
+    "coveredCount": "{n} cubiertos",
+    "missingCount": "{n} incompletos",
+    "notInspectedCount": "{n} sin inspeccionar",
+    "covered": "Cubierto",
+    "missing": "Incompleto",
+    "noRecommendations": "Sin recomendaciones",
+    "notInspected": "Sin inspeccionar",
+    "nothingFound": "No se encontraron archivos de toolchain · solo la imagen base",
+    "allDeclared": "Recomendado: {names} · todo declarado",
+    "someMissing": "Recomendado: {names} · falta {missing}",
+    "dependencies": "Dependencias",
+    "dependenciesNote": "Lo que necesitan los archivos del repositorio, con el archivo del que procede cada cosa.",
+    "noDependencies": "No se encontraron archivos de dependencias en este repositorio.",
+    "recommended": "Recomendado",
+    "recommendedNote": "Los toolchains que kinhin declararía para este repositorio.",
+    "nothingToRecommend": "Nada que recomendar: los archivos del repositorio no nombran ningún toolchain que kinhin pueda instalar.",
+    "declared": "Declarado",
+    "declaredInRepo": "Los toolchains que le da el .kinhin/config.yml del repositorio.",
+    "declaredInConfig": "Los toolchains que config.yaml da a este repositorio.",
+    "noneDeclared": "Ninguno declarado.",
+    "addMissing": "Falta: {names}. Agrégalo a la entrada projects: de este repositorio.",
+    "image": "Imagen",
+    "imageNote": "La imagen derivada que usan los trabajos de este repositorio.",
+    "noImage": "Aún no hay imagen derivada. El primer trabajo de este repositorio crea una."
   },
   "base": {
     "title": "Imágenes base",
     "subtitle": "La imagen de la que parte cada trabajo. Las imágenes por repositorio con toolchains se clonan a partir de ella.",
+    "none": "Aún no hay ningún entorno de ejecución configurado. Configura uno en Entornos de ejecución.",
     "defaultImage": "predeterminado",
     "macos": "Imagen de macOS (tart)",
     "appleContainer": "Imagen de Linux (contenedor de Apple)",
@@ -52,11 +133,20 @@
     "confirmTitle": "¿Recompilar {image}?",
     "confirmMessage": "Esto reemplaza la imagen base por una nueva que solo tiene los agentes de runner. Puede tardar de 10 a 30 minutos y descarga mucho. Las imágenes por repositorio con toolchains se preparan por separado, cuando un trabajo las necesita.",
     "confirm": "Recompilar imagen",
+    "failed": "No se pudo iniciar la recompilación",
     "running": "Recompilando {image}… puede tardar un rato.",
     "succeeded": "{image} recompilada ✓",
     "cancelled": "Cancelado: la imagen anterior no se ha modificado"
   },
   "catalog": {
+    "title": "Catálogo",
+    "subtitle": "Lo que puedes pedir. Copia una línea en el .kinhin/config.yml de un repositorio.",
+    "group": "Grupo",
+    "languages": "Lenguajes",
+    "javascript": "JavaScript",
+    "build": "Herramientas de compilación",
+    "cloud": "Nube",
+    "stacks": "Stacks",
     "examples": "Ejemplos",
     "stacksNote": "Recetas incluidas: varias herramientas instaladas juntas.",
     "examplesNote": "Copia esto en .kinhin/config.yml de un repositorio (o en config.yaml).",
