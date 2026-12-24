@@ -132,6 +132,8 @@ class _NarrowHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final section = context.select((ShellModel shell) => shell.section);
+    // An open task is a level deeper: the way back takes the place of the navigation.
+    final task = context.select((ShellModel shell) => shell.section == Section.tasks ? shell.openTask : null);
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
@@ -143,16 +145,16 @@ class _NarrowHeader extends StatelessWidget {
         spacing: 6,
         children: [
           IconButton(
-            onPressed: Scaffold.of(context).openDrawer,
-            tooltip: context.t.shell.openNavigation,
+            onPressed: task == null ? Scaffold.of(context).openDrawer : context.read<ShellModel>().closeTask,
+            tooltip: task == null ? context.t.shell.openNavigation : context.t.common.back,
             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            icon: LineIconView(LineIcon.menu, color: colors.text),
+            icon: LineIconView(task == null ? LineIcon.menu : LineIcon.back, color: colors.text),
           ),
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
+              child: Text(task ?? sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
           if (section == Section.fleet) const FleetStateBadge(),

@@ -14,6 +14,7 @@ import 'state/fleet_controller.dart';
 import 'state/host_controller.dart';
 import 'state/jobs_controller.dart';
 import 'state/shell_model.dart';
+import 'state/tasks_controller.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -53,6 +54,7 @@ class KinhinApp extends StatelessWidget {
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
       ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
       ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
     ],
     child: TranslationProvider(
       child: Builder(

@@ -1,0 +1,326 @@
+{
+  "subtitle": "Cron jobs and one-off tasks, each run on its own.",
+  "newTask": "New Task…",
+  "runCommand": "Run a Command…",
+  "stopped": "The kinhin daemon isn't running, so no scheduled task will start. Missed runs follow each task's missed setting when it returns.",
+  "openDaemonSettings": "Open Daemon Settings",
+  "readOnly": "Tasks are read-only until the daemon is back.",
+  "openConfig": "Open config.yaml",
+  "cannotOpen": "Couldn't open {path}",
+  "empty": {
+    "title": "No tasks yet",
+    "text": "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
+  },
+  "caughtUp": "A scheduled run was missed. {name} ran once to catch up.",
+  "missedRun": "{name} missed a scheduled run while kinhin was not running.",
+  "seeRun": "See run",
+  "tiles": {
+    "nextRun": "Next run",
+    "lastDay": "Last 24 hours",
+    "succeeded": {
+      "one": "{n} succeeded",
+      "other": "{n} succeeded"
+    },
+    "failedMissed": "{failed} failed · {missed} missed",
+    "runningNow": "Running now",
+    "tasks": {
+      "one": "{n} task",
+      "other": "{n} tasks"
+    },
+    "places": "{sandboxed} sandboxed · {vm} in a VM · {unisolated} unisolated",
+    "docker": "{n} in Docker"
+  },
+  "list": {
+    "title": "All tasks",
+    "subtitle": "CI jobs stay on Fleet. These are runs kinhin starts itself.",
+    "task": "Task",
+    "isolation": "Isolation",
+    "nextRun": "Next run",
+    "lastRun": "Last run",
+    "on": "On",
+    "disabled": "Disabled",
+    "line": "{place} · next {next} · last {last}",
+    "schedule": "Schedule {name}",
+    "unisolated": "{name} is unisolated: it runs as your user with no sandbox.",
+    "cannotRunMac": "{name} can't run: on a Mac, isolation strict doesn't allow Docker. Set runtime to tart, container or sandboxed, or isolation to shared, in config.yaml.",
+    "cannotRun": "{name} can't run on this machine with its isolation and runtime. Change them in its settings."
+  },
+  "select": "Select a task",
+  "back": "‹ All tasks",
+  "runNow": "Run now",
+  "edit": "Edit…",
+  "cancelRun": "Cancel run",
+  "nextRunAt": "{schedule} · next run {time}",
+  "running": {
+    "since": "Running · started {time}",
+    "retries": "{used} of {all} retries used",
+    "note": "Output shows the newest 500 lines. The full log is saved when the run ends."
+  },
+  "places": {
+    "vm": "VM",
+    "docker": "Docker",
+    "sandboxed": "Sandboxed",
+    "sandboxUser": "Sandbox user",
+    "sandboxYou": "Sandbox (you)",
+    "unisolated": "Unisolated",
+    "unavailable": "Can't run"
+  },
+  "states": {
+    "neverRun": "never run",
+    "running": "running",
+    "succeeded": "succeeded",
+    "failed": "failed",
+    "timedOut": "timed out",
+    "cancelled": "cancelled",
+    "skipped": "skipped",
+    "missed": "missed"
+  },
+  "triggers": {
+    "schedule": "schedule",
+    "manual": "manual",
+    "catchUp": "missed → run once",
+    "check": "check"
+  },
+  "reasons": {
+    "exited": "exited with code {code}",
+    "timedOut": "exceeded the {limit} timeout and was stopped",
+    "interrupted": "interrupted: the process running it ended",
+    "overlapped": "skipped: an earlier run is still going (concurrency: forbid)",
+    "queueFull": "skipped: the queue of waiting runs is full",
+    "missed": {
+      "one": "missed {n} scheduled run since {time} while kinhin was not running",
+      "other": "missed {n} scheduled runs since {time} while kinhin was not running"
+    }
+  },
+  "schedule": {
+    "byHand": "Run by hand",
+    "every": "Every {time}",
+    "inZone": "{schedule} · {zone}",
+    "hourly": "Every hour",
+    "daily": "Every day at {time}",
+    "weekdays": "Weekdays at {time}",
+    "monthly": "First of the month at {time}",
+    "days": {
+      "sunday": "Sundays at {time}",
+      "monday": "Mondays at {time}",
+      "tuesday": "Tuesdays at {time}",
+      "wednesday": "Wednesdays at {time}",
+      "thursday": "Thursdays at {time}",
+      "friday": "Fridays at {time}",
+      "saturday": "Saturdays at {time}"
+    }
+  },
+  "time": {
+    "now": "now",
+    "inMinutes": "in {n} min",
+    "inHours": "in {n} h",
+    "inDays": {
+      "one": "in {n} day",
+      "other": "in {n} days"
+    },
+    "today": "Today {time}",
+    "yesterday": "Yesterday {time}",
+    "dayAt": "{day} {time}",
+    "seconds": "{s} s",
+    "minutes": "{m} min",
+    "minutesSeconds": "{m} min {s} s",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} min"
+  },
+  "bytes": {
+    "b": "{n} B",
+    "kb": "{n} KB",
+    "mb": "{n} MB",
+    "gb": "{n} GB"
+  },
+  "overlap": {
+    "skip": "Skip the new run",
+    "queue": "Queue the new run",
+    "both": "Run both"
+  },
+  "whenMissed": {
+    "skip": "Skip it",
+    "runOnce": "Run once on wake"
+  },
+  "check": {
+    "title": "Check",
+    "subtitle": "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.",
+    "button": "Check",
+    "running": "Checking on the runner…",
+    "never": "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.",
+    "failed": "The check did not work: {reason}",
+    "found": "found",
+    "foundVersion": "found · {version}",
+    "missing": "missing",
+    "unknown": "unknown",
+    "summary": {
+      "missing": "missing {tools}",
+      "notProbed": {
+        "one": "{n} tool not probed",
+        "other": "{n} tools not probed"
+      },
+      "noTools": "no tools named",
+      "oneFound": "1 tool found",
+      "allFound": {
+        "one": "all {n} tools found",
+        "other": "all {n} tools found"
+      },
+      "succeeded": "the run succeeded",
+      "failed": "the run failed (exit {code})",
+      "timedOut": "the run timed out",
+      "cancelled": "the run was cancelled",
+      "skipped": "the run was skipped",
+      "running": "the run is still going",
+      "missed": "the run was missed",
+      "both": "{tools} · {run}"
+    }
+  },
+  "history": {
+    "title": "Run history",
+    "subtitle": "The last 50 runs, with their logs and artifacts.",
+    "none": "No runs yet.",
+    "started": "Started",
+    "trigger": "Trigger",
+    "duration": "Duration",
+    "exit": "Exit",
+    "result": "Result",
+    "line": "{trigger} · {duration} · {exit}",
+    "exitCode": "exit {code}",
+    "timeout": "timeout"
+  },
+  "log": {
+    "title": "Log",
+    "live": "live",
+    "finished": "finished",
+    "none": "No output.",
+    "newest": "Output shows the newest 500 lines."
+  },
+  "artifacts": {
+    "title": "Artifacts",
+    "subtitle": "Copied out before the run's folder was deleted."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Changes apply to the next run.",
+    "schedule": "Schedule",
+    "command": "Command",
+    "isolation": "Isolation",
+    "overlap": "When a run overlaps",
+    "missed": "When missed",
+    "timeout": "Timeout",
+    "network": "Network",
+    "noNetwork": "No network",
+    "artifacts": "Keep artifacts",
+    "environment": "Environment",
+    "secret": "Secret {name}",
+    "alsoEnv": "Also an env var",
+    "stored": "stored",
+    "missing": "missing",
+    "secretState": "{env} · {state}"
+  },
+  "isolationDetail": {
+    "vm": "A fresh Tart VM per run, deleted afterwards",
+    "container": "A fresh Apple container per run, deleted afterwards",
+    "docker": "A fresh Docker container per run, deleted afterwards · shares its kernel",
+    "sandboxUser": "Profile: {profile} · runs as a separate sandbox user",
+    "sandboxYou": "Profile: {profile} · runs as you, so it can read your other processes"
+  },
+  "failures": {
+    "run": "Couldn't run {name}",
+    "cancel": "Couldn't cancel the run",
+    "enabled": "Couldn't change {name}",
+    "command": "Couldn't run the command"
+  },
+  "form": {
+    "newTitle": "New task",
+    "editTitle": "Edit {name}",
+    "add": "Add Task",
+    "source": {
+      "title": "From the source",
+      "choose": "Choose a File or Folder…",
+      "file": "Choose a File…",
+      "folder": "Choose a Folder…",
+      "help": "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.",
+      "helpOther": "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner sees no folder of this machine, so a script is copied into the task.",
+      "reading": "Reading the source…",
+      "language": "Language",
+      "detected": "detected",
+      "called": "the script calls {command}",
+      "origin": "{spec} · {source}",
+      "noTools": "No tool was detected; the command below is a starting point."
+    },
+    "task": "Task",
+    "name": "Name",
+    "command": "Command or script",
+    "schedule": "Schedule",
+    "everyInterval": "Every…",
+    "cronExpression": "Cron expression",
+    "byHand": "By hand",
+    "timeZone": "Time zone",
+    "interval": "Interval (for example 30m or 6h)",
+    "next": "Next: {times}",
+    "overlap": "If the previous run is still going",
+    "overlapSkip": "Skip",
+    "overlapQueue": "Queue",
+    "overlapAllow": "Allow overlap",
+    "missedMac": "If the Mac was asleep at the time",
+    "missed": "If this machine was asleep at the time",
+    "timeout": "Timeout (min)",
+    "retries": "Retries",
+    "isolation": "Isolation",
+    "modeNone": "None",
+    "noneWarning": "None runs as your user with full access. Choose VM or Sandboxed unless this task needs your own Keychain or files.",
+    "noneWarningOther": "None runs as your user with full access. Choose another isolation unless this task needs your own files.",
+    "consent": "I understand this task is not isolated",
+    "runtime": "Runtime",
+    "tart": "Tart VM",
+    "container": "Container",
+    "image": "Image (optional)",
+    "vmHelp": "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists.",
+    "dockerHelp": "A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.",
+    "profile": "Profile",
+    "generic": "Generic",
+    "node": "Node",
+    "xcode": "Xcode",
+    "network": "Network hosts (optional)",
+    "inspect": "Inspect HTTPS",
+    "inspectHelp": "The sandbox decrypts HTTPS to these hosts and refuses a request meant for another site. Programs that pin certificates stop working.",
+    "inspectNeedsHost": "Inspect HTTPS needs a network host.",
+    "sandboxUserHelp": "Runs as a separate sandbox user, not as you, so it can't read your processes. No iOS Simulator or login-Keychain signing, and no network unless config.yaml lists hosts. To run it as you instead, set `isolation: shared` in config.yaml.",
+    "sandboxYouHelp": "Runs in the sandbox as you, so it can read your other processes. It has no network unless hosts are listed here.",
+    "environment": "Environment",
+    "environmentHelp": "Plain variables. Values are stored as text in config.yaml.",
+    "value": "Value",
+    "addVariable": "Add variable",
+    "removeVariable": "Remove variable",
+    "secrets": "Secrets",
+    "secretsHelp": "Values go to the Keychain, never to a file.",
+    "secretsHelpOther": "The daemon keeps the values in its own secret file, never in config.yaml.",
+    "item": "Keychain item",
+    "itemOther": "Secret name",
+    "pasteValue": "Paste value",
+    "addSecret": "Add secret",
+    "removeSecret": "Remove secret",
+    "secretEnv": "Also set as an environment variable",
+    "secretEnvDocker": "A Docker task gets its secrets as files only. For Env, choose VM or Sandboxed.",
+    "secretEnvNone": "Env needs Isolation VM or Sandboxed (isolation strict). Under None, another job of your user can read the environment.",
+    "secretEnvOther": "Only isolation strict can also set secrets as environment variables. Otherwise another job of your user could read them.",
+    "checkSubtitle": "Runs the task once on its runner, with a probe for each tool it needs.",
+    "checkNever": "Not checked yet. A check is a real run, so it can have side effects.",
+    "problems": {
+      "noName": "Enter a name.",
+      "noCommand": "Enter a command or script.",
+      "envWithoutName": "Each environment variable needs a name.",
+      "secretWithoutName": "Each secret needs a name.",
+      "noConsent": "Confirm that this task is not isolated."
+    }
+  },
+  "command": {
+    "title": "Run a Command",
+    "subtitle": "Runs once, in a fresh sandbox. Nothing is scheduled.",
+    "command": "Command",
+    "isolation": "Isolation",
+    "timeout": "Timeout",
+    "run": "Run"
+  }
+}

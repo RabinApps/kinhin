@@ -1,0 +1,232 @@
+{
+  "subtitle": "Cron-Jobs und einmalige Aufgaben, jede läuft für sich.",
+  "newTask": "Neue Aufgabe…",
+  "stopped": "Der kinhin-Daemon läuft nicht, daher startet keine geplante Aufgabe. Verpasste Läufe folgen beim Zurückkehren der Einstellung „Verpasst“ jeder Aufgabe.",
+  "openDaemonSettings": "Daemon-Einstellungen öffnen",
+  "readOnly": "Aufgaben sind schreibgeschützt, bis der Daemon wieder läuft.",
+  "openConfig": "config.yaml öffnen",
+  "empty": {
+    "title": "Noch keine Aufgaben",
+    "text": "Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst."
+  },
+  "caughtUp": "Ein geplanter Lauf wurde verpasst. {name} lief einmal, um aufzuholen.",
+  "missedRun": "{name} hat einen geplanten Lauf verpasst, während kinhin nicht lief.",
+  "seeRun": "Lauf ansehen",
+  "tiles": {
+    "nextRun": "Nächster Lauf",
+    "lastDay": "Letzte 24 Stunden",
+    "succeeded": {
+      "one": "{n} Lauf erfolgreich",
+      "other": "{n} Läufe erfolgreich"
+    },
+    "failedMissed": "{failed} fehlgeschlagen · {missed} verpasst",
+    "runningNow": "Läuft gerade",
+    "tasks": {
+      "one": "{n} Aufgabe",
+      "other": "{n} Aufgaben"
+    },
+    "places": "{sandboxed} in der Sandbox · {vm} in einer VM · {unisolated} nicht isoliert",
+    "docker": "{n} in Docker"
+  },
+  "list": {
+    "title": "Alle Aufgaben",
+    "subtitle": "CI-Jobs bleiben auf Fleet. Diese Läufe startet kinhin selbst.",
+    "task": "Aufgabe",
+    "isolation": "Isolation",
+    "nextRun": "Nächster Lauf",
+    "on": "An",
+    "schedule": "Zeitplan für {name}",
+    "unisolated": "{name} ist unisoliert: Läuft als dein Benutzer ohne Sandbox.",
+    "cannotRunMac": "{name} kann nicht ausgeführt werden: Auf einem Mac erlaubt isolation strict kein Docker. Setze in config.yaml runtime auf tart, container oder sandboxed oder isolation auf shared."
+  },
+  "back": "‹ Alle Aufgaben",
+  "runNow": "Jetzt ausführen",
+  "edit": "Bearbeiten …",
+  "nextRunAt": "{schedule} · nächster Lauf {time}",
+  "places": {
+    "vm": "VM",
+    "docker": "Docker",
+    "sandboxed": "Sandbox",
+    "sandboxUser": "Sandbox-Nutzer",
+    "sandboxYou": "Sandbox (du)",
+    "unisolated": "Unisoliert",
+    "unavailable": "Kann nicht laufen"
+  },
+  "states": {
+    "neverRun": "noch nie gelaufen",
+    "running": "läuft",
+    "succeeded": "erfolgreich",
+    "failed": "fehlgeschlagen",
+    "timedOut": "Zeitlimit überschritten",
+    "cancelled": "abgebrochen",
+    "skipped": "übersprungen",
+    "missed": "verpasst"
+  },
+  "triggers": {
+    "schedule": "Zeitplan",
+    "manual": "manuell",
+    "catchUp": "verpasst → einmal ausführen",
+    "check": "Prüfung"
+  },
+  "reasons": {
+    "exited": "beendet mit Code {code}",
+    "timedOut": "hat das Zeitlimit von {limit} überschritten und wurde gestoppt",
+    "interrupted": "unterbrochen: Der Prozess, der es ausführte, wurde beendet",
+    "overlapped": "übersprungen: Ein früherer Lauf läuft noch (concurrency: forbid)",
+    "queueFull": "übersprungen: Die Warteschlange ist voll",
+    "missed": {
+      "one": "{n} geplanter Lauf seit {time} wurde verpasst, während kinhin nicht lief",
+      "other": "{n} geplante Läufe seit {time} wurden verpasst, während kinhin nicht lief"
+    }
+  },
+  "schedule": {
+    "byHand": "Von Hand ausführen",
+    "every": "Alle {time}"
+  },
+  "overlap": {
+    "skip": "Neuen Lauf überspringen",
+    "queue": "Neuen Lauf in die Warteschlange einreihen",
+    "both": "Beide ausführen"
+  },
+  "whenMissed": {
+    "skip": "Überspringen",
+    "runOnce": "Beim Aufwachen einmal ausführen"
+  },
+  "check": {
+    "title": "Prüfung",
+    "subtitle": "Führt die Aufgabe einmal auf ihrem Runner aus und listet die gefundenen Tools auf. Es ist ein echter Lauf, ohne Wiederholungen.",
+    "button": "Prüfung",
+    "running": "Prüfung auf dem Runner …",
+    "never": "Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
+    "found": "gefunden",
+    "missing": "fehlt",
+    "unknown": "unbekannt",
+    "summary": {
+      "missing": "fehlt: {tools}",
+      "notProbed": {
+        "one": "{n} Werkzeug nicht geprüft",
+        "other": "{n} Werkzeuge nicht geprüft"
+      },
+      "noTools": "keine Werkzeuge genannt",
+      "oneFound": "1 Werkzeug gefunden",
+      "allFound": {
+        "one": "das {n} Werkzeug gefunden",
+        "other": "alle {n} Werkzeuge gefunden"
+      },
+      "succeeded": "Der Lauf war erfolgreich",
+      "failed": "Der Lauf ist fehlgeschlagen (Exit {code})",
+      "timedOut": "Der Lauf hat das Zeitlimit überschritten",
+      "cancelled": "Der Lauf wurde abgebrochen",
+      "skipped": "Der Lauf wurde übersprungen",
+      "running": "Der Lauf läuft noch",
+      "missed": "Der Lauf wurde verpasst"
+    }
+  },
+  "history": {
+    "title": "Laufverlauf",
+    "subtitle": "Die letzten 50 Läufe mit ihren Protokollen und Artefakten.",
+    "none": "Noch keine Läufe."
+  },
+  "log": {
+    "title": "Protokoll",
+    "finished": "beendet",
+    "none": "Keine Ausgabe.",
+    "newest": "Die Ausgabe zeigt die neuesten 500 Zeilen."
+  },
+  "artifacts": {
+    "title": "Artefakte",
+    "subtitle": "Herauskopiert, bevor der Ordner des Laufs gelöscht wurde."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "schedule": "Zeitplan",
+    "command": "Befehl",
+    "isolation": "Isolation",
+    "overlap": "Wenn sich Läufe überschneiden",
+    "missed": "Bei verpasstem Lauf",
+    "timeout": "Zeitlimit",
+    "network": "Netzwerk",
+    "noNetwork": "Kein Netzwerk",
+    "artifacts": "Artefakte behalten",
+    "environment": "Umgebung",
+    "stored": "gespeichert",
+    "missing": "fehlt"
+  },
+  "isolationDetail": {
+    "vm": "Pro Lauf eine neue Tart-VM, danach gelöscht",
+    "container": "Pro Lauf ein neuer Apple-Container, danach gelöscht",
+    "docker": "Pro Lauf ein neuer Docker-Container, danach gelöscht · teilt sich den Kernel",
+    "sandboxUser": "Profil: {profile} · läuft als eigener Sandbox-Benutzer",
+    "sandboxYou": "Profil: {profile} · läuft als du und kann deine anderen Prozesse lesen"
+  },
+  "form": {
+    "newTitle": "Neue Aufgabe",
+    "add": "Aufgabe hinzufügen",
+    "source": {
+      "title": "Aus der Quelle",
+      "choose": "Datei oder Ordner wählen…",
+      "help": "kinhin liest die Manifeste des Ordners oder Shebang und Befehle des Skripts und füllt die Aufgabe aus. Eine Runner-VM sieht keinen Ordner dieses Macs, daher wird ein Skript in die Aufgabe kopiert.",
+      "reading": "Quelle wird gelesen…",
+      "language": "Sprache",
+      "detected": "erkannt",
+      "called": "Das Skript ruft {command} auf",
+      "noTools": "Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt."
+    },
+    "task": "Aufgabe",
+    "name": "Name",
+    "command": "Befehl oder Skript",
+    "schedule": "Zeitplan",
+    "cronExpression": "Cron-Ausdruck",
+    "byHand": "Von Hand",
+    "timeZone": "Zeitzone",
+    "interval": "Intervall (zum Beispiel 30m oder 6h)",
+    "next": "Nächste: {times}",
+    "overlap": "Wenn der vorherige Lauf noch läuft",
+    "overlapSkip": "Überspringen",
+    "overlapQueue": "Warteschlange",
+    "overlapAllow": "Überlappung zulassen",
+    "missedMac": "Wenn der Mac zu dieser Zeit im Ruhezustand war",
+    "timeout": "Zeitlimit (Min.)",
+    "retries": "Wiederholungen",
+    "isolation": "Isolation",
+    "modeNone": "Keine",
+    "noneWarning": "„Keine“ läuft als dein Benutzer mit vollem Zugriff. Wähle VM oder Sandbox, außer die Aufgabe braucht deinen Schlüsselbund oder deine Dateien.",
+    "consent": "Mir ist klar, dass diese Aufgabe nicht isoliert ist",
+    "runtime": "Runtime",
+    "tart": "Tart-VM",
+    "container": "Container",
+    "image": "Image (optional)",
+    "vmHelp": "Eine frische Tart-VM oder ein Apple-Container pro Lauf, die danach gelöscht werden. Das Image muss mit `kinhin image prepare` gebaut worden sein und bereits die Tools enthalten, die die Prüfung auflistet.",
+    "dockerHelp": "Ein neuer, abgeschotteter Docker-Container pro Lauf, der danach gelöscht wird. Er schützt weniger als eine VM: Er teilt sich einen Linux-Kernel mit deinen anderen Containern. Docker muss laufen, und das Image braucht bash und die Tools, die die Prüfung auflistet. Ohne Angabe gilt das Image deiner Docker-Runner.",
+    "profile": "Profil",
+    "generic": "Allgemein",
+    "node": "Node",
+    "xcode": "Xcode",
+    "network": "Netzwerk-Hosts (optional)",
+    "inspect": "HTTPS prüfen",
+    "inspectHelp": "Die Sandbox entschlüsselt HTTPS zu diesen Hosts und lehnt Anfragen ab, die für eine andere Website bestimmt sind. Programme, die Zertifikate fest vorgeben, funktionieren dann nicht mehr.",
+    "inspectNeedsHost": "HTTPS prüfen braucht einen Netzwerk-Host.",
+    "sandboxUserHelp": "Läuft als eigener Sandbox-Benutzer, nicht als du, und kann deine Prozesse nicht lesen. Kein iOS-Simulator, keine Signatur mit dem Anmeldeschlüsselbund und kein Netzwerk ohne Hosts in config.yaml. Um sie als du auszuführen, setze `isolation: shared` in config.yaml.",
+    "environment": "Umgebung",
+    "environmentHelp": "Einfache Variablen. Werte werden als Text in config.yaml gespeichert.",
+    "value": "Wert",
+    "addVariable": "Variable hinzufügen",
+    "removeVariable": "Variable entfernen",
+    "secrets": "Geheimnisse",
+    "item": "Schlüsselbund-Eintrag",
+    "addSecret": "Geheimnis hinzufügen",
+    "removeSecret": "Geheimnis entfernen",
+    "secretEnvDocker": "Eine Docker-Aufgabe erhält Geheimnisse nur als Dateien. Wähle für Env VM oder Sandbox.",
+    "checkSubtitle": "Führt die Aufgabe einmal auf ihrem Runner aus, mit einer Prüfung für jedes benötigte Tool.",
+    "checkNever": "Noch nicht geprüft. Eine Prüfung ist ein echter Lauf und kann daher Nebenwirkungen haben.",
+    "problems": {
+      "envWithoutName": "Jede Umgebungsvariable braucht einen Namen."
+    }
+  },
+  "command": {
+    "command": "Befehl",
+    "isolation": "Isolation",
+    "timeout": "Zeitlimit",
+    "run": "Ausführen"
+  }
+}
