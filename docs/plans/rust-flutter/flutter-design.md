@@ -44,8 +44,9 @@ Every page is also drawn at 350 (`Narrow 350 / …`), 650 (`Compact 650 / …`, 
 ### Fleet: runtime icons and Queue ETA
 
 **Runtime icons.** Each runtime card, and each current or queued job, starts with a tinted tile: a laptop for macOS, a penguin for Linux, stacked containers for
-Docker. They are our own drawings, not vendor logos, and always stand beside the runtime's name, so screen readers skip them. The tile follows the guest OS:
-a Linux VM on Tart gets the penguin.
+Docker, a desktop screen for Host. Runtimes has the same tiles on its cards, routes and capacity split, and the split bar uses their colors. They are our own
+drawings, not vendor logos, and always stand beside the runtime's name, so screen readers skip them. The tile follows the guest OS: a Linux VM on Tart gets the
+penguin.
 
 **Queue ETA.** Taken from [PR 283](https://github.com/RabinApps/kinhin/pull/283) (engine, CLI, RPC) and [PR 284](https://github.com/RabinApps/kinhin/pull/284) (the SwiftUI card). Both are
 open drafts against `develop`; if their wording changes before they merge, these frames follow it.
@@ -240,15 +241,8 @@ preferences (section, sidebar, window size, launch mode) are the app's own file,
 
 ## 7. App structure
 
-| Layer | Holds | Tested by |
-|---|---|---|
-| `app/lib/rpc/` | Generated types, framing, socket, deadlines | Contract suite, unit tests |
-| `app/lib/client/` | `KinhinClient` interface, the RPC version and a fake with scripted states (replaces `Demo/`) | Unit tests |
-| `app/lib/models/` | One model per page, ported from the Swift `*Model` classes | Ported `KinhinAppTests` |
-| `app/lib/ui/` | Tokens, components, shell, pages | Goldens, layout tests |
-| Native runners | Minimum size, title bar, tray if needed | `integration_test` |
+Layers, state (provider), text (slang), packages and the rules for adding a page are in [flutter-architecture.md](flutter-architecture.md). What the design asks of the tests:
 
-- **State:** `ChangeNotifier` from Flutter itself, no state library. The Swift models are observable classes, so each model and its tests port one to one.
 - **Layout tests:** every page, sheet and dialog at 350 × 500, and on both sides of every breakpoint (649/650, 859/860, 1239/1240, 1727/1728) and 2560 wide, in English, German and right-to-left, light and dark, and at 200% text. A layout
   overflow fails the test.
 - **Goldens** compare with the exports: 350, 650, 1000, 1440 and 1920 wide.

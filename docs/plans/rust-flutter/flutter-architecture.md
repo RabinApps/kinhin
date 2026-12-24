@@ -1,0 +1,121 @@
+# Flutter app architecture
+
+> Supporting document of [10 Flutter app](10-flutter-app.md). How the code in `app/` is put together and the rules for adding to it. How the app looks is in
+> [flutter-design.md](flutter-design.md). The code exists since 2026-12-24, with Fleet as the first page.
+
+## 1. Layers
+
+```
+ main.dart, app.dart     start-up: create the state objects and hand them to the widgets
+        |
+       ui/               widgets, theme, words            uses provider and slang
+        |        \
+     state/     models/  state: ChangeNotifiers.  models: a status arranged for a page
+        |                neither knows a widget or a word
+     client/             KinhinClient, and its two versions: the daemon and a fleet in memory
+        |
+      rpc/               socket, framing, deadlines, failures
+        |
+  kinhin_schema          generated types (crates/kinhin-schema/dart)
+```
+
+| Layer | May import | Holds |
+|---|---|---|
+| `rpc/` | nothing | One call over the socket. Every way it can fail is an `RpcFailure` type |
+| `client/` | `rpc` | `KinhinClient`: one Dart method for each thing the app asks. `RpcKinhinClient` calls the daemon; `FakeKinhinClient` is a small fleet that the actions really change |
+| `models/` | nothing | Pure functions from a status to what a page shows (`FleetOverview`) |
+| `state/` | `client`, `rpc` | `FleetController` (last status, failure, action under way), `Poller`, `ShellModel` (where the user is) |
+| `i18n/` | nothing | The strings and slang's generated code |
+| `ui/` | `i18n`, `models`, `rpc`, `state` | `theme/`, `components/`, `shell/`, `pages/` |
+
+`app/test/architecture_test.dart` fails when a file imports against this table, and when a layer uses a package that it has no reason to.
+
+## 2. Rules
+
+1. **State and models hold no text and no widgets.** They return typed data (`FleetState.paused`, `DaemonTimedOut`); the page turns it into words and colors.
+   So they are tested without Flutter's widget tree and in no language.
+2. **One owner per fact.** The fleet's status is in `FleetController` and nowhere else. A page derives what it shows on each build and keeps no copy.
+3. **The latest question wins.** An answer that arrives after a newer one is dropped, and nothing is published after `dispose`.
+4. **An action is never repeated by itself**, and only one runs at a time. A second click does nothing. After an action, failed or not, the status is read again.
+5. **Failures are values.** `RpcFailure` is sealed, so the compiler lists the places that do not handle a new kind. Any other exception is a bug and is not caught.
+6. **The width class is picked once**, in the shell, and passed down. A row that only depends on its own room uses `LayoutBuilder`.
+7. **A value that a newer daemon may add is not an error.** Unknown phases and runtimes are shown by the name the daemon sent.
+
+## 3. State: provider
+
+[provider](https://pub.dev/packages/provider) hands the state objects to the widgets and disposes of them. The objects are plain `ChangeNotifier`s.
+
+- App-wide objects are created in `app.dart` and nowhere else.
+- An object that only one page needs (a form, an open task) is created by a `ChangeNotifierProvider` around that page, so it ends with the page.
+- Widgets use `context.select` for one value, `context.watch` for a page that shows most of the object, and `context.read` inside callbacks.
+- A test hands the app a `FakeKinhinClient`; nothing else needs replacing.
+
+**Polling:** every 3 s while the window is on screen and 12 s while it is hidden, and at once when it comes back. A look starts only after the one before it ended.
+
+## 4. Text: slang
+
+- [slang](https://pub.dev/packages/slang) turns `app/lib/i18n/<locale>.i18n.json` into typed Dart, so a missing string or placeholder does not compile. The generated files are
+  checked in, and the gate fails when they are out of date.
+- English is the base. The other languages are those of the SwiftUI app: ar, de, es, fr, he, it, ja. A string without a translation shows in English.
+- `dart run tool/import_translations.dart` finds each English string in the SwiftUI app's `Localizable.xcstrings` and copies its translations, with plural forms and
+  placeholders. So use the SwiftUI app's exact English wording where it has one. A translation that is already there is kept.
+- Words from the daemon (an error, a job's name) are shown as they are.
+
+Add a string: put it in `en.i18n.json`, then run the import and `dart run slang`.
+
+## 5. Packages
+
+A package needs a reason that a few lines of our own code cannot meet.
+
+| Package | Why |
+|---|---|
+| `provider` | Hands state to widgets; chosen by Alex |
+| `slang`, `slang_flutter` | Typed translations; chosen by Alex |
+| `material_ui` | Buttons, dialogs, drawer, tooltips. Flutter 3.50's template uses it, because `flutter/material.dart` is deprecated |
+| `path` | Paths by each system's rules, also when a test runs on another system |
+| `fake_async`, `flutter_lints` (development) | Tests of timers; the standard lints |
+
+Added when their step starts, not before: a window plugin (remembered size, own title bar), a tray plugin (step 1 of [10](10-flutter-app.md)), `url_launcher`, `file_selector`,
+notifications, launch at login and updates.
+
+Not used: `go_router` (the app is one route, see [navigation](flutter-design.md#3-navigation)), `freezed` and `build_runner` (the types are generated already, and slang has its own
+command), a mocking package (the fakes are real code that demos use too), and a second state library.
+
+Inter is bundled in `assets/fonts/` with its license, so text has the same width on every system.
+
+## 6. Native code
+
+Each runner sets the minimum window of 350 × 500 and the default of 1000 × 680 itself ([window size](flutter-design.md#5-window-size)). On macOS the App Sandbox is off. The app's name and bundle id are
+still `kinhin_app` and `com.RabinApps.kinhinApp`, so that it can run beside the SwiftUI app; [11](11-packaging-release.md) decides the final ones.
+
+## 7. Tests
+
+`scripts/app-check.sh` runs all of it, and `.github/workflows/app.yml` runs that on Linux, macOS and Windows and builds the app on each.
+
+| Kind | What it proves |
+|---|---|
+| Unit | Socket calls against a real Unix socket, with each way they can fail; polling with a fake clock; old answers dropped; status to page data |
+| Widget | The whole app on the fake: every action, its failure, the confirmation, the daemon going away and coming back |
+| Layout | Fleet on both sides of every breakpoint, at 350 × 500 and at 2560, in English, German and Arabic, light and dark, and with text at 200%. An overflow fails |
+| Contrast | Each text color on each surface is at least 4.5 to 1 |
+| Coverage | 100% of the lines in `app/lib`. A file that no test loads counts as uncovered; only slang's generated files are left out (`app/coverage-exclusions.json`) |
+
+## 8. Adding a page
+
+1. Check that its frames in `design/kinhin-flutter.fig` are current.
+2. Add the daemon calls it needs to `KinhinClient`, to `RpcKinhinClient` and to the fake, with a situation for each state the design shows.
+3. Port the Swift `*Model` and its tests: derived data to `models/`, anything that changes to `state/`.
+4. Add the strings, run the import, and run slang.
+5. Build the page from `PageLayout`, `AppCard` and the other components, and replace its line in `app_shell.dart`.
+6. Test each action and its failure, and add the page to `layout_test.dart`.
+
+## 9. Not there yet
+
+- **Pages:** only Fleet. The other seven sections say that the page is not built yet.
+- **Fleet:** the Queue ETA card (its RPC method is not in the schema yet), the pipeline sheet with its "Pipeline" and "View job" buttons, and the banners for a failed settings change and an
+  outdated daemon.
+- **Not tested against a daemon:** the socket code has run against a test server only, not yet against the Swift or the Rust daemon.
+- **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)).
+- **Window:** its size is not remembered, and the title bar is the system's. The design's own title bar needs the window plugin.
+- **Section, sidebar and language choice** are not saved.
+- **App icon:** still the template's.

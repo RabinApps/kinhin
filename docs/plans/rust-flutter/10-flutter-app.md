@@ -1,12 +1,13 @@
 # 10 Flutter app
 
-> **Phase:** P5 · **Status:** Not started · **Blocked by:** 02 (builds against the Swift daemon first) · **Blocks:** 12 · **Gate:** G4
+> **Phase:** P5 · **Status:** In progress: the state layer, the shell and Fleet run ([what is missing](flutter-architecture.md#9-not-there-yet)) · **Blocked by:** 02 (builds against the Swift daemon first) · **Blocks:** 12 · **Gate:** G4
 > **Primary sources:** `design/kinhin-flutter.fig`, `design/exports/flutter/` (light and dark), `Sources/kinhin-app/` (25.9k), `Resources/Localizable.xcstrings`
 > **Destination:** `app/` (Flutter, macOS, Linux, Windows)
 
 ## Goal
 One Flutter app that is a pure RPC client and matches every page and dialog in the shared design, in any window from 350 × 500 up.
 Screens, breakpoints, window size and the RPC methods the app still lacks: [flutter-design.md](flutter-design.md).
+Layers, state, text, packages and tests: [flutter-architecture.md](flutter-architecture.md).
 
 **Non-goals:** invented pages (Hosts, Capacity and a standalone Logs page do not exist today); features beyond the current SwiftUI app.
 
@@ -17,7 +18,7 @@ Screens, breakpoints, window size and the RPC methods the app still lacks: [flut
 | `UI/SwiftUI/*`, `MainTabsWindowController`, `AlertKit` | Replace | Flutter widgets per `kinhin-flutter.fig` |
 | `AppDelegate/`, menu bar item | Replace; native shim only if the tray prototype fails | Flutter tray plugin |
 | `AppPreferences`, `UpdatePreferences` | Replace | Dart settings over config RPC |
-| `Localizable.xcstrings` | Convert | ARB; `scripts/l10n-lint.sh` adapted |
+| `Localizable.xcstrings` | Convert | slang files, filled by `app/tool/import_translations.dart` |
 | `Demo/` | Replace | Fake RPC backend for screenshots and demos |
 | `design/kinhin-app.fig` | Kept as legacy reference until cutover | n/a |
 
@@ -31,7 +32,7 @@ RPC client generated from `kinhin-schema`; the app never links the engine. UI fo
 4. Pages: Fleet (all modes), Tasks (list, empty, daemon stopped, detail, running). Exit: match exports. Test: golden screenshots light and dark.
 5. Pages: Runtimes, Accounts, Toolchains, Isolation, Diagnostics (six tabs), Settings. Exit: match exports. Test: goldens.
 6. Setup wizard, every sheet and dialog, alerts, menu states. Exit: match exports. Test: goldens.
-7. Localization (ARB, German), RTL mirroring, accessibility (labels, focus order, contrast). Exit: l10n lint and a11y checks pass. Test: golden RTL and German frames, `flutter test`.
+7. Localization (slang, German), RTL mirroring, accessibility (labels, focus order, contrast). Exit: l10n lint and a11y checks pass. Test: golden RTL and German frames, `flutter test`.
 8. macOS beta beside SwiftUI, then Linux and Windows builds. Exit: G4 criteria. Test: `integration_test` on each OS against a real daemon, with the app cases in [test-strategy.md](test-strategy.md).
 
 ## Test migration

@@ -1,0 +1,84 @@
+{
+  "sections": {
+    "fleet": "Flotte",
+    "tasks": "Tâches",
+    "runtimes": "Runtimes",
+    "accounts": "Comptes",
+    "toolchains": "Toolchains",
+    "isolation": "Isolation",
+    "settings": "Réglages"
+  },
+  "common": {
+    "cancel": "Annuler",
+    "ok": "OK",
+    "dismiss": "Ignorer",
+    "delete": "Supprimer"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "Hôte"
+  },
+  "phases": {
+    "failed": "échec"
+  },
+  "fleet": {
+    "state": {
+      "checking": "Vérification…",
+      "running": "En cours",
+      "starting": "Démarrage…",
+      "stopping": "Arrêt…"
+    },
+    "actions": {
+      "start": "Démarrer",
+      "stop": "Arrêter",
+      "pause": "Pause",
+      "resume": "Reprendre",
+      "runNext": "Lancer ensuite",
+      "clearNext": "Retirer"
+    },
+    "actionFailed": {
+      "start": "Impossible de démarrer la flotte",
+      "stop": "Impossible d’arrêter la flotte",
+      "pause": "Impossible de mettre la flotte en pause",
+      "resume": "Impossible de reprendre la flotte",
+      "deleteInstance": "Impossible de supprimer {id}"
+    },
+    "notes": {
+      "checking": "Vérification de la flotte…",
+      "unreachable": "La flotte ne répond pas — {reason}",
+      "autoResume": "La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide."
+    },
+    "deleteInstance": {
+      "title": "Supprimer {id} ?",
+      "message": "Cela arrête la VM et la supprime. Tout job en cours dessus est annulé."
+    },
+    "summary": {
+      "host": "Hôte"
+    },
+    "lane": {
+      "idle": "inactif",
+      "instances": {
+        "many": "{n} instances",
+        "one": "{n} instance",
+        "other": "{n} instances"
+      },
+      "instancesWithCap": {
+        "many": "{n} instances · cap {cap}",
+        "one": "{n} instance · cap {cap}",
+        "other": "{n} instances · cap {cap}"
+      },
+      "pool": "pool {name}"
+    },
+    "jobs": {
+      "title": "Jobs en cours",
+      "none": "Aucun job en cours."
+    },
+    "queue": {
+      "title": "Travail en file",
+      "empty": "Les plus anciens d’abord",
+      "total": "Les plus anciens d’abord · {total} en file",
+      "totalPinned": "Les plus anciens d’abord · {pinned} épinglés · {total} en file",
+      "next": "Suivant"
+    }
+  }
+}

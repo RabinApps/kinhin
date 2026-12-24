@@ -73,6 +73,8 @@ expect false "" true docs/forges/azuredevops.md
 expect false "" false crates/kinhin-core/src/lib.rs crates/kinhin-cli/README.md crates/allowed-dependencies.json
 expect false "" false Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml clippy.toml deny.toml
 expect false "" false scripts/rust-check.sh scripts/rust/coverage.mjs .github/workflows/rust.yml
+# Neither does the Flutter app.
+expect false "" false app/lib/main.dart app/macos/Runner/MainFlutterWindow.swift scripts/app-check.sh .github/workflows/app.yml
 expect true "KinhinCLITests" false crates/kinhin-cli/src/main.rs Sources/kinhin/Main.swift
 expect true "" false crates/kinhin-core/src/lib.rs Package.swift
 # website-check script itself.
@@ -147,6 +149,23 @@ expect_rust true some-new-top-level-file.txt
 expect_rust false docs/telemetry/metrics.md
 expect_rust false Sources/KinhinKit/Core/Thing.swift
 expect_rust false Package.swift website/package.json
+
+# The Flutter app's gate.
+expect_flutter() { # expect_flutter <true|false> <path>...
+    local want=$1
+    shift
+    local got
+    got=$(printf '%s\n' "$@" | bash scripts/ci-changes.sh --stdin | sed -n 's/^flutter=//p')
+    if [[ $got != "$want" ]]; then
+        echo "FAIL: $* -> flutter=$got (want $want)"
+        failures=$((failures + 1))
+    fi
+}
+expect_flutter true app/lib/main.dart
+expect_flutter true crates/kinhin-schema/dart/lib/src/wire.dart
+expect_flutter true docs/guide.md some-new-top-level-file.txt
+expect_flutter false crates/kinhin-core/src/lib.rs
+expect_flutter false Sources/kinhin-app/main.swift docs/guide.md
 
 if [[ $failures -ne 0 ]]; then
     echo "ci-changes test: $failures case(s) failed" >&2

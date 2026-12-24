@@ -1,0 +1,74 @@
+// The 100% line coverage gate for lib/, used by scripts/app-check.sh.
+//
+//   dart run tool/coverage.dart prepare     writes test/every_file_test.dart, so a file no test loads counts as uncovered
+//   dart run tool/coverage.dart check       reads coverage/lcov.info and lists each line that never ran
+import 'dart:convert';
+import 'dart:io';
+
+/// A test that loads every file in [files], which are paths under `lib/`.
+String everyFileTest(Iterable<String> files) => [
+  '// Written by tool/coverage.dart. Not checked in.',
+  '// ignore_for_file: unused_import',
+  "import 'package:flutter_test/flutter_test.dart';",
+  for (final (index, file) in files.indexed)
+    "import 'package:kinhin_app/${file.substring('lib/'.length)}' as file$index;",
+  '',
+  "void main() => test('loads every file', () {});",
+  '',
+].join('\n');
+
+/// What stands between this run and full coverage: lines of [lcov] that never ran, and [sources] (path to content) that
+/// switch coverage off for themselves. Empty when all is well.
+List<String> coverageProblems({required String lcov, required Map<String, String> sources}) {
+  final problems = <String>[];
+  String? file;
+  var lines = 0;
+  for (final line in const LineSplitter().convert(lcov)) {
+    if (line.startsWith('SF:')) file = line.substring(3).replaceAll(r'\', '/');
+    if (!line.startsWith('DA:') || !sources.containsKey(file)) continue;
+    lines++;
+    final [number, count, ...] = line.substring(3).split(',');
+    if (count == '0') problems.add('$file:$number never ran');
+  }
+  if (lines == 0) problems.add('no line of lib/ is in the coverage report');
+  for (final MapEntry(:key, :value) in sources.entries) {
+    if (value.contains('coverage:ignore')) {
+      problems.add('$key switches coverage off; only generated files may, in coverage-exclusions.json');
+    }
+  }
+  return problems;
+}
+
+/// The files of [all] that no pattern in [exclusions] matches. A `*` stands for any part of a name.
+List<String> countedFiles(Iterable<String> all, Iterable<String> exclusions) {
+  final patterns = [
+    for (final exclusion in exclusions) RegExp('^${exclusion.split('*').map(RegExp.escape).join('[^/]*')}\$'),
+  ];
+  return [
+    for (final file in all)
+      if (!patterns.any((pattern) => pattern.hasMatch(file))) file,
+  ]..sort();
+}
+
+void main(List<String> arguments) {
+  final exclusions = jsonDecode(File('coverage-exclusions.json').readAsStringSync()) as Map<String, Object?>;
+  final files = countedFiles([
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
+      if (file.path.endsWith('.dart')) file.path.replaceAll(r'\', '/'),
+  ], exclusions.keys);
+  switch (arguments) {
+    case ['prepare']:
+      File('test/every_file_test.dart').writeAsStringSync(everyFileTest(files));
+    case ['check']:
+      final problems = coverageProblems(
+        lcov: File('coverage/lcov.info').readAsStringSync(),
+        sources: {for (final file in files) file: File(file).readAsStringSync()},
+      );
+      problems.forEach(stderr.writeln);
+      if (problems.isNotEmpty) exit(1);
+      stdout.writeln('every line of ${files.length} files ran');
+    default:
+      stderr.writeln('usage: dart run tool/coverage.dart prepare | check');
+      exit(2);
+  }
+}

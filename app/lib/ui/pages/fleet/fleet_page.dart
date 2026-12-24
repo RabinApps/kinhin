@@ -1,0 +1,124 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../i18n/translations.g.dart';
+import '../../../models/fleet_overview.dart';
+import '../../../state/fleet_controller.dart';
+import '../../components/app_banner.dart';
+import '../../components/basics.dart';
+import '../../components/page_layout.dart';
+import '../../theme/colors.dart';
+import '../../theme/width_class.dart';
+import 'fleet_actions.dart';
+import 'fleet_cards.dart';
+import 'fleet_text.dart';
+
+/// The badge with the fleet's state: beside the page's title, or in the Narrow header.
+class FleetStateBadge extends StatelessWidget {
+  /// Creates the badge.
+  const FleetStateBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.select((FleetController fleet) => fleet.state);
+    final colors = context.colors;
+    return AppBadge(
+      context.t.stateWord(state),
+      color: switch (state) {
+        FleetState.running => colors.ok,
+        FleetState.unreachable => colors.error,
+        FleetState.paused || FleetState.starting || FleetState.stopping => colors.warn,
+        FleetState.checking || FleetState.stopped => null,
+      },
+    );
+  }
+}
+
+/// The fleet: its runtimes with their instances, the jobs that run and the jobs that wait.
+class FleetPage extends StatelessWidget {
+  /// Creates the page.
+  const FleetPage({super.key, required this.widthClass, this.now = DateTime.now});
+
+  /// The window's class.
+  final WidthClass widthClass;
+
+  /// The clock that the waiting times count to.
+  final DateTime Function() now;
+
+  @override
+  Widget build(BuildContext context) {
+    final fleet = context.watch<FleetController>();
+    final status = fleet.status;
+    return PageLayout(
+      widthClass: widthClass,
+      title: context.t.sections.fleet,
+      badges: const [FleetStateBadge()],
+      actions: fleetActions(context),
+      banners: _banners(context, fleet),
+      columns: [
+        if (status != null && status.running)
+          for (final cards in _columns(FleetOverview(status, now: now())))
+            [
+              for (final card in cards)
+                // What the daemon said last stays on screen, greyed, while it does not answer.
+                Opacity(opacity: fleet.failure == null ? 1 : 0.5, child: card),
+            ],
+      ],
+    );
+  }
+
+  List<Widget> _banners(BuildContext context, FleetController fleet) {
+    final t = context.t;
+    final colors = context.colors;
+    final status = fleet.status;
+    Widget note(String text) => Text(text, style: Theme.of(context).textTheme.bodySmall);
+    return [
+      if (fleet.failure case final failure?)
+        AppBanner(
+          t.fleet.notes.unreachable(reason: t.failureReason(failure)),
+          widthClass: widthClass,
+          color: colors.error,
+        ),
+      if (fleet.diskPressureNotice case final notice?)
+        AppBanner(
+          notice,
+          widthClass: widthClass,
+          color: colors.warn,
+          action: AppButton(t.common.dismiss, small: true, onPressed: fleet.dismissDiskPressure),
+        ),
+      if (status?.lastError case final error?) AppBanner(error, widthClass: widthClass, color: colors.error),
+      if (fleet.state == FleetState.checking) note(t.fleet.notes.checking),
+      if (fleet.state == FleetState.stopped) note(t.fleet.notes.stopped),
+      if (status case FleetStatus(paused: true, autoResume: true)) note(t.fleet.notes.autoResume),
+      if (status?.imageNotice case final notice?) note(notice),
+    ];
+  }
+
+  /// The cards of each column (`flutter-design.md`, "Desktop widths"). A card keeps its column when its content changes.
+  List<List<Widget>> _columns(FleetOverview overview) {
+    final runtimes = [
+      for (final lane in overview.lanes) RuntimeCard(lane, key: ValueKey(lane.runtime.raw), widthClass: widthClass),
+    ];
+    final work = [
+      CurrentJobsCard(overview.currentJobs, widthClass: widthClass),
+      QueuedWorkCard(overview, widthClass: widthClass),
+    ];
+    final summary = QueueSummaryCard(overview, widthClass: widthClass);
+    return switch (widthClass) {
+      WidthClass.narrow || WidthClass.compact || WidthClass.regular => [
+        [summary, ...runtimes, ...work],
+      ],
+      // The first runtime gets a column of its own only if there are others to fill the next one.
+      WidthClass.extraWide when runtimes.length > 1 => [
+        [runtimes.first],
+        runtimes.sublist(1),
+        [summary, ...work],
+      ],
+      WidthClass.wide || WidthClass.extraWide => [
+        runtimes,
+        [summary, ...work],
+      ],
+    };
+  }
+}

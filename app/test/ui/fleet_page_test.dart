@@ -1,0 +1,213 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/kinhin_client.dart';
+import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/app_driver.dart';
+
+Finder _button(String label) => find.widgetWithText(AppButton, label);
+
+/// The button in the row of the instance or job called [name].
+Finder _buttonIn(String name, String label) => find.descendant(
+  of: find.ancestor(of: find.text(name), matching: find.byType(RowBox)),
+  matching: _button(label),
+);
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('shows the runtimes, the jobs and the queue', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    for (final text in const [
+      'Queue 4 · Desired 4 · Cap 6 · 8 job slots',
+      'Queue age 42s · checking every 5s',
+      'queued: acme/web ×2, acme/api ×1, acme/infra ×1',
+      '3 instances · cap 2',
+      'acme/web · build · CPU 120% · RAM 3.2/8 GB',
+      'pool big · acme/api · 2 jobs: test, lint · CPU 90% · RAM 1.4/4 GB',
+      'image not found: kinhin-linux',
+      'build — acme/web',
+      'ctr-a1 · Linux (Apple container) · busy',
+      'Oldest first · 1 pinned · 4 queued',
+      'acme/infra · Docker',
+      'waiting 8m',
+    ]) {
+      expect(find.text(text), findsAtLeast(1), reason: text);
+    }
+  });
+
+  testWidgets('starts, pauses, resumes and stops', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.stopped));
+    expect(find.text('Fleet is stopped. Start it to pick up queued jobs.'), findsOneWidget);
+    await _tap(tester, _button('Start'));
+    expect(find.text('Running'), findsOneWidget);
+    expect(find.text('No jobs running.'), findsOneWidget);
+    expect(find.text('idle'), findsNWidgets(3));
+    await _tap(tester, _button('Pause'));
+    expect(find.text('Paused'), findsOneWidget);
+    expect(find.textContaining('Auto-resume is on'), findsOneWidget);
+    await _tap(tester, _button('Resume'));
+    await _tap(tester, _button('Stop'));
+    expect(find.text('Stopped'), findsOneWidget);
+  });
+
+  testWidgets('deletes an instance only after the user confirms', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    await _tap(tester, _buttonIn('vm-a2', 'Delete'));
+    expect(find.text('Delete vm-a2?'), findsOneWidget);
+    await tester.tap(_button('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('vm-a2'), findsOneWidget);
+    await _tap(tester, _buttonIn('vm-a2', 'Delete'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('vm-a2'), findsOneWidget);
+    await _tap(tester, _buttonIn('vm-a2', 'Delete'));
+    await tester.tap(_button('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('vm-a2'), findsNothing);
+  });
+
+  testWidgets('a dialog in a narrow window stacks its buttons, Cancel last', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running), size: const Size(350, 500));
+    await _tap(tester, _buttonIn('vm-a2', 'Delete'));
+    expect(tester.getTopLeft(_button('Cancel')).dy, greaterThan(tester.getBottomLeft(_button('Delete').last).dy));
+    expect(tester.getSize(find.byType(SingleChildScrollView).last).width, closeTo(350 - 32, 2));
+  });
+
+  testWidgets('runs a waiting job next, and puts it back', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    await _tap(tester, _buttonIn('deploy', 'Run next'));
+    expect(find.text('Next'), findsNWidgets(2));
+    await _tap(tester, _buttonIn('deploy', 'Clear'));
+    expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('says why an action failed', (tester) async {
+    final client = FakeKinhinClient(DemoFleet.running);
+    await openApp(tester, client);
+    client.failure = const DaemonRefused('the engine is busy');
+    await _tap(tester, _button('Pause'));
+    expect(find.text("Couldn't pause the fleet"), findsOneWidget);
+    expect(find.text('the engine is busy'), findsOneWidget);
+    await _tap(tester, _button('OK'));
+    expect(find.text("Couldn't pause the fleet"), findsNothing);
+  });
+
+  testWidgets('a failure after the window closed is not shown', (tester) async {
+    final client = FakeKinhinClient(DemoFleet.running);
+    await openApp(tester, client);
+    client.failure = const DaemonNotRunning();
+    await tester.tap(_button('Pause'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps the last picture, greyed and without actions, while the daemon does not answer', (tester) async {
+    final client = FakeKinhinClient(DemoFleet.running);
+    await openApp(tester, client);
+    client.failure = const DaemonNotRunning();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text("Fleet not responding — the daemon isn't running"), findsOneWidget);
+    expect(find.text('Not responding'), findsOneWidget);
+    expect(find.text('vm-a1'), findsOneWidget);
+    for (final label in const ['Pause', 'Stop', 'Delete', 'Run next']) {
+      for (final button in tester.widgetList<AppButton>(_button(label))) {
+        expect(button.onPressed, isNull, reason: label);
+      }
+    }
+    final card = find.ancestor(of: find.text('vm-a1'), matching: find.byType(Opacity));
+    expect(tester.widget<Opacity>(card.first).opacity, 0.5);
+  });
+
+  testWidgets('counts the waiting jobs it does not list, and offers no pin where the daemon cannot', (tester) async {
+    final client = _FixedClient(
+      FleetStatus(
+        capacityCap: 1,
+        desired: 1,
+        jobCapacity: 1,
+        paused: false,
+        queueDepth: 10,
+        running: true,
+        updatedAt: const ReferenceDate(0),
+        capacityByRuntime: const {'host': '1'},
+        records: [
+          for (final phase in VmPhase.known)
+            VmRecord(
+              id: 'at-${phase.raw}',
+              runtime: 'host',
+              phase: phase,
+              createdAt: const ReferenceDate(0),
+              updatedAt: const ReferenceDate(0),
+            ),
+        ],
+        queuedJobs: [for (var i = 0; i < 10; i++) FleetJobsReportEntry(forge: 'gitea', name: 'job $i')],
+      ),
+    );
+    // The only runtime does not leave a column empty in the widest window.
+    await openApp(tester, client, size: const Size(1728, 1000));
+    expect(find.text('2 more'), findsOneWidget);
+    expect(_button('Run next'), findsNothing);
+    expect(find.text('Host'), findsOneWidget);
+    for (final phase in VmPhase.known) {
+      expect(find.text('at-${phase.raw}'), findsOneWidget);
+    }
+  });
+
+  testWidgets('says that it is checking until the first answer', (tester) async {
+    await openApp(tester, _SilentClient());
+    expect(find.text('Checking the fleet…'), findsOneWidget);
+    expect(find.byType(AppButton), findsNothing);
+  });
+
+  testWidgets('hides the disk warning when the user dismisses it', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running), size: const Size(400, 600));
+    expect(find.textContaining('Disk is almost full'), findsOneWidget);
+    await _tap(tester, _button('Dismiss'));
+    expect(find.textContaining('Disk is almost full'), findsNothing);
+  });
+
+  testWidgets('the badge has the colour of the state', (tester) async {
+    for (final demo in DemoFleet.values) {
+      await openApp(tester, FakeKinhinClient(demo));
+      expect(find.byType(FleetStateBadge), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+}
+
+/// A daemon that never answers.
+final class _SilentClient implements KinhinClient {
+  @override
+  Future<FleetStatus> status({required bool includeUsage}) => Completer<FleetStatus>().future;
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A daemon whose fleet never changes.
+final class _FixedClient implements KinhinClient {
+  _FixedClient(this._status);
+
+  final FleetStatus _status;
+
+  @override
+  Future<FleetStatus> status({required bool includeUsage}) async => _status;
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

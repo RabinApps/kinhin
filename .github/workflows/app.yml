@@ -1,0 +1,76 @@
+name: App
+
+# The gate for the Flutter app, on the three systems it ships for. It also builds the app on each, because only that
+# system compiles its native window code. Path filters skip it when nothing of the app changed, so it cannot be a
+# required check as it is: a skipped workflow never reports.
+on:
+  push:
+    branches: [feat/rust-rewrite]
+    paths:
+      - "app/**"
+      - "crates/kinhin-schema/dart/**"
+      - "scripts/app-check.sh"
+      - ".github/workflows/app.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "crates/kinhin-schema/dart/**"
+      - "scripts/app-check.sh"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: app-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # GitHub-hosted runners for everyone, so code from a fork PR never reaches the self-hosted fleet.
+    name: check (${{ matrix.os }})
+    strategy:
+      # A failure on one system says nothing about the others, so let each one finish.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        # Git Bash on Windows.
+        shell: bash
+    steps:
+      - name: Keep line endings as they are in the repository
+        # Git on the Windows runners turns LF into CRLF by default, and bash cannot run a script with CRLF.
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+
+      - name: Install Flutter (the version in app/pubspec.yaml)
+        # From Flutter's own repository, so no third-party action is needed.
+        run: |
+          version="$(sed -n 's/^  flutter: \([0-9.]*\)$/\1/p' app/pubspec.yaml)"
+          git clone --quiet --depth 1 --branch "$version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cygpath -w "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          else
+            echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Checks, tests, coverage and a build
+        # Well under the job's limit: a step that hangs keeps its log only if the step is what times out.
+        timeout-minutes: 12
+        run: bash scripts/app-check.sh --build

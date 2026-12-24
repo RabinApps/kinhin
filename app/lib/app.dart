@@ -1,0 +1,96 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'client/fake_kinhin_client.dart';
+import 'client/kinhin_client.dart';
+import 'client/rpc_kinhin_client.dart';
+import 'i18n/translations.g.dart';
+import 'rpc/socket_channel.dart';
+import 'rpc/support_directory.dart';
+import 'state/fleet_controller.dart';
+import 'state/shell_model.dart';
+import 'ui/shell/app_shell.dart';
+import 'ui/theme/theme.dart';
+
+/// The client for this run: the daemon, or with `KINHIN_DEMO=running` (any name in [DemoFleet]) a fleet in memory.
+/// Only a debug build ([allowDemo]) has demos.
+KinhinClient chooseClient({
+  required HostOs os,
+  required Map<String, String> environment,
+  required String workingDirectory,
+  required bool allowDemo,
+}) {
+  final demo = DemoFleet.values.asNameMap()[environment['KINHIN_DEMO']];
+  if (allowDemo && demo != null) return FakeKinhinClient(demo);
+  return RpcKinhinClient(
+    SocketChannel(daemonSocketPath(os: os, environment: environment, workingDirectory: workingDirectory)),
+  );
+}
+
+/// The app. This is the only place that creates the state objects and hands them to the widgets.
+class KinhinApp extends StatelessWidget {
+  /// Creates the app on [client].
+  const KinhinApp({super.key, required this.client});
+
+  /// How it reaches the daemon.
+  final KinhinClient client;
+
+  @override
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => ShellModel()),
+      ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
+    ],
+    child: TranslationProvider(
+      child: Builder(
+        builder: (context) => MaterialApp(
+          title: 'kinhin',
+          debugShowCheckedModeBanner: false,
+          theme: kinhinTheme(Brightness.light),
+          darkTheme: kinhinTheme(Brightness.dark),
+          themeAnimationDuration: Duration.zero,
+          locale: TranslationProvider.of(context).flutterLocale,
+          supportedLocales: AppLocaleUtils.supportedLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const _WindowWatcher(child: AppShell()),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Tells the fleet's poll whether the window is on screen.
+class _WindowWatcher extends StatefulWidget {
+  const _WindowWatcher({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_WindowWatcher> createState() => _WindowWatcherState();
+}
+
+class _WindowWatcherState extends State<_WindowWatcher> {
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    final fleet = context.read<FleetController>();
+    _listener = AppLifecycleListener(
+      onStateChange: (state) => fleet.windowVisible = switch (state) {
+        // Inactive is a window behind another one, which may still be in view.
+        AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+        _ => false,
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

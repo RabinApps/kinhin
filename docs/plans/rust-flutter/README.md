@@ -106,7 +106,7 @@ Which crate takes what from Swift, and which may depend on which, is in [rust-co
 | 07 | [Features](07-features.md) | P3 | 06 | 12 | feeds G5 | Not started |
 | 08 | [CLI](08-cli.md) | P4 | 06 | 12 | G3 | Not started |
 | 09 | [macOS helper](09-macos-helper.md) | P2 | 02 | 05, 12 | feeds G2 | Not started |
-| 10 | [Flutter app](10-flutter-app.md) | P5 | 02 (starts against the Swift daemon) | 12 | G4 | Not started |
+| 10 | [Flutter app](10-flutter-app.md) | P5 | 02 (starts against the Swift daemon) | 12 | G4 | In progress |
 | 11 | [Packaging and release](11-packaging-release.md) | P6 | 08, 10 | 12, 13, 14 | feeds G5 | Not started |
 | 12 | [Cutover and removal](12-cutover-removal.md) | P6 | 06, 07, 08, 10, 11 | 13, 14 | G5 | Not started |
 | 13 | [Linux host](13-linux-host.md) | P7 | 12 | none | G6 | Not started |
@@ -178,7 +178,7 @@ shim ([10](10-flutter-app.md)); whether App Intents survive as a Swift target ([
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.
 6. Run `scripts/docs-lint.sh` after editing anything here.
 
-Supporting docs: [Rust core design](rust-core.md), [Flutter app design](flutter-design.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
+Supporting docs: [Rust core design](rust-core.md), [Flutter app design](flutter-design.md), [Flutter app architecture](flutter-architecture.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [research index](research/README.md).
 
 Sub-plans: [01](01-contracts.md), [02](02-workspace-harness.md), [03](03-core-config-state.md), [04](04-forges.md), [05](05-runtimes-images.md),
 [06](06-fleet-engine.md), [07](07-features.md), [08](08-cli.md), [09](09-macos-helper.md), [10](10-flutter-app.md), [11](11-packaging-release.md),

@@ -1,0 +1,84 @@
+{
+  "sections": {
+    "fleet": "Flota",
+    "tasks": "Tareas",
+    "runtimes": "Entornos de ejecución",
+    "accounts": "Cuentas",
+    "toolchains": "Toolchains",
+    "isolation": "Aislamiento",
+    "settings": "Ajustes"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "ok": "OK",
+    "dismiss": "Descartar",
+    "delete": "Eliminar"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "failed": "error"
+  },
+  "fleet": {
+    "state": {
+      "checking": "Comprobando…",
+      "running": "En ejecución",
+      "starting": "Iniciando…",
+      "stopping": "Deteniendo…"
+    },
+    "actions": {
+      "start": "Iniciar",
+      "stop": "Detener",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "runNext": "Ejecutar siguiente",
+      "clearNext": "Quitar"
+    },
+    "actionFailed": {
+      "start": "No se pudo iniciar la flota",
+      "stop": "No se pudo detener la flota",
+      "pause": "No se pudo pausar la flota",
+      "resume": "No se pudo reanudar la flota",
+      "deleteInstance": "No se pudo eliminar {id}"
+    },
+    "notes": {
+      "checking": "Comprobando la flota…",
+      "unreachable": "La flota no responde: {reason}",
+      "autoResume": "La reanudación automática está activada: la flota se libera sola cuando la cola está vacía."
+    },
+    "deleteInstance": {
+      "title": "¿Eliminar {id}?",
+      "message": "Esto detiene la VM y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella."
+    },
+    "summary": {
+      "host": "Host"
+    },
+    "lane": {
+      "idle": "inactivo",
+      "instances": {
+        "many": "{n} instancias",
+        "one": "{n} instancia",
+        "other": "{n} instancias"
+      },
+      "instancesWithCap": {
+        "many": "{n} instancias · límite {cap}",
+        "one": "{n} instancia · límite {cap}",
+        "other": "{n} instancias · límite {cap}"
+      },
+      "pool": "pool {name}"
+    },
+    "jobs": {
+      "title": "Trabajos actuales",
+      "none": "No hay trabajos en ejecución."
+    },
+    "queue": {
+      "title": "Trabajo en cola",
+      "empty": "Las más antiguas primero",
+      "total": "Las más antiguas primero · {total} en cola",
+      "totalPinned": "Las más antiguas primero · {pinned} fijados · {total} en cola",
+      "next": "Siguiente"
+    }
+  }
+}

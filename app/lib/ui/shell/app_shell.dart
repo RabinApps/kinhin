@@ -1,0 +1,176 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../i18n/translations.g.dart';
+import '../../state/shell_model.dart';
+import '../components/line_icon.dart';
+import '../components/page_layout.dart';
+import '../pages/fleet/fleet_page.dart';
+import '../theme/colors.dart';
+import '../theme/width_class.dart';
+import 'navigation.dart';
+
+/// The window: the navigation in the shape that fits, and the page beside or under it.
+class AppShell extends StatelessWidget {
+  /// Creates the shell.
+  const AppShell({super.key});
+
+  /// The smallest window. The native runners enforce it (`flutter-design.md`, "Window size").
+  static const minimumSize = Size(350, 500);
+
+  @override
+  Widget build(BuildContext context) => const _AtLeast(minimumSize, child: _Shell());
+}
+
+/// Lays [child] out no smaller than [size] and clips what does not fit. Some window managers ignore a minimum size.
+class _AtLeast extends StatelessWidget {
+  const _AtLeast(this.size, {required this.child});
+
+  final Size size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    final room = Size(
+      window.width < size.width ? size.width : window.width,
+      window.height < size.height ? size.height : window.height,
+    );
+    return ClipRect(
+      child: OverflowBox(
+        alignment: AlignmentDirectional.topStart,
+        minWidth: room.width,
+        maxWidth: room.width,
+        minHeight: room.height,
+        maxHeight: room.height,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(size: room),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell();
+
+  @override
+  Widget build(BuildContext context) {
+    final widthClass = WidthClass.of(MediaQuery.sizeOf(context).width);
+    final folded = context.select((ShellModel shell) => shell.sidebarFolded);
+    final onMac = defaultTargetPlatform == TargetPlatform.macOS;
+    return CallbackShortcuts(
+      bindings: {
+        if (widthClass.hasSidebar)
+          SingleActivator(LogicalKeyboardKey.keyS, meta: onMac, control: !onMac, alt: true): context
+              .read<ShellModel>()
+              .toggleSidebar,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          drawer: widthClass.isNarrow ? const _NavigationDrawer() : null,
+          drawerScrimColor: context.colors.scrim,
+          body: widthClass.isNarrow
+              ? Column(
+                  children: [
+                    const _NarrowHeader(),
+                    Expanded(child: _Page(widthClass)),
+                  ],
+                )
+              : Row(
+                  // A page that is shorter than the window starts at the top.
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: widthClass.hasSidebar && !folded ? 208 : 56,
+                      child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
+                    ),
+                    Expanded(child: _Page(widthClass)),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationDrawer extends StatelessWidget {
+  const _NavigationDrawer();
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): Scaffold.of(context).closeDrawer},
+    child: FocusScope(
+      autofocus: true,
+      child: Drawer(
+        width: 264,
+        shape: const RoundedRectangleBorder(),
+        child: Navigation(onSelected: Scaffold.of(context).closeDrawer),
+      ),
+    ),
+  );
+}
+
+class _NarrowHeader extends StatelessWidget {
+  const _NarrowHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final section = context.select((ShellModel shell) => shell.section);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceMuted,
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
+      child: Row(
+        spacing: 6,
+        children: [
+          IconButton(
+            onPressed: Scaffold.of(context).openDrawer,
+            tooltip: context.t.shell.openNavigation,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            icon: LineIconView(LineIcon.menu, color: colors.text),
+          ),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
+            ),
+          ),
+          if (section == Section.fleet) const FleetStateBadge(),
+        ],
+      ),
+    );
+  }
+}
+
+class _Page extends StatelessWidget {
+  const _Page(this.widthClass);
+
+  final WidthClass widthClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final section = context.select((ShellModel shell) => shell.section);
+    return KeyedSubtree(
+      key: ValueKey(section),
+      child: switch (section) {
+        Section.fleet => FleetPage(widthClass: widthClass),
+        // Each page replaces its line here when it is built (10-flutter-app.md, steps 4 and 5).
+        _ => PageLayout(
+          widthClass: widthClass,
+          title: sectionName(context.t, section),
+          banners: [Text(context.t.shell.pageNotBuilt, style: Theme.of(context).textTheme.bodyMedium)],
+        ),
+      },
+    );
+  }
+}

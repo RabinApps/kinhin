@@ -10,8 +10,8 @@ node design/src/flutter/build.mjs "Narrow 350"     # every page at the minimum w
 openpencil lint design/kinhin-flutter.fig
 ```
 
-Rules: Inter only (the CLI bundles it), one blue accent, solid fills, no gradients, no vendor logos (OS is a labelled dot; a runtime on Fleet is one of
-our own drawings in a tinted tile, always beside its name: laptop for macOS, penguin for Linux, stacked containers for Docker). Same
+Rules: Inter only (the CLI bundles it), one blue accent, solid fills, no gradients, no vendor logos (OS is a labelled dot; a runtime on Fleet and Runtimes is one of
+our own drawings in a tinted tile, always beside its name: laptop for macOS, penguin for Linux, stacked containers for Docker, desktop screen for Host). Same
 layout, components and copy on every OS; only the window chrome (control side, title bar), tray flyout and shortcut hints
 (Cmd or Ctrl) adapt. `lib.js` holds tokens, components and the shell, `screens.js` the screens, `sheets.js` the sheets and edge states, `narrow.js` the
 350 px layout, `wide.js` the 650, 1440 and 1920 layouts from the same page builders, `tokens.js` the token sheet. The width classes and the 350 × 500 minimum are in
