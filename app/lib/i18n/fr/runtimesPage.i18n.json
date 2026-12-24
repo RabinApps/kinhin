@@ -34,6 +34,8 @@
   },
   "split": {
     "title": "Répartition entre runtimes",
+    "lockHint": "Verrouille la part de {name} pour que les autres curseurs n’y touchent pas",
+    "unlockHint": "Déverrouiller {name}",
     "lockShare": "Verrouiller la part de {name}",
     "unlockShare": "Déverrouiller la part de {name}",
     "share": "Part du budget {name}",

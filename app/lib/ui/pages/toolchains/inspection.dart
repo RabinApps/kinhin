@@ -158,7 +158,7 @@ class RepoSheet extends StatelessWidget {
     return AppSheet(
       title: repo.repository,
       subtitle: '${repo.account.isEmpty ? '—' : repo.account} · projects: ${repo.pattern}',
-      actions: [AppButton(context.t.common.close, onPressed: () => Navigator.pop(context))],
+      actions: [AppButton(context.t.common.close, isDefault: true, onPressed: () => Navigator.pop(context))],
       children: [
         if (repo.problem case final problem?)
           Note(problem, color: context.colors.error)
@@ -177,7 +177,7 @@ class RepoSheet extends StatelessWidget {
                     _Names(repo.recommended),
                     CodeBox(repo.recommendedYaml),
                     const SizedBox(height: 8),
-                    CopyButton(repo.recommendedYaml),
+                    CopyButton(repo.recommendedYaml, name: t.recommended),
                   ],
           ),
           _Part(t.declared, repo.hasRepoFile ? t.declaredInRepo : t.declaredInConfig, [

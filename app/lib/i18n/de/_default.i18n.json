@@ -9,6 +9,9 @@
     "settings": "Einstellungen"
   },
   "shell": {
+    "showSidebar": "Seitenleiste einblenden",
+    "hideSidebar": "Seitenleiste ausblenden",
+    "sidebarNeedsRoom": "Fenster verbreitern, um die Seitenleiste anzuzeigen",
     "notResponding": "Flotte antwortet nicht – {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "copyNamed": "{name} kopieren",
+    "deleteNamed": "{name} löschen",
+    "working": "In Arbeit",
     "add": "Hinzufügen",
     "remove": "Entfernen",
     "edit": "Bearbeiten",
@@ -41,6 +46,7 @@
   },
   "jobs": {
     "succeeded": "Fertig.",
+    "byHand": "\nDu kannst dies auch im Terminal ausführen: {command}",
     "cancelled": "Abgebrochen."
   }
 }

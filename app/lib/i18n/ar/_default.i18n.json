@@ -9,6 +9,9 @@
     "settings": "الإعدادات"
   },
   "shell": {
+    "showSidebar": "إظهار الشريط الجانبي",
+    "hideSidebar": "إخفاء الشريط الجانبي",
+    "sidebarNeedsRoom": "وسّع النافذة لإظهار الشريط الجانبي",
     "notResponding": "الأسطول لا يستجيب — {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "نسخ",
     "copied": "تم النسخ",
     "copyNamed": "نسخ {name}",
+    "deleteNamed": "حذف {name}",
+    "working": "قيد العمل",
     "add": "إضافة",
     "remove": "إزالة",
     "edit": "تحرير",
@@ -41,6 +46,7 @@
   },
   "jobs": {
     "succeeded": "تم.",
+    "byHand": "\nيمكنك أيضًا تشغيل هذا في الطرفية: {command}",
     "cancelled": "أُلغي."
   }
 }

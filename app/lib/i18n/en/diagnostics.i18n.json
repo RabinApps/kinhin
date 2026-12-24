@@ -133,6 +133,14 @@
     "gone": "No longer in the Keychain: {names}."
   },
   "logs": {
+    "find": {
+      "field": "Find in the log",
+      "count": "{n} of {total}",
+      "none": "No matches",
+      "previous": "Previous match",
+      "next": "Next match",
+      "close": "Close the find bar"
+    },
     "title": "Logs",
     "search": "Search logs (message, component, level)",
     "searchShort": "Search logs",
@@ -221,6 +229,11 @@
     "stop": "Stop",
     "restart": "Restart",
     "delete": "Delete…",
+    "startNamed": "Start container {name}",
+    "stopNamed": "Stop container {name}",
+    "restartNamed": "Restart container {name}",
+    "deleteNamed": "Delete container {name}",
+    "deleteVolumeNamed": "Delete volume {name}",
     "stopTitle": "Stop container “{name}”?",
     "stopMessage": "This looks like a kinhin CI runner — stopping it cancels any job it is running.",
     "restartTitle": "Restart container “{name}”?",

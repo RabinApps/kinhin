@@ -67,7 +67,7 @@ Frames: `Fleet`, `Fleet / Queue ETA states`, `Narrow 350 / min window ETA …`, 
 - The app is one route with a state object that holds section, Diagnostics pane, task and open sheet. It is not a stack of pushed pages, so resizing across a
   breakpoint never loses the place or what was typed.
 - The section shortcuts and menu items of the SwiftUI app stay, with Ctrl for Cmd on Linux and Windows. The sidebar shortcut (Cmd-Opt-S) folds the
-  sidebar in Regular, does nothing in Compact, and opens the drawer in Narrow.
+  sidebar in Regular, does nothing in Compact, and opens the drawer in Narrow. A button at the top of the sidebar and of the rail does the same; in Compact it is disabled and its tooltip says why.
 - Escape closes the top layer: menu, dialog, sheet, then drawer.
 
 | | Narrow, 350 to 649 | Compact, 650 to 859 | Regular and larger, 860 and up |
@@ -266,6 +266,22 @@ Layers, state (provider), text (slang), packages and the rules for adding a page
 - **Layout tests:** every page, sheet and dialog at 350 × 500, and on both sides of every breakpoint (649/650, 859/860, 1239/1240, 1727/1728) and 2560 wide, in English, German and right-to-left, light and dark, and at 200% text. A layout
   overflow fails the test.
 - **Goldens** compare with the exports: 350, 650, 1000, 1440 and 1920 wide.
+
+### Deliberate differences
+
+Where the app does not do what the Swift app does, on purpose:
+
+- **Return and danger:** Return never presses a red button; the Swift alerts accept it. A focused button gets Return before the default one, and typing `reset` and
+  pressing Return still works.
+- **Install without Homebrew:** an option that needs a missing Homebrew offers "Get Homebrew" instead of starting an install that fails.
+- **VMs kept ready:** the stepper shows 0 instead of "Off", and saves with each press instead of 600 ms after the last one.
+- **Fleet counters:** "checking every 5s" always shows, not only when the daemon has slowed down. The line does not call the queue's age stale, because the age and
+  the interval stand side by side.
+- **Spinner:** Pause and Resume show it too, not only Start and Stop.
+- **Webhooks:** a row also has the least severity ("warning+").
+- **Find in the log:** a new text starts at the newest match, and lines that arrive do not move the view while the bar is open. It looks in the component and the
+  message, not in the time and level.
+- **Labels for screen readers:** buttons in rows that Swift leaves as "Remove" or "Edit" name their target.
 
 ## 8. Open questions
 

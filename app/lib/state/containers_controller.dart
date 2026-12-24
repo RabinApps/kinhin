@@ -13,7 +13,16 @@ final class ContainersController extends LiveController<ContainerListing> {
   RuntimeId? _tool;
 
   @override
-  Future<ContainerListing> fetch() => _client.containers(_tool);
+  Future<ContainerListing> fetch() async {
+    final listing = await _client.containers(_tool);
+    final ContainerListing(:tool, :installed) = listing;
+    if (installed.isEmpty || installed.contains(tool)) return listing;
+    // The chosen tool is gone, and only the others are offered.
+    return _client.containers(_tool = installed.first);
+  }
+
+  /// The tools that are installed, as far as the last answer said.
+  List<RuntimeId> get installed => value?.installed ?? const [];
 
   /// The chosen tool; null until the first answer.
   RuntimeId? get tool => _tool ?? value?.tool;

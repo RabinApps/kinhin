@@ -34,6 +34,8 @@
   },
   "split": {
     "title": "Suddivisione tra runtime",
+    "lockHint": "Blocca la quota di {name} affinché gli altri cursori la lascino invariata",
+    "unlockHint": "Sblocca {name}",
     "lockShare": "Blocca quota {name}",
     "unlockShare": "Sblocca quota {name}",
     "share": "Quota budget {name}",

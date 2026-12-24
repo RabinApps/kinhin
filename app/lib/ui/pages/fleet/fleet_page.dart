@@ -111,7 +111,12 @@ class FleetPage extends StatelessWidget {
           notice,
           widthClass: widthClass,
           color: colors.warn,
-          action: AppButton(t.common.dismiss, small: true, onPressed: fleet.dismissDiskPressure),
+          action: AppButton(
+            t.common.dismiss,
+            small: true,
+            semanticLabel: t.fleet.actionNamed.dismissDisk,
+            onPressed: fleet.dismissDiskPressure,
+          ),
         ),
       if (configProblem != null) error(t.fleet.notes.configProblem(reason: configProblem)),
       if (status?.lastError case final text?) error(text),
@@ -125,7 +130,8 @@ class FleetPage extends StatelessWidget {
       if (fleet.state == FleetState.starting) note(t.fleet.notes.starting),
       if (fleet.state == FleetState.stopping) note(t.fleet.notes.stopping),
       if (fleet.state == FleetState.stopped) note(t.fleet.notes.stopped),
-      if (status case FleetStatus(paused: true, autoResume: true)) note(t.fleet.notes.autoResume),
+      if (status case FleetStatus(paused: true, autoResume: true, :final pollInterval))
+        note(pollInterval == null ? t.fleet.notes.autoResume : t.fleet.notes.autoResumeEvery(seconds: pollInterval)),
     ];
   }
 

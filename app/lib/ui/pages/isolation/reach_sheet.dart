@@ -21,7 +21,7 @@ class ReachSheet extends StatelessWidget {
     return AppSheet(
       title: t.title,
       maxWidth: 440,
-      actions: [AppButton(context.t.common.close, onPressed: () => Navigator.pop(context))],
+      actions: [AppButton(context.t.common.close, isDefault: true, onPressed: () => Navigator.pop(context))],
       children: [
         for (final (title, detail) in [
           (t.ownUser, t.ownUserText),

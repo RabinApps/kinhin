@@ -9,6 +9,9 @@
     "settings": "Ajustes"
   },
   "shell": {
+    "showSidebar": "Mostrar barra lateral",
+    "hideSidebar": "Ocultar barra lateral",
+    "sidebarNeedsRoom": "Ensancha la ventana para mostrar la barra lateral",
     "notResponding": "La flota no responde: {reason}"
   },
   "common": {
@@ -22,6 +25,8 @@
     "copy": "Copiar",
     "copied": "Copiado",
     "copyNamed": "Copiar {name}",
+    "deleteNamed": "Eliminar {name}",
+    "working": "En curso",
     "add": "Agregar",
     "remove": "Quitar",
     "edit": "Edición",
@@ -41,6 +46,7 @@
   },
   "jobs": {
     "succeeded": "Listo.",
+    "byHand": "\nTambién puedes ejecutar esto en Terminal: {command}",
     "cancelled": "Cancelado."
   }
 }

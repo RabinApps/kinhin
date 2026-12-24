@@ -65,11 +65,13 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.textContaining("That token didn't work — 401 unauthorized\nIt needs — Access token: "), findsOneWidget);
-    expect(tester.widget<TextField>(fieldNamed('Forgejo access token')).controller!.text, isEmpty);
+    final field = tester.widget<TextField>(fieldNamed('Forgejo access token'));
+    expect([field.controller!.text, field.obscureText], ['bad', true], reason: 'to correct it');
 
     await typeInto(tester, 'Forgejo access token', 'secret');
     await press(tester, _in('Forgejo', buttonNamed('Connect')));
     expect(find.text('Connected ✓ — 24 repositories visible. Pick one below.'), findsOneWidget);
+    expect(field.controller!.text, isEmpty);
     await press(tester, _in('Forgejo', find.byTooltip('Show the repositories that the token can see')));
     await press(tester, find.widgetWithText(MenuItemButton, 'acme/infra'));
     expect(find.text('Now serving acme/infra on Forgejo ✓'), findsOneWidget);
@@ -117,7 +119,9 @@ void main() {
     await typeInto(tester, 'GitLab access token', 'secret');
     await pressRefused(tester, client, _in('GitLab', buttonNamed('Replace')));
     expect(find.textContaining("Couldn't save the token — "), findsOneWidget);
-    expect(find.textContaining('secret'), findsNothing);
+    final field = tester.widget<TextField>(fieldNamed('GitLab access token'));
+    expect([field.controller!.text, field.obscureText], ['secret', true], reason: 'to try again');
+    expect(find.textContaining('secret'), findsOneWidget, reason: 'only there');
   });
 
   testWidgets('stops serving a forge after a question', (tester) async {

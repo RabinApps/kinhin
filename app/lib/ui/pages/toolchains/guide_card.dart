@@ -43,7 +43,12 @@ class GuideCard extends StatelessWidget {
       widthClass: widthClass,
       title: t.title,
       subtitle: t.subtitle,
-      trailing: AppButton(open ? t.collapse : t.expand, small: true, onPressed: onToggle),
+      trailing: AppButton(
+        open ? t.collapse : t.expand,
+        semanticLabel: context.t.common.about(action: open ? t.collapse : t.expand, name: t.title),
+        small: true,
+        onPressed: onToggle,
+      ),
       children: [
         if (open) ...[
           Note(t.intro),

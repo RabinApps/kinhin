@@ -73,10 +73,10 @@ List<ConfigEdit> defaultRuntimeEdits(RuntimeId runtime, RuntimeSettings settings
 ConfigEdit writeOrRemove(List<Object> path, Object? value) =>
     value == null || (value is List && value.isEmpty) ? RemoveValue(path) : SetValue(path, value);
 
-/// The labels in what the user typed.
+/// The labels in what the user typed, between commas. A forge allows spaces in a label.
 List<String> parseLabels(String text) => [
-  for (final label in text.split(RegExp(r'[,\s]+')))
-    if (label.isNotEmpty) label,
+  for (final label in text.split(','))
+    if (label.trim() case final label when label.isNotEmpty) label,
 ];
 
 /// Why a route cannot be added.

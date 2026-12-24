@@ -74,6 +74,12 @@ void main() {
     await open(tester);
     expect(find.textContaining('Drag pinned jobs'), findsOneWidget);
     expect(_order(tester), ['e2e', 'test', 'build', 'deploy']);
+    expect(
+      [
+        for (final place in const ['▲1', '▲2', '#1', '#2']) find.text(place).evaluate().length,
+      ],
+      [1, 1, 1, 1],
+    );
     await dragOnto(tester, 'test', 'e2e');
     expect(_order(tester), ['test', 'e2e', 'build', 'deploy']);
     await dragOnto(tester, 'deploy', 'test');

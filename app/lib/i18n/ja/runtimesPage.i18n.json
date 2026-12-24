@@ -32,6 +32,8 @@
   },
   "split": {
     "title": "ランタイム間の分割",
+    "lockHint": "{name} の配分をロックして、ほかのスライダが変更しないようにします",
+    "unlockHint": "{name} のロックを解除",
     "lockShare": "{name} の配分をロック",
     "unlockShare": "{name} の配分のロックを解除",
     "share": "{name} の予算の配分",

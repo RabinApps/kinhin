@@ -1,6 +1,7 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../schema/accounts.dart';
+import '../schema/background_job.dart';
 import '../schema/config_file.dart';
 import '../schema/host_info.dart';
 
@@ -82,6 +83,16 @@ final class SetupPlan {
     ToolState.installed || ToolState.stopped => true,
     _ => false,
   };
+
+  /// The command that does by hand what [request] did, when that was an install.
+  String? installCommand(JobRequest request) => request.kind != JobKind.installTool
+      ? null
+      : status.tools
+            .where((tool) => tool.runtime.raw == request.arguments['runtime'])
+            .expand((tool) => tool.options)
+            .where((option) => option.method == request.arguments['method'])
+            .firstOrNull
+            ?.command;
 
   /// Whether tart runs Linux VMs: its base image is one of the Linux images kinhin knows.
   bool get tartRunsLinux => _linuxVmImages.hasMatch('${config.baseImage?.value ?? ''}');

@@ -19,6 +19,19 @@
     "moveUp": "Subir",
     "moveDown": "Bajar"
   },
+  "actionNamed": {
+    "start": "Iniciar la flota",
+    "starting": "Iniciando la flota",
+    "stop": "Detener la flota",
+    "stopping": "Deteniendo la flota",
+    "runNext": "Ejecutar {name} a continuación",
+    "clearNext": "Quitar «Ejecutar siguiente» de {name}",
+    "pipeline": "Mostrar el pipeline de {id}",
+    "viewJob": "Ver trabajo {name}",
+    "requeue": "Reponer en cola los trabajos en cola de {account}",
+    "skip": "Omitir los trabajos en cola de {account}",
+    "dismissDisk": "Descartar el aviso de presión de disco"
+  },
   "actionFailed": {
     "start": "No se pudo iniciar la flota",
     "stop": "No se pudo detener la flota",
@@ -54,7 +67,12 @@
       "one": "{n} instancia · límite {cap}",
       "other": "{n} instancias · límite {cap}"
     },
-    "pool": "pool {name}"
+    "pool": "pool {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "Contenedor",
+      "none": "Sin aislamiento"
+    }
   },
   "jobs": {
     "title": "Trabajos actuales",

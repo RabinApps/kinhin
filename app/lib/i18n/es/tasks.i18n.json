@@ -48,6 +48,7 @@
   },
   "back": "‹ Todas las tareas",
   "runNow": "Ejecutar ahora",
+  "runNamed": "Ejecutar {name} ahora",
   "edit": "Editar…",
   "nextRunAt": "{schedule} · próxima ejecución {time}",
   "places": {
@@ -105,6 +106,7 @@
     "subtitle": "Ejecuta la tarea una vez en su runner y enumera las herramientas que encuentra. Es una ejecución real, sin reintentos.",
     "button": "Comprobación",
     "running": "Comprobando en el runner…",
+    "checked": "Comprobado: {time}",
     "never": "Aún no se ha comprobado. Una comprobación inicia una vez la VM, el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
     "found": "encontrado",
     "missing": "falta",

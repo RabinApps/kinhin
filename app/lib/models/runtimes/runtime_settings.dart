@@ -316,6 +316,9 @@ final class JobRoute {
   /// `owner/repo`, or `owner/repo@Workflow Name`.
   final String pattern;
 
+  /// Whether it is for one workflow only.
+  bool get isWorkflow => pattern.contains('@');
+
   /// Where its jobs go.
   final RuntimeId runtime;
 

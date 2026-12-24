@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/capacity_draft.dart';
 import '../../../models/runtimes/idle_floors.dart';
+import '../../../models/runtimes/runtime_settings.dart';
 import '../../../schema/config_file.dart';
 import '../../components/basics.dart';
 import '../../components/fields.dart';
@@ -32,21 +33,7 @@ class DockerLimits extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppSelect<bool>(
-                label: words.docker.architecture,
-                value: docker.emulated,
-                options: {false: words.docker.native, true: words.docker.emulated},
-                onChanged: view.enabled
-                    ? (emulated) => saveSettings(
-                        context,
-                        (_) => [
-                          emulated
-                              ? const SetValue(['docker', 'platform'], 'linux/amd64')
-                              : const RemoveValue(['docker', 'platform']),
-                        ],
-                      )
-                    : null,
-              ),
+              DockerArchitecture(docker, enabled: view.enabled),
               const SizedBox(height: 12),
               FieldGrid(
                 minWidth: 120,
@@ -60,12 +47,61 @@ class DockerLimits extends StatelessWidget {
                   ),
                 ],
               ),
-              if (docker.emulated) Note(words.docker.emulationNotice),
-              Note(words.docker.rebuildAfter),
+              DockerArchitectureNotes(docker),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The architecture of Docker's image and jobs.
+class DockerArchitecture extends StatelessWidget {
+  /// Creates the choice.
+  const DockerArchitecture(this.docker, {super.key, required this.enabled});
+
+  /// The settings in the file.
+  final DockerSettings docker;
+
+  /// Whether the user can change it.
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.t.runtimesPage;
+    return AppSelect<bool>(
+      label: words.docker.architecture,
+      value: docker.emulated,
+      options: {false: words.docker.native, true: words.docker.emulated},
+      onChanged: enabled
+          ? (emulated) => saveSettings(
+              context,
+              (_) => [
+                emulated
+                    ? const SetValue(['docker', 'platform'], 'linux/amd64')
+                    : const RemoveValue(['docker', 'platform']),
+              ],
+            )
+          : null,
+    );
+  }
+}
+
+/// What the architecture means: that an emulated one is slower, and that the image must be built again.
+class DockerArchitectureNotes extends StatelessWidget {
+  /// Creates the lines.
+  const DockerArchitectureNotes(this.docker, {super.key});
+
+  /// The settings in the file.
+  final DockerSettings docker;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.t.runtimesPage.docker;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [if (docker.emulated) Note(words.emulationNotice), Note(words.rebuildAfter)],
     );
   }
 }

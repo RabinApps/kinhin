@@ -117,6 +117,12 @@ class _Translations$shell$ar extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'إظهار الشريط الجانبي';
+  @override
+  String get hideSidebar => 'إخفاء الشريط الجانبي';
+  @override
+  String get sidebarNeedsRoom => 'وسّع النافذة لإظهار الشريط الجانبي';
+  @override
   String notResponding({required Object reason}) => 'الأسطول لا يستجيب — ${reason}';
 }
 
@@ -147,6 +153,10 @@ class _Translations$common$ar extends Translations$common$en {
   String get copied => 'تم النسخ';
   @override
   String copyNamed({required Object name}) => 'نسخ ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'حذف ${name}';
+  @override
+  String get working => 'قيد العمل';
   @override
   String get add => 'إضافة';
   @override
@@ -200,6 +210,8 @@ class _Translations$jobs$ar extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'تم.';
+  @override
+  String byHand({required Object command}) => '\nيمكنك أيضًا تشغيل هذا في الطرفية: ${command}';
   @override
   String get cancelled => 'أُلغي.';
 }
@@ -275,6 +287,8 @@ class _Translations$fleet$ar extends Translations$fleet$en {
   late final _Translations$fleet$state$ar state = _Translations$fleet$state$ar._(_root);
   @override
   late final _Translations$fleet$actions$ar actions = _Translations$fleet$actions$ar._(_root);
+  @override
+  late final _Translations$fleet$actionNamed$ar actionNamed = _Translations$fleet$actionNamed$ar._(_root);
   @override
   late final _Translations$fleet$actionFailed$ar actionFailed = _Translations$fleet$actionFailed$ar._(_root);
   @override
@@ -604,6 +618,8 @@ class _Translations$tasks$ar extends Translations$tasks$en {
   String get back => '‹ كل المهام';
   @override
   String get runNow => 'تشغيل الآن';
+  @override
+  String runNamed({required Object name}) => 'تشغيل ${name} الآن';
   @override
   String get edit => 'تعديل…';
   @override
@@ -1325,6 +1341,16 @@ class _Translations$diagnostics$containers$ar extends Translations$diagnostics$c
   @override
   String get delete => 'حذف…';
   @override
+  String startNamed({required Object name}) => 'تشغيل الحاوية ${name}';
+  @override
+  String stopNamed({required Object name}) => 'إيقاف الحاوية ${name}';
+  @override
+  String restartNamed({required Object name}) => 'إعادة تشغيل الحاوية ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'حذف الحاوية ${name}';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'حذف المجلد ${name}';
+  @override
   String stopTitle({required Object name}) => 'إيقاف الحاوية “${name}”؟';
   @override
   String get stopMessage => 'يبدو أنه مشغّل CI من kinhin — إيقافه يلغي أي مهمة يشغّلها.';
@@ -1416,6 +1442,37 @@ class _Translations$fleet$actions$ar extends Translations$fleet$actions$en {
   String get moveUp => 'نقل لأعلى';
   @override
   String get moveDown => 'نقل لأسفل';
+}
+
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$ar extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'بدء الأسطول';
+  @override
+  String get starting => 'جارٍ بدء الأسطول';
+  @override
+  String get stop => 'إيقاف الأسطول';
+  @override
+  String get stopping => 'جارٍ إيقاف الأسطول';
+  @override
+  String runNext({required Object name}) => 'تشغيل ${name} التالي';
+  @override
+  String clearNext({required Object name}) => 'إزالة «تشغيل التالي» عن ${name}';
+  @override
+  String pipeline({required Object id}) => 'عرض خط معالجة ${id}';
+  @override
+  String viewJob({required Object name}) => 'عرض المهمة ${name}';
+  @override
+  String requeue({required Object account}) => 'إعادة المهام المنتظرة إلى الطابور على ${account}';
+  @override
+  String skip({required Object account}) => 'تخطي المهام المنتظرة على ${account}';
+  @override
+  String get dismissDisk => 'تجاهل تحذير ضغط القرص';
 }
 
 // Path: fleet.actionFailed
@@ -1519,6 +1576,8 @@ class _Translations$fleet$lane$ar extends Translations$fleet$lane$en {
       );
   @override
   String pool({required Object name}) => 'المجمّع ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$ar isolation = _Translations$fleet$lane$isolation$ar._(_root);
 }
 
 // Path: fleet.jobs
@@ -1970,6 +2029,10 @@ class _Translations$isolation$users$ar extends Translations$isolation$users$en {
   @override
   String get idle => 'خامل';
   @override
+  String get ready => 'مستخدمو صندوق الحماية مثبّتون.';
+  @override
+  String get checking => 'جارٍ التحقق من مستخدمي صندوق الحماية…';
+  @override
   String get missingBanner =>
       'مستخدمو صندوق الحماية غير مثبّتين. تُرفض المهام الصارمة في صندوق الحماية إلى أن يتم تثبيتهم.';
   @override
@@ -2164,6 +2227,10 @@ class _Translations$runtimesPage$split$ar extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'التقسيم بين بيئات التشغيل';
+  @override
+  String lockHint({required Object name}) => 'اقفل حصة ${name} حتى تتركها المنزلقات الأخرى كما هي';
+  @override
+  String unlockHint({required Object name}) => 'فتح قفل ${name}';
   @override
   String lockShare({required Object name}) => 'قفل حصة ${name}';
   @override
@@ -2930,6 +2997,12 @@ class _Translations$setup$mac$ar extends Translations$setup$mac$en {
   String cost({required Object gb, required Object time}) =>
       'يُنزّل تجهيز صورة macOS ويخزّن حوالي ${gb} GB ويستغرق نحو ${time}، مرة واحدة. يمكنك بدء الأسطول أثناء ذلك: يستمر في الخلفية وتبدأ مهام macOS عند انتهائه. بيئات Linux أصغر بكثير.';
   @override
+  String get imagesHint =>
+      'صور إضافية مُجهَّزة، مثل صورة على قاعدة Xcode أو قاعدة Linux. لكل منها قاعدتها الخاصة وتُعاد بناؤها بشكل منفصل. الصورة التي يحتوي اسمها على Linux تزيل تلقائيًا وسم `macos` من الأسطول.';
+  @override
+  String get servesLinux =>
+      'يخدم tart مهام Linux — تُختار صورته الأساسية ضمن مهام Linux أدناه. أضف صورة macOS ضمن المزيد من الصور ليبقى لمهام macOS مكان تعمل فيه.';
+  @override
   String get costTime => 'من 20 إلى 60 دقيقة';
   @override
   String get rebuildTitle => 'إعادة بناء صورة المشغّل؟';
@@ -3377,6 +3450,8 @@ class _Translations$tasks$check$ar extends Translations$tasks$check$en {
   String get button => 'فحص';
   @override
   String get running => 'جارٍ الفحص على المشغّل…';
+  @override
+  String checked({required Object time}) => 'تم الفحص ${time}';
   @override
   String get never =>
       'لم يُفحص بعد. يبدأ الفحص VM المهمة أو حاويتها أو صندوق حمايتها مرة واحدة ويشغّل الأمر كما هو مكتوب.';
@@ -3924,6 +3999,21 @@ class _Translations$accounts$card$hint$ar extends Translations$accounts$card$hin
   @override
   String get mac =>
       'استخدم مسارًا لمستودع واحد (أو مشروع)، أو اسم مجموعة/مؤسسة لخدمة كل ما تحتها. يُحفظ الرمز في Keychain، وليس في ملف أبدًا.';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$ar extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'حاوية';
+  @override
+  String get none => 'غير معزول';
 }
 
 // Path: isolation.levels.vm

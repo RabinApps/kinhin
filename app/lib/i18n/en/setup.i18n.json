@@ -43,6 +43,8 @@
     "imageMissing": "{image} not prepared yet — takes a while, once",
     "imageBuilding": "Preparing the runner image — this takes a while…",
     "cost": "Preparing the macOS image downloads and stores about {gb} GB and takes roughly {time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.",
+    "imagesHint": "Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet's `macos` label automatically.",
+    "servesLinux": "tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.",
     "costTime": "20 to 60 minutes",
     "rebuildTitle": "Rebuild the runner image?",
     "rebuildMessage": "This replaces the existing image with a fresh bake from the selected base image and takes a while. Running VMs keep working; new ones use the rebuilt image.",

@@ -19,6 +19,19 @@
     "moveUp": "העלאה",
     "moveDown": "הורדה"
   },
+  "actionNamed": {
+    "start": "הפעלת הצי",
+    "starting": "מפעיל את הצי",
+    "stop": "עצירת הצי",
+    "stopping": "עוצר את הצי",
+    "runNext": "הרץ את {name} הבא",
+    "clearNext": "ביטול ״הרץ הבא״ עבור {name}",
+    "pipeline": "הצגת ה-pipeline של {id}",
+    "viewJob": "הצג משימה {name}",
+    "requeue": "החזרת המשימות שבתור ב-{account} לתור",
+    "skip": "דילוג על המשימות שבתור ב-{account}",
+    "dismissDisk": "סגירת אזהרת עומס הדיסק"
+  },
   "actionFailed": {
     "start": "לא ניתן להפעיל את הצי",
     "stop": "לא ניתן לעצור את הצי",
@@ -56,7 +69,12 @@
       "other": "{n} מופעים · תקרה {cap}",
       "two": "{n} מופעים · תקרה {cap}"
     },
-    "pool": "מאגר {name}"
+    "pool": "מאגר {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "קונטיינר",
+      "none": "לא מבודד"
+    }
   },
   "jobs": {
     "title": "משימות נוכחיות",

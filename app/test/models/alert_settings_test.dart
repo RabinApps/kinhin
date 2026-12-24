@@ -32,7 +32,7 @@ void main() {
     await apply([...edits, ...AlertSettings.enable(on: true)]);
     final now = await read();
     expect((now.enabled, account), (true, null));
-    expect((now.webhooks.single.name, now.webhooks.single.host), ('ops', 'hooks.example.com'));
+    expect((now.webhooks.single.name, now.webhooks.single.endpoint), ('ops', 'https://hooks.example.com'));
     expect((now.webhooks.single.events, now.webhooks.single.minSeverity.raw), (null, 'warning'));
   });
 
@@ -94,8 +94,8 @@ void main() {
     };
     final before = await read();
     expect(
-      [for (final webhook in before.webhooks) (webhook.name, webhook.host)],
-      [('default', '?'), ('default', 'b.example.com')],
+      [for (final webhook in before.webhooks) (webhook.name, webhook.endpoint)],
+      [('default', '?'), ('default', 'https://b.example.com')],
     );
     await apply(before.save(WebhookDraft(before.webhooks.first)..name = 'first').$1);
     expect([for (final webhook in (await read()).webhooks) webhook.name], ['default', 'first']);

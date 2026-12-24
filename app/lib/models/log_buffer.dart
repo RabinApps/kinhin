@@ -68,3 +68,37 @@ String logLine(LogEntry entry) {
   final time = entry.timestamp.toDateTime().toLocal().toIso8601String().substring(0, 19).replaceFirst('T', ' ');
   return '$time [${entry.level}] [${entry.component}] $message';
 }
+
+/// What a line of the log says after its time and level: "fleet: runner vm-a1 started".
+String logText(LogEntry entry) => '${entry.component}: ${entry.message}';
+
+/// One place in the log where a searched text is.
+final class LogMatch {
+  /// Creates the place.
+  const LogMatch(this.entry, this.start, this.end);
+
+  /// The line.
+  final LogEntry entry;
+
+  /// Where the text starts in [logText].
+  final int start;
+
+  /// Where it ends.
+  final int end;
+
+  @override
+  bool operator ==(Object other) => other is LogMatch && identical(other.entry, entry) && other.start == start;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(entry), start);
+}
+
+/// Every place in [entries] that has [text], in capitals or not. There is none for an empty text.
+List<LogMatch> findInLog(List<LogEntry> entries, String text) {
+  if (text.isEmpty) return const [];
+  final pattern = RegExp(RegExp.escape(text), caseSensitive: false, unicode: true);
+  return [
+    for (final entry in entries)
+      for (final match in pattern.allMatches(logText(entry))) LogMatch(entry, match.start, match.end),
+  ];
+}

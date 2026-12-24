@@ -19,6 +19,19 @@
     "moveUp": "Monter",
     "moveDown": "Descendre"
   },
+  "actionNamed": {
+    "start": "Démarrer la flotte",
+    "starting": "Démarrage de la flotte",
+    "stop": "Arrêter la flotte",
+    "stopping": "Arrêt de la flotte",
+    "runNext": "Lancer {name} ensuite",
+    "clearNext": "Retirer « Lancer ensuite » de {name}",
+    "pipeline": "Afficher le pipeline de {id}",
+    "viewJob": "Voir le job {name}",
+    "requeue": "Remettre en file les jobs en attente sur {account}",
+    "skip": "Ignorer les jobs en attente sur {account}",
+    "dismissDisk": "Ignorer l’avertissement de pression sur le disque"
+  },
   "actionFailed": {
     "start": "Impossible de démarrer la flotte",
     "stop": "Impossible d’arrêter la flotte",
@@ -54,7 +67,12 @@
       "one": "{n} instance · cap {cap}",
       "other": "{n} instances · cap {cap}"
     },
-    "pool": "pool {name}"
+    "pool": "pool {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "Conteneur",
+      "none": "Non isolé"
+    }
   },
   "jobs": {
     "title": "Jobs en cours",

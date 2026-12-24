@@ -76,8 +76,10 @@ function icon(parent, name, x, y, color) {
   else if (name === "alert") { L("M10 3 L18 17 L2 17 Z M10 8 L10 12 M10 14.5 L10 14.6"); }
   else if (name === "chev") { L("M7 4 L13 10 L7 16"); }
   else if (name === "back") { L("M13 4 L7 10 L13 16"); }
+  else if (name === "sidebar") { R(2, 3, 16, 14, 3); L("M7.5 3 L7.5 17"); }
   else if (name === "menu") { L("M3 5 L17 5 M3 10 L17 10 M3 15 L17 15"); }
   else if (name === "down") { L("M4 7 L10 13 L16 7"); }
+  else if (name === "up") { L("M4 13 L10 7 L16 13"); }
   else if (name === "star") { L("M10 2 L12.4 7.4 L18 8 L13.8 11.8 L15 17.5 L10 14.6 L5 17.5 L6.2 11.8 L2 8 L7.6 7.4 Z"); }
   else if (name === "update") { oval(g, 2, 2, 16, 16, { stroke: c, sw: 1.6 }); L("M10 6 L10 14 M6.5 10.5 L10 14 L13.5 10.5"); }
   else if (name === "refresh") { L("M16 7 C14.5 3.5 9 2 5.5 5 M4 3 L4 7 L8 7 M4 13 C5.5 16.5 11 18 14.5 15 M16 17 L16 13 L12 13"); }
@@ -222,7 +224,9 @@ function shell(name, w, h, o = {}) {
   figma.currentPage.appendChild(win);
   const th = chrome(win, os, w, "kinhin"), sw = compact ? 56 : (o.sbw || 208);
   const sb = frame(win, "Sidebar", 0, th, sw, h - th, { fill: P(K.surf2) }); rect(sb, sw - 1, 0, 1, h - th, { fill: LINE(), name: "edge" });
-  oval(sb, 14, 14, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); if (!compact) { text(sb, "kinhin", 40, 13, { size: 16, weight: 600 }); }
+  // The rail has the button in place of the ring, as the Swift app has; from 650 to 859 it is disabled and its tooltip says why.
+  if (!compact) { oval(sb, 14, 14, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); text(sb, "kinhin", 40, 13, { size: 16, weight: 600 }); }
+  { const b = frame(sb, compact ? "Icon button/Show sidebar (disabled)" : "Icon button/Hide sidebar", compact ? 14 : sw - 40, 9, 28, 28, { r: 8 }); icon(b, "sidebar", 4, 4, compact ? K.dim : K.mut); }
   SECTIONS.forEach(([lab, ic], i) => { const y = 52 + i * 36, on = lab === o.section;
     if (on) frame(sb, "nav selected", 8, y, sw - 16, 32, { r: 8, fill: P(K.acc, 0.14) });
     icon(sb, ic, compact ? 18 : 18, y + 6, on ? K.accT : K.mut); if (!compact) text(sb, lab, 46, y + 8, { size: 13, weight: on ? 600 : 500, color: on ? K.accT : K.tx }); });

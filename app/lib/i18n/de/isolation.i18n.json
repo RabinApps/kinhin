@@ -89,6 +89,8 @@
     "uid": "uid {uid}",
     "busy": "Belegt",
     "idle": "Frei",
+    "ready": "Die Sandbox-Benutzer sind installiert.",
+    "checking": "Sandbox-Benutzer werden geprüft…",
     "missingBanner": "Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt.",
     "brokenBanner": "Die Sandbox-Benutzer sind nicht bereit. Strikte Sandbox-Aufgaben werden möglicherweise abgelehnt.",
     "installCommand": "Installiere die Sandbox-Benutzer und ihre Tools im Terminal (ein Befehl):",

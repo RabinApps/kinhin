@@ -113,6 +113,15 @@ class Translations$shell$en {
   /// en: 'Open navigation'
   String get openNavigation => 'Open navigation';
 
+  /// en: 'Show sidebar'
+  String get showSidebar => 'Show sidebar';
+
+  /// en: 'Hide sidebar'
+  String get hideSidebar => 'Hide sidebar';
+
+  /// en: 'Widen the window to show the sidebar'
+  String get sidebarNeedsRoom => 'Widen the window to show the sidebar';
+
   /// en: 'This page needs a newer daemon. Update the daemon to use it.'
   String get updateDaemon => 'This page needs a newer daemon. Update the daemon to use it.';
 
@@ -160,6 +169,15 @@ class Translations$common$en {
 
   /// en: 'Copy {name}'
   String copyNamed({required Object name}) => 'Copy ${name}';
+
+  /// en: 'Delete {name}'
+  String deleteNamed({required Object name}) => 'Delete ${name}';
+
+  /// en: '{action}: {name}'
+  String about({required Object action, required Object name}) => '${action}: ${name}';
+
+  /// en: 'Working'
+  String get working => 'Working';
 
   /// en: 'Couldn't open it'
   String get openFailed => 'Couldn\'t open it';
@@ -320,6 +338,9 @@ class Translations$jobs$en {
   /// en: 'It failed: {reason}'
   String failed({required Object reason}) => 'It failed: ${reason}';
 
+  /// en: ' You can also run this in Terminal: {command}'
+  String byHand({required Object command}) => '\nYou can also run this in Terminal: ${command}';
+
   /// en: 'Cancelled.'
   String get cancelled => 'Cancelled.';
 
@@ -397,6 +418,7 @@ class Translations$fleet$en {
   // Translations
   late final Translations$fleet$state$en state = Translations$fleet$state$en.internal(_root);
   late final Translations$fleet$actions$en actions = Translations$fleet$actions$en.internal(_root);
+  late final Translations$fleet$actionNamed$en actionNamed = Translations$fleet$actionNamed$en.internal(_root);
   late final Translations$fleet$actionFailed$en actionFailed = Translations$fleet$actionFailed$en.internal(_root);
   late final Translations$fleet$notes$en notes = Translations$fleet$notes$en.internal(_root);
   late final Translations$fleet$deleteInstance$en deleteInstance = Translations$fleet$deleteInstance$en.internal(_root);
@@ -785,6 +807,9 @@ class Translations$tasks$en {
 
   /// en: 'Run now'
   String get runNow => 'Run now';
+
+  /// en: 'Run {name} now'
+  String runNamed({required Object name}) => 'Run ${name} now';
 
   /// en: 'Edit…'
   String get edit => 'Edit…';
@@ -1665,6 +1690,7 @@ class Translations$diagnostics$logs$en {
   final Translations _root; // ignore: unused_field
 
   // Translations
+  late final Translations$diagnostics$logs$find$en find = Translations$diagnostics$logs$find$en.internal(_root);
 
   /// en: 'Logs'
   String get title => 'Logs';
@@ -1927,6 +1953,21 @@ class Translations$diagnostics$containers$en {
   /// en: 'Delete…'
   String get delete => 'Delete…';
 
+  /// en: 'Start container {name}'
+  String startNamed({required Object name}) => 'Start container ${name}';
+
+  /// en: 'Stop container {name}'
+  String stopNamed({required Object name}) => 'Stop container ${name}';
+
+  /// en: 'Restart container {name}'
+  String restartNamed({required Object name}) => 'Restart container ${name}';
+
+  /// en: 'Delete container {name}'
+  String deleteNamed({required Object name}) => 'Delete container ${name}';
+
+  /// en: 'Delete volume {name}'
+  String deleteVolumeNamed({required Object name}) => 'Delete volume ${name}';
+
   /// en: 'Stop container “{name}”?'
   String stopTitle({required Object name}) => 'Stop container “${name}”?';
 
@@ -2079,6 +2120,54 @@ class Translations$fleet$actions$en {
   String get moveDown => 'Move down';
 }
 
+// Path: fleet.actionNamed
+class Translations$fleet$actionNamed$en {
+  Translations$fleet$actionNamed$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Start the fleet'
+  String get start => 'Start the fleet';
+
+  /// en: 'Starting the fleet'
+  String get starting => 'Starting the fleet';
+
+  /// en: 'Stop the fleet'
+  String get stop => 'Stop the fleet';
+
+  /// en: 'Stopping the fleet'
+  String get stopping => 'Stopping the fleet';
+
+  /// en: 'Pause the fleet'
+  String get pause => 'Pause the fleet';
+
+  /// en: 'Resume the fleet'
+  String get resume => 'Resume the fleet';
+
+  /// en: 'Run {name} next'
+  String runNext({required Object name}) => 'Run ${name} next';
+
+  /// en: 'Clear run next on {name}'
+  String clearNext({required Object name}) => 'Clear run next on ${name}';
+
+  /// en: 'Show pipeline of {id}'
+  String pipeline({required Object id}) => 'Show pipeline of ${id}';
+
+  /// en: 'View job {name}'
+  String viewJob({required Object name}) => 'View job ${name}';
+
+  /// en: 'Requeue queued jobs on {account}'
+  String requeue({required Object account}) => 'Requeue queued jobs on ${account}';
+
+  /// en: 'Skip queued jobs on {account}'
+  String skip({required Object account}) => 'Skip queued jobs on ${account}';
+
+  /// en: 'Dismiss the disk pressure warning'
+  String get dismissDisk => 'Dismiss the disk pressure warning';
+}
+
 // Path: fleet.actionFailed
 class Translations$fleet$actionFailed$en {
   Translations$fleet$actionFailed$en.internal(this._root);
@@ -2131,6 +2220,10 @@ class Translations$fleet$notes$en {
 
   /// en: 'Auto-resume is on — the fleet releases itself when the queue is empty.'
   String get autoResume => 'Auto-resume is on — the fleet releases itself when the queue is empty.';
+
+  /// en: 'Auto-resume is on — the engine re-checks the queue every {seconds}s and resumes once it's empty.'
+  String autoResumeEvery({required Object seconds}) =>
+      'Auto-resume is on — the engine re-checks the queue every ${seconds}s and resumes once it\'s empty.';
 
   /// en: 'Starting the fleet… (controls disabled)'
   String get starting => 'Starting the fleet… (controls disabled)';
@@ -2190,6 +2283,16 @@ class Translations$fleet$summary$en {
   /// en: 'checking every {seconds}s'
   String checkingEvery({required Object seconds}) => 'checking every ${seconds}s';
 
+  /// en: 'checking every {seconds}s ({reason})'
+  String slowed({required Object seconds, required Object reason}) => 'checking every ${seconds}s (${reason})';
+
+  /// en: 'API budget low'
+  String get budgetLow => 'API budget low';
+
+  /// en: 'The forge's API budget is running low; polling is slowed until it resets at {time}.'
+  String rateLimit({required Object time}) =>
+      'The forge\'s API budget is running low; polling is slowed until it resets at ${time}.';
+
   /// en: 'Host'
   String get host => 'Host';
 
@@ -2244,6 +2347,7 @@ class Translations$fleet$lane$en {
   /// en: '{summary} · unisolated'
   String unisolated({required Object summary}) => '${summary} · unisolated';
 
+  late final Translations$fleet$lane$isolation$en isolation = Translations$fleet$lane$isolation$en.internal(_root);
   late final Translations$fleet$lane$hostWarning$en hostWarning = Translations$fleet$lane$hostWarning$en.internal(
     _root,
   );
@@ -3021,6 +3125,12 @@ class Translations$isolation$users$en {
   /// en: 'The app does not install them. Run these commands yourself.'
   String get installHint => 'The app does not install them. Run these commands yourself.';
 
+  /// en: 'The sandbox users are installed.'
+  String get ready => 'The sandbox users are installed.';
+
+  /// en: 'Checking the sandbox users…'
+  String get checking => 'Checking the sandbox users…';
+
   /// en: 'The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.'
   String get missingBanner => 'The sandbox users aren\'t installed. Strict sandboxed tasks are refused until they are.';
 
@@ -3383,6 +3493,12 @@ class Translations$runtimesPage$split$en {
 
   /// en: 'Unlock'
   String get unlock => 'Unlock';
+
+  /// en: 'Lock {name}'s share so other sliders leave it alone'
+  String lockHint({required Object name}) => 'Lock ${name}\'s share so other sliders leave it alone';
+
+  /// en: 'Unlock {name}'
+  String unlockHint({required Object name}) => 'Unlock ${name}';
 
   /// en: 'Lock {name} share'
   String lockShare({required Object name}) => 'Lock ${name} share';
@@ -3903,6 +4019,9 @@ class Translations$runtimesPage$routes$en {
 
   /// en: 'Remove route {pattern}'
   String removeNamed({required Object pattern}) => 'Remove route ${pattern}';
+
+  /// en: '(workflow)'
+  String get workflow => '(workflow)';
 
   /// en: 'Jobs with no route run on'
   String get defaultRuntime => 'Jobs with no route run on';
@@ -4855,6 +4974,14 @@ class Translations$setup$mac$en {
   String cost({required Object gb, required Object time}) =>
       'Preparing the macOS image downloads and stores about ${gb} GB and takes roughly ${time}, once. You can start the fleet while it runs: it continues in the background and macOS jobs begin when it finishes. Linux runtimes are much smaller.';
 
+  /// en: 'Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet's `macos` label automatically.'
+  String get imagesHint =>
+      'Extra prepared images, such as one on an Xcode base or a Linux base. Each has its own base and is rebuilt separately. A Linux-named image strips the fleet\'s `macos` label automatically.';
+
+  /// en: 'tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.'
+  String get servesLinux =>
+      'tart is serving Linux jobs — its base image is chosen under Linux jobs below. Add a macOS image under More images so macOS jobs still have somewhere to run.';
+
   /// en: '20 to 60 minutes'
   String get costTime => '20 to 60 minutes';
 
@@ -5591,6 +5718,9 @@ class Translations$tasks$check$en {
 
   /// en: 'Checking on the runner…'
   String get running => 'Checking on the runner…';
+
+  /// en: 'Checked {time}'
+  String checked({required Object time}) => 'Checked ${time}';
 
   /// en: 'Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.'
   String get never =>
@@ -6883,6 +7013,51 @@ class Translations$accounts$needs$bitbucket$en {
   /// en: 'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.'
   String get note =>
       'App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation.';
+}
+
+// Path: diagnostics.logs.find
+class Translations$diagnostics$logs$find$en {
+  Translations$diagnostics$logs$find$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Find in the log'
+  String get field => 'Find in the log';
+
+  /// en: '{n} of {total}'
+  String count({required Object n, required Object total}) => '${n} of ${total}';
+
+  /// en: 'No matches'
+  String get none => 'No matches';
+
+  /// en: 'Previous match'
+  String get previous => 'Previous match';
+
+  /// en: 'Next match'
+  String get next => 'Next match';
+
+  /// en: 'Close the find bar'
+  String get close => 'Close the find bar';
+}
+
+// Path: fleet.lane.isolation
+class Translations$fleet$lane$isolation$en {
+  Translations$fleet$lane$isolation$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'VM'
+  String get vm => 'VM';
+
+  /// en: 'Container'
+  String get container => 'Container';
+
+  /// en: 'Unisolated'
+  String get none => 'Unisolated';
 }
 
 // Path: fleet.lane.hostWarning

@@ -10,7 +10,9 @@ import '../../../state/host_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
+import '../../components/default_button.dart';
 import '../../components/fields.dart';
+import '../../components/selectable.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
@@ -175,17 +177,21 @@ class ApplyBar extends StatelessWidget {
     };
     final words = Semantics(
       liveRegion: true,
-      child: Text(text, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: color ?? colors.textMuted)),
+      child: Selectable(
+        child: Text(text, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: color ?? colors.textMuted)),
+      ),
     );
     final buttons = Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         AppButton(t.common.revert, onPressed: capacity.hasPending ? capacity.revert : null),
-        AppButton(
-          t.common.apply,
-          kind: ButtonKind.primary,
-          onPressed: capacity.canApply ? () => capacity.apply().ignore() : null,
+        DefaultButton(
+          AppButton(
+            t.common.apply,
+            kind: ButtonKind.primary,
+            onPressed: capacity.canApply ? () => capacity.apply().ignore() : null,
+          ),
         ),
       ],
     );

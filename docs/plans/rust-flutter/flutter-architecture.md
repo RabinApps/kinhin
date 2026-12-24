@@ -227,7 +227,8 @@ over the channel `kinhin/updates`; `UpdateController` keeps where things stand f
 3. Port the Swift `*Model` and its tests: derived data and forms to `models/`, anything that follows the daemon to a `LiveController` in `state/`, created in `app.dart`.
 4. Add the strings in the area's own file, run the import, and run slang.
 5. Build the page in `pages/<area>/` from `PageLayout`, `AppCard`, `AppRow`, the fields and the choices. Sheets use `showSheet` with `AppSheet`; one that several pages open goes in
-   `sheets/`.
+   `sheets/`. What they bring: Return presses the primary button (`DefaultButton`), texts can be selected (`Selectable`; a row that opens something keeps its clicks).
+   Give a button whose label is only a verb a `semanticLabel` with its target; `test/ui/labels_test.dart` fails when two buttons of a page sound the same.
 6. Test each action and its failure through the whole app, and add the page and each of its sheets to a `testLayout`.
 
 ## 9. Not there yet
@@ -240,6 +241,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. "Start daemon" needs the CLI inside the app's bundle.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
+- **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).
 - **Tray:** not tried on macOS and Windows. Its shortcuts show on macOS only, because they work nowhere else.
 - **Notifications and staying awake:** not tried on macOS and Windows. On Linux a notification names the app `kinhin_app` until [11](11-packaging-release.md) decides its name.
 - **Shortcuts and Siri:** not tried on a Mac. Auto-resume and diagnostics wait for the daemon's methods. `doctor` must answer with `ready` and `checks`, as `kinhin doctor --json` does.
@@ -248,7 +250,7 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Title bar:** the system's.
 - **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
   the same change here until the Swift app is gone.
-- **Translations:** 70 to 87 strings of each page group are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
+- **Translations:** about 750 of the 1,850 strings are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
   ("s 6.2").
 - **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)). So far the pages were compared by eye.
 - **Version banner:** a release build must pass `--dart-define=KINHIN_VERSION=…`, or the app cannot tell that the daemon is outdated.

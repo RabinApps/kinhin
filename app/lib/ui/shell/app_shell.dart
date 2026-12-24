@@ -62,8 +62,21 @@ class _AtLeast extends StatelessWidget {
   }
 }
 
-class _Shell extends StatelessWidget {
+class _Shell extends StatefulWidget {
   const _Shell();
+
+  @override
+  State<_Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<_Shell> {
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  /// What the sidebar's shortcut does in a narrow window.
+  void _toggleDrawer() {
+    final scaffold = _scaffold.currentState!;
+    scaffold.isDrawerOpen ? scaffold.closeDrawer() : scaffold.openDrawer();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,10 +89,10 @@ class _Shell extends StatelessWidget {
     final onMac = defaultTargetPlatform == TargetPlatform.macOS;
     return CallbackShortcuts(
       bindings: {
-        if (widthClass.hasSidebar)
-          SingleActivator(LogicalKeyboardKey.keyS, meta: onMac, control: !onMac, alt: true): context
-              .read<ShellModel>()
-              .toggleSidebar,
+        if (widthClass.hasSidebar || widthClass.isNarrow)
+          SingleActivator(LogicalKeyboardKey.keyS, meta: onMac, control: !onMac, alt: true): widthClass.isNarrow
+              ? _toggleDrawer
+              : context.read<ShellModel>().toggleSidebar,
         // On macOS it belongs to the row in the app's menu.
         if (!onMac)
           const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
@@ -88,6 +101,7 @@ class _Shell extends StatelessWidget {
       child: Focus(
         autofocus: true,
         child: Scaffold(
+          key: _scaffold,
           drawer: widthClass.isNarrow ? const _NavigationDrawer() : null,
           drawerScrimColor: context.colors.scrim,
           // One Flex for all widths, so that the page keeps its state across the breakpoints.
@@ -101,7 +115,10 @@ class _Shell extends StatelessWidget {
               else
                 SizedBox(
                   width: widthClass.hasSidebar && !folded ? 208 : 56,
-                  child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
+                  child: Navigation(
+                    iconsOnly: !widthClass.hasSidebar || folded,
+                    toggle: SidebarToggle(folded: folded, hasRoom: widthClass.hasSidebar),
+                  ),
                 ),
               Expanded(child: _Page(widthClass)),
             ],

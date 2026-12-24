@@ -15,6 +15,12 @@ FleetOverview _overview({
   HostUsage? host,
   Map<String, int>? queueByRepo,
   int jobCapacity = 0,
+  int queueDepth = 1,
+  Map<String, int> runningByRepo = const {},
+  String? slowdown,
+  int? every,
+  ReferenceDate? polledAt,
+  ReferenceDate? budgetBackAt,
   List<FleetJobsReportEntry>? queued,
 }) => FleetOverview(
   FleetStatus(
@@ -22,13 +28,17 @@ FleetOverview _overview({
     desired: 1,
     jobCapacity: jobCapacity,
     paused: false,
-    queueDepth: 0,
+    queueDepth: queueDepth,
     records: records,
     running: true,
     updatedAt: _date,
     host: host,
     queueByRepo: queueByRepo,
-    runningByRepo: const {},
+    runningByRepo: runningByRepo,
+    pollSlowdown: slowdown,
+    currentPollInterval: every,
+    queuePolledAt: polledAt,
+    rateLimitResetAt: budgetBackAt,
     queuedJobs: queued,
   ),
   now: _date.toDateTime(),
@@ -37,6 +47,8 @@ FleetOverview _overview({
 InstanceView _instance({ResourceUsage? usage}) => _overview(
   records: [VmRecord(id: 'a', phase: VmPhase.warm, createdAt: _date, updatedAt: _date, usage: usage)],
 ).lanes.single.instances.single;
+
+List<String> _lines(FleetOverview overview) => AppLocale.en.buildSync().summaryLines(overview, clock: (_) => '9:10');
 
 void main() {
   final t = AppLocale.en.buildSync();
@@ -70,17 +82,52 @@ void main() {
   });
 
   test('the summary leaves out what the daemon does not say', () {
-    expect(t.summaryTitle(_overview().status), 'Queue 0 · Desired 1 · Cap 2');
-    expect(t.summaryLines(_overview()), isEmpty);
+    expect(t.summaryTitle(_overview().status), 'Queue 1 · Desired 1 · Cap 2');
+    expect(_lines(_overview()), isEmpty);
     expect(
-      t.summaryLines(
+      _lines(
         _overview(
           host: const HostUsage(cpuPercent: 33.6, memoryUsedGb: 21, memoryTotalGb: 64),
           queueByRepo: {'b': 1, 'a': 1, 'c': 2},
         ),
       ),
-      ['Host · CPU 34% · RAM 21.0/64 GB', 'queued: c ×2, a ×1, b ×1'],
+      ['Host · CPU 34% · RAM 21.0/64 GB', 'queued: c ×2, a ×1'],
     );
+    // Numbers by repository that contradict the counters are out of date.
+    expect(_lines(_overview(queueDepth: 0, queueByRepo: {'a': 1})), isEmpty);
+  });
+
+  test('the summary says why the daemon looks less often, and has at most four lines', () {
+    ReferenceDate after(int seconds) => ReferenceDate(_date.seconds + seconds);
+    expect(_lines(_overview(slowdown: 'idle', every: 60, polledAt: after(-42))), [
+      'Queue age 42s · checking every 60s (idle)',
+    ]);
+    expect(_lines(_overview(slowdown: 'maintenance', every: 60)), ['checking every 60s (maintenance)']);
+    // An older daemon also sends the time while it is idle, and a time that has passed says nothing.
+    expect(_lines(_overview(slowdown: 'idle', every: 60, budgetBackAt: after(600))), hasLength(1));
+    expect(_lines(_overview(slowdown: 'API budget low', every: 60, budgetBackAt: after(-1))), hasLength(1));
+    final lines = _lines(
+      _overview(
+        slowdown: 'API budget low',
+        every: 60,
+        budgetBackAt: after(600),
+        host: const HostUsage(memoryUsedGb: 21, memoryTotalGb: 64),
+        queueByRepo: {'a': 1},
+        runningByRepo: {'b': 1},
+        records: [const VmRecord(id: 'a', phase: VmPhase.busy, createdAt: _date, updatedAt: _date)],
+      ),
+    );
+    expect(lines, [
+      'checking every 60s (API budget low)',
+      'Host · RAM 21.0/64 GB',
+      "The forge's API budget is running low; polling is slowed until it resets at 9:10.",
+      'queued: a ×1',
+    ]);
+  });
+
+  test('what is around a job depends on the runtime', () {
+    expect([for (final runtime in RuntimeId.known) t.isolationWord(runtime)], ['VM', 'VM', 'Container', 'Unisolated']);
+    expect(t.isolationWord(const RuntimeId('qemu')), isNull);
   });
 
   test('counts instances with and without a cap', () {
@@ -104,7 +151,7 @@ void main() {
     final overview = _overview(
       queued: const [FleetJobsReportEntry(forge: 'github', name: 'build')],
     );
-    expect(t.queuedJobLines(overview.queue.single), isEmpty);
+    expect(t.queuedJobLines(overview.queue.single), ['GitHub']);
     expect(t.queueSummary(overview), 'Oldest first · 1 queued');
     expect(t.queueSummary(_overview()), 'Oldest first');
   });

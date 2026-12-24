@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
+import 'package:kinhin_app/models/task_draft.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/schema/sandbox_status.dart';
 import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/state/task_form_controller.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_app/ui/components/choices.dart';
+import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,6 +186,40 @@ void main() {
       await _tap(tester, find.text('I understand this task is not isolated'));
       await _tap(tester, _button('Add Task'));
       expect(saved('report').isolation, ConfigTaskIsolation.none);
+    });
+
+    testWidgets('says whether the sandbox users are there', (tester) async {
+      client.host.system = HostSystem.macos;
+      await openForm(tester);
+      await _tap(tester, find.text('Sandboxed'));
+      expect(find.text('The sandbox users are installed.'), findsOneWidget);
+      client.isolation.users = const SandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup');
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("The sandbox users aren't installed."), findsOneWidget);
+      expect(find.text('sudo kinhin sandbox setup'), findsOneWidget);
+      expect(_button('Copy command'), findsOneWidget);
+      client.isolation.users = null;
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The sandbox users are'), findsNothing);
+      await _tap(tester, find.descendant(of: find.byType(AppSheet), matching: find.text('VM')));
+      expect(find.byType(CopyButton), findsNothing);
+    });
+
+    testWidgets('hides the value of a variable, also after it was shown', (tester) async {
+      await openForm(tester);
+      final field = find.descendant(of: _field('Value'), matching: find.byType(EditableText));
+      bool hidden() => tester.widget<EditableText>(field).obscureText;
+      await _type(tester, 'Value', 'production');
+      expect(hidden(), isTrue);
+      await _tap(tester, find.descendant(of: _field('Value'), matching: find.byTooltip('Show value')));
+      expect(hidden(), isFalse);
+      await _tap(tester, _field('Name').first);
+      expect(hidden(), isTrue);
+      await _tap(tester, find.descendant(of: _field('Value'), matching: find.byTooltip('Show value')));
+      await _tap(tester, find.byTooltip('Hide value'));
+      expect(hidden(), isTrue);
     });
 
     testWidgets('variables and secrets get their own lines', (tester) async {
@@ -371,5 +409,19 @@ void main() {
   testLayout('Edit of a VM task', demo, open: sheet(1, task: 'weekly-release-notes'));
   testLayout('Edit of a sandboxed task', demo, open: sheet(1, task: 'nightly-backup'));
   testLayout('Edit of a task without isolation', demo, open: sheet(1, task: 'legacy-script'));
+  testLayout(
+    'New Task without sandbox users',
+    () => demo()
+      ..host.system = HostSystem.macos
+      ..isolation.users = const SandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup'),
+    open: sheet(
+      0,
+      then: (tester) async {
+        final modes = tester.widget<AppSegments<TaskMode>>(find.byType(AppSegments<TaskMode>));
+        modes.onChanged!(TaskMode.sandboxed);
+        await tester.pumpAndSettle();
+      },
+    ),
+  );
   testLayout('Run a Command', demo, open: sheet(1));
 }

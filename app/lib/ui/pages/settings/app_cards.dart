@@ -80,6 +80,7 @@ class CommandLineCard extends StatelessWidget {
               AppButton(
                 action,
                 small: true,
+                semanticLabel: context.t.common.about(action: action, name: t.title),
                 onPressed: settings.canAct
                     ? () => runAction(context, settings.installCommandLineTool, failureTitle: t.failed)
                     : null,

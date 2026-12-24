@@ -31,6 +31,8 @@
     "imageMissing": "{image} non ancora preparata — richiede tempo, una sola volta",
     "imageBuilding": "Preparazione dell'immagine runner: richiede tempo…",
     "cost": "La preparazione dell'immagine macOS scarica e occupa circa {gb} GB e richiede circa {time}, una sola volta. La flotta può essere avviata nel frattempo: continua in background e i job macOS iniziano al termine. I runtime Linux sono molto più piccoli.",
+    "imagesHint": "Immagini extra, ad esempio una su base Xcode o su base Linux. Ognuna ha la propria base e viene ricostruita separatamente. Un'immagine con nome Linux rimuove automaticamente l'etichetta `macos` della flotta.",
+    "servesLinux": "tart sta servendo job Linux — la sua immagine di base si sceglie sotto Job Linux. Aggiungere un'immagine macOS in Altre immagini così i job macOS hanno ancora dove girare.",
     "costTime": "Da 20 a 60 minuti",
     "rebuildTitle": "Ricostruire l'immagine runner?",
     "rebuildMessage": "Questo sostituisce l'immagine esistente con una nuova creata dall'immagine di base selezionata e richiede tempo. Le VM in esecuzione continuano a funzionare; quelle nuove usano l'immagine ricostruita.",

@@ -117,6 +117,12 @@ class _Translations$shell$es extends Translations$shell$en {
 
   // Translations
   @override
+  String get showSidebar => 'Mostrar barra lateral';
+  @override
+  String get hideSidebar => 'Ocultar barra lateral';
+  @override
+  String get sidebarNeedsRoom => 'Ensancha la ventana para mostrar la barra lateral';
+  @override
   String notResponding({required Object reason}) => 'La flota no responde: ${reason}';
 }
 
@@ -147,6 +153,10 @@ class _Translations$common$es extends Translations$common$en {
   String get copied => 'Copiado';
   @override
   String copyNamed({required Object name}) => 'Copiar ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'Eliminar ${name}';
+  @override
+  String get working => 'En curso';
   @override
   String get add => 'Agregar';
   @override
@@ -200,6 +210,8 @@ class _Translations$jobs$es extends Translations$jobs$en {
   // Translations
   @override
   String get succeeded => 'Listo.';
+  @override
+  String byHand({required Object command}) => '\nTambién puedes ejecutar esto en Terminal: ${command}';
   @override
   String get cancelled => 'Cancelado.';
 }
@@ -275,6 +287,8 @@ class _Translations$fleet$es extends Translations$fleet$en {
   late final _Translations$fleet$state$es state = _Translations$fleet$state$es._(_root);
   @override
   late final _Translations$fleet$actions$es actions = _Translations$fleet$actions$es._(_root);
+  @override
+  late final _Translations$fleet$actionNamed$es actionNamed = _Translations$fleet$actionNamed$es._(_root);
   @override
   late final _Translations$fleet$actionFailed$es actionFailed = _Translations$fleet$actionFailed$es._(_root);
   @override
@@ -606,6 +620,8 @@ class _Translations$tasks$es extends Translations$tasks$en {
   String get back => '‹ Todas las tareas';
   @override
   String get runNow => 'Ejecutar ahora';
+  @override
+  String runNamed({required Object name}) => 'Ejecutar ${name} ahora';
   @override
   String get edit => 'Editar…';
   @override
@@ -1320,6 +1336,16 @@ class _Translations$diagnostics$containers$es extends Translations$diagnostics$c
   @override
   String get delete => 'Eliminar…';
   @override
+  String startNamed({required Object name}) => 'Iniciar contenedor ${name}';
+  @override
+  String stopNamed({required Object name}) => 'Detener contenedor ${name}';
+  @override
+  String restartNamed({required Object name}) => 'Reiniciar contenedor ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'Eliminar contenedor ${name}';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'Eliminar volumen ${name}';
+  @override
   String stopTitle({required Object name}) => '¿Detener el contenedor “${name}”?';
   @override
   String get stopMessage => 'Parece un runner de CI de kinhin: al detenerlo se cancela el trabajo que esté ejecutando.';
@@ -1414,6 +1440,37 @@ class _Translations$fleet$actions$es extends Translations$fleet$actions$en {
   String get moveUp => 'Subir';
   @override
   String get moveDown => 'Bajar';
+}
+
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$es extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'Iniciar la flota';
+  @override
+  String get starting => 'Iniciando la flota';
+  @override
+  String get stop => 'Detener la flota';
+  @override
+  String get stopping => 'Deteniendo la flota';
+  @override
+  String runNext({required Object name}) => 'Ejecutar ${name} a continuación';
+  @override
+  String clearNext({required Object name}) => 'Quitar «Ejecutar siguiente» de ${name}';
+  @override
+  String pipeline({required Object id}) => 'Mostrar el pipeline de ${id}';
+  @override
+  String viewJob({required Object name}) => 'Ver trabajo ${name}';
+  @override
+  String requeue({required Object account}) => 'Reponer en cola los trabajos en cola de ${account}';
+  @override
+  String skip({required Object account}) => 'Omitir los trabajos en cola de ${account}';
+  @override
+  String get dismissDisk => 'Descartar el aviso de presión de disco';
 }
 
 // Path: fleet.actionFailed
@@ -1512,6 +1569,8 @@ class _Translations$fleet$lane$es extends Translations$fleet$lane$en {
       );
   @override
   String pool({required Object name}) => 'pool ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$es isolation = _Translations$fleet$lane$isolation$es._(_root);
 }
 
 // Path: fleet.jobs
@@ -1967,6 +2026,10 @@ class _Translations$isolation$users$es extends Translations$isolation$users$en {
   @override
   String get idle => 'Libre';
   @override
+  String get ready => 'Los usuarios del sandbox están instalados.';
+  @override
+  String get checking => 'Comprobando los usuarios del sandbox…';
+  @override
   String get missingBanner =>
       'Los usuarios del sandbox no están instalados. Hasta entonces se rechazan las tareas estrictas en sandbox.';
   @override
@@ -2159,6 +2222,11 @@ class _Translations$runtimesPage$split$es extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'Reparto entre entornos de ejecución';
+  @override
+  String lockHint({required Object name}) =>
+      'Bloquear la parte de ${name} para que los demás controles deslizantes no la modifiquen';
+  @override
+  String unlockHint({required Object name}) => 'Desbloquear ${name}';
   @override
   String lockShare({required Object name}) => 'Bloquear parte de ${name}';
   @override
@@ -2936,6 +3004,12 @@ class _Translations$setup$mac$es extends Translations$setup$mac$en {
   String cost({required Object gb, required Object time}) =>
       'Preparar la imagen de macOS descarga y almacena unos ${gb} GB y tarda aproximadamente ${time}, solo una vez. Puedes iniciar la flota mientras tanto: continúa en segundo plano y los trabajos de macOS comienzan al terminar. Los entornos de ejecución de Linux son mucho más pequeños.';
   @override
+  String get imagesHint =>
+      'Imágenes preparadas adicionales, por ejemplo una sobre una base de Xcode o de Linux. Cada una tiene su propia base y se recompila por separado. Una imagen con nombre de Linux quita automáticamente la etiqueta `macos` de la flota.';
+  @override
+  String get servesLinux =>
+      'tart está atendiendo trabajos de Linux: su imagen base se elige abajo, en Trabajos de Linux. Agrega una imagen de macOS en Más imágenes para que los trabajos de macOS tengan dónde ejecutarse.';
+  @override
   String get costTime => 'De 20 a 60 minutos';
   @override
   String get rebuildTitle => '¿Recompilar la imagen del runner?';
@@ -3377,6 +3451,8 @@ class _Translations$tasks$check$es extends Translations$tasks$check$en {
   String get button => 'Comprobación';
   @override
   String get running => 'Comprobando en el runner…';
+  @override
+  String checked({required Object time}) => 'Comprobado: ${time}';
   @override
   String get never =>
       'Aún no se ha comprobado. Una comprobación inicia una vez la VM, el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.';
@@ -3926,6 +4002,21 @@ class _Translations$accounts$card$hint$es extends Translations$accounts$card$hin
   @override
   String get mac =>
       'Usa una ruta para un repositorio (o proyecto), o un nombre de grupo/organización para atender todo lo que contiene. El token se guarda en tu Llavero, nunca en un archivo.';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$es extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'Contenedor';
+  @override
+  String get none => 'Sin aislamiento';
 }
 
 // Path: isolation.levels.vm
