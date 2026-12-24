@@ -380,6 +380,19 @@ void main() {
       expect(find.text('No routes — every job uses the default pool.'), findsOneWidget);
     });
 
+    testWidgets('one that was just added is not called a second one while the sheet goes', (tester) async {
+      await open(tester);
+      await _tap(tester, _button('Add Route…'));
+      await _type(tester, _field('Repository or workflow pattern'), 'acme/new', enter: false);
+      await tester.tap(_button('Add'));
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(find.textContaining('already exists'), findsNothing);
+      }
+      await tester.pumpAndSettle();
+      expect((await config()).runtimes!.routes!.last.pattern, 'acme/new');
+    });
+
     testWidgets('Enter adds, and a refusal keeps the sheet', (tester) async {
       await open(tester);
       await _tap(tester, _button('Add Route…'));
