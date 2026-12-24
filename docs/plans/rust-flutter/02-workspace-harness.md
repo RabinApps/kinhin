@@ -30,6 +30,15 @@ Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (cont
 8. Point `Tests/E2E` at any engine and host: the binary under test, the OS and the runtime are inputs, and the unhappy cases are one shared list. Exit: the suite runs against the Swift daemon and reports each missing cell. Test: quick tier on three OSes.
 9. **Done.** The core language is Rust ([decision log](decision-log.md)).
 
+## Found while building the crates
+Settle these before the crate named last in each line starts.
+- `kinhin-schema` and `kinhin-domain` each have a reference date, an open enum and a secret type. Keep one of each: `kinhin-plan`.
+- `HostOs` has only macOS and Linux. Windows needs a case: `kinhin-plan`.
+- The `Runtime` and `Forge` traits take no `CancellationToken` yet, which [section 4 of the core design](rust-core.md) asks for: `kinhin-runtimes`, `kinhin-forges`.
+- `existing_instance_ids` leaves out names that are not kinhin's, so images need their own listing: `kinhin-images`.
+- The generated types neither check that a payload is an object nor answer an unknown method, and require `LogEntry.seq`, which Swift reads as 0 when missing: `kinhin-daemon`.
+- No CI job runs the Dart tests of the schema package yet: `app/`.
+
 ## Test migration
 Nothing ports yet. `KinhinTestSupport` fakes are catalogued in the testkit README.
 

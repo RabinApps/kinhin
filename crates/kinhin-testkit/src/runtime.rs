@@ -1,0 +1,257 @@
+//! An in-memory [`Runtime`], and the suite every runtime has to pass.
+
+pub mod conformance;
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use kinhin_domain::{
+    InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
+    RuntimeId, Secret, ShellResult,
+};
+
+use crate::control::{Control, FakeError, lock};
+
+/// What a [`FakeRuntime`] is asked to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RuntimeOperation {
+    /// [`Runtime::provision`]; the subject is the instance, as for every call about one.
+    Provision,
+    /// [`Runtime::await_ready`].
+    AwaitReady,
+    /// [`Runtime::require_verified_connections`].
+    RequireVerifiedConnections,
+    /// [`Runtime::exec_registration`].
+    ExecRegistration,
+    /// [`Runtime::stream_exec`].
+    StreamExec,
+    /// [`Runtime::existing_instance_ids`], and the one listing behind [`Runtime::state`] and [`Runtime::states`].
+    List,
+    /// [`Runtime::registration_script`].
+    RegistrationScript,
+    /// [`Runtime::teardown`].
+    Teardown,
+}
+
+impl RuntimeOperation {
+    /// Every operation.
+    pub const ALL: [Self; 8] = [
+        Self::Provision,
+        Self::AwaitReady,
+        Self::RequireVerifiedConnections,
+        Self::ExecRegistration,
+        Self::StreamExec,
+        Self::List,
+        Self::RegistrationScript,
+        Self::Teardown,
+    ];
+}
+
+struct State {
+    instances: BTreeMap<InstanceId, InstanceState>,
+    health: RuntimeHealth,
+    address: Option<String>,
+    responses: Vec<(String, ShellResult)>,
+    live_output: Option<Vec<String>>,
+    routes: Vec<RepoRoute>,
+    scripts: Vec<String>,
+}
+
+/// A runtime that keeps its instances in a map. It starts out healthy and empty, every command succeeds with no output,
+/// and it has no live step output. [`control`](FakeRuntime::control) makes calls fail or wait.
+pub struct FakeRuntime {
+    id: RuntimeId,
+    state: Mutex<State>,
+    control: Control<RuntimeOperation, RuntimeError>,
+}
+
+impl FakeRuntime {
+    /// A runtime with this identity. Like the real ones, only Tart's instances have an address.
+    #[must_use]
+    pub fn new(id: RuntimeId) -> Self {
+        let state = State {
+            instances: BTreeMap::new(),
+            health: RuntimeHealth::Ready,
+            address: (id == RuntimeId::Tart).then(|| "192.168.64.5".to_owned()),
+            responses: Vec::new(),
+            live_output: None,
+            routes: Vec::new(),
+            scripts: Vec::new(),
+        };
+        Self {
+            id,
+            state: Mutex::new(state),
+            control: Control::default(),
+        }
+    }
+
+    /// A runtime whose tool does not work: every call that asks it something fails.
+    #[must_use]
+    pub fn unreachable(id: RuntimeId) -> Self {
+        let runtime = Self::new(id);
+        runtime.set_health(RuntimeHealth::Broken("injected failure".to_owned()));
+        for operation in RuntimeOperation::ALL {
+            runtime
+                .control
+                .fail_always(operation, || FakeError::new("injected failure").into());
+        }
+        runtime
+    }
+
+    /// The recorded calls and planned failures.
+    pub const fn control(&self) -> &Control<RuntimeOperation, RuntimeError> {
+        &self.control
+    }
+
+    /// Sets the state of an instance, as if it was changed from outside; [`InstanceState::Gone`] removes it.
+    pub fn set_state(&self, id: &InstanceId, state: InstanceState) {
+        let mut fake = lock(&self.state);
+        match state {
+            InstanceState::Gone => drop(fake.instances.remove(id)),
+            InstanceState::Running | InstanceState::Stopped => drop(fake.instances.insert(id.clone(), state)),
+        }
+    }
+
+    /// Sets what [`Runtime::health`] answers.
+    pub fn set_health(&self, health: RuntimeHealth) {
+        lock(&self.state).health = health;
+    }
+
+    /// Answers every command whose script contains `fragment` with `result`. The first match wins.
+    pub fn respond_to(&self, fragment: impl Into<String>, result: ShellResult) {
+        lock(&self.state).responses.push((fragment.into(), result));
+    }
+
+    /// Gives the runtime live step output, in these pieces.
+    pub fn set_live_output(&self, chunks: &[&str]) {
+        lock(&self.state).live_output = Some(chunks.iter().map(|chunk| (*chunk).to_owned()).collect());
+    }
+
+    /// The route of each [`Runtime::provision`] that succeeded, in order.
+    pub fn routes(&self) -> Vec<RepoRoute> {
+        lock(&self.state).routes.clone()
+    }
+
+    /// Every script that ran in an instance, in order.
+    pub fn scripts(&self) -> Vec<String> {
+        lock(&self.state).scripts.clone()
+    }
+
+    /// Nothing runs in an instance that is not running.
+    fn require_running(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        match lock(&self.state).instances.get(id) {
+            Some(InstanceState::Running) => Ok(()),
+            _ => Err(FakeError::new(format!("{id} is not running")).into()),
+        }
+    }
+}
+
+#[async_trait]
+impl Runtime for FakeRuntime {
+    fn id(&self) -> RuntimeId {
+        self.id
+    }
+
+    async fn health(&self) -> RuntimeHealth {
+        lock(&self.state).health.clone()
+    }
+
+    async fn provision(&self, id: &InstanceId, route: &RepoRoute) -> Result<(), RuntimeError> {
+        self.control.enter(RuntimeOperation::Provision, id).await?;
+        self.set_state(id, InstanceState::Running);
+        lock(&self.state).routes.push(route.clone());
+        Ok(())
+    }
+
+    async fn await_ready(&self, id: &InstanceId, _timeout: Duration) -> Result<Option<String>, RuntimeError> {
+        self.control.enter(RuntimeOperation::AwaitReady, id).await?;
+        self.require_running(id)?;
+        Ok(lock(&self.state).address.clone())
+    }
+
+    fn require_verified_connections(&self, id: &InstanceId) {
+        self.control.record(RuntimeOperation::RequireVerifiedConnections, id);
+    }
+
+    async fn exec_registration(
+        &self,
+        id: &InstanceId,
+        _ip: Option<&str>,
+        script: Secret<String>,
+        _timeout: Duration,
+    ) -> Result<ShellResult, RuntimeError> {
+        self.control.enter(RuntimeOperation::ExecRegistration, id).await?;
+        self.require_running(id)?;
+        let mut state = lock(&self.state);
+        state.scripts.push(script.expose().clone());
+        let response = state
+            .responses
+            .iter()
+            .find(|(fragment, _)| script.expose().contains(fragment));
+        Ok(response.map(|(_, result)| result.clone()).unwrap_or_default())
+    }
+
+    async fn stream_exec(
+        &self,
+        id: &InstanceId,
+        _ip: Option<&str>,
+        script: &str,
+        _timeout: Duration,
+        out: &dyn OutputSink,
+    ) -> Result<(), RuntimeError> {
+        self.control.enter(RuntimeOperation::StreamExec, id).await?;
+        self.require_running(id)?;
+        let chunks = lock(&self.state)
+            .live_output
+            .clone()
+            .ok_or(RuntimeError::StreamUnsupported)?;
+        lock(&self.state).scripts.push(script.to_owned());
+        for chunk in chunks {
+            out.write(&chunk);
+        }
+        Ok(())
+    }
+
+    async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
+        self.control.enter(RuntimeOperation::List, "").await?;
+        Ok(lock(&self.state).instances.keys().cloned().collect())
+    }
+
+    async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        self.control.enter(RuntimeOperation::List, id).await?;
+        Ok(lock(&self.state)
+            .instances
+            .get(id)
+            .copied()
+            .unwrap_or(InstanceState::Gone))
+    }
+
+    async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
+        self.control.enter(RuntimeOperation::List, "").await?;
+        let state = lock(&self.state);
+        let of = |id: &InstanceId| state.instances.get(id).copied().unwrap_or(InstanceState::Gone);
+        Ok(ids.iter().map(|id| (id.clone(), of(id))).collect())
+    }
+
+    /// `register <instance> x<count> at <url> with <token>`.
+    async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
+        self.control
+            .enter(RuntimeOperation::RegistrationScript, request.instance)
+            .await?;
+        Ok(Secret::new(format!(
+            "register {} x{} at {} with {}",
+            request.instance,
+            request.runner_count,
+            request.forge.registration_url(),
+            request.token.expose()
+        )))
+    }
+
+    async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        self.control.enter(RuntimeOperation::Teardown, id).await?;
+        self.set_state(id, InstanceState::Gone);
+        Ok(())
+    }
+}

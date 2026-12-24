@@ -19,6 +19,7 @@
 #                  bash scripts/ci-changes-test.sh
 #                  bash scripts/e2e-select-test.sh
 #                  bash scripts/ci-delete-artifacts-test.sh
+# and with .github/workflows/rust.yml: scripts/rust-check.sh, the Rust workspace.
 # The String Catalog checks (scripts/l10n-lint.sh) are L10nCatalogTests, so CI's `swift test` already runs
 # them; here they get their own stage so a --fast run covers them too.
 # The release-only build (KinhinTestSupport is testable-only) stays CI-only:
@@ -30,8 +31,14 @@
 #   scripts/check.sh --changed  path-aware: use scripts/ci-changes.sh against the merge-base with origin/develop
 #                               (plus uncommitted changes) so doc/website/skills/video/design-only changes skip the
 #                               Swift gates and CLI/app-only changes narrow the test filter. Combine with --fast/--serial.
+#   scripts/check.sh --rust     run scripts/rust-check.sh and nothing else (needs no Swift). Combine with --fast.
 #   scripts/check.sh --stdin    read changed paths (one per line) from stdin and gate on those (for testing/CI).
 #   scripts/check.sh --base R   base ref for --changed (default: merge-base with origin/develop, then origin/main).
+#
+# The Rust gate also runs at the end of a default run when cargo is installed, with the same --fast. A machine without
+# cargo skips it with a note, so Swift work needs no Rust. With cargo but without the tools the gate uses, it fails and
+# names the command that installs them, because a silent skip would look like a pass. --changed and --stdin run it only when
+# scripts/ci-changes.sh says Rust changed.
 #
 # --parallel runs each test in its own worker process: about 5.5 minutes instead of 8.5 here. Never combine it
 # with ThreadSanitizer; scripts/tsan.sh stays serial on purpose.
@@ -59,6 +66,7 @@ trap cleanup EXIT
 
 run_test=1
 parallel=1
+rust_only=0
 changed=0
 use_stdin=0
 base_ref=""
@@ -66,13 +74,14 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --fast) run_test=0; shift ;;
         --serial) parallel=0; shift ;;
+        --rust) rust_only=1; shift ;;
         --changed) changed=1; shift ;;
         --stdin) use_stdin=1; shift ;;
         --base)
-            [[ $# -ge 2 ]] || { echo "usage: $0 [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2; exit 2; }
+            [[ $# -ge 2 ]] || { echo "usage: $0 [--rust] [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2; exit 2; }
             base_ref="$2"; shift 2 ;;
         *)
-            echo "usage: $0 [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2
+            echo "usage: $0 [--rust] [--fast] [--serial] [--changed] [--stdin] [--base REF]" >&2
             exit 2
             ;;
     esac
@@ -82,6 +91,15 @@ stage() {
     echo ""
     echo "==> $1"
 }
+
+run_rust_gate() {
+    if [[ $run_test -eq 1 ]]; then bash scripts/rust-check.sh; else bash scripts/rust-check.sh --fast; fi
+}
+
+if [[ $rust_only -eq 1 ]]; then
+    run_rust_gate
+    exit 0
+fi
 
 # The same places scripts/install-test.sh looks.
 has_openssl3() {
@@ -96,6 +114,7 @@ has_openssl3() {
 swift=1
 filter=""
 website=1
+rust=1
 if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
     files_tmp="$(mktemp)"
     run_all=0
@@ -136,13 +155,16 @@ if [[ $changed -eq 1 || $use_stdin -eq 1 ]]; then
         swift=1
         filter=""
         website=1
+        rust=1
     else
         ci_out="$(bash scripts/ci-changes.sh --stdin < "$files_tmp")"
         swift="$(printf '%s\n' "$ci_out" | sed -n 's/^swift=//p')"
         filter="$(printf '%s\n' "$ci_out" | sed -n 's/^filter=//p')"
         website="$(printf '%s\n' "$ci_out" | sed -n 's/^website=//p')"
+        rust="$(printf '%s\n' "$ci_out" | sed -n 's/^rust=//p')"
         if [[ $swift == "true" ]]; then swift=1; else swift=0; fi
         if [[ $website == "true" ]]; then website=1; else website=0; fi
+        if [[ $rust == "true" ]]; then rust=1; else rust=0; fi
     fi
     echo "path-aware: swift=$swift filter=${filter:-<all>}"
 fi
@@ -243,6 +265,15 @@ bash scripts/e2e-select-test.sh
 
 stage "CI artifact clean-up (scripts/ci-delete-artifacts.sh test)"
 bash scripts/ci-delete-artifacts-test.sh
+
+if [[ $rust -eq 0 ]]; then
+    stage "Rust gate (skipped: no Rust changes per ci-changes.sh)"
+elif command -v cargo >/dev/null 2>&1; then
+    stage "Rust gate (scripts/rust-check.sh)"
+    run_rust_gate
+else
+    stage "Rust gate (SKIPPED: cargo is not installed. CI runs it)"
+fi
 
 echo ""
 echo "check: all gates passed"

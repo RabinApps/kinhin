@@ -1,0 +1,633 @@
+{
+  "ca-bundle.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "telemetry": {
+      "ca_file": "/etc/ssl/cert.pem",
+      "enabled": true,
+      "endpoint": "https://collector.example.com:4318"
+    }
+  },
+  "containers.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "container": {
+      "base_image": "ubuntu:24.04",
+      "cpus": 4,
+      "disk_gb": 20,
+      "docker": {
+        "build_cache": true,
+        "build_cache_gb": 20,
+        "cache": true
+      },
+      "enabled": true,
+      "flags": [
+        "--shm-size",
+        "2g"
+      ],
+      "fleet_labels": true,
+      "image": "kinhin-ci-linux",
+      "labels": [
+        "linux"
+      ],
+      "memory_gb": 8,
+      "min_idle": 0,
+      "platform": "linux/arm64",
+      "pools": {
+        "big": {
+          "docker": {
+            "build_cache": false,
+            "build_cache_gb": 10,
+            "cache": false
+          },
+          "image": "kinhin-ci-big",
+          "labels": [
+            "big"
+          ]
+        },
+        "small": {
+          "base_image": "ubuntu:24.04",
+          "cpus": 2,
+          "default": true,
+          "disk_gb": 10,
+          "docker": false,
+          "enabled": true,
+          "flags": [
+            "--shm-size",
+            "1g"
+          ],
+          "fleet_labels": false,
+          "image": "kinhin-ci-small",
+          "labels": [
+            "small"
+          ],
+          "max": 2,
+          "memory_gb": 4,
+          "min_idle": 1,
+          "platform": "linux/arm64",
+          "provision_script": "/Users/me/small.sh",
+          "toolchains": {
+            "specs": [
+              "node@22"
+            ]
+          }
+        }
+      },
+      "provision_script": "/Users/me/linux.sh",
+      "registry_cache_ttl_hours": 24,
+      "toolchains": {
+        "brew": [],
+        "cache": null,
+        "specs": [
+          "node@22"
+        ],
+        "stacks": []
+      }
+    },
+    "docker": {
+      "base_image": "ubuntu:24.04",
+      "cpus": 4,
+      "disk_gb": 40,
+      "enabled": true,
+      "fleet_labels": true,
+      "image": "kinhin-docker",
+      "max_slots": 4,
+      "memory_gb": 8,
+      "min_idle": 1,
+      "platform": "linux/amd64",
+      "provision_script": "/Users/me/docker.sh",
+      "runtime_sandbox": "gvisor",
+      "toolchains": {
+        "specs": [
+          "node@22"
+        ]
+      }
+    },
+    "runtimes": {
+      "borrow_idle": true,
+      "budget": {
+        "appleContainer": 0.25,
+        "docker": 0.25,
+        "tart": 0.5
+      },
+      "default": "tart",
+      "routes": [
+        {
+          "isolation": "strict",
+          "pattern": "acme/widgets",
+          "runtime": "docker"
+        },
+        {
+          "pattern": "acme/widgets@CI Linux",
+          "runtime": "appleContainer"
+        }
+      ],
+      "tart": {
+        "enabled": true
+      }
+    }
+  },
+  "full.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "instance": "https://github.example.com",
+        "isolation": "none",
+        "name": "github",
+        "scale_set": {
+          "name": "kinhin-set",
+          "runner_group": "default"
+        },
+        "scope": "acme/widgets"
+      },
+      {
+        "allow_insecure_http": true,
+        "forge": "gitea",
+        "instance": "http://gitea.internal:3000",
+        "labels": [
+          "kinhin"
+        ],
+        "name": "gitea",
+        "scope": "acme"
+      },
+      {
+        "forge": "forgejo",
+        "instance": "https://codeberg.org",
+        "name": "forgejo",
+        "scope": "acme/widgets"
+      },
+      {
+        "forge": "gitlab",
+        "instance": "https://gitlab.example.com",
+        "labels": [
+          "kinhin"
+        ],
+        "name": "gitlab",
+        "scope": "group/sub/project"
+      },
+      {
+        "forge": "buildkite",
+        "labels": [
+          "queue=kinhin"
+        ],
+        "name": "buildkite",
+        "scope": "acme/default"
+      },
+      {
+        "forge": "azuredevops",
+        "instance": "https://dev.azure.com/acme",
+        "labels": [
+          "kinhin",
+          "xcode=16"
+        ],
+        "name": "azure",
+        "scope": "Default Pool"
+      },
+      {
+        "forge": "bitbucket",
+        "labels": [
+          "mac"
+        ],
+        "name": "bitbucket",
+        "scope": "acme/widgets"
+      }
+    ],
+    "auto_resume": "yes",
+    "autostart": false,
+    "base_image": "ghcr.io/acme/macos-base:latest",
+    "disk_gb": 80,
+    "forgejo": null,
+    "gitea": null,
+    "image": "macos-ci",
+    "image_labels": [
+      "macos-default"
+    ],
+    "image_min_idle": 0,
+    "images": [
+      {
+        "base_image": "ghcr.io/acme/macos-base:latest",
+        "labels": [
+          "xcode-16"
+        ],
+        "min_idle": 0,
+        "name": "xcode-16",
+        "toolchains": {
+          "specs": [
+            "node@22"
+          ]
+        },
+        "update": "notify",
+        "warm_pool": 1
+      }
+    ],
+    "isolation": "shared",
+    "labels": [
+      "self-hosted",
+      "kinhin"
+    ],
+    "max_project_images": 3,
+    "max_runners": 8,
+    "min_runners": 0,
+    "poll_interval": 30,
+    "projects": [
+      {
+        "isolation": "strict",
+        "pattern": "acme/widgets",
+        "repo_file": true,
+        "share_cache": true,
+        "toolchains": {
+          "specs": [
+            "node@22"
+          ]
+        }
+      },
+      {
+        "pattern": "acme/*"
+      }
+    ],
+    "provision_script": "/Users/me/provision.sh",
+    "repo": null,
+    "reserve": {
+      "cpu": 2,
+      "disk_gb": 10,
+      "memory_gb": 4
+    },
+    "runner_sandbox": true,
+    "runner_user_sudo": false,
+    "runners_per_vm": 1,
+    "strict_runners_per_vm": null,
+    "tart_cache": {
+      "max_age_days": 30,
+      "max_gb": 50
+    },
+    "tart_path": "/opt/homebrew/bin/tart",
+    "tart_softnet": false,
+    "token_ttl": 600,
+    "toolchain_cache": {
+      "auto_prune": false,
+      "max_age_days": 30,
+      "max_gb": 50
+    },
+    "toolchains": {
+      "brew": [
+        "xcbeautify"
+      ],
+      "cache": null,
+      "specs": [
+        "node@22",
+        "pnpm",
+        "swiftlint"
+      ],
+      "stacks": [
+        "vercel"
+      ]
+    },
+    "version": 1,
+    "vm": {
+      "cpu": 4,
+      "disk_gb": 80,
+      "ephemeral": true,
+      "memory_gb": 8
+    },
+    "vm_boot_timeout": 300,
+    "warm_max_age_minutes": 60,
+    "warm_pool": 1,
+    "x-notes": 8
+  },
+  "host.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "container_app_root": "/Volumes/ssd/container",
+    "registry_cache_path": "/Volumes/ssd/registry",
+    "runtimes": {
+      "routes": [
+        {
+          "consent": true,
+          "isolation": "none",
+          "pattern": "acme/widgets",
+          "runtime": "host"
+        }
+      ]
+    },
+    "tart_home": "/Volumes/ssd/tart",
+    "toolchain_cache_path": "/Volumes/ssd/toolchains"
+  },
+  "legacy-webhook.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "alerts": {
+      "webhook": {
+        "events": [
+          "queue"
+        ],
+        "format": "ntfy",
+        "headers_keychain": "h",
+        "min_severity": "warning",
+        "name": "ignored",
+        "notify_on_resolve": true,
+        "url": "https://hooks.example.com/x"
+      }
+    }
+  },
+  "observability.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "alerts": {
+      "cooldown_seconds": 3600,
+      "enabled": true,
+      "min_severity": "warning",
+      "notify_on_resolve": true,
+      "webhooks": [
+        {
+          "events": [
+            "disk",
+            "spawn-backoff"
+          ],
+          "format": "slack",
+          "headers_keychain": "ops-headers",
+          "min_severity": "critical",
+          "name": "ops",
+          "notify_on_resolve": false,
+          "url": "https://hooks.example.com/x"
+        }
+      ]
+    },
+    "healing": {
+      "ai": "ollama",
+      "auto": "safe",
+      "enabled": true,
+      "idle_grace": 600,
+      "idle_reclaim": "off",
+      "max_attempts": 3,
+      "ollama": {
+        "fast_model": "qwen3",
+        "host": "http://localhost:11434",
+        "keep_alive": "30m",
+        "model": "llama3.3"
+      }
+    },
+    "image_updates": {
+      "check_interval_hours": 24,
+      "mode": "off",
+      "quiet_minutes": 15
+    },
+    "placement": {
+      "enabled": true,
+      "exclude": [
+        "acme/widgets"
+      ],
+      "sizes": {
+        "large": {
+          "cpus": 8,
+          "disk_gb": 100,
+          "memory_gb": 16
+        }
+      }
+    },
+    "tasks": [
+      {
+        "artifacts": [
+          "out/**"
+        ],
+        "concurrency": "forbid",
+        "env": {
+          "CI": "1"
+        },
+        "image": "macos-ci",
+        "isolation": "strict",
+        "missed": "run-once",
+        "name": "nightly",
+        "network": [
+          "example.com",
+          "*.example.com:443",
+          "localhost:3000"
+        ],
+        "notify": false,
+        "profile": "generic",
+        "retries": 2,
+        "run": "./nightly.sh",
+        "runtime": "tart",
+        "schedule": {
+          "cron": "0 3 * * *",
+          "timezone": "Europe/London"
+        },
+        "secrets": {
+          "KEY": {
+            "env": true,
+            "keychain": "ci-key"
+          },
+          "TOKEN": "ci-token"
+        },
+        "timeout": "1h"
+      },
+      {
+        "allow_read": [
+          "~/Documents/notes"
+        ],
+        "inspect_tls": true,
+        "isolation": "shared",
+        "name": "sweep",
+        "network": [
+          "example.com"
+        ],
+        "run": "echo hi",
+        "schedule": {
+          "every": "6h"
+        }
+      },
+      {
+        "isolation": "none",
+        "name": "local",
+        "run": "echo hi",
+        "timeout": 90
+      }
+    ],
+    "telemetry": {
+      "enabled": "on",
+      "endpoint": "http://localhost:4318",
+      "export_interval": 60,
+      "export_interval_seconds": 60,
+      "headers_keychain": "otel-headers",
+      "job_attributes": [
+        "repository",
+        "workflow"
+      ],
+      "log_format": "json",
+      "log_level": "info",
+      "persist": true,
+      "prometheus_listen": "127.0.0.1:9464",
+      "protocol": "http/protobuf",
+      "resource_attributes": {
+        "deployment.environment": "ci"
+      },
+      "sampling_ratio": 0.5,
+      "signals": [
+        "metrics",
+        "traces",
+        "logs"
+      ]
+    }
+  },
+  "release-pins.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "container": {
+      "image": "kinhin-ci-linux",
+      "pools": {
+        "a": {
+          "image": "kinhin-a",
+          "labels": [
+            "a"
+          ],
+          "toolchains": {
+            "brew": [],
+            "cache": null,
+            "releases": {
+              "trimtest": {
+                "base_url": "https://mirror.example.com",
+                "checksum": null,
+                "repository": "acme/trimtest"
+              }
+            },
+            "specs": [
+              "trimtest@latest"
+            ],
+            "stacks": []
+          }
+        }
+      },
+      "toolchains": {
+        "brew": [],
+        "cache": null,
+        "releases": {
+          "trimtest": {
+            "base_url": "https://mirror.example.com",
+            "checksum": null,
+            "repository": "acme/trimtest"
+          }
+        },
+        "specs": [
+          "trimtest@latest"
+        ],
+        "stacks": []
+      }
+    },
+    "docker": {
+      "image": "kinhin-docker",
+      "toolchains": {
+        "brew": [],
+        "cache": null,
+        "releases": {
+          "trimtest": {
+            "base_url": "https://mirror.example.com",
+            "checksum": null,
+            "repository": "acme/trimtest"
+          }
+        },
+        "specs": [
+          "trimtest@latest"
+        ],
+        "stacks": []
+      }
+    },
+    "images": [
+      {
+        "labels": [
+          "tools"
+        ],
+        "name": "tools",
+        "toolchains": {
+          "brew": [],
+          "cache": null,
+          "releases": {
+            "trimtest": {
+              "base_url": "https://mirror.example.com",
+              "checksum": null,
+              "repository": "acme/trimtest"
+            }
+          },
+          "specs": [
+            "trimtest@latest"
+          ],
+          "stacks": []
+        }
+      }
+    ],
+    "projects": [
+      {
+        "pattern": "acme/widgets",
+        "toolchains": {
+          "brew": [],
+          "cache": null,
+          "releases": {
+            "trimtest": {
+              "base_url": "https://mirror.example.com",
+              "checksum": null,
+              "repository": "acme/trimtest"
+            }
+          },
+          "specs": [
+            "trimtest@latest"
+          ],
+          "stacks": []
+        }
+      }
+    ],
+    "toolchains": {
+      "releases": {
+        "trimtest": {
+          "base_url": "https://mirror.example.com/x",
+          "checksum": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "repository": "acme/trimtest"
+        }
+      },
+      "specs": [
+        "trimtest@v1.2.3"
+      ]
+    }
+  },
+  "releases.yaml": {
+    "accounts": [
+      {
+        "forge": "github",
+        "name": "github",
+        "scope": "acme/widgets"
+      }
+    ],
+    "toolchains": {
+      "specs": [
+        "shellcheck"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+[
+  {
+    "path": "crates/kinhin-schema/src/generated/",
+    "reason": "Written by the schema code generator. Its fixtures test it, and nobody edits it by hand."
+  }
+]

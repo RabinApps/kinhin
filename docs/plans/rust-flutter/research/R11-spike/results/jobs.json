@@ -1,0 +1,63 @@
+{
+  "one job": {
+    "push to running s": {
+      "n": 6,
+      "min": 1.75,
+      "median": 3.99,
+      "p95": 6.03,
+      "max": 6.03
+    },
+    "push to done s": {
+      "n": 6,
+      "min": 1.86,
+      "median": 3.99,
+      "p95": 6.03,
+      "max": 6.03
+    },
+    "push to runner removed s": {
+      "n": 6,
+      "min": 16.84,
+      "median": 19.45,
+      "p95": 24.45,
+      "max": 24.45
+    }
+  },
+  "12 jobs, 3 runners": {
+    "running s": [
+      5.2,
+      5.3,
+      5.3,
+      5.4,
+      5.4,
+      5.4,
+      5.6,
+      5.6,
+      5.7,
+      5.7,
+      5.8,
+      5.8
+    ],
+    "done s": [
+      5.3,
+      5.3,
+      5.3,
+      5.4,
+      5.4,
+      5.6,
+      5.6,
+      5.7,
+      5.7,
+      5.8,
+      5.8,
+      5.8
+    ],
+    "runners removed s": 20.2,
+    "daemon cpu s": 0.21,
+    "requests by kinhin and this script": 154
+  },
+  "memory MB": {
+    "VmRSS": 53.2,
+    "VmHWM": 53.2,
+    "threads": 11
+  }
+}

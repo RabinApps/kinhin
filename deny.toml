@@ -1,0 +1,32 @@
+# cargo deny: which dependencies the Rust workspace may take. scripts/rust-check.sh runs it.
+
+[graph]
+all-features = true
+
+[licenses]
+# kinhin is Apache-2.0, so a dependency needs a license that allows shipping it inside an Apache-2.0 binary without more
+# than a notice. Copyleft licenses, also per file such as MPL-2.0, are left out. Add one only after a review.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+# The list is a policy, not a record of today's dependencies.
+unused-allowed-license = "allow"
+
+[licenses.private]
+# kinhin's own crates are never published. LICENSE at the root covers them.
+ignore = true
+
+[advisories]
+# An entry needs an id and a reason: { id = "RUSTSEC-0000-0000", reason = "..." }.
+ignore = []
+yanked = "deny"
+
+[bans]
+multiple-versions = "warn"

@@ -1,0 +1,70 @@
+//! The calls that differ on macOS and Linux. Locks are `flock`, never `fcntl` record locks, because the Swift engine takes
+//! `flock` on the same files.
+
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::path::Path;
+
+use rustix::fs::{Access, FlockOperation, OFlags, access, flock, statvfs};
+
+use super::DiskSpace;
+
+pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
+    options.custom_flags(OFlags::NONBLOCK.bits().cast_signed())
+}
+
+pub(super) fn with_mode(options: &mut OpenOptions, mode: u32) -> &mut OpenOptions {
+    options.mode(mode)
+}
+
+pub(super) fn owner(metadata: &Metadata) -> u32 {
+    metadata.uid()
+}
+
+pub(super) fn mode(metadata: &Metadata) -> u32 {
+    metadata.mode() & 0o7777
+}
+
+pub(super) fn write_at(file: &File, data: &[u8], offset: u64) -> io::Result<usize> {
+    file.write_at(data, offset)
+}
+
+pub(super) fn create_dir(path: &Path, mode: u32) -> io::Result<()> {
+    DirBuilder::new().mode(mode).create(path)
+}
+
+pub(super) fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
+    fs::set_permissions(path, Permissions::from_mode(mode))
+}
+
+pub(super) fn set_file_mode(file: &File, mode: u32) -> io::Result<()> {
+    file.set_permissions(Permissions::from_mode(mode))
+}
+
+pub(super) fn check_executable(path: &Path) -> io::Result<()> {
+    access(path, Access::EXEC_OK).map_err(io::Error::from)
+}
+
+pub(super) fn lock_exclusive(file: &File) -> io::Result<()> {
+    flock(file, FlockOperation::LockExclusive).map_err(io::Error::from)
+}
+
+pub(super) fn try_lock_exclusive(file: &File) -> io::Result<()> {
+    flock(file, FlockOperation::NonBlockingLockExclusive).map_err(io::Error::from)
+}
+
+pub(super) fn try_lock_shared(file: &File) -> io::Result<()> {
+    flock(file, FlockOperation::NonBlockingLockShared).map_err(io::Error::from)
+}
+
+pub(super) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
+    statvfs(path).map_err(io::Error::from).map(|stat| DiskSpace {
+        available: stat.f_bavail.saturating_mul(stat.f_frsize),
+        total: stat.f_blocks.saturating_mul(stat.f_frsize),
+    })
+}
+
+pub(super) fn effective_user() -> u32 {
+    rustix::process::geteuid().as_raw()
+}

@@ -69,6 +69,12 @@ expect true "" true docs/schema/config.schema.json
 expect true "" true docs/telemetry/metrics.md docs/guide.md
 expect false "" false video/adapters/kinhin/launch.json
 expect false "" true docs/forges/azuredevops.md
+# The Rust workspace selects no Swift work, unless Swift changed too.
+expect false "" false crates/kinhin-core/src/lib.rs crates/kinhin-cli/README.md crates/allowed-dependencies.json
+expect false "" false Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml clippy.toml deny.toml
+expect false "" false scripts/rust-check.sh scripts/rust/coverage.mjs .github/workflows/rust.yml
+expect true "KinhinCLITests" false crates/kinhin-cli/src/main.rs Sources/kinhin/Main.swift
+expect true "" false crates/kinhin-core/src/lib.rs Package.swift
 # website-check script itself.
 expect false "" true scripts/website-check.sh
 
@@ -119,6 +125,28 @@ expect_jobs false false false .github/workflows/codeql.yml
 expect_jobs true true true scripts/ci-changes.sh
 expect_jobs true true true some-new-top-level-file.txt
 expect_jobs true false false video/themes/dark.json
+expect_jobs false false false crates/kinhin-core/src/lib.rs Cargo.toml
+
+expect_rust() { # expect_rust <true|false> <path>...
+    local want=$1
+    shift
+    local got
+    got=$(printf '%s\n' "$@" | bash scripts/ci-changes.sh --stdin | sed -n 's/^rust=//p')
+    if [[ $got != "$want" ]]; then
+        echo "FAIL: $* -> rust=$got (want $want)"
+        failures=$((failures + 1))
+    fi
+}
+
+expect_rust true crates/kinhin-core/src/lib.rs
+expect_rust true Cargo.lock
+expect_rust true deny.toml docs/guide.md
+expect_rust true scripts/rust/unsafe.mjs
+expect_rust true docs/schema/rpc.schema.json
+expect_rust true some-new-top-level-file.txt
+expect_rust false docs/telemetry/metrics.md
+expect_rust false Sources/KinhinKit/Core/Thing.swift
+expect_rust false Package.swift website/package.json
 
 if [[ $failures -ne 0 ]]; then
     echo "ci-changes test: $failures case(s) failed" >&2

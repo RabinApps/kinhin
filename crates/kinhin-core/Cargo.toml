@@ -9,3 +9,16 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+getrandom.workspace = true
+kinhin-domain.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["fs", "process", "time"] }
+
+[dev-dependencies]
+kinhin-testkit.workspace = true
+proptest.workspace = true
+tempfile.workspace = true

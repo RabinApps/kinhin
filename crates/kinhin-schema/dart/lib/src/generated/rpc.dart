@@ -1,0 +1,2832 @@
+// Generated from docs/schema/rpc.schema.json by crates/kinhin-schema/tests/codegen. Do not edit.
+// dart format off
+
+import '../methods.dart';
+import '../wire.dart';
+
+/// The protocol number these types describe.
+const int protocol = 1;
+
+/// Every method, by name.
+const List<MethodSpec> methods = [
+  MethodSpec(RpcMethod.benchCancel, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true)),
+  MethodSpec(RpcMethod.benchStart, gated: true, request: PayloadSpec('BenchmarkOptions', optional: false), response: PayloadSpec('BenchStartReply', optional: false)),
+  MethodSpec(RpcMethod.benchStatus, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true), response: PayloadSpec('BenchmarkRunStatus', optional: false)),
+  MethodSpec(RpcMethod.cancelTasks, gated: false),
+  MethodSpec(RpcMethod.deleteVm, gated: true, request: PayloadSpec('VMDeleteRequest', optional: false)),
+  MethodSpec(RpcMethod.drain, gated: true),
+  MethodSpec(RpcMethod.healingApprove, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
+  MethodSpec(RpcMethod.healingDismiss, gated: true, request: PayloadSpec('HealingEventRequest', optional: false)),
+  MethodSpec(RpcMethod.healingStatus, gated: false, response: PayloadSpec('HealingSnapshot', optional: false)),
+  MethodSpec(RpcMethod.logs, gated: false, response: PayloadSpec('LogEntries', optional: false)),
+  MethodSpec(RpcMethod.pause, gated: true),
+  MethodSpec(RpcMethod.pinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
+  MethodSpec(RpcMethod.ping, gated: false, response: PayloadSpec('PingReply', optional: false)),
+  MethodSpec(RpcMethod.pipelineDetail, gated: false, request: PayloadSpec('VMDeleteRequest', optional: false), response: PayloadSpec('PipelineDetail', optional: true)),
+  MethodSpec(RpcMethod.pipelineLog, gated: false, request: PayloadSpec('PipelineLogRequest', optional: false), response: PayloadSpec('PipelineLog', optional: true)),
+  MethodSpec(RpcMethod.reloadConfig, gated: true),
+  MethodSpec(RpcMethod.replaceAccountToken, gated: true, request: PayloadSpec('AccountTokenReplaceRequest', optional: false)),
+  MethodSpec(RpcMethod.replaceForgejoToken, gated: true, request: PayloadSpec('ForgejoTokenReplaceRequest', optional: false)),
+  MethodSpec(RpcMethod.replaceGiteaToken, gated: true, request: PayloadSpec('GiteaTokenReplaceRequest', optional: false)),
+  MethodSpec(RpcMethod.replaceToken, gated: true, request: PayloadSpec('TokenReplaceRequest', optional: false)),
+  MethodSpec(RpcMethod.requeueQueuedJobs, gated: true, request: PayloadSpec('ForgeJobsRequest', optional: false)),
+  MethodSpec(RpcMethod.resume, gated: true),
+  MethodSpec(RpcMethod.skipQueuedJobs, gated: true, request: PayloadSpec('ForgeJobsRequest', optional: false)),
+  MethodSpec(RpcMethod.start, gated: true),
+  MethodSpec(RpcMethod.status, gated: false, request: PayloadSpec('StatusRequest', optional: true), response: PayloadSpec('FleetStatus', optional: false)),
+  MethodSpec(RpcMethod.stop, gated: true),
+  MethodSpec(RpcMethod.telemetryStatus, gated: false, response: PayloadSpec('TelemetryStatus', optional: false)),
+  MethodSpec(RpcMethod.undrain, gated: true),
+  MethodSpec(RpcMethod.unpinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
+];
+
+/// `AccountTokenReplaceRequest`.
+final class AccountTokenReplaceRequest {
+  /// Creates the value from its fields.
+  const AccountTokenReplaceRequest({
+    required this.account,
+    required this.token,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory AccountTokenReplaceRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return AccountTokenReplaceRequest(
+      account: readField(object, 'account', readString),
+      token: readField(object, 'token', readString),
+    );
+  }
+
+  /// `account`.
+  final String account;
+
+  /// `token`.
+  final String token;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'account': account,
+    'token': token,
+  };
+}
+
+/// `AttachedForge`.
+final class AttachedForge {
+  /// Creates the value from its fields.
+  const AttachedForge({
+    required this.account,
+    required this.attributesByRepo,
+    required this.forge,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory AttachedForge.fromJson(Object? json) {
+    final object = readObject(json);
+    return AttachedForge(
+      account: readField(object, 'account', readString),
+      attributesByRepo: readField(object, 'attributesByRepo', readBool),
+      forge: readField(object, 'forge', ForgeId.fromJson),
+    );
+  }
+
+  /// `account`.
+  final String account;
+
+  /// `attributesByRepo`.
+  final bool attributesByRepo;
+
+  /// `forge`.
+  final ForgeId forge;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'account': account,
+    'attributesByRepo': attributesByRepo,
+    'forge': forge,
+  };
+}
+
+/// `BenchStartReply`.
+final class BenchStartReply {
+  /// Creates the value from its fields.
+  const BenchStartReply({
+    required this.runId,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchStartReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchStartReply(
+      runId: readField(object, 'runID', readString),
+    );
+  }
+
+  /// `runID`.
+  final String runId;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'runID': runId,
+  };
+}
+
+/// `BenchStatusRequest`.
+final class BenchStatusRequest {
+  /// Creates the value from its fields.
+  const BenchStatusRequest({
+    this.runId,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchStatusRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchStatusRequest(
+      runId: readOptional(object, 'runID', readString),
+    );
+  }
+
+  /// `runID`.
+  final String? runId;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'runID': ?runId,
+  };
+}
+
+/// `BenchmarkOptions`.
+final class BenchmarkOptions {
+  /// Creates the value from its fields.
+  const BenchmarkOptions({
+    required this.allToolchains,
+    required this.confirmed,
+    required this.force,
+    required this.includeHost,
+    required this.intensity,
+    this.iterations,
+    required this.keep,
+    this.networkUrl,
+    this.projectPath,
+    this.runtimes,
+    required this.suites,
+    required this.toolchains,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkOptions.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkOptions(
+      allToolchains: readField(object, 'allToolchains', readBool),
+      confirmed: readField(object, 'confirmed', readBool),
+      force: readField(object, 'force', readBool),
+      includeHost: readField(object, 'includeHost', readBool),
+      intensity: readField(object, 'intensity', BenchmarkOptionsIntensity.fromJson),
+      iterations: readOptional(object, 'iterations', readInt),
+      keep: readField(object, 'keep', readBool),
+      networkUrl: readOptional(object, 'networkURL', readString),
+      projectPath: readOptional(object, 'projectPath', readString),
+      runtimes: readOptional(object, 'runtimes', listOf(RuntimeId.fromJson)),
+      suites: readField(object, 'suites', listOf(BenchmarkOptionsSuite.fromJson)),
+      toolchains: readField(object, 'toolchains', listOf(readString)),
+    );
+  }
+
+  /// `allToolchains`.
+  final bool allToolchains;
+
+  /// `confirmed`.
+  final bool confirmed;
+
+  /// `force`.
+  final bool force;
+
+  /// `includeHost`.
+  final bool includeHost;
+
+  /// `intensity`.
+  final BenchmarkOptionsIntensity intensity;
+
+  /// `iterations`.
+  final int? iterations;
+
+  /// `keep`.
+  final bool keep;
+
+  /// `networkURL`.
+  final String? networkUrl;
+
+  /// `projectPath`.
+  final String? projectPath;
+
+  /// `runtimes`.
+  final List<RuntimeId>? runtimes;
+
+  /// `suites`.
+  final List<BenchmarkOptionsSuite> suites;
+
+  /// `toolchains`.
+  final List<String> toolchains;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'allToolchains': allToolchains,
+    'confirmed': confirmed,
+    'force': force,
+    'includeHost': includeHost,
+    'intensity': intensity,
+    'iterations': ?iterations,
+    'keep': keep,
+    'networkURL': ?networkUrl,
+    'projectPath': ?projectPath,
+    'runtimes': ?runtimes,
+    'suites': suites,
+    'toolchains': toolchains,
+  };
+}
+
+/// `BenchmarkOptionsIntensity`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const BenchmarkOptionsIntensity(String raw) {
+  /// Reads the JSON form.
+  factory BenchmarkOptionsIntensity.fromJson(Object? json) => BenchmarkOptionsIntensity(readString(json));
+
+  /// `quick`.
+  static const quick = BenchmarkOptionsIntensity('quick');
+  /// `thorough`.
+  static const thorough = BenchmarkOptionsIntensity('thorough');
+
+  /// Every value this version knows.
+  static const List<BenchmarkOptionsIntensity> known = [quick, thorough];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `BenchmarkOptionsSuite`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const BenchmarkOptionsSuite(String raw) {
+  /// Reads the JSON form.
+  factory BenchmarkOptionsSuite.fromJson(Object? json) => BenchmarkOptionsSuite(readString(json));
+
+  /// `boot`.
+  static const boot = BenchmarkOptionsSuite('boot');
+  /// `casual`.
+  static const casual = BenchmarkOptionsSuite('casual');
+  /// `xcode`.
+  static const xcode = BenchmarkOptionsSuite('xcode');
+  /// `large`.
+  static const large = BenchmarkOptionsSuite('large');
+  /// `toolchains`.
+  static const toolchains = BenchmarkOptionsSuite('toolchains');
+  /// `video`.
+  static const video = BenchmarkOptionsSuite('video');
+
+  /// Every value this version knows.
+  static const List<BenchmarkOptionsSuite> known = [boot, casual, xcode, large, toolchains, video];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `BenchmarkOutcome`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const BenchmarkOutcome(String raw) {
+  /// Reads the JSON form.
+  factory BenchmarkOutcome.fromJson(Object? json) => BenchmarkOutcome(readString(json));
+
+  /// `ran`.
+  static const ran = BenchmarkOutcome('ran');
+  /// `skipped`.
+  static const skipped = BenchmarkOutcome('skipped');
+  /// `failed`.
+  static const failed = BenchmarkOutcome('failed');
+
+  /// Every value this version knows.
+  static const List<BenchmarkOutcome> known = [ran, skipped, failed];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `BenchmarkProgress`.
+final class BenchmarkProgress {
+  /// Creates the value from its fields.
+  const BenchmarkProgress({
+    required this.completed,
+    required this.phase,
+    this.runtime,
+    this.step,
+    this.suite,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkProgress.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkProgress(
+      completed: readField(object, 'completed', listOf(BenchmarkSuiteResult.fromJson)),
+      phase: readField(object, 'phase', readString),
+      runtime: readOptional(object, 'runtime', readString),
+      step: readOptional(object, 'step', readString),
+      suite: readOptional(object, 'suite', readString),
+    );
+  }
+
+  /// `completed`.
+  final List<BenchmarkSuiteResult> completed;
+
+  /// `phase`.
+  final String phase;
+
+  /// `runtime`.
+  final String? runtime;
+
+  /// `step`.
+  final String? step;
+
+  /// `suite`.
+  final String? suite;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'completed': completed,
+    'phase': phase,
+    'runtime': ?runtime,
+    'step': ?step,
+    'suite': ?suite,
+  };
+}
+
+/// `BenchmarkReport`.
+final class BenchmarkReport {
+  /// Creates the value from its fields.
+  const BenchmarkReport({
+    required this.finishedAt,
+    required this.host,
+    required this.intensity,
+    required this.kinhinVersion,
+    required this.runId,
+    required this.setup,
+    required this.startedAt,
+    required this.suites,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkReport.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkReport(
+      finishedAt: readField(object, 'finishedAt', Iso8601Date.fromJson),
+      host: readField(object, 'host', BenchmarkReportHost.fromJson),
+      intensity: readField(object, 'intensity', readString),
+      kinhinVersion: readField(object, 'kinhinVersion', readString),
+      runId: readField(object, 'runID', readString),
+      setup: readField(object, 'setup', BenchmarkReportSetup.fromJson),
+      startedAt: readField(object, 'startedAt', Iso8601Date.fromJson),
+      suites: readField(object, 'suites', listOf(BenchmarkSuiteResult.fromJson)),
+    );
+  }
+
+  /// `finishedAt`.
+  final Iso8601Date finishedAt;
+
+  /// `host`.
+  final BenchmarkReportHost host;
+
+  /// `intensity`.
+  final String intensity;
+
+  /// `kinhinVersion`.
+  final String kinhinVersion;
+
+  /// `runID`.
+  final String runId;
+
+  /// `setup`.
+  final BenchmarkReportSetup setup;
+
+  /// `startedAt`.
+  final Iso8601Date startedAt;
+
+  /// `suites`.
+  final List<BenchmarkSuiteResult> suites;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'finishedAt': finishedAt,
+    'host': host,
+    'intensity': intensity,
+    'kinhinVersion': kinhinVersion,
+    'runID': runId,
+    'setup': setup,
+    'startedAt': startedAt,
+    'suites': suites,
+  };
+}
+
+/// `BenchmarkReportHost`.
+final class BenchmarkReportHost {
+  /// Creates the value from its fields.
+  const BenchmarkReportHost({
+    required this.arm64,
+    required this.chip,
+    required this.cores,
+    required this.freeDiskGb,
+    required this.memoryGb,
+    required this.os,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkReportHost.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkReportHost(
+      arm64: readField(object, 'arm64', readBool),
+      chip: readField(object, 'chip', readString),
+      cores: readField(object, 'cores', readInt),
+      freeDiskGb: readField(object, 'freeDiskGB', readInt),
+      memoryGb: readField(object, 'memoryGB', readInt),
+      os: readField(object, 'os', readString),
+    );
+  }
+
+  /// `arm64`.
+  final bool arm64;
+
+  /// `chip`.
+  final String chip;
+
+  /// `cores`.
+  final int cores;
+
+  /// `freeDiskGB`.
+  final int freeDiskGb;
+
+  /// `memoryGB`.
+  final int memoryGb;
+
+  /// `os`.
+  final String os;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'arm64': arm64,
+    'chip': chip,
+    'cores': cores,
+    'freeDiskGB': freeDiskGb,
+    'memoryGB': memoryGb,
+    'os': os,
+  };
+}
+
+/// `BenchmarkReportSetup`.
+final class BenchmarkReportSetup {
+  /// Creates the value from its fields.
+  const BenchmarkReportSetup({
+    this.containerImage,
+    this.dockerImage,
+    required this.image,
+    required this.runtimes,
+    required this.softnet,
+    required this.vmCpu,
+    required this.vmMemoryGb,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkReportSetup.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkReportSetup(
+      containerImage: readOptional(object, 'containerImage', readString),
+      dockerImage: readOptional(object, 'dockerImage', readString),
+      image: readField(object, 'image', readString),
+      runtimes: readField(object, 'runtimes', listOf(readString)),
+      softnet: readField(object, 'softnet', readBool),
+      vmCpu: readField(object, 'vmCPU', readInt),
+      vmMemoryGb: readField(object, 'vmMemoryGB', readInt),
+    );
+  }
+
+  /// `containerImage`.
+  final String? containerImage;
+
+  /// `dockerImage`.
+  final String? dockerImage;
+
+  /// `image`.
+  final String image;
+
+  /// `runtimes`.
+  final List<String> runtimes;
+
+  /// `softnet`.
+  final bool softnet;
+
+  /// `vmCPU`.
+  final int vmCpu;
+
+  /// `vmMemoryGB`.
+  final int vmMemoryGb;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'containerImage': ?containerImage,
+    'dockerImage': ?dockerImage,
+    'image': image,
+    'runtimes': runtimes,
+    'softnet': softnet,
+    'vmCPU': vmCpu,
+    'vmMemoryGB': vmMemoryGb,
+  };
+}
+
+/// `BenchmarkRunStatus`.
+final class BenchmarkRunStatus {
+  /// Creates the value from its fields.
+  const BenchmarkRunStatus({
+    required this.elapsedSeconds,
+    this.error,
+    required this.progress,
+    this.report,
+    required this.runId,
+    required this.startedAt,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkRunStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkRunStatus(
+      elapsedSeconds: readField(object, 'elapsedSeconds', readDouble),
+      error: readOptional(object, 'error', readString),
+      progress: readField(object, 'progress', BenchmarkProgress.fromJson),
+      report: readOptional(object, 'report', BenchmarkReport.fromJson),
+      runId: readField(object, 'runID', readString),
+      startedAt: readField(object, 'startedAt', Iso8601Date.fromJson),
+      state: readField(object, 'state', BenchmarkRunStatusState.fromJson),
+    );
+  }
+
+  /// `elapsedSeconds`.
+  final double elapsedSeconds;
+
+  /// `error`.
+  final String? error;
+
+  /// `progress`.
+  final BenchmarkProgress progress;
+
+  /// `report`.
+  final BenchmarkReport? report;
+
+  /// `runID`.
+  final String runId;
+
+  /// `startedAt`.
+  final Iso8601Date startedAt;
+
+  /// `state`.
+  final BenchmarkRunStatusState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'elapsedSeconds': elapsedSeconds,
+    'error': ?error,
+    'progress': progress,
+    'report': ?report,
+    'runID': runId,
+    'startedAt': startedAt,
+    'state': state,
+  };
+}
+
+/// `BenchmarkRunStatusState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const BenchmarkRunStatusState(String raw) {
+  /// Reads the JSON form.
+  factory BenchmarkRunStatusState.fromJson(Object? json) => BenchmarkRunStatusState(readString(json));
+
+  /// `running`.
+  static const running = BenchmarkRunStatusState('running');
+  /// `finished`.
+  static const finished = BenchmarkRunStatusState('finished');
+  /// `failed`.
+  static const failed = BenchmarkRunStatusState('failed');
+  /// `cancelled`.
+  static const cancelled = BenchmarkRunStatusState('cancelled');
+
+  /// Every value this version knows.
+  static const List<BenchmarkRunStatusState> known = [running, finished, failed, cancelled];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `BenchmarkStep`.
+final class BenchmarkStep {
+  /// Creates the value from its fields.
+  const BenchmarkStep({
+    required this.durationMs,
+    this.maxMs,
+    this.minMs,
+    required this.name,
+    this.note,
+    this.samples,
+    this.skipped,
+    this.throughput,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkStep.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkStep(
+      durationMs: readField(object, 'durationMs', readDouble),
+      maxMs: readOptional(object, 'maxMs', readDouble),
+      minMs: readOptional(object, 'minMs', readDouble),
+      name: readField(object, 'name', readString),
+      note: readOptional(object, 'note', readString),
+      samples: readOptional(object, 'samples', readInt),
+      skipped: readOptional(object, 'skipped', readBool),
+      throughput: readOptional(object, 'throughput', readDouble),
+    );
+  }
+
+  /// `durationMs`.
+  final double durationMs;
+
+  /// `maxMs`.
+  final double? maxMs;
+
+  /// `minMs`.
+  final double? minMs;
+
+  /// `name`.
+  final String name;
+
+  /// `note`.
+  final String? note;
+
+  /// `samples`.
+  final int? samples;
+
+  /// `skipped`.
+  final bool? skipped;
+
+  /// `throughput`.
+  final double? throughput;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'durationMs': durationMs,
+    'maxMs': ?maxMs,
+    'minMs': ?minMs,
+    'name': name,
+    'note': ?note,
+    'samples': ?samples,
+    'skipped': ?skipped,
+    'throughput': ?throughput,
+  };
+}
+
+/// `BenchmarkSuiteResult`.
+final class BenchmarkSuiteResult {
+  /// Creates the value from its fields.
+  const BenchmarkSuiteResult({
+    this.error,
+    required this.name,
+    required this.notes,
+    this.platform,
+    required this.runtime,
+    this.skipReason,
+    required this.status,
+    required this.steps,
+    this.toolchains,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchmarkSuiteResult.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchmarkSuiteResult(
+      error: readOptional(object, 'error', readString),
+      name: readField(object, 'name', readString),
+      notes: readField(object, 'notes', listOf(readString)),
+      platform: readOptional(object, 'platform', readString),
+      runtime: readField(object, 'runtime', readString),
+      skipReason: readOptional(object, 'skipReason', readString),
+      status: readField(object, 'status', BenchmarkOutcome.fromJson),
+      steps: readField(object, 'steps', listOf(BenchmarkStep.fromJson)),
+      toolchains: readOptional(object, 'toolchains', listOf(ToolchainBenchRow.fromJson)),
+    );
+  }
+
+  /// `error`.
+  final String? error;
+
+  /// `name`.
+  final String name;
+
+  /// `notes`.
+  final List<String> notes;
+
+  /// `platform`.
+  final String? platform;
+
+  /// `runtime`.
+  final String runtime;
+
+  /// `skipReason`.
+  final String? skipReason;
+
+  /// `status`.
+  final BenchmarkOutcome status;
+
+  /// `steps`.
+  final List<BenchmarkStep> steps;
+
+  /// `toolchains`.
+  final List<ToolchainBenchRow>? toolchains;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'error': ?error,
+    'name': name,
+    'notes': notes,
+    'platform': ?platform,
+    'runtime': runtime,
+    'skipReason': ?skipReason,
+    'status': status,
+    'steps': steps,
+    'toolchains': ?toolchains,
+  };
+}
+
+/// `FleetJobsReportEntry`.
+final class FleetJobsReportEntry {
+  /// Creates the value from its fields.
+  const FleetJobsReportEntry({
+    this.enqueuedAt,
+    required this.forge,
+    this.id,
+    this.image,
+    required this.name,
+    this.pinned,
+    this.pool,
+    this.position,
+    this.repo,
+    this.runner,
+    this.startedAt,
+    this.unservable,
+    this.vm,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory FleetJobsReportEntry.fromJson(Object? json) {
+    final object = readObject(json);
+    return FleetJobsReportEntry(
+      enqueuedAt: readOptional(object, 'enqueuedAt', ReferenceDate.fromJson),
+      forge: readField(object, 'forge', readString),
+      id: readOptional(object, 'id', readString),
+      image: readOptional(object, 'image', readString),
+      name: readField(object, 'name', readString),
+      pinned: readOptional(object, 'pinned', readBool),
+      pool: readOptional(object, 'pool', readString),
+      position: readOptional(object, 'position', readInt),
+      repo: readOptional(object, 'repo', readString),
+      runner: readOptional(object, 'runner', readString),
+      startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
+      unservable: readOptional(object, 'unservable', readString),
+      vm: readOptional(object, 'vm', readString),
+    );
+  }
+
+  /// `enqueuedAt`.
+  final ReferenceDate? enqueuedAt;
+
+  /// `forge`.
+  final String forge;
+
+  /// `id`.
+  final String? id;
+
+  /// `image`.
+  final String? image;
+
+  /// `name`.
+  final String name;
+
+  /// `pinned`.
+  final bool? pinned;
+
+  /// `pool`.
+  final String? pool;
+
+  /// `position`.
+  final int? position;
+
+  /// `repo`.
+  final String? repo;
+
+  /// `runner`.
+  final String? runner;
+
+  /// `startedAt`.
+  final ReferenceDate? startedAt;
+
+  /// `unservable`.
+  final String? unservable;
+
+  /// `vm`.
+  final String? vm;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enqueuedAt': ?enqueuedAt,
+    'forge': forge,
+    'id': ?id,
+    'image': ?image,
+    'name': name,
+    'pinned': ?pinned,
+    'pool': ?pool,
+    'position': ?position,
+    'repo': ?repo,
+    'runner': ?runner,
+    'startedAt': ?startedAt,
+    'unservable': ?unservable,
+    'vm': ?vm,
+  };
+}
+
+/// `FleetStatus`.
+final class FleetStatus {
+  /// Creates the value from its fields.
+  const FleetStatus({
+    this.alerts,
+    this.autoResume,
+    this.capacityByRuntime,
+    required this.capacityCap,
+    this.currentPollInterval,
+    required this.desired,
+    this.diskPressureNotice,
+    this.draining,
+    this.forges,
+    this.healing,
+    this.host,
+    this.imageNotice,
+    required this.jobCapacity,
+    this.lastError,
+    required this.paused,
+    this.pollInterval,
+    this.pollSlowdown,
+    this.queueByForge,
+    this.queueByRepo,
+    required this.queueDepth,
+    this.queuePolledAt,
+    this.queuedJobs,
+    this.rateLimitResetAt,
+    required this.records,
+    required this.running,
+    this.runningByRepo,
+    this.runningTasks,
+    this.runtime,
+    required this.updatedAt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory FleetStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return FleetStatus(
+      alerts: readOptional(object, 'alerts', listOf(FleetStatusAlert.fromJson)),
+      autoResume: readOptional(object, 'autoResume', readBool),
+      capacityByRuntime: readOptional(object, 'capacityByRuntime', mapOf(readString)),
+      capacityCap: readField(object, 'capacityCap', readInt),
+      currentPollInterval: readOptional(object, 'currentPollInterval', readInt),
+      desired: readField(object, 'desired', readInt),
+      diskPressureNotice: readOptional(object, 'diskPressureNotice', readString),
+      draining: readOptional(object, 'draining', readBool),
+      forges: readOptional(object, 'forges', listOf(AttachedForge.fromJson)),
+      healing: readOptional(object, 'healing', HealingSnapshot.fromJson),
+      host: readOptional(object, 'host', HostUsage.fromJson),
+      imageNotice: readOptional(object, 'imageNotice', readString),
+      jobCapacity: readField(object, 'jobCapacity', readInt),
+      lastError: readOptional(object, 'lastError', readString),
+      paused: readField(object, 'paused', readBool),
+      pollInterval: readOptional(object, 'pollInterval', readInt),
+      pollSlowdown: readOptional(object, 'pollSlowdown', readString),
+      queueByForge: readOptional(object, 'queueByForge', mapOf(readInt)),
+      queueByRepo: readOptional(object, 'queueByRepo', mapOf(readInt)),
+      queueDepth: readField(object, 'queueDepth', readInt),
+      queuePolledAt: readOptional(object, 'queuePolledAt', ReferenceDate.fromJson),
+      queuedJobs: readOptional(object, 'queuedJobs', listOf(FleetJobsReportEntry.fromJson)),
+      rateLimitResetAt: readOptional(object, 'rateLimitResetAt', ReferenceDate.fromJson),
+      records: readField(object, 'records', listOf(VmRecord.fromJson)),
+      running: readField(object, 'running', readBool),
+      runningByRepo: readOptional(object, 'runningByRepo', mapOf(readInt)),
+      runningTasks: readOptional(object, 'runningTasks', readInt),
+      runtime: readOptional(object, 'runtime', readString),
+      updatedAt: readField(object, 'updatedAt', ReferenceDate.fromJson),
+    );
+  }
+
+  /// `alerts`.
+  final List<FleetStatusAlert>? alerts;
+
+  /// `autoResume`.
+  final bool? autoResume;
+
+  /// `capacityByRuntime`.
+  final Map<String, String>? capacityByRuntime;
+
+  /// `capacityCap`.
+  final int capacityCap;
+
+  /// `currentPollInterval`.
+  final int? currentPollInterval;
+
+  /// `desired`.
+  final int desired;
+
+  /// `diskPressureNotice`.
+  final String? diskPressureNotice;
+
+  /// `draining`.
+  final bool? draining;
+
+  /// `forges`.
+  final List<AttachedForge>? forges;
+
+  /// `healing`.
+  final HealingSnapshot? healing;
+
+  /// `host`.
+  final HostUsage? host;
+
+  /// `imageNotice`.
+  final String? imageNotice;
+
+  /// `jobCapacity`.
+  final int jobCapacity;
+
+  /// `lastError`.
+  final String? lastError;
+
+  /// `paused`.
+  final bool paused;
+
+  /// `pollInterval`.
+  final int? pollInterval;
+
+  /// `pollSlowdown`.
+  final String? pollSlowdown;
+
+  /// `queueByForge`.
+  final Map<String, int>? queueByForge;
+
+  /// `queueByRepo`.
+  final Map<String, int>? queueByRepo;
+
+  /// `queueDepth`.
+  final int queueDepth;
+
+  /// `queuePolledAt`.
+  final ReferenceDate? queuePolledAt;
+
+  /// `queuedJobs`.
+  final List<FleetJobsReportEntry>? queuedJobs;
+
+  /// `rateLimitResetAt`.
+  final ReferenceDate? rateLimitResetAt;
+
+  /// `records`.
+  final List<VmRecord> records;
+
+  /// `running`.
+  final bool running;
+
+  /// `runningByRepo`.
+  final Map<String, int>? runningByRepo;
+
+  /// `runningTasks`.
+  final int? runningTasks;
+
+  /// `runtime`.
+  final String? runtime;
+
+  /// `updatedAt`.
+  final ReferenceDate updatedAt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'alerts': ?alerts,
+    'autoResume': ?autoResume,
+    'capacityByRuntime': ?capacityByRuntime,
+    'capacityCap': capacityCap,
+    'currentPollInterval': ?currentPollInterval,
+    'desired': desired,
+    'diskPressureNotice': ?diskPressureNotice,
+    'draining': ?draining,
+    'forges': ?forges,
+    'healing': ?healing,
+    'host': ?host,
+    'imageNotice': ?imageNotice,
+    'jobCapacity': jobCapacity,
+    'lastError': ?lastError,
+    'paused': paused,
+    'pollInterval': ?pollInterval,
+    'pollSlowdown': ?pollSlowdown,
+    'queueByForge': ?queueByForge,
+    'queueByRepo': ?queueByRepo,
+    'queueDepth': queueDepth,
+    'queuePolledAt': ?queuePolledAt,
+    'queuedJobs': ?queuedJobs,
+    'rateLimitResetAt': ?rateLimitResetAt,
+    'records': records,
+    'running': running,
+    'runningByRepo': ?runningByRepo,
+    'runningTasks': ?runningTasks,
+    'runtime': ?runtime,
+    'updatedAt': updatedAt,
+  };
+}
+
+/// `FleetStatusAlert`.
+final class FleetStatusAlert {
+  /// Creates the value from its fields.
+  const FleetStatusAlert({
+    required this.message,
+    required this.source,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory FleetStatusAlert.fromJson(Object? json) {
+    final object = readObject(json);
+    return FleetStatusAlert(
+      message: readField(object, 'message', readString),
+      source: readField(object, 'source', readString),
+    );
+  }
+
+  /// `message`.
+  final String message;
+
+  /// `source`.
+  final String source;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'message': message,
+    'source': source,
+  };
+}
+
+/// `ForgeID`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ForgeId(String raw) {
+  /// Reads the JSON form.
+  factory ForgeId.fromJson(Object? json) => ForgeId(readString(json));
+
+  /// `github`.
+  static const github = ForgeId('github');
+  /// `gitlab`.
+  static const gitlab = ForgeId('gitlab');
+  /// `gitea`.
+  static const gitea = ForgeId('gitea');
+  /// `forgejo`.
+  static const forgejo = ForgeId('forgejo');
+  /// `buildkite`.
+  static const buildkite = ForgeId('buildkite');
+  /// `azuredevops`.
+  static const azuredevops = ForgeId('azuredevops');
+  /// `bitbucket`.
+  static const bitbucket = ForgeId('bitbucket');
+
+  /// Every value this version knows.
+  static const List<ForgeId> known = [github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ForgeJobsRequest`.
+final class ForgeJobsRequest {
+  /// Creates the value from its fields.
+  const ForgeJobsRequest({
+    required this.forge,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ForgeJobsRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ForgeJobsRequest(
+      forge: readField(object, 'forge', ForgeId.fromJson),
+    );
+  }
+
+  /// `forge`.
+  final ForgeId forge;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'forge': forge,
+  };
+}
+
+/// `ForgejoTokenReplaceRequest`.
+final class ForgejoTokenReplaceRequest {
+  /// Creates the value from its fields.
+  const ForgejoTokenReplaceRequest({
+    required this.token,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ForgejoTokenReplaceRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ForgejoTokenReplaceRequest(
+      token: readField(object, 'token', readString),
+    );
+  }
+
+  /// `token`.
+  final String token;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'token': token,
+  };
+}
+
+/// `GiteaTokenReplaceRequest`.
+final class GiteaTokenReplaceRequest {
+  /// Creates the value from its fields.
+  const GiteaTokenReplaceRequest({
+    required this.token,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory GiteaTokenReplaceRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return GiteaTokenReplaceRequest(
+      token: readField(object, 'token', readString),
+    );
+  }
+
+  /// `token`.
+  final String token;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'token': token,
+  };
+}
+
+/// `HealingEvent`.
+final class HealingEvent {
+  /// Creates the value from its fields.
+  const HealingEvent({
+    required this.createdAt,
+    required this.detail,
+    this.explanation,
+    required this.id,
+    required this.outcome,
+    this.remediation,
+    required this.signal,
+    required this.source,
+    required this.updatedAt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory HealingEvent.fromJson(Object? json) {
+    final object = readObject(json);
+    return HealingEvent(
+      createdAt: readField(object, 'createdAt', ReferenceDate.fromJson),
+      detail: readField(object, 'detail', readString),
+      explanation: readOptional(object, 'explanation', readString),
+      id: readField(object, 'id', readString),
+      outcome: readField(object, 'outcome', HealingEventOutcome.fromJson),
+      remediation: readOptional(object, 'remediation', Remediation.fromJson),
+      signal: readField(object, 'signal', HealingSignal.fromJson),
+      source: readField(object, 'source', HealingEventSource.fromJson),
+      updatedAt: readField(object, 'updatedAt', ReferenceDate.fromJson),
+    );
+  }
+
+  /// `createdAt`.
+  final ReferenceDate createdAt;
+
+  /// `detail`.
+  final String detail;
+
+  /// `explanation`.
+  final String? explanation;
+
+  /// `id`.
+  final String id;
+
+  /// `outcome`.
+  final HealingEventOutcome outcome;
+
+  /// `remediation`.
+  final Remediation? remediation;
+
+  /// `signal`.
+  final HealingSignal signal;
+
+  /// `source`.
+  final HealingEventSource source;
+
+  /// `updatedAt`.
+  final ReferenceDate updatedAt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'createdAt': createdAt,
+    'detail': detail,
+    'explanation': ?explanation,
+    'id': id,
+    'outcome': outcome,
+    'remediation': ?remediation,
+    'signal': signal,
+    'source': source,
+    'updatedAt': updatedAt,
+  };
+}
+
+/// `HealingEventOutcome`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const HealingEventOutcome(String raw) {
+  /// Reads the JSON form.
+  factory HealingEventOutcome.fromJson(Object? json) => HealingEventOutcome(readString(json));
+
+  /// `pending`.
+  static const pending = HealingEventOutcome('pending');
+  /// `running`.
+  static const running = HealingEventOutcome('running');
+  /// `succeeded`.
+  static const succeeded = HealingEventOutcome('succeeded');
+  /// `failed`.
+  static const failed = HealingEventOutcome('failed');
+  /// `surfaced`.
+  static const surfaced = HealingEventOutcome('surfaced');
+  /// `dismissed`.
+  static const dismissed = HealingEventOutcome('dismissed');
+  /// `resolved`.
+  static const resolved = HealingEventOutcome('resolved');
+  /// `expired`.
+  static const expired = HealingEventOutcome('expired');
+
+  /// Every value this version knows.
+  static const List<HealingEventOutcome> known = [pending, running, succeeded, failed, surfaced, dismissed, resolved, expired];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `HealingEventRequest`.
+final class HealingEventRequest {
+  /// Creates the value from its fields.
+  const HealingEventRequest({
+    required this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory HealingEventRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return HealingEventRequest(
+      id: readField(object, 'id', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+  };
+}
+
+/// `HealingEventSource`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const HealingEventSource(String raw) {
+  /// Reads the JSON form.
+  factory HealingEventSource.fromJson(Object? json) => HealingEventSource(readString(json));
+
+  /// `playbook`.
+  static const playbook = HealingEventSource('playbook');
+  /// `advisor`.
+  static const advisor = HealingEventSource('advisor');
+
+  /// Every value this version knows.
+  static const List<HealingEventSource> known = [playbook, advisor];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `HealingSignal`.
+final class HealingSignal {
+  /// Creates the value from its fields.
+  const HealingSignal({
+    required this.detail,
+    this.evidence,
+    required this.kind,
+    this.setupAction,
+    this.subject,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory HealingSignal.fromJson(Object? json) {
+    final object = readObject(json);
+    return HealingSignal(
+      detail: readField(object, 'detail', readString),
+      evidence: readOptional(object, 'evidence', HealingSignalEvidence.fromJson),
+      kind: readField(object, 'kind', HealingSignalKind.fromJson),
+      setupAction: readOptional(object, 'setupAction', readString),
+      subject: readOptional(object, 'subject', readString),
+    );
+  }
+
+  /// `detail`.
+  final String detail;
+
+  /// `evidence`.
+  final HealingSignalEvidence? evidence;
+
+  /// `kind`.
+  final HealingSignalKind kind;
+
+  /// `setupAction`.
+  final String? setupAction;
+
+  /// `subject`.
+  final String? subject;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'detail': detail,
+    'evidence': ?evidence,
+    'kind': kind,
+    'setupAction': ?setupAction,
+    'subject': ?subject,
+  };
+}
+
+/// `HealingSignalEvidence`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const HealingSignalEvidence(String raw) {
+  /// Reads the JSON form.
+  factory HealingSignalEvidence.fromJson(Object? json) => HealingSignalEvidence(readString(json));
+
+  /// `instance_stopped`.
+  static const instanceStopped = HealingSignalEvidence('instance_stopped');
+  /// `runtime_missing`.
+  static const runtimeMissing = HealingSignalEvidence('runtime_missing');
+  /// `runtime_broken`.
+  static const runtimeBroken = HealingSignalEvidence('runtime_broken');
+  /// `container_system_stopped`.
+  static const containerSystemStopped = HealingSignalEvidence('container_system_stopped');
+  /// `tart_killed_on_launch`.
+  static const tartKilledOnLaunch = HealingSignalEvidence('tart_killed_on_launch');
+  /// `tart_broken`.
+  static const tartBroken = HealingSignalEvidence('tart_broken');
+  /// `auth_rejected`.
+  static const authRejected = HealingSignalEvidence('auth_rejected');
+
+  /// Every value this version knows.
+  static const List<HealingSignalEvidence> known = [instanceStopped, runtimeMissing, runtimeBroken, containerSystemStopped, tartKilledOnLaunch, tartBroken, authRejected];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `HealingSignalKind`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const HealingSignalKind(String raw) {
+  /// Reads the JSON form.
+  factory HealingSignalKind.fromJson(Object? json) => HealingSignalKind(readString(json));
+
+  /// `instance_gone`.
+  static const instanceGone = HealingSignalKind('instance_gone');
+  /// `teardown_stuck`.
+  static const teardownStuck = HealingSignalKind('teardown_stuck');
+  /// `disk_pressure`.
+  static const diskPressure = HealingSignalKind('disk_pressure');
+  /// `spawn_failures`.
+  static const spawnFailures = HealingSignalKind('spawn_failures');
+  /// `account_detached`.
+  static const accountDetached = HealingSignalKind('account_detached');
+  /// `credentials`.
+  static const credentials = HealingSignalKind('credentials');
+  /// `queue_unreadable`.
+  static const queueUnreadable = HealingSignalKind('queue_unreadable');
+  /// `reconcile_failing`.
+  static const reconcileFailing = HealingSignalKind('reconcile_failing');
+  /// `setup_check`.
+  static const setupCheck = HealingSignalKind('setup_check');
+  /// `image_stale`.
+  static const imageStale = HealingSignalKind('image_stale');
+  /// `host_pressure`.
+  static const hostPressure = HealingSignalKind('host_pressure');
+  /// `fleet_idle`.
+  static const fleetIdle = HealingSignalKind('fleet_idle');
+
+  /// Every value this version knows.
+  static const List<HealingSignalKind> known = [instanceGone, teardownStuck, diskPressure, spawnFailures, accountDetached, credentials, queueUnreadable, reconcileFailing, setupCheck, imageStale, hostPressure, fleetIdle];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `HealingSnapshot`.
+final class HealingSnapshot {
+  /// Creates the value from its fields.
+  const HealingSnapshot({
+    this.advisor,
+    required this.automatic,
+    required this.enabled,
+    required this.events,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory HealingSnapshot.fromJson(Object? json) {
+    final object = readObject(json);
+    return HealingSnapshot(
+      advisor: readOptional(object, 'advisor', readString),
+      automatic: readField(object, 'automatic', readBool),
+      enabled: readField(object, 'enabled', readBool),
+      events: readField(object, 'events', listOf(HealingEvent.fromJson)),
+    );
+  }
+
+  /// `advisor`.
+  final String? advisor;
+
+  /// `automatic`.
+  final bool automatic;
+
+  /// `enabled`.
+  final bool enabled;
+
+  /// `events`.
+  final List<HealingEvent> events;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'advisor': ?advisor,
+    'automatic': automatic,
+    'enabled': enabled,
+    'events': events,
+  };
+}
+
+/// `HostUsage`.
+final class HostUsage {
+  /// Creates the value from its fields.
+  const HostUsage({
+    this.cpuPercent,
+    required this.memoryTotalGb,
+    required this.memoryUsedGb,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory HostUsage.fromJson(Object? json) {
+    final object = readObject(json);
+    return HostUsage(
+      cpuPercent: readOptional(object, 'cpuPercent', readDouble),
+      memoryTotalGb: readField(object, 'memoryTotalGB', readDouble),
+      memoryUsedGb: readField(object, 'memoryUsedGB', readDouble),
+    );
+  }
+
+  /// `cpuPercent`.
+  final double? cpuPercent;
+
+  /// `memoryTotalGB`.
+  final double memoryTotalGb;
+
+  /// `memoryUsedGB`.
+  final double memoryUsedGb;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'cpuPercent': ?cpuPercent,
+    'memoryTotalGB': memoryTotalGb,
+    'memoryUsedGB': memoryUsedGb,
+  };
+}
+
+/// `LogEntries`.
+typedef LogEntries = List<LogEntry>;
+
+/// `LogEntry`.
+final class LogEntry {
+  /// Creates the value from its fields.
+  const LogEntry({
+    required this.component,
+    required this.level,
+    required this.message,
+    required this.seq,
+    required this.timestamp,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LogEntry.fromJson(Object? json) {
+    final object = readObject(json);
+    return LogEntry(
+      component: readField(object, 'component', readString),
+      level: readField(object, 'level', readString),
+      message: readField(object, 'message', readString),
+      seq: readField(object, 'seq', readInt),
+      timestamp: readField(object, 'timestamp', ReferenceDate.fromJson),
+    );
+  }
+
+  /// `component`.
+  final String component;
+
+  /// `level`.
+  final String level;
+
+  /// `message`.
+  final String message;
+
+  /// `seq`.
+  final int seq;
+
+  /// `timestamp`.
+  final ReferenceDate timestamp;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'component': component,
+    'level': level,
+    'message': message,
+    'seq': seq,
+    'timestamp': timestamp,
+  };
+}
+
+/// `PingReply`.
+final class PingReply {
+  /// Creates the value from its fields.
+  const PingReply({
+    this.capabilities,
+    required this.pong,
+    this.protocol,
+    this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PingReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return PingReply(
+      capabilities: readOptional(object, 'capabilities', listOf(readString)),
+      pong: readField(object, 'pong', readBool),
+      protocol: readOptional(object, 'protocol', readInt),
+      version: readOptional(object, 'version', readString),
+    );
+  }
+
+  /// `capabilities`.
+  final List<String>? capabilities;
+
+  /// `pong`.
+  final bool pong;
+
+  /// `protocol`.
+  final int? protocol;
+
+  /// `version`.
+  final String? version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'capabilities': ?capabilities,
+    'pong': pong,
+    'protocol': ?protocol,
+    'version': ?version,
+  };
+}
+
+/// `PipelineDetail`.
+final class PipelineDetail {
+  /// Creates the value from its fields.
+  const PipelineDetail({
+    required this.fetchedAt,
+    required this.forge,
+    required this.granularity,
+    required this.jobs,
+    this.ref,
+    this.repository,
+    this.sha,
+    this.startedAt,
+    required this.state,
+    required this.title,
+    this.url,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PipelineDetail.fromJson(Object? json) {
+    final object = readObject(json);
+    return PipelineDetail(
+      fetchedAt: readField(object, 'fetchedAt', ReferenceDate.fromJson),
+      forge: readField(object, 'forge', ForgeId.fromJson),
+      granularity: readField(object, 'granularity', PipelineGranularity.fromJson),
+      jobs: readField(object, 'jobs', listOf(PipelineJob.fromJson)),
+      ref: readOptional(object, 'ref', readString),
+      repository: readOptional(object, 'repository', readString),
+      sha: readOptional(object, 'sha', readString),
+      startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
+      state: readField(object, 'state', PipelineStepState.fromJson),
+      title: readField(object, 'title', readString),
+      url: readOptional(object, 'url', readString),
+    );
+  }
+
+  /// `fetchedAt`.
+  final ReferenceDate fetchedAt;
+
+  /// `forge`.
+  final ForgeId forge;
+
+  /// `granularity`.
+  final PipelineGranularity granularity;
+
+  /// `jobs`.
+  final List<PipelineJob> jobs;
+
+  /// `ref`.
+  final String? ref;
+
+  /// `repository`.
+  final String? repository;
+
+  /// `sha`.
+  final String? sha;
+
+  /// `startedAt`.
+  final ReferenceDate? startedAt;
+
+  /// `state`.
+  final PipelineStepState state;
+
+  /// `title`.
+  final String title;
+
+  /// `url`.
+  final String? url;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fetchedAt': fetchedAt,
+    'forge': forge,
+    'granularity': granularity,
+    'jobs': jobs,
+    'ref': ?ref,
+    'repository': ?repository,
+    'sha': ?sha,
+    'startedAt': ?startedAt,
+    'state': state,
+    'title': title,
+    'url': ?url,
+  };
+}
+
+/// `PipelineGranularity`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const PipelineGranularity(String raw) {
+  /// Reads the JSON form.
+  factory PipelineGranularity.fromJson(Object? json) => PipelineGranularity(readString(json));
+
+  /// `step`.
+  static const step = PipelineGranularity('step');
+  /// `job`.
+  static const job = PipelineGranularity('job');
+
+  /// Every value this version knows.
+  static const List<PipelineGranularity> known = [step, job];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `PipelineJob`.
+final class PipelineJob {
+  /// Creates the value from its fields.
+  const PipelineJob({
+    this.finishedAt,
+    required this.id,
+    required this.isCurrent,
+    this.logRef,
+    required this.name,
+    this.runnerName,
+    this.startedAt,
+    required this.state,
+    required this.steps,
+    this.url,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PipelineJob.fromJson(Object? json) {
+    final object = readObject(json);
+    return PipelineJob(
+      finishedAt: readOptional(object, 'finishedAt', ReferenceDate.fromJson),
+      id: readField(object, 'id', readString),
+      isCurrent: readField(object, 'isCurrent', readBool),
+      logRef: readOptional(object, 'logRef', readString),
+      name: readField(object, 'name', readString),
+      runnerName: readOptional(object, 'runnerName', readString),
+      startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
+      state: readField(object, 'state', PipelineStepState.fromJson),
+      steps: readField(object, 'steps', listOf(PipelineStep.fromJson)),
+      url: readOptional(object, 'url', readString),
+    );
+  }
+
+  /// `finishedAt`.
+  final ReferenceDate? finishedAt;
+
+  /// `id`.
+  final String id;
+
+  /// `isCurrent`.
+  final bool isCurrent;
+
+  /// `logRef`.
+  final String? logRef;
+
+  /// `name`.
+  final String name;
+
+  /// `runnerName`.
+  final String? runnerName;
+
+  /// `startedAt`.
+  final ReferenceDate? startedAt;
+
+  /// `state`.
+  final PipelineStepState state;
+
+  /// `steps`.
+  final List<PipelineStep> steps;
+
+  /// `url`.
+  final String? url;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'finishedAt': ?finishedAt,
+    'id': id,
+    'isCurrent': isCurrent,
+    'logRef': ?logRef,
+    'name': name,
+    'runnerName': ?runnerName,
+    'startedAt': ?startedAt,
+    'state': state,
+    'steps': steps,
+    'url': ?url,
+  };
+}
+
+/// `PipelineLog`.
+final class PipelineLog {
+  /// Creates the value from its fields.
+  const PipelineLog({
+    required this.fetchedAt,
+    required this.scope,
+    required this.text,
+    required this.truncated,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PipelineLog.fromJson(Object? json) {
+    final object = readObject(json);
+    return PipelineLog(
+      fetchedAt: readField(object, 'fetchedAt', ReferenceDate.fromJson),
+      scope: readField(object, 'scope', PipelineLogScope.fromJson),
+      text: readField(object, 'text', readString),
+      truncated: readField(object, 'truncated', readBool),
+    );
+  }
+
+  /// `fetchedAt`.
+  final ReferenceDate fetchedAt;
+
+  /// `scope`.
+  final PipelineLogScope scope;
+
+  /// `text`.
+  final String text;
+
+  /// `truncated`.
+  final bool truncated;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fetchedAt': fetchedAt,
+    'scope': scope,
+    'text': text,
+    'truncated': truncated,
+  };
+}
+
+/// `PipelineLogRequest`.
+final class PipelineLogRequest {
+  /// Creates the value from its fields.
+  const PipelineLogRequest({
+    required this.id,
+    required this.jobId,
+    this.stepIndex,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PipelineLogRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return PipelineLogRequest(
+      id: readField(object, 'id', readString),
+      jobId: readField(object, 'jobID', readString),
+      stepIndex: readOptional(object, 'stepIndex', readInt),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// `jobID`.
+  final String jobId;
+
+  /// `stepIndex`.
+  final int? stepIndex;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'jobID': jobId,
+    'stepIndex': ?stepIndex,
+  };
+}
+
+/// `PipelineLogScope`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const PipelineLogScope(String raw) {
+  /// Reads the JSON form.
+  factory PipelineLogScope.fromJson(Object? json) => PipelineLogScope(readString(json));
+
+  /// `step`.
+  static const step = PipelineLogScope('step');
+  /// `job`.
+  static const job = PipelineLogScope('job');
+
+  /// Every value this version knows.
+  static const List<PipelineLogScope> known = [step, job];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `PipelineStep`.
+final class PipelineStep {
+  /// Creates the value from its fields.
+  const PipelineStep({
+    this.finishedAt,
+    this.logRef,
+    required this.name,
+    this.startedAt,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PipelineStep.fromJson(Object? json) {
+    final object = readObject(json);
+    return PipelineStep(
+      finishedAt: readOptional(object, 'finishedAt', ReferenceDate.fromJson),
+      logRef: readOptional(object, 'logRef', readString),
+      name: readField(object, 'name', readString),
+      startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
+      state: readField(object, 'state', PipelineStepState.fromJson),
+    );
+  }
+
+  /// `finishedAt`.
+  final ReferenceDate? finishedAt;
+
+  /// `logRef`.
+  final String? logRef;
+
+  /// `name`.
+  final String name;
+
+  /// `startedAt`.
+  final ReferenceDate? startedAt;
+
+  /// `state`.
+  final PipelineStepState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'finishedAt': ?finishedAt,
+    'logRef': ?logRef,
+    'name': name,
+    'startedAt': ?startedAt,
+    'state': state,
+  };
+}
+
+/// `PipelineStepState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const PipelineStepState(String raw) {
+  /// Reads the JSON form.
+  factory PipelineStepState.fromJson(Object? json) => PipelineStepState(readString(json));
+
+  /// `pending`.
+  static const pending = PipelineStepState('pending');
+  /// `running`.
+  static const running = PipelineStepState('running');
+  /// `succeeded`.
+  static const succeeded = PipelineStepState('succeeded');
+  /// `failed`.
+  static const failed = PipelineStepState('failed');
+  /// `skipped`.
+  static const skipped = PipelineStepState('skipped');
+  /// `cancelled`.
+  static const cancelled = PipelineStepState('cancelled');
+
+  /// Every value this version knows.
+  static const List<PipelineStepState> known = [pending, running, succeeded, failed, skipped, cancelled];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `QueuedJobRequest`.
+final class QueuedJobRequest {
+  /// Creates the value from its fields.
+  const QueuedJobRequest({
+    required this.id,
+    this.index,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory QueuedJobRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return QueuedJobRequest(
+      id: readField(object, 'id', readString),
+      index: readOptional(object, 'index', readInt),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// `index`.
+  final int? index;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'index': ?index,
+  };
+}
+
+/// `RPCMethod`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const RpcMethod(String raw) {
+  /// Reads the JSON form.
+  factory RpcMethod.fromJson(Object? json) => RpcMethod(readString(json));
+
+  /// `status`.
+  static const status = RpcMethod('status');
+  /// `start`.
+  static const start = RpcMethod('start');
+  /// `stop`.
+  static const stop = RpcMethod('stop');
+  /// `pause`.
+  static const pause = RpcMethod('pause');
+  /// `resume`.
+  static const resume = RpcMethod('resume');
+  /// `drain`.
+  static const drain = RpcMethod('drain');
+  /// `undrain`.
+  static const undrain = RpcMethod('undrain');
+  /// `cancel_tasks`.
+  static const cancelTasks = RpcMethod('cancel_tasks');
+  /// `delete_vm`.
+  static const deleteVm = RpcMethod('delete_vm');
+  /// `pipeline_detail`.
+  static const pipelineDetail = RpcMethod('pipeline_detail');
+  /// `pipeline_log`.
+  static const pipelineLog = RpcMethod('pipeline_log');
+  /// `requeue_queued_jobs`.
+  static const requeueQueuedJobs = RpcMethod('requeue_queued_jobs');
+  /// `skip_queued_jobs`.
+  static const skipQueuedJobs = RpcMethod('skip_queued_jobs');
+  /// `pin_queued_job`.
+  static const pinQueuedJob = RpcMethod('pin_queued_job');
+  /// `unpin_queued_job`.
+  static const unpinQueuedJob = RpcMethod('unpin_queued_job');
+  /// `replace_token`.
+  static const replaceToken = RpcMethod('replace_token');
+  /// `replace_gitea_token`.
+  static const replaceGiteaToken = RpcMethod('replace_gitea_token');
+  /// `replace_forgejo_token`.
+  static const replaceForgejoToken = RpcMethod('replace_forgejo_token');
+  /// `replace_account_token`.
+  static const replaceAccountToken = RpcMethod('replace_account_token');
+  /// `reload_config`.
+  static const reloadConfig = RpcMethod('reload_config');
+  /// `logs`.
+  static const logs = RpcMethod('logs');
+  /// `ping`.
+  static const ping = RpcMethod('ping');
+  /// `bench_start`.
+  static const benchStart = RpcMethod('bench_start');
+  /// `bench_status`.
+  static const benchStatus = RpcMethod('bench_status');
+  /// `bench_cancel`.
+  static const benchCancel = RpcMethod('bench_cancel');
+  /// `healing_status`.
+  static const healingStatus = RpcMethod('healing_status');
+  /// `healing_approve`.
+  static const healingApprove = RpcMethod('healing_approve');
+  /// `healing_dismiss`.
+  static const healingDismiss = RpcMethod('healing_dismiss');
+  /// `telemetry_status`.
+  static const telemetryStatus = RpcMethod('telemetry_status');
+
+  /// Every value this version knows.
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `RPCRequest`.
+final class RpcRequest {
+  /// Creates the value from its fields.
+  const RpcRequest({
+    required this.id,
+    required this.method,
+    this.payload,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RpcRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return RpcRequest(
+      id: readField(object, 'id', readInt),
+      method: readField(object, 'method', RpcMethod.fromJson),
+      payload: readOptional(object, 'payload', Base64Json.fromJson),
+    );
+  }
+
+  /// `id`.
+  final int id;
+
+  /// `method`.
+  final RpcMethod method;
+
+  /// `payload`.
+  final Base64Json? payload;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'method': method,
+    'payload': ?payload,
+  };
+}
+
+/// `RPCResponse`.
+final class RpcResponse {
+  /// Creates the value from its fields.
+  const RpcResponse({
+    this.error,
+    required this.id,
+    required this.ok,
+    this.payload,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RpcResponse.fromJson(Object? json) {
+    final object = readObject(json);
+    return RpcResponse(
+      error: readOptional(object, 'error', readString),
+      id: readField(object, 'id', readInt),
+      ok: readField(object, 'ok', readBool),
+      payload: readOptional(object, 'payload', Base64Json.fromJson),
+    );
+  }
+
+  /// `error`.
+  final String? error;
+
+  /// `id`.
+  final int id;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `payload`.
+  final Base64Json? payload;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'error': ?error,
+    'id': id,
+    'ok': ok,
+    'payload': ?payload,
+  };
+}
+
+/// `Remediation`.
+final class Remediation {
+  /// Creates the value from its fields.
+  const Remediation({
+    required this.kind,
+    this.subject,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory Remediation.fromJson(Object? json) {
+    final object = readObject(json);
+    return Remediation(
+      kind: readField(object, 'kind', RemediationKind.fromJson),
+      subject: readOptional(object, 'subject', readString),
+    );
+  }
+
+  /// `kind`.
+  final RemediationKind kind;
+
+  /// `subject`.
+  final String? subject;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'subject': ?subject,
+  };
+}
+
+/// `RemediationKind`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const RemediationKind(String raw) {
+  /// Reads the JSON form.
+  factory RemediationKind.fromJson(Object? json) => RemediationKind(readString(json));
+
+  /// `recycle_instance`.
+  static const recycleInstance = RemediationKind('recycle_instance');
+  /// `retry_forge_attach`.
+  static const retryForgeAttach = RemediationKind('retry_forge_attach');
+  /// `prune_toolchain_cache`.
+  static const pruneToolchainCache = RemediationKind('prune_toolchain_cache');
+  /// `prune_tart_cache`.
+  static const pruneTartCache = RemediationKind('prune_tart_cache');
+  /// `start_container_system`.
+  static const startContainerSystem = RemediationKind('start_container_system');
+  /// `prune_images`.
+  static const pruneImages = RemediationKind('prune_images');
+  /// `repair_runtime`.
+  static const repairRuntime = RemediationKind('repair_runtime');
+  /// `repair_tart`.
+  static const repairTart = RemediationKind('repair_tart');
+  /// `replace_token`.
+  static const replaceToken = RemediationKind('replace_token');
+  /// `prepare_image`.
+  static const prepareImage = RemediationKind('prepare_image');
+  /// `inspect_instance`.
+  static const inspectInstance = RemediationKind('inspect_instance');
+  /// `review_setup`.
+  static const reviewSetup = RemediationKind('review_setup');
+  /// `update_image`.
+  static const updateImage = RemediationKind('update_image');
+  /// `reclaim_idle_instances`.
+  static const reclaimIdleInstances = RemediationKind('reclaim_idle_instances');
+
+  /// Every value this version knows.
+  static const List<RemediationKind> known = [recycleInstance, retryForgeAttach, pruneToolchainCache, pruneTartCache, startContainerSystem, pruneImages, repairRuntime, repairTart, replaceToken, prepareImage, inspectInstance, reviewSetup, updateImage, reclaimIdleInstances];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ResourceUsage`.
+final class ResourceUsage {
+  /// Creates the value from its fields.
+  const ResourceUsage({
+    this.cpuPercent,
+    this.diskUsedGb,
+    this.memoryLimitMb,
+    this.memoryUsedMb,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ResourceUsage.fromJson(Object? json) {
+    final object = readObject(json);
+    return ResourceUsage(
+      cpuPercent: readOptional(object, 'cpuPercent', readDouble),
+      diskUsedGb: readOptional(object, 'diskUsedGB', readInt),
+      memoryLimitMb: readOptional(object, 'memoryLimitMB', readInt),
+      memoryUsedMb: readOptional(object, 'memoryUsedMB', readInt),
+    );
+  }
+
+  /// `cpuPercent`.
+  final double? cpuPercent;
+
+  /// `diskUsedGB`.
+  final int? diskUsedGb;
+
+  /// `memoryLimitMB`.
+  final int? memoryLimitMb;
+
+  /// `memoryUsedMB`.
+  final int? memoryUsedMb;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'cpuPercent': ?cpuPercent,
+    'diskUsedGB': ?diskUsedGb,
+    'memoryLimitMB': ?memoryLimitMb,
+    'memoryUsedMB': ?memoryUsedMb,
+  };
+}
+
+/// `RunningJobStamp`.
+final class RunningJobStamp {
+  /// Creates the value from its fields.
+  const RunningJobStamp({
+    this.enqueuedAt,
+    required this.job,
+    this.repo,
+    required this.runner,
+    this.startedAt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory RunningJobStamp.fromJson(Object? json) {
+    final object = readObject(json);
+    return RunningJobStamp(
+      enqueuedAt: readOptional(object, 'enqueuedAt', ReferenceDate.fromJson),
+      job: readField(object, 'job', readString),
+      repo: readOptional(object, 'repo', readString),
+      runner: readField(object, 'runner', readString),
+      startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
+    );
+  }
+
+  /// `enqueuedAt`.
+  final ReferenceDate? enqueuedAt;
+
+  /// `job`.
+  final String job;
+
+  /// `repo`.
+  final String? repo;
+
+  /// `runner`.
+  final String runner;
+
+  /// `startedAt`.
+  final ReferenceDate? startedAt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enqueuedAt': ?enqueuedAt,
+    'job': job,
+    'repo': ?repo,
+    'runner': runner,
+    'startedAt': ?startedAt,
+  };
+}
+
+/// `RuntimeID`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const RuntimeId(String raw) {
+  /// Reads the JSON form.
+  factory RuntimeId.fromJson(Object? json) => RuntimeId(readString(json));
+
+  /// `tart`.
+  static const tart = RuntimeId('tart');
+  /// `appleContainer`.
+  static const appleContainer = RuntimeId('appleContainer');
+  /// `docker`.
+  static const docker = RuntimeId('docker');
+  /// `host`.
+  static const host = RuntimeId('host');
+
+  /// Every value this version knows.
+  static const List<RuntimeId> known = [tart, appleContainer, docker, host];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `StatusRequest`.
+final class StatusRequest {
+  /// Creates the value from its fields.
+  const StatusRequest({
+    required this.includeUsage,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory StatusRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return StatusRequest(
+      includeUsage: readField(object, 'includeUsage', readBool),
+    );
+  }
+
+  /// `includeUsage`.
+  final bool includeUsage;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'includeUsage': includeUsage,
+  };
+}
+
+/// `TelemetryStatus`.
+final class TelemetryStatus {
+  /// Creates the value from its fields.
+  const TelemetryStatus({
+    required this.enabled,
+    required this.endpoints,
+    required this.exportFailures,
+    required this.jobAttributes,
+    this.lastFailure,
+    this.lastFailureAt,
+    this.otlpProtocol,
+    this.persist,
+    this.prometheus,
+    this.samplingRatio,
+    required this.signals,
+    this.startedAt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TelemetryStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return TelemetryStatus(
+      enabled: readField(object, 'enabled', readBool),
+      endpoints: readField(object, 'endpoints', mapOf(readString)),
+      exportFailures: readField(object, 'exportFailures', readInt),
+      jobAttributes: readField(object, 'jobAttributes', listOf(readString)),
+      lastFailure: readOptional(object, 'lastFailure', readString),
+      lastFailureAt: readOptional(object, 'lastFailureAt', ReferenceDate.fromJson),
+      otlpProtocol: readOptional(object, 'otlpProtocol', readString),
+      persist: readOptional(object, 'persist', readBool),
+      prometheus: readOptional(object, 'prometheus', readString),
+      samplingRatio: readOptional(object, 'samplingRatio', readDouble),
+      signals: readField(object, 'signals', listOf(readString)),
+      startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
+    );
+  }
+
+  /// `enabled`.
+  final bool enabled;
+
+  /// `endpoints`.
+  final Map<String, String> endpoints;
+
+  /// `exportFailures`.
+  final int exportFailures;
+
+  /// `jobAttributes`.
+  final List<String> jobAttributes;
+
+  /// `lastFailure`.
+  final String? lastFailure;
+
+  /// `lastFailureAt`.
+  final ReferenceDate? lastFailureAt;
+
+  /// `otlpProtocol`.
+  final String? otlpProtocol;
+
+  /// `persist`.
+  final bool? persist;
+
+  /// `prometheus`.
+  final String? prometheus;
+
+  /// `samplingRatio`.
+  final double? samplingRatio;
+
+  /// `signals`.
+  final List<String> signals;
+
+  /// `startedAt`.
+  final ReferenceDate? startedAt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    'endpoints': endpoints,
+    'exportFailures': exportFailures,
+    'jobAttributes': jobAttributes,
+    'lastFailure': ?lastFailure,
+    'lastFailureAt': ?lastFailureAt,
+    'otlpProtocol': ?otlpProtocol,
+    'persist': ?persist,
+    'prometheus': ?prometheus,
+    'samplingRatio': ?samplingRatio,
+    'signals': signals,
+    'startedAt': ?startedAt,
+  };
+}
+
+/// `TokenReplaceRequest`.
+final class TokenReplaceRequest {
+  /// Creates the value from its fields.
+  const TokenReplaceRequest({
+    required this.pat,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TokenReplaceRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return TokenReplaceRequest(
+      pat: readField(object, 'pat', readString),
+    );
+  }
+
+  /// `pat`.
+  final String pat;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'pat': pat,
+  };
+}
+
+/// `ToolchainBenchRow`.
+final class ToolchainBenchRow {
+  /// Creates the value from its fields.
+  const ToolchainBenchRow({
+    this.installMs,
+    required this.installer,
+    this.note,
+    required this.platform,
+    required this.runtime,
+    this.skipReason,
+    required this.status,
+    required this.tool,
+    this.verifyMs,
+    this.workload,
+    this.workloadMs,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainBenchRow.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainBenchRow(
+      installMs: readOptional(object, 'installMs', readDouble),
+      installer: readField(object, 'installer', readString),
+      note: readOptional(object, 'note', readString),
+      platform: readField(object, 'platform', readString),
+      runtime: readField(object, 'runtime', readString),
+      skipReason: readOptional(object, 'skipReason', readString),
+      status: readField(object, 'status', BenchmarkOutcome.fromJson),
+      tool: readField(object, 'tool', readString),
+      verifyMs: readOptional(object, 'verifyMs', readDouble),
+      workload: readOptional(object, 'workload', readString),
+      workloadMs: readOptional(object, 'workloadMs', readDouble),
+    );
+  }
+
+  /// `installMs`.
+  final double? installMs;
+
+  /// `installer`.
+  final String installer;
+
+  /// `note`.
+  final String? note;
+
+  /// `platform`.
+  final String platform;
+
+  /// `runtime`.
+  final String runtime;
+
+  /// `skipReason`.
+  final String? skipReason;
+
+  /// `status`.
+  final BenchmarkOutcome status;
+
+  /// `tool`.
+  final String tool;
+
+  /// `verifyMs`.
+  final double? verifyMs;
+
+  /// `workload`.
+  final String? workload;
+
+  /// `workloadMs`.
+  final double? workloadMs;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'installMs': ?installMs,
+    'installer': installer,
+    'note': ?note,
+    'platform': platform,
+    'runtime': runtime,
+    'skipReason': ?skipReason,
+    'status': status,
+    'tool': tool,
+    'verifyMs': ?verifyMs,
+    'workload': ?workload,
+    'workloadMs': ?workloadMs,
+  };
+}
+
+/// `VMDeleteRequest`.
+final class VmDeleteRequest {
+  /// Creates the value from its fields.
+  const VmDeleteRequest({
+    required this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VmDeleteRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return VmDeleteRequest(
+      id: readField(object, 'id', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+  };
+}
+
+/// `VMPhase`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const VmPhase(String raw) {
+  /// Reads the JSON form.
+  factory VmPhase.fromJson(Object? json) => VmPhase(readString(json));
+
+  /// `cloning`.
+  static const cloning = VmPhase('cloning');
+  /// `booting`.
+  static const booting = VmPhase('booting');
+  /// `registering`.
+  static const registering = VmPhase('registering');
+  /// `warm`.
+  static const warm = VmPhase('warm');
+  /// `ready`.
+  static const ready = VmPhase('ready');
+  /// `busy`.
+  static const busy = VmPhase('busy');
+  /// `deleting`.
+  static const deleting = VmPhase('deleting');
+  /// `failed`.
+  static const failed = VmPhase('failed');
+
+  /// Every value this version knows.
+  static const List<VmPhase> known = [cloning, booting, registering, warm, ready, busy, deleting, failed];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `VMRecord`.
+final class VmRecord {
+  /// Creates the value from its fields.
+  const VmRecord({
+    this.awaitingJob,
+    this.cpus,
+    required this.createdAt,
+    this.error,
+    required this.id,
+    this.image,
+    this.ip,
+    this.isolation,
+    this.job,
+    this.memoryGb,
+    this.outsideRunner,
+    required this.phase,
+    this.platform,
+    this.pool,
+    this.pooled,
+    this.repos,
+    this.retiring,
+    this.runnerName,
+    this.runnerSudo,
+    this.runners,
+    this.runningJobs,
+    this.runtime,
+    this.sandbox,
+    this.softnet,
+    this.unattributedReason,
+    required this.updatedAt,
+    this.usage,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VmRecord.fromJson(Object? json) {
+    final object = readObject(json);
+    return VmRecord(
+      awaitingJob: readOptional(object, 'awaitingJob', readBool),
+      cpus: readOptional(object, 'cpus', readInt),
+      createdAt: readField(object, 'createdAt', ReferenceDate.fromJson),
+      error: readOptional(object, 'error', readString),
+      id: readField(object, 'id', readString),
+      image: readOptional(object, 'image', readString),
+      ip: readOptional(object, 'ip', readString),
+      isolation: readOptional(object, 'isolation', readString),
+      job: readOptional(object, 'job', readString),
+      memoryGb: readOptional(object, 'memoryGB', readInt),
+      outsideRunner: readOptional(object, 'outsideRunner', readBool),
+      phase: readField(object, 'phase', VmPhase.fromJson),
+      platform: readOptional(object, 'platform', readString),
+      pool: readOptional(object, 'pool', readString),
+      pooled: readOptional(object, 'pooled', readBool),
+      repos: readOptional(object, 'repos', listOf(readString)),
+      retiring: readOptional(object, 'retiring', readBool),
+      runnerName: readOptional(object, 'runnerName', readString),
+      runnerSudo: readOptional(object, 'runnerSudo', readBool),
+      runners: readOptional(object, 'runners', readInt),
+      runningJobs: readOptional(object, 'runningJobs', listOf(RunningJobStamp.fromJson)),
+      runtime: readOptional(object, 'runtime', readString),
+      sandbox: readOptional(object, 'sandbox', readBool),
+      softnet: readOptional(object, 'softnet', readBool),
+      unattributedReason: readOptional(object, 'unattributedReason', readString),
+      updatedAt: readField(object, 'updatedAt', ReferenceDate.fromJson),
+      usage: readOptional(object, 'usage', ResourceUsage.fromJson),
+    );
+  }
+
+  /// `awaitingJob`.
+  final bool? awaitingJob;
+
+  /// `cpus`.
+  final int? cpus;
+
+  /// `createdAt`.
+  final ReferenceDate createdAt;
+
+  /// `error`.
+  final String? error;
+
+  /// `id`.
+  final String id;
+
+  /// `image`.
+  final String? image;
+
+  /// `ip`.
+  final String? ip;
+
+  /// `isolation`.
+  final String? isolation;
+
+  /// `job`.
+  final String? job;
+
+  /// `memoryGB`.
+  final int? memoryGb;
+
+  /// `outsideRunner`.
+  final bool? outsideRunner;
+
+  /// `phase`.
+  final VmPhase phase;
+
+  /// `platform`.
+  final String? platform;
+
+  /// `pool`.
+  final String? pool;
+
+  /// `pooled`.
+  final bool? pooled;
+
+  /// `repos`.
+  final List<String>? repos;
+
+  /// `retiring`.
+  final bool? retiring;
+
+  /// `runnerName`.
+  final String? runnerName;
+
+  /// `runnerSudo`.
+  final bool? runnerSudo;
+
+  /// `runners`.
+  final int? runners;
+
+  /// `runningJobs`.
+  final List<RunningJobStamp>? runningJobs;
+
+  /// `runtime`.
+  final String? runtime;
+
+  /// `sandbox`.
+  final bool? sandbox;
+
+  /// `softnet`.
+  final bool? softnet;
+
+  /// `unattributedReason`.
+  final String? unattributedReason;
+
+  /// `updatedAt`.
+  final ReferenceDate updatedAt;
+
+  /// `usage`.
+  final ResourceUsage? usage;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'awaitingJob': ?awaitingJob,
+    'cpus': ?cpus,
+    'createdAt': createdAt,
+    'error': ?error,
+    'id': id,
+    'image': ?image,
+    'ip': ?ip,
+    'isolation': ?isolation,
+    'job': ?job,
+    'memoryGB': ?memoryGb,
+    'outsideRunner': ?outsideRunner,
+    'phase': phase,
+    'platform': ?platform,
+    'pool': ?pool,
+    'pooled': ?pooled,
+    'repos': ?repos,
+    'retiring': ?retiring,
+    'runnerName': ?runnerName,
+    'runnerSudo': ?runnerSudo,
+    'runners': ?runners,
+    'runningJobs': ?runningJobs,
+    'runtime': ?runtime,
+    'sandbox': ?sandbox,
+    'softnet': ?softnet,
+    'unattributedReason': ?unattributedReason,
+    'updatedAt': updatedAt,
+    'usage': ?usage,
+  };
+}

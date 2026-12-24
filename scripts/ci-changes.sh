@@ -6,12 +6,14 @@
 #
 # Prints key=value lines (append them to $GITHUB_OUTPUT):
 #   swift=true|false     false when every changed file is outside Swift's reach (docs, website, skills, video, design,
-#                        npm, packaging, workflows other than ci.yml)
+#                        npm, packaging, the Rust workspace, workflows other than ci.yml)
 #   filter=<regex>       empty = run the whole suite; otherwise a `swift test --filter` regex naming test targets
 #   linux=true|false     false when swift=false, or when the only Swift changes are the app's (it is not built on Linux)
 #   website=true|false   true when docs/, website/ or scripts/website-check.sh changed (drives website-check.sh)
 #   video=true|false     true when the video suite's inputs may have changed (video/, docs/, or anything Swift or unrecognized)
 #   npm=true|false       true when npm/ or packaging/ changed, or anything unrecognized
+#   rust=true|false      true when the Rust workspace, its config or its scripts changed, or anything unrecognized. Read by
+#                        scripts/check.sh --changed; in CI, .github/workflows/rust.yml has its own path filter
 #   scripts=true|false   true when scripts/ci-changes*.sh or a workflow may have changed (anything unrecognized), which
 #                        drives the script tests
 #
@@ -40,6 +42,7 @@ full=false
 website=false
 video=false
 npm=false
+rust=false
 scripts=false
 
 while IFS= read -r path; do
@@ -61,6 +64,8 @@ while IFS= read -r path; do
             full=true
             website=true
             video=true
+            # The Rust types are generated from docs/schema.
+            if [[ $path == docs/schema/* ]]; then rust=true; fi
             ;;
         # Docs content: outside Swift's reach, but drives website-check.sh, and the video suite reads some of it.
         docs/*)
@@ -80,6 +85,11 @@ while IFS= read -r path; do
         # npm/build.sh copies LICENSE into every package, so a change to it needs the npm job.
         LICENSE*)
             npm=true
+            ;;
+        # The Rust workspace, which no Swift target reads. .github/workflows/rust.yml tests it; keep its paths in step.
+        crates/* | Cargo.toml | Cargo.lock | rust-toolchain.toml | rustfmt.toml | clippy.toml | deny.toml | \
+            scripts/rust-check.sh | scripts/rust/* | .github/workflows/rust.yml)
+            rust=true
             ;;
         # Outside Swift's reach. Tests/E2E is a separate package that only the e2e workflow builds.
         # npm/ and packaging/ have their own tests, which CI's npm job runs on every pull request.
@@ -106,11 +116,20 @@ while IFS= read -r path; do
             swift=true
             app=true
             ;;
+        # The rest of the Swift sources: everything but the Rust workspace, which reads none of them.
+        Sources/* | Package.swift | Package.resolved)
+            swift=true
+            full=true
+            video=true
+            npm=true
+            scripts=true
+            ;;
         *)
             swift=true
             full=true
             video=true
             npm=true
+            rust=true
             scripts=true
             ;;
     esac
@@ -138,4 +157,5 @@ echo "linux=$linux"
 echo "website=$website"
 echo "video=$video"
 echo "npm=$npm"
+echo "rust=$rust"
 echo "scripts=$scripts"

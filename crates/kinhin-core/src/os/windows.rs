@@ -1,0 +1,67 @@
+//! The calls that differ on Windows. It has no permission bits and no user ids: what keeps kinhin's files private is that
+//! `%LOCALAPPDATA%` only admits its user. Locks are the standard library's and are never shared with the Swift engine.
+
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions};
+use std::io;
+use std::os::windows::fs::FileExt;
+use std::path::Path;
+
+use super::DiskSpace;
+
+pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
+    options
+}
+
+pub(super) fn with_mode(options: &mut OpenOptions, _mode: u32) -> &mut OpenOptions {
+    options
+}
+
+pub(super) fn owner(_metadata: &Metadata) -> u32 {
+    0
+}
+
+pub(super) fn mode(_metadata: &Metadata) -> u32 {
+    0
+}
+
+pub(super) fn write_at(file: &File, data: &[u8], offset: u64) -> io::Result<usize> {
+    file.seek_write(data, offset)
+}
+
+pub(super) fn create_dir(path: &Path, _mode: u32) -> io::Result<()> {
+    DirBuilder::new().create(path)
+}
+
+#[allow(clippy::unnecessary_wraps, reason = "the same signature as on Unix")]
+pub(super) fn set_mode(_path: &Path, _mode: u32) -> io::Result<()> {
+    Ok(())
+}
+
+#[allow(clippy::unnecessary_wraps, reason = "the same signature as on Unix")]
+pub(super) fn set_file_mode(_file: &File, _mode: u32) -> io::Result<()> {
+    Ok(())
+}
+
+pub(super) fn check_executable(path: &Path) -> io::Result<()> {
+    fs::metadata(path).map(drop)
+}
+
+pub(super) fn lock_exclusive(file: &File) -> io::Result<()> {
+    file.lock()
+}
+
+pub(super) fn try_lock_exclusive(file: &File) -> io::Result<()> {
+    file.try_lock().map_err(io::Error::from)
+}
+
+pub(super) fn try_lock_shared(file: &File) -> io::Result<()> {
+    file.try_lock_shared().map_err(io::Error::from)
+}
+
+pub(super) fn disk_space(_path: &Path) -> io::Result<DiskSpace> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+pub(super) fn effective_user() -> u32 {
+    0
+}
