@@ -154,6 +154,10 @@ class _Translations$common$it extends Translations$common$en {
   @override
   String copyNamed({required Object name}) => 'Copia ${name}';
   @override
+  String deleteNamed({required Object name}) => 'Elimina ${name}';
+  @override
+  String get working => 'In corso';
+  @override
   String get add => 'Aggiungi';
   @override
   String get remove => 'Rimuovi';
@@ -283,6 +287,8 @@ class _Translations$fleet$it extends Translations$fleet$en {
   late final _Translations$fleet$state$it state = _Translations$fleet$state$it._(_root);
   @override
   late final _Translations$fleet$actions$it actions = _Translations$fleet$actions$it._(_root);
+  @override
+  late final _Translations$fleet$actionNamed$it actionNamed = _Translations$fleet$actionNamed$it._(_root);
   @override
   late final _Translations$fleet$actionFailed$it actionFailed = _Translations$fleet$actionFailed$it._(_root);
   @override
@@ -612,6 +618,8 @@ class _Translations$tasks$it extends Translations$tasks$en {
   String get back => '‹ Tutte le attività';
   @override
   String get runNow => 'Esegui ora';
+  @override
+  String runNamed({required Object name}) => 'Esegui ${name} ora';
   @override
   String get edit => 'Modifica…';
   @override
@@ -1326,6 +1334,16 @@ class _Translations$diagnostics$containers$it extends Translations$diagnostics$c
   @override
   String get delete => 'Elimina…';
   @override
+  String startNamed({required Object name}) => 'Avvia container ${name}';
+  @override
+  String stopNamed({required Object name}) => 'Arresta container ${name}';
+  @override
+  String restartNamed({required Object name}) => 'Riavvia container ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'Elimina container ${name}';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'Elimina volume ${name}';
+  @override
   String stopTitle({required Object name}) => 'Arrestare il container “${name}”?';
   @override
   String get stopMessage => 'Sembra un runner CI di kinhin: arrestarlo annulla qualsiasi job in esecuzione.';
@@ -1419,6 +1437,37 @@ class _Translations$fleet$actions$it extends Translations$fleet$actions$en {
   String get moveUp => 'Sposta su';
   @override
   String get moveDown => 'Sposta giù';
+}
+
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$it extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'Avvia la flotta';
+  @override
+  String get starting => 'Avvio della flotta';
+  @override
+  String get stop => 'Arresta la flotta';
+  @override
+  String get stopping => 'Arresto della flotta';
+  @override
+  String runNext({required Object name}) => 'Esegui ${name} per prossimo';
+  @override
+  String clearNext({required Object name}) => 'Rimuovi «Esegui prossimo» da ${name}';
+  @override
+  String pipeline({required Object id}) => 'Mostra pipeline di ${id}';
+  @override
+  String viewJob({required Object name}) => 'Mostra job ${name}';
+  @override
+  String requeue({required Object account}) => 'Riaccoda i job in coda su ${account}';
+  @override
+  String skip({required Object account}) => 'Salta i job in coda su ${account}';
+  @override
+  String get dismissDisk => 'Ignora l\'avviso di pressione sul disco';
 }
 
 // Path: fleet.actionFailed
@@ -1516,6 +1565,8 @@ class _Translations$fleet$lane$it extends Translations$fleet$lane$en {
       );
   @override
   String pool({required Object name}) => 'pool ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$it isolation = _Translations$fleet$lane$isolation$it._(_root);
 }
 
 // Path: fleet.jobs
@@ -1972,6 +2023,10 @@ class _Translations$isolation$users$it extends Translations$isolation$users$en {
   @override
   String get idle => 'Libero';
   @override
+  String get ready => 'Gli utenti sandbox sono installati.';
+  @override
+  String get checking => 'Controllo degli utenti sandbox…';
+  @override
   String get missingBanner =>
       'Gli utenti sandbox non sono installati. Fino ad allora le attività strict in sandbox vengono rifiutate.';
   @override
@@ -2164,6 +2219,11 @@ class _Translations$runtimesPage$split$it extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'Suddivisione tra runtime';
+  @override
+  String lockHint({required Object name}) =>
+      'Blocca la quota di ${name} affinché gli altri cursori la lascino invariata';
+  @override
+  String unlockHint({required Object name}) => 'Sblocca ${name}';
   @override
   String lockShare({required Object name}) => 'Blocca quota ${name}';
   @override
@@ -3373,6 +3433,8 @@ class _Translations$tasks$check$it extends Translations$tasks$check$en {
   @override
   String get running => 'Verifica sul runner…';
   @override
+  String checked({required Object time}) => 'Controllato alle ${time}';
+  @override
   String get never =>
       'Non ancora verificato. Una verifica avvia una volta la VM, il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.';
   @override
@@ -3916,6 +3978,21 @@ class _Translations$accounts$card$hint$it extends Translations$accounts$card$hin
   @override
   String get mac =>
       'Usare un percorso per un repository (o progetto), oppure il nome di un gruppo/organizzazione per servire tutto ciò che contiene. Il token è conservato nel Portachiavi, mai in un file.';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$it extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'Contenitore';
+  @override
+  String get none => 'Non isolato';
 }
 
 // Path: isolation.levels.vm

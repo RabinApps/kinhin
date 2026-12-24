@@ -49,6 +49,7 @@ class ForgeCard extends StatelessWidget {
         final wide = hasRoomForLine(context, constraints.maxWidth - 2 * widthClass.cardPadding);
         final remove = AppButton(
           t.common.remove,
+          semanticLabel: t.common.about(action: t.common.remove, name: name),
           small: wide,
           onPressed: enabled && !account.isChecking ? () => removeAccount(context, form, account) : null,
         );

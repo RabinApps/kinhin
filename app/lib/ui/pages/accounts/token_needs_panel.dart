@@ -71,12 +71,11 @@ class _TokenNeedsPanelState extends State<TokenNeedsPanel> {
               if (option.page case final page?)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Semantics(
-                    label: t.createFor(kind: option.kind),
-                    button: true,
-                    excludeSemantics: true,
-                    onTap: () => openAddress(context, '$page'),
-                    child: AppButton(t.create, small: true, onPressed: () => openAddress(context, '$page')),
+                  child: AppButton(
+                    t.create,
+                    semanticLabel: t.createFor(kind: option.kind),
+                    small: true,
+                    onPressed: () => openAddress(context, '$page'),
                   ),
                 ),
             ],

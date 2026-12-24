@@ -19,6 +19,19 @@
     "moveUp": "Nach oben",
     "moveDown": "Nach unten"
   },
+  "actionNamed": {
+    "start": "Flotte starten",
+    "starting": "Flotte wird gestartet",
+    "stop": "Flotte stoppen",
+    "stopping": "Flotte wird gestoppt",
+    "runNext": "{name} als Nächstes ausführen",
+    "clearNext": "„Als Nächstes“ für {name} aufheben",
+    "pipeline": "Pipeline von {id} anzeigen",
+    "viewJob": "Job {name} ansehen",
+    "requeue": "Wartende Jobs auf {account} neu einreihen",
+    "skip": "Wartende Jobs auf {account} überspringen",
+    "dismissDisk": "Warnung zu Speicherdruck verwerfen"
+  },
   "actionFailed": {
     "start": "Flotte konnte nicht gestartet werden",
     "stop": "Flotte konnte nicht gestoppt werden",
@@ -52,7 +65,12 @@
       "one": "{n} Instanz · Limit {cap}",
       "other": "{n} Instanzen · Limit {cap}"
     },
-    "pool": "Pool {name}"
+    "pool": "Pool {name}",
+    "isolation": {
+      "vm": "VM",
+      "container": "Container",
+      "none": "Unisoliert"
+    }
   },
   "jobs": {
     "title": "Aktuelle Jobs",

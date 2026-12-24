@@ -48,6 +48,7 @@
   },
   "back": "‹ Toutes les tâches",
   "runNow": "Exécuter maintenant",
+  "runNamed": "Exécuter {name} maintenant",
   "edit": "Modifier…",
   "nextRunAt": "{schedule} · prochaine exécution {time}",
   "places": {
@@ -105,6 +106,7 @@
     "subtitle": "Exécute la tâche une fois sur son runner et liste les outils trouvés. C’est une exécution réelle, sans nouvelles tentatives.",
     "button": "Vérification",
     "running": "Vérification sur le runner…",
+    "checked": "Vérifié à {time}",
     "never": "Pas encore vérifié. Une vérification démarre une fois la VM, le conteneur ou le bac à sable de la tâche et exécute la commande telle qu’écrite.",
     "found": "trouvé",
     "missing": "manquant",

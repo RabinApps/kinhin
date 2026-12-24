@@ -69,6 +69,9 @@ void main() {
       await open(tester, size: const Size(350, 1200));
       expect(find.text('ISOLATION'), findsNothing);
       expect(find.text('Sandbox (you) · next in 3 h · last failed'), findsOneWidget);
+      expect(_button('Run now'), findsNWidgets(5));
+      await _tap(tester, find.bySemanticsLabel('Run nightly-backup now'));
+      expect(find.text('1 task'), findsOneWidget);
       await _tap(tester, find.text('sync-assets'));
       expect(shellOf(tester).openTask, 'sync-assets');
     });
@@ -324,6 +327,7 @@ void main() {
       expect(find.text('found · v20.11.1'), findsOneWidget);
       expect(find.text('missing pnpm · the run failed (exit 127)'), findsOneWidget);
       expect(find.text('sh: pnpm: command not found'), findsAtLeast(1));
+      expect(find.textContaining(RegExp(r'^Checked \w+ \d+, \d{4}, \d+:\d\d')), findsOneWidget);
       await resize(tester, const Size(350, 1700));
       expect(find.text('missing'), findsOneWidget, reason: 'a resize keeps the report');
 

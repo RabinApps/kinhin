@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import 'line_icon.dart';
 import 'selectable.dart';
@@ -26,6 +27,8 @@ class AppButton extends StatelessWidget {
     this.kind = ButtonKind.plain,
     this.small = false,
     this.icon,
+    this.semanticLabel,
+    this.busy = false,
     bool? isDefault,
   }) : isDefault = isDefault ?? kind == ButtonKind.primary;
 
@@ -46,6 +49,13 @@ class AppButton extends StatelessWidget {
 
   /// Before the label.
   final LineIcon? icon;
+
+  /// What a screen reader says in place of [label], where the label alone does not say what the button is about: the
+  /// "Delete" of one row among many is "Delete vm-a1".
+  final String? semanticLabel;
+
+  /// Whether what it does is under way: it turns a spinner, and waits for no other press as [onPressed] is null then.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -74,8 +84,19 @@ class AppButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
+          if (busy)
+            SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.textMuted,
+                semanticsLabel: context.t.common.working,
+              ),
+            ),
           if (icon case final icon?) LineIconView(icon, color: onPressed == null ? colors.textMuted : text),
-          Flexible(child: Text(label, textAlign: TextAlign.center)),
+          Flexible(
+            child: Text(label, semanticsLabel: semanticLabel, textAlign: TextAlign.center),
+          ),
         ],
       ),
     );

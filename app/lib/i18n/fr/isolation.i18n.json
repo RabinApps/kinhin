@@ -89,6 +89,8 @@
     "uid": "uid {uid}",
     "busy": "Occupé",
     "idle": "Libre",
+    "ready": "Les utilisateurs du bac à sable sont installés.",
+    "checking": "Vérification des utilisateurs du bac à sable…",
     "missingBanner": "Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées.",
     "brokenBanner": "Les utilisateurs du bac à sable ne sont pas prêts. Les tâches strictes en bac à sable risquent d’être refusées.",
     "installCommand": "Installez les utilisateurs du bac à sable et leurs outils dans Terminal (une commande) :",

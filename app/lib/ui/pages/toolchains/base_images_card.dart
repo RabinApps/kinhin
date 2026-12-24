@@ -72,6 +72,7 @@ class BaseImagesCard extends StatelessWidget {
             buttons: [
               AppButton(
                 t.rebuild,
+                semanticLabel: context.t.common.about(action: t.rebuild, name: context.t.baseImageName(image.runtime)),
                 small: true,
                 onPressed: canRebuild && !busy ? () => _rebuild(context, image.runtime) : null,
               ),

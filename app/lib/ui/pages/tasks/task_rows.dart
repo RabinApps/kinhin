@@ -107,6 +107,8 @@ class EnvironmentRows extends StatelessWidget {
                   label: '',
                   semanticLabel: t.value,
                   hint: t.value,
+                  // Anyone may stand behind the user, and people do put tokens here.
+                  secret: true,
                   value: row.value,
                   onChanged: (text) => form.change((_) => row.value = text),
                 ),

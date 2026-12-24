@@ -101,7 +101,7 @@ class AppTextField extends StatefulWidget {
   /// Whether it holds a command, a path or code.
   final bool mono;
 
-  /// Whether the text is hidden until the user asks to see it.
+  /// Whether the text is hidden until the user asks to see it. It hides again once they leave the field.
   final bool secret;
 
   /// How many lines high it is.
@@ -119,7 +119,24 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   late final _controller = TextEditingController(text: widget.value);
+  final _focus = FocusNode();
   bool _hidden = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_hideAgain);
+  }
+
+  void _hideAgain() {
+    if (!_focus.hasFocus && !_hidden) setState(() => _hidden = true);
+  }
+
+  /// Shows or hides the text. The field gets the focus, so that leaving it hides the text again.
+  void _toggle() {
+    setState(() => _hidden = !_hidden);
+    if (!_hidden) _focus.requestFocus();
+  }
 
   @override
   void didUpdateWidget(AppTextField old) {
@@ -130,6 +147,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -151,6 +169,7 @@ class _AppTextFieldState extends State<AppTextField> {
         label: widget.semanticLabel ?? widget.label,
         child: TextField(
           controller: _controller,
+          focusNode: _focus,
           enabled: widget.onChanged != null,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
@@ -179,7 +198,7 @@ class _AppTextFieldState extends State<AppTextField> {
                 ? IconButton(
                     padding: EdgeInsets.zero,
                     tooltip: _hidden ? context.t.common.showValue : context.t.common.hideValue,
-                    onPressed: () => setState(() => _hidden = !_hidden),
+                    onPressed: _toggle,
                     icon: LineIconView(LineIcon.eye, color: _hidden ? null : colors.accentText),
                   )
                 : null,

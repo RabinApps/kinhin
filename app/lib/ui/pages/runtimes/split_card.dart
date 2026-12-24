@@ -53,6 +53,7 @@ class SplitCard extends StatelessWidget {
                   runtime,
                   share: budget[runtime],
                   cap: caps?[runtime],
+                  isDefault: runtime == budget.defaultRuntime,
                   oneLine: constraints.maxWidth >= _roomForOneLine,
                 ),
             ],
@@ -119,11 +120,20 @@ class _AllocationBar extends StatelessWidget {
 
 /// One runtime's share: a slider, a number to type, the lock, and how many instances that makes.
 class _ShareRow extends StatelessWidget {
-  const _ShareRow(this.runtime, {required this.share, required this.cap, required this.oneLine});
+  const _ShareRow(
+    this.runtime, {
+    required this.share,
+    required this.cap,
+    required this.isDefault,
+    required this.oneLine,
+  });
 
   final RuntimeId runtime;
   final double share;
   final int? cap;
+
+  /// Whether jobs without a route go there, and it keeps the share that the others leave.
+  final bool isDefault;
   final bool oneLine;
 
   @override
@@ -137,13 +147,27 @@ class _ShareRow extends StatelessWidget {
     final locked = split.isLocked(runtime);
     final canMove = split.canMove(runtime);
 
-    final title = Expanded(flex: 3, child: Text(name, style: text.labelLarge));
-    final lock = Semantics(
-      label: locked ? words.unlockShare(name: name) : words.lockShare(name: name),
-      excludeSemantics: true,
-      button: true,
-      onTap: () => split.toggleLock(runtime),
-      child: AppButton(locked ? words.unlock : words.lock, small: true, onPressed: () => split.toggleLock(runtime)),
+    final title = Expanded(
+      flex: 3,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(name, style: text.labelLarge),
+          if (isDefault) AppBadge(t.runtimesPage.card.kDefault, color: colors.accentText),
+        ],
+      ),
+    );
+    final lock = Tooltip(
+      message: locked ? words.unlockHint(name: name) : words.lockHint(name: name),
+      excludeFromSemantics: true,
+      child: AppButton(
+        locked ? words.unlock : words.lock,
+        semanticLabel: locked ? words.unlockShare(name: name) : words.lockShare(name: name),
+        small: true,
+        onPressed: () => split.toggleLock(runtime),
+      ),
     );
     final slider = Expanded(
       flex: 3,

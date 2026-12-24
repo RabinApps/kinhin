@@ -25,6 +25,8 @@
     "copy": "העתקה",
     "copied": "הועתק",
     "copyNamed": "העתקת {name}",
+    "deleteNamed": "מחיקת {name}",
+    "working": "בעבודה",
     "add": "הוספה",
     "remove": "הסרה",
     "edit": "עריכה",

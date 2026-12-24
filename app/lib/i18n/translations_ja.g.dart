@@ -154,6 +154,10 @@ class _Translations$common$ja extends Translations$common$en {
   @override
   String copyNamed({required Object name}) => '${name} をコピー';
   @override
+  String deleteNamed({required Object name}) => '${name} を削除';
+  @override
+  String get working => '処理中';
+  @override
   String get add => '追加';
   @override
   String get remove => '削除';
@@ -283,6 +287,8 @@ class _Translations$fleet$ja extends Translations$fleet$en {
   late final _Translations$fleet$state$ja state = _Translations$fleet$state$ja._(_root);
   @override
   late final _Translations$fleet$actions$ja actions = _Translations$fleet$actions$ja._(_root);
+  @override
+  late final _Translations$fleet$actionNamed$ja actionNamed = _Translations$fleet$actionNamed$ja._(_root);
   @override
   late final _Translations$fleet$actionFailed$ja actionFailed = _Translations$fleet$actionFailed$ja._(_root);
   @override
@@ -608,6 +614,8 @@ class _Translations$tasks$ja extends Translations$tasks$en {
   String get back => '‹ すべてのタスク';
   @override
   String get runNow => '今すぐ実行';
+  @override
+  String runNamed({required Object name}) => '${name} を今すぐ実行';
   @override
   String get edit => '編集…';
   @override
@@ -1302,6 +1310,16 @@ class _Translations$diagnostics$containers$ja extends Translations$diagnostics$c
   @override
   String get delete => '削除…';
   @override
+  String startNamed({required Object name}) => 'コンテナ ${name} を開始';
+  @override
+  String stopNamed({required Object name}) => 'コンテナ ${name} を停止';
+  @override
+  String restartNamed({required Object name}) => 'コンテナ ${name} を再起動';
+  @override
+  String deleteNamed({required Object name}) => 'コンテナ ${name} を削除';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'ボリューム ${name} を削除';
+  @override
   String stopTitle({required Object name}) => 'コンテナ「${name}」を停止しますか?';
   @override
   String get stopMessage => 'kinhin の CI ランナーのようです — 停止すると、実行中のジョブはキャンセルされます。';
@@ -1394,6 +1412,37 @@ class _Translations$fleet$actions$ja extends Translations$fleet$actions$en {
   String get moveDown => '下へ';
 }
 
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$ja extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'フリートを開始';
+  @override
+  String get starting => 'フリートを開始中';
+  @override
+  String get stop => 'フリートを停止';
+  @override
+  String get stopping => 'フリートを停止中';
+  @override
+  String runNext({required Object name}) => '${name} を次に実行';
+  @override
+  String clearNext({required Object name}) => '${name} の「次に実行」を解除';
+  @override
+  String pipeline({required Object id}) => '${id} のパイプラインを表示';
+  @override
+  String viewJob({required Object name}) => 'ジョブ ${name} を表示';
+  @override
+  String requeue({required Object account}) => '${account} の待機中ジョブを再キュー';
+  @override
+  String skip({required Object account}) => '${account} の待機中ジョブをスキップ';
+  @override
+  String get dismissDisk => 'ディスク逼迫の警告を閉じる';
+}
+
 // Path: fleet.actionFailed
 class _Translations$fleet$actionFailed$ja extends Translations$fleet$actionFailed$en {
   _Translations$fleet$actionFailed$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -1478,6 +1527,8 @@ class _Translations$fleet$lane$ja extends Translations$fleet$lane$en {
       (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(n, other: '${n} インスタンス · 上限 ${cap}');
   @override
   String pool({required Object name}) => 'プール ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$ja isolation = _Translations$fleet$lane$isolation$ja._(_root);
 }
 
 // Path: fleet.jobs
@@ -1911,6 +1962,10 @@ class _Translations$isolation$users$ja extends Translations$isolation$users$en {
   @override
   String get idle => '空き';
   @override
+  String get ready => 'サンドボックス用ユーザはインストール済みです。';
+  @override
+  String get checking => 'サンドボックス用ユーザを確認中…';
+  @override
   String get missingBanner => 'サンドボックス用ユーザがインストールされていません。インストールするまで、strict のサンドボックスタスクは拒否されます。';
   @override
   String get brokenBanner => 'サンドボックス用ユーザの準備ができていません。strict のサンドボックスタスクは拒否される可能性があります。';
@@ -2097,6 +2152,10 @@ class _Translations$runtimesPage$split$ja extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'ランタイム間の分割';
+  @override
+  String lockHint({required Object name}) => '${name} の配分をロックして、ほかのスライダが変更しないようにします';
+  @override
+  String unlockHint({required Object name}) => '${name} のロックを解除';
   @override
   String lockShare({required Object name}) => '${name} の配分をロック';
   @override
@@ -3265,6 +3324,8 @@ class _Translations$tasks$check$ja extends Translations$tasks$check$en {
   @override
   String get running => 'ランナーでチェック中…';
   @override
+  String checked({required Object time}) => '${time} に確認済み';
+  @override
   String get never => 'まだチェックしていません。チェックはタスクの VM、コンテナ、またはサンドボックスを 1 回起動し、コマンドを書かれたとおりに実行します。';
   @override
   String get found => '見つかりました';
@@ -3788,6 +3849,21 @@ class _Translations$accounts$card$hint$ja extends Translations$accounts$card$hin
   // Translations
   @override
   String get mac => '1 つのリポジトリ (またはプロジェクト) にはパスを、配下すべてを処理する場合はグループ名または組織名を使用します。トークンはファイルではなくキーチェーンに保存されます。';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$ja extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'コンテナ';
+  @override
+  String get none => '非分離';
 }
 
 // Path: isolation.levels.vm

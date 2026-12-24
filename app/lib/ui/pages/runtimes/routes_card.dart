@@ -132,12 +132,11 @@ class _RouteRow extends StatelessWidget {
       badge: widthClass.isNarrow ? runtime : null,
       trailing: widthClass.isNarrow ? null : runtime,
       buttons: [
-        Semantics(
-          label: t.runtimesPage.routes.removeNamed(pattern: route.pattern),
-          button: true,
-          excludeSemantics: true,
-          onTap: enabled ? remove : null,
-          child: AppButton(t.common.remove, small: true, onPressed: enabled ? remove : null),
+        AppButton(
+          t.common.remove,
+          semanticLabel: t.runtimesPage.routes.removeNamed(pattern: route.pattern),
+          small: true,
+          onPressed: enabled ? remove : null,
         ),
       ],
     );

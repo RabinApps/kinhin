@@ -197,7 +197,12 @@ class _ImageBox extends StatelessWidget {
           message: words.rebuild.namedMessage,
           confirm: words.rebuild.confirm,
         ),
-        AppButton(t.common.remove, small: true, onPressed: enabled ? onRemove : null),
+        AppButton(
+          t.common.remove,
+          semanticLabel: t.common.about(action: t.common.remove, name: image.name),
+          small: true,
+          onPressed: enabled ? onRemove : null,
+        ),
       ],
       children: [
         FieldGrid(

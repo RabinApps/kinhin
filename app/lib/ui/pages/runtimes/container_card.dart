@@ -101,13 +101,8 @@ class _Pool extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final built = view.status?.tools[RuntimeId.appleContainer]?.builtImages?.contains(pool.image);
     final issue = context.watch<CapacityController>().issueOf(const {IdleFloor.pool}, name: pool.name);
-    Widget button(String label, String name, VoidCallback onPressed) => Semantics(
-      label: name,
-      button: true,
-      excludeSemantics: true,
-      onTap: view.enabled ? onPressed : null,
-      child: AppButton(label, small: true, onPressed: view.enabled ? onPressed : null),
-    );
+    AppButton button(String label, String name, VoidCallback onPressed) =>
+        AppButton(label, semanticLabel: name, small: true, onPressed: view.enabled ? onPressed : null);
     return Container(
       padding: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(

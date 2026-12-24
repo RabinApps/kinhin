@@ -177,7 +177,7 @@ class RepoSheet extends StatelessWidget {
                     _Names(repo.recommended),
                     CodeBox(repo.recommendedYaml),
                     const SizedBox(height: 8),
-                    CopyButton(repo.recommendedYaml),
+                    CopyButton(repo.recommendedYaml, name: t.recommended),
                   ],
           ),
           _Part(t.declared, repo.hasRepoFile ? t.declaredInRepo : t.declaredInConfig, [

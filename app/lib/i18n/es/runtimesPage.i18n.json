@@ -34,6 +34,8 @@
   },
   "split": {
     "title": "Reparto entre entornos de ejecución",
+    "lockHint": "Bloquear la parte de {name} para que los demás controles deslizantes no la modifiquen",
+    "unlockHint": "Desbloquear {name}",
     "lockShare": "Bloquear parte de {name}",
     "unlockShare": "Desbloquear parte de {name}",
     "share": "Parte del presupuesto de {name}",

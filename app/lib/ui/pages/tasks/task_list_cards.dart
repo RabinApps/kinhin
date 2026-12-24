@@ -322,6 +322,7 @@ class RunNowButton extends StatelessWidget {
     final name = task.task.name;
     return AppButton(
       label ?? t.runNow,
+      semanticLabel: label == null ? t.runNamed(name: name) : null,
       kind: kind,
       small: small,
       onPressed: canAct && task.place != TaskPlace.unavailable
@@ -417,6 +418,7 @@ class _BlockRow extends StatelessWidget {
       lines: [_scheduleLine(context, task), if (!danger) isolationLine],
       error: danger ? isolationLine : null,
       trailing: TaskSwitch(task),
+      buttons: [RunNowButton(task, small: true)],
       onTap: () => context.read<ShellModel>().showTask(task.task.name),
     );
   }

@@ -25,6 +25,8 @@
     "copy": "نسخ",
     "copied": "تم النسخ",
     "copyNamed": "نسخ {name}",
+    "deleteNamed": "حذف {name}",
+    "working": "قيد العمل",
     "add": "إضافة",
     "remove": "إزالة",
     "edit": "تحرير",

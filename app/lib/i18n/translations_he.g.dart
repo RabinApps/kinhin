@@ -154,6 +154,10 @@ class _Translations$common$he extends Translations$common$en {
   @override
   String copyNamed({required Object name}) => 'העתקת ${name}';
   @override
+  String deleteNamed({required Object name}) => 'מחיקת ${name}';
+  @override
+  String get working => 'בעבודה';
+  @override
   String get add => 'הוספה';
   @override
   String get remove => 'הסרה';
@@ -283,6 +287,8 @@ class _Translations$fleet$he extends Translations$fleet$en {
   late final _Translations$fleet$state$he state = _Translations$fleet$state$he._(_root);
   @override
   late final _Translations$fleet$actions$he actions = _Translations$fleet$actions$he._(_root);
+  @override
+  late final _Translations$fleet$actionNamed$he actionNamed = _Translations$fleet$actionNamed$he._(_root);
   @override
   late final _Translations$fleet$actionFailed$he actionFailed = _Translations$fleet$actionFailed$he._(_root);
   @override
@@ -610,6 +616,8 @@ class _Translations$tasks$he extends Translations$tasks$en {
   String get back => '‹ כל המשימות';
   @override
   String get runNow => 'הרצה עכשיו';
+  @override
+  String runNamed({required Object name}) => 'הרצת ${name} עכשיו';
   @override
   String get edit => 'עריכה…';
   @override
@@ -1322,6 +1330,16 @@ class _Translations$diagnostics$containers$he extends Translations$diagnostics$c
   @override
   String get delete => 'מחיקה…';
   @override
+  String startNamed({required Object name}) => 'הפעלת הקונטיינר ${name}';
+  @override
+  String stopNamed({required Object name}) => 'עצירת הקונטיינר ${name}';
+  @override
+  String restartNamed({required Object name}) => 'הפעלה מחדש של הקונטיינר ${name}';
+  @override
+  String deleteNamed({required Object name}) => 'מחיקת הקונטיינר ${name}';
+  @override
+  String deleteVolumeNamed({required Object name}) => 'מחיקת הנפח ${name}';
+  @override
   String stopTitle({required Object name}) => 'לעצור את הקונטיינר “${name}”?';
   @override
   String get stopMessage => 'נראה שזה runner של kinhin CI — עצירתו תבטל כל משימה שהוא מריץ.';
@@ -1413,6 +1431,37 @@ class _Translations$fleet$actions$he extends Translations$fleet$actions$en {
   String get moveUp => 'העלאה';
   @override
   String get moveDown => 'הורדה';
+}
+
+// Path: fleet.actionNamed
+class _Translations$fleet$actionNamed$he extends Translations$fleet$actionNamed$en {
+  _Translations$fleet$actionNamed$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get start => 'הפעלת הצי';
+  @override
+  String get starting => 'מפעיל את הצי';
+  @override
+  String get stop => 'עצירת הצי';
+  @override
+  String get stopping => 'עוצר את הצי';
+  @override
+  String runNext({required Object name}) => 'הרץ את ${name} הבא';
+  @override
+  String clearNext({required Object name}) => 'ביטול ״הרץ הבא״ עבור ${name}';
+  @override
+  String pipeline({required Object id}) => 'הצגת ה-pipeline של ${id}';
+  @override
+  String viewJob({required Object name}) => 'הצג משימה ${name}';
+  @override
+  String requeue({required Object account}) => 'החזרת המשימות שבתור ב-${account} לתור';
+  @override
+  String skip({required Object account}) => 'דילוג על המשימות שבתור ב-${account}';
+  @override
+  String get dismissDisk => 'סגירת אזהרת עומס הדיסק';
 }
 
 // Path: fleet.actionFailed
@@ -1512,6 +1561,8 @@ class _Translations$fleet$lane$he extends Translations$fleet$lane$en {
       );
   @override
   String pool({required Object name}) => 'מאגר ${name}';
+  @override
+  late final _Translations$fleet$lane$isolation$he isolation = _Translations$fleet$lane$isolation$he._(_root);
 }
 
 // Path: fleet.jobs
@@ -1960,6 +2011,10 @@ class _Translations$isolation$users$he extends Translations$isolation$users$en {
   @override
   String get idle => 'פנוי';
   @override
+  String get ready => 'משתמשי ארגז החול מותקנים.';
+  @override
+  String get checking => 'בודק את משתמשי ארגז החול…';
+  @override
   String get missingBanner => 'משתמשי ארגז החול אינם מותקנים. עד אז משימות strict בארגז חול נדחות.';
   @override
   String get brokenBanner => 'משתמשי ארגז החול אינם מוכנים. ייתכן שמשימות strict בארגז חול יידחו.';
@@ -2151,6 +2206,10 @@ class _Translations$runtimesPage$split$he extends Translations$runtimesPage$spli
   // Translations
   @override
   String get title => 'חלוקה בין סביבות';
+  @override
+  String lockHint({required Object name}) => 'נעילת החלק של ${name} כך שהמחוונים האחרים לא ישנו אותו';
+  @override
+  String unlockHint({required Object name}) => 'שחרור הנעילה של ${name}';
   @override
   String lockShare({required Object name}) => 'נעילת החלק של ${name}';
   @override
@@ -3349,6 +3408,8 @@ class _Translations$tasks$check$he extends Translations$tasks$check$en {
   @override
   String get running => 'בודק על ה-runner…';
   @override
+  String checked({required Object time}) => 'נבדק ${time}';
+  @override
   String get never =>
       'טרם נבדק. בדיקה מפעילה פעם אחת את ה-VM, הקונטיינר או ארגז החול של המשימה ומריצה את הפקודה כפי שנכתבה.';
   @override
@@ -3890,6 +3951,21 @@ class _Translations$accounts$card$hint$he extends Translations$accounts$card$hin
   @override
   String get mac =>
       'השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ.';
+}
+
+// Path: fleet.lane.isolation
+class _Translations$fleet$lane$isolation$he extends Translations$fleet$lane$isolation$en {
+  _Translations$fleet$lane$isolation$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get vm => 'VM';
+  @override
+  String get container => 'קונטיינר';
+  @override
+  String get none => 'לא מבודד';
 }
 
 // Path: isolation.levels.vm

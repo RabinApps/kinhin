@@ -25,6 +25,8 @@
     "copy": "コピー",
     "copied": "コピーしました",
     "copyNamed": "{name} をコピー",
+    "deleteNamed": "{name} を削除",
+    "working": "処理中",
     "add": "追加",
     "remove": "削除",
     "edit": "編集",

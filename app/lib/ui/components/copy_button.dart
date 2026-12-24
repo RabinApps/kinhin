@@ -44,16 +44,14 @@ class _CopyButtonState extends State<CopyButton> {
   Widget build(BuildContext context) {
     final t = context.t.common;
     final label = _copied == null ? widget.label ?? t.copy : t.copied;
-    final button = AppButton(label, small: true, onPressed: _copy);
-    return switch (widget.name) {
-      final name? when _copied == null => Semantics(
-        label: t.copyNamed(name: name),
-        button: true,
-        onTap: _copy,
-        excludeSemantics: true,
-        child: button,
-      ),
-      _ => button,
-    };
+    return AppButton(
+      label,
+      semanticLabel: switch (widget.name) {
+        final name? when _copied == null => t.copyNamed(name: name),
+        _ => null,
+      },
+      small: true,
+      onPressed: _copy,
+    );
   }
 }

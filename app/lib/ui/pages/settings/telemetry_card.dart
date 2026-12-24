@@ -109,6 +109,7 @@ class _TelemetryCardState extends State<TelemetryCard> {
       AppButton(common.save, onPressed: canEdit ? saveAddress : null),
       AppButton(
         common.refresh,
+        semanticLabel: common.about(action: common.refresh, name: t.title),
         onPressed: () {
           telemetry
             ..addressDraft = null

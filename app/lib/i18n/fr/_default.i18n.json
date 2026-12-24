@@ -25,6 +25,8 @@
     "copy": "Copier",
     "copied": "Copié",
     "copyNamed": "Copier {name}",
+    "deleteNamed": "Supprimer {name}",
+    "working": "En cours",
     "add": "Ajouter",
     "remove": "Retirer",
     "edit": "Édition",

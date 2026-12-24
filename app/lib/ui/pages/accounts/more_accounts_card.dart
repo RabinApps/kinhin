@@ -87,6 +87,7 @@ class _AccountRow extends StatelessWidget {
                   ),
                   AppButton(
                     t.common.remove,
+                    semanticLabel: t.common.about(action: t.common.remove, name: account.name),
                     small: true,
                     onPressed: enabled && !account.isChecking ? () => removeAccount(context, form, account) : null,
                   ),

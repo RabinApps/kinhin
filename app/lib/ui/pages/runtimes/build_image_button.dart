@@ -49,6 +49,7 @@ class BuildImageButton extends StatelessWidget {
     final controller = context.watch<RuntimesController>();
     return AppButton(
       label,
+      semanticLabel: context.t.common.about(action: label, name: image),
       small: true,
       onPressed: controller.canAct && !controller.busy
           ? () async {

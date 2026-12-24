@@ -104,8 +104,8 @@ class _ContainersPaneState extends State<ContainersPane> {
     // The other tool stays in view, so that the page can say how to install it.
     final tools = [if (daemonOnMac(context)) RuntimeId.appleContainer, RuntimeId.docker];
     final installed = listing != null && listing.installed.contains(listing.tool);
-    AppButton button(String label, Future<void> Function() action) =>
-        AppButton(label, small: true, onPressed: canAct ? action : null);
+    AppButton button(String label, String name, Future<void> Function() action) =>
+        AppButton(label, semanticLabel: name, small: true, onPressed: canAct ? action : null);
     return widget.frame.cards(
       context,
       banners: connectionBanners(context, [controller], widthClass: widthClass),
@@ -165,11 +165,23 @@ class _ContainersPaneState extends State<ContainersPane> {
                     ],
                     buttons: [
                       if (container.isRunning) ...[
-                        button(t.stop, () => _interrupt(container, ContainerAction.stop)),
-                        button(t.restart, () => _interrupt(container, ContainerAction.restart)),
+                        button(
+                          t.stop,
+                          t.stopNamed(name: container.name),
+                          () => _interrupt(container, ContainerAction.stop),
+                        ),
+                        button(
+                          t.restart,
+                          t.restartNamed(name: container.name),
+                          () => _interrupt(container, ContainerAction.restart),
+                        ),
                       ] else
-                        button(t.start, () => _change(container, ContainerAction.start)),
-                      button(t.delete, () => _delete(container)),
+                        button(
+                          t.start,
+                          t.startNamed(name: container.name),
+                          () => _change(container, ContainerAction.start),
+                        ),
+                      button(t.delete, t.deleteNamed(name: container.name), () => _delete(container)),
                     ],
                   ),
               ],
@@ -186,7 +198,7 @@ class _ContainersPaneState extends State<ContainersPane> {
                   AppRow(
                     key: ValueKey(volume),
                     title: volume,
-                    buttons: [button(t.delete, () => _deleteVolume(volume))],
+                    buttons: [button(t.delete, t.deleteVolumeNamed(name: volume), () => _deleteVolume(volume))],
                   ),
               ],
             ),

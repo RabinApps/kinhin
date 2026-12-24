@@ -37,6 +37,8 @@
   },
   "split": {
     "title": "التقسيم بين بيئات التشغيل",
+    "lockHint": "اقفل حصة {name} حتى تتركها المنزلقات الأخرى كما هي",
+    "unlockHint": "فتح قفل {name}",
     "lockShare": "قفل حصة {name}",
     "unlockShare": "فتح قفل حصة {name}",
     "share": "حصة الميزانية {name}",

@@ -73,6 +73,7 @@ class _EventRow extends StatelessWidget {
     AppButton button(String label, Future<void> Function(String id) action, String failure, {bool primary = false}) =>
         AppButton(
           label,
+          semanticLabel: context.t.common.about(action: label, name: event.detail),
           small: true,
           kind: primary ? ButtonKind.primary : ButtonKind.plain,
           onPressed: canAct ? () => runAction(context, () => action(event.id), failureTitle: failure) : null,
