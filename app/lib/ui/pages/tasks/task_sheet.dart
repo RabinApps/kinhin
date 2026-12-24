@@ -205,7 +205,7 @@ class _TaskSheetState extends State<_TaskSheet> {
         ],
       ),
       if (runs.isNotEmpty)
-        FormHelp(t.next(times: runs.map((time) => context.dayAndTime(time.toLocal(), now: now)).join(', '))),
+        FormHelp(t.next(times: runs.map((time) => context.dayAndTime(time.toLocal(), now: now)).join(' · '))),
     ];
   }
 

@@ -36,7 +36,7 @@ function isoAccounts(k, by, list) { for (const [n, f, host] of list) { by = sRow
 function isolationState(w, state) { // state: "unchecked", or "refused" (an account that strict cannot serve)
   const un = state === "unchecked"; return page(w, {}, () => narrow("Isolation", {}, (b, y) => {
     y = subtitle(b, y, "How jobs and tasks are kept apart from your Mac and from each other.");
-    y = (un ? sBanner(b, y, "warn", "This page needs a newer daemon. Update the daemon to use it.") : sBanner(b, y, "acc", "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.", "Details")) + 4;
+    y = (un ? y : sBanner(b, y, "acc", "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.", "Details")) + 4;
     y = nCard(b, y, "Isolation level", "What a job or task can see and touch. Set in config.yaml.", levelsBody);
     y = nCard(b, y, "CI jobs", null, (k, by) => { by = sRow(k, by, "Fleet-wide isolation:", { badge: ["not set (strict)", "ok"] }); by = sRow(k, by, "Project acme/web", { badge: ["shared", "neutral"] }); by = sRow(k, by, "runner_sandbox", { sub: "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.", badge: ["Off", "neutral"] });
       by = sRow(k, by, "gVisor (runsc) for strict containers", { sub: "Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface.", toggle: false, off: true });
@@ -100,7 +100,7 @@ function setupRefused(w, step) {
       const runs = "Linux jobs only (Docker) — macOS jobs need tart, which isn't set up";
       if (w === 350) for (const [t, s] of [["Serving", "acme/web @ http://10.0.0.8:3000 — Gitea, account gitea"], ["Runs on", runs], ["Capacity", "Docker 100%"]]) by = sRow(k, by, t, { sub: s });
       else by += codeBox(k, NP, by, IW, ["Serving:", "•  acme/web @ http://10.0.0.8:3000 — Gitea, account gitea", `Runs on:  ${runs}`, "Capacity:  Docker 100%"]) + 8;
-      return levelRow(k, by, "gitea", "10.0.0.8") - 8; });
+      return levelRow(k, by, "Isolation level of gitea", "10.0.0.8") - 8; });
     text(b, "Start the fleet automatically at login", NP, y + 4, { size: 13 }); nToggle(b, NP + CW - 42, y, true); y += 36;
     return nCard(b, y, "Tune it (optional)", "Split your capacity and see how toolchains work.", (k, by) => { icon(k, "chev", CW - NP - 20, 14); return by - 10; });
   };
@@ -118,7 +118,7 @@ function setupRefused(w, step) {
 function settingsUnchecked(ask) {
   const win = page(1000, { h: 560 }, () => narrow("Settings", {}, (b, y) => {
     y = nCard(b, y, "Daemon mode", "The fleet runs in a background LaunchAgent that keeps running after you quit kinhin.", (k, by) => { by = sRow(k, by, "Installed", { value: "Yes" }); by = sRow(k, by, "Running", { value: "Serving the fleet" }); by = flow(k, NP, by, IW, [["Restart daemon"], ["Uninstall daemon…"]]) + 8; return nNote(k, by, "Uninstalling stops the fleet. kinhin installs the daemon again the next time it opens.") - 8; });
-    y = nCard(b, y, "Sandbox", null, (k, by) => { by = sRow(k, by, "Sandbox users", { value: NOT_CHECKED }); return nNote(k, by, "This version cannot look at the sandbox users, so they may still be on this Mac.", "warn") - 8; });
+    y = nCard(b, y, "Sandbox", null, (k, by) => { by = sRow(k, by, "Sandbox users", { badge: [NOT_CHECKED, "warn"] }); return nNote(k, by, "This version cannot look at the sandbox users, so they may still be on this Mac.", "warn") - 8; });
     return nCard(b, y, "Reset", null, (k, by) => sRow(k, by, "Reset kinhin…", { sub: "Erase credentials, the daemon, or everything. Three confirmations.", btn: "Reset kinhin…", danger: true }) - 8);
   }));
   if (!ask) return win;
@@ -150,7 +150,7 @@ function newTaskUnchecked() {
   return dlg("New task", null, 640, (f, y, w) => {
     const X = 20, H = 314, half = 286, hd = (s, sub) => { y = para(f, s, X, y, w, { size: 13, weight: 600, color: K.tx }) + 6; if (sub) y = para(f, sub, X, y, w) + 8; }, lab = (s, x, yy) => text(f, s, x, yy, { size: 12, weight: 500, color: K.mut }), eye = (x) => icon(f, "eye", x, y + 7), X_ = () => icon(f, "x", 594, y + 7);
     hd("From the source"); button(f, "Choose a File or Folder…", X, y); y = para(f, "kinhin reads the folder's manifests, or the script's shebang and commands, and fills the task in. A runner VM sees no folder of this Mac, so a script is copied into the task.", X, y + 40, w) + 14;
-    hd("Task"); field(f, "Name", "", X, y, half); field(f, "Command or script", "", H, y, half); y += 64; field(f, "Schedule", "Every day at 02:00", X, y, half, { select: true }); field(f, "Time zone", "Europe/Berlin", H, y, half, { select: true }); y = para(f, "Next: Fri, Dec 25 02:00, Sat, Dec 26 02:00, Sun, Dec 27 02:00", X, y + 62, w) + 12;
+    hd("Task"); field(f, "Name", "", X, y, half); field(f, "Command or script", "", H, y, half); y += 64; field(f, "Schedule", "Every day at 02:00", X, y, half, { select: true }); field(f, "Time zone", "Europe/Berlin", H, y, half, { select: true }); y = para(f, "Next: Fri, Dec 25 02:00 · Sat, Dec 26 02:00 · Sun, Dec 27 02:00", X, y + 62, w) + 12;
     lab("If the previous run is still going", X, y); launchSegments(f, ["Skip", "Queue", "Allow overlap"], 0, X, y + 20); lab("If the Mac was asleep at the time", H, y); launchSegments(f, ["Skip", "Run once on wake"], 0, H, y + 20); y += 64;
     labelled(f, X, y, "Timeout (min)", (k, x, yy) => stepper(k, x, yy, 30)); labelled(f, X + 110, y, "Retries", (k, x, yy) => stepper(k, x, yy, 0)); y += 58; lab("Isolation", X, y); launchSegments(f, ["VM", "Docker", "Sandboxed", "None"], 2, X, y + 20); y += 64;
     lab("Profile", X, y); launchSegments(f, ["Generic", "Node", "Xcode"], 0, X, y + 20); field(f, "Network hosts (optional)", "", H, y, half); y += 66; check(f, X, y, false); text(f, "Inspect HTTPS", X + 28, y, { size: 13, color: K.mut }); y = para(f, "Inspect HTTPS needs a network host.", X + 28, y + 19, w - 28) + 12;
@@ -176,8 +176,8 @@ function tasksUnsaved(w) {
       const run = (f, r, x, yy) => { const n = button(f, "Run now", x, yy, { h: 28 }); if (r[2][0] === "Can't run") disable(n); return n; };
       if (w > 350) { const r0 = button(k, "Refresh", 0, 12, { h: 28 }); r0.x = CW - NP - r0.width; const X = [10, 252, 372, 456, 552]; ["TASK", "ISOLATION", "NEXT RUN", "LAST RUN", "ON"].forEach((t, i) => text(k, t, NP + X[i], by, { size: 12, weight: 500, color: K.mut })); by += 22;
         for (const r of TASKS_LIMITED) { const f = frame(k, "Task", NP, by, IW, 52, { r: 8, fill: P(K.surf2) }); text(f, r[0], 10, 8, { size: 13, weight: 500, color: r[5] ? K.tx : K.mut }); text(f, r[1], 10, 28, { size: 12, color: K.mut }); badge(f, r[2][0], X[1], 15, r[2][1]); text(f, r[3], X[2], 18, { size: 12, color: K.mut }); badge(f, r[4][0], X[3], 15, r[4][1]); nToggle(f, X[4], 14, r[5]); const n = run(f, r, 0, 12); n.x = IW - 10 - n.width; by += 60; } }
-      else { by = flow(k, NP, by, IW, [["Refresh"]]) + 10; for (const r of TASKS_LIMITED) { const f = frame(k, "Task", NP, by, IW, 400, { r: 8, fill: P(K.surf2) }); nToggle(f, IW - 52, 8, r[5]); let ty = para(f, r[0], 10, 10, IW - 72, { size: 13, weight: 500, color: r[5] ? K.tx : K.mut }); ty = para(f, r[1], 10, ty + 3, IW - 72); ty = para(f, `${r[2][0]} · next ${r[3]} · last ${r[4][0]}`, 10, ty + 3, IW - 72, { color: r[2][1] === "err" ? K.err : K.mut }); run(f, r, 10, ty + 6); f.resize(IW, ty + 44); by += ty + 52; } }
-      return notes(k, by, ["sync-assets is unisolated: it runs as your user with no sandbox.", "warn"], ["ios-build can't run on this machine with its isolation and runtime. Change them in its settings.\n" + NO_VM, "warn"]) - 8;
+      else { by = flow(k, NP, by, IW, [["Refresh"]]) + 10; for (const r of TASKS_LIMITED) { const f = frame(k, "Task", NP, by, IW, 400, { r: 8, fill: P(K.surf2) }); nToggle(f, IW - 52, 8, r[5]); let ty = para(f, r[0], 10, 10, IW - 72, { size: 13, weight: 500, color: r[5] ? K.tx : K.mut }); ty = para(f, r[1], 10, ty + 3, IW - 72); ty = para(f, `${r[2][0]} · next ${r[3]} · last ${r[4][0]}`, 10, ty + 3, IW - 72, { color: { err: K.err, warn: K.warn }[r[2][1]] ?? K.mut }); run(f, r, 10, ty + 6); f.resize(IW, ty + 44); by += ty + 52; } }
+      return notes(k, by, ["sync-assets is unisolated: it runs as your user with no sandbox.", "warn"], ["ios-build can't run on this machine with its isolation and runtime. Change them in config.yaml.\n" + NO_VM, "warn"]) - 8;
     });
   }));
 }

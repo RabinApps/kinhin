@@ -396,7 +396,11 @@ void main() {
 
     testWidgets('still has the settings, and they can be changed', (tester) async {
       final client = await _open(tester, prepare: (client) => client.isolation.isUnknown = true);
-      expect(find.textContaining('This page needs a newer daemon.'), findsOneWidget);
+      expect(
+        find.textContaining('This page needs a newer daemon.'),
+        findsNothing,
+        reason: 'the rest of the page works',
+      );
       for (final card in const [JobsCard, AccountsCard, RunnersCard, HostCard]) {
         expect(find.byType(card), findsOneWidget);
         final grey = find.ancestor(of: find.byType(card), matching: find.byType(Opacity));

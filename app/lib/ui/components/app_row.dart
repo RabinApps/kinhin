@@ -16,6 +16,7 @@ class AppRow extends StatelessWidget {
     this.leading,
     this.place,
     this.badge,
+    this.warning,
     this.error,
     this.value,
     this.trailing,
@@ -43,6 +44,9 @@ class AppRow extends StatelessWidget {
 
   /// The details, one line each. Empty ones are left out.
   final List<String> lines;
+
+  /// What the user should look at, in the warning colour.
+  final String? warning;
 
   /// What is wrong with it, in the error colour.
   final String? error;
@@ -88,7 +92,7 @@ class AppRow extends StatelessWidget {
                   textAlign: beside ? TextAlign.end : null,
                 );
           final oneLine =
-              error == null &&
+              (warning ?? error) == null &&
               lines.every((line) => line.isEmpty) &&
               (beside || (answer ?? buttons.firstOrNull) == null);
           return Row(
@@ -120,6 +124,8 @@ class AppRow extends StatelessWidget {
                       for (final line in lines)
                         if (line.isNotEmpty) Text(line, style: text.bodySmall),
                       if (!beside) ?answer,
+                      if (warning case final warning?)
+                        Text(warning, style: text.bodySmall!.copyWith(color: context.colors.warn)),
                       if (error case final error?)
                         Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
                       if (!beside && buttons.isNotEmpty)

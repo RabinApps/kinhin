@@ -11,6 +11,7 @@ import '../../components/open_target.dart';
 import '../../components/run_action.dart';
 import '../../sheets/support_sheet.dart';
 import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
 
 /// Buttons in a line of their own in a card, with a [hint] after them.
 class CardButtons extends StatelessWidget {
@@ -70,7 +71,7 @@ class CommandLineCard extends StatelessWidget {
     return AppCard(
       widthClass: widthClass,
       title: t.title,
-      subtitle: t.subtitle,
+      subtitle: t.subtitle.withoutTicks,
       children: [
         AppRow(
           title: title,
