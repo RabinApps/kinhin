@@ -1,0 +1,233 @@
+//! What can go wrong when a forge is asked something.
+
+mod advice;
+
+use std::error::Error as StdError;
+
+use kinhin_domain::{CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor};
+
+use crate::json::JsonError;
+
+/// Why a forge gave no usable answer. The messages are Swift's, except for a failed connection and JSON that cannot be
+/// read, where Swift shows the system's text.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The forge refused the token, or the token cannot be sent.
+    #[error("{}", advice::unauthorized(*.forge))]
+    Unauthorized {
+        /// The forge.
+        forge: ForgeId,
+    },
+    /// The token may not do this.
+    #[error("{} forbidden (403): {why}{}", .forge.display_name(), advice::forbidden(*.forge))]
+    Forbidden {
+        /// The forge.
+        forge: ForgeId,
+        /// The start of its answer.
+        why: RedactedText,
+    },
+    /// There is no such thing, or the token cannot see it.
+    #[error("{} returned 404 for {what}{}", .forge.display_name(), advice::not_found(*.forge))]
+    NotFound {
+        /// The forge.
+        forge: ForgeId,
+        /// The path that was asked for.
+        what: String,
+    },
+    /// Any other answer that is no success.
+    #[error("{} HTTP {status}: {body}", .forge.display_name())]
+    Http {
+        /// The forge.
+        forge: ForgeId,
+        /// The status code.
+        status: u16,
+        /// The start of the answer.
+        body: RedactedText,
+    },
+    /// The answer is not what the API documents.
+    #[error("Could not decode {} response: {what}: {source}", .forge.display_name())]
+    Decoding {
+        /// The forge.
+        forge: ForgeId,
+        /// Which answer.
+        what: &'static str,
+        /// Where it stops making sense.
+        source: JsonError,
+    },
+    /// No complete answer arrived: no connection, a timeout, or one that was cut off.
+    #[error("{} did not answer: {why}", .forge.display_name())]
+    Network {
+        /// The forge.
+        forge: ForgeId,
+        /// The whole chain of causes.
+        why: RedactedText,
+        /// The first cause.
+        source: reqwest::Error,
+    },
+    /// The answer is larger than kinhin reads.
+    #[error("the response is larger than the {} kinhin accepts", advice::size(*.limit))]
+    TooLarge {
+        /// The most it reads, in bytes.
+        limit: usize,
+    },
+    /// The repository's own config file is larger than such a file may be.
+    #[error("config: .kinhin config file is larger than {} KB", .limit / 1024)]
+    ProjectFileTooLarge {
+        /// The most it may hold, in bytes.
+        limit: usize,
+    },
+    /// A repository name that would reshape the request; the request was not sent.
+    #[error("{} HTTP 0: invalid repository {repository}", .forge.display_name())]
+    InvalidRepository {
+        /// The forge.
+        forge: ForgeId,
+        /// The name.
+        repository: String,
+    },
+    /// The account's `instance` is no address requests can go to.
+    #[error("invalid Gitea instance URL: {0} — use https://gitea.example.com (no /api suffix)")]
+    InvalidGiteaInstance(RedactedText),
+    /// The HTTP client could not be set up, such as when the system's certificates cannot be read.
+    #[error("the HTTP client could not be set up: {0}")]
+    Setup(#[source] reqwest::Error),
+}
+
+impl Error {
+    pub(crate) fn network(forge: ForgeId, source: reqwest::Error, redactor: &dyn Redactor) -> Self {
+        let source = source.without_url();
+        Self::Network {
+            forge,
+            why: RedactedText::new(&causes(&source), redactor),
+            source,
+        }
+    }
+}
+
+/// An error and all its causes. `reqwest` says only that sending failed; the reason is further down.
+fn causes(error: &(dyn StdError + 'static)) -> String {
+    let chain = std::iter::successors(Some(error), |error: &&dyn std::error::Error| (*error).source());
+    let texts: Vec<_> = chain.map(ToString::to_string).collect();
+    texts.join(": ")
+}
+
+impl CategorizedError for Error {
+    /// Credential and access problems are [`ErrorCategory::Auth`]; outages, throttling and malformed answers are not the
+    /// token's fault.
+    fn category(&self) -> ErrorCategory {
+        match self {
+            Self::Unauthorized { .. }
+            | Self::Forbidden { .. }
+            | Self::NotFound { .. }
+            | Self::InvalidGiteaInstance(_) => ErrorCategory::Auth,
+            Self::Http { .. } | Self::Decoding { .. } | Self::TooLarge { .. } | Self::InvalidRepository { .. } => {
+                ErrorCategory::Runtime
+            }
+            Self::ProjectFileTooLarge { .. } => ErrorCategory::Config,
+            // Swift passes the system's own errors on, which it does not sort any further.
+            Self::Network { .. } | Self::Setup(_) => ErrorCategory::Other,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MaskToken;
+
+    impl Redactor for MaskToken {
+        fn redact(&self, text: &str) -> String {
+            text.replace("t0ken", "[REDACTED]")
+        }
+    }
+
+    fn masked(text: &str) -> RedactedText {
+        RedactedText::new(text, &MaskToken)
+    }
+
+    /// An error of `reqwest`, which has no constructor for one.
+    fn unsendable() -> reqwest::Error {
+        reqwest::Client::new().get("no address").build().unwrap_err()
+    }
+
+    // ForgeTransportTests.testForgeAPIErrorMessagesCarryTheForgeNameAndItsHint
+    #[test]
+    fn messages_and_categories_match_swift() {
+        let forge = ForgeId::Gitea;
+        for (error, message, category) in [
+            (
+                Error::Unauthorized { forge: ForgeId::GitLab },
+                "GitLab rejected the access token (401): expired, revoked, or wrong instance. Fix: kinhin auth set \
+                 --account NAME with a new token",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::Forbidden {
+                    forge,
+                    why: masked("no t0ken"),
+                },
+                "Gitea forbidden (403): no [REDACTED]",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::NotFound {
+                    forge: ForgeId::Forgejo,
+                    what: "/x".to_owned(),
+                },
+                "Forgejo returned 404 for /x — check the scope and that Actions are enabled on the instance",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::Http {
+                    forge,
+                    status: 500,
+                    body: masked("down"),
+                },
+                "Gitea HTTP 500: down",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::TooLarge { limit: 32 << 20 },
+                "the response is larger than the 32 MB kinhin accepts",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::ProjectFileTooLarge { limit: 16 << 10 },
+                "config: .kinhin config file is larger than 16 KB",
+                ErrorCategory::Config,
+            ),
+            (
+                Error::InvalidRepository {
+                    forge,
+                    repository: "a/../b".to_owned(),
+                },
+                "Gitea HTTP 0: invalid repository a/../b",
+                ErrorCategory::Runtime,
+            ),
+            (
+                Error::InvalidGiteaInstance(masked("https://t0ken@h")),
+                "invalid Gitea instance URL: https://[REDACTED]@h — use https://gitea.example.com (no /api suffix)",
+                ErrorCategory::Auth,
+            ),
+            (
+                Error::Setup(unsendable()),
+                "the HTTP client could not be set up: builder error",
+                ErrorCategory::Other,
+            ),
+        ] {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(error.category(), category, "{message}");
+        }
+    }
+
+    #[test]
+    fn a_network_error_names_every_cause_and_keeps_the_first() {
+        let error = Error::network(ForgeId::Gitea, unsendable(), &MaskToken);
+        assert_eq!(
+            error.to_string(),
+            "Gitea did not answer: builder error: relative URL without a base"
+        );
+        assert_eq!(error.category(), ErrorCategory::Other);
+        assert!(error.source().is_some_and(<dyn StdError>::is::<reqwest::Error>));
+    }
+}

@@ -1,0 +1,84 @@
+//! The errors of this crate.
+
+use kinhin_core::command::CommandError;
+use kinhin_domain::{CategorizedError, ErrorCategory, InstanceId};
+
+use crate::ContainerSandbox;
+
+/// Why a runtime could not do its work. A caller finds it inside
+/// [`RuntimeError::Provider`](kinhin_domain::RuntimeError::Provider); a cancelled call is
+/// [`RuntimeError::Cancelled`](kinhin_domain::RuntimeError::Cancelled) instead.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The tool that drives the runtime was not found.
+    #[error("{title} is not installed ({binary} was not found).")]
+    NotInstalled {
+        /// What the user calls it.
+        title: &'static str,
+        /// The command that was looked for.
+        binary: &'static str,
+    },
+    /// The tool gave no result.
+    #[error(transparent)]
+    Command(CommandError),
+    /// The tool ran and reported a failure.
+    #[error("{what} failed: {detail}")]
+    CommandFailed {
+        /// What was being done.
+        what: String,
+        /// The masked end of what the tool said.
+        detail: String,
+    },
+    /// The tool succeeded and wrote something else than it should.
+    #[error("{what} failed: unexpected output shape")]
+    UnexpectedOutput {
+        /// What was being done.
+        what: String,
+        /// Where the output stopped making sense.
+        source: serde_json::Error,
+    },
+    /// An instance did not start in time.
+    #[error("runner in {0} did not start/register within the boot timeout")]
+    NotReady(InstanceId),
+    /// `isolation: strict` does not allow this runtime on this host.
+    #[error(
+        "isolation: strict refuses this: {0}. Remove it, or set isolation: shared for the repositories that need it \
+         (docs/isolation.md)"
+    )]
+    StrictRefused(&'static str),
+    /// A strict container asks for a kernel of its own that this host does not have.
+    #[error(
+        "docker.runtime_sandbox: {name} needs the {binary} binary on this host, and none was found (checked PATH, \
+         /usr/local/bin, /usr/bin and /opt/gvisor). Install gVisor so the Docker daemon can run {binary} containers, or \
+         remove docker.runtime_sandbox (docs/isolation.md)",
+        name = .0.name(),
+        binary = .0.runtime_name()
+    )]
+    SandboxMissing(ContainerSandbox),
+    /// A strict container is not held in by its firewall, so nothing may run in it.
+    #[error("isolation: strict firewall: {0}")]
+    Firewall(String),
+    /// The firewall's image could not be built, because its files could not be written.
+    #[error("isolation: strict firewall: writing the build context failed: {0}")]
+    FirewallContext(#[source] kinhin_core::Error),
+    /// The runner of this instance belongs outside the container, which this crate does not do.
+    #[error("{instance} keeps its runner outside the VM: {reason}")]
+    OutsideRunner {
+        /// The instance.
+        instance: InstanceId,
+        /// What is missing.
+        reason: &'static str,
+    },
+    /// The route shares the toolchain cache, which this crate does not mount yet.
+    #[error(
+        "{0} was not started: share_cache is on, and this version cannot mount the toolchain cache in a Docker container. \
+         Turn share_cache off for this project"
+    )]
+    CacheUnsupported(InstanceId),
+}
+
+impl CategorizedError for Error {
+    fn category(&self) -> ErrorCategory {
+        ErrorCategory::Runtime
+    }
+}

@@ -97,7 +97,7 @@ impl LogRedactor {
     /// The masked end of `text`, about as much as the window holds, from the start of a line: the window can start in the
     /// middle of a secret. All of `text` when the window has no line that starts in it, because nothing then says where a
     /// secret starts.
-    fn masked_end(&self, text: &str) -> String {
+    pub(crate) fn masked_end(&self, text: &str) -> String {
         // The byte in front of the window counts, so that a line which starts with the window is whole.
         let before = text.len().saturating_sub(EXCERPT_WINDOW + 1);
         let end = text.split_at(text.ceil_char_boundary(before)).1;

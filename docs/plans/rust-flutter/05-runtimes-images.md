@@ -1,6 +1,6 @@
 # 05 Runtimes and images
 
-> **Phase:** P2 · **Status:** Not started · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
+> **Phase:** P2 · **Status:** Started: steps 1 to 3 and the Gitea scripts, in part · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
 > **Primary sources:** `Sources/KinhinKit/Runtimes/` (13.1k), `Sources/KinhinKit/Images/` (12.9k), `firewall/`, `docs/runtimes.md`
 > **Destination:** `kinhin-runtimes`, `kinhin-images`, `kinhin-bootstrap`, `kinhin-outside`
 
@@ -30,12 +30,25 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 ## Work breakdown
 1. Define the `Runtime` trait and error types; port `RuntimeHealth`, `InstanceState`. Exit: trait compiles with a fake. Test: fake-provider conformance suite.
 2. Port the shared process runner and CLI wrappers with output parsing. Exit: parsing matches Swift on recorded CLI output. Test: CLI-output fixtures.
-3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path.
+3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path.
 5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
+
+`kinhin-bootstrap` has the registration script of Gitea and Forgejo for Linux containers and the script that installs the runner in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
+
+## Suspected bugs in the Swift runtimes
+
+The Rust code behaves the same until Alex decides, except where the table says otherwise.
+
+| Where | What |
+|---|---|
+| `LinuxContainerCLI.swift:212` | Teardown takes any "not found" in the error output as "already gone", so "context not found" leaves the container behind |
+| `Runtime.swift:200` | Docker uses the default `states(of:)`, which counts a stopped container as running, while `state` says stopped |
+| `HostAddresses.swift:33` | When the machine's addresses cannot be read, its public LAN ranges are not blocked, and nothing says so. Rust logs a warning |
+| `RunnerBootstrap.swift:37` | `shellQuote` may leave a `'` unescaped when a combining accent follows it, because Foundation compares whole characters. That would allow shell injection. Try `shellQuote("'\u{301}")` on a Mac. Rust always escapes it |
 
 ## Test migration
 `KinhinKitTests/Runtimes*`, `Images*`, `Container*`, `Tart*`; fakes from `KinhinTestSupport`.

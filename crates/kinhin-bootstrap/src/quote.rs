@@ -1,0 +1,54 @@
+//! Values as words of a shell command.
+
+/// `value` as one single-quoted word: whatever it holds, a shell reads it back unchanged. Not enough inside double
+/// quotes, where single quotes protect nothing.
+pub(crate) fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', r"'\''"))
+}
+
+/// One word of a command kinhin prints for someone to run: `value` as it is when the shell takes it literally, else
+/// quoted. A workflow or file name comes from the repository, so printed bare, `CI$(…)` would run with the command.
+#[must_use]
+pub fn shell_word(value: &str) -> String {
+    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"_-./@:+,".contains(&byte);
+    if !value.is_empty() && value.bytes().all(is_plain) {
+        value.to_owned()
+    } else {
+        shell_quote(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // ShellWordTests.testOrdinaryNamesAndPathsAreLeftAlone
+    #[test]
+    fn ordinary_names_and_paths_are_left_alone() {
+        for word in [
+            "CI",
+            "acme/widgets@CI",
+            "/Volumes/Storage",
+            ".github/workflows/ci-2.yml",
+            "a:b+c,d_e",
+        ] {
+            assert_eq!(shell_word(word), word);
+        }
+        for (value, word) in [
+            ("", "''"),
+            ("Build and Test", "'Build and Test'"),
+            ("~", "'~'"),
+            ("é", "'é'"),
+            ("it's", r"'it'\''s'"),
+        ] {
+            assert_eq!(shell_word(value), word);
+        }
+    }
+
+    #[test]
+    fn a_quote_is_escaped_whatever_follows_it() {
+        // A quote and a combining accent are one character to a reader, and two to a shell.
+        assert_eq!(shell_quote("'\u{301}"), "''\\''\u{301}'");
+        assert_eq!(shell_quote("''"), r"''\'''\'''");
+    }
+}

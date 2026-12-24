@@ -12,6 +12,7 @@ async-trait.workspace = true
 kinhin-schema.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+tokio-util.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

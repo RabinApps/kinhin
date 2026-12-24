@@ -195,6 +195,7 @@ One Tokio multi-threaded runtime per process, created in `kinhin-cli`. Libraries
 **Cancellation is explicit.** Swift cancels cooperatively: a cancelled lifecycle still runs its cleanup, and a cancelled command returns after its child is
 gone. Dropping a Rust future skips both. So: pass a `CancellationToken`, never call `abort()` on engine work, never put a non-idempotent call in a
 `select!` arm, and run teardown in its own task. `kill_on_drop` is a backstop, not the mechanism.
+The `Runtime` calls that can take long get the token. `Forge` calls do not: each is a few short requests with a timeout, and the engine finishes the one it is in.
 
 **Decisions take their inputs as values.** `kinhin-plan` has no clock, random source, environment or async. Its maps are `BTreeMap`: Swift's dictionary
 order changes per process, so any result that depends on it is already unstable.
@@ -220,10 +221,11 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 
 | Need | Choice |
 |---|---|
-| Async, HTTP, TLS | `tokio` 1.55, `reqwest` 0.13, `rustls` 0.23 |
+| Async, HTTP, TLS | `tokio` 1.55, `reqwest` 0.13, `rustls` 0.23 with `aws-lc-rs`, its default. `rustls-graviola` needs no C compiler, but panics on CPUs without AES instructions, such as a Raspberry Pi 4 |
 | Data | `serde`, `serde_json`, `serde-saphyr` 3.1 (decided in [R4](research/R4-yaml.md)) |
 | Types from schema | `typify` 0.11 for Rust; Dart generator chosen in 02 step 2 |
 | Queue ETA history | `rusqlite` 0.44 with bundled SQLite |
+| Local time in the log | `jiff` 1.1 |
 | OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1 and `interprocess` 2.4 on Windows |
 | Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
 | CLI | `clap` 4.6 |

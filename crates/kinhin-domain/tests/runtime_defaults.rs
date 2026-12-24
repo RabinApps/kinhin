@@ -10,6 +10,7 @@ use kinhin_domain::{
     InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationRequest, RepoRoute, Runtime, RuntimeError,
     RuntimeHealth, RuntimeId, Secret, ShellResult,
 };
+use tokio_util::sync::CancellationToken;
 
 /// Lists `present`, or cannot be asked when it is `None`.
 struct Minimal {
@@ -26,11 +27,21 @@ impl Runtime for Minimal {
         RuntimeHealth::Ready
     }
 
-    async fn provision(&self, _id: &InstanceId, _route: &RepoRoute) -> Result<(), RuntimeError> {
+    async fn provision(
+        &self,
+        _id: &InstanceId,
+        _route: &RepoRoute,
+        _cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
         Ok(())
     }
 
-    async fn await_ready(&self, _id: &InstanceId, _timeout: Duration) -> Result<Option<String>, RuntimeError> {
+    async fn await_ready(
+        &self,
+        _id: &InstanceId,
+        _timeout: Duration,
+        _cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError> {
         Ok(None)
     }
 
@@ -40,6 +51,7 @@ impl Runtime for Minimal {
         _ip: Option<&str>,
         _script: Secret<String>,
         _timeout: Duration,
+        _cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
         Ok(ShellResult::default())
     }
@@ -99,7 +111,14 @@ async fn a_runtime_has_no_live_output_unless_it_says_so() {
     let written = Mutex::new(String::new());
     let sink = |chunk: &str| written.lock().unwrap().push_str(chunk);
     let result = runtime
-        .stream_exec(&id("kinhin-1"), None, "tail", Duration::from_secs(1), &sink)
+        .stream_exec(
+            &id("kinhin-1"),
+            None,
+            "tail",
+            Duration::from_secs(1),
+            &CancellationToken::new(),
+            &sink,
+        )
         .await;
     assert!(matches!(result, Err(RuntimeError::StreamUnsupported)));
     assert_eq!(*written.lock().unwrap(), "");
