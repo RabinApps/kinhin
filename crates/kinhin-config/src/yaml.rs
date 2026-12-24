@@ -11,8 +11,8 @@ mod scalar;
 
 pub(crate) use decode::{Decode, DecodeError, Fields};
 pub(crate) use node::{Entry, Form, Node, Scalar};
-pub(crate) use parse::{options, parse};
+pub(crate) use parse::{form, options, parse};
 pub(crate) use path::Path;
-pub(crate) use scalar::{boolean, double};
+pub(crate) use scalar::{boolean, double, integer};
 
 pub use parse::SyntaxError;

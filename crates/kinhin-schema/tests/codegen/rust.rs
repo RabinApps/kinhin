@@ -227,6 +227,8 @@ fn type_name(ty: &Ty) -> String {
         Ty::ReferenceDate => "ReferenceDate".to_owned(),
         Ty::Iso8601Date => "Iso8601Date".to_owned(),
         Ty::Base64Json => "Base64Json".to_owned(),
+        // By its path: the messages have types whose names start the same.
+        Ty::Config => "crate::config::Config".to_owned(),
         Ty::Named(name) => name.clone(),
         Ty::List(inner) => format!("Vec<{}>", element(inner)),
         Ty::Map(inner) => format!("BTreeMap<String, {}>", element(inner)),

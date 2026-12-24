@@ -126,6 +126,9 @@
     "ConfigReply": {
       "type": "object",
       "properties": {
+        "config": {
+          "$ref": "config.schema.json"
+        },
         "masked": {
           "type": "boolean"
         },

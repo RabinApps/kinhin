@@ -141,13 +141,17 @@ daemon has no engine. Only `config_edit` changes something and takes the gate.
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
 | `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine |
-| `config_get` | none | `ConfigReply` | The text of `config.yaml`, its path, a `revision` that changes with it, and the `problem` when it does not load |
+| `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load |
 | `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error |
 | `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
 | `doctor` | optional `{"checkTokens"?}` (absent = false) | `DoctorReply` | The document of `kinhin doctor --json`. `checkTokens` asks the forges |
 
 - **Secrets in `config_get`:** the config holds no tokens, but the address of a webhook can be one. Only its scheme and host are sent, and everything else that
-  looks like a credential is masked. While the config does not load, every address is cut. `masked` is then true, and the text must not be saved as the file.
+  looks like a credential is masked. While the config does not load, every address is cut. `[REDACTED]` stands for each of them, and `masked` is then true. Values and comments
+  are masked one by one: under a key such as `password` or `api_token` a value is hidden to its end, and so is all that is in it.
+- **`config` in `ConfigReply`:** what the file says, by the keys of [config.schema.json](schema/config.schema.json); `docs/schema/README.md` says how the YAML is read. It holds
+  only what is in the file: a key that is left out, and so has its default, is absent. Its strings are masked as in `text`. It is absent when there is a `problem`, and in one rare
+  case without one: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. The check `daemon` is new: it fails while the daemon has no engine, and says why.
 
@@ -168,8 +172,16 @@ not at all, or `text`, the whole new file.
 - **What stays:** comments, order, quotes, line ends and unknown keys. An edit that cannot be made without changing something else is an error.
 - **`outcome`:** `saved`; `unchanged` when the file already says so; `conflict` when the file is no longer the one that `revision` names, and then nothing was
   written. `config` is always the file as it is now, in the form of `config_get`.
-- **Errors:** a result that does not load is never written. Neither is a new value or text with `[REDACTED]`, which stands for a secret that `config_get` cut out: when
-  `masked` is true, only `edits` can be used.
+- **Errors:** a result that does not load is never written. Neither is a new value in `edits` with `[REDACTED]`, which stands for a secret that `config_get` cut out.
+- **`text` with `[REDACTED]`:** the text of `config_get` can be changed and sent back with its masks. The daemon puts each secret back where it was, or refuses the
+  whole text with an error that names the place. A mask has to be:
+  - under the same keys, and in a list in the entry with the same `name` or `pattern`. Other entries can come, go and change places;
+  - in the same value as it was shown, with its host and its quotes. To change it, type all of it;
+  - for a comment, in the same comment and the same section. It can be deleted.
+
+  A list whose entries have no name must not change at all while it holds a mask. A mask under an anchor (`&`) that an alias (`*`) names is refused, as it would
+  copy the secret; only the unchanged text is accepted then. So is a change that would show the secret, such as removing the webhook whose address a comment repeats. A file that is
+  not YAML cannot get its masks back. No error quotes a hidden value.
 - **`reloadProblem`:** the file was saved, but the daemon could not reload it and goes on as before. Do not call `reload_config` after `config_edit`.
 
 Special cases:

@@ -19,6 +19,7 @@ mod placement;
 mod projects;
 mod read_rules;
 mod runtimes;
+mod shown;
 mod storage;
 mod support;
 mod tasks;

@@ -23,6 +23,9 @@ The schema validates the JSON form of the file. A second loader must convert it 
 - `<<` merge keys are expanded, and aliases resolved.
 - Top-level `x-` keys are free for notes and anchors.
 
+The Rust daemon sends a config in this form (`Shown::read` in `crates/kinhin-config`), with one difference: a number under a key for text that JSON would write
+differently, such as `1.10`, is the text `1.10`.
+
 The patterns are ECMA-262 regular expressions with the Unicode flag (`\p{L}`) and use lookahead.
 
 ## Where the schema and the loader differ
@@ -81,7 +84,8 @@ makes to a real daemon against the file.
 
 [rpc-rust.schema.json](rpc-rust.schema.json) has the methods that only the Rust daemon answers, in the same form. It is written by hand,
 because there is no Swift type to generate it from. A reference to a type of the other file starts with its name:
-`rpc.schema.json#/$defs/RuntimeID`. After a change to either file, generate the Rust and Dart types, which are made from both:
+`rpc.schema.json#/$defs/RuntimeID`. `config.schema.json` stands for the whole config, with the types that are generated from that file; a part of it cannot be
+referred to. After a change to either file, generate the Rust and Dart types, which are made from both:
 
 ```bash
 KINHIN_UPDATE_SCHEMA_TYPES=1 cargo test -p kinhin-schema --test codegen

@@ -141,7 +141,8 @@ fn mapping(items: Vec<Rc<Node>>) -> Result<Vec<Entry>, SyntaxError> {
     Ok(entries)
 }
 
-fn form(style: ScalarStyle, tag: Option<&Tag>) -> Form {
+/// How a scalar with this style and tag is written.
+pub(crate) fn form(style: ScalarStyle, tag: Option<&Tag>) -> Form {
     let plain = matches!(style, ScalarStyle::Plain { .. });
     // `!` alone says "not a boolean, a number or null", like quotes do.
     let is_text = |tag: &Tag| tag.core_suffix() == Some("str") || tag.original() == "!";

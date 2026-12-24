@@ -3,6 +3,7 @@
 
 import '../methods.dart';
 import '../wire.dart';
+import 'config.dart';
 
 /// The protocol number these types describe.
 const int protocol = 1;
@@ -1028,6 +1029,7 @@ final class ConfigEditRequestEditValue {
 final class ConfigReply {
   /// Creates the value from its fields.
   const ConfigReply({
+    this.config,
     required this.masked,
     required this.path,
     this.problem,
@@ -1040,6 +1042,7 @@ final class ConfigReply {
   factory ConfigReply.fromJson(Object? json) {
     final object = readObject(json);
     return ConfigReply(
+      config: readOptional(object, 'config', Config.fromJson),
       masked: readField(object, 'masked', readBool),
       path: readField(object, 'path', readString),
       problem: readOptional(object, 'problem', readString),
@@ -1047,6 +1050,9 @@ final class ConfigReply {
       text: readField(object, 'text', readString),
     );
   }
+
+  /// `config`.
+  final Config? config;
 
   /// `masked`.
   final bool masked;
@@ -1065,6 +1071,7 @@ final class ConfigReply {
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
+    'config': ?config,
     'masked': masked,
     'path': path,
     'problem': ?problem,

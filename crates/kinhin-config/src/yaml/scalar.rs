@@ -15,7 +15,7 @@ pub(crate) fn boolean(scalar: &Scalar) -> Option<bool> {
 }
 
 /// A decimal, `0x`, `0b`, `0o` or `0` (octal) integer, or a base 60 one (`1:30`), unless quoted. `_` is ignored.
-pub(super) fn integer(scalar: &Scalar) -> Option<i64> {
+pub(crate) fn integer(scalar: &Scalar) -> Option<i64> {
     if !scalar.is_plain() {
         return None;
     }

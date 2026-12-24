@@ -14,11 +14,20 @@ enum Kind {
     Future,
 }
 
+/// The types that names are looked up in.
+#[derive(Clone, Copy)]
+struct Types<'a> {
+    items: &'a [Item],
+    /// Those of the config, which the messages refer to as a whole.
+    config: &'a [Item],
+}
+
 /// One entry per type: the JSON to read under each name, and what to expect back when it differs.
-pub fn all(items: &[Item]) -> Result<Value> {
+pub fn all(rpc: &[Item], config: &[Item]) -> Result<Value> {
     let mut samples = Map::new();
-    for item in items {
-        let sample = |kind| shape(items, &item.shape, kind);
+    let types = Types { items: rpc, config };
+    for item in rpc {
+        let sample = |kind| shape(types, &item.shape, kind);
         let future = sample(Kind::Future)?;
         samples.insert(
             item.origin.clone(),
@@ -35,12 +44,12 @@ pub fn all(items: &[Item]) -> Result<Value> {
 
 const EXTRA_KEY: &str = "keyFromTheFuture";
 
-fn shape(items: &[Item], shape: &Shape, kind: Kind) -> Result<Value> {
+fn shape(types: Types, shape: &Shape, kind: Kind) -> Result<Value> {
     match shape {
         Shape::Struct { fields, .. } => {
             let mut object = Map::new();
             for field in fields.iter().filter(|field| field.required || kind != Kind::Minimal) {
-                object.insert(field.wire.clone(), value(items, &field.ty, kind)?);
+                object.insert(field.wire.clone(), value(types, &field.ty, kind)?);
             }
             if kind == Kind::Future {
                 object.insert(EXTRA_KEY.to_owned(), json!({"nested": [1, null]}));
@@ -52,13 +61,13 @@ fn shape(items: &[Item], shape: &Shape, kind: Kind) -> Result<Value> {
             .first()
             .map(|value| json!(value))
             .ok_or("an enum without values".to_owned()),
-        Shape::Union { section, .. } => value(items, &Ty::Named(section.clone()), kind),
-        Shape::Alias(ty) => value(items, ty, kind),
+        Shape::Union { section, .. } => value(types, &Ty::Named(section.clone()), kind),
+        Shape::Alias(ty) => value(types, ty, kind),
     }
 }
 
-fn value(items: &[Item], ty: &Ty, kind: Kind) -> Result<Value> {
-    let element = |Element { ty, .. }: &Element| value(items, ty, kind);
+fn value(types: Types, ty: &Ty, kind: Kind) -> Result<Value> {
+    let element = |Element { ty, .. }: &Element| value(types, ty, kind);
     Ok(match ty {
         Ty::Bool | Ty::Toggle => json!(true),
         Ty::Integer => json!(-3),
@@ -68,12 +77,20 @@ fn value(items: &[Item], ty: &Ty, kind: Kind) -> Result<Value> {
         Ty::ReferenceDate => json!(800_000_000.5),
         Ty::Iso8601Date => json!("2026-12-20T16:41:32Z"),
         Ty::Base64Json => json!("eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="),
+        Ty::Config => {
+            let config = Types {
+                items: types.config,
+                ..types
+            };
+            value(config, &Ty::Named("Config".to_owned()), kind)?
+        }
         Ty::Named(name) => {
-            let item = items
+            let item = types
+                .items
                 .iter()
                 .find(|item| item.name == *name)
                 .ok_or(format!("no type {name}"))?;
-            shape(items, &item.shape, kind)?
+            shape(types, &item.shape, kind)?
         }
         Ty::List(_) if kind == Kind::Minimal => json!([]),
         Ty::Map(_) if kind == Kind::Minimal => json!({}),

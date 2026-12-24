@@ -38,6 +38,7 @@ mod read_rules;
 mod run_flags;
 mod runtimes;
 mod schema;
+mod shown;
 mod storage;
 mod suggestion;
 mod tart_image;
@@ -71,6 +72,7 @@ pub use placement::{Placement, Size};
 pub use project_file::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_project_file};
 pub use projects::Project;
 pub use runtimes::{Route, Runtimes};
+pub use shown::{Document, RestoreError, Restored, Secrets, Shown};
 pub use storage::Storage;
 pub use tasks::{
     MissedRuns, SandboxProfile, Task, TaskConcurrency, TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret,

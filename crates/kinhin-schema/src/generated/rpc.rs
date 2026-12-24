@@ -679,6 +679,9 @@ pub struct ConfigEditRequestEditValue {
 /// `ConfigReply`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ConfigReply {
+    /// `config`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<crate::config::Config>,
     /// `masked`.
     pub masked: bool,
     /// `path`.

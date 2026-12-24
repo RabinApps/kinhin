@@ -64,9 +64,7 @@ impl Node {
     /// Whether this is null: nothing at all, `~` or `null`, unquoted.
     pub(crate) fn is_null(&self) -> bool {
         match self {
-            Self::Scalar(scalar) => {
-                scalar.is_plain() && matches!(scalar.text.as_str(), "" | "~" | "null" | "Null" | "NULL")
-            }
+            Self::Scalar(scalar) => scalar.is_null(),
             Self::Sequence(_) | Self::Mapping(_) => false,
         }
     }
@@ -102,6 +100,11 @@ impl Node {
 }
 
 impl Scalar {
+    /// Nothing at all, `~` or `null`, unquoted.
+    pub(crate) fn is_null(&self) -> bool {
+        self.is_plain() && matches!(self.text.as_str(), "" | "~" | "null" | "Null" | "NULL")
+    }
+
     /// Unquoted, whatever its tag.
     pub(crate) fn is_plain(&self) -> bool {
         match self.form {

@@ -1327,6 +1327,421 @@
   "ConfigEditReply": {
     "filled": {
       "config": {
+        "config": {
+          "accounts": [
+            {
+              "allow_insecure_http": true,
+              "forge": "github",
+              "instance": "text / \"quoted\" 🦀",
+              "isolation": "text / \"quoted\" 🦀",
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "name": "text / \"quoted\" 🦀",
+              "scale_set": {
+                "name": "text / \"quoted\" 🦀",
+                "runner_group": "text / \"quoted\" 🦀"
+              },
+              "scope": "text / \"quoted\" 🦀"
+            }
+          ],
+          "alerts": {
+            "cooldown_seconds": -3,
+            "enabled": true,
+            "min_severity": "warning",
+            "notify_on_resolve": true,
+            "webhook": {
+              "events": [
+                "disk"
+              ],
+              "format": "generic",
+              "headers_keychain": "text / \"quoted\" 🦀",
+              "min_severity": "warning",
+              "name": "text / \"quoted\" 🦀",
+              "notify_on_resolve": true,
+              "url": "text / \"quoted\" 🦀"
+            },
+            "webhooks": [
+              {
+                "events": [
+                  "disk"
+                ],
+                "format": "generic",
+                "headers_keychain": "text / \"quoted\" 🦀",
+                "min_severity": "warning",
+                "name": "text / \"quoted\" 🦀",
+                "notify_on_resolve": true,
+                "url": "text / \"quoted\" 🦀"
+              }
+            ]
+          },
+          "auto_resume": true,
+          "autostart": true,
+          "base_image": "text / \"quoted\" 🦀",
+          "container": {
+            "base_image": "text / \"quoted\" 🦀",
+            "cpus": -3,
+            "disk_gb": -3,
+            "docker": {
+              "build_cache": true,
+              "build_cache_gb": -3,
+              "cache": true
+            },
+            "enabled": true,
+            "flags": [
+              "text / \"quoted\" 🦀"
+            ],
+            "fleet_labels": true,
+            "image": "text / \"quoted\" 🦀",
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "memory_gb": -3,
+            "min_idle": -3,
+            "platform": "text / \"quoted\" 🦀",
+            "pools": {
+              "some/key": {
+                "base_image": "text / \"quoted\" 🦀",
+                "cpus": -3,
+                "default": true,
+                "disk_gb": -3,
+                "docker": {
+                  "build_cache": true,
+                  "build_cache_gb": -3,
+                  "cache": true
+                },
+                "enabled": true,
+                "flags": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "fleet_labels": true,
+                "image": "text / \"quoted\" 🦀",
+                "labels": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "max": -3,
+                "memory_gb": -3,
+                "min_idle": -3,
+                "platform": "text / \"quoted\" 🦀",
+                "provision_script": "text / \"quoted\" 🦀",
+                "toolchains": {
+                  "brew": [
+                    "text / \"quoted\" 🦀"
+                  ],
+                  "releases": {
+                    "some/key": {
+                      "base_url": "text / \"quoted\" 🦀",
+                      "checksum": "text / \"quoted\" 🦀",
+                      "repository": "text / \"quoted\" 🦀"
+                    }
+                  },
+                  "specs": [
+                    "text / \"quoted\" 🦀"
+                  ],
+                  "stacks": [
+                    "text / \"quoted\" 🦀"
+                  ]
+                }
+              }
+            },
+            "provision_script": "text / \"quoted\" 🦀",
+            "registry_cache_ttl_hours": -3,
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          },
+          "container_app_root": "text / \"quoted\" 🦀",
+          "disk_gb": -3,
+          "docker": {
+            "base_image": "text / \"quoted\" 🦀",
+            "cpus": -3,
+            "disk_gb": -3,
+            "enabled": true,
+            "fleet_labels": true,
+            "image": "text / \"quoted\" 🦀",
+            "max_slots": -3,
+            "memory_gb": -3,
+            "min_idle": -3,
+            "platform": "text / \"quoted\" 🦀",
+            "provision_script": "text / \"quoted\" 🦀",
+            "runtime_sandbox": "text / \"quoted\" 🦀",
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          },
+          "healing": {
+            "ai": "auto",
+            "auto": "safe",
+            "enabled": true,
+            "idle_grace": -3,
+            "idle_reclaim": "auto",
+            "max_attempts": -3,
+            "ollama": {
+              "fast_model": "text / \"quoted\" 🦀",
+              "host": "text / \"quoted\" 🦀",
+              "keep_alive": "text / \"quoted\" 🦀",
+              "model": "text / \"quoted\" 🦀"
+            }
+          },
+          "image": "text / \"quoted\" 🦀",
+          "image_bake_timeout": "text / \"quoted\" 🦀",
+          "image_labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "image_min_idle": -3,
+          "image_updates": {
+            "check_interval_hours": -3,
+            "mode": "off",
+            "quiet_minutes": -3
+          },
+          "images": [
+            {
+              "base_image": "text / \"quoted\" 🦀",
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "min_idle": -3,
+              "name": "text / \"quoted\" 🦀",
+              "provision_script": "text / \"quoted\" 🦀",
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              },
+              "update": "off",
+              "warm_pool": -3
+            }
+          ],
+          "isolation": "text / \"quoted\" 🦀",
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "max_project_images": -3,
+          "max_runners": -3,
+          "min_runners": -3,
+          "placement": {
+            "enabled": true,
+            "exclude": [
+              "text / \"quoted\" 🦀"
+            ],
+            "sizes": {
+              "some/key": {
+                "cpus": -3,
+                "disk_gb": -3,
+                "memory_gb": -3
+              }
+            }
+          },
+          "poll_interval": -3,
+          "projects": [
+            {
+              "isolation": "text / \"quoted\" 🦀",
+              "pattern": "text / \"quoted\" 🦀",
+              "repo_file": true,
+              "share_cache": true,
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              }
+            }
+          ],
+          "registry_cache_path": "text / \"quoted\" 🦀",
+          "reserve": {
+            "cpu": -3,
+            "disk_gb": -3,
+            "memory_gb": -3
+          },
+          "runner_sandbox": true,
+          "runner_user_sudo": true,
+          "runners_per_vm": -3,
+          "runtimes": {
+            "borrow_idle": true,
+            "budget": {
+              "some/key": 1.5
+            },
+            "default": "tart",
+            "routes": [
+              {
+                "consent": true,
+                "isolation": "text / \"quoted\" 🦀",
+                "pattern": "text / \"quoted\" 🦀",
+                "runtime": "tart"
+              }
+            ],
+            "tart": {
+              "enabled": true
+            }
+          },
+          "tart": {
+            "linux": {
+              "provision_script": "text / \"quoted\" 🦀"
+            },
+            "macos": {
+              "provision_script": "text / \"quoted\" 🦀"
+            }
+          },
+          "tart_cache": {
+            "max_age_days": -3,
+            "max_gb": -3
+          },
+          "tart_home": "text / \"quoted\" 🦀",
+          "tart_path": "text / \"quoted\" 🦀",
+          "tart_softnet": true,
+          "tasks": [
+            {
+              "allow_read": [
+                "text / \"quoted\" 🦀"
+              ],
+              "artifacts": [
+                "text / \"quoted\" 🦀"
+              ],
+              "concurrency": "forbid",
+              "env": {
+                "some/key": "text / \"quoted\" 🦀"
+              },
+              "image": "text / \"quoted\" 🦀",
+              "inspect_tls": true,
+              "isolation": "strict",
+              "missed": "skip",
+              "name": "text / \"quoted\" 🦀",
+              "network": [
+                "text / \"quoted\" 🦀"
+              ],
+              "notify": true,
+              "profile": "generic",
+              "retries": -3,
+              "run": "text / \"quoted\" 🦀",
+              "runtime": "tart",
+              "schedule": {
+                "cron": "text / \"quoted\" 🦀",
+                "every": "text / \"quoted\" 🦀",
+                "timezone": "text / \"quoted\" 🦀"
+              },
+              "secrets": {
+                "some/key": {
+                  "env": true,
+                  "keychain": "text / \"quoted\" 🦀"
+                }
+              },
+              "timeout": "text / \"quoted\" 🦀"
+            }
+          ],
+          "telemetry": {
+            "ca_file": "text / \"quoted\" 🦀",
+            "enabled": true,
+            "endpoint": "text / \"quoted\" 🦀",
+            "export_interval": -3,
+            "export_interval_seconds": -3,
+            "headers_keychain": "text / \"quoted\" 🦀",
+            "job_attributes": [
+              "repository"
+            ],
+            "log_format": "text",
+            "log_level": "debug",
+            "persist": true,
+            "prometheus_listen": "text / \"quoted\" 🦀",
+            "protocol": "http/protobuf",
+            "resource_attributes": {
+              "some/key": "text / \"quoted\" 🦀"
+            },
+            "sampling_ratio": 1.5,
+            "signals": [
+              "metrics"
+            ]
+          },
+          "token_ttl": -3,
+          "toolchain_cache": {
+            "auto_prune": true,
+            "max_age_days": -3,
+            "max_gb": -3
+          },
+          "toolchain_cache_path": "text / \"quoted\" 🦀",
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "version": -3,
+          "vm": {
+            "cpu": -3,
+            "disk_gb": -3,
+            "ephemeral": true,
+            "memory_gb": -3
+          },
+          "vm_boot_timeout": -3,
+          "warm_max_age_minutes": -3,
+          "warm_pool": -3
+        },
         "masked": true,
         "path": "text / \"quoted\" 🦀",
         "problem": "text / \"quoted\" 🦀",
@@ -1338,6 +1753,685 @@
     },
     "future": {
       "config": {
+        "config": {
+          "accounts": [
+            {
+              "allow_insecure_http": true,
+              "forge": "value-from-the-future",
+              "instance": "text / \"quoted\" 🦀",
+              "isolation": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "name": "text / \"quoted\" 🦀",
+              "scale_set": {
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "name": "text / \"quoted\" 🦀",
+                "runner_group": "text / \"quoted\" 🦀"
+              },
+              "scope": "text / \"quoted\" 🦀"
+            }
+          ],
+          "alerts": {
+            "cooldown_seconds": -3,
+            "enabled": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "min_severity": "value-from-the-future",
+            "notify_on_resolve": true,
+            "webhook": {
+              "events": [
+                "value-from-the-future"
+              ],
+              "format": "value-from-the-future",
+              "headers_keychain": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "min_severity": "value-from-the-future",
+              "name": "text / \"quoted\" 🦀",
+              "notify_on_resolve": true,
+              "url": "text / \"quoted\" 🦀"
+            },
+            "webhooks": [
+              {
+                "events": [
+                  "value-from-the-future"
+                ],
+                "format": "value-from-the-future",
+                "headers_keychain": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "min_severity": "value-from-the-future",
+                "name": "text / \"quoted\" 🦀",
+                "notify_on_resolve": true,
+                "url": "text / \"quoted\" 🦀"
+              }
+            ]
+          },
+          "auto_resume": true,
+          "autostart": true,
+          "base_image": "text / \"quoted\" 🦀",
+          "container": {
+            "base_image": "text / \"quoted\" 🦀",
+            "cpus": -3,
+            "disk_gb": -3,
+            "docker": {
+              "build_cache": true,
+              "build_cache_gb": -3,
+              "cache": true,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              }
+            },
+            "enabled": true,
+            "flags": [
+              "text / \"quoted\" 🦀"
+            ],
+            "fleet_labels": true,
+            "image": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "memory_gb": -3,
+            "min_idle": -3,
+            "platform": "text / \"quoted\" 🦀",
+            "pools": {
+              "some/key": {
+                "base_image": "text / \"quoted\" 🦀",
+                "cpus": -3,
+                "default": true,
+                "disk_gb": -3,
+                "docker": {
+                  "build_cache": true,
+                  "build_cache_gb": -3,
+                  "cache": true,
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  }
+                },
+                "enabled": true,
+                "flags": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "fleet_labels": true,
+                "image": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "labels": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "max": -3,
+                "memory_gb": -3,
+                "min_idle": -3,
+                "platform": "text / \"quoted\" 🦀",
+                "provision_script": "text / \"quoted\" 🦀",
+                "toolchains": {
+                  "brew": [
+                    "text / \"quoted\" 🦀"
+                  ],
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  },
+                  "releases": {
+                    "some/key": {
+                      "base_url": "text / \"quoted\" 🦀",
+                      "checksum": "text / \"quoted\" 🦀",
+                      "keyFromTheFuture": {
+                        "nested": [
+                          1,
+                          null
+                        ]
+                      },
+                      "repository": "text / \"quoted\" 🦀"
+                    }
+                  },
+                  "specs": [
+                    "text / \"quoted\" 🦀"
+                  ],
+                  "stacks": [
+                    "text / \"quoted\" 🦀"
+                  ]
+                }
+              }
+            },
+            "provision_script": "text / \"quoted\" 🦀",
+            "registry_cache_ttl_hours": -3,
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  },
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          },
+          "container_app_root": "text / \"quoted\" 🦀",
+          "disk_gb": -3,
+          "docker": {
+            "base_image": "text / \"quoted\" 🦀",
+            "cpus": -3,
+            "disk_gb": -3,
+            "enabled": true,
+            "fleet_labels": true,
+            "image": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "max_slots": -3,
+            "memory_gb": -3,
+            "min_idle": -3,
+            "platform": "text / \"quoted\" 🦀",
+            "provision_script": "text / \"quoted\" 🦀",
+            "runtime_sandbox": "text / \"quoted\" 🦀",
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  },
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          },
+          "healing": {
+            "ai": "value-from-the-future",
+            "auto": "value-from-the-future",
+            "enabled": true,
+            "idle_grace": -3,
+            "idle_reclaim": "value-from-the-future",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "max_attempts": -3,
+            "ollama": {
+              "fast_model": "text / \"quoted\" 🦀",
+              "host": "text / \"quoted\" 🦀",
+              "keep_alive": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "model": "text / \"quoted\" 🦀"
+            }
+          },
+          "image": "text / \"quoted\" 🦀",
+          "image_bake_timeout": "text / \"quoted\" 🦀",
+          "image_labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "image_min_idle": -3,
+          "image_updates": {
+            "check_interval_hours": -3,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "mode": "value-from-the-future",
+            "quiet_minutes": -3
+          },
+          "images": [
+            {
+              "base_image": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "min_idle": -3,
+              "name": "text / \"quoted\" 🦀",
+              "provision_script": "text / \"quoted\" 🦀",
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "keyFromTheFuture": {
+                      "nested": [
+                        1,
+                        null
+                      ]
+                    },
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              },
+              "update": "value-from-the-future",
+              "warm_pool": -3
+            }
+          ],
+          "isolation": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "max_project_images": -3,
+          "max_runners": -3,
+          "min_runners": -3,
+          "placement": {
+            "enabled": true,
+            "exclude": [
+              "text / \"quoted\" 🦀"
+            ],
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "sizes": {
+              "some/key": {
+                "cpus": -3,
+                "disk_gb": -3,
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "memory_gb": -3
+              }
+            }
+          },
+          "poll_interval": -3,
+          "projects": [
+            {
+              "isolation": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "pattern": "text / \"quoted\" 🦀",
+              "repo_file": true,
+              "share_cache": true,
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "keyFromTheFuture": {
+                      "nested": [
+                        1,
+                        null
+                      ]
+                    },
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              }
+            }
+          ],
+          "registry_cache_path": "text / \"quoted\" 🦀",
+          "reserve": {
+            "cpu": -3,
+            "disk_gb": -3,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "memory_gb": -3
+          },
+          "runner_sandbox": true,
+          "runner_user_sudo": true,
+          "runners_per_vm": -3,
+          "runtimes": {
+            "borrow_idle": true,
+            "budget": {
+              "some/key": 1.5
+            },
+            "default": "value-from-the-future",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "routes": [
+              {
+                "consent": true,
+                "isolation": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "pattern": "text / \"quoted\" 🦀",
+                "runtime": "value-from-the-future"
+              }
+            ],
+            "tart": {
+              "enabled": true,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              }
+            }
+          },
+          "tart": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "linux": {
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "provision_script": "text / \"quoted\" 🦀"
+            },
+            "macos": {
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "provision_script": "text / \"quoted\" 🦀"
+            }
+          },
+          "tart_cache": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "max_age_days": -3,
+            "max_gb": -3
+          },
+          "tart_home": "text / \"quoted\" 🦀",
+          "tart_path": "text / \"quoted\" 🦀",
+          "tart_softnet": true,
+          "tasks": [
+            {
+              "allow_read": [
+                "text / \"quoted\" 🦀"
+              ],
+              "artifacts": [
+                "text / \"quoted\" 🦀"
+              ],
+              "concurrency": "value-from-the-future",
+              "env": {
+                "some/key": "text / \"quoted\" 🦀"
+              },
+              "image": "text / \"quoted\" 🦀",
+              "inspect_tls": true,
+              "isolation": "value-from-the-future",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "missed": "value-from-the-future",
+              "name": "text / \"quoted\" 🦀",
+              "network": [
+                "text / \"quoted\" 🦀"
+              ],
+              "notify": true,
+              "profile": "value-from-the-future",
+              "retries": -3,
+              "run": "text / \"quoted\" 🦀",
+              "runtime": "value-from-the-future",
+              "schedule": {
+                "cron": "text / \"quoted\" 🦀",
+                "every": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "timezone": "text / \"quoted\" 🦀"
+              },
+              "secrets": {
+                "some/key": {
+                  "env": true,
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  },
+                  "keychain": "text / \"quoted\" 🦀"
+                }
+              },
+              "timeout": "text / \"quoted\" 🦀"
+            }
+          ],
+          "telemetry": {
+            "ca_file": "text / \"quoted\" 🦀",
+            "enabled": true,
+            "endpoint": "text / \"quoted\" 🦀",
+            "export_interval": -3,
+            "export_interval_seconds": -3,
+            "headers_keychain": "text / \"quoted\" 🦀",
+            "job_attributes": [
+              "value-from-the-future"
+            ],
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "log_format": "value-from-the-future",
+            "log_level": "value-from-the-future",
+            "persist": true,
+            "prometheus_listen": "text / \"quoted\" 🦀",
+            "protocol": "value-from-the-future",
+            "resource_attributes": {
+              "some/key": "text / \"quoted\" 🦀"
+            },
+            "sampling_ratio": 1.5,
+            "signals": [
+              "value-from-the-future"
+            ]
+          },
+          "token_ttl": -3,
+          "toolchain_cache": {
+            "auto_prune": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "max_age_days": -3,
+            "max_gb": -3
+          },
+          "toolchain_cache_path": "text / \"quoted\" 🦀",
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "version": -3,
+          "vm": {
+            "cpu": -3,
+            "disk_gb": -3,
+            "ephemeral": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "memory_gb": -3
+          },
+          "vm_boot_timeout": -3,
+          "warm_max_age_minutes": -3,
+          "warm_pool": -3
+        },
         "keyFromTheFuture": {
           "nested": [
             1,
@@ -1361,6 +2455,421 @@
     },
     "futureRead": {
       "config": {
+        "config": {
+          "accounts": [
+            {
+              "allow_insecure_http": true,
+              "forge": "value-from-the-future",
+              "instance": "text / \"quoted\" 🦀",
+              "isolation": "text / \"quoted\" 🦀",
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "name": "text / \"quoted\" 🦀",
+              "scale_set": {
+                "name": "text / \"quoted\" 🦀",
+                "runner_group": "text / \"quoted\" 🦀"
+              },
+              "scope": "text / \"quoted\" 🦀"
+            }
+          ],
+          "alerts": {
+            "cooldown_seconds": -3,
+            "enabled": true,
+            "min_severity": "value-from-the-future",
+            "notify_on_resolve": true,
+            "webhook": {
+              "events": [
+                "value-from-the-future"
+              ],
+              "format": "value-from-the-future",
+              "headers_keychain": "text / \"quoted\" 🦀",
+              "min_severity": "value-from-the-future",
+              "name": "text / \"quoted\" 🦀",
+              "notify_on_resolve": true,
+              "url": "text / \"quoted\" 🦀"
+            },
+            "webhooks": [
+              {
+                "events": [
+                  "value-from-the-future"
+                ],
+                "format": "value-from-the-future",
+                "headers_keychain": "text / \"quoted\" 🦀",
+                "min_severity": "value-from-the-future",
+                "name": "text / \"quoted\" 🦀",
+                "notify_on_resolve": true,
+                "url": "text / \"quoted\" 🦀"
+              }
+            ]
+          },
+          "auto_resume": true,
+          "autostart": true,
+          "base_image": "text / \"quoted\" 🦀",
+          "container": {
+            "base_image": "text / \"quoted\" 🦀",
+            "cpus": -3,
+            "disk_gb": -3,
+            "docker": {
+              "build_cache": true,
+              "build_cache_gb": -3,
+              "cache": true
+            },
+            "enabled": true,
+            "flags": [
+              "text / \"quoted\" 🦀"
+            ],
+            "fleet_labels": true,
+            "image": "text / \"quoted\" 🦀",
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "memory_gb": -3,
+            "min_idle": -3,
+            "platform": "text / \"quoted\" 🦀",
+            "pools": {
+              "some/key": {
+                "base_image": "text / \"quoted\" 🦀",
+                "cpus": -3,
+                "default": true,
+                "disk_gb": -3,
+                "docker": {
+                  "build_cache": true,
+                  "build_cache_gb": -3,
+                  "cache": true
+                },
+                "enabled": true,
+                "flags": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "fleet_labels": true,
+                "image": "text / \"quoted\" 🦀",
+                "labels": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "max": -3,
+                "memory_gb": -3,
+                "min_idle": -3,
+                "platform": "text / \"quoted\" 🦀",
+                "provision_script": "text / \"quoted\" 🦀",
+                "toolchains": {
+                  "brew": [
+                    "text / \"quoted\" 🦀"
+                  ],
+                  "releases": {
+                    "some/key": {
+                      "base_url": "text / \"quoted\" 🦀",
+                      "checksum": "text / \"quoted\" 🦀",
+                      "repository": "text / \"quoted\" 🦀"
+                    }
+                  },
+                  "specs": [
+                    "text / \"quoted\" 🦀"
+                  ],
+                  "stacks": [
+                    "text / \"quoted\" 🦀"
+                  ]
+                }
+              }
+            },
+            "provision_script": "text / \"quoted\" 🦀",
+            "registry_cache_ttl_hours": -3,
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          },
+          "container_app_root": "text / \"quoted\" 🦀",
+          "disk_gb": -3,
+          "docker": {
+            "base_image": "text / \"quoted\" 🦀",
+            "cpus": -3,
+            "disk_gb": -3,
+            "enabled": true,
+            "fleet_labels": true,
+            "image": "text / \"quoted\" 🦀",
+            "max_slots": -3,
+            "memory_gb": -3,
+            "min_idle": -3,
+            "platform": "text / \"quoted\" 🦀",
+            "provision_script": "text / \"quoted\" 🦀",
+            "runtime_sandbox": "text / \"quoted\" 🦀",
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          },
+          "healing": {
+            "ai": "value-from-the-future",
+            "auto": "value-from-the-future",
+            "enabled": true,
+            "idle_grace": -3,
+            "idle_reclaim": "value-from-the-future",
+            "max_attempts": -3,
+            "ollama": {
+              "fast_model": "text / \"quoted\" 🦀",
+              "host": "text / \"quoted\" 🦀",
+              "keep_alive": "text / \"quoted\" 🦀",
+              "model": "text / \"quoted\" 🦀"
+            }
+          },
+          "image": "text / \"quoted\" 🦀",
+          "image_bake_timeout": "text / \"quoted\" 🦀",
+          "image_labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "image_min_idle": -3,
+          "image_updates": {
+            "check_interval_hours": -3,
+            "mode": "value-from-the-future",
+            "quiet_minutes": -3
+          },
+          "images": [
+            {
+              "base_image": "text / \"quoted\" 🦀",
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "min_idle": -3,
+              "name": "text / \"quoted\" 🦀",
+              "provision_script": "text / \"quoted\" 🦀",
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              },
+              "update": "value-from-the-future",
+              "warm_pool": -3
+            }
+          ],
+          "isolation": "text / \"quoted\" 🦀",
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "max_project_images": -3,
+          "max_runners": -3,
+          "min_runners": -3,
+          "placement": {
+            "enabled": true,
+            "exclude": [
+              "text / \"quoted\" 🦀"
+            ],
+            "sizes": {
+              "some/key": {
+                "cpus": -3,
+                "disk_gb": -3,
+                "memory_gb": -3
+              }
+            }
+          },
+          "poll_interval": -3,
+          "projects": [
+            {
+              "isolation": "text / \"quoted\" 🦀",
+              "pattern": "text / \"quoted\" 🦀",
+              "repo_file": true,
+              "share_cache": true,
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              }
+            }
+          ],
+          "registry_cache_path": "text / \"quoted\" 🦀",
+          "reserve": {
+            "cpu": -3,
+            "disk_gb": -3,
+            "memory_gb": -3
+          },
+          "runner_sandbox": true,
+          "runner_user_sudo": true,
+          "runners_per_vm": -3,
+          "runtimes": {
+            "borrow_idle": true,
+            "budget": {
+              "some/key": 1.5
+            },
+            "default": "value-from-the-future",
+            "routes": [
+              {
+                "consent": true,
+                "isolation": "text / \"quoted\" 🦀",
+                "pattern": "text / \"quoted\" 🦀",
+                "runtime": "value-from-the-future"
+              }
+            ],
+            "tart": {
+              "enabled": true
+            }
+          },
+          "tart": {
+            "linux": {
+              "provision_script": "text / \"quoted\" 🦀"
+            },
+            "macos": {
+              "provision_script": "text / \"quoted\" 🦀"
+            }
+          },
+          "tart_cache": {
+            "max_age_days": -3,
+            "max_gb": -3
+          },
+          "tart_home": "text / \"quoted\" 🦀",
+          "tart_path": "text / \"quoted\" 🦀",
+          "tart_softnet": true,
+          "tasks": [
+            {
+              "allow_read": [
+                "text / \"quoted\" 🦀"
+              ],
+              "artifacts": [
+                "text / \"quoted\" 🦀"
+              ],
+              "concurrency": "value-from-the-future",
+              "env": {
+                "some/key": "text / \"quoted\" 🦀"
+              },
+              "image": "text / \"quoted\" 🦀",
+              "inspect_tls": true,
+              "isolation": "value-from-the-future",
+              "missed": "value-from-the-future",
+              "name": "text / \"quoted\" 🦀",
+              "network": [
+                "text / \"quoted\" 🦀"
+              ],
+              "notify": true,
+              "profile": "value-from-the-future",
+              "retries": -3,
+              "run": "text / \"quoted\" 🦀",
+              "runtime": "value-from-the-future",
+              "schedule": {
+                "cron": "text / \"quoted\" 🦀",
+                "every": "text / \"quoted\" 🦀",
+                "timezone": "text / \"quoted\" 🦀"
+              },
+              "secrets": {
+                "some/key": {
+                  "env": true,
+                  "keychain": "text / \"quoted\" 🦀"
+                }
+              },
+              "timeout": "text / \"quoted\" 🦀"
+            }
+          ],
+          "telemetry": {
+            "ca_file": "text / \"quoted\" 🦀",
+            "enabled": true,
+            "endpoint": "text / \"quoted\" 🦀",
+            "export_interval": -3,
+            "export_interval_seconds": -3,
+            "headers_keychain": "text / \"quoted\" 🦀",
+            "job_attributes": [
+              "value-from-the-future"
+            ],
+            "log_format": "value-from-the-future",
+            "log_level": "value-from-the-future",
+            "persist": true,
+            "prometheus_listen": "text / \"quoted\" 🦀",
+            "protocol": "value-from-the-future",
+            "resource_attributes": {
+              "some/key": "text / \"quoted\" 🦀"
+            },
+            "sampling_ratio": 1.5,
+            "signals": [
+              "value-from-the-future"
+            ]
+          },
+          "token_ttl": -3,
+          "toolchain_cache": {
+            "auto_prune": true,
+            "max_age_days": -3,
+            "max_gb": -3
+          },
+          "toolchain_cache_path": "text / \"quoted\" 🦀",
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "version": -3,
+          "vm": {
+            "cpu": -3,
+            "disk_gb": -3,
+            "ephemeral": true,
+            "memory_gb": -3
+          },
+          "vm_boot_timeout": -3,
+          "warm_max_age_minutes": -3,
+          "warm_pool": -3
+        },
         "masked": true,
         "path": "text / \"quoted\" 🦀",
         "problem": "text / \"quoted\" 🦀",
@@ -1625,6 +3134,421 @@
   },
   "ConfigReply": {
     "filled": {
+      "config": {
+        "accounts": [
+          {
+            "allow_insecure_http": true,
+            "forge": "github",
+            "instance": "text / \"quoted\" 🦀",
+            "isolation": "text / \"quoted\" 🦀",
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "name": "text / \"quoted\" 🦀",
+            "scale_set": {
+              "name": "text / \"quoted\" 🦀",
+              "runner_group": "text / \"quoted\" 🦀"
+            },
+            "scope": "text / \"quoted\" 🦀"
+          }
+        ],
+        "alerts": {
+          "cooldown_seconds": -3,
+          "enabled": true,
+          "min_severity": "warning",
+          "notify_on_resolve": true,
+          "webhook": {
+            "events": [
+              "disk"
+            ],
+            "format": "generic",
+            "headers_keychain": "text / \"quoted\" 🦀",
+            "min_severity": "warning",
+            "name": "text / \"quoted\" 🦀",
+            "notify_on_resolve": true,
+            "url": "text / \"quoted\" 🦀"
+          },
+          "webhooks": [
+            {
+              "events": [
+                "disk"
+              ],
+              "format": "generic",
+              "headers_keychain": "text / \"quoted\" 🦀",
+              "min_severity": "warning",
+              "name": "text / \"quoted\" 🦀",
+              "notify_on_resolve": true,
+              "url": "text / \"quoted\" 🦀"
+            }
+          ]
+        },
+        "auto_resume": true,
+        "autostart": true,
+        "base_image": "text / \"quoted\" 🦀",
+        "container": {
+          "base_image": "text / \"quoted\" 🦀",
+          "cpus": -3,
+          "disk_gb": -3,
+          "docker": {
+            "build_cache": true,
+            "build_cache_gb": -3,
+            "cache": true
+          },
+          "enabled": true,
+          "flags": [
+            "text / \"quoted\" 🦀"
+          ],
+          "fleet_labels": true,
+          "image": "text / \"quoted\" 🦀",
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "memory_gb": -3,
+          "min_idle": -3,
+          "platform": "text / \"quoted\" 🦀",
+          "pools": {
+            "some/key": {
+              "base_image": "text / \"quoted\" 🦀",
+              "cpus": -3,
+              "default": true,
+              "disk_gb": -3,
+              "docker": {
+                "build_cache": true,
+                "build_cache_gb": -3,
+                "cache": true
+              },
+              "enabled": true,
+              "flags": [
+                "text / \"quoted\" 🦀"
+              ],
+              "fleet_labels": true,
+              "image": "text / \"quoted\" 🦀",
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "max": -3,
+              "memory_gb": -3,
+              "min_idle": -3,
+              "platform": "text / \"quoted\" 🦀",
+              "provision_script": "text / \"quoted\" 🦀",
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              }
+            }
+          },
+          "provision_script": "text / \"quoted\" 🦀",
+          "registry_cache_ttl_hours": -3,
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          }
+        },
+        "container_app_root": "text / \"quoted\" 🦀",
+        "disk_gb": -3,
+        "docker": {
+          "base_image": "text / \"quoted\" 🦀",
+          "cpus": -3,
+          "disk_gb": -3,
+          "enabled": true,
+          "fleet_labels": true,
+          "image": "text / \"quoted\" 🦀",
+          "max_slots": -3,
+          "memory_gb": -3,
+          "min_idle": -3,
+          "platform": "text / \"quoted\" 🦀",
+          "provision_script": "text / \"quoted\" 🦀",
+          "runtime_sandbox": "text / \"quoted\" 🦀",
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          }
+        },
+        "healing": {
+          "ai": "auto",
+          "auto": "safe",
+          "enabled": true,
+          "idle_grace": -3,
+          "idle_reclaim": "auto",
+          "max_attempts": -3,
+          "ollama": {
+            "fast_model": "text / \"quoted\" 🦀",
+            "host": "text / \"quoted\" 🦀",
+            "keep_alive": "text / \"quoted\" 🦀",
+            "model": "text / \"quoted\" 🦀"
+          }
+        },
+        "image": "text / \"quoted\" 🦀",
+        "image_bake_timeout": "text / \"quoted\" 🦀",
+        "image_labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "image_min_idle": -3,
+        "image_updates": {
+          "check_interval_hours": -3,
+          "mode": "off",
+          "quiet_minutes": -3
+        },
+        "images": [
+          {
+            "base_image": "text / \"quoted\" 🦀",
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "min_idle": -3,
+            "name": "text / \"quoted\" 🦀",
+            "provision_script": "text / \"quoted\" 🦀",
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            },
+            "update": "off",
+            "warm_pool": -3
+          }
+        ],
+        "isolation": "text / \"quoted\" 🦀",
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "max_project_images": -3,
+        "max_runners": -3,
+        "min_runners": -3,
+        "placement": {
+          "enabled": true,
+          "exclude": [
+            "text / \"quoted\" 🦀"
+          ],
+          "sizes": {
+            "some/key": {
+              "cpus": -3,
+              "disk_gb": -3,
+              "memory_gb": -3
+            }
+          }
+        },
+        "poll_interval": -3,
+        "projects": [
+          {
+            "isolation": "text / \"quoted\" 🦀",
+            "pattern": "text / \"quoted\" 🦀",
+            "repo_file": true,
+            "share_cache": true,
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          }
+        ],
+        "registry_cache_path": "text / \"quoted\" 🦀",
+        "reserve": {
+          "cpu": -3,
+          "disk_gb": -3,
+          "memory_gb": -3
+        },
+        "runner_sandbox": true,
+        "runner_user_sudo": true,
+        "runners_per_vm": -3,
+        "runtimes": {
+          "borrow_idle": true,
+          "budget": {
+            "some/key": 1.5
+          },
+          "default": "tart",
+          "routes": [
+            {
+              "consent": true,
+              "isolation": "text / \"quoted\" 🦀",
+              "pattern": "text / \"quoted\" 🦀",
+              "runtime": "tart"
+            }
+          ],
+          "tart": {
+            "enabled": true
+          }
+        },
+        "tart": {
+          "linux": {
+            "provision_script": "text / \"quoted\" 🦀"
+          },
+          "macos": {
+            "provision_script": "text / \"quoted\" 🦀"
+          }
+        },
+        "tart_cache": {
+          "max_age_days": -3,
+          "max_gb": -3
+        },
+        "tart_home": "text / \"quoted\" 🦀",
+        "tart_path": "text / \"quoted\" 🦀",
+        "tart_softnet": true,
+        "tasks": [
+          {
+            "allow_read": [
+              "text / \"quoted\" 🦀"
+            ],
+            "artifacts": [
+              "text / \"quoted\" 🦀"
+            ],
+            "concurrency": "forbid",
+            "env": {
+              "some/key": "text / \"quoted\" 🦀"
+            },
+            "image": "text / \"quoted\" 🦀",
+            "inspect_tls": true,
+            "isolation": "strict",
+            "missed": "skip",
+            "name": "text / \"quoted\" 🦀",
+            "network": [
+              "text / \"quoted\" 🦀"
+            ],
+            "notify": true,
+            "profile": "generic",
+            "retries": -3,
+            "run": "text / \"quoted\" 🦀",
+            "runtime": "tart",
+            "schedule": {
+              "cron": "text / \"quoted\" 🦀",
+              "every": "text / \"quoted\" 🦀",
+              "timezone": "text / \"quoted\" 🦀"
+            },
+            "secrets": {
+              "some/key": {
+                "env": true,
+                "keychain": "text / \"quoted\" 🦀"
+              }
+            },
+            "timeout": "text / \"quoted\" 🦀"
+          }
+        ],
+        "telemetry": {
+          "ca_file": "text / \"quoted\" 🦀",
+          "enabled": true,
+          "endpoint": "text / \"quoted\" 🦀",
+          "export_interval": -3,
+          "export_interval_seconds": -3,
+          "headers_keychain": "text / \"quoted\" 🦀",
+          "job_attributes": [
+            "repository"
+          ],
+          "log_format": "text",
+          "log_level": "debug",
+          "persist": true,
+          "prometheus_listen": "text / \"quoted\" 🦀",
+          "protocol": "http/protobuf",
+          "resource_attributes": {
+            "some/key": "text / \"quoted\" 🦀"
+          },
+          "sampling_ratio": 1.5,
+          "signals": [
+            "metrics"
+          ]
+        },
+        "token_ttl": -3,
+        "toolchain_cache": {
+          "auto_prune": true,
+          "max_age_days": -3,
+          "max_gb": -3
+        },
+        "toolchain_cache_path": "text / \"quoted\" 🦀",
+        "toolchains": {
+          "brew": [
+            "text / \"quoted\" 🦀"
+          ],
+          "releases": {
+            "some/key": {
+              "base_url": "text / \"quoted\" 🦀",
+              "checksum": "text / \"quoted\" 🦀",
+              "repository": "text / \"quoted\" 🦀"
+            }
+          },
+          "specs": [
+            "text / \"quoted\" 🦀"
+          ],
+          "stacks": [
+            "text / \"quoted\" 🦀"
+          ]
+        },
+        "version": -3,
+        "vm": {
+          "cpu": -3,
+          "disk_gb": -3,
+          "ephemeral": true,
+          "memory_gb": -3
+        },
+        "vm_boot_timeout": -3,
+        "warm_max_age_minutes": -3,
+        "warm_pool": -3
+      },
       "masked": true,
       "path": "text / \"quoted\" 🦀",
       "problem": "text / \"quoted\" 🦀",
@@ -1632,6 +3556,685 @@
       "text": "text / \"quoted\" 🦀"
     },
     "future": {
+      "config": {
+        "accounts": [
+          {
+            "allow_insecure_http": true,
+            "forge": "value-from-the-future",
+            "instance": "text / \"quoted\" 🦀",
+            "isolation": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "name": "text / \"quoted\" 🦀",
+            "scale_set": {
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "name": "text / \"quoted\" 🦀",
+              "runner_group": "text / \"quoted\" 🦀"
+            },
+            "scope": "text / \"quoted\" 🦀"
+          }
+        ],
+        "alerts": {
+          "cooldown_seconds": -3,
+          "enabled": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "min_severity": "value-from-the-future",
+          "notify_on_resolve": true,
+          "webhook": {
+            "events": [
+              "value-from-the-future"
+            ],
+            "format": "value-from-the-future",
+            "headers_keychain": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "min_severity": "value-from-the-future",
+            "name": "text / \"quoted\" 🦀",
+            "notify_on_resolve": true,
+            "url": "text / \"quoted\" 🦀"
+          },
+          "webhooks": [
+            {
+              "events": [
+                "value-from-the-future"
+              ],
+              "format": "value-from-the-future",
+              "headers_keychain": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "min_severity": "value-from-the-future",
+              "name": "text / \"quoted\" 🦀",
+              "notify_on_resolve": true,
+              "url": "text / \"quoted\" 🦀"
+            }
+          ]
+        },
+        "auto_resume": true,
+        "autostart": true,
+        "base_image": "text / \"quoted\" 🦀",
+        "container": {
+          "base_image": "text / \"quoted\" 🦀",
+          "cpus": -3,
+          "disk_gb": -3,
+          "docker": {
+            "build_cache": true,
+            "build_cache_gb": -3,
+            "cache": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          },
+          "enabled": true,
+          "flags": [
+            "text / \"quoted\" 🦀"
+          ],
+          "fleet_labels": true,
+          "image": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "memory_gb": -3,
+          "min_idle": -3,
+          "platform": "text / \"quoted\" 🦀",
+          "pools": {
+            "some/key": {
+              "base_image": "text / \"quoted\" 🦀",
+              "cpus": -3,
+              "default": true,
+              "disk_gb": -3,
+              "docker": {
+                "build_cache": true,
+                "build_cache_gb": -3,
+                "cache": true,
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                }
+              },
+              "enabled": true,
+              "flags": [
+                "text / \"quoted\" 🦀"
+              ],
+              "fleet_labels": true,
+              "image": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "max": -3,
+              "memory_gb": -3,
+              "min_idle": -3,
+              "platform": "text / \"quoted\" 🦀",
+              "provision_script": "text / \"quoted\" 🦀",
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "keyFromTheFuture": {
+                      "nested": [
+                        1,
+                        null
+                      ]
+                    },
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              }
+            }
+          },
+          "provision_script": "text / \"quoted\" 🦀",
+          "registry_cache_ttl_hours": -3,
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          }
+        },
+        "container_app_root": "text / \"quoted\" 🦀",
+        "disk_gb": -3,
+        "docker": {
+          "base_image": "text / \"quoted\" 🦀",
+          "cpus": -3,
+          "disk_gb": -3,
+          "enabled": true,
+          "fleet_labels": true,
+          "image": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "max_slots": -3,
+          "memory_gb": -3,
+          "min_idle": -3,
+          "platform": "text / \"quoted\" 🦀",
+          "provision_script": "text / \"quoted\" 🦀",
+          "runtime_sandbox": "text / \"quoted\" 🦀",
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          }
+        },
+        "healing": {
+          "ai": "value-from-the-future",
+          "auto": "value-from-the-future",
+          "enabled": true,
+          "idle_grace": -3,
+          "idle_reclaim": "value-from-the-future",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "max_attempts": -3,
+          "ollama": {
+            "fast_model": "text / \"quoted\" 🦀",
+            "host": "text / \"quoted\" 🦀",
+            "keep_alive": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "model": "text / \"quoted\" 🦀"
+          }
+        },
+        "image": "text / \"quoted\" 🦀",
+        "image_bake_timeout": "text / \"quoted\" 🦀",
+        "image_labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "image_min_idle": -3,
+        "image_updates": {
+          "check_interval_hours": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "mode": "value-from-the-future",
+          "quiet_minutes": -3
+        },
+        "images": [
+          {
+            "base_image": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "min_idle": -3,
+            "name": "text / \"quoted\" 🦀",
+            "provision_script": "text / \"quoted\" 🦀",
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  },
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            },
+            "update": "value-from-the-future",
+            "warm_pool": -3
+          }
+        ],
+        "isolation": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "max_project_images": -3,
+        "max_runners": -3,
+        "min_runners": -3,
+        "placement": {
+          "enabled": true,
+          "exclude": [
+            "text / \"quoted\" 🦀"
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "sizes": {
+            "some/key": {
+              "cpus": -3,
+              "disk_gb": -3,
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "memory_gb": -3
+            }
+          }
+        },
+        "poll_interval": -3,
+        "projects": [
+          {
+            "isolation": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "pattern": "text / \"quoted\" 🦀",
+            "repo_file": true,
+            "share_cache": true,
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "keyFromTheFuture": {
+                    "nested": [
+                      1,
+                      null
+                    ]
+                  },
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          }
+        ],
+        "registry_cache_path": "text / \"quoted\" 🦀",
+        "reserve": {
+          "cpu": -3,
+          "disk_gb": -3,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "memory_gb": -3
+        },
+        "runner_sandbox": true,
+        "runner_user_sudo": true,
+        "runners_per_vm": -3,
+        "runtimes": {
+          "borrow_idle": true,
+          "budget": {
+            "some/key": 1.5
+          },
+          "default": "value-from-the-future",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "routes": [
+            {
+              "consent": true,
+              "isolation": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "pattern": "text / \"quoted\" 🦀",
+              "runtime": "value-from-the-future"
+            }
+          ],
+          "tart": {
+            "enabled": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            }
+          }
+        },
+        "tart": {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "linux": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "provision_script": "text / \"quoted\" 🦀"
+          },
+          "macos": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "provision_script": "text / \"quoted\" 🦀"
+          }
+        },
+        "tart_cache": {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "max_age_days": -3,
+          "max_gb": -3
+        },
+        "tart_home": "text / \"quoted\" 🦀",
+        "tart_path": "text / \"quoted\" 🦀",
+        "tart_softnet": true,
+        "tasks": [
+          {
+            "allow_read": [
+              "text / \"quoted\" 🦀"
+            ],
+            "artifacts": [
+              "text / \"quoted\" 🦀"
+            ],
+            "concurrency": "value-from-the-future",
+            "env": {
+              "some/key": "text / \"quoted\" 🦀"
+            },
+            "image": "text / \"quoted\" 🦀",
+            "inspect_tls": true,
+            "isolation": "value-from-the-future",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "missed": "value-from-the-future",
+            "name": "text / \"quoted\" 🦀",
+            "network": [
+              "text / \"quoted\" 🦀"
+            ],
+            "notify": true,
+            "profile": "value-from-the-future",
+            "retries": -3,
+            "run": "text / \"quoted\" 🦀",
+            "runtime": "value-from-the-future",
+            "schedule": {
+              "cron": "text / \"quoted\" 🦀",
+              "every": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "timezone": "text / \"quoted\" 🦀"
+            },
+            "secrets": {
+              "some/key": {
+                "env": true,
+                "keyFromTheFuture": {
+                  "nested": [
+                    1,
+                    null
+                  ]
+                },
+                "keychain": "text / \"quoted\" 🦀"
+              }
+            },
+            "timeout": "text / \"quoted\" 🦀"
+          }
+        ],
+        "telemetry": {
+          "ca_file": "text / \"quoted\" 🦀",
+          "enabled": true,
+          "endpoint": "text / \"quoted\" 🦀",
+          "export_interval": -3,
+          "export_interval_seconds": -3,
+          "headers_keychain": "text / \"quoted\" 🦀",
+          "job_attributes": [
+            "value-from-the-future"
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "log_format": "value-from-the-future",
+          "log_level": "value-from-the-future",
+          "persist": true,
+          "prometheus_listen": "text / \"quoted\" 🦀",
+          "protocol": "value-from-the-future",
+          "resource_attributes": {
+            "some/key": "text / \"quoted\" 🦀"
+          },
+          "sampling_ratio": 1.5,
+          "signals": [
+            "value-from-the-future"
+          ]
+        },
+        "token_ttl": -3,
+        "toolchain_cache": {
+          "auto_prune": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "max_age_days": -3,
+          "max_gb": -3
+        },
+        "toolchain_cache_path": "text / \"quoted\" 🦀",
+        "toolchains": {
+          "brew": [
+            "text / \"quoted\" 🦀"
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "releases": {
+            "some/key": {
+              "base_url": "text / \"quoted\" 🦀",
+              "checksum": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "repository": "text / \"quoted\" 🦀"
+            }
+          },
+          "specs": [
+            "text / \"quoted\" 🦀"
+          ],
+          "stacks": [
+            "text / \"quoted\" 🦀"
+          ]
+        },
+        "version": -3,
+        "vm": {
+          "cpu": -3,
+          "disk_gb": -3,
+          "ephemeral": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "memory_gb": -3
+        },
+        "vm_boot_timeout": -3,
+        "warm_max_age_minutes": -3,
+        "warm_pool": -3
+      },
       "keyFromTheFuture": {
         "nested": [
           1,
@@ -1645,6 +4248,421 @@
       "text": "text / \"quoted\" 🦀"
     },
     "futureRead": {
+      "config": {
+        "accounts": [
+          {
+            "allow_insecure_http": true,
+            "forge": "value-from-the-future",
+            "instance": "text / \"quoted\" 🦀",
+            "isolation": "text / \"quoted\" 🦀",
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "name": "text / \"quoted\" 🦀",
+            "scale_set": {
+              "name": "text / \"quoted\" 🦀",
+              "runner_group": "text / \"quoted\" 🦀"
+            },
+            "scope": "text / \"quoted\" 🦀"
+          }
+        ],
+        "alerts": {
+          "cooldown_seconds": -3,
+          "enabled": true,
+          "min_severity": "value-from-the-future",
+          "notify_on_resolve": true,
+          "webhook": {
+            "events": [
+              "value-from-the-future"
+            ],
+            "format": "value-from-the-future",
+            "headers_keychain": "text / \"quoted\" 🦀",
+            "min_severity": "value-from-the-future",
+            "name": "text / \"quoted\" 🦀",
+            "notify_on_resolve": true,
+            "url": "text / \"quoted\" 🦀"
+          },
+          "webhooks": [
+            {
+              "events": [
+                "value-from-the-future"
+              ],
+              "format": "value-from-the-future",
+              "headers_keychain": "text / \"quoted\" 🦀",
+              "min_severity": "value-from-the-future",
+              "name": "text / \"quoted\" 🦀",
+              "notify_on_resolve": true,
+              "url": "text / \"quoted\" 🦀"
+            }
+          ]
+        },
+        "auto_resume": true,
+        "autostart": true,
+        "base_image": "text / \"quoted\" 🦀",
+        "container": {
+          "base_image": "text / \"quoted\" 🦀",
+          "cpus": -3,
+          "disk_gb": -3,
+          "docker": {
+            "build_cache": true,
+            "build_cache_gb": -3,
+            "cache": true
+          },
+          "enabled": true,
+          "flags": [
+            "text / \"quoted\" 🦀"
+          ],
+          "fleet_labels": true,
+          "image": "text / \"quoted\" 🦀",
+          "labels": [
+            "text / \"quoted\" 🦀"
+          ],
+          "memory_gb": -3,
+          "min_idle": -3,
+          "platform": "text / \"quoted\" 🦀",
+          "pools": {
+            "some/key": {
+              "base_image": "text / \"quoted\" 🦀",
+              "cpus": -3,
+              "default": true,
+              "disk_gb": -3,
+              "docker": {
+                "build_cache": true,
+                "build_cache_gb": -3,
+                "cache": true
+              },
+              "enabled": true,
+              "flags": [
+                "text / \"quoted\" 🦀"
+              ],
+              "fleet_labels": true,
+              "image": "text / \"quoted\" 🦀",
+              "labels": [
+                "text / \"quoted\" 🦀"
+              ],
+              "max": -3,
+              "memory_gb": -3,
+              "min_idle": -3,
+              "platform": "text / \"quoted\" 🦀",
+              "provision_script": "text / \"quoted\" 🦀",
+              "toolchains": {
+                "brew": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "releases": {
+                  "some/key": {
+                    "base_url": "text / \"quoted\" 🦀",
+                    "checksum": "text / \"quoted\" 🦀",
+                    "repository": "text / \"quoted\" 🦀"
+                  }
+                },
+                "specs": [
+                  "text / \"quoted\" 🦀"
+                ],
+                "stacks": [
+                  "text / \"quoted\" 🦀"
+                ]
+              }
+            }
+          },
+          "provision_script": "text / \"quoted\" 🦀",
+          "registry_cache_ttl_hours": -3,
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          }
+        },
+        "container_app_root": "text / \"quoted\" 🦀",
+        "disk_gb": -3,
+        "docker": {
+          "base_image": "text / \"quoted\" 🦀",
+          "cpus": -3,
+          "disk_gb": -3,
+          "enabled": true,
+          "fleet_labels": true,
+          "image": "text / \"quoted\" 🦀",
+          "max_slots": -3,
+          "memory_gb": -3,
+          "min_idle": -3,
+          "platform": "text / \"quoted\" 🦀",
+          "provision_script": "text / \"quoted\" 🦀",
+          "runtime_sandbox": "text / \"quoted\" 🦀",
+          "toolchains": {
+            "brew": [
+              "text / \"quoted\" 🦀"
+            ],
+            "releases": {
+              "some/key": {
+                "base_url": "text / \"quoted\" 🦀",
+                "checksum": "text / \"quoted\" 🦀",
+                "repository": "text / \"quoted\" 🦀"
+              }
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          }
+        },
+        "healing": {
+          "ai": "value-from-the-future",
+          "auto": "value-from-the-future",
+          "enabled": true,
+          "idle_grace": -3,
+          "idle_reclaim": "value-from-the-future",
+          "max_attempts": -3,
+          "ollama": {
+            "fast_model": "text / \"quoted\" 🦀",
+            "host": "text / \"quoted\" 🦀",
+            "keep_alive": "text / \"quoted\" 🦀",
+            "model": "text / \"quoted\" 🦀"
+          }
+        },
+        "image": "text / \"quoted\" 🦀",
+        "image_bake_timeout": "text / \"quoted\" 🦀",
+        "image_labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "image_min_idle": -3,
+        "image_updates": {
+          "check_interval_hours": -3,
+          "mode": "value-from-the-future",
+          "quiet_minutes": -3
+        },
+        "images": [
+          {
+            "base_image": "text / \"quoted\" 🦀",
+            "labels": [
+              "text / \"quoted\" 🦀"
+            ],
+            "min_idle": -3,
+            "name": "text / \"quoted\" 🦀",
+            "provision_script": "text / \"quoted\" 🦀",
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            },
+            "update": "value-from-the-future",
+            "warm_pool": -3
+          }
+        ],
+        "isolation": "text / \"quoted\" 🦀",
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "max_project_images": -3,
+        "max_runners": -3,
+        "min_runners": -3,
+        "placement": {
+          "enabled": true,
+          "exclude": [
+            "text / \"quoted\" 🦀"
+          ],
+          "sizes": {
+            "some/key": {
+              "cpus": -3,
+              "disk_gb": -3,
+              "memory_gb": -3
+            }
+          }
+        },
+        "poll_interval": -3,
+        "projects": [
+          {
+            "isolation": "text / \"quoted\" 🦀",
+            "pattern": "text / \"quoted\" 🦀",
+            "repo_file": true,
+            "share_cache": true,
+            "toolchains": {
+              "brew": [
+                "text / \"quoted\" 🦀"
+              ],
+              "releases": {
+                "some/key": {
+                  "base_url": "text / \"quoted\" 🦀",
+                  "checksum": "text / \"quoted\" 🦀",
+                  "repository": "text / \"quoted\" 🦀"
+                }
+              },
+              "specs": [
+                "text / \"quoted\" 🦀"
+              ],
+              "stacks": [
+                "text / \"quoted\" 🦀"
+              ]
+            }
+          }
+        ],
+        "registry_cache_path": "text / \"quoted\" 🦀",
+        "reserve": {
+          "cpu": -3,
+          "disk_gb": -3,
+          "memory_gb": -3
+        },
+        "runner_sandbox": true,
+        "runner_user_sudo": true,
+        "runners_per_vm": -3,
+        "runtimes": {
+          "borrow_idle": true,
+          "budget": {
+            "some/key": 1.5
+          },
+          "default": "value-from-the-future",
+          "routes": [
+            {
+              "consent": true,
+              "isolation": "text / \"quoted\" 🦀",
+              "pattern": "text / \"quoted\" 🦀",
+              "runtime": "value-from-the-future"
+            }
+          ],
+          "tart": {
+            "enabled": true
+          }
+        },
+        "tart": {
+          "linux": {
+            "provision_script": "text / \"quoted\" 🦀"
+          },
+          "macos": {
+            "provision_script": "text / \"quoted\" 🦀"
+          }
+        },
+        "tart_cache": {
+          "max_age_days": -3,
+          "max_gb": -3
+        },
+        "tart_home": "text / \"quoted\" 🦀",
+        "tart_path": "text / \"quoted\" 🦀",
+        "tart_softnet": true,
+        "tasks": [
+          {
+            "allow_read": [
+              "text / \"quoted\" 🦀"
+            ],
+            "artifacts": [
+              "text / \"quoted\" 🦀"
+            ],
+            "concurrency": "value-from-the-future",
+            "env": {
+              "some/key": "text / \"quoted\" 🦀"
+            },
+            "image": "text / \"quoted\" 🦀",
+            "inspect_tls": true,
+            "isolation": "value-from-the-future",
+            "missed": "value-from-the-future",
+            "name": "text / \"quoted\" 🦀",
+            "network": [
+              "text / \"quoted\" 🦀"
+            ],
+            "notify": true,
+            "profile": "value-from-the-future",
+            "retries": -3,
+            "run": "text / \"quoted\" 🦀",
+            "runtime": "value-from-the-future",
+            "schedule": {
+              "cron": "text / \"quoted\" 🦀",
+              "every": "text / \"quoted\" 🦀",
+              "timezone": "text / \"quoted\" 🦀"
+            },
+            "secrets": {
+              "some/key": {
+                "env": true,
+                "keychain": "text / \"quoted\" 🦀"
+              }
+            },
+            "timeout": "text / \"quoted\" 🦀"
+          }
+        ],
+        "telemetry": {
+          "ca_file": "text / \"quoted\" 🦀",
+          "enabled": true,
+          "endpoint": "text / \"quoted\" 🦀",
+          "export_interval": -3,
+          "export_interval_seconds": -3,
+          "headers_keychain": "text / \"quoted\" 🦀",
+          "job_attributes": [
+            "value-from-the-future"
+          ],
+          "log_format": "value-from-the-future",
+          "log_level": "value-from-the-future",
+          "persist": true,
+          "prometheus_listen": "text / \"quoted\" 🦀",
+          "protocol": "value-from-the-future",
+          "resource_attributes": {
+            "some/key": "text / \"quoted\" 🦀"
+          },
+          "sampling_ratio": 1.5,
+          "signals": [
+            "value-from-the-future"
+          ]
+        },
+        "token_ttl": -3,
+        "toolchain_cache": {
+          "auto_prune": true,
+          "max_age_days": -3,
+          "max_gb": -3
+        },
+        "toolchain_cache_path": "text / \"quoted\" 🦀",
+        "toolchains": {
+          "brew": [
+            "text / \"quoted\" 🦀"
+          ],
+          "releases": {
+            "some/key": {
+              "base_url": "text / \"quoted\" 🦀",
+              "checksum": "text / \"quoted\" 🦀",
+              "repository": "text / \"quoted\" 🦀"
+            }
+          },
+          "specs": [
+            "text / \"quoted\" 🦀"
+          ],
+          "stacks": [
+            "text / \"quoted\" 🦀"
+          ]
+        },
+        "version": -3,
+        "vm": {
+          "cpu": -3,
+          "disk_gb": -3,
+          "ephemeral": true,
+          "memory_gb": -3
+        },
+        "vm_boot_timeout": -3,
+        "warm_max_age_minutes": -3,
+        "warm_pool": -3
+      },
       "masked": true,
       "path": "text / \"quoted\" 🦀",
       "problem": "text / \"quoted\" 🦀",

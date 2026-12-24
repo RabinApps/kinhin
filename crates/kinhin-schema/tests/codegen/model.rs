@@ -42,6 +42,9 @@ const HANDWRITTEN: [(&str, Ty); 3] = [
     ("ReferenceDate", Ty::ReferenceDate),
 ];
 
+/// What a type of the RPC schemas refers to for the whole of `config.yaml`. The types come from [`read_config`].
+const CONFIG: &str = "config.schema.json";
+
 /// Request fields that hold a token. The schema does not mark them.
 const SECRETS: [&str; 2] = ["pat", "token"];
 
@@ -58,6 +61,8 @@ pub enum Ty {
     ReferenceDate,
     Iso8601Date,
     Base64Json,
+    /// The whole config, whose type is in the other generated file.
+    Config,
     Named(String),
     List(Box<Element>),
     Map(Box<Element>),
@@ -242,6 +247,9 @@ fn definition(node: &Value, name: &str) -> Result<Shape> {
 fn rpc_type(node: &Value, at: &str) -> Result<Ty> {
     check_keywords(node, at)?;
     if let Some(reference) = node.get("$ref").and_then(Value::as_str) {
+        if reference == CONFIG {
+            return Ok(Ty::Config);
+        }
         let name = reference
             .strip_prefix("rpc.schema.json")
             .unwrap_or(reference)

@@ -63,7 +63,10 @@ fn generate() -> Result<Vec<(&'static str, String)>> {
         ("src/generated/rpc.rs", rust::rpc(&rpc)?),
         ("src/generated/config.rs", rust::config(&config)?),
         ("tests/generated/rpc_types.rs", rust::round_trips(&rpc.items)?),
-        ("tests/generated/rpc-samples.json", pretty(&samples::all(&rpc.items)?)?),
+        (
+            "tests/generated/rpc-samples.json",
+            pretty(&samples::all(&rpc.items, &config)?)?,
+        ),
         (
             "tests/generated/config-samples.json",
             pretty(&support::config_fixtures().into_iter().collect())?,
@@ -136,6 +139,30 @@ fn a_schema_feature_the_generator_does_not_know_is_an_error() {
     assert_eq!(
         read_config(&config).unwrap_err(),
         "a: unsupported types [\"array\", \"string\"]"
+    );
+}
+
+#[test]
+fn a_message_can_hold_the_whole_config() {
+    let holder = |reference: &str| {
+        rpc_with(&json!({"properties": {"file": {"$ref": reference}}, "required": ["file"], "type": "object"}))
+    };
+    let rpc = read_rpc(&holder("config.schema.json")).unwrap();
+    let schema = json!({"properties": {"labels": {"items": {"type": "string"}, "type": "array"}}, "type": "object"});
+    let config = read_config(&schema).unwrap();
+    let samples = samples::all(&rpc.items, &config).unwrap();
+    assert_eq!(samples["Thing"]["minimal"], json!({"file": {}}));
+    assert_eq!(
+        samples["Thing"]["futureRead"]["file"],
+        samples["Thing"]["filled"]["file"]
+    );
+    assert!(rust::rpc(&rpc).unwrap().contains("pub file: crate::config::Config,"));
+    let dart = dart::rpc(&rpc);
+    assert!(dart.contains("import 'config.dart';") && dart.contains("readField(object, 'file', Config.fromJson)"));
+    // Only as a whole: the same section can be in more than one place and has one type.
+    assert_eq!(
+        read_rpc(&holder("config.schema.json#/properties/vm")).unwrap_err(),
+        "Thing.file: unsupported $ref config.schema.json#/properties/vm"
     );
 }
 

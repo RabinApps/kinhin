@@ -15,7 +15,7 @@ const KEYWORDS: [&str; 14] = [
 
 pub fn rpc(rpc: &Rpc) -> String {
     let mut out = HEADER.replace("SCHEMA", "rpc.schema.json");
-    out.push_str("import '../methods.dart';\nimport '../wire.dart';\n\n");
+    out.push_str("import '../methods.dart';\nimport '../wire.dart';\nimport 'config.dart';\n\n");
     push(
         &mut out,
         format_args!(
@@ -204,6 +204,7 @@ fn type_name(ty: &Ty) -> String {
         Ty::ReferenceDate => "ReferenceDate".to_owned(),
         Ty::Iso8601Date => "Iso8601Date".to_owned(),
         Ty::Base64Json => "Base64Json".to_owned(),
+        Ty::Config => "Config".to_owned(),
         Ty::Named(name) => name.clone(),
         Ty::List(inner) => format!("List<{}>", element(inner)),
         Ty::Map(inner) => format!("Map<String, {}>", element(inner)),
