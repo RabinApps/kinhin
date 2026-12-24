@@ -1,6 +1,8 @@
+import 'dart:ffi' show Abi;
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/desktop/system_desktop.dart';
@@ -68,6 +70,10 @@ void main() {
     expect(await desktop.openPath('/tmp/a'), isTrue);
     launcher.fails = true;
     expect(await desktop.openPath('/tmp/a'), isFalse);
+  });
+
+  test('knows the processor of the machine', () {
+    expect(const SystemDesktop().architecture, Abi.current().toString().endsWith('arm64') ? 'arm64' : 'amd64');
   });
 
   test('chooses files of a kind, and folders', () async {

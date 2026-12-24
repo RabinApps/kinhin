@@ -1,3 +1,5 @@
+import 'dart:ffi';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +27,9 @@ final class SystemDesktop implements Desktop {
       return false;
     }
   }
+
+  @override
+  String get architecture => '${Abi.current()}'.endsWith('arm64') ? 'arm64' : 'amd64';
 
   @override
   Future<String?> chooseFile({List<String> extensions = const []}) async {

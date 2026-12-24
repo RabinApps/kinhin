@@ -266,7 +266,10 @@ void main() {
     ]);
     final settings = it.settings;
     expect(settings.labels, ['self-hosted', 'big one']);
-    expect((settings.runnersPerVm, settings.docker!.emulated, settings.docker!.baseImage), (2, true, 'debian:12'));
+    expect(
+      (settings.runnersPerVm, settings.docker!.architecture, settings.docker!.baseImage),
+      (2, 'amd64', 'debian:12'),
+    );
     await it.config.edit(const [
       SetValues({'runners_per_vm': null, 'labels': null, 'docker.platform': null, 'docker.base_image': null}),
     ]);

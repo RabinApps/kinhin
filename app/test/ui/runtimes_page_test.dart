@@ -483,6 +483,19 @@ void main() {
       expect(find.text('needs tart first'), findsOneWidget);
       await _tap(tester, _inCard('macOS (Tart)', _button('Install…')));
       expect(find.text('Install tart?'), findsOneWidget);
+
+    testWidgets('Docker on a machine with an Intel processor emulates arm64', (tester) async {
+      desktop.architecture = 'amd64';
+      client.host.system = HostSystem.linux;
+      await open(tester);
+      await _choose(tester, find.text('amd64 (native)'), 'arm64 (emulated)');
+      expect((await config()).docker!.platform, 'linux/arm64');
+      expect(find.textContaining('linux/arm64 runs under emulation (QEMU) on this machine.'), findsOneWidget);
+      expect(find.textContaining('Prefer linux/amd64 unless a job needs arm64.'), findsOneWidget);
+      expect(find.textContaining('Rosetta'), findsNothing);
+      await _choose(tester, find.text('arm64 (emulated)'), 'amd64 (native)');
+      expect((await config()).docker!.platform, isNull);
+    });
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
