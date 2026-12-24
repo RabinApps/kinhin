@@ -2,6 +2,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../rpc/rpc_failure.dart';
 import '../kinhin_client.dart';
+import 'demo_config.dart';
 import 'fake_accounts_client.dart';
 import 'fake_config_client.dart';
 import 'fake_connection.dart';
@@ -50,6 +51,11 @@ final class FakeKinhinClient implements KinhinClient {
       _records.addAll(_demoRecords());
       _queue.addAll(_demoQueue());
     }
+    if (demo == DemoFleet.setup) {
+      config.settings = demoSetupConfig();
+      accounts.stored.clear();
+    }
+    jobs.onSucceeded.add(accounts.onJobSucceeded);
   }
 
   final DateTime Function() _now;
@@ -79,7 +85,13 @@ final class FakeKinhinClient implements KinhinClient {
   late final FakeTasksClient tasks = FakeTasksClient(connection);
 
   @override
-  late final FakeAccountsClient accounts = FakeAccountsClient(connection);
+  late final FakeAccountsClient accounts = FakeAccountsClient(
+    connection,
+    onSetupFinished: () {
+      host.setupComplete = true;
+      _running = true;
+    },
+  );
 
   @override
   late final FakeToolchainsClient toolchains = FakeToolchainsClient(connection);

@@ -98,3 +98,9 @@ Map<String, Object?> demoConfig() => {
   },
   'telemetry': {'enabled': false},
 };
+
+/// The settings before the first setup: a new file with nothing in it to serve or to run jobs on.
+Map<String, Object?> demoSetupConfig() => {
+  'version': 1,
+  'labels': ['self-hosted', 'macos', 'arm64'],
+};
