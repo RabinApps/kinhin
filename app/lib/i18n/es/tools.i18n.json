@@ -1,0 +1,33 @@
+{
+  "workflow": {
+    "choose": "Elegir archivo de workflow…",
+    "job": "Trabajo",
+    "jobLabel": "Job de workflow",
+    "allJobs": "Todos los trabajos",
+    "noJobs": "No hay trabajos que ejecutar",
+    "run": "Ejecutar workflow",
+    "runAgain": "Ejecutar de nuevo",
+    "done": "Listo",
+    "running": "en ejecución",
+    "partial": "parcial: {n} omitidos por no ser compatibles",
+    "failedJobs": "{n} fallidos"
+  },
+  "video": {
+    "chooseRepository": "Elegir repositorio…",
+    "changeRepository": "Cambiar repositorio…",
+    "repositoryHint": "Elige el repositorio cuya carpeta .kinhin/videos/ contiene tus videos.",
+    "video": "Video",
+    "none": "Aún no hay videos aquí. Crea uno abajo.",
+    "newName": "Nombre del video nuevo (predeterminado: launch)",
+    "create": "Video nuevo",
+    "fast": "Vista previa rápida",
+    "build": "Compilar",
+    "imageNote": "Las compilaciones se ejecutan en un contenedor (contenedor de Apple o Docker); la primera descarga la imagen de video.",
+    "searchHint": "Buscar música libre (CC0 y dominio público)",
+    "search": "Buscar",
+    "addToVideo": "Agregar al video",
+    "added": "Se agregó “{title}” a {video}.",
+    "saved": "Se guardó “{title}”. Agrega esto a la configuración del video:\n{lines}",
+    "license": "Las licencias son las declaradas por la fuente. Eres responsable del uso que hagas de una pista."
+  }
+}

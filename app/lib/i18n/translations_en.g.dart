@@ -53,6 +53,8 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$failures$en failures = Translations$failures$en.internal(_root);
   late final Translations$jobs$en jobs = Translations$jobs$en.internal(_root);
   late final Translations$fleet$en fleet = Translations$fleet$en.internal(_root);
+  late final Translations$pipeline$en pipeline = Translations$pipeline$en.internal(_root);
+  late final Translations$tools$en tools = Translations$tools$en.internal(_root);
 }
 
 // Path: sections
@@ -326,6 +328,123 @@ class Translations$fleet$en {
   late final Translations$fleet$lane$en lane = Translations$fleet$lane$en.internal(_root);
   late final Translations$fleet$jobs$en jobs = Translations$fleet$jobs$en.internal(_root);
   late final Translations$fleet$queue$en queue = Translations$fleet$queue$en.internal(_root);
+
+  /// en: 'background daemon'
+  String get daemonBadge => 'background daemon';
+
+  late final Translations$fleet$eta$en eta = Translations$fleet$eta$en.internal(_root);
+}
+
+// Path: pipeline
+class Translations$pipeline$en {
+  Translations$pipeline$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Pipeline'
+  String get title => 'Pipeline';
+
+  /// en: '{forge} · {title}'
+  String heading({required Object forge, required Object title}) => '${forge} · ${title}';
+
+  /// en: '{job} — {repo}'
+  String jobHeading({required Object job, required Object repo}) => '${job} — ${repo}';
+
+  /// en: '{job} — steps'
+  String stepsHeading({required Object job}) => '${job} — steps';
+
+  /// en: '{m}m {s}s'
+  String minutes({required Object m, required Object s}) => '${m}m ${s}s';
+
+  /// en: '≈ {time} left'
+  String timeLeft({required Object time}) => '≈ ${time} left';
+
+  late final Translations$pipeline$states$en states = Translations$pipeline$states$en.internal(_root);
+
+  /// en: 'pending'
+  String get waiting => 'pending';
+
+  /// en: 'Running for {time}'
+  String runningFor({required Object time}) => 'Running for ${time}';
+
+  /// en: 'finished just now'
+  String get finishedNow => 'finished just now';
+
+  /// en: 'finished {time} ago'
+  String finishedAgo({required Object time}) => 'finished ${time} ago';
+
+  /// en: 'this VM'
+  String get thisVm => 'this VM';
+
+  /// en: 'Runner {name}'
+  String runner({required Object name}) => 'Runner ${name}';
+
+  /// en: 'Loading…'
+  String get loading => 'Loading…';
+
+  /// en: 'No job is running on this VM.'
+  String get none => 'No job is running on this VM.';
+
+  /// en: 'This job has finished; showing its last known state.'
+  String get ended => 'This job has finished; showing its last known state.';
+
+  /// en: '{forge} reports jobs, not individual steps.'
+  String jobsOnly({required Object forge}) => '${forge} reports jobs, not individual steps.';
+
+  /// en: '{forge} exposes no steps for this job.'
+  String noSteps({required Object forge}) => '${forge} exposes no steps for this job.';
+
+  /// en: 'Steps are loaded from the forge. Open in browser for the full log.'
+  String get stepsNote => 'Steps are loaded from the forge. Open in browser for the full log.';
+
+  /// en: 'Whole job output'
+  String get wholeJob => 'Whole job output';
+
+  /// en: 'live'
+  String get live => 'live';
+
+  /// en: 'Loading output…'
+  String get loadingOutput => 'Loading output…';
+
+  /// en: 'Not started yet.'
+  String get notStarted => 'Not started yet.';
+
+  /// en: '{forge} has no output for this job (yet).'
+  String noJobOutput({required Object forge}) => '${forge} has no output for this job (yet).';
+
+  /// en: '{forge} has no output for this step (yet).'
+  String noStepOutput({required Object forge}) => '${forge} has no output for this step (yet).';
+
+  /// en: 'No output yet.'
+  String get noOutput => 'No output yet.';
+
+  /// en: 'Showing only the most recent output.'
+  String get truncated => 'Showing only the most recent output.';
+
+  /// en: 'All jobs'
+  String get allJobs => 'All jobs';
+
+  /// en: 'Steps'
+  String get steps => 'Steps';
+
+  /// en: 'Open in browser'
+  String get openInBrowser => 'Open in browser';
+
+  /// en: 'Couldn't open the browser'
+  String get openFailed => 'Couldn\'t open the browser';
+}
+
+// Path: tools
+class Translations$tools$en {
+  Translations$tools$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+  late final Translations$tools$workflow$en workflow = Translations$tools$workflow$en.internal(_root);
+  late final Translations$tools$video$en video = Translations$tools$video$en.internal(_root);
 }
 
 // Path: fleet.state
@@ -383,6 +502,24 @@ class Translations$fleet$actions$en {
 
   /// en: 'Clear'
   String get clearNext => 'Clear';
+
+  /// en: 'Pipeline'
+  String get pipeline => 'Pipeline';
+
+  /// en: 'View job'
+  String get viewJob => 'View job';
+
+  /// en: 'Requeue'
+  String get requeue => 'Requeue';
+
+  /// en: 'Skip'
+  String get skip => 'Skip';
+
+  /// en: 'Move up'
+  String get moveUp => 'Move up';
+
+  /// en: 'Move down'
+  String get moveDown => 'Move down';
 }
 
 // Path: fleet.actionFailed
@@ -413,6 +550,12 @@ class Translations$fleet$actionFailed$en {
 
   /// en: 'Couldn't clear {name}'
   String unpinJob({required Object name}) => 'Couldn\'t clear ${name}';
+
+  /// en: 'Couldn't requeue the queued jobs'
+  String get requeue => 'Couldn\'t requeue the queued jobs';
+
+  /// en: 'Couldn't skip the queued jobs'
+  String get skip => 'Couldn\'t skip the queued jobs';
 }
 
 // Path: fleet.notes
@@ -426,14 +569,32 @@ class Translations$fleet$notes$en {
   /// en: 'Checking the fleet…'
   String get checking => 'Checking the fleet…';
 
-  /// en: 'Fleet not responding — {reason}'
-  String unreachable({required Object reason}) => 'Fleet not responding — ${reason}';
-
   /// en: 'Fleet is stopped. Start it to pick up queued jobs.'
   String get stopped => 'Fleet is stopped. Start it to pick up queued jobs.';
 
   /// en: 'Auto-resume is on — the fleet releases itself when the queue is empty.'
   String get autoResume => 'Auto-resume is on — the fleet releases itself when the queue is empty.';
+
+  /// en: 'Starting the fleet… (controls disabled)'
+  String get starting => 'Starting the fleet… (controls disabled)';
+
+  /// en: 'Stopping the fleet… (controls disabled)'
+  String get stopping => 'Stopping the fleet… (controls disabled)';
+
+  /// en: 'This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it.'
+  String get startDaemon =>
+      'This build of kinhin can\'t install the background daemon. Run `kinhin daemon` in Terminal to start it.';
+
+  /// en: 'Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.'
+  String configProblem({required Object reason}) =>
+      'Your config change was saved but couldn\'t be applied: ${reason}. The fleet is still using the previous config.';
+
+  /// en: 'The background daemon runs {daemon}, this app is {app}.'
+  String daemonDiffers({required Object daemon, required Object app}) =>
+      'The background daemon runs ${daemon}, this app is ${app}.';
+
+  /// en: 'Run `kinhin daemon install` in Terminal to run this app's version.'
+  String get updateDaemon => 'Run `kinhin daemon install` in Terminal to run this app\'s version.';
 }
 
 // Path: fleet.deleteInstance
@@ -522,6 +683,13 @@ class Translations$fleet$lane$en {
 
   /// en: 'RAM {used}/{limit} GB'
   String memoryOf({required Object used, required Object limit}) => 'RAM ${used}/${limit} GB';
+
+  /// en: '{summary} · unisolated'
+  String unisolated({required Object summary}) => '${summary} · unisolated';
+
+  late final Translations$fleet$lane$hostWarning$en hostWarning = Translations$fleet$lane$hostWarning$en.internal(
+    _root,
+  );
 }
 
 // Path: fleet.jobs
@@ -571,4 +739,352 @@ class Translations$fleet$queue$en {
 
   /// en: '{n} more'
   String more({required Object n}) => '${n} more';
+
+  /// en: 'No forges attached — queue will always be empty.'
+  String get noForges => 'No forges attached — queue will always be empty.';
+
+  /// en: 'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.'
+  String get pinnedNote =>
+      'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.';
+
+  /// en: 'Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.'
+  String get dragNote =>
+      'Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.';
+
+  /// en: 'Move {name}'
+  String move({required Object name}) => 'Move ${name}';
+}
+
+// Path: fleet.eta
+class Translations$fleet$eta$en {
+  Translations$fleet$eta$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Queue ETA'
+  String get title => 'Queue ETA';
+
+  /// en: '(one) {From {n} finished job} (other) {From {n} finished jobs}'
+  String samples({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: 'From ${n} finished job',
+    other: 'From ${n} finished jobs',
+  );
+
+  /// en: '(one) {last {n} day} (other) {last {n} days}'
+  String lookback({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: 'last ${n} day',
+    other: 'last ${n} days',
+  );
+
+  /// en: 'Building samples'
+  String get building => 'Building samples';
+
+  /// en: 'Store empty'
+  String get empty => 'Store empty';
+
+  /// en: 'Off'
+  String get off => 'Off';
+
+  /// en: '(one) {≈ {time} to clear {n} queued job} (other) {≈ {time} to clear {n} queued jobs}'
+  String clear({required num n, required Object time}) =>
+      (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+        n,
+        one: '≈ ${time} to clear ${n} queued job',
+        other: '≈ ${time} to clear ${n} queued jobs',
+      );
+
+  /// en: 'Queue is empty — nothing to clear'
+  String get nothingToClear => 'Queue is empty — nothing to clear';
+
+  /// en: 'No estimate — a queued job has nowhere to run'
+  String get blocked => 'No estimate — a queued job has nowhere to run';
+
+  /// en: 'Mean {mean} · median {median}'
+  String typical({required Object mean, required Object median}) => 'Mean ${mean} · median ${median}';
+
+  /// en: '{n} of {needed} finished jobs recorded'
+  String recorded({required Object n, required Object needed}) => '${n} of ${needed} finished jobs recorded';
+
+  /// en: 'The estimate appears once {needed} finished jobs are recorded.'
+  String buildingHint({required Object needed}) => 'The estimate appears once ${needed} finished jobs are recorded.';
+
+  /// en: 'No finished jobs recorded yet. Timings appear as jobs finish.'
+  String get emptyHint => 'No finished jobs recorded yet. Timings appear as jobs finish.';
+
+  /// en: 'Set eta.enabled: true in config.yaml to record finished-job timings.'
+  String get offHint => 'Set eta.enabled: true in config.yaml to record finished-job timings.';
+
+  late final Translations$fleet$eta$confidence$en confidence = Translations$fleet$eta$confidence$en.internal(_root);
+  late final Translations$fleet$eta$help$en help = Translations$fleet$eta$help$en.internal(_root);
+}
+
+// Path: pipeline.states
+class Translations$pipeline$states$en {
+  Translations$pipeline$states$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Queued'
+  String get pending => 'Queued';
+
+  /// en: 'Running'
+  String get running => 'Running';
+
+  /// en: 'Succeeded'
+  String get succeeded => 'Succeeded';
+
+  /// en: 'Failed'
+  String get failed => 'Failed';
+
+  /// en: 'Skipped'
+  String get skipped => 'Skipped';
+
+  /// en: 'Cancelled'
+  String get cancelled => 'Cancelled';
+}
+
+// Path: tools.workflow
+class Translations$tools$workflow$en {
+  Translations$tools$workflow$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Test a workflow'
+  String get title => 'Test a workflow';
+
+  /// en: 'Run a workflow file locally before pushing'
+  String get subtitle => 'Run a workflow file locally before pushing';
+
+  /// en: 'Choose Workflow File…'
+  String get choose => 'Choose Workflow File…';
+
+  /// en: 'Workflow'
+  String get name => 'Workflow';
+
+  /// en: 'Job'
+  String get job => 'Job';
+
+  /// en: 'Workflow job'
+  String get jobLabel => 'Workflow job';
+
+  /// en: 'All jobs'
+  String get allJobs => 'All jobs';
+
+  /// en: 'No jobs to run'
+  String get noJobs => 'No jobs to run';
+
+  /// en: 'Run Workflow'
+  String get run => 'Run Workflow';
+
+  /// en: 'Run again'
+  String get runAgain => 'Run again';
+
+  /// en: 'Done'
+  String get done => 'Done';
+
+  /// en: 'pending'
+  String get pending => 'pending';
+
+  /// en: 'running'
+  String get running => 'running';
+
+  /// en: 'partial — {n} skipped as unsupported'
+  String partial({required Object n}) => 'partial — ${n} skipped as unsupported';
+
+  /// en: '{n} failed'
+  String failedJobs({required Object n}) => '${n} failed';
+}
+
+// Path: tools.video
+class Translations$tools$video$en {
+  Translations$tools$video$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Make a video'
+  String get title => 'Make a video';
+
+  /// en: 'Launch videos built in a container'
+  String get subtitle => 'Launch videos built in a container';
+
+  /// en: 'Choose Repository…'
+  String get chooseRepository => 'Choose Repository…';
+
+  /// en: 'Change Repository…'
+  String get changeRepository => 'Change Repository…';
+
+  /// en: 'Pick the repository whose .kinhin/videos/ folder holds your videos.'
+  String get repositoryHint => 'Pick the repository whose .kinhin/videos/ folder holds your videos.';
+
+  /// en: 'Video'
+  String get video => 'Video';
+
+  /// en: 'No videos here yet. Create one below.'
+  String get none => 'No videos here yet. Create one below.';
+
+  /// en: 'New video name (default: launch)'
+  String get newName => 'New video name (default: launch)';
+
+  /// en: 'New Video'
+  String get create => 'New Video';
+
+  /// en: 'Couldn't create the video'
+  String get createFailed => 'Couldn\'t create the video';
+
+  /// en: 'Couldn't read the videos'
+  String get openFailed => 'Couldn\'t read the videos';
+
+  /// en: 'Couldn't start the build'
+  String get buildFailed => 'Couldn\'t start the build';
+
+  /// en: 'Fast preview'
+  String get fast => 'Fast preview';
+
+  /// en: 'Build'
+  String get build => 'Build';
+
+  late final Translations$tools$video$showWhenDone$en showWhenDone = Translations$tools$video$showWhenDone$en.internal(
+    _root,
+  );
+  late final Translations$tools$video$show$en show = Translations$tools$video$show$en.internal(_root);
+
+  /// en: 'Couldn't open the folder'
+  String get showFailed => 'Couldn\'t open the folder';
+
+  /// en: 'Builds run in a container (Apple container or Docker); the first build downloads the video image.'
+  String get imageNote =>
+      'Builds run in a container (Apple container or Docker); the first build downloads the video image.';
+
+  /// en: 'Make Video'
+  String get make => 'Make Video';
+
+  /// en: 'Music'
+  String get music => 'Music';
+
+  /// en: 'Search free music (CC0 and public domain)'
+  String get searchHint => 'Search free music (CC0 and public domain)';
+
+  /// en: 'Search'
+  String get search => 'Search';
+
+  /// en: 'Add to video'
+  String get addToVideo => 'Add to video';
+
+  /// en: 'built in'
+  String get builtIn => 'built in';
+
+  /// en: 'Added “{title}” to {video}.'
+  String added({required Object title, required Object video}) => 'Added “${title}” to ${video}.';
+
+  /// en: 'Saved “{title}”. Add this to the video's config: {lines}'
+  String saved({required Object title, required Object lines}) =>
+      'Saved “${title}”. Add this to the video\'s config:\n${lines}';
+
+  /// en: 'Licenses are as declared by the source. You are responsible for how you use a track.'
+  String get license => 'Licenses are as declared by the source. You are responsible for how you use a track.';
+}
+
+// Path: fleet.lane.hostWarning
+class Translations$fleet$lane$hostWarning$en {
+  Translations$fleet$lane$hostWarning$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'These run unisolated on this Mac. Open Isolation for details.'
+  String get mac => 'These run unisolated on this Mac. Open Isolation for details.';
+
+  /// en: 'These run unisolated on this machine. Open Isolation for details.'
+  String get other => 'These run unisolated on this machine. Open Isolation for details.';
+}
+
+// Path: fleet.eta.confidence
+class Translations$fleet$eta$confidence$en {
+  Translations$fleet$eta$confidence$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Low confidence'
+  String get low => 'Low confidence';
+
+  /// en: 'Medium confidence'
+  String get medium => 'Medium confidence';
+
+  /// en: 'High confidence'
+  String get high => 'High confidence';
+}
+
+// Path: fleet.eta.help
+class Translations$fleet$eta$help$en {
+  Translations$fleet$eta$help$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'How Queue ETA works'
+  String get title => 'How Queue ETA works';
+
+  /// en: 'Kinhin records how long finished jobs and their steps take.'
+  String get recording => 'Kinhin records how long finished jobs and their steps take.';
+
+  /// en: 'Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs.'
+  String get mean =>
+      'Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs.';
+
+  /// en: 'Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration.'
+  String get slots =>
+      'Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration.';
+
+  /// en: 'Step estimates match finished steps by name, preferring the job's runtime.'
+  String get steps => 'Step estimates match finished steps by name, preferring the job\'s runtime.';
+
+  /// en: 'Failed, cancelled, timed-out and skipped jobs do not count as samples.'
+  String get excluded => 'Failed, cancelled, timed-out and skipped jobs do not count as samples.';
+
+  /// en: 'Confidence reflects sample spread, recency and runtime coverage.'
+  String get confidence => 'Confidence reflects sample spread, recency and runtime coverage.';
+}
+
+// Path: tools.video.showWhenDone
+class Translations$tools$video$showWhenDone$en {
+  Translations$tools$video$showWhenDone$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Show in Finder when done'
+  String get mac => 'Show in Finder when done';
+
+  /// en: 'Open the folder when done'
+  String get other => 'Open the folder when done';
+}
+
+// Path: tools.video.show
+class Translations$tools$video$show$en {
+  Translations$tools$video$show$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Show in Finder'
+  String get mac => 'Show in Finder';
+
+  /// en: 'Open Folder'
+  String get other => 'Open Folder';
 }

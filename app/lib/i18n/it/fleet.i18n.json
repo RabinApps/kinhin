@@ -11,19 +11,29 @@
     "pause": "Pausa",
     "resume": "Riprendi",
     "runNext": "Esegui prossimo",
-    "clearNext": "Rimuovi"
+    "clearNext": "Rimuovi",
+    "pipeline": "Pipeline",
+    "viewJob": "Mostra job",
+    "requeue": "Riaccoda",
+    "skip": "Salta",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù"
   },
   "actionFailed": {
     "start": "Impossibile avviare la flotta",
     "stop": "Impossibile arrestare la flotta",
     "pause": "Impossibile mettere in pausa la flotta",
     "resume": "Impossibile riprendere la flotta",
-    "deleteInstance": "Impossibile eliminare {id}"
+    "deleteInstance": "Impossibile eliminare {id}",
+    "requeue": "Impossibile riaccodare i job in coda",
+    "skip": "Impossibile saltare i job in coda"
   },
   "notes": {
     "checking": "Verifica della flotta…",
-    "unreachable": "La flotta non risponde — {reason}",
-    "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota."
+    "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota.",
+    "startDaemon": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.",
+    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
+    "daemonDiffers": "Il daemon in background esegue la versione {daemon}, questa app è la {app}."
   },
   "deleteInstance": {
     "title": "Eliminare {id}?",
@@ -55,6 +65,13 @@
     "empty": "Prima i più vecchi",
     "total": "Prima i più vecchi · {total} in coda",
     "totalPinned": "Prima i più vecchi · {pinned} fissati · {total} in coda",
-    "next": "Prossimo"
+    "next": "Prossimo",
+    "noForges": "Nessun forge collegato — la coda sarà sempre vuota.",
+    "pinnedNote": "I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.",
+    "dragNote": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner."
+  },
+  "daemonBadge": "daemon in background",
+  "eta": {
+    "off": "Disattivato"
   }
 }

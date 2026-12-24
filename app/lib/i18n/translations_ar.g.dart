@@ -56,6 +56,10 @@ class TranslationsAr extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$jobs$ar jobs = _Translations$jobs$ar._(_root);
   @override
   late final _Translations$fleet$ar fleet = _Translations$fleet$ar._(_root);
+  @override
+  late final _Translations$pipeline$ar pipeline = _Translations$pipeline$ar._(_root);
+  @override
+  late final _Translations$tools$ar tools = _Translations$tools$ar._(_root);
 }
 
 // Path: sections
@@ -197,6 +201,64 @@ class _Translations$fleet$ar extends Translations$fleet$en {
   late final _Translations$fleet$jobs$ar jobs = _Translations$fleet$jobs$ar._(_root);
   @override
   late final _Translations$fleet$queue$ar queue = _Translations$fleet$queue$ar._(_root);
+  @override
+  String get daemonBadge => 'daemon الخلفية';
+  @override
+  late final _Translations$fleet$eta$ar eta = _Translations$fleet$eta$ar._(_root);
+}
+
+// Path: pipeline
+class _Translations$pipeline$ar extends Translations$pipeline$en {
+  _Translations$pipeline$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'خط المعالجة';
+  @override
+  late final _Translations$pipeline$states$ar states = _Translations$pipeline$states$ar._(_root);
+  @override
+  String get thisVm => 'هذا الـ VM';
+  @override
+  String get loading => 'جارٍ التحميل…';
+  @override
+  String get none => 'لا توجد مهمة قيد التشغيل على هذا الـ VM.';
+  @override
+  String get ended => 'انتهت هذه المهمة؛ يُعرض آخر وضع معروف لها.';
+  @override
+  String jobsOnly({required Object forge}) => '${forge} يعرض المهام وليس الخطوات الفردية.';
+  @override
+  String get wholeJob => 'خرج المهمة كاملة';
+  @override
+  String get loadingOutput => 'جارٍ تحميل الخرج…';
+  @override
+  String get notStarted => 'لم يبدأ بعد.';
+  @override
+  String noJobOutput({required Object forge}) => 'لا يوجد خرج لـ ${forge} لهذه المهمة (بعد).';
+  @override
+  String noStepOutput({required Object forge}) => 'لا يوجد خرج لـ ${forge} لهذه الخطوة (بعد).';
+  @override
+  String get noOutput => 'لا يوجد خرج بعد.';
+  @override
+  String get truncated => 'يُعرض أحدث خرج فقط.';
+  @override
+  String get allJobs => 'كل المهام';
+  @override
+  String get openInBrowser => 'فتح في المتصفح';
+}
+
+// Path: tools
+class _Translations$tools$ar extends Translations$tools$en {
+  _Translations$tools$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tools$workflow$ar workflow = _Translations$tools$workflow$ar._(_root);
+  @override
+  late final _Translations$tools$video$ar video = _Translations$tools$video$ar._(_root);
 }
 
 // Path: fleet.state
@@ -235,6 +297,18 @@ class _Translations$fleet$actions$ar extends Translations$fleet$actions$en {
   String get runNext => 'تشغيل التالي';
   @override
   String get clearNext => 'إزالة';
+  @override
+  String get pipeline => 'خط المعالجة';
+  @override
+  String get viewJob => 'عرض المهمة';
+  @override
+  String get requeue => 'إعادة إلى الطابور';
+  @override
+  String get skip => 'تخطي';
+  @override
+  String get moveUp => 'نقل لأعلى';
+  @override
+  String get moveDown => 'نقل لأسفل';
 }
 
 // Path: fleet.actionFailed
@@ -254,6 +328,10 @@ class _Translations$fleet$actionFailed$ar extends Translations$fleet$actionFaile
   String get resume => 'تعذّر استئناف الأسطول';
   @override
   String deleteInstance({required Object id}) => 'تعذّر حذف ${id}';
+  @override
+  String get requeue => 'تعذّرت إعادة المهام المنتظرة إلى الطابور';
+  @override
+  String get skip => 'تعذّر تخطي المهام المنتظرة';
 }
 
 // Path: fleet.notes
@@ -266,9 +344,16 @@ class _Translations$fleet$notes$ar extends Translations$fleet$notes$en {
   @override
   String get checking => 'جارٍ فحص الأسطول…';
   @override
-  String unreachable({required Object reason}) => 'الأسطول لا يستجيب — ${reason}';
-  @override
   String get autoResume => 'الاستئناف التلقائي قيد التشغيل — يحرّر الأسطول نفسه عندما يصبح الطابور فارغًا.';
+  @override
+  String get startDaemon =>
+      'لا يمكن لهذه النسخة من kinhin تثبيت daemon الخلفية. شغّل `kinhin daemon` في Terminal لبدئه.';
+  @override
+  String configProblem({required Object reason}) =>
+      'تم حفظ تغيير إعداداتك لكن تعذّر تطبيقه: ${reason}. لا يزال الأسطول يستخدم الإعدادات السابقة.';
+  @override
+  String daemonDiffers({required Object daemon, required Object app}) =>
+      'تعمل خدمة الخلفية بالإصدار ${daemon}، وهذا التطبيق بالإصدار ${app}.';
 }
 
 // Path: fleet.deleteInstance
@@ -360,4 +445,109 @@ class _Translations$fleet$queue$ar extends Translations$fleet$queue$en {
       'الأقدم أولاً · ${pinned} مثبّتة · ${total} في الطابور';
   @override
   String get next => 'التالي';
+  @override
+  String get noForges => 'لا توجد forges مرتبطة — الطابور سيبقى فارغًا دائمًا.';
+  @override
+  String get pinnedNote =>
+      'تحصل المهام المثبّتة على الأولوية في خانة الـVM الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
+  @override
+  String get dragNote =>
+      'اسحب المهام المثبّتة لتحديد أي بيئة تشغيل لها الأولوية على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
+}
+
+// Path: fleet.eta
+class _Translations$fleet$eta$ar extends Translations$fleet$eta$en {
+  _Translations$fleet$eta$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get off => 'متوقف';
+}
+
+// Path: pipeline.states
+class _Translations$pipeline$states$ar extends Translations$pipeline$states$en {
+  _Translations$pipeline$states$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get running => 'قيد التشغيل';
+  @override
+  String get cancelled => 'أُلغي';
+}
+
+// Path: tools.workflow
+class _Translations$tools$workflow$ar extends Translations$tools$workflow$en {
+  _Translations$tools$workflow$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get choose => 'اختيار ملف سير العمل…';
+  @override
+  String get job => 'مهمة';
+  @override
+  String get jobLabel => 'مهمة سير العمل';
+  @override
+  String get allJobs => 'كل المهام';
+  @override
+  String get noJobs => 'لا توجد مهام للتشغيل';
+  @override
+  String get run => 'تشغيل سير العمل';
+  @override
+  String get runAgain => 'تشغيل مجددًا';
+  @override
+  String get done => 'تم';
+  @override
+  String get running => 'قيد التشغيل';
+  @override
+  String partial({required Object n}) => 'جزئي — تم تخطي ${n} لعدم الدعم';
+  @override
+  String failedJobs({required Object n}) => 'فشل ${n}';
+}
+
+// Path: tools.video
+class _Translations$tools$video$ar extends Translations$tools$video$en {
+  _Translations$tools$video$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get chooseRepository => 'اختيار مستودع…';
+  @override
+  String get changeRepository => 'تغيير المستودع…';
+  @override
+  String get repositoryHint => 'اختر المستودع الذي يحتوي مجلد .kinhin/videos/ فيه على فيديوهاتك.';
+  @override
+  String get video => 'الفيديو';
+  @override
+  String get none => 'لا توجد فيديوهات هنا بعد. أنشئ واحدًا أدناه.';
+  @override
+  String get newName => 'اسم الفيديو الجديد (الافتراضي: launch)';
+  @override
+  String get create => 'فيديو جديد';
+  @override
+  String get fast => 'معاينة سريعة';
+  @override
+  String get build => 'بناء';
+  @override
+  String get imageNote => 'تعمل عمليات البناء في حاوية (حاوية Apple أو Docker)؛ يُنزّل أول بناء صورة الفيديو.';
+  @override
+  String get searchHint => 'ابحث عن موسيقى مجانية (CC0 والملك العام)';
+  @override
+  String get search => 'بحث';
+  @override
+  String get addToVideo => 'إضافة إلى الفيديو';
+  @override
+  String added({required Object title, required Object video}) => 'تمت إضافة “${title}” إلى ${video}.';
+  @override
+  String saved({required Object title, required Object lines}) =>
+      'تم حفظ “${title}”. أضف هذا إلى إعدادات الفيديو:\n${lines}';
+  @override
+  String get license => 'التراخيص كما صرّح بها المصدر. أنت مسؤول عن كيفية استخدامك للمقطوعة.';
 }

@@ -56,6 +56,10 @@ class TranslationsDe extends Translations with BaseTranslations<AppLocale, Trans
   late final _Translations$jobs$de jobs = _Translations$jobs$de._(_root);
   @override
   late final _Translations$fleet$de fleet = _Translations$fleet$de._(_root);
+  @override
+  late final _Translations$pipeline$de pipeline = _Translations$pipeline$de._(_root);
+  @override
+  late final _Translations$tools$de tools = _Translations$tools$de._(_root);
 }
 
 // Path: sections
@@ -197,6 +201,64 @@ class _Translations$fleet$de extends Translations$fleet$en {
   late final _Translations$fleet$jobs$de jobs = _Translations$fleet$jobs$de._(_root);
   @override
   late final _Translations$fleet$queue$de queue = _Translations$fleet$queue$de._(_root);
+  @override
+  String get daemonBadge => 'Hintergrund-Daemon';
+  @override
+  late final _Translations$fleet$eta$de eta = _Translations$fleet$eta$de._(_root);
+}
+
+// Path: pipeline
+class _Translations$pipeline$de extends Translations$pipeline$en {
+  _Translations$pipeline$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Pipeline';
+  @override
+  late final _Translations$pipeline$states$de states = _Translations$pipeline$states$de._(_root);
+  @override
+  String get thisVm => 'diese VM';
+  @override
+  String get loading => 'Wird geladen…';
+  @override
+  String get none => 'Auf dieser VM läuft kein Job.';
+  @override
+  String get ended => 'Dieser Job ist beendet; es wird sein letzter bekannter Zustand angezeigt.';
+  @override
+  String jobsOnly({required Object forge}) => '${forge} meldet Jobs, keine einzelnen Schritte.';
+  @override
+  String get wholeJob => 'Ausgabe des gesamten Jobs';
+  @override
+  String get loadingOutput => 'Ausgabe wird geladen…';
+  @override
+  String get notStarted => 'Noch nicht gestartet.';
+  @override
+  String noJobOutput({required Object forge}) => '${forge} hat (noch) keine Ausgabe für diesen Job.';
+  @override
+  String noStepOutput({required Object forge}) => '${forge} hat (noch) keine Ausgabe für diesen Schritt.';
+  @override
+  String get noOutput => 'Noch keine Ausgabe.';
+  @override
+  String get truncated => 'Es wird nur die neueste Ausgabe angezeigt.';
+  @override
+  String get allJobs => 'Alle Jobs';
+  @override
+  String get openInBrowser => 'Im Browser öffnen';
+}
+
+// Path: tools
+class _Translations$tools$de extends Translations$tools$en {
+  _Translations$tools$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tools$workflow$de workflow = _Translations$tools$workflow$de._(_root);
+  @override
+  late final _Translations$tools$video$de video = _Translations$tools$video$de._(_root);
 }
 
 // Path: fleet.state
@@ -235,6 +297,18 @@ class _Translations$fleet$actions$de extends Translations$fleet$actions$en {
   String get runNext => 'Als Nächstes';
   @override
   String get clearNext => 'Zurücksetzen';
+  @override
+  String get pipeline => 'Pipeline';
+  @override
+  String get viewJob => 'Job ansehen';
+  @override
+  String get requeue => 'Neu einreihen';
+  @override
+  String get skip => 'Überspringen';
+  @override
+  String get moveUp => 'Nach oben';
+  @override
+  String get moveDown => 'Nach unten';
 }
 
 // Path: fleet.actionFailed
@@ -254,6 +328,10 @@ class _Translations$fleet$actionFailed$de extends Translations$fleet$actionFaile
   String get resume => 'Flotte konnte nicht fortgesetzt werden';
   @override
   String deleteInstance({required Object id}) => '${id} konnte nicht gelöscht werden';
+  @override
+  String get requeue => 'Wartende Jobs konnten nicht erneut eingereiht werden';
+  @override
+  String get skip => 'Wartende Jobs konnten nicht übersprungen werden';
 }
 
 // Path: fleet.notes
@@ -266,9 +344,16 @@ class _Translations$fleet$notes$de extends Translations$fleet$notes$en {
   @override
   String get checking => 'Flotte wird geprüft…';
   @override
-  String unreachable({required Object reason}) => 'Flotte antwortet nicht – ${reason}';
-  @override
   String get autoResume => 'Auto-Resume ist an – die Flotte gibt sich selbst frei, sobald die Warteschlange leer ist.';
+  @override
+  String get startDaemon =>
+      'Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` im Terminal.';
+  @override
+  String configProblem({required Object reason}) =>
+      'Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: ${reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.';
+  @override
+  String daemonDiffers({required Object daemon, required Object app}) =>
+      'Der Hintergrunddienst läuft mit ${daemon}, diese App ist ${app}.';
 }
 
 // Path: fleet.deleteInstance
@@ -349,4 +434,111 @@ class _Translations$fleet$queue$de extends Translations$fleet$queue$en {
       'Älteste zuerst · ${pinned} vorgemerkt · ${total} wartend';
   @override
   String get next => 'Als Nächstes';
+  @override
+  String get noForges => 'Keine Forges verbunden – die Warteschlange bleibt immer leer.';
+  @override
+  String get pinnedNote =>
+      'Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.';
+  @override
+  String get dragNote =>
+      'Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.';
+}
+
+// Path: fleet.eta
+class _Translations$fleet$eta$de extends Translations$fleet$eta$en {
+  _Translations$fleet$eta$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get off => 'Aus';
+}
+
+// Path: pipeline.states
+class _Translations$pipeline$states$de extends Translations$pipeline$states$en {
+  _Translations$pipeline$states$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get running => 'Läuft';
+  @override
+  String get cancelled => 'Abgebrochen';
+}
+
+// Path: tools.workflow
+class _Translations$tools$workflow$de extends Translations$tools$workflow$en {
+  _Translations$tools$workflow$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get choose => 'Workflow-Datei wählen…';
+  @override
+  String get job => 'Job';
+  @override
+  String get jobLabel => 'Workflow-Job';
+  @override
+  String get allJobs => 'Alle Jobs';
+  @override
+  String get noJobs => 'Keine Jobs zum Ausführen';
+  @override
+  String get run => 'Workflow ausführen';
+  @override
+  String get runAgain => 'Erneut ausführen';
+  @override
+  String get done => 'Fertig';
+  @override
+  String get running => 'läuft';
+  @override
+  String partial({required Object n}) => 'teilweise – ${n} als nicht unterstützt übersprungen';
+  @override
+  String failedJobs({required Object n}) => '${n} fehlgeschlagen';
+}
+
+// Path: tools.video
+class _Translations$tools$video$de extends Translations$tools$video$en {
+  _Translations$tools$video$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get chooseRepository => 'Repository wählen…';
+  @override
+  String get changeRepository => 'Repository ändern…';
+  @override
+  String get repositoryHint => 'Wähle das Repository, dessen Ordner .kinhin/videos/ deine Videos enthält.';
+  @override
+  String get video => 'Video';
+  @override
+  String get none => 'Noch keine Videos hier. Erstelle unten eines.';
+  @override
+  String get newName => 'Name des neuen Videos (Standard: launch)';
+  @override
+  String get create => 'Neues Video';
+  @override
+  String get fast => 'Schnellvorschau';
+  @override
+  String get build => 'Bauen';
+  @override
+  String get imageNote =>
+      'Builds laufen in einem Container (Apple-Container oder Docker); der erste Build lädt das Video-Image herunter.';
+  @override
+  String get searchHint => 'Freie Musik suchen (CC0 und gemeinfrei)';
+  @override
+  String get search => 'Suchen';
+  @override
+  String get addToVideo => 'Zum Video hinzufügen';
+  @override
+  String added({required Object title, required Object video}) => '„${title}“ zu ${video} hinzugefügt.';
+  @override
+  String saved({required Object title, required Object lines}) =>
+      '„${title}“ gesichert. Füge dies zur Konfiguration des Videos hinzu:\n${lines}';
+  @override
+  String get license =>
+      'Lizenzen entsprechen den Angaben der Quelle. Du bist selbst dafür verantwortlich, wie du einen Titel verwendest.';
 }
