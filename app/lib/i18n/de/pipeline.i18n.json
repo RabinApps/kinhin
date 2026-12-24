@@ -1,0 +1,21 @@
+{
+  "title": "Pipeline",
+  "states": {
+    "running": "Läuft",
+    "cancelled": "Abgebrochen"
+  },
+  "thisVm": "diese VM",
+  "loading": "Wird geladen…",
+  "none": "Auf dieser VM läuft kein Job.",
+  "ended": "Dieser Job ist beendet; es wird sein letzter bekannter Zustand angezeigt.",
+  "jobsOnly": "{forge} meldet Jobs, keine einzelnen Schritte.",
+  "wholeJob": "Ausgabe des gesamten Jobs",
+  "loadingOutput": "Ausgabe wird geladen…",
+  "notStarted": "Noch nicht gestartet.",
+  "noJobOutput": "{forge} hat (noch) keine Ausgabe für diesen Job.",
+  "noStepOutput": "{forge} hat (noch) keine Ausgabe für diesen Schritt.",
+  "noOutput": "Noch keine Ausgabe.",
+  "truncated": "Es wird nur die neueste Ausgabe angezeigt.",
+  "allJobs": "Alle Jobs",
+  "openInBrowser": "Im Browser öffnen"
+}

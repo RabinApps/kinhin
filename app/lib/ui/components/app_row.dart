@@ -1,0 +1,125 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/colors.dart';
+import 'basics.dart';
+
+/// A row in a card: a mark, a name with a badge, lines below, and what can be done with it. The [value] and the
+/// [buttons] are beside the text where the row has the room, and under it where it has not.
+class AppRow extends StatelessWidget {
+  /// Creates a row.
+  const AppRow({
+    super.key,
+    required this.title,
+    this.lines = const [],
+    this.leading,
+    this.badge,
+    this.error,
+    this.value,
+    this.trailing,
+    this.buttons = const [],
+    this.highlighted = false,
+    this.onTap,
+  });
+
+  /// The narrowest row that keeps its value and buttons beside the text, at the normal text size.
+  static const _roomBeside = 400.0;
+
+  /// Before the text: a tile or a dot.
+  final Widget? leading;
+
+  /// The name.
+  final String title;
+
+  /// After the name.
+  final Widget? badge;
+
+  /// The details, one line each. Empty ones are left out.
+  final List<String> lines;
+
+  /// What is wrong with it, in the error colour.
+  final String? error;
+
+  /// A short answer to the name, such as "installed".
+  final String? value;
+
+  /// Always beside the text: a switch or a badge.
+  final Widget? trailing;
+
+  /// What can be done with it.
+  final List<Widget> buttons;
+
+  /// Whether it stands out from the rows around it.
+  final bool highlighted;
+
+  /// Opens it.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final actions = Wrap(spacing: 8, runSpacing: 6, children: buttons);
+    final row = RowBox(
+      highlighted: highlighted,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final beside = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(_roomBeside);
+          final answer = value == null
+              ? null
+              : Text(
+                  value!,
+                  style: text.bodyMedium!.copyWith(color: context.colors.textMuted),
+                  // Two lines of it end at the row's end too.
+                  textAlign: beside ? TextAlign.end : null,
+                );
+          final oneLine =
+              error == null &&
+              lines.every((line) => line.isEmpty) &&
+              (beside || (answer ?? buttons.firstOrNull) == null);
+          return Row(
+            spacing: 10,
+            crossAxisAlignment: oneLine ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            children: [
+              ?leading,
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(title, style: text.labelLarge),
+                        ?badge,
+                      ],
+                    ),
+                    for (final line in lines)
+                      if (line.isNotEmpty) Text(line, style: text.bodySmall),
+                    if (!beside) ?answer,
+                    if (error case final error?)
+                      Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+                    if (!beside && buttons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: actions),
+                  ],
+                ),
+              ),
+              if (beside && answer != null)
+                Flexible(
+                  flex: 2,
+                  child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: answer),
+                ),
+              ?trailing,
+              if (beside && buttons.isNotEmpty) actions,
+            ],
+          );
+        },
+      ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: row),
+    );
+  }
+}

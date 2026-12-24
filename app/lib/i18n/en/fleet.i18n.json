@@ -1,0 +1,139 @@
+{
+  "state": {
+    "checking": "Checking…",
+    "unreachable": "Not responding",
+    "stopped": "Stopped",
+    "running": "Running",
+    "paused": "Paused",
+    "starting": "Starting…",
+    "stopping": "Stopping…"
+  },
+  "actions": {
+    "start": "Start",
+    "stop": "Stop",
+    "pause": "Pause",
+    "resume": "Resume",
+    "runNext": "Run next",
+    "clearNext": "Clear",
+    "pipeline": "Pipeline",
+    "viewJob": "View job",
+    "requeue": "Requeue",
+    "skip": "Skip",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
+  },
+  "actionFailed": {
+    "start": "Couldn't start the fleet",
+    "stop": "Couldn't stop the fleet",
+    "pause": "Couldn't pause the fleet",
+    "resume": "Couldn't resume the fleet",
+    "deleteInstance": "Couldn't delete {id}",
+    "pinJob": "Couldn't pin {name}",
+    "unpinJob": "Couldn't clear {name}",
+    "requeue": "Couldn't requeue the queued jobs",
+    "skip": "Couldn't skip the queued jobs"
+  },
+  "notes": {
+    "checking": "Checking the fleet…",
+    "stopped": "Fleet is stopped. Start it to pick up queued jobs.",
+    "autoResume": "Auto-resume is on — the fleet releases itself when the queue is empty.",
+    "starting": "Starting the fleet… (controls disabled)",
+    "stopping": "Stopping the fleet… (controls disabled)",
+    "startDaemon": "This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it.",
+    "configProblem": "Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.",
+    "daemonDiffers": "The background daemon runs {daemon}, this app is {app}.",
+    "updateDaemon": "Run `kinhin daemon install` in Terminal to run this app's version."
+  },
+  "deleteInstance": {
+    "title": "Delete {id}?",
+    "message": "This stops the VM and removes it. Any job running on it is cancelled."
+  },
+  "summary": {
+    "counters": "Queue {queue} · Desired {desired} · Cap {cap}",
+    "jobSlots": "{n} job slots",
+    "queueAge": "Queue age {age}",
+    "checkingEvery": "checking every {seconds}s",
+    "host": "Host",
+    "queued": "queued: {repos}",
+    "running": "running: {repos}"
+  },
+  "lane": {
+    "idle": "idle",
+    "instances": {
+      "one": "{n} instance",
+      "other": "{n} instances"
+    },
+    "instancesWithCap": {
+      "one": "{n} instance · cap {cap}",
+      "other": "{n} instances · cap {cap}"
+    },
+    "pool": "pool {name}",
+    "jobs": "{n} jobs: {names}",
+    "cpu": "CPU {percent}%",
+    "memory": "RAM {used} GB",
+    "memoryOf": "RAM {used}/{limit} GB",
+    "unisolated": "{summary} · unisolated",
+    "hostWarning": {
+      "mac": "These run unisolated on this Mac. Open Isolation for details.",
+      "other": "These run unisolated on this machine. Open Isolation for details."
+    }
+  },
+  "jobs": {
+    "title": "Current jobs",
+    "none": "No jobs running.",
+    "unnamed": "Running a job"
+  },
+  "queue": {
+    "title": "Queued work",
+    "empty": "Oldest first",
+    "total": "Oldest first · {total} queued",
+    "totalPinned": "Oldest first · {pinned} pinned · {total} queued",
+    "next": "Next",
+    "waiting": "waiting {time}",
+    "more": "{n} more",
+    "noForges": "No forges attached — queue will always be empty.",
+    "pinnedNote": "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.",
+    "dragNote": "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.",
+    "move": "Move {name}"
+  },
+  "daemonBadge": "background daemon",
+  "eta": {
+    "title": "Queue ETA",
+    "samples": {
+      "one": "From {n} finished job",
+      "other": "From {n} finished jobs"
+    },
+    "lookback": {
+      "one": "last {n} day",
+      "other": "last {n} days"
+    },
+    "building": "Building samples",
+    "empty": "Store empty",
+    "off": "Off",
+    "clear": {
+      "one": "≈ {time} to clear {n} queued job",
+      "other": "≈ {time} to clear {n} queued jobs"
+    },
+    "nothingToClear": "Queue is empty — nothing to clear",
+    "blocked": "No estimate — a queued job has nowhere to run",
+    "typical": "Mean {mean} · median {median}",
+    "recorded": "{n} of {needed} finished jobs recorded",
+    "buildingHint": "The estimate appears once {needed} finished jobs are recorded.",
+    "emptyHint": "No finished jobs recorded yet. Timings appear as jobs finish.",
+    "offHint": "Set eta.enabled: true in config.yaml to record finished-job timings.",
+    "confidence": {
+      "low": "Low confidence",
+      "medium": "Medium confidence",
+      "high": "High confidence"
+    },
+    "help": {
+      "title": "How Queue ETA works",
+      "recording": "Kinhin records how long finished jobs and their steps take.",
+      "mean": "Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs.",
+      "slots": "Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration.",
+      "steps": "Step estimates match finished steps by name, preferring the job's runtime.",
+      "excluded": "Failed, cancelled, timed-out and skipped jobs do not count as samples.",
+      "confidence": "Confidence reflects sample spread, recency and runtime coverage."
+    }
+  }
+}

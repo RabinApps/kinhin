@@ -1,0 +1,115 @@
+{
+  "notSaved": "保存しませんでした — {reason}",
+  "notApplied": "設定の変更は適用されませんでした",
+  "language": {
+    "title": "言語"
+  },
+  "launch": {
+    "title": "起動",
+    "startFleet": "ログイン時にフリートを開始"
+  },
+  "commandLine": {
+    "title": "コマンドラインツール",
+    "subtitle": "ターミナルで `kinhin` を使えるようにします。",
+    "installed": "インストール済み",
+    "otherCopy": "別の kinhin を指しています",
+    "foreign": "別の kinhin がすでにインストールされています",
+    "notInstalled": "未インストール",
+    "foreignFrom": "{path}（{source}）。kinhin は変更しません。",
+    "foreignAt": "{path}。kinhin は変更しません。",
+    "linksInto": "コマンドを {folder} にリンクします。",
+    "noFolder": "書き込めるフォルダがありません：/opt/homebrew/bin、/usr/local/bin、~/.local/bin。",
+    "notBundled": "インストール済みの kinhin.app で利用できます。",
+    "needsMove": "先に kinhin を「アプリケーション」フォルダに移動してください。",
+    "install": "コマンドラインツールをインストール",
+    "useThisCopy": "このコピーを使う",
+    "pathHint": "ターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。"
+  },
+  "files": {
+    "title": "ファイル",
+    "openConfig": "設定ファイルを開く",
+    "openLogs": "ログフォルダを開く"
+  },
+  "telemetry": {
+    "title": "テレメトリ",
+    "send": "テレメトリを送信",
+    "on": "テレメトリはオンで、{signals} をエクスポートしています。",
+    "notRunning": "テレメトリは config.yaml でオンになっていますが、動作していません。OTEL_SDK_DISABLED が設定されているか、エクスポーターを開始できなかった可能性があります。ログを確認してください。",
+    "waiting": "テレメトリは config.yaml でオンになっており、フリートとともに開始します。",
+    "off": "テレメトリはオフです。",
+    "unreachable": "daemon のテレメトリ状態を読み取れませんでした: {reason}",
+    "exportedBy": "daemon がエクスポートしています。",
+    "prometheusAddress": "Prometheus のアドレス",
+    "noProblems": "エクスポートの問題は報告されていません。",
+    "recentProblem": "エクスポートの問題 {when}(これまで {count} 件): {message}",
+    "lastProblem": "直近のエクスポートの問題 {when}(これまで {count} 件): {message}",
+    "turnedOn": "config.yaml でテレメトリをオンにしました。",
+    "turnedOff": "config.yaml でテレメトリをオフにしました。",
+    "addressSaved": "Prometheus のアドレスを config.yaml に保存しました。",
+    "addressRemoved": "Prometheus エンドポイントを config.yaml から削除しました。",
+    "hint": "コレクターのアドレス、シグナルなどは config.yaml で設定します。コレクターの認証情報はファイルではなく、環境変数 OTEL_EXPORTER_OTLP_HEADERS に設定してください。"
+  },
+  "webhook": {
+    "name": "名前",
+    "defaultSeverity": "デフォルト"
+  },
+  "daemon": {
+    "title": "デーモンモード",
+    "subtitleMac": "フリートはバックグラウンドの LaunchAgent で動作し、kinhin を終了しても動き続けます。",
+    "installed": "インストール済み",
+    "running": "実行中",
+    "serving": "フリートを処理中",
+    "notServing": "処理していません",
+    "restart": "デーモンを再起動",
+    "install": "デーモンをインストール…",
+    "uninstall": "デーモンをアンインストール…",
+    "restarting": "デーモンを再起動しています…",
+    "installing": "デーモンをインストール中…",
+    "uninstalling": "デーモンをアンインストール中…",
+    "uninstallHint": "アンインストールするとフリートは停止します。kinhin は次に開いたときにデーモンを再インストールします。",
+    "confirmTitle": "デーモンをアンインストールしますか？",
+    "confirmMessage": "フリートは停止し、VM は削除され、実行中のジョブはキャンセルされます。kinhin は次に開いたときにデーモンを再インストールします。",
+    "confirm": "アンインストール",
+    "binaryMissing": "デーモンの LaunchAgent はインストールされていますが、バイナリがありません — `kinhin daemon uninstall` を実行して削除してください",
+    "mismatch": "バックグラウンドデーモンは {daemon} を実行中ですが、このアプリは {app} です。",
+    "olderBuild": "バックグラウンドデーモンはこのアプリ（{app}）より古いビルドを実行中です。",
+    "useThisCopy": "このアプリのコピーを使う"
+  },
+  "sandbox": {
+    "users": "サンドボックス用ユーザ",
+    "ready": "インストール済み",
+    "notInstalled": "未インストール",
+    "needsAttention": "要確認",
+    "missing": "サンドボックス用ユーザがインストールされていません。インストールするまで、strict のサンドボックスタスクは拒否されます。",
+    "broken": "サンドボックス用ユーザの準備ができていません。strict のサンドボックスタスクは拒否される可能性があります。",
+    "installWith": "ターミナルでサンドボックスユーザーとそのツールをインストールします (1 つのコマンド):",
+    "repairWith": "ターミナルで修復します (1 つのコマンド):",
+    "copyCommand": "コマンドをコピー"
+  },
+  "reset": {
+    "title": "リセット",
+    "action": "kinhin をリセット…",
+    "preparing": "リセットを準備中…",
+    "scopeTitle": "kinhin をリセット",
+    "scopeMessage": "消去する範囲を選択してください。次の画面で削除される内容を正確に確認できます — この操作は取り消せません。",
+    "next": "続ける",
+    "planTitle": "kinhin をリセット — {scope}?",
+    "wordTitle": "確認のため reset と入力",
+    "wordMessage": "kinhin は上記のすべてを完全に削除します。元に戻すことはできず、何も残りません。",
+    "wordHint": "{word} と入力",
+    "erase": "消去",
+    "scopes": {
+      "sandbox": "サンドボックス用ユーザ"
+    }
+  },
+  "feedback": {
+    "title": "フィードバック"
+  },
+  "support": {
+    "title": "kinhin を支援",
+    "open": "kinhin を支援…",
+    "message": "kinhin は無料で、1 人の開発者が作っています。寄付とスポンサーが開発を支えています。",
+    "wantLogo": "ロゴを掲載しませんか?",
+    "becomeSponsor": "スポンサーになる"
+  }
+}

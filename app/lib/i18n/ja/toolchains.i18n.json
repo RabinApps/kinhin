@@ -1,0 +1,93 @@
+{
+  "guide": {
+    "intro": "リポジトリごとに独自のツールチェーンが必要ですが、このアプリでは何も選択しません。リポジトリの .kinhin/config.yml (または旧 .kinhin.yml。config.yaml で projects: エントリに repo_file: true を指定すると有効) で宣言するか、config.yaml の projects[].toolchains に直接記載してください。",
+    "neither": "どちらもないリポジトリはプレーンなベースイメージを使用し、ツールチェーンはビルドされません。ジョブごとに `kinhin-toolchain install` を実行することもできます。",
+    "docs": "ドキュメントを読む: プロジェクトごとのツールチェーン",
+    "repoFile": {
+      "title": "リポジトリ内: .kinhin/config.yml",
+      "note": "これを .kinhin/config.yml としてリポジトリにコミットし、2 番目のスニペットで config.yaml で有効にします。"
+    },
+    "honor": {
+      "title": "config.yaml で: リポジトリのファイルを使用",
+      "note": "デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。"
+    },
+    "direct": {
+      "title": "config.yaml で: ツールチェーンを直接記載",
+      "note": "リポジトリのファイルは不要です。これらのバージョンは、一致するすべてのリポジトリに適用されます。"
+    }
+  },
+  "repos": {
+    "title": "リポジトリ",
+    "baseImage": "ベースイメージ: {name}",
+    "source": {
+      "repoFile": ".kinhin/config.yml を使用",
+      "project": "プロジェクトのツールチェーン",
+      "none": "ツールチェーンなし",
+      "others": "ツールチェーン未ビルド"
+    },
+    "detail": {
+      "repoFileWithFallback": "バージョンは、各ジョブのブランチ/タグ時点のリポジトリにある .kinhin/config.yml (または旧 .kinhin.yml) から取得されます。リポジトリに使用可能なファイルがない場合は、下のプロジェクトのツールチェーンが使われます。",
+      "repoFile": "バージョンは、各ジョブのブランチ/タグ時点のリポジトリにある .kinhin/config.yml (または旧 .kinhin.yml) から取得されます。使用可能なファイルがない場合、ジョブはベースイメージを使用します。",
+      "project": "リポジトリの .kinhin/config.yml は無視されます (repo_file がオフ)。これらのバージョンが適用されます。",
+      "none": "このプロジェクトエントリにツールチェーンがなく、repo_file もオフです: ジョブはベースイメージを使用します。",
+      "others": "ツールチェーン未ビルド: ジョブはベースイメージを使用します (ジョブごとに `kinhin-toolchain install` を実行することもできます)。"
+    }
+  },
+  "images": {
+    "lastUsed": "最終使用 {when}",
+    "repoFileTitle": "次の .kinhin/config.yml ファイルのイメージ",
+    "repoFileSubtitle": "固定のツールチェーンリストに含まれない派生イメージです。バージョンはジョブ実行時にリポジトリのファイルから取得されました。"
+  },
+  "inspect": {
+    "image": "イメージ"
+  },
+  "base": {
+    "title": "ベースイメージ",
+    "subtitle": "すべてのジョブが開始時に使用するイメージです。ツールチェーンを含むリポジトリごとのイメージは、これからクローンされます。",
+    "defaultImage": "デフォルト",
+    "macos": "macOS イメージ (tart)",
+    "appleContainer": "Linux イメージ (Apple コンテナ)",
+    "docker": "Linux イメージ (Docker)",
+    "rebuild": "ベースイメージを再構築…",
+    "confirmTitle": "{image}を再構築しますか?",
+    "confirmMessage": "ベースイメージを、ランナーエージェントのみを含む新しいものに置き換えます。10〜30 分かかる場合があり、大量のダウンロードが発生します。ツールチェーンを含むリポジトリごとのイメージは、ジョブで必要になったときに別途ビルドされます。",
+    "confirm": "イメージを再構築",
+    "running": "{image}を再構築中… しばらくかかります。",
+    "succeeded": "{image}を再構築しました ✓",
+    "cancelled": "キャンセルしました — 以前のイメージは変更されていません"
+  },
+  "catalog": {
+    "examples": "例",
+    "stacksNote": "同梱レシピ: 複数のツールをまとめてインストールします。",
+    "examplesNote": "リポジトリの .kinhin/config.yml (または config.yaml) にコピーします。",
+    "bothSystems": "macOS · Linux",
+    "macosOnly": "macOS のみ",
+    "linuxOnly": "Linux のみ",
+    "latest": "最新",
+    "noVersion": "@version なし",
+    "requires": "specs に {names} が必要です (暗黙的にはインストールされません)",
+    "bakeTitle": "イメージのビルド方法",
+    "bake": "各プロジェクトのツールチェーンは、ベースイメージからクローンしたイメージに 1 回だけビルドされるため、同じ構成のリポジトリ間でイメージが共有されます。待機中のジョブは、ジョブのブランチまたはタグにあるリポジトリの .kinhin/config.yml (または .kinhin.yml) から構成を解決します (プロジェクトエントリに repo_file: true がある場合のみ)。なければ、プロジェクトエントリ自身の toolchains を使用します。どちらもないリポジトリはプレーンなベースイメージを使用し、ジョブごとに kinhin-toolchain install を実行できます。イメージがまだビルドされていない場合は、バックグラウンドでビルドが始まり、その間ジョブはベースイメージで実行されます。以降のジョブにはビルド済みイメージが使われます。フォークのプルリクエストでは、リポジトリ自身のファイルは使用されません。使われなくなった派生イメージや、イメージ数の上限を超えたものは削除されます。",
+    "platforms": "macOS 専用のエントリ (react-native など) は Linux イメージではスキップされます。@version のないツール (php、dotnet、yamllint、composer) は、そのプラットフォームの現行リリースをインストールします。",
+    "goNode": {
+      "title": "Go + Node",
+      "note": "固定された 2 つの言語。同じ構成に解決されるリポジトリは 1 つのイメージを共有します。"
+    },
+    "web": {
+      "title": "pnpm と Playwright を使う Web アプリ",
+      "note": "pnpm と Playwright には Node が必要なため、node も記載されています。"
+    },
+    "flutter": {
+      "title": "Flutter スタック",
+      "note": "macOS と Linux。@ の後のバージョンは Flutter SDK のバージョンです。"
+    },
+    "expo": {
+      "title": "Expo (Node を使う React Native)",
+      "note": "expo スタックには Node が必要なため、specs に node が含まれています。"
+    },
+    "jvm": {
+      "title": "Gradle を使う JVM",
+      "note": "gradle には JDK が必要なため、java も記載されています。"
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "picker": {
+    "title": "איפה הקוד שלכם נמצא?",
+    "hint": "בחרו כל פורג' ש-kinhin צריך לשרת; לכל אחד כרטיס משלו למטה.",
+    "experimental": "ניסיוני"
+  },
+  "status": {
+    "notConnected": "עדיין לא מחובר.",
+    "noToken": "אין עדיין טוקן — הדביקו אחד כדי להתחבר.",
+    "stored": {
+      "mac": "הטוקן נשמר ב-Keychain שלכם ✓ — הדביקו חדש רק כדי להחליף אותו."
+    },
+    "locked": {
+      "mac": "שגיאת Keychain — {reason}"
+    },
+    "needsServer": "הזינו קודם את כתובת שרת {forge}.",
+    "needsToken": "הדביקו קודם טוקן.",
+    "checking": "בודק את הטוקן…",
+    "refused": "הטוקן הזה לא עבד — {reason}\nנדרש — {needs}",
+    "connected": {
+      "many": "מחובר ✓ — {n} מאגרים גלויים. בחרו אחד למטה.",
+      "one": "מחובר ✓ — {n} מאגר גלוי. בחרו אחד למטה.",
+      "other": "מחובר ✓ — {n} מאגרים גלויים. בחרו אחד למטה.",
+      "two": "מחובר ✓ — {n} מאגרים גלויים. בחרו אחד למטה."
+    },
+    "serving": "משרת כעת את {scope} ✓",
+    "servingOn": "משרת כעת את {scope} ב-{forge} ✓",
+    "tokenNotSaved": "לא ניתן לשמור את הטוקן — {reason}",
+    "notSaved": "לא נשמר — {reason}",
+    "notRemoved": "לא ניתן להסיר — {reason}"
+  },
+  "card": {
+    "serverOf": "כתובת שרת {forge}",
+    "tokenOf": "אסימון גישה של {name}",
+    "pasteToken": "הדביקו אסימון גישה של {forge}",
+    "connect": "התחברות",
+    "replace": "החלפה",
+    "connectFirst": "התחברו קודם כדי לבחור מאגר קוד",
+    "scopeOf": "מאגר קוד או ארגון של {forge} לשירות",
+    "gitHubHint": {
+      "mac": "השתמשו ב-owner/name למאגר אחד, או רק בשם ארגון כדי לשרת כל מאגר בו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ. GitHub מתארח כברירת מחדל ב-github.com. הוסיפו host ארגוני רק עבור GHES‏ (https://github.example.com) או GHEC data residency‏ (https://acme.ghe.com)."
+    },
+    "hint": {
+      "mac": "השתמשו בנתיב למאגר קוד (או פרויקט) אחד, או בשם קבוצה/ארגון כדי לשרת את כל מה שמתחתיו. הטוקן נשמר ב-Keychain שלכם, לעולם לא בקובץ."
+    }
+  },
+  "scopeLabel": {
+    "repository": "מאגר קוד או ארגון",
+    "gitlab": "קבוצה או פרויקט",
+    "buildkite": "ארגון ו-cluster",
+    "azuredevops": "Agent pool",
+    "bitbucket": "Workspace או workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name, או שם ארגון",
+    "gitlab": "group/subgroup או group/project",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "שם agent pool",
+    "bitbucket": "workspace, או workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "לדוגמה https://github.example.com או https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (אופציונלי)",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "להפסיק לשרת את {name}?",
+    "message": "פעולה זו מסירה את החשבון והטוקן שלו.",
+    "confirm": "הסרת החשבון והטוקן"
+  },
+  "more": {
+    "title": "חשבונות נוספים…",
+    "subtitle": "שירות חשבונות נוספים (ארגון אחר, שרת שני, קבוצת GitLab) עם טוקנים משלהם.",
+    "add": "הוספת חשבון",
+    "name": "שם",
+    "nameHint": "שם, לדוגמה work",
+    "addButton": "הוספת חשבון",
+    "added": "'{name}' נוסף — הדביקו את הטוקן שלו למטה.",
+    "removed": "'{name}' הוסר.",
+    "notAdded": "לא נוסף — {reason}",
+    "needsServer": "לא נוסף — הזינו את כתובת שרת {forge}."
+  },
+  "needs": {
+    "title": "הרשאות טוקן נדרשות"
+  }
+}

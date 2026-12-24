@@ -1,0 +1,85 @@
+{
+  "picker": {
+    "title": "Où se trouve votre code ?",
+    "hint": "Sélectionnez chaque forge que kinhin doit servir ; chacune a sa propre carte ci-dessous.",
+    "experimental": "Expérimental"
+  },
+  "status": {
+    "notConnected": "Pas encore connecté.",
+    "noToken": "Aucun jeton — collez-en un pour vous connecter.",
+    "stored": {
+      "mac": "Jeton enregistré dans votre trousseau ✓ — n’en collez un nouveau que pour le remplacer."
+    },
+    "locked": {
+      "mac": "Erreur du trousseau — {reason}"
+    },
+    "needsServer": "Saisissez d’abord l’adresse de votre serveur {forge}.",
+    "needsToken": "Collez d’abord un jeton.",
+    "checking": "Vérification du jeton…",
+    "refused": "Ce jeton n’a pas fonctionné — {reason}\nIl nécessite — {needs}",
+    "connected": {
+      "many": "Connecté ✓ — {n} dépôts visibles. Choisissez-en un ci-dessous.",
+      "one": "Connecté ✓ — {n} dépôt visible. Choisissez-en un ci-dessous.",
+      "other": "Connecté ✓ — {n} dépôts visibles. Choisissez-en un ci-dessous."
+    },
+    "serving": "Sert maintenant {scope} ✓",
+    "servingOn": "Sert maintenant {scope} sur {forge} ✓",
+    "tokenNotSaved": "Impossible d’enregistrer le jeton — {reason}",
+    "notSaved": "Non enregistré — {reason}",
+    "notRemoved": "Impossible de retirer — {reason}"
+  },
+  "card": {
+    "serverOf": "Adresse du serveur {forge}",
+    "tokenOf": "Jeton d’accès {name}",
+    "pasteToken": "Collez un jeton d’accès {forge}",
+    "connect": "Connecter",
+    "replace": "Remplacer",
+    "connectFirst": "Connectez-vous d’abord pour choisir un dépôt",
+    "scopeOf": "Dépôt ou organisation {forge} à servir",
+    "gitHubHint": {
+      "mac": "Utilisez owner/name pour un dépôt, ou simplement un nom d’organisation pour servir tous ses dépôts. Le jeton est conservé dans votre trousseau, jamais dans un fichier. GitHub est hébergé sur github.com par défaut. N’ajoutez un hôte d’entreprise que pour GHES (https://github.example.com) ou la résidence des données GHEC (https://acme.ghe.com)."
+    },
+    "hint": {
+      "mac": "Utilisez un chemin pour un dépôt (ou projet), ou un nom de groupe/organisation pour servir tout son contenu. Le jeton est conservé dans votre trousseau, jamais dans un fichier."
+    }
+  },
+  "scopeLabel": {
+    "repository": "Dépôt ou organisation",
+    "gitlab": "Groupe ou projet",
+    "buildkite": "Organisation et cluster",
+    "azuredevops": "Pool d’agents",
+    "bitbucket": "Workspace ou workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name, ou le nom d’une organisation",
+    "gitlab": "groupe/sous-groupe ou groupe/projet",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "nom du pool d’agents",
+    "bitbucket": "workspace, ou workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "p. ex. https://github.example.com ou https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (facultatif)",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "Ne plus servir {name} ?",
+    "message": "Cela retire son compte et son jeton.",
+    "confirm": "Retirer le compte et le jeton"
+  },
+  "more": {
+    "title": "Autres comptes…",
+    "subtitle": "Servez des comptes supplémentaires (une autre organisation, un second serveur, un groupe GitLab) avec leurs propres jetons.",
+    "add": "Ajouter un compte",
+    "name": "Nom",
+    "nameHint": "nom, p. ex. work",
+    "addButton": "Ajouter un compte",
+    "added": "« {name} » ajouté — collez son jeton ci-dessous.",
+    "removed": "« {name} » retiré.",
+    "notAdded": "Non ajouté — {reason}",
+    "needsServer": "Non ajouté — saisissez l’adresse du serveur {forge}."
+  },
+  "needs": {
+    "title": "Autorisations du jeton requises"
+  }
+}

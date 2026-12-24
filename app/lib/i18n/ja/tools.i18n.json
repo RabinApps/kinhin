@@ -1,0 +1,33 @@
+{
+  "workflow": {
+    "choose": "ワークフローファイルを選択…",
+    "job": "ジョブ",
+    "jobLabel": "ワークフローのジョブ",
+    "allJobs": "すべてのジョブ",
+    "noJobs": "実行するジョブがありません",
+    "run": "ワークフローを実行",
+    "runAgain": "もう一度実行",
+    "done": "完了",
+    "running": "実行中",
+    "partial": "一部 — {n} 件を未対応のためスキップ",
+    "failedJobs": "{n} 件失敗"
+  },
+  "video": {
+    "chooseRepository": "リポジトリを選択…",
+    "changeRepository": "リポジトリを変更…",
+    "repositoryHint": "ビデオを保持する .kinhin/videos/ フォルダがあるリポジトリを選択します。",
+    "video": "ビデオ",
+    "none": "ここにビデオはまだありません。下で作成してください。",
+    "newName": "新しいビデオ名 (デフォルト: launch)",
+    "create": "新規ビデオ",
+    "fast": "高速プレビュー",
+    "build": "ビルド",
+    "imageNote": "ビルドはコンテナ (Apple コンテナまたは Docker) 内で実行されます。初回ビルドではビデオ用イメージをダウンロードします。",
+    "searchHint": "無料の音楽を検索 (CC0 とパブリックドメイン)",
+    "search": "検索",
+    "addToVideo": "ビデオに追加",
+    "added": "「{title}」を {video} に追加しました。",
+    "saved": "「{title}」を保存しました。次をビデオの設定に追加してください:\n{lines}",
+    "license": "ライセンスは提供元の表記に従います。トラックの利用方法はご自身の責任となります。"
+  }
+}

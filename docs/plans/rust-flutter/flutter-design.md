@@ -2,7 +2,7 @@
 
 > Supporting doc for [10 Flutter app](10-flutter-app.md): what the app looks like at every window size, how you move through it, and how it talks to the
 > Rust core. Look and copy: [`design/kinhin-flutter.fig`](../../../design/kinhin-flutter.fig), exported to `design/exports/flutter/`.
-> Order and gates stay in the [README](README.md). No Flutter code exists yet.
+> Order and gates stay in the [README](README.md). The code is in `app/`; its rules and gaps are in [flutter-architecture.md](flutter-architecture.md).
 
 ## 1. Summary
 
@@ -188,12 +188,15 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Page | Has | Needs |
 |---|---|---|
 | All | `ping` | `host_info` (OS, chip, supported runtimes, setup complete or not) |
+| Setup wizard | none | `setup_status`, `setup_finish` |
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job` | `eta_status`, and `estimatedDurationSeconds` on pipeline jobs and steps. Not drafts: both are in PR 284 |
-| Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check` |
+| Tasks | `cancel_tasks` (cancels all) | `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_analyze`, `task_check`, `task_check_report`, `task_preview` |
 | Runtimes, Isolation, most of Settings | `reload_config` | `config_get`, `config_edit`, `config_validate` |
+| Runtimes | none | `runtimes_status`, `start_container_service`, `pin_image` |
+| Isolation | none | `isolation_status`, `allow_own_user_sandbox` |
 | Accounts | `replace_account_token` | `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see) |
-| Toolchains | none | `toolchains_overview` |
-| Diagnostics | `logs`, `bench_*`, `healing_*` | `doctor`, `credential_repair`, `containers_list`, `container_delete` |
+| Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
+| Diagnostics | `logs`, `bench_*`, `healing_*` | `doctor`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status` | `alerts_test`, `reset_plan` |
 | Installs, image builds, workflow test, videos, checks, reset | none | `job_start`, `job_status`, `job_cancel` |
 
@@ -202,6 +205,11 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
 - **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns progress and
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
+- **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `credential_set` must also take
+  the token of a webhook. `runtimes_status` and `setup_status` both say what is installed, and their install jobs take different arguments: agree on one before the daemon
+  gets them.
+- **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, and a reset of the daemon or of everything. The daemon cannot
+  finish a job that removes it, so the app runs the CLI for these.
 - **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.
 
 **They land in the Rust daemon only** (decided 2026-12-24). Until then Fleet and part of Diagnostics run against the Swift daemon and the other pages against the fake, so the

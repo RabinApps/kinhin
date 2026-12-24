@@ -1,6 +1,6 @@
 // Fills the slang files from the SwiftUI app's string catalog, so its finished translations carry over.
 //
-//   dart run tool/import_translations.dart      from app/, after adding English strings; then `dart run slang`
+//   dart run tool/import_translations.dart      from app/, after adding strings to lib/i18n/en/; then `dart run slang`
 //
 // A string is found by its English text, whatever its placeholders are called. A translation that is already in a slang
 // file stays, and what the catalog lacks stays missing (it shows in English).
@@ -91,12 +91,14 @@ String _named(String text, List<String> names) {
 
 Future<void> main() async {
   Json read(File file) => file.existsSync() ? jsonDecode(file.readAsStringSync()) as Json : const {};
-  final english = read(File('lib/i18n/en.i18n.json'));
   final catalog = read(File('../Sources/kinhin-app/Resources/Localizable.xcstrings'));
+  final areas = [for (final file in Directory('lib/i18n/en').listSync().whereType<File>()) file];
   for (final locale in const ['ar', 'de', 'es', 'fr', 'he', 'it', 'ja']) {
-    final file = File('lib/i18n/$locale.i18n.json');
-    final result = importTranslations(english: english, catalog: catalog, locale: locale, existing: read(file));
-    file.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(result)}\n');
-    stdout.writeln('$locale: ${file.path}');
+    for (final area in areas) {
+      final file = File('lib/i18n/$locale/${area.uri.pathSegments.last}');
+      final result = importTranslations(english: read(area), catalog: catalog, locale: locale, existing: read(file));
+      file.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(result)}\n');
+    }
+    stdout.writeln('$locale: ${areas.length} files');
   }
 }

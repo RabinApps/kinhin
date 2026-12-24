@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../client/jobs_client.dart';
+import '../rpc/rpc_failure.dart';
+import '../schema/background_job.dart';
+
+/// Follows the long work the user started here. A job belongs to a place, such as a runtime's card: the place finds its
+/// job again after the user was on another page.
+final class JobsController extends ChangeNotifier {
+  /// Creates the controller. It looks at a running job every [interval].
+  JobsController(this._client, {this.interval = const Duration(seconds: 1)});
+
+  /// The most lines of output kept. The daemon has the rest.
+  static const keptLines = 500;
+
+  final JobsClient _client;
+
+  /// The wait between looks.
+  final Duration interval;
+
+  final Map<Object, FollowedJob> _jobs = {};
+  bool _disposed = false;
+
+  /// The last job of [place]; null when it had none, or it was dismissed.
+  FollowedJob? operator [](Object place) => _jobs[place];
+
+  /// Starts [request] for [place] and follows it. Throws an [RpcFailure] when it does not start. Does nothing while a
+  /// job of that place runs. The future ends when the job has started.
+  Future<void> start(Object place, JobRequest request) async {
+    if (_jobs[place]?.isRunning ?? false) return;
+    final job = FollowedJob._(request);
+    _jobs[place] = job;
+    _notify();
+    try {
+      job._id = await _client.start(request);
+    } on RpcFailure {
+      _jobs.remove(place);
+      _notify();
+      rethrow;
+    }
+    unawaited(_follow(job));
+  }
+
+  /// Stops the job of [place]. Throws an [RpcFailure] when the daemon does not.
+  Future<void> cancel(Object place) async {
+    if (_jobs[place] case FollowedJob(isRunning: true, _id: final id?)) await _client.cancel(id);
+  }
+
+  /// Forgets the job of [place] when it has ended.
+  void dismiss(Object place) {
+    if (_jobs[place]?.isRunning ?? true) return;
+    _jobs.remove(place);
+    _notify();
+  }
+
+  Future<void> _follow(FollowedJob job) async {
+    while (!_disposed && job.isRunning) {
+      try {
+        job._take(await _client.status(job._id!, fromLine: job._nextLine));
+      } on RpcFailure catch (failure) {
+        // The job goes on in the daemon. Keep asking: the answer may come back.
+        job._failure = failure;
+      }
+      _notify();
+      if (job.isRunning) await Future<void>.delayed(interval);
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// A job as the app last saw it.
+final class FollowedJob {
+  FollowedJob._(this.request);
+
+  /// What was asked for.
+  final JobRequest request;
+
+  String? _id;
+  int _nextLine = 0;
+  RpcFailure? _failure;
+  JobStatus _status = const JobStatus(state: JobState.running);
+  final List<String> _lines = [];
+
+  /// What it is doing.
+  JobState get state => _status.state;
+
+  /// Whether it still works.
+  bool get isRunning => state == JobState.running;
+
+  /// From 0 to 1; null when it cannot be told.
+  double? get progress => _status.progress;
+
+  /// Why it failed, in the daemon's words.
+  String? get error => _status.error;
+
+  /// Why the last look at it brought no answer; null when it did.
+  RpcFailure? get failure => _failure;
+
+  /// The newest output, at most [JobsController.keptLines] lines.
+  List<String> get lines => List.unmodifiable(_lines);
+
+  void _take(JobStatus status) {
+    _status = status;
+    _failure = null;
+    _nextLine = status.nextLine;
+    _lines.addAll(status.lines);
+    if (_lines.length > JobsController.keptLines) _lines.removeRange(0, _lines.length - JobsController.keptLines);
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "fleet": "Flotta",
+    "tasks": "Attività",
+    "runtimes": "Runtime",
+    "accounts": "Account",
+    "toolchains": "Toolchain",
+    "isolation": "Isolamento",
+    "settings": "Impostazioni"
+  },
+  "shell": {
+    "notResponding": "La flotta non risponde — {reason}"
+  },
+  "common": {
+    "cancel": "Annulla",
+    "ok": "OK",
+    "dismiss": "Ignora",
+    "delete": "Elimina",
+    "save": "Salva",
+    "back": "Indietro",
+    "close": "Chiudi",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copyNamed": "Copia {name}",
+    "add": "Aggiungi",
+    "remove": "Rimuovi",
+    "edit": "Modifica",
+    "retry": "Riprova",
+    "refresh": "Aggiorna",
+    "apply": "Applica",
+    "revert": "Ripristina",
+    "showValue": "Mostra valore",
+    "hideValue": "Nascondi valore"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "Host"
+  },
+  "phases": {
+    "failed": "non riuscito"
+  },
+  "jobs": {
+    "succeeded": "Fatto.",
+    "cancelled": "Annullato."
+  }
+}

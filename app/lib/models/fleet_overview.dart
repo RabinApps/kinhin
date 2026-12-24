@@ -29,7 +29,8 @@ final class InstanceView {
       cpuPercent = record.usage?.cpuPercent?.round(),
       memoryUsedMb = record.usage?.memoryUsedMb,
       memoryLimitMb = record.usage?.memoryLimitMb,
-      error = record.error;
+      error = record.error,
+      hasPipeline = record.phase == VmPhase.busy || _runningJobs(record).isNotEmpty;
 
   /// The name: `vm-a1`.
   final String id;
@@ -57,6 +58,9 @@ final class InstanceView {
 
   /// What went wrong, in the daemon's words.
   final String? error;
+
+  /// Whether it has a job, and so a pipeline to look at.
+  final bool hasPipeline;
 
   /// How it is doing. An error outweighs the phase.
   InstanceHealth get health => error != null
@@ -94,10 +98,20 @@ final class RuntimeLane {
 
 /// One job that runs now. An instance with several runners has a row for each busy one.
 final class CurrentJob {
-  const CurrentJob._({required this.instance, required this.runtime, required this.phase, this.name, this.repo});
+  const CurrentJob._({
+    required this.runner,
+    required this.instance,
+    required this.runtime,
+    required this.phase,
+    this.name,
+    this.repo,
+  });
 
   /// The instance it runs on.
   final String instance;
+
+  /// The runner in that instance.
+  final String runner;
 
   /// Where that instance runs.
   final RuntimeId runtime;
@@ -114,7 +128,15 @@ final class CurrentJob {
 
 /// One job that waits.
 final class QueuedJob {
-  const QueuedJob._({required this.name, required this.pinned, this.id, this.repo, this.runtime, this.waited});
+  const QueuedJob._({
+    required this.name,
+    required this.pinned,
+    this.id,
+    this.repo,
+    this.runtime,
+    this.waited,
+    this.pinPlace,
+  });
 
   /// The key for pinning it; null from a daemon that cannot pin.
   final String? id;
@@ -133,6 +155,9 @@ final class QueuedJob {
 
   /// Whether the user asked to run it next.
   final bool pinned;
+
+  /// Its place among the pinned jobs, from 0; null when it is not pinned. The first one's runtime gets the next VM.
+  final int? pinPlace;
 }
 
 /// A [FleetStatus], arranged for the Fleet page. Typed data only: the widgets choose the words and the colours.
@@ -148,7 +173,7 @@ final class FleetOverview {
       status: status,
       lanes: _lanes(status),
       currentJobs: [for (final record in status.records) ..._currentJobs(record)],
-      queue: [for (final job in queued.take(queueRows)) _queuedJob(job, now)],
+      queue: _queue(queued, now),
       queueTotal: waiting,
       pinnedTotal: queued.where((job) => job.pinned ?? false).length,
       queueAge: _since(status.queuePolledAt, now),
@@ -222,7 +247,8 @@ List<RunningJobStamp> _runningJobs(VmRecord record) => switch ((record.runningJo
 };
 
 Iterable<CurrentJob> _currentJobs(VmRecord record) {
-  CurrentJob row({String? name, String? repo}) => CurrentJob._(
+  CurrentJob row({String? runner, String? name, String? repo}) => CurrentJob._(
+    runner: runner ?? record.id,
     instance: record.id,
     runtime: _runtimeOf(record.runtime),
     phase: record.phase,
@@ -232,16 +258,22 @@ Iterable<CurrentJob> _currentJobs(VmRecord record) {
   final stamps = _runningJobs(record);
   // The runtime's card already says busy, so this list must not say that nothing runs.
   if (stamps.isEmpty && record.phase == VmPhase.busy) return [row()];
-  return stamps.map((stamp) => row(name: stamp.job, repo: stamp.repo));
+  return stamps.map((stamp) => row(runner: stamp.runner, name: stamp.job, repo: stamp.repo));
 }
 
-QueuedJob _queuedJob(FleetJobsReportEntry job, DateTime now) => QueuedJob._(
+/// The daemon lists the pinned jobs first, in their order.
+List<QueuedJob> _queue(List<FleetJobsReportEntry> jobs, DateTime now) => [
+  for (final (index, job) in jobs.take(FleetOverview.queueRows).indexed) _queuedJob(job, now, index),
+];
+
+QueuedJob _queuedJob(FleetJobsReportEntry job, DateTime now, int index) => QueuedJob._(
   id: job.id,
   name: job.name,
   repo: job.repo,
   runtime: job.pool == null ? null : RuntimeId(job.pool!),
   waited: _since(job.enqueuedAt, now),
   pinned: job.pinned ?? false,
+  pinPlace: job.pinned ?? false ? index : null,
 );
 
 /// The time from [date] to [now]. The two clocks may differ a little, so it is never negative.

@@ -14,4 +14,22 @@ void main() {
     shell.toggleSidebar();
     expect((shell.sidebarFolded, changes), (true, 2));
   });
+
+  test('goes straight to a task or a part of Diagnostics', () {
+    final shell = ShellModel();
+    var changes = 0;
+    shell.addListener(() => changes++);
+    shell.showTask('nightly-backup');
+    expect((shell.section, shell.openTask), (Section.tasks, 'nightly-backup'));
+    shell.select(Section.fleet);
+    expect(shell.openTask, 'nightly-backup', reason: 'coming back finds the same task');
+    shell
+      ..select(Section.tasks)
+      ..select(Section.tasks);
+    expect(shell.openTask, isNull);
+    shell.closeTask();
+    expect(changes, 4);
+    shell.showDiagnostics(DiagnosticsPane.logs);
+    expect((shell.section, shell.diagnosticsPane), (Section.diagnostics, DiagnosticsPane.logs));
+  });
 }

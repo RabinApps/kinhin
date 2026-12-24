@@ -4,10 +4,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
+import '../../state/host_controller.dart';
 import '../../state/shell_model.dart';
 import '../components/line_icon.dart';
-import '../components/page_layout.dart';
+import '../pages/accounts/accounts_page.dart';
+import '../pages/diagnostics/diagnostics_page.dart';
 import '../pages/fleet/fleet_page.dart';
+import '../pages/isolation/isolation_page.dart';
+import '../pages/runtimes/runtimes_page.dart';
+import '../pages/settings/settings_page.dart';
+import '../pages/setup/setup_wizard.dart';
+import '../pages/tasks/tasks_page.dart';
+import '../pages/toolchains/toolchains_page.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'navigation.dart';
@@ -60,6 +68,10 @@ class _Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final widthClass = WidthClass.of(MediaQuery.sizeOf(context).width);
+    // While setup is unfinished the wizard is the whole window. A daemon that cannot say is set up.
+    if (context.select((HostController host) => host.value?.setupComplete == false)) {
+      return SetupWizard(widthClass: widthClass);
+    }
     final folded = context.select((ShellModel shell) => shell.sidebarFolded);
     final onMac = defaultTargetPlatform == TargetPlatform.macOS;
     return CallbackShortcuts(
@@ -74,24 +86,22 @@ class _Shell extends StatelessWidget {
         child: Scaffold(
           drawer: widthClass.isNarrow ? const _NavigationDrawer() : null,
           drawerScrimColor: context.colors.scrim,
-          body: widthClass.isNarrow
-              ? Column(
-                  children: [
-                    const _NarrowHeader(),
-                    Expanded(child: _Page(widthClass)),
-                  ],
-                )
-              : Row(
-                  // A page that is shorter than the window starts at the top.
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: widthClass.hasSidebar && !folded ? 208 : 56,
-                      child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
-                    ),
-                    Expanded(child: _Page(widthClass)),
-                  ],
+          // One Flex for all widths, so that the page keeps its state across the breakpoints.
+          body: Flex(
+            direction: widthClass.isNarrow ? Axis.vertical : Axis.horizontal,
+            // A page that is shorter than the window starts at the top.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widthClass.isNarrow)
+                const _NarrowHeader()
+              else
+                SizedBox(
+                  width: widthClass.hasSidebar && !folded ? 208 : 56,
+                  child: Navigation(iconsOnly: !widthClass.hasSidebar || folded),
                 ),
+              Expanded(child: _Page(widthClass)),
+            ],
+          ),
         ),
       ),
     );
@@ -122,6 +132,8 @@ class _NarrowHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final section = context.select((ShellModel shell) => shell.section);
+    // An open task is a level deeper: the way back takes the place of the navigation.
+    final task = context.select((ShellModel shell) => shell.section == Section.tasks ? shell.openTask : null);
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
@@ -133,16 +145,16 @@ class _NarrowHeader extends StatelessWidget {
         spacing: 6,
         children: [
           IconButton(
-            onPressed: Scaffold.of(context).openDrawer,
-            tooltip: context.t.shell.openNavigation,
+            onPressed: task == null ? Scaffold.of(context).openDrawer : context.read<ShellModel>().closeTask,
+            tooltip: task == null ? context.t.shell.openNavigation : context.t.common.back,
             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
             style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            icon: LineIconView(LineIcon.menu, color: colors.text),
+            icon: LineIconView(task == null ? LineIcon.menu : LineIcon.back, color: colors.text),
           ),
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
+              child: Text(task ?? sectionName(context.t, section), style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
           if (section == Section.fleet) const FleetStateBadge(),
@@ -164,12 +176,13 @@ class _Page extends StatelessWidget {
       key: ValueKey(section),
       child: switch (section) {
         Section.fleet => FleetPage(widthClass: widthClass),
-        // Each page replaces its line here when it is built (10-flutter-app.md, steps 4 and 5).
-        _ => PageLayout(
-          widthClass: widthClass,
-          title: sectionName(context.t, section),
-          banners: [Text(context.t.shell.pageNotBuilt, style: Theme.of(context).textTheme.bodyMedium)],
-        ),
+        Section.tasks => TasksPage(widthClass: widthClass),
+        Section.runtimes => RuntimesPage(widthClass: widthClass),
+        Section.accounts => AccountsPage(widthClass: widthClass),
+        Section.toolchains => ToolchainsPage(widthClass: widthClass),
+        Section.isolation => IsolationPage(widthClass: widthClass),
+        Section.diagnostics => DiagnosticsPage(widthClass: widthClass),
+        Section.settings => SettingsPage(widthClass: widthClass),
       },
     );
   }

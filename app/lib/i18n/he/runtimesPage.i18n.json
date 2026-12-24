@@ -1,0 +1,182 @@
+{
+  "configProblem": {
+    "banner": "יש בעיה ב-config.yaml — {reason}. תקנו אותו עם עריכת YAML…"
+  },
+  "editYaml": "עריכת YAML…",
+  "updateFailed": "לא ניתן לעדכן את תצורת הניתוב",
+  "labels": "תוויות: {labels}",
+  "thisMac": "Host (ה-Mac הזה)",
+  "appleContainer": "Apple container",
+  "capacity": {
+    "maxRunners": "מספר מרבי של VM בו-זמנית",
+    "minRunners": "הכי פחות נשמרים מוכנים",
+    "runnersPerVm": "משימות לכל VM",
+    "autoResume": "לחדש מעצמו כשהתור ריק",
+    "ephemeral": "VM חדש לכל משימה (מומלץ)",
+    "cpuCores": "ליבות CPU",
+    "memory": "זיכרון (GB)",
+    "sharesMacOs": "עבודות חולקות כל VM של macOS במצב strict כמשתמשי אורח נפרדים ללא sudo, בלי גבול VM ביניהן. כל VM של Linux וכל קונטיינר מקבל עבודה אחת.",
+    "heldByAccounts": "מוגבל ל-1: {names} לא יכול לחלוק VM במצב strict, ולכן כל VM וכל קונטיינר מקבל עבודה אחת.",
+    "noMacOsVm": "מוגבל ל-1: במצב strict משותפות רק מכונות VM של macOS. כל VM של Linux וכל קונטיינר מקבל עבודה אחת."
+  },
+  "idle": {
+    "vmsKeptReady": "VM מוכנים",
+    "defaultPoolHint": "בשימוש על ידי מאגר ברירת המחדל"
+  },
+  "apply": {
+    "pending": {
+      "many": "{n} שינויים שלא הוחלו — החלה מפעילה מחדש את הצי אם צריך.",
+      "one": "{n} שינוי שלא הוחל — החלה מפעילה מחדש את הצי אם צריך.",
+      "other": "{n} שינויים שלא הוחלו — החלה מפעילה מחדש את הצי אם צריך.",
+      "two": "{n} שינויים שלא הוחלו — החלה מפעילה מחדש את הצי אם צריך."
+    },
+    "applied": "הוחל ✓",
+    "notApplied": "לא הוחל — {reason}"
+  },
+  "split": {
+    "title": "חלוקה בין סביבות",
+    "lockShare": "נעילת החלק של {name}",
+    "unlockShare": "שחרור נעילת החלק של {name}",
+    "share": "חלק התקציב של {name}",
+    "percent": "אחוז התקציב של {name}",
+    "summary": "חלוקת קיבולת: {parts}",
+    "cappedOne": "מוגבל ל-{limit} — {name} נעול.",
+    "cappedMany": "מוגבל ל-{limit} — {names} נעולים."
+  },
+  "card": {
+    "kDefault": "ברירת מחדל",
+    "enable": "הפעלת מאגר {name}",
+    "staysOn": "סביבת ההרצה המוגדרת כברירת מחדל, או סביבה שנתיב משתמש בה, נשארת פעילה."
+  },
+  "tool": {
+    "installed": "מותקן ✓",
+    "serviceStopped": "מותקן, אך השירות שלו לא פועל",
+    "notInstalled": "לא מותקן",
+    "missingPath": "לא מותקן — tart_path: {path} לא קיים",
+    "unsupported": "לא נתמך — {reason}",
+    "install": "התקנה…",
+    "startService": "הפעלת השירות"
+  },
+  "rebuild": {
+    "tartTitle": "לבנות מחדש את אימג' ה-runner?",
+    "tartMessage": "פעולה זו מחליפה את האימג' הקיים באפייה חדשה מאימג' הבסיס שנבחר ולוקחת זמן. VM שרצים ממשיכים לעבוד; חדשים משתמשים באימג' שנבנה מחדש.",
+    "namedTitle": "לבנות מחדש את האימג' “{name}”?",
+    "namedMessage": "פעולה זו מחליפה את האימג' הקיים באפייה חדשה מאימג' הבסיס שלו ולוקחת זמן.",
+    "confirm": "בנייה מחדש"
+  },
+  "images": {
+    "title": "אימג'ים נוספים",
+    "labels": "הרצת משימות עם התוויות",
+    "labelsHint": "לדוגמה xcode",
+    "prepare": "הכנה",
+    "rebuild": "בנייה מחדש…",
+    "newName": "שם אימג' חדש",
+    "add": "הוספת אימג'",
+    "removed": "'{name}' הוסר מהתצורה. ה-VM המוכן שלו עדיין בדיסק (tart delete {name})."
+  },
+  "tartLinux": {
+    "labelWarning": "תוויות הצי שלכם כוללות “macos”, ולכן משימות macOS היו נשלחות ל-VM הזה של Linux. ב-config.yaml, הסירו את “macos” מ-labels (הוסיפו “linux” אם המשימות מבקשות זאת)."
+  },
+  "docker": {
+    "architecture": "ארכיטקטורה",
+    "native": "arm64 (מקורי)",
+    "emulated": "amd64 (בהדמיה)"
+  },
+  "pools": {
+    "title": "Pools",
+    "none": "אין מאגרים בשם — כל משימת קונטיינרים רצה במאגר היחיד ש-container: מתאר.",
+    "add": "הוספת מאגר קונטיינרים…",
+    "edit": "עריכה…",
+    "editNamed": "עריכת מאגר הקונטיינרים {name}",
+    "removeNamed": "הסרת מאגר הקונטיינרים {name}",
+    "off": "כבוי",
+    "kDefault": "ברירת מחדל",
+    "size": "{cpus} vCPU · {memory} GB",
+    "max": "לכל היותר {n} בו-זמנית",
+    "minIdle": "מינימום פנויים {n}",
+    "dockerOn": "Docker מופעל",
+    "dockerOff": "Docker כבוי",
+    "takesUnmatched": "מקבל משימות ללא התאמה",
+    "takesUnmatchedFewest": "מקבל משימות ללא התאמה (הכי מעט תוויות)",
+    "image": "אימג׳: {name}",
+    "takesNone": "לא מקבל משימות, והרנרים שלו מתרוקנים.",
+    "takesNoneMarked": "לא מקבל משימות, והסימון ברירת מחדל חל שוב כשהוא חוזר.",
+    "buildIt": "עדיין לא נבנה, ולכן המשימות שלו ממתינות. לבנייה: kinhin image prepare --container --pool {name}",
+    "removeTitle": "להסיר את מאגר הקונטיינרים “{name}”?",
+    "removeMessage": "kinhin מפסיק להפעיל runners עבור מאגר זה, ומשימות שמבקשות את התוויות שלו ממתינות. האימג׳ שלו נשאר בדיסק."
+  },
+  "poolSheet": {
+    "addTitle": "הוספת מאגר קונטיינרים",
+    "editTitle": "עריכת מאגר קונטיינרים",
+    "firstPool": "מאגרים בשם מחליפים את מאגר הקונטיינרים היחיד: המפתחות תחת container: הופכים לברירות המחדל של כל מאגר, ומשימה שאף מאגר לא תובע לפי התוויות שלו עוברת למאגר ברירת המחדל — זה שמסומן ברירת מחדל, מופעל ויכול להריץ את המשימה (הארכיטקטורה שלו, x64 או arm64, ותוויות הכלים שהיא מבקשת תואמות) — אחרת למאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה.",
+    "name": "שם",
+    "nameHint": "לדוגמה big",
+    "labelsHint": "לדוגמה linux, big",
+    "inherits": "יורש {value}",
+    "noLimit": "ללא הגבלה",
+    "docker": "Docker",
+    "dockerDefaultOn": "ברירת מחדל (מופעל)",
+    "dockerDefaultOff": "ברירת מחדל (כבוי)",
+    "on": "מופעל",
+    "off": "כבוי",
+    "takesUnclaimed": "מקבל את המשימות שאף מאגר לא תובע לפי התוויות שלו",
+    "defaultHelp": "מאגר אחד הוא ברירת המחדל: הוא מקבל את משימות הקונטיינרים שאף מאגר לא תובע לפי התוויות שלו ושהוא יכול להריץ — הארכיטקטורה של המשימה (x64 או arm64) ותוויות הכלים שהיא מבקשת תואמות — ואת המופעים שהמאגר שלהם לא ידוע. סימון המאגר הזה מבטל את הסימון של מאגר אחר. אם המאגר המסומן כבוי או לא יכול להריץ משימה, המאגר המופעל עם הכי מעט תוויות שיכול להריץ אותה מקבל את המשימה; בלי סימון, המאגר הזה הוא ברירת המחדל.",
+    "image": "אימג'",
+    "baseImage": "אימג' בסיס",
+    "help": "השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>; בונים את האימג׳ שלו עם kinhin image prepare --container --pool <name>.",
+    "problem": {
+      "noName": "יש להזין שם מאגר.",
+      "badName": "שם מאגר מורכב מאותיות קטנות, ספרות ומקפים פנימיים, עד 32 תווים (הוא הופך לחלק מתווית של runner).",
+      "badCpus": "מספר המעבדים חייב להיות מספר שלם, 1 או יותר.",
+      "badMemory": "הזיכרון חייב להיות מספר שלם של GB, 1 או יותר."
+    }
+  },
+  "routes": {
+    "title": "ניתובים",
+    "add": "הוספת ניתוב…",
+    "none": "אין נתיבים — כל משימה משתמשת במאגר ברירת המחדל.",
+    "removeNamed": "הסרת הניתוב {pattern}",
+    "defaultHelp": "מאגר ברירת המחדל גם שומר על החלק שהאחרים משאירים.",
+    "unmatched": "משימות ללא התאמה ← {name}"
+  },
+  "addRoute": {
+    "patternHint": "acme/api  או  acme/api@Workflow Name",
+    "runtime": "סביבת הרצה",
+    "consentMac": "Host בלבד: להריץ את הקוד של המאגר הזה ישירות ב-Mac שלי, ללא בידוד",
+    "problem": {
+      "empty": "הזינו קודם מאגר קוד (owner/repo).",
+      "exists": "כבר קיים ניתוב עבור '{pattern}'.",
+      "consentMac": "ניתובי Host מריצים את הקוד של המאגר הזה ישירות ב-Mac שלכם עם ההרשאות שלכם. סמנו את התיבה לאישור, או בחרו סביבה אחרת."
+    }
+  },
+  "editConfig": {
+    "title": "עריכת config.yaml",
+    "openFailed": "לא ניתן לפתוח את config.yaml",
+    "editor": "עורך config.yaml"
+  },
+  "install": {
+    "title": "להתקין את {tool}?",
+    "withHomebrew": "kinhin יריץ זאת עם Homebrew. זה עשוי לקחת כמה דקות, וחלק מהמתקינים מבקשים את הסיסמה שלכם או דורשים הפעלה ראשונה לאחר מכן.",
+    "copyCommand": "העתקת הפקודה",
+    "copied": "הועתק",
+    "install": "התקנה"
+  },
+  "homebrew": {
+    "title": "Homebrew לא מותקן",
+    "message": "kinhin מתקין את {tool} באמצעות Homebrew. התקינו קודם את Homebrew, או הורידו את {tool} בעצמכם.",
+    "download": "הורדת {tool}",
+    "get": "קבלת Homebrew"
+  },
+  "linux": {
+    "open": "הגדרת משימות Linux…",
+    "title": "בחירת סביבת Linux",
+    "tart": "Tart (VM של Linux)",
+    "containerSummary": "בידוד ברמת VM, ללא daemon, צפיפות גבוהה, 8 GB לכל מופע — אימג' מבוסס Debian/Ubuntu בלבד, ללא amd64, בטא.",
+    "dockerSummary": "הצפיפות הגבוהה ביותר אם ספק Docker כבר פועל; amd64 בהדמיה עם הסתייגויות JIT/Go/Java/.NET; kernel משותף.",
+    "tartSummary": "שליטה מלאה: ה-distro שלכם, מודולי kernel, sudo ממושך; הצפיפות הנמוכה ביותר, 50 GB לכל מופע, דורש ISO או אימג' שפורסם.",
+    "containerNeeds": "Apple container CLI (brew install container)",
+    "dockerNeeds": "Docker Desktop, OrbStack או colima",
+    "tartNeeds": "tart (גם עבור VM של macOS)",
+    "useIt": "שימוש"
+  }
+}

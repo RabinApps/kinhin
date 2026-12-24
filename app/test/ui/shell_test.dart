@@ -1,9 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/line_icon.dart';
+import 'package:kinhin_app/ui/components/page_layout.dart';
+import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
+import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
 import 'package:kinhin_app/ui/theme/colors.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,9 +23,38 @@ void main() {
     ]) {
       await tester.tap(find.descendant(of: find.byType(Navigation), matching: find.text(name)));
       await tester.pumpAndSettle();
-      expect(find.text(name), findsNWidgets(2), reason: 'in the sidebar and as the title');
-      expect(find.textContaining('not in the Flutter app yet'), findsOneWidget);
+      expect(shellOf(tester).section.name, name.toLowerCase());
+      final title = find.descendant(of: find.byType(PageLayout), matching: find.text(name));
+      expect(title, findsWidgets, reason: 'the page says where the user is');
     }
+  });
+
+  testWidgets('the way to support kinhin is under the sections, also in the drawer', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    for (final size in const [Size(1000, 680), Size(350, 500)]) {
+      await resize(tester, size);
+      if (size.width < 650) {
+        await tester.tap(find.byTooltip('Open navigation'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Support kinhin'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSheet), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSheet), findsNothing);
+    }
+  });
+
+  testWidgets('the app opens where the user left it', (tester) async {
+    final store = MemoryPreferencesStore();
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle), preferences: store);
+    shellOf(tester)
+      ..select(Section.isolation)
+      ..toggleSidebar();
+    await tester.pumpWidget(const SizedBox());
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle), preferences: store);
+    expect((shellOf(tester).section, shellOf(tester).sidebarFolded), (Section.isolation, true));
   });
 
   testWidgets('the rail names its icons for a pointer and for a screen reader', (tester) async {
@@ -28,7 +62,16 @@ void main() {
     expect(find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == 'Tasks'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Tasks'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('not in the Flutter app yet'), findsOneWidget);
+    expect(shellOf(tester).section, Section.tasks);
+  });
+
+  testWidgets('a page keeps its state when the navigation changes its shape', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    final page = tester.element(find.byType(FleetPage));
+    for (final width in const [700.0, 350.0, 1240.0]) {
+      await resize(tester, Size(width, 700));
+      expect(tester.element(find.byType(FleetPage)), page, reason: '$width');
+    }
   });
 
   testWidgets('the drawer opens, closes with a choice, and closes with Escape', (tester) async {
@@ -39,7 +82,8 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.byType(Navigation), findsNothing);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(shellOf(tester).section, Section.settings);
+    expect(find.text('Settings'), findsWidgets);
 
     await tester.tap(find.byTooltip('Open navigation'));
     await tester.pumpAndSettle();
@@ -72,6 +116,12 @@ void main() {
     await press();
     expect(width(), 208);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('the wizard is the whole window until setup is done', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.setup));
+    expect(find.byType(SetupWizard), findsOneWidget);
+    expect(find.byType(Navigation), findsNothing);
+  });
 
   testWidgets('polls slowly while the window is hidden', (tester) async {
     final client = FakeKinhinClient(DemoFleet.idle);

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/rpc/rpc_channel.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
@@ -45,14 +45,16 @@ void main() {
     await client.deleteVm('vm-a1');
     await client.pinQueuedJob('job-1');
     await client.unpinQueuedJob('job-1');
+    await client.pinQueuedJob('job-2', index: 0);
     expect(
       [for (final (method, _) in channel.calls) method.raw],
-      ['start', 'stop', 'pause', 'resume', 'delete_vm', 'pin_queued_job', 'unpin_queued_job'],
+      ['start', 'stop', 'pause', 'resume', 'delete_vm', 'pin_queued_job', 'unpin_queued_job', 'pin_queued_job'],
     );
     expect([for (final (_, payload) in channel.calls) payload].skip(4), [
       {'id': 'vm-a1'},
       {'id': 'job-1'},
       {'id': 'job-1'},
+      {'id': 'job-2', 'index': 0},
     ]);
   });
 }

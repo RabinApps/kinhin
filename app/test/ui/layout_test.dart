@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kinhin_app/client/fake_kinhin_client.dart';
-import 'package:kinhin_app/i18n/translations.g.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
 import 'package:kinhin_app/ui/shell/navigation.dart';
@@ -8,21 +7,6 @@ import 'package:kinhin_app/ui/theme/width_class.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
-
-/// Both sides of every breakpoint, the smallest window, the default one, and a large screen.
-const _sizes = [
-  Size(350, 500),
-  Size(649, 700),
-  Size(650, 700),
-  Size(859, 700),
-  Size(860, 700),
-  Size(1000, 680),
-  Size(1239, 800),
-  Size(1240, 800),
-  Size(1727, 1000),
-  Size(1728, 1000),
-  Size(2560, 1400),
-];
 
 void main() {
   test('each class starts at its breakpoint', () {
@@ -37,38 +21,7 @@ void main() {
     );
   });
 
-  // Flutter fails a test when something overflows, so opening the page and scrolling through it is the check.
-  for (final (locale, brightness, textScale) in const [
-    (AppLocale.en, Brightness.light, 1.0),
-    (AppLocale.de, Brightness.dark, 1.0),
-    (AppLocale.ar, Brightness.light, 1.0),
-    (AppLocale.de, Brightness.light, 2.0),
-  ]) {
-    testWidgets('nothing overflows: ${locale.languageCode}, ${brightness.name}, text at $textScale', (tester) async {
-      await openApp(
-        tester,
-        FakeKinhinClient(DemoFleet.running),
-        size: _sizes.first,
-        locale: locale,
-        brightness: brightness,
-        textScale: textScale,
-      );
-      for (final size in _sizes) {
-        await resize(tester, size);
-        final page = find.byKey(const PageStorageKey('page'));
-        await tester.drag(page, const Offset(0, -5000));
-        await tester.pump();
-        expect(tester.takeException(), isNull, reason: '$size');
-        // Nothing is cut off at the side either.
-        final window = Offset.zero & size;
-        for (final button in tester.widgetList<TextButton>(find.byType(TextButton))) {
-          final rect = tester.getRect(find.byWidget(button));
-          expect(rect.left >= 0 && rect.right <= window.right, isTrue, reason: '$size: $rect');
-          expect(rect.width >= 24 && rect.height >= 24, isTrue, reason: 'a click target needs 24 × 24: $rect');
-        }
-      }
-    });
-  }
+  testLayout('Fleet', () => FakeKinhinClient(DemoFleet.running));
 
   testWidgets('a window under the minimum keeps the smallest layout and clips it', (tester) async {
     await openApp(tester, FakeKinhinClient(DemoFleet.running), size: const Size(200, 200));

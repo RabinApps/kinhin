@@ -40,9 +40,8 @@ stage "packages (app/pubspec.lock)"
 flutter pub get --enforce-lockfile
 
 stage "format"
-sources=()
-while IFS= read -r file; do sources+=("$file"); done < <(find lib test tool -name '*.dart' ! -name '*.g.dart')
-dart format --output=none --set-exit-if-changed "${sources[@]}"
+# In groups, because a command line on Windows ends at 8191 characters.
+find lib test tool -name '*.dart' ! -name '*.g.dart' -print0 | xargs -0 -n 50 dart format --output=none --set-exit-if-changed
 
 stage "translations (lib/i18n)"
 before="$(cat lib/i18n/*.g.dart | cksum)"

@@ -1,0 +1,73 @@
+{
+  "state": {
+    "checking": "確認中…",
+    "running": "実行中",
+    "starting": "開始中…",
+    "stopping": "停止中…"
+  },
+  "actions": {
+    "start": "開始",
+    "stop": "停止",
+    "pause": "一時停止",
+    "resume": "再開",
+    "runNext": "次に実行",
+    "clearNext": "解除",
+    "pipeline": "パイプライン",
+    "viewJob": "ジョブを表示",
+    "requeue": "再キュー",
+    "skip": "スキップ",
+    "moveUp": "上へ",
+    "moveDown": "下へ"
+  },
+  "actionFailed": {
+    "start": "フリートを開始できませんでした",
+    "stop": "フリートを停止できませんでした",
+    "pause": "フリートを一時停止できませんでした",
+    "resume": "フリートを再開できませんでした",
+    "deleteInstance": "{id} を削除できませんでした",
+    "requeue": "待機中のジョブを再キューできませんでした",
+    "skip": "待機中のジョブをスキップできませんでした"
+  },
+  "notes": {
+    "checking": "フリートを確認中…",
+    "autoResume": "自動再開はオンです — キューが空になると、フリートは自動的に解放されます。",
+    "startDaemon": "この kinhin のビルドはバックグラウンドデーモンをインストールできません。ターミナルで `kinhin daemon` を実行して起動してください。",
+    "configProblem": "設定の変更は保存されましたが、適用できませんでした: {reason}。フリートは以前の設定を使用し続けています。",
+    "daemonDiffers": "バックグラウンドデーモンは {daemon} を実行中ですが、このアプリは {app} です。"
+  },
+  "deleteInstance": {
+    "title": "{id} を削除しますか?",
+    "message": "VM を停止して削除します。VM 上で実行中のジョブはキャンセルされます。"
+  },
+  "summary": {
+    "host": "ホスト"
+  },
+  "lane": {
+    "idle": "アイドル",
+    "instances": {
+      "other": "{n} インスタンス"
+    },
+    "instancesWithCap": {
+      "other": "{n} インスタンス · 上限 {cap}"
+    },
+    "pool": "プール {name}"
+  },
+  "jobs": {
+    "title": "現在のジョブ",
+    "none": "実行中のジョブはありません。"
+  },
+  "queue": {
+    "title": "待機中の作業",
+    "empty": "古い順",
+    "total": "古い順 · 待機 {total} 件",
+    "totalPinned": "古い順 · 固定 {pinned} 件 · 待機 {total} 件",
+    "next": "次",
+    "noForges": "フォージが接続されていません — キューは常に空になります。",
+    "pinnedNote": "固定したジョブは、そのランタイムが受け入れられる場合に、次の空き VM 枠で優先されます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。",
+    "dragNote": "固定したジョブをドラッグして、次の空き VM 枠でどのランタイムを優先するかを決めます。ランナーがどのジョブを取るかは、引き続きフォージが決めます。"
+  },
+  "daemonBadge": "バックグラウンドデーモン",
+  "eta": {
+    "off": "オフ"
+  }
+}

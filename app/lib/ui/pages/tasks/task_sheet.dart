@@ -1,0 +1,343 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../i18n/translations.g.dart';
+import '../../../models/task_draft.dart';
+import '../../../schema/host_info.dart';
+import '../../../schema/tasks.dart';
+import '../../../state/shell_model.dart';
+import '../../../state/task_form_controller.dart';
+import '../../../state/tasks_controller.dart';
+import '../../components/app_banner.dart';
+import '../../components/app_sheet.dart';
+import '../../components/basics.dart';
+import '../../components/choices.dart';
+import '../../components/fields.dart';
+import '../../theme/colors.dart';
+import '../../theme/width_class.dart';
+import '../../words/common_words.dart';
+import 'check_report.dart';
+import 'task_rows.dart';
+import 'task_source.dart';
+import 'task_text.dart';
+
+/// Opens the form of a new task, or of a change to [task], on the machine with [host]. A changed task stays
+/// open, also under a new name.
+Future<void> showTaskSheet(BuildContext context, {required HostInfo host, TaskDefinition? task}) =>
+    showSheet<void>(context, (context) => _TaskSheet(host: host, task: task));
+
+class _TaskSheet extends StatefulWidget {
+  const _TaskSheet({required this.host, this.task});
+
+  final HostInfo host;
+  final TaskDefinition? task;
+
+  @override
+  State<_TaskSheet> createState() => _TaskSheetState();
+}
+
+class _TaskSheetState extends State<_TaskSheet> {
+  late final TasksController _tasks = context.read<TasksController>();
+  late final TaskFormController _form = _tasks.form(host: widget.host, task: widget.task);
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _form.draft.name.trim();
+    final shell = context.read<ShellModel>();
+    if (!await _form.save()) return;
+    // The list has to know the task before it can be open.
+    await _tasks.refresh();
+    if (!mounted) return;
+    Navigator.pop(context);
+    if (widget.task != null) shell.showTask(name);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _form,
+    builder: (context, _) {
+      final t = context.t;
+      final draft = _form.draft;
+      final free = _form.isFree;
+      return AppSheet(
+        title: widget.task == null ? t.tasks.form.newTitle : t.tasks.form.editTitle(name: widget.task!.name),
+        maxWidth: 640,
+        actions: [
+          AppButton(t.common.cancel, onPressed: _form.isSaving ? null : () => Navigator.pop(context)),
+          AppButton(
+            widget.task == null ? t.tasks.form.add : t.common.save,
+            kind: ButtonKind.primary,
+            onPressed: free ? _save : null,
+          ),
+        ],
+        children: [
+          TaskSource(_form),
+          FormHeading(t.tasks.form.task),
+          _name(context),
+          ..._schedule(context),
+          ..._limits(context),
+          ..._isolation(context),
+          EnvironmentRows(_form),
+          SecretRows(_form),
+          for (final problem in _form.problems)
+            if (_problemText(t, problem) case final words?) FormError(words),
+          if (_form.saveFailure case final failure?)
+            FormError(t.failureReason(failure))
+          else if (_form.refusal case final refusal?)
+            FormError(refusal),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FormHeading(t.tasks.check.title, help: t.tasks.form.checkSubtitle),
+              CheckResult(_form.checker, never: t.tasks.form.checkNever, isCurrent: _form.checkIsCurrent),
+            ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              t.tasks.check.button,
+              onPressed: free && (draft.mode != TaskMode.none || draft.consent) ? _form.check : null,
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  /// The problems that no field shows.
+  static String? _problemText(Translations t, DraftProblem problem) => switch (problem) {
+    DraftProblem.noName || DraftProblem.noCommand => null,
+    DraftProblem.envWithoutName => t.tasks.form.problems.envWithoutName,
+    DraftProblem.secretWithoutName => t.tasks.form.problems.secretWithoutName,
+    DraftProblem.noConsent => t.tasks.form.problems.noConsent,
+  };
+
+  Widget _name(BuildContext context) {
+    final t = context.t.tasks.form;
+    final draft = _form.draft;
+    return FieldGrid(
+      minWidth: 240,
+      children: [
+        AppTextField(
+          label: t.name,
+          value: draft.name,
+          onChanged: (text) => _form.change((draft) => draft.name = text),
+          error: _form.problems.contains(DraftProblem.noName) ? t.problems.noName : null,
+        ),
+        AppTextField(
+          label: t.command,
+          value: draft.command,
+          mono: true,
+          // A script needs room, and a command does not.
+          lines: '\n'.allMatches(draft.command).length.clamp(0, 7) + 1,
+          onChanged: (text) => _form.change((draft) => draft.command = text),
+          error: _form.problems.contains(DraftProblem.noCommand) ? t.problems.noCommand : null,
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _schedule(BuildContext context) {
+    final t = context.t.tasks.form;
+    final draft = _form.draft;
+    final zones = context.select((TasksController tasks) => tasks.value?.timeZones) ?? const [];
+    final runs = _form.preview?.nextRuns ?? const [];
+    final now = DateTime.now();
+    return [
+      FieldGrid(
+        minWidth: 240,
+        children: [
+          AppSelect(
+            label: t.schedule,
+            value: draft.schedule,
+            options: {
+              for (final preset in SchedulePreset.values)
+                preset: switch (preset) {
+                  SchedulePreset.cron => t.cronExpression,
+                  SchedulePreset.every => t.everyInterval,
+                  SchedulePreset.byHand => t.byHand,
+                  _ => context.t.cronText(preset.expression!),
+                },
+            },
+            onChanged: (preset) => _form.change((draft) => draft.schedule = preset),
+          ),
+          if (draft.schedule == SchedulePreset.cron)
+            AppTextField(
+              label: t.cronExpression,
+              value: draft.cron,
+              mono: true,
+              onChanged: (text) => _form.change((draft) => draft.cron = text),
+            ),
+          if (draft.schedule == SchedulePreset.every)
+            AppTextField(
+              label: t.interval,
+              value: draft.every,
+              onChanged: (text) => _form.change((draft) => draft.every = text),
+            ),
+          if (draft.usesTimeZone)
+            AppSelect(
+              label: t.timeZone,
+              value: draft.timeZone,
+              options: {for (final zone in zones) zone: zone},
+              onChanged: (zone) => _form.change((draft) => draft.timeZone = zone),
+            ),
+        ],
+      ),
+      if (runs.isNotEmpty)
+        FormHelp(t.next(times: runs.map((time) => context.dayAndTime(time.toLocal(), now: now)).join(', '))),
+    ];
+  }
+
+  List<Widget> _limits(BuildContext context) {
+    final t = context.t.tasks.form;
+    final draft = _form.draft;
+    return [
+      if (draft.schedule != SchedulePreset.byHand)
+        FieldGrid(
+          minWidth: 240,
+          children: [
+            Labelled(
+              label: t.overlap,
+              child: AppSegments(
+                value: draft.concurrency,
+                options: {
+                  ConfigTaskConcurrency.forbid: t.overlapSkip,
+                  ConfigTaskConcurrency.queue: t.overlapQueue,
+                  ConfigTaskConcurrency.allow: t.overlapAllow,
+                },
+                onChanged: (value) => _form.change((draft) => draft.concurrency = value),
+              ),
+            ),
+            Labelled(
+              label: widget.host.system == HostSystem.macos ? t.missedMac : t.missed,
+              child: AppSegments(
+                value: draft.missed,
+                options: {
+                  ConfigTaskMissed.skip: t.overlapSkip,
+                  ConfigTaskMissed.runOnce: context.t.tasks.whenMissed.runOnce,
+                },
+                onChanged: (value) => _form.change((draft) => draft.missed = value),
+              ),
+            ),
+          ],
+        ),
+      Wrap(
+        spacing: 24,
+        runSpacing: 12,
+        children: [
+          AppStepper(
+            label: t.timeout,
+            // Seconds count as a started minute.
+            value: (draft.timeout.inSeconds / 60).ceil(),
+            min: 1,
+            max: 10080,
+            step: 5,
+            onChanged: (minutes) => _form.change((draft) => draft.timeout = Duration(minutes: minutes)),
+          ),
+          AppStepper(
+            label: t.retries,
+            value: draft.retries,
+            max: 10,
+            onChanged: (retries) => _form.change((draft) => draft.retries = retries),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _isolation(BuildContext context) {
+    final t = context.t.tasks.form;
+    final draft = _form.draft;
+    final host = widget.host;
+    final modes = TaskMode.of(host);
+    return [
+      Labelled(
+        label: t.isolation,
+        child: AppSegments(
+          value: draft.mode,
+          options: {for (final mode in modes) mode: context.t.modeWord(mode)},
+          onChanged: (mode) => _form.change((draft) => draft.mode = mode),
+        ),
+      ),
+      ...switch (draft.mode) {
+        TaskMode.none => [
+          AppBanner(
+            host.system == HostSystem.macos ? t.noneWarning : t.noneWarningOther,
+            widthClass: WidthClass.of(MediaQuery.sizeOf(context).width),
+            color: context.colors.warn,
+          ),
+          AppCheckbox(
+            t.consent,
+            value: draft.consent,
+            onChanged: (consent) => _form.change((draft) => draft.consent = consent),
+          ),
+        ],
+        TaskMode.virtualMachine => [
+          FieldGrid(
+            minWidth: 240,
+            children: [
+              Labelled(
+                label: t.runtime,
+                child: AppSegments(
+                  value: draft.vmRuntime,
+                  options: {
+                    for (final runtime in TaskMode.vmRuntimes(host))
+                      runtime: runtime == ConfigTaskRuntime.tart ? t.tart : t.container,
+                  },
+                  onChanged: (runtime) => _form.change((draft) => draft.vmRuntime = runtime),
+                ),
+              ),
+              _image(context),
+            ],
+          ),
+          FormHelp(t.vmHelp),
+        ],
+        TaskMode.docker => [_image(context), FormHelp(t.dockerHelp)],
+        TaskMode.sandboxed => [
+          FieldGrid(
+            minWidth: 240,
+            children: [
+              Labelled(
+                label: t.profile,
+                child: AppSegments(
+                  value: draft.profile,
+                  options: {
+                    ConfigTaskProfile.generic: t.generic,
+                    ConfigTaskProfile.node: t.node,
+                    if (host.system == HostSystem.macos) ConfigTaskProfile.xcode: t.xcode,
+                  },
+                  onChanged: (profile) => _form.change((draft) => draft.profile = profile),
+                ),
+              ),
+              AppTextField(
+                label: t.network,
+                value: draft.network,
+                onChanged: (text) => _form.change((draft) => draft.network = text),
+              ),
+            ],
+          ),
+          AppCheckbox(
+            t.inspect,
+            detail: draft.canInspectTls ? t.inspectHelp : t.inspectNeedsHost,
+            value: draft.inspectTls && draft.canInspectTls,
+            onChanged: draft.canInspectTls ? (inspect) => _form.change((draft) => draft.inspectTls = inspect) : null,
+          ),
+          FormHelp(draft.hasSandboxUser ? t.sandboxUserHelp : t.sandboxYouHelp),
+        ],
+      },
+    ];
+  }
+
+  Widget _image(BuildContext context) => AppTextField(
+    label: context.t.tasks.form.image,
+    value: _form.draft.image,
+    mono: true,
+    onChanged: (text) => _form.change((draft) => draft.image = text),
+  );
+}

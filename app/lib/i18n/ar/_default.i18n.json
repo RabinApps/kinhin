@@ -1,0 +1,46 @@
+{
+  "sections": {
+    "fleet": "الأسطول",
+    "tasks": "المهام",
+    "runtimes": "بيئات التشغيل",
+    "accounts": "الحسابات",
+    "toolchains": "Toolchains",
+    "isolation": "العزل",
+    "settings": "الإعدادات"
+  },
+  "shell": {
+    "notResponding": "الأسطول لا يستجيب — {reason}"
+  },
+  "common": {
+    "cancel": "إلغاء",
+    "ok": "موافق",
+    "dismiss": "تجاهل",
+    "delete": "حذف",
+    "save": "حفظ",
+    "back": "رجوع",
+    "close": "إغلاق",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "copyNamed": "نسخ {name}",
+    "add": "إضافة",
+    "remove": "إزالة",
+    "edit": "تحرير",
+    "retry": "إعادة المحاولة",
+    "refresh": "تحديث",
+    "apply": "تطبيق",
+    "revert": "تراجع",
+    "showValue": "إظهار القيمة",
+    "hideValue": "إخفاء القيمة"
+  },
+  "runtimes": {
+    "docker": "Docker",
+    "host": "المضيف"
+  },
+  "phases": {
+    "failed": "فشل"
+  },
+  "jobs": {
+    "succeeded": "تم.",
+    "cancelled": "أُلغي."
+  }
+}

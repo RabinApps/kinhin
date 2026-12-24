@@ -1,0 +1,237 @@
+{
+  "subtitle": "Jobs Cron et tâches ponctuelles, chacun s’exécute de son côté.",
+  "newTask": "Nouvelle tâche…",
+  "stopped": "Le démon kinhin n’est pas en cours d’exécution, aucune tâche planifiée ne démarrera. Les exécutions manquées suivent le réglage d’exécution manquée de chaque tâche à son retour.",
+  "openDaemonSettings": "Ouvrir les réglages du démon",
+  "readOnly": "Les tâches sont en lecture seule jusqu’au retour du démon.",
+  "openConfig": "Ouvrir config.yaml",
+  "empty": {
+    "title": "Aucune tâche pour le moment",
+    "text": "Planifiez un script ou une commande. Chaque exécution reçoit une VM neuve ou un bac à sable avec son propre dossier, supprimé ensuite, sauf les artefacts que vous conservez."
+  },
+  "caughtUp": "Une exécution planifiée a été manquée. {name} s’est exécutée une fois pour rattraper son retard.",
+  "missedRun": "{name} a manqué une exécution planifiée pendant que kinhin n’était pas en cours d’exécution.",
+  "seeRun": "Voir l’exécution",
+  "tiles": {
+    "nextRun": "Prochaine exécution",
+    "lastDay": "Dernières 24 heures",
+    "succeeded": {
+      "many": "{n} réussies",
+      "one": "{n} réussie",
+      "other": "{n} réussies"
+    },
+    "failedMissed": "{failed} en échec · {missed} manquées",
+    "runningNow": "En cours d’exécution",
+    "tasks": {
+      "many": "{n} tâches",
+      "one": "{n} tâche",
+      "other": "{n} tâches"
+    },
+    "places": "{sandboxed} en bac à sable · {vm} dans une VM · {unisolated} non isolées",
+    "docker": "{n} dans Docker"
+  },
+  "list": {
+    "title": "Toutes les tâches",
+    "subtitle": "Les jobs CI restent sur Fleet. Ce sont des exécutions que kinhin lance lui-même.",
+    "task": "Tâche",
+    "isolation": "Isolation",
+    "nextRun": "Prochaine exécution",
+    "on": "Oui",
+    "schedule": "Planifier {name}",
+    "unisolated": "{name} n’est pas isolée : elle s’exécute en tant qu’utilisateur sans bac à sable.",
+    "cannotRunMac": "{name} ne peut pas s’exécuter : sur un Mac, isolation strict n’autorise pas Docker. Définissez runtime sur tart, container ou sandboxed, ou isolation sur shared, dans config.yaml."
+  },
+  "back": "‹ Toutes les tâches",
+  "runNow": "Exécuter maintenant",
+  "edit": "Modifier…",
+  "nextRunAt": "{schedule} · prochaine exécution {time}",
+  "places": {
+    "vm": "VM",
+    "docker": "Docker",
+    "sandboxed": "Bac à sable",
+    "sandboxUser": "Utilisateur séparé",
+    "sandboxYou": "Bac à sable (vous)",
+    "unisolated": "Non isolé",
+    "unavailable": "Impossible d’exécuter"
+  },
+  "states": {
+    "neverRun": "jamais exécutée",
+    "running": "en cours",
+    "succeeded": "réussie",
+    "failed": "échec",
+    "timedOut": "délai dépassé",
+    "cancelled": "annulée",
+    "skipped": "ignoré",
+    "missed": "manquée"
+  },
+  "triggers": {
+    "schedule": "planification",
+    "manual": "manuel",
+    "catchUp": "manquée → exécuter une fois",
+    "check": "vérification"
+  },
+  "reasons": {
+    "exited": "terminé avec le code {code}",
+    "timedOut": "a dépassé le délai de {limit} et a été arrêté",
+    "interrupted": "interrompu : le processus qui l’exécutait s’est arrêté",
+    "overlapped": "ignoré : une exécution précédente est toujours en cours (concurrency: forbid)",
+    "queueFull": "ignoré : la file des exécutions en attente est pleine",
+    "missed": {
+      "many": "{n} exécutions planifiées ont été manquées depuis {time} pendant que kinhin n’était pas en cours d’exécution",
+      "one": "{n} exécution planifiée a été manquée depuis {time} pendant que kinhin n’était pas en cours d’exécution",
+      "other": "{n} exécutions planifiées ont été manquées depuis {time} pendant que kinhin n’était pas en cours d’exécution"
+    }
+  },
+  "schedule": {
+    "byHand": "Exécuter à la main",
+    "every": "Toutes les {time}"
+  },
+  "overlap": {
+    "skip": "Ignorer la nouvelle exécution",
+    "queue": "Mettre la nouvelle exécution en file",
+    "both": "Exécuter les deux"
+  },
+  "whenMissed": {
+    "skip": "L’ignorer",
+    "runOnce": "Exécuter une fois au réveil"
+  },
+  "check": {
+    "title": "Vérification",
+    "subtitle": "Exécute la tâche une fois sur son runner et liste les outils trouvés. C’est une exécution réelle, sans nouvelles tentatives.",
+    "button": "Vérification",
+    "running": "Vérification sur le runner…",
+    "never": "Pas encore vérifié. Une vérification démarre une fois la VM, le conteneur ou le bac à sable de la tâche et exécute la commande telle qu’écrite.",
+    "found": "trouvé",
+    "missing": "manquant",
+    "unknown": "inconnu",
+    "summary": {
+      "missing": "manquant : {tools}",
+      "notProbed": {
+        "many": "{n} outils non sondés",
+        "one": "{n} outil non sondé",
+        "other": "{n} outils non sondés"
+      },
+      "noTools": "aucun outil indiqué",
+      "oneFound": "1 outil trouvé",
+      "allFound": {
+        "many": "tous les {n} outils trouvés",
+        "one": "l’unique outil ({n}) trouvé",
+        "other": "tous les {n} outils trouvés"
+      },
+      "succeeded": "l’exécution a réussi",
+      "failed": "l’exécution a échoué (code de sortie {code})",
+      "timedOut": "l’exécution a expiré",
+      "cancelled": "l’exécution a été annulée",
+      "skipped": "l’exécution a été ignorée",
+      "running": "l’exécution est toujours en cours",
+      "missed": "l’exécution a été manquée"
+    }
+  },
+  "history": {
+    "title": "Historique des exécutions",
+    "subtitle": "Les 50 dernières exécutions, avec leurs journaux et artefacts.",
+    "none": "Aucune exécution pour le moment."
+  },
+  "log": {
+    "title": "Journal",
+    "finished": "terminé",
+    "none": "Aucune sortie.",
+    "newest": "La sortie affiche les 500 lignes les plus récentes."
+  },
+  "artifacts": {
+    "title": "Artefacts",
+    "subtitle": "Copiés avant la suppression du dossier de l’exécution."
+  },
+  "settings": {
+    "title": "Réglages",
+    "schedule": "Planification",
+    "command": "Commande",
+    "isolation": "Isolation",
+    "overlap": "Quand des exécutions se chevauchent",
+    "missed": "En cas d’exécution manquée",
+    "timeout": "Délai d’expiration",
+    "network": "Réseau",
+    "noNetwork": "Aucun réseau",
+    "artifacts": "Conserver les artefacts",
+    "environment": "Environnement",
+    "stored": "enregistré",
+    "missing": "manquant"
+  },
+  "isolationDetail": {
+    "vm": "Une nouvelle VM Tart à chaque exécution, supprimée ensuite",
+    "container": "Un nouveau conteneur Apple à chaque exécution, supprimé ensuite",
+    "docker": "Un nouveau conteneur Docker à chaque exécution, supprimé ensuite · partage son noyau",
+    "sandboxUser": "Profil : {profile} · s’exécute sous un utilisateur de bac à sable distinct",
+    "sandboxYou": "Profil : {profile} · s’exécute sous votre compte et peut lire vos autres processus"
+  },
+  "form": {
+    "newTitle": "Nouvelle tâche",
+    "add": "Ajouter la tâche",
+    "source": {
+      "title": "Depuis la source",
+      "choose": "Choisir un fichier ou un dossier…",
+      "help": "kinhin lit les manifestes du dossier, ou le shebang et les commandes du script, puis remplit la tâche. Une VM de runner ne voit aucun dossier de ce Mac, donc un script est copié dans la tâche.",
+      "reading": "Lecture de la source…",
+      "language": "Langage",
+      "detected": "détecté",
+      "called": "le script appelle {command}",
+      "noTools": "Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ."
+    },
+    "task": "Tâche",
+    "name": "Nom",
+    "command": "Commande ou script",
+    "schedule": "Planification",
+    "cronExpression": "Expression Cron",
+    "byHand": "À la main",
+    "timeZone": "Fuseau horaire",
+    "interval": "Intervalle (par exemple 30m ou 6h)",
+    "next": "Suivant : {times}",
+    "overlap": "Si l’exécution précédente est encore en cours",
+    "overlapSkip": "Ignorer",
+    "overlapQueue": "File",
+    "overlapAllow": "Autoriser le chevauchement",
+    "missedMac": "Si le Mac était en veille à ce moment-là",
+    "timeout": "Délai d’expiration (min)",
+    "retries": "Nouvelles tentatives",
+    "isolation": "Isolation",
+    "modeNone": "Aucune",
+    "noneWarning": "Aucune s’exécute avec votre compte et un accès complet. Choisissez VM ou Bac à sable, sauf si la tâche a besoin de votre trousseau ou de vos fichiers.",
+    "consent": "Je comprends que cette tâche n’est pas isolée",
+    "runtime": "Moteur d’exécution",
+    "tart": "VM Tart",
+    "container": "Conteneur",
+    "image": "Image (facultatif)",
+    "vmHelp": "Une VM Tart neuve ou un conteneur Apple par exécution, supprimés ensuite. L’image doit être une image construite avec `kinhin image prepare` et contenir déjà les outils que la vérification liste.",
+    "dockerHelp": "Un conteneur Docker neuf et verrouillé par exécution, supprimé ensuite. Il protège moins qu’une VM : il partage un noyau Linux avec vos autres conteneurs. Docker doit être lancé, et l’image doit contenir bash et les outils que la vérification liste. Laissez l’image vide pour utiliser celle de vos runners Docker.",
+    "profile": "Profil",
+    "generic": "Générique",
+    "node": "Node",
+    "xcode": "Xcode",
+    "network": "Hôtes réseau (facultatif)",
+    "inspect": "Inspecter HTTPS",
+    "inspectHelp": "Le bac à sable déchiffre HTTPS vers ces hôtes et refuse une requête destinée à un autre site. Les programmes qui épinglent des certificats cessent de fonctionner.",
+    "inspectNeedsHost": "Inspecter HTTPS nécessite un hôte réseau.",
+    "sandboxUserHelp": "S’exécute sous un utilisateur de bac à sable distinct, pas sous le vôtre : elle ne peut pas lire vos processus. Pas de simulateur iOS ni de signature avec le trousseau de session, et pas de réseau sauf les hôtes de config.yaml. Pour l’exécuter sous votre compte, définissez `isolation: shared` dans config.yaml.",
+    "environment": "Environnement",
+    "environmentHelp": "Variables simples. Les valeurs sont stockées sous forme de texte dans config.yaml.",
+    "value": "Valeur",
+    "addVariable": "Ajouter une variable",
+    "removeVariable": "Retirer la variable",
+    "secrets": "Secrets",
+    "item": "Élément du trousseau",
+    "addSecret": "Ajouter un secret",
+    "removeSecret": "Retirer le secret",
+    "secretEnvDocker": "Une tâche Docker reçoit ses secrets uniquement sous forme de fichiers. Pour Env, choisissez VM ou Bac à sable.",
+    "checkSubtitle": "Exécute la tâche une fois sur son runner, avec une sonde pour chaque outil dont elle a besoin.",
+    "checkNever": "Pas encore vérifié. Une vérification est une exécution réelle et peut donc avoir des effets secondaires.",
+    "problems": {
+      "envWithoutName": "Chaque variable d’environnement doit avoir un nom."
+    }
+  },
+  "command": {
+    "command": "Commande",
+    "isolation": "Isolation",
+    "timeout": "Délai d’expiration",
+    "run": "Lancer"
+  }
+}

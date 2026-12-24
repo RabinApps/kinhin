@@ -1,0 +1,115 @@
+{
+  "notSaved": "Nicht gespeichert – {reason}",
+  "notApplied": "Konfigurationsänderung nicht angewendet",
+  "language": {
+    "title": "Sprache"
+  },
+  "launch": {
+    "title": "Start",
+    "startFleet": "Flotte bei der Anmeldung starten"
+  },
+  "commandLine": {
+    "title": "Befehlszeilenwerkzeug",
+    "subtitle": "`kinhin` im Terminal verwenden.",
+    "installed": "Installiert",
+    "otherCopy": "Verweist auf eine andere Kopie von kinhin",
+    "foreign": "Ein anderes kinhin ist bereits installiert",
+    "notInstalled": "Nicht installiert",
+    "foreignFrom": "{path} ({source}). kinhin lässt es unverändert.",
+    "foreignAt": "{path}. kinhin lässt es unverändert.",
+    "linksInto": "Verknüpft den Befehl in {folder}.",
+    "noFolder": "Kein beschreibbarer Ordner: /opt/homebrew/bin, /usr/local/bin oder ~/.local/bin.",
+    "notBundled": "In der installierten kinhin.app verfügbar.",
+    "needsMove": "Bewege kinhin zuerst in den Ordner „Programme“.",
+    "install": "Befehlszeilenwerkzeug installieren",
+    "useThisCopy": "Diese Kopie verwenden",
+    "pathHint": "Falls Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu."
+  },
+  "files": {
+    "title": "Dateien",
+    "openConfig": "Konfigurationsdatei öffnen",
+    "openLogs": "Logs-Ordner öffnen"
+  },
+  "telemetry": {
+    "title": "Telemetrie",
+    "send": "Telemetrie senden",
+    "on": "Die Telemetrie ist an und exportiert {signals}.",
+    "notRunning": "Die Telemetrie ist in config.yaml aktiviert, läuft aber nicht. Möglicherweise ist OTEL_SDK_DISABLED gesetzt oder die Exporter konnten nicht starten; siehe die Logs.",
+    "waiting": "Die Telemetrie ist in config.yaml aktiviert und startet mit der Flotte.",
+    "off": "Die Telemetrie ist aus.",
+    "unreachable": "Der Telemetriestatus des Daemons konnte nicht gelesen werden: {reason}",
+    "exportedBy": "Wird vom Daemon exportiert.",
+    "prometheusAddress": "Prometheus-Adresse",
+    "noProblems": "Keine Exportprobleme gemeldet.",
+    "recentProblem": "Exportproblem {when} (bisher {count}): {message}",
+    "lastProblem": "Letztes Exportproblem {when} (bisher {count}): {message}",
+    "turnedOn": "Telemetrie in config.yaml eingeschaltet.",
+    "turnedOff": "Telemetrie in config.yaml ausgeschaltet.",
+    "addressSaved": "Prometheus-Adresse in config.yaml gespeichert.",
+    "addressRemoved": "Prometheus-Endpunkt aus config.yaml entfernt.",
+    "hint": "Collector-Adresse, Signale und alles Weitere werden in config.yaml festgelegt. Zugangsdaten für den Collector gehören in die Umgebungsvariable OTEL_EXPORTER_OTLP_HEADERS, nie in die Datei."
+  },
+  "webhook": {
+    "name": "Name",
+    "defaultSeverity": "Standard"
+  },
+  "daemon": {
+    "title": "Daemon-Modus",
+    "subtitleMac": "Die Flotte läuft in einem LaunchAgent im Hintergrund, der nach dem Beenden von kinhin weiterläuft.",
+    "installed": "Installiert",
+    "running": "Läuft",
+    "serving": "Bedient die Flotte",
+    "notServing": "Wird nicht bedient",
+    "restart": "Daemon neu starten",
+    "install": "Daemon installieren…",
+    "uninstall": "Daemon deinstallieren…",
+    "restarting": "Daemon wird neu gestartet …",
+    "installing": "Daemon wird installiert…",
+    "uninstalling": "Daemon wird deinstalliert…",
+    "uninstallHint": "Die Deinstallation hält die Flotte an. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
+    "confirmTitle": "Daemon deinstallieren?",
+    "confirmMessage": "Die Flotte wird angehalten, ihre VMs werden gelöscht und laufende Jobs abgebrochen. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
+    "confirm": "Deinstallieren",
+    "binaryMissing": "der Daemon-LaunchAgent ist installiert, aber seine Binärdatei fehlt – führe `kinhin daemon uninstall` aus, um ihn zu entfernen",
+    "mismatch": "Der Hintergrunddienst läuft mit {daemon}, diese App ist {app}.",
+    "olderBuild": "Der Hintergrunddienst läuft mit einem älteren Build als diese App ({app}).",
+    "useThisCopy": "Kopie dieser App verwenden"
+  },
+  "sandbox": {
+    "users": "Sandbox-Benutzer",
+    "ready": "Installiert",
+    "notInstalled": "Nicht installiert",
+    "needsAttention": "Erfordert Aufmerksamkeit",
+    "missing": "Die Sandbox-Benutzer sind nicht installiert. Strikte Sandbox-Aufgaben werden bis dahin abgelehnt.",
+    "broken": "Die Sandbox-Benutzer sind nicht bereit. Strikte Sandbox-Aufgaben werden möglicherweise abgelehnt.",
+    "installWith": "Installiere die Sandbox-Benutzer und ihre Tools im Terminal (ein Befehl):",
+    "repairWith": "Repariere sie im Terminal (ein Befehl):",
+    "copyCommand": "Befehl kopieren"
+  },
+  "reset": {
+    "title": "Zurücksetzen",
+    "action": "kinhin zurücksetzen…",
+    "preparing": "Zurücksetzen wird vorbereitet…",
+    "scopeTitle": "kinhin zurücksetzen",
+    "scopeMessage": "Wähle, was gelöscht werden soll. Der nächste Bildschirm listet genau auf, was gelöscht wird – das kann nicht rückgängig gemacht werden.",
+    "next": "Fortfahren",
+    "planTitle": "kinhin zurücksetzen – {scope}?",
+    "wordTitle": "Zur Bestätigung „reset“ eingeben",
+    "wordMessage": "kinhin löscht alles oben Aufgeführte dauerhaft. Es gibt kein Rückgängig, und nichts bleibt erhalten.",
+    "wordHint": "{word} eingeben",
+    "erase": "Löschen",
+    "scopes": {
+      "sandbox": "Sandbox-Benutzer"
+    }
+  },
+  "feedback": {
+    "title": "Feedback"
+  },
+  "support": {
+    "title": "kinhin unterstützen",
+    "open": "kinhin unterstützen…",
+    "message": "kinhin ist kostenlos und wird von einem einzelnen Entwickler gebaut. Spenden und Sponsoren halten es am Laufen.",
+    "wantLogo": "Dein Logo hier?",
+    "becomeSponsor": "Sponsor werden"
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "state": {
+    "checking": "Vérification…",
+    "running": "En cours",
+    "starting": "Démarrage…",
+    "stopping": "Arrêt…"
+  },
+  "actions": {
+    "start": "Démarrer",
+    "stop": "Arrêter",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "runNext": "Lancer ensuite",
+    "clearNext": "Retirer",
+    "pipeline": "Pipeline",
+    "viewJob": "Voir le job",
+    "requeue": "Remettre en file",
+    "skip": "Ignorer",
+    "moveUp": "Monter",
+    "moveDown": "Descendre"
+  },
+  "actionFailed": {
+    "start": "Impossible de démarrer la flotte",
+    "stop": "Impossible d’arrêter la flotte",
+    "pause": "Impossible de mettre la flotte en pause",
+    "resume": "Impossible de reprendre la flotte",
+    "deleteInstance": "Impossible de supprimer {id}",
+    "requeue": "Impossible de remettre en file les jobs en attente",
+    "skip": "Impossible d’ignorer les jobs en attente"
+  },
+  "notes": {
+    "checking": "Vérification de la flotte…",
+    "autoResume": "La reprise automatique est activée — la flotte se libère d’elle-même lorsque la file est vide.",
+    "startDaemon": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer.",
+    "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente.",
+    "daemonDiffers": "Le démon en arrière-plan exécute la version {daemon}, cette app est en {app}."
+  },
+  "deleteInstance": {
+    "title": "Supprimer {id} ?",
+    "message": "Cela arrête la VM et la supprime. Tout job en cours dessus est annulé."
+  },
+  "summary": {
+    "host": "Hôte"
+  },
+  "lane": {
+    "idle": "inactif",
+    "instances": {
+      "many": "{n} instances",
+      "one": "{n} instance",
+      "other": "{n} instances"
+    },
+    "instancesWithCap": {
+      "many": "{n} instances · cap {cap}",
+      "one": "{n} instance · cap {cap}",
+      "other": "{n} instances · cap {cap}"
+    },
+    "pool": "pool {name}"
+  },
+  "jobs": {
+    "title": "Jobs en cours",
+    "none": "Aucun job en cours."
+  },
+  "queue": {
+    "title": "Travail en file",
+    "empty": "Les plus anciens d’abord",
+    "total": "Les plus anciens d’abord · {total} en file",
+    "totalPinned": "Les plus anciens d’abord · {pinned} épinglés · {total} en file",
+    "next": "Suivant",
+    "noForges": "Aucune forge reliée — la file sera toujours vide.",
+    "pinnedNote": "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.",
+    "dragNote": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend."
+  },
+  "daemonBadge": "daemon en arrière-plan",
+  "eta": {
+    "off": "Désactivé"
+  }
+}

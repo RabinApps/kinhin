@@ -54,3 +54,7 @@ ThemeData kinhinTheme(Brightness brightness) {
     extensions: [colors],
   );
 }
+
+/// Commands, paths and output: the design's fixed-width font.
+TextStyle monoStyle(BuildContext context, {double size = 12}) =>
+    Theme.of(context).textTheme.bodyMedium!.copyWith(fontFamily: 'Roboto Mono', fontSize: size, height: 1.5);

@@ -1,14 +1,40 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'client/fake_kinhin_client.dart';
+import 'client/fake/fake_kinhin_client.dart';
 import 'client/kinhin_client.dart';
 import 'client/rpc_kinhin_client.dart';
+import 'desktop/desktop.dart';
+import 'desktop/system_desktop.dart';
 import 'i18n/translations.g.dart';
+import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
+import 'state/accounts_controller.dart';
+import 'state/app_preferences.dart';
+import 'state/benchmarks_controller.dart';
+import 'state/capacity_controller.dart';
+import 'state/config_controller.dart';
+import 'state/containers_controller.dart';
+import 'state/eta_controller.dart';
 import 'state/fleet_controller.dart';
+import 'state/healing_controller.dart';
+import 'state/health_controller.dart';
+import 'state/host_controller.dart';
+import 'state/isolation_controller.dart';
+import 'state/jobs_controller.dart';
+import 'state/logs_controller.dart';
+import 'state/preferences_store.dart';
+import 'state/runtimes_controller.dart';
+import 'state/settings_controller.dart';
+import 'state/setup_controller.dart';
+import 'state/sheet_controllers.dart';
 import 'state/shell_model.dart';
+import 'state/split_controller.dart';
+import 'state/tasks_controller.dart';
+import 'state/telemetry_controller.dart';
+import 'state/toolchains_controller.dart';
+import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -29,17 +55,62 @@ KinhinClient chooseClient({
 
 /// The app. This is the only place that creates the state objects and hands them to the widgets.
 class KinhinApp extends StatelessWidget {
-  /// Creates the app on [client].
-  const KinhinApp({super.key, required this.client});
+  /// Creates the app on [client]. Without [preferences] the user's choices end with the program.
+  const KinhinApp({
+    super.key,
+    required this.client,
+    this.desktop = const SystemDesktop(),
+    this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
+    this.preferences,
+  });
 
   /// How it reaches the daemon.
   final KinhinClient client;
 
+  /// Opens links and chooses files.
+  final Desktop desktop;
+
+  /// The app's version, which the release build passes in as `--dart-define=KINHIN_VERSION=…`.
+  final AppVersion version;
+
+  /// Where the app keeps its own settings.
+  final PreferencesStore? preferences;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => ShellModel()),
+      Provider.value(value: desktop),
+      Provider.value(value: version),
+      ChangeNotifierProvider(create: (_) => AppPreferences(preferences ?? MemoryPreferencesStore())),
+      ChangeNotifierProvider(create: (context) => _shellOf(context.read())),
       ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
+      ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
+      // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
+      ChangeNotifierProvider(create: (_) => ConfigController(client.config)),
+      ChangeNotifierProvider(create: (_) => JobsController(client.jobs)),
+      ChangeNotifierProvider(create: (_) => ToolchainsController(client.toolchains)),
+      ChangeNotifierProvider(create: (_) => IsolationController(client.isolation)),
+      ChangeNotifierProvider(create: (_) => EtaController(client.pipelines)),
+      Provider(create: (context) => SheetControllers(client.pipelines, context.read<JobsController>())),
+      ChangeNotifierProvider(create: (_) => TelemetryController(client.settings)),
+      ChangeNotifierProvider(
+        create: (context) => SettingsController(client.settings, context.read(), context.read(), [
+          context.read<FleetController>(),
+          context.read<HostController>(),
+          context.read<ConfigController>(),
+        ]),
+      ),
+      ChangeNotifierProvider(create: (_) => TasksController(client.tasks)),
+      ChangeNotifierProvider(create: (_) => AccountsController(client.accounts)),
+      ChangeNotifierProvider(create: (_) => SetupController(client.accounts)),
+      ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
+      ChangeNotifierProvider(create: (context) => CapacityController(context.read())),
+      ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),
+      ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => HealingController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => LogsController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => BenchmarksController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => ContainersController(client.diagnostics)),
     ],
     child: TranslationProvider(
       child: Builder(
@@ -52,11 +123,22 @@ class KinhinApp extends StatelessWidget {
           locale: TranslationProvider.of(context).flutterLocale,
           supportedLocales: AppLocaleUtils.supportedLocales,
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: const _WindowWatcher(child: AppShell()),
+          home: const LanguageFollower(child: _WindowWatcher(child: AppShell())),
         ),
       ),
     ),
   );
+}
+
+/// The shell where the user left it. It writes each change back.
+ShellModel _shellOf(AppPreferences preferences) {
+  final shell = ShellModel(section: preferences.lastSection, sidebarFolded: preferences.sidebarFolded);
+  shell.addListener(
+    () => preferences
+      ..lastSection = shell.section
+      ..sidebarFolded = shell.sidebarFolded,
+  );
+  return shell;
 }
 
 /// Tells the fleet's poll whether the window is on screen.
@@ -77,7 +159,7 @@ class _WindowWatcherState extends State<_WindowWatcher> {
     super.initState();
     final fleet = context.read<FleetController>();
     _listener = AppLifecycleListener(
-      onStateChange: (state) => fleet.windowVisible = switch (state) {
+      onStateChange: (state) => fleet.watched = switch (state) {
         // Inactive is a window behind another one, which may still be in view.
         AppLifecycleState.resumed || AppLifecycleState.inactive => true,
         _ => false,

@@ -1,16 +1,24 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/fleet_overview.dart';
+import '../../../schema/host_info.dart';
+import '../../../schema/queue_eta.dart';
 import '../../../state/fleet_controller.dart';
+import '../../../state/host_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
+import '../../components/app_row.dart';
 import '../../components/basics.dart';
+import '../../components/run_action.dart';
 import '../../components/runtime_tile.dart';
+import '../../sheets/pipeline_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
-import 'fleet_actions.dart';
+import '../../words/common_words.dart';
+import '../../words/pipeline_words.dart';
 import 'fleet_text.dart';
 
 /// The counters of the queue.
@@ -59,14 +67,30 @@ class RuntimeCard extends StatelessWidget {
       final health? => Padding(padding: const EdgeInsets.all(6), child: StatusDot(context.colors.ofHealth(health))),
       null => null,
     },
-    children: [for (final instance in lane.instances) _InstanceRow(instance, key: ValueKey(instance.id))],
+    children: [
+      for (final instance in lane.instances) _InstanceRow(instance, lane.runtime, key: ValueKey(instance.id)),
+      if (lane.runtime == RuntimeId.host && lane.instances.isNotEmpty) const _HostWarning(),
+    ],
   );
 }
 
+/// Jobs on the host have nothing around them.
+class _HostWarning extends StatelessWidget {
+  const _HostWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    final warning = context.t.fleet.lane.hostWarning;
+    final onMac = context.select((HostController host) => (host.value?.system ?? HostSystem.macos) == HostSystem.macos);
+    return Note(onMac ? warning.mac : warning.other, color: context.colors.warn);
+  }
+}
+
 class _InstanceRow extends StatelessWidget {
-  const _InstanceRow(this.instance, {super.key});
+  const _InstanceRow(this.instance, this.runtime, {super.key});
 
   final InstanceView instance;
+  final RuntimeId runtime;
 
   Future<void> _delete(BuildContext context) async {
     final t = context.t;
@@ -78,7 +102,7 @@ class _InstanceRow extends StatelessWidget {
       confirm: t.common.delete,
     );
     if (!confirmed || !context.mounted) return;
-    await runFleetAction(
+    await runAction(
       context,
       () => controller.deleteInstance(instance.id),
       failureTitle: t.fleet.actionFailed.deleteInstance(id: instance.id),
@@ -90,7 +114,7 @@ class _InstanceRow extends StatelessWidget {
     final colors = context.colors;
     final canAct = context.select((FleetController fleet) => fleet.canAct);
     final detail = context.t.instanceDetail(instance);
-    return _JobRow(
+    return AppRow(
       leading: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: StatusDot(colors.ofHealth(instance.health)),
@@ -105,7 +129,15 @@ class _InstanceRow extends StatelessWidget {
       ),
       lines: [if (detail.isNotEmpty) detail],
       error: instance.error,
-      button: AppButton(context.t.common.delete, small: true, onPressed: canAct ? () => _delete(context) : null),
+      buttons: [
+        if (instance.hasPipeline)
+          AppButton(
+            context.t.fleet.actions.pipeline,
+            small: true,
+            onPressed: () => showPipeline(context, instance.id, runtime: runtime),
+          ),
+        AppButton(context.t.common.delete, small: true, onPressed: canAct ? () => _delete(context) : null),
+      ],
     );
   }
 }
@@ -113,7 +145,10 @@ class _InstanceRow extends StatelessWidget {
 /// The jobs that run now.
 class CurrentJobsCard extends StatelessWidget {
   /// Creates the card.
-  const CurrentJobsCard(this.jobs, {super.key, required this.widthClass});
+  const CurrentJobsCard(this.jobs, {super.key, required this.widthClass, this.eta});
+
+  /// The most that a job's place takes of its row: a runtime's name and a short instance name on one line.
+  static const _placeWidth = 300.0;
 
   /// The jobs.
   final List<CurrentJob> jobs;
@@ -121,148 +156,47 @@ class CurrentJobsCard extends StatelessWidget {
   /// The window's class.
   final WidthClass widthClass;
 
+  /// When each job will be done.
+  final QueueEta? eta;
+
   @override
   Widget build(BuildContext context) => AppCard(
     widthClass: widthClass,
     title: context.t.fleet.jobs.title,
     subtitle: jobs.isEmpty ? context.t.fleet.jobs.none : null,
-    children: [
-      for (final job in jobs)
-        _JobRow(
-          leading: RuntimeTile(job.runtime, small: true),
-          title: context.t.currentJobTitle(job),
-          lines: [context.t.currentJobPlace(job)],
-        ),
-    ],
+    children: [for (final job in jobs) _row(context, job)],
   );
-}
 
-/// The jobs that wait, and "Run next".
-class QueuedWorkCard extends StatelessWidget {
-  /// Creates the card.
-  const QueuedWorkCard(this.overview, {super.key, required this.widthClass});
-
-  /// The fleet.
-  final FleetOverview overview;
-
-  /// The window's class.
-  final WidthClass widthClass;
-
-  @override
-  Widget build(BuildContext context) => AppCard(
-    widthClass: widthClass,
-    title: context.t.fleet.queue.title,
-    subtitle: context.t.queueSummary(overview),
-    children: [
-      for (final job in overview.queue) _QueuedJobRow(job),
-      if (overview.queueOverflow case final more when more > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(context.t.fleet.queue.more(n: more), style: Theme.of(context).textTheme.bodySmall),
-        ),
-    ],
-  );
-}
-
-class _QueuedJobRow extends StatelessWidget {
-  const _QueuedJobRow(this.job);
-
-  final QueuedJob job;
-
-  Widget? _button(BuildContext context) {
-    final id = job.id;
-    if (id == null) return null;
-    final t = context.t.fleet;
-    final controller = context.read<FleetController>();
-    final canAct = context.select((FleetController fleet) => fleet.canAct);
-    final (label, action, failureTitle) = job.pinned
-        ? (t.actions.clearNext, controller.unpinJob, t.actionFailed.unpinJob(name: job.name))
-        : (t.actions.runNext, controller.pinJob, t.actionFailed.pinJob(name: job.name));
-    return AppButton(
-      label,
-      small: true,
-      onPressed: canAct ? () => runFleetAction(context, () => action(id), failureTitle: failureTitle) : null,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => _JobRow(
-    highlighted: job.pinned,
-    leading: switch (job.runtime) {
-      final runtime? => RuntimeTile(runtime, small: true),
-      null => null,
-    },
-    title: job.name,
-    badge: job.pinned ? AppBadge(context.t.fleet.queue.next, color: context.colors.accentText) : null,
-    lines: context.t.queuedJobLines(job),
-    button: _button(context),
-  );
-}
-
-/// The row all three lists share: a mark, a name with a badge, lines below, and a button. The button is beside the text
-/// where the row has the room, and under it where it has not.
-class _JobRow extends StatelessWidget {
-  const _JobRow({
-    required this.title,
-    required this.lines,
-    this.leading,
-    this.badge,
-    this.error,
-    this.button,
-    this.highlighted = false,
-  });
-
-  /// The narrowest row that keeps its button beside the text.
-  static const _roomForButton = 400.0;
-
-  final Widget? leading;
-  final String title;
-  final Widget? badge;
-  final List<String> lines;
-  final String? error;
-  final Widget? button;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return RowBox(
-      highlighted: highlighted,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final beside = constraints.maxWidth >= _roomForButton;
-          return Row(
-            spacing: 10,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ?leading,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 3,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(title, style: text.labelLarge),
-                        ?badge,
-                      ],
-                    ),
-                    for (final line in lines) Text(line, style: text.bodySmall),
-                    if (error case final error?)
-                      Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
-                    if (!beside)
-                      if (button case final button?) Padding(padding: const EdgeInsets.only(top: 4), child: button),
-                  ],
-                ),
+  Widget _row(BuildContext context, CurrentJob job) {
+    final place = context.t.currentJobPlace(job);
+    final left = switch (eta?.running[(instance: job.instance, runner: job.runner)]) {
+      final left? when left.inSeconds > 0 => context.t.timeLeft(left),
+      _ => null,
+    };
+    // One column has the room to put the time after the name, and the default window also the place on the same line.
+    final inOneLine = widthClass == WidthClass.regular;
+    final besideName = inOneLine || widthClass == WidthClass.compact;
+    return AppRow(
+      leading: RuntimeTile(job.runtime, small: true),
+      title: context.t.currentJobTitle(job),
+      badge: left != null && besideName ? Text(left, style: Theme.of(context).textTheme.bodySmall) : null,
+      trailing: inOneLine
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _placeWidth),
+              child: Text(
+                place,
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.textMuted),
               ),
-              if (beside) ?button,
-            ],
-          );
-        },
-      ),
+            )
+          : null,
+      lines: [if (!inOneLine) place, if (left != null && !besideName) left],
+      buttons: [
+        AppButton(
+          context.t.fleet.actions.viewJob,
+          small: true,
+          onPressed: () => showPipeline(context, job.instance, runtime: job.runtime),
+        ),
+      ],
     );
   }
 }

@@ -1,0 +1,77 @@
+{
+  "state": {
+    "checking": "Verifica…",
+    "running": "In esecuzione",
+    "starting": "Avvio…",
+    "stopping": "Arresto…"
+  },
+  "actions": {
+    "start": "Avvia",
+    "stop": "Arresta",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "runNext": "Esegui prossimo",
+    "clearNext": "Rimuovi",
+    "pipeline": "Pipeline",
+    "viewJob": "Mostra job",
+    "requeue": "Riaccoda",
+    "skip": "Salta",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù"
+  },
+  "actionFailed": {
+    "start": "Impossibile avviare la flotta",
+    "stop": "Impossibile arrestare la flotta",
+    "pause": "Impossibile mettere in pausa la flotta",
+    "resume": "Impossibile riprendere la flotta",
+    "deleteInstance": "Impossibile eliminare {id}",
+    "requeue": "Impossibile riaccodare i job in coda",
+    "skip": "Impossibile saltare i job in coda"
+  },
+  "notes": {
+    "checking": "Verifica della flotta…",
+    "autoResume": "La ripresa automatica è attiva: la flotta si rilascia da sola quando la coda è vuota.",
+    "startDaemon": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.",
+    "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
+    "daemonDiffers": "Il daemon in background esegue la versione {daemon}, questa app è la {app}."
+  },
+  "deleteInstance": {
+    "title": "Eliminare {id}?",
+    "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato."
+  },
+  "summary": {
+    "host": "Host"
+  },
+  "lane": {
+    "idle": "inattivo",
+    "instances": {
+      "many": "{n} istanze",
+      "one": "{n} istanza",
+      "other": "{n} istanze"
+    },
+    "instancesWithCap": {
+      "many": "{n} istanze · limite {cap}",
+      "one": "{n} istanza · limite {cap}",
+      "other": "{n} istanze · limite {cap}"
+    },
+    "pool": "pool {name}"
+  },
+  "jobs": {
+    "title": "Job correnti",
+    "none": "Nessun job in esecuzione."
+  },
+  "queue": {
+    "title": "Lavoro in coda",
+    "empty": "Prima i più vecchi",
+    "total": "Prima i più vecchi · {total} in coda",
+    "totalPinned": "Prima i più vecchi · {pinned} fissati · {total} in coda",
+    "next": "Prossimo",
+    "noForges": "Nessun forge collegato — la coda sarà sempre vuota.",
+    "pinnedNote": "I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.",
+    "dragNote": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner."
+  },
+  "daemonBadge": "daemon in background",
+  "eta": {
+    "off": "Disattivato"
+  }
+}

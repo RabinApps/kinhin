@@ -1,0 +1,171 @@
+{
+  "subtitle": "How jobs and tasks are kept apart from your Mac and from each other.",
+  "subtitleMachine": "How jobs and tasks are kept apart from this machine and from each other.",
+  "openConfig": "Open config.yaml",
+  "saveFailed": "Couldn't save the setting",
+  "banner": {
+    "ownUserAllowed": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",
+    "ownUserAllowedMachine": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs.",
+    "ownUserOff": "Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",
+    "ownUserOffMachine": "Tested live against hostile jobs. Tasks sandboxed as your own user are off."
+  },
+  "reach": {
+    "title": "What a sandboxed task can still reach",
+    "details": "Details",
+    "ownUser": "As your own user (`isolation: shared`)",
+    "ownUserText": "The variables and arguments of your other programs, and files outside your home folder such as /Applications, /opt and /usr/local.",
+    "xcode": "With the xcode profile, as your own user",
+    "xcodeText": "Also your temp folder and launchd: it can read the variables set in launchd and start, disable or remove loaded jobs. kinhin puts back what it can.",
+    "sandboxUser": "As a sandbox user (`isolation: strict`)",
+    "sandboxUserText": "Only what every user of this Mac can read. The hostile tests found nothing more.",
+    "network": "Network",
+    "networkText": "Only the hosts in `network:`. An allowed host can be asked for other sites it serves, unless the task sets `inspect_tls: true`.",
+    "closed": "Closed",
+    "closedText": "Shared memory is refused, and a git hook a task plants stays in its run.",
+    "guide": "Read the Isolation guide"
+  },
+  "levels": {
+    "title": "Isolation level",
+    "subtitle": "What a job or task can see and touch. Set in config.yaml.",
+    "vm": {
+      "name": "Virtual machine",
+      "badge": "Default",
+      "summary": "A fresh Tart VM or Apple container. The default, `isolation: strict`.",
+      "ownKernel": "Own kernel, disk and processes",
+      "oneRunner": "One runner per VM by default",
+      "softnet": "Tart VMs boot behind Softnet",
+      "lan": "Apple containers can reach your LAN",
+      "twoVms": "Only two macOS VMs run at once"
+    },
+    "sandboxed": {
+      "name": "Sandboxed",
+      "badge": "Tasks",
+      "summary": "A task runs on this Mac in a sandbox with its own home and temp folders.",
+      "summaryMachine": "A task runs on this machine in a sandbox with its own home and temp folders.",
+      "writes": "Writes are limited to listed folders",
+      "home": "Cannot read your home folder or other volumes",
+      "network": "No network unless hosts are listed",
+      "kernel": "Shares the Mac's kernel: not a VM boundary",
+      "kernelMachine": "Shares the machine's kernel: not a VM boundary",
+      "simulator": "No iOS Simulator or login-Keychain signing"
+    },
+    "none": {
+      "name": "None",
+      "badge": "Unisolated",
+      "summary": "Runs as your user with full access.",
+      "xcode": "Xcode, simulators and Keychain work as for you",
+      "files": "Anything it runs can read your files"
+    }
+  },
+  "jobs": {
+    "title": "CI jobs",
+    "fleet": "Fleet-wide `isolation:`",
+    "unset": "not set (strict)",
+    "project": "Project {pattern}",
+    "route": "Route {pattern}",
+    "runnerSandbox": "Sandboxes each runner of a Linux guest that isn’t strict. They share the guest’s kernel.",
+    "runnerSandboxIdle": "No effect: every runner here is strict.",
+    "on": "On",
+    "off": "Off",
+    "gvisor": "gVisor (runsc) for strict containers",
+    "gvisorDetail": "Runs each strict container job under gVisor, a user-space kernel. Slower, with a smaller kernel attack surface.",
+    "gvisorUnknown": "Checking for a runsc runtime…",
+    "gvisorMissing": "Unavailable: no runsc runtime was found on this Mac. Install gVisor to turn this on.",
+    "gvisorMissingMachine": "Unavailable: no runsc runtime was found on this machine. Install gVisor to turn this on.",
+    "gvisorFound": "runsc was found, but config.yaml has no gVisor setting to turn on yet.",
+    "unsetMeans": "Unset means strict: each runner serves one job, whatever its origin. For an account with many repositories, only its own or the top-level `isolation:` can loosen it.",
+    "olderServers": "Gitea or Forgejo runners on older servers can take a second job before they are deleted."
+  },
+  "accounts": {
+    "title": "Accounts",
+    "subtitle": "An account can choose its own level for its runners. Unset follows the fleet.",
+    "level": "Isolation level of {name}",
+    "followsFleet": "Fleet ({mode})",
+    "refused": "Strict starts no runner for this account, so its jobs wait.",
+    "trust": "`shared` or `none` means you trust everything that account runs."
+  },
+  "runners": {
+    "title": "Runners per strict VM",
+    "subtitle": "runners_per_vm in config.yaml. Off by default.",
+    "label": "Runners per VM",
+    "help": "1 to 8. At 1, every job has a VM to itself. Above 1, runners share one Tart VM as separate guest users. There is no VM boundary between those jobs.",
+    "held": "Held at 1",
+    "shared": "Runners share each VM. Those jobs share the guest's network, disk, memory and kernel.",
+    "strictShared": "Jobs share each strict macOS VM as separate guest users without sudo, with no VM boundary between them. Linux VMs and containers take one job each.",
+    "heldByAccounts": "Held at 1: {names} can't share a strict VM, so every VM and container takes one job.",
+    "heldWithoutMacVm": "Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each."
+  },
+  "profile": {
+    "title": "Sandbox profile",
+    "subtitle": "A task picks one with `profile:`, and adds hosts with `network:` and paths with `allow_read:`.",
+    "canWrite": "Can write",
+    "cannotRead": "Cannot read",
+    "otherRuns": "Other tasks' folders",
+    "stillReadable": "The run’s own folder, its tools and what `allow_read:` names can still be read.",
+    "sharedTemp": "This profile opens the temporary folder your apps share: use it for code you trust.",
+    "hosts": "Network allow-list",
+    "noNetwork": "No network.",
+    "noSimulator": "The iOS Simulator and code signing with the login Keychain are not available."
+  },
+  "cache": {
+    "title": "Shared toolchain cache",
+    "text": "Only for projects that turn `share_cache` on. Strict instances don’t mount it; shared ones get a private copy, seeded read-only."
+  },
+  "engine": {
+    "title": "Sandbox engine",
+    "subtitle": "kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.",
+    "missing": "Sandboxed tasks can't start until everything below is installed.",
+    "copyCommand": "Copy command",
+    "minimum": "Needs {version} or newer",
+    "seatbelt": "Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships."
+  },
+  "ownUser": {
+    "title": "Sandbox as your own user",
+    "allow": "Allow tasks sandboxed as you",
+    "keys": "`isolation: shared` with `runtime: sandboxed`",
+    "text": "Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user.",
+    "failed": "The setting was not changed"
+  },
+  "users": {
+    "title": "Sandbox users",
+    "text": "Tasks with `isolation: strict` and `runtime: sandboxed` run as one of these macOS users, not as you, so they can't read your processes.",
+    "status": "Status",
+    "installed": "Installed",
+    "notInstalled": "Not installed",
+    "needsAttention": "Needs attention",
+    "uid": "uid {uid}",
+    "busy": "Busy",
+    "idle": "Idle",
+    "perTask": "Ephemeral per-task users",
+    "perTaskYes": "Doctor: each task gets a fresh macOS user, deleted when it finishes.",
+    "perTaskNo": "Doctor: this Mac can’t create per-task users.",
+    "perTaskUnknown": "Doctor has not checked this yet. Run kinhin doctor to see it.",
+    "available": "Available",
+    "notAvailable": "Not available",
+    "notChecked": "Not checked",
+    "removeHint": "The app does not install them. Settings → Sandbox can remove them.",
+    "installHint": "The app does not install them. Run these commands yourself.",
+    "missingBanner": "The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.",
+    "brokenBanner": "The sandbox users aren't ready. Strict sandboxed tasks may be refused.",
+    "installCommand": "Install the sandbox users and their tools in Terminal (one command):",
+    "repairCommand": "Repair them in Terminal (one command):"
+  },
+  "host": {
+    "title": "Host (this Mac)",
+    "titleMachine": "Host (this machine)",
+    "subtitle": "Tasks and routes that run directly on your Mac.",
+    "subtitleMachine": "Tasks and routes that run directly on this machine.",
+    "unisolated": "Unisolated",
+    "refused": "kinhin can't sandbox a CI runner yet, so no host runner starts ({route} asks for isolation).",
+    "refusedRoute": "host route {pattern}",
+    "warning": "Host routes run unisolated. A coming release sandboxes them, which would block:",
+    "blocksHooks": "installing git hooks, and writing .gitconfig or shell startup files in the job's work directory",
+    "blocksKeys": "reading ~/.ssh and the login Keychain, so no code signing with an identity stored there",
+    "blocksKeysMachine": "reading ~/.ssh",
+    "blocksSimulator": "the iOS Simulator",
+    "blocksWrites": "writes outside the job's own directory",
+    "blocksNetwork": "network access to hosts that are not on an allow-list",
+    "nothing": "Nothing is configured to run unisolated on this Mac.",
+    "nothingMachine": "Nothing is configured to run unisolated on this machine."
+  }
+}

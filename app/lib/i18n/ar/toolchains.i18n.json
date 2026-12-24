@@ -1,0 +1,93 @@
+{
+  "guide": {
+    "intro": "يحتاج كل مستودع إلى toolchains الخاصة به، ولا يُختار شيء في هذا التطبيق. صرّح بها في .kinhin/config.yml في المستودع (أو .kinhin.yml الأقدم؛ يُفعَّل بإدخال projects: مع repo_file: true في config.yaml)، أو اسردها مباشرة ضمن projects[].toolchains في config.yaml.",
+    "neither": "المستودعات التي لا تملك أيًّا منهما تحصل على الصورة الأساسية العادية بدون toolchains مخبوزة. ويمكن لمهامها مع ذلك تشغيل `kinhin-toolchain install` لكل مهمة.",
+    "docs": "اقرأ الوثائق: toolchains لكل مشروع",
+    "repoFile": {
+      "title": "في المستودع: .kinhin/config.yml",
+      "note": "احفظ هذا باسم .kinhin/config.yml في المستودع، ثم فعّله في config.yaml باستخدام المقتطف الثاني."
+    },
+    "honor": {
+      "title": "في config.yaml: اعتماد ملف المستودع",
+      "note": "متوقف افتراضيًا: يحدد ملف المستودع ما يُثبَّت على هذا الـ Mac."
+    },
+    "direct": {
+      "title": "في config.yaml: toolchains مدرجة مباشرة",
+      "note": "لا حاجة إلى ملف مستودع. تنطبق هذه الإصدارات على كل مستودع مطابق."
+    }
+  },
+  "repos": {
+    "title": "المستودعات",
+    "baseImage": "الصورة الأساسية: {name}",
+    "source": {
+      "repoFile": "تم اعتماد .kinhin/config.yml",
+      "project": "toolchains المشروع",
+      "none": "لا toolchains",
+      "others": "لم تُخبَز أي toolchains"
+    },
+    "detail": {
+      "repoFileWithFallback": "تأتي الإصدارات من .kinhin/config.yml (أو .kinhin.yml الأقدم) في المستودع عند فرع/وسم كل مهمة. تُستخدم عندما لا يملك المستودع ملفًا صالحًا: toolchains المشروع أدناه.",
+      "repoFile": "تأتي الإصدارات من .kinhin/config.yml (أو .kinhin.yml الأقدم) في المستودع عند فرع/وسم كل مهمة. بدون ملف صالح، تستخدم المهام الصورة الأساسية.",
+      "project": "يتم تجاهل .kinhin/config.yml في المستودع (repo_file متوقف)؛ تنطبق هذه الإصدارات.",
+      "none": "لا توجد toolchains في إدخال هذا المشروع وrepo_file متوقف: تستخدم المهام الصورة الأساسية.",
+      "others": "لم تُخبَز أي toolchains: تستخدم المهام الصورة الأساسية (ويمكنها مع ذلك تشغيل `kinhin-toolchain install` لكل مهمة)."
+    }
+  },
+  "images": {
+    "lastUsed": "آخر استخدام {when}",
+    "repoFileTitle": "صور من ملفات .kinhin/config.yml",
+    "repoFileSubtitle": "صور مشتقة لا تُفسّرها أي قائمة toolchains ثابتة. جاءت إصداراتها من ملفات المستودع وقت المهمة."
+  },
+  "inspect": {
+    "image": "الصورة"
+  },
+  "base": {
+    "title": "الصور الأساسية",
+    "subtitle": "الصورة التي تبدأ منها كل مهمة. تُستنسخ منها صور كل مستودع مع toolchains.",
+    "defaultImage": "افتراضي",
+    "macos": "صورة macOS (tart)",
+    "appleContainer": "صورة Linux (حاوية Apple)",
+    "docker": "صورة Linux (Docker)",
+    "rebuild": "إعادة بناء الصورة الأساسية…",
+    "confirmTitle": "إعادة بناء {image}؟",
+    "confirmMessage": "يستبدل هذا الصورة الأساسية بصورة جديدة تحتوي على وكلاء المشغّلات فقط. قد يستغرق من 10 إلى 30 دقيقة وينزّل الكثير. تُخبَز صور كل مستودع مع toolchains بشكل منفصل عندما تحتاج إليها مهمة.",
+    "confirm": "إعادة بناء الصورة",
+    "running": "جارٍ إعادة بناء {image}… قد يستغرق هذا وقتًا.",
+    "succeeded": "تمت إعادة بناء {image} ✓",
+    "cancelled": "أُلغي — الصورة السابقة لم تتغير"
+  },
+  "catalog": {
+    "examples": "أمثلة",
+    "stacksNote": "وصفات مضمّنة: عدة أدوات تُثبَّت معًا.",
+    "examplesNote": "انسخ إلى .kinhin/config.yml في مستودع (أو إلى config.yaml).",
+    "bothSystems": "macOS · Linux",
+    "macosOnly": "macOS فقط",
+    "linuxOnly": "Linux فقط",
+    "latest": "الأحدث",
+    "noVersion": "بدون @version",
+    "requires": "يحتاج {names} في specs (لا يُثبَّت ضمنيًا أبدًا)",
+    "bakeTitle": "كيف تُخبَز الصور",
+    "bake": "تُخبَز toolchains كل مشروع مرة واحدة في صورة مستنسخة من الصورة الأساسية، لذا تتشارك المستودعات ذات المجموعات المتطابقة صورة واحدة. تحدد المهمة المنتظرة مجموعتها من .kinhin/config.yml (أو .kinhin.yml) في المستودع عند فرع المهمة أو وسمها (فقط عندما يحتوي إدخال المشروع على repo_file: true)، ثم من toolchains الخاصة بإدخال المشروع. المستودعات التي لا تملك أيًّا منهما تحصل على الصورة الأساسية العادية ويمكنها مع ذلك تشغيل kinhin-toolchain install لكل مهمة. إذا لم تُخبَز الصورة بعد، يبدأ الخبز في الخلفية وتعمل المهمة على الصورة الأساسية في الأثناء؛ وتستخدم المهام اللاحقة الصورة المخبوزة. لا تستخدم طلبات السحب من fork ملف المستودع نفسه أبدًا. تُقلَّم الصور المشتقة غير المستخدمة أو التي تتجاوز حد الصور.",
+    "platforms": "تُتخطى المدخلات الخاصة بـ macOS فقط (مثل react-native) في صور Linux. الأدوات بدون @version (php وdotnet وyamllint وcomposer) تثبّت الإصدار الحالي للمنصة.",
+    "goNode": {
+      "title": "Go + Node",
+      "note": "لغتان مثبّتتان. المستودعات التي تُحل إلى المجموعة نفسها تتشارك صورة واحدة."
+    },
+    "web": {
+      "title": "تطبيق ويب مع pnpm وPlaywright",
+      "note": "يحتاج pnpm وPlaywright إلى Node، لذا node مدرج أيضًا."
+    },
+    "flutter": {
+      "title": "حزمة Flutter",
+      "note": "macOS وLinux. الإصدار بعد @ هو إصدار Flutter SDK."
+    },
+    "expo": {
+      "title": "Expo (React Native مع Node)",
+      "note": "تحتاج حزمة expo إلى Node، لذا node موجود في specs."
+    },
+    "jvm": {
+      "title": "JVM مع Gradle",
+      "note": "يحتاج gradle إلى JDK، لذا java مدرج أيضًا."
+    }
+  }
+}

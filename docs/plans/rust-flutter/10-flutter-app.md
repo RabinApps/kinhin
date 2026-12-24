@@ -1,6 +1,6 @@
 # 10 Flutter app
 
-> **Phase:** P5 · **Status:** In progress: the state layer, the shell and Fleet run ([what is missing](flutter-architecture.md#9-not-there-yet)) · **Blocked by:** 02 (builds against the Swift daemon first) · **Blocks:** 12 · **Gate:** G4
+> **Phase:** P5 · **Status:** In progress: all pages, the wizard and the sheets run on the fake backend ([what is missing](flutter-architecture.md#9-not-there-yet)) · **Blocked by:** 02 (builds against the Swift daemon first) · **Blocks:** 12 · **Gate:** G4
 > **Primary sources:** `design/kinhin-flutter.fig`, `design/exports/flutter/` (light and dark), `Sources/kinhin-app/` (25.9k), `Resources/Localizable.xcstrings`
 > **Destination:** `app/` (Flutter, macOS, Linux, Windows)
 

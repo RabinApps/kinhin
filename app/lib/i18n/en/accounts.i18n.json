@@ -1,0 +1,157 @@
+{
+  "subtitle": {
+    "mac": "Where kinhin picks up jobs. Tokens live in your Keychain, never in a file.",
+    "computer": "Where kinhin picks up jobs. Tokens live in this machine's credential store, never in config.yaml."
+  },
+  "configProblem": "config.yaml has a problem — {reason}. Fix it in Runtimes → Edit YAML.",
+  "openConfig": "Open config",
+  "picker": {
+    "title": "Where does your code live?",
+    "hint": "Select every forge kinhin should serve; each gets its own card below.",
+    "experimental": "Experimental"
+  },
+  "status": {
+    "notConnected": "Not connected yet.",
+    "noToken": "No token yet — paste one to connect.",
+    "stored": {
+      "mac": "Token stored in your Keychain ✓ — paste a new one only to replace it.",
+      "computer": "Token stored on this machine ✓ — paste a new one only to replace it."
+    },
+    "locked": {
+      "mac": "Keychain error — {reason}",
+      "computer": "Credential store error — {reason}"
+    },
+    "needsServer": "Enter your {forge} server address first.",
+    "needsToken": "Paste a token first.",
+    "checking": "Checking the token…",
+    "refused": "That token didn't work — {reason}\nIt needs — {needs}",
+    "connected": {
+      "one": "Connected ✓ — {n} repository visible. Pick one below.",
+      "other": "Connected ✓ — {n} repositories visible. Pick one below."
+    },
+    "serving": "Now serving {scope} ✓",
+    "servingOn": "Now serving {scope} on {forge} ✓",
+    "tokenNotSaved": "Couldn't save the token — {reason}",
+    "notSaved": "Not saved — {reason}",
+    "notRemoved": "Couldn't remove — {reason}"
+  },
+  "card": {
+    "server": "Server address",
+    "serverOf": "{forge} server address",
+    "token": "Access token",
+    "tokenOf": "{name} access token",
+    "pasteToken": "Paste a {forge} access token",
+    "connect": "Connect",
+    "replace": "Replace",
+    "connectFirst": "Connect first to choose a repository",
+    "showRepositories": "Show the repositories that the token can see",
+    "scopeOf": "{forge} repository or organization to serve",
+    "gitHubHint": {
+      "mac": "Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in your Keychain, never in a file. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com).",
+      "computer": "Use owner/name for one repo, or just an org name to serve every repo in it. The token is kept in this machine's credential store, never in config.yaml. GitHub is hosted at github.com by default. Add an enterprise host only for GHES (https://github.example.com) or GHEC data residency (https://acme.ghe.com)."
+    },
+    "hint": {
+      "mac": "Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in your Keychain, never in a file.",
+      "computer": "Use a path for one repository (or project), or a group/org name to serve everything under it. The token is kept in this machine's credential store, never in config.yaml."
+    }
+  },
+  "scopeLabel": {
+    "repository": "Repository or org",
+    "gitlab": "Group or project",
+    "buildkite": "Organization and cluster",
+    "azuredevops": "Agent pool",
+    "bitbucket": "Workspace or workspace/repo"
+  },
+  "scopeHint": {
+    "repository": "owner/name, or an org name",
+    "gitlab": "group/subgroup or group/project",
+    "buildkite": "org-slug/cluster",
+    "azuredevops": "agent pool name",
+    "bitbucket": "workspace, or workspace/repo-slug"
+  },
+  "serverHint": {
+    "github": "e.g. https://github.example.com or https://acme.ghe.com",
+    "gitlab": "https://gitlab.com (optional)",
+    "gitea": "https://gitea.example.com",
+    "azuredevops": "https://dev.azure.com/your-org"
+  },
+  "removal": {
+    "title": "Stop serving {name}?",
+    "message": "This removes its account and token.",
+    "confirm": "Remove account and token"
+  },
+  "more": {
+    "title": "More accounts…",
+    "subtitle": "Serve additional accounts (another org, a second server, a GitLab group) with their own tokens.",
+    "hidden": "The add form is hidden until config.yaml loads.",
+    "add": "Add an account",
+    "forge": "Forge",
+    "name": "Name",
+    "nameHint": "name, e.g. work",
+    "addButton": "Add account",
+    "added": "Added '{name}' — paste its token below.",
+    "removed": "Removed '{name}'.",
+    "notAdded": "Not added — {reason}",
+    "needsServer": "Not added — enter the {forge} server address.",
+    "nameTaken": "an account named '{name}' already exists"
+  },
+  "needs": {
+    "title": "Token permissions needed",
+    "create": "Create token…",
+    "createFor": "Create token: {kind}",
+    "kinds": {
+      "fineGrained": "Fine-grained token",
+      "classic": "Classic token",
+      "oneRepository": "{kind}, one repository",
+      "organization": "{kind}, whole organization",
+      "access": "Access token",
+      "personal": "Personal access token",
+      "projectOrGroup": "Project or group access token",
+      "api": "API access token",
+      "repository": "Repository access token",
+      "workspace": "Workspace access token"
+    },
+    "github": {
+      "onlyRepository": "Repository access: only '{scope}'",
+      "administration": "Repository permissions → Administration: Read and write (register and remove runners)",
+      "actions": "Repository permissions → Actions: Read-only (see queued and running jobs)",
+      "metadata": "Repository permissions → Metadata: Read-only (added automatically)",
+      "owner": "Resource owner: the organization '{scope}'",
+      "allRepositories": "Repository access: All repositories",
+      "runners": "Organization permissions → Self-hosted runners: Read and write (register and remove runners; the only fine-grained permission org endpoints accept)",
+      "orgActions": "Repository permissions → Actions: Read-only (see queued and running jobs — the only fine-grained runs access; GitHub has no organization-level runs permission for tokens)",
+      "classicRepository": "Scope: repo",
+      "classicOrganization": "Scopes: admin:org, repo — repo covers runners and jobs for every repository; admin:org manages runners",
+      "note": "Fine-grained and classic tokens cannot read organization-wide runs at once (GitHub documents no org-level runs endpoint) — kinhin reads each repository's runs separately."
+    },
+    "gitea": {
+      "repository": "Scope: write:repository (register and remove runners, read queued jobs, list repositories)",
+      "organization": "Scope: write:organization (register and remove the organization's runners)",
+      "read": "Scope: read:repository (list repositories, read queued jobs)",
+      "onlyOrganization": "Organization scope only — {scope}",
+      "repositoryNote": "The token's user must own the repository (or be an administrator); scopes alone aren't enough.",
+      "organizationNote": "The token's user must own the organization (or be an administrator); scopes alone aren't enough."
+    },
+    "gitlab": {
+      "scopes": "Scopes: create_runner, manage_runner, read_api (or api)",
+      "role": "Role: Maintainer (project) or Owner (group)",
+      "note": "Creating runners needs Maintainer on a project or Owner on a group, and GitLab 16.0 or later."
+    },
+    "buildkite": {
+      "organization": "Organization access: {name}",
+      "anyOrganization": "Organization access: the organization to serve",
+      "scopes": "REST API scopes: {scopes}",
+      "note": "kinhin creates a cluster agent token (\"kinhin: <account>\") for its agents and replaces it on each start."
+    },
+    "azuredevops": {
+      "scope": "Scope: Agent Pools (Read & manage) — nothing else",
+      "role": "Role: Administrator on the agent pool",
+      "note": "Agents register with this token, so it is copied into every runner instance: use a dedicated token with only this scope."
+    },
+    "bitbucket": {
+      "repository": "Scopes: runner:write, runner:read, pipeline:read (repository tokens)",
+      "workspace": "Scopes: runner (or runner:write + runner:read), pipeline (or pipeline:read)",
+      "note": "App passwords do not cover runners — use a workspace or repository access token. kinhin creates one runner per instance and captures its OAuth secret at creation."
+    }
+  }
+}

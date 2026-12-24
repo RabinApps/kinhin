@@ -1,0 +1,54 @@
+{
+  "workflow": {
+    "title": "Test a workflow",
+    "subtitle": "Run a workflow file locally before pushing",
+    "choose": "Choose Workflow File…",
+    "name": "Workflow",
+    "job": "Job",
+    "jobLabel": "Workflow job",
+    "allJobs": "All jobs",
+    "noJobs": "No jobs to run",
+    "run": "Run Workflow",
+    "runAgain": "Run again",
+    "done": "Done",
+    "pending": "pending",
+    "running": "running",
+    "partial": "partial — {n} skipped as unsupported",
+    "failedJobs": "{n} failed"
+  },
+  "video": {
+    "title": "Make a video",
+    "subtitle": "Launch videos built in a container",
+    "chooseRepository": "Choose Repository…",
+    "changeRepository": "Change Repository…",
+    "repositoryHint": "Pick the repository whose .kinhin/videos/ folder holds your videos.",
+    "video": "Video",
+    "none": "No videos here yet. Create one below.",
+    "newName": "New video name (default: launch)",
+    "create": "New Video",
+    "createFailed": "Couldn't create the video",
+    "openFailed": "Couldn't read the videos",
+    "buildFailed": "Couldn't start the build",
+    "fast": "Fast preview",
+    "build": "Build",
+    "showWhenDone": {
+      "mac": "Show in Finder when done",
+      "other": "Open the folder when done"
+    },
+    "show": {
+      "mac": "Show in Finder",
+      "other": "Open Folder"
+    },
+    "showFailed": "Couldn't open the folder",
+    "imageNote": "Builds run in a container (Apple container or Docker); the first build downloads the video image.",
+    "make": "Make Video",
+    "music": "Music",
+    "searchHint": "Search free music (CC0 and public domain)",
+    "search": "Search",
+    "addToVideo": "Add to video",
+    "builtIn": "built in",
+    "added": "Added “{title}” to {video}.",
+    "saved": "Saved “{title}”. Add this to the video's config:\n{lines}",
+    "license": "Licenses are as declared by the source. You are responsible for how you use a track."
+  }
+}

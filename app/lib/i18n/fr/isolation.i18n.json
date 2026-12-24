@@ -1,0 +1,102 @@
+{
+  "openConfig": "Ouvrir config.yaml",
+  "banner": {
+    "ownUserAllowed": "Testé en conditions réelles contre des jobs hostiles. Une tâche en bac à sable exécutée sous votre propre utilisateur peut lire les variables de vos autres programmes, et le profil xcode atteint aussi launchd et votre dossier temporaire.",
+    "ownUserOff": "Testé en conditions réelles contre des jobs hostiles. Les tâches en bac à sable sous votre propre utilisateur sont désactivées : une tâche en bac à sable s’exécute donc sous un utilisateur distinct et ne lit que ce que tout utilisateur de ce Mac peut lire."
+  },
+  "reach": {
+    "title": "Ce qu’une tâche en bac à sable peut encore atteindre",
+    "ownUser": "Sous votre propre utilisateur (`isolation: shared`)",
+    "ownUserText": "Les variables et les arguments de vos autres programmes, ainsi que les fichiers hors de votre dossier personnel, comme /Applications, /opt et /usr/local.",
+    "xcode": "Avec le profil xcode, sous votre propre utilisateur",
+    "xcodeText": "Aussi votre dossier temporaire et launchd : elle peut lire les variables définies dans launchd et démarrer, désactiver ou supprimer des jobs chargés. kinhin rétablit ce qu’il peut.",
+    "sandboxUser": "Sous un utilisateur de bac à sable (`isolation: strict`)",
+    "sandboxUserText": "Uniquement ce que tout utilisateur de ce Mac peut lire. Les tests hostiles n’ont rien trouvé de plus.",
+    "network": "Réseau",
+    "networkText": "Uniquement les hôtes de `network:`. On peut demander à un hôte autorisé d’autres sites qu’il sert, sauf si la tâche définit `inspect_tls: true`.",
+    "closed": "Fermé",
+    "closedText": "La mémoire partagée est refusée, et un hook git posé par une tâche reste dans son exécution.",
+    "guide": "Lire le guide sur l’isolation"
+  },
+  "levels": {
+    "vm": {
+      "name": "Machine virtuelle",
+      "badge": "Par défaut",
+      "summary": "Une VM Tart ou un conteneur Apple neuf. Le réglage par défaut, `isolation: strict`.",
+      "ownKernel": "Noyau, disque et processus propres",
+      "oneRunner": "Un runner par VM par défaut",
+      "lan": "Les conteneurs Apple peuvent atteindre votre réseau local",
+      "twoVms": "Seules deux VM macOS s’exécutent à la fois"
+    },
+    "sandboxed": {
+      "name": "Bac à sable",
+      "badge": "Tâches",
+      "home": "Ne peut pas lire votre dossier personnel ni les autres volumes"
+    },
+    "none": {
+      "name": "Aucune",
+      "badge": "Non isolé"
+    }
+  },
+  "jobs": {
+    "unset": "non défini (strict)",
+    "project": "Projet {pattern}",
+    "route": "Route {pattern}",
+    "runnerSandbox": "Isole chaque runner d’un invité Linux non strict. Ils partagent le noyau de l’invité.",
+    "runnerSandboxIdle": "Sans effet : ici tous les runners sont strict.",
+    "on": "Oui",
+    "off": "Désactivé",
+    "unsetMeans": "Non défini signifie strict : chaque runner traite un seul job, quelle que soit son origine. Pour un compte avec plusieurs dépôts, seul son propre `isolation:` ou celui du niveau supérieur peut assouplir cela.",
+    "olderServers": "Les runners Gitea ou Forgejo sur des serveurs plus anciens peuvent prendre un second job avant leur suppression."
+  },
+  "accounts": {
+    "title": "Comptes",
+    "subtitle": "Un compte peut choisir son propre niveau pour ses runners. Non défini, il suit celui de la flotte.",
+    "level": "Niveau d’isolation de {name}",
+    "followsFleet": "Flotte ({mode})",
+    "refused": "Strict ne démarre aucun runner pour ce compte : ses jobs attendent.",
+    "trust": "`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute."
+  },
+  "runners": {
+    "strictShared": "Les jobs partagent chaque VM macOS strict en tant qu'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job.",
+    "heldByAccounts": "Limité à 1 : {names} ne peut pas partager une VM strict, donc chaque VM et chaque conteneur prend un seul job.",
+    "heldWithoutMacVm": "Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job."
+  },
+  "profile": {
+    "subtitle": "Une tâche en choisit un avec `profile:`, puis ajoute des hôtes avec `network:` et des chemins avec `allow_read:`.",
+    "stillReadable": "Le dossier de l’exécution, ses outils et ce que désigne `allow_read:` restent lisibles.",
+    "sharedTemp": "Ce profil ouvre le dossier temporaire partagé par vos apps : réservez-le au code de confiance."
+  },
+  "cache": {
+    "text": "Uniquement pour les projets qui activent `share_cache`. Les instances strict ne le montent pas ; les instances shared reçoivent une copie privée issue d’une base en lecture seule."
+  },
+  "engine": {
+    "copyCommand": "Copier la commande"
+  },
+  "ownUser": {
+    "title": "Bac à sable sous votre propre utilisateur",
+    "allow": "Autoriser les tâches en bac à sable sous votre utilisateur",
+    "keys": "`isolation: shared` avec `runtime: sandboxed`",
+    "text": "Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable."
+  },
+  "users": {
+    "title": "Utilisateurs du bac à sable",
+    "text": "Les tâches avec `isolation: strict` et `runtime: sandboxed` s’exécutent sous l’un de ces utilisateurs macOS, pas sous le vôtre : elles ne peuvent pas lire vos processus.",
+    "status": "État",
+    "installed": "Installé",
+    "notInstalled": "Non installé",
+    "needsAttention": "À vérifier",
+    "uid": "uid {uid}",
+    "busy": "Occupé",
+    "idle": "Libre",
+    "missingBanner": "Les utilisateurs du bac à sable ne sont pas installés. D’ici là, les tâches strictes en bac à sable sont refusées.",
+    "brokenBanner": "Les utilisateurs du bac à sable ne sont pas prêts. Les tâches strictes en bac à sable risquent d’être refusées.",
+    "installCommand": "Installez les utilisateurs du bac à sable et leurs outils dans Terminal (une commande) :",
+    "repairCommand": "Réparez-les dans Terminal (une commande) :"
+  },
+  "host": {
+    "title": "Hôte (ce Mac)",
+    "unisolated": "Non isolé",
+    "blocksSimulator": "le simulateur iOS"
+  }
+}

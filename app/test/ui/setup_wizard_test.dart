@@ -1,0 +1,398 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/desktop/fake_desktop.dart';
+import 'package:kinhin_app/schema/accounts.dart';
+import 'package:kinhin_app/schema/background_job.dart';
+import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/app_row.dart';
+import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_app/ui/components/choices.dart';
+import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/pages/accounts/forge_picker.dart';
+import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
+import 'package:kinhin_app/ui/pages/setup/toolchains_guide.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/app_driver.dart';
+import '../support/form_driver.dart';
+
+/// Opens the wizard at step [step], 1 to 3.
+Future<void> _open(
+  WidgetTester tester,
+  FakeKinhinClient client, {
+  int step = 1,
+  Size size = const Size(1000, 900),
+  FakeDesktop? desktop,
+}) async {
+  await openApp(tester, client, size: size, desktop: desktop);
+  await tester.pumpAndSettle();
+  await _skip(tester, step - 1);
+}
+
+Future<void> _skip(WidgetTester tester, int steps) async {
+  for (var i = 0; i < steps; i++) {
+    await tester.tap(find.byWidgetPredicate((it) => it is AppButton && _skipWords.contains(it.label)));
+    await tester.pumpAndSettle();
+  }
+}
+
+const _skipWords = {'Skip for now', 'Vorerst überspringen', 'تخطي الآن'};
+
+FakeKinhinClient _client({
+  ToolState tart = ToolState.missing,
+  ToolState container = ToolState.missing,
+  ToolState docker = ToolState.missing,
+}) =>
+    FakeKinhinClient(DemoFleet.setup)
+      ..accounts.tools.addAll({RuntimeId.tart: tart, RuntimeId.appleContainer: container, RuntimeId.docker: docker});
+
+Finder _runtime(String name) => find.widgetWithText(AppCheckbox, name);
+
+bool _isOn(WidgetTester tester, String name) => tester.widget<AppCheckbox>(_runtime(name)).value;
+
+/// Lets a job of the fake run to its end.
+Future<void> _finishJob(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('from nothing to a running fleet', (tester) async {
+    final client = _client();
+    await _open(tester, client);
+    expect(find.text('Step 1 of 3 — Connect your code'), findsOneWidget);
+    expect(find.textContaining('Connect GitHub / GitLab / Gitea'), findsOneWidget);
+    expect((canPress(tester, 'Continue'), buttonNamed('Back').evaluate().length), (false, 0));
+
+    await press(tester, find.widgetWithText(ForgeChip, 'GitHub'));
+    expect(find.text('Connect GitHub and choose a repository, project or group (step 1).'), findsOneWidget);
+    await typeInto(tester, 'GitHub access token', 'secret');
+    await press(tester, buttonNamed('Connect'));
+    await typeInto(tester, 'GitHub repository or organization to serve', 'acme');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await press(tester, buttonNamed('Continue'));
+
+    expect(find.text('Get this Mac ready'), findsOneWidget);
+    expect(canPress(tester, 'Continue'), isFalse);
+    expect(canPress(tester, 'Prepare image'), isFalse, reason: 'it needs tart');
+    await press(tester, buttonNamed('Install…').first);
+    expect(find.text('Install tart?'), findsOneWidget);
+    expect(find.text('brew install openai/tools/tart openai/tools/softnet'), findsOneWidget);
+    await tester.ensureVisible(buttonNamed('Install'));
+    await tester.tap(buttonNamed('Install'));
+    await tester.pump();
+    expect(find.text('Working…'), findsOneWidget);
+    await _finishJob(tester);
+    expect(client.jobs.requests.single.arguments, {'runtime': 'tart', 'method': 'brew'});
+    expect(find.widgetWithText(AppRow, 'installed ✓'), findsOneWidget);
+
+    await tester.ensureVisible(buttonNamed('Prepare image'));
+    await tester.tap(buttonNamed('Prepare image'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Preparing the runner image — this takes a while…'), findsOneWidget);
+    expect(canPress(tester, 'Continue'), isTrue, reason: 'the image can go on in the background');
+    await tester.tap(buttonNamed('Continue'));
+    await tester.pump();
+    expect(find.textContaining('Image:  still being prepared (about 60 GB)'), findsOneWidget);
+    expect(find.textContaining('Runs on:  macOS jobs (tart)'), findsOneWidget);
+    expect(find.textContaining('•  acme — GitHub, account github'), findsOneWidget);
+    expect(find.text('Ready to start.'), findsOneWidget);
+    expect(buttonNamed('Skip for now'), findsNothing);
+    await _finishJob(tester);
+    expect(find.textContaining('Capacity:  tart 100%'), findsOneWidget);
+
+    await press(tester, find.byType(AppSwitch));
+    await press(tester, buttonNamed('Start fleet'));
+    expect(find.byType(SetupWizard), findsNothing);
+    expect(shellOf(tester).section, Section.fleet);
+    expect(find.text('Running'), findsOneWidget);
+    expect((await client.config.read()).config!.autostart!.value, false);
+  });
+
+  testWidgets('a fleet that does not start says why, and the wizard stays', (tester) async {
+    final client = _client(docker: ToolState.installed)..accounts.stored['github'] = ForgeId.github;
+    client.config.settings = {
+      'accounts': [
+        {'name': 'github', 'scope': 'acme', 'instance': 'https://github.example.com'},
+        {'name': 'work', 'scope': 'other'},
+      ],
+      'docker': {'enabled': true},
+    };
+    client.accounts.stored['work'] = ForgeId.github;
+    await _open(tester, client, step: 3);
+    expect(find.textContaining('•  acme @ https://github.example.com — GitHub, account github'), findsOneWidget);
+    expect(find.textContaining('•  other — GitHub, account work'), findsOneWidget);
+    await pressRefused(tester, client, buttonNamed('Start fleet'));
+    expect(find.text("Couldn't start the fleet"), findsOneWidget);
+    await press(tester, buttonNamed('OK'));
+    expect(find.byType(SetupWizard), findsOneWidget);
+    await press(tester, buttonNamed('Start fleet'));
+    expect(find.byType(SetupWizard), findsNothing);
+  });
+
+  testWidgets('what is typed survives a resize and going back a step', (tester) async {
+    await _open(tester, _client());
+    await press(tester, find.widgetWithText(ForgeChip, 'Gitea'));
+    await typeInto(tester, 'Gitea server address', 'https://git.example.com');
+    await typeInto(tester, 'Gitea access token', 'half');
+    String typed(String field) => tester.widget<TextField>(fieldNamed(field)).controller!.text;
+    await resize(tester, const Size(350, 500));
+    expect(typed('Gitea access token'), 'half');
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    await _skip(tester, 1);
+    await press(tester, buttonNamed('Back'));
+    await resize(tester, const Size(1000, 900));
+    expect([typed('Gitea server address'), typed('Gitea access token')], ['https://git.example.com', 'half']);
+  });
+
+  testWidgets('says in a narrow window what is there and what is missing', (tester) async {
+    await _open(tester, _client(), step: 3, size: const Size(350, 900));
+    expect(find.text('not chosen yet'), findsOneWidget);
+    expect(find.text('nothing yet'), findsOneWidget);
+    expect(find.text('Still needed'), findsOneWidget);
+    await press(tester, buttonNamed('Back'));
+    await press(tester, buttonNamed('Back'));
+    expect(find.text('Connect your code'), findsOneWidget);
+  });
+
+  testWidgets('a narrow review of a ready machine', (tester) async {
+    final client = _client(tart: ToolState.installed, docker: ToolState.installed)
+      ..accounts.stored['github'] = ForgeId.github
+      ..accounts.imageState = SetupImageState.building;
+    client.config.settings = {
+      'accounts': [
+        {'name': 'github', 'scope': 'acme'},
+      ],
+      'docker': {'enabled': true},
+      'runtimes': {
+        'budget': {'tart': 0.7, 'docker': 0.3},
+      },
+    };
+    await _open(tester, client, step: 3, size: const Size(350, 900));
+    expect(find.text('acme — GitHub, account github'), findsOneWidget);
+    expect(find.text('macOS jobs (tart) and Linux jobs (Docker)'), findsOneWidget);
+    expect(find.text('still being prepared (about 60 GB)'), findsOneWidget);
+    expect(find.text('tart 70% · Docker 30%'), findsOneWidget);
+    expect(find.text('Ready to start.'), findsOneWidget);
+  });
+
+  testWidgets('switches the only Linux runtime on, and the user can switch it off', (tester) async {
+    await _open(tester, _client(docker: ToolState.installed), step: 2);
+    expect(
+      find.text("tart isn't installed, so Docker is on for Linux jobs. Change it below any time."),
+      findsOneWidget,
+    );
+    expect((_isOn(tester, 'Docker'), canPress(tester, 'Continue')), (true, true));
+    expect(buttonNamed('Set up Linux jobs…'), findsNothing);
+    await _skip(tester, 1);
+    expect(find.textContaining("Linux jobs only (Docker) — macOS jobs need tart, which isn't set up"), findsOneWidget);
+    await press(tester, buttonNamed('Back'));
+    await press(tester, _runtime('Docker'));
+    expect((_isOn(tester, 'Docker'), canPress(tester, 'Continue')), (false, false));
+  });
+
+  testWidgets('helps to choose a Linux runtime', (tester) async {
+    final client = _client(container: ToolState.stopped, tart: ToolState.installed);
+    await _open(tester, client, step: 2);
+    await press(tester, buttonNamed('Set up Linux jobs…'));
+    expect(find.text('Choose a Linux runtime'), findsOneWidget);
+    expect(find.text('Docker Desktop, OrbStack or colima'), findsOneWidget);
+    expect(buttonNamed('Use it'), findsOneWidget);
+    await press(tester, buttonNamed('Install & use it'));
+    expect(find.text('Choose a Linux runtime'), findsNothing);
+    expect(find.text('Install Docker?'), findsOneWidget);
+    expect(_isOn(tester, 'Docker'), isTrue);
+
+    await press(tester, find.widgetWithText(ChoiceBox, 'Colima + Docker CLI'));
+    expect(find.text('brew install colima docker && colima start'), findsOneWidget);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await press(tester, buttonNamed('Copy Command'));
+    expect((copied, buttonNamed('Copied').evaluate().length), ('brew install colima docker && colima start', 1));
+    await press(tester, buttonNamed('Cancel'));
+    expect(find.text('Install Docker?'), findsNothing);
+
+    await press(tester, buttonNamed('Set up Linux jobs…'));
+    await tester.ensureVisible(buttonNamed('Start service & use it'));
+    await tester.tap(buttonNamed('Start service & use it'));
+    await tester.pump();
+    await tester.pump();
+    expect(canPress(tester, 'Install…'), isFalse, reason: 'one thing at a time');
+    await _finishJob(tester);
+    expect(client.jobs.requests.single.arguments['method'], 'start-service');
+    expect(find.text('Done.'), findsOneWidget);
+  });
+
+  testWidgets('installs, starts and builds from the list, and says when that does not start', (tester) async {
+    final client = _client(container: ToolState.stopped);
+    client.config.settings = {
+      'docker': {'enabled': false},
+      'container': {'enabled': true},
+    };
+    await _open(tester, client, step: 2);
+    Future<void> refused(String button, String title) async {
+      await pressRefused(tester, client, buttonNamed(button));
+      expect(find.text(title), findsOneWidget);
+      await press(tester, buttonNamed('OK'));
+    }
+
+    await refused('Start service', "Couldn't start the install");
+    await press(tester, buttonNamed('Start service'));
+    await _finishJob(tester);
+    await refused('Build image…', "Couldn't start the build");
+    await press(tester, buttonNamed('Build image…'));
+    await _finishJob(tester);
+    expect(client.jobs.requests.last.kind, JobKind.buildImage);
+    expect(client.jobs.requests.last.arguments, {'runtime': 'appleContainer'});
+
+    await press(tester, buttonNamed('Install…').last);
+    expect(find.text('Install Docker?'), findsOneWidget);
+    await refused('Install', "Couldn't start the install");
+  });
+
+  testWidgets('a switch that is not saved says why', (tester) async {
+    final client = _client(tart: ToolState.installed);
+    await _open(tester, client, step: 2);
+    client.config.check = (_) => 'read only';
+    await press(tester, _runtime('Docker'));
+    expect(find.textContaining('Not saved — '), findsOneWidget);
+    expect(_isOn(tester, 'Docker'), isFalse);
+  });
+
+  testWidgets('tart can run Linux', (tester) async {
+    final client = _client(tart: ToolState.installed)..accounts.imageState = SetupImageState.ready;
+    await _open(tester, client, step: 2);
+    await press(tester, _runtime('Tart (Linux VM)'));
+    expect(find.textContaining('Your fleet labels include “macos”'), findsOneWidget);
+    expect(find.text('Base image saved. Rebuild the image for it to take effect.'), findsOneWidget);
+    await _skip(tester, 1);
+    expect(find.textContaining('Runs on:  Linux jobs only (Tart (Linux VM))'), findsOneWidget);
+  });
+
+  testWidgets('rebuilds the image after a question', (tester) async {
+    final client = _client(tart: ToolState.installed)..accounts.imageState = SetupImageState.ready;
+    await _open(tester, client, step: 2);
+    expect(find.text('tahoe-base ready ✓'), findsOneWidget);
+    await press(tester, buttonNamed('Rebuild image…'));
+    expect(find.text('Rebuild the runner image?'), findsOneWidget);
+    await press(tester, buttonNamed('Cancel'));
+    expect(client.jobs.requests, isEmpty);
+    await press(tester, buttonNamed('Rebuild image…'));
+    await pressRefused(tester, client, buttonNamed('Rebuild'));
+    expect(find.text("Couldn't start the build"), findsOneWidget);
+  });
+
+  testWidgets('without Homebrew it shows where to get things', (tester) async {
+    final desktop = FakeDesktop();
+    await _open(tester, _client()..accounts.hasHomebrew = false, step: 2, desktop: desktop);
+    await press(tester, buttonNamed('Install…').first);
+    expect(find.text("Homebrew isn't installed"), findsOneWidget);
+    await press(tester, buttonNamed('Get Homebrew'));
+    await press(tester, buttonNamed('Download tart'));
+    expect(desktop.opened, ['https://brew.sh', 'https://tart.run/']);
+  });
+
+  testWidgets('splits the machine and shows how toolchains work', (tester) async {
+    final desktop = FakeDesktop();
+    final client = _client(tart: ToolState.installed, docker: ToolState.installed);
+    client.config.settings = {
+      'docker': {'enabled': true},
+    };
+    await _open(tester, client, step: 3, desktop: desktop);
+    await press(tester, find.byTooltip('Tune it (optional)'));
+    expect(find.text('Shares always total 100%. tart gets what the others leave: 100%.'), findsOneWidget);
+    await press(tester, find.byTooltip('Docker, share in %: more'));
+    expect(find.text('Shares always total 100%. tart gets what the others leave: 95%.'), findsOneWidget);
+    client.config.check = (_) => 'read only';
+    await press(tester, find.byTooltip('Docker, share in %: more'));
+    expect(find.textContaining('Not saved — '), findsOneWidget);
+    expect(tester.widget<AppStepper>(find.byType(AppStepper)).value, 5);
+
+    await press(tester, buttonNamed('Copy').first);
+    expect(buttonNamed('Copied'), findsOneWidget);
+    await press(tester, buttonNamed('Read the docs: per-project toolchains'));
+    expect(desktop.opened, ['${ToolchainsGuide.docs}']);
+    await press(tester, find.byTooltip('Tune it (optional)'));
+    expect(find.byType(ToolchainsGuide), findsNothing);
+  });
+
+  testWidgets('one runtime needs no split', (tester) async {
+    await _open(tester, _client(), step: 3);
+    await press(tester, find.byTooltip('Tune it (optional)'));
+    expect(find.textContaining("Only one runtime is enabled, so there's nothing to split."), findsOneWidget);
+  });
+
+  testWidgets('another system has no Mac jobs', (tester) async {
+    final client = _client(docker: ToolState.installed)..host.system = HostSystem.linux;
+    await _open(tester, client, step: 2);
+    expect(find.text('Get this machine ready'), findsOneWidget);
+    expect(find.text('macOS jobs (optional)'), findsNothing);
+    expect(find.byType(AppCheckbox), findsOneWidget);
+    expect(find.text('Docker is installed, so it is on for Linux jobs. Change it any time.'), findsOneWidget);
+    await press(tester, _runtime('Docker'));
+    expect(find.text('Set up something to run jobs on (step 2): Docker.'), findsOneWidget);
+    await press(tester, _runtime('Docker'));
+    await _skip(tester, 1);
+    expect(find.textContaining('Runs on:  Linux jobs (Docker)'), findsOneWidget);
+    await press(tester, find.byTooltip('Tune it (optional)'));
+    expect(find.textContaining('Mac'), findsNothing);
+  });
+
+  testWidgets('a tool that cannot run here says why', (tester) async {
+    await _open(tester, _client(container: ToolState.unsupported), step: 2);
+    expect(find.text('not supported — needs macOS 26 on Apple silicon'), findsOneWidget);
+    expect(tester.widget<AppCheckbox>(_runtime('Apple container')).onChanged, isNull);
+  });
+
+  testWidgets('opens the file, and says when it does not load', (tester) async {
+    final desktop = FakeDesktop();
+    await _open(tester, _client()..config.problem = 'line 1: tab', desktop: desktop);
+    expect(find.textContaining('config.yaml has a problem — line 1: tab.'), findsOneWidget);
+    expect(canPress(tester, 'Continue'), isFalse);
+    await press(tester, buttonNamed('Open config.yaml'));
+    expect(desktop.opened, ['/Users/me/.kinhin/config.yaml']);
+  });
+
+  testLayout(
+    'Setup, step 1',
+    _client,
+    open: (tester) async {
+      await tester.pumpAndSettle();
+      await press(tester, find.widgetWithText(ForgeChip, 'GitHub'));
+    },
+  );
+  testLayout(
+    'Setup, step 2',
+    _client,
+    open: (tester) async {
+      await tester.pumpAndSettle();
+      await _skip(tester, 1);
+      final install = tester.widget<AppButton>(find.byType(AppButton).first);
+      install.onPressed!();
+      await tester.pumpAndSettle();
+    },
+  );
+  testLayout(
+    'Setup, step 3',
+    () => _client(tart: ToolState.installed, docker: ToolState.installed)
+      ..config.settings = {
+        'docker': {'enabled': true},
+      },
+    open: (tester) async {
+      await tester.pumpAndSettle();
+      await _skip(tester, 2);
+      await press(tester, find.byType(IconButton).first);
+    },
+  );
+}

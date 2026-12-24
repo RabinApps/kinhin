@@ -1,0 +1,115 @@
+{
+  "notSaved": "לא נשמר — {reason}",
+  "notApplied": "שינוי התצורה לא הוחל",
+  "language": {
+    "title": "שפה"
+  },
+  "launch": {
+    "title": "הפעלה",
+    "startFleet": "הפעל את הצי בהתחברות"
+  },
+  "commandLine": {
+    "title": "כלי שורת פקודה",
+    "subtitle": "שימוש ב-`kinhin` במסוף.",
+    "installed": "מותקן",
+    "otherCopy": "מצביע על עותק אחר של kinhin",
+    "foreign": "כבר מותקן kinhin אחר",
+    "notInstalled": "לא מותקן",
+    "foreignFrom": "{path}‏ ({source}). ‏kinhin משאיר אותו כפי שהוא.",
+    "foreignAt": "{path}. ‏kinhin משאיר אותו כפי שהוא.",
+    "linksInto": "הפקודה תקושר אל {folder}.",
+    "noFolder": "אין תיקייה שניתן לכתוב אליה: ‎/opt/homebrew/bin, ‎/usr/local/bin או ‎~/.local/bin.",
+    "notBundled": "זמין ב-kinhin.app המותקן.",
+    "needsMove": "יש להעביר קודם את kinhin לתיקיית היישומים.",
+    "install": "התקנת כלי שורת הפקודה",
+    "useThisCopy": "להשתמש בעותק הזה",
+    "pathHint": "אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH."
+  },
+  "files": {
+    "title": "קבצים",
+    "openConfig": "פתיחת קובץ תצורה",
+    "openLogs": "פתיחת תיקיית היומנים"
+  },
+  "telemetry": {
+    "title": "טלמטריה",
+    "send": "שליחת טלמטריה",
+    "on": "הטלמטריה פועלת ומייצאת: {signals}.",
+    "notRunning": "הטלמטריה מופעלת ב-config.yaml אך אינה פועלת. ייתכן ש-OTEL_SDK_DISABLED מוגדר, או שהמייצאים לא הצליחו להתחיל; ראו ביומנים.",
+    "waiting": "הטלמטריה מופעלת ב-config.yaml ותתחיל יחד עם הצי.",
+    "off": "הטלמטריה כבויה.",
+    "unreachable": "לא ניתן לקרוא את מצב הטלמטריה של ה-daemon: {reason}",
+    "exportedBy": "מיוצא על ידי ה-daemon.",
+    "prometheusAddress": "כתובת Prometheus",
+    "noProblems": "לא דווחו בעיות ייצוא.",
+    "recentProblem": "בעיית ייצוא {when} ({count} עד כה): {message}",
+    "lastProblem": "בעיית הייצוא האחרונה {when} ({count} עד כה): {message}",
+    "turnedOn": "הטלמטריה הופעלה ב-config.yaml.",
+    "turnedOff": "הטלמטריה כובתה ב-config.yaml.",
+    "addressSaved": "כתובת Prometheus נשמרה ב-config.yaml.",
+    "addressRemoved": "נקודת הקצה של Prometheus הוסרה מ-config.yaml.",
+    "hint": "כתובת האספן, האותות ושאר ההגדרות נקבעים ב-config.yaml. את פרטי ההתחברות לאספן יש לשים במשתנה הסביבה OTEL_EXPORTER_OTLP_HEADERS, לעולם לא בקובץ."
+  },
+  "webhook": {
+    "name": "שם",
+    "defaultSeverity": "ברירת מחדל"
+  },
+  "daemon": {
+    "title": "מצב daemon",
+    "subtitleMac": "הצי רץ ב-LaunchAgent ברקע שממשיך לפעול אחרי היציאה מ-kinhin.",
+    "installed": "מותקן",
+    "running": "פועל",
+    "serving": "משרת את הצי",
+    "notServing": "לא משרת",
+    "restart": "הפעלה מחדש של הדמון",
+    "install": "התקנת daemon…",
+    "uninstall": "הסרת daemon…",
+    "restarting": "מפעיל מחדש את הדמון…",
+    "installing": "מתקין את ה-daemon…",
+    "uninstalling": "מסיר את ה-daemon…",
+    "uninstallHint": "הסרת ההתקנה עוצרת את הצי. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
+    "confirmTitle": "להסיר את ה-daemon?",
+    "confirmMessage": "הצי ייעצר, המכונות הווירטואליות יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
+    "confirm": "הסר התקנה",
+    "binaryMissing": "ה-LaunchAgent של ה-daemon מותקן אך הקובץ הבינארי שלו חסר — הריצו `kinhin daemon uninstall` כדי להסיר אותו",
+    "mismatch": "הדמון ברקע מריץ את {daemon}, והיישום הוא {app}.",
+    "olderBuild": "הדמון ברקע מריץ גרסה ישנה יותר מהיישום ({app}).",
+    "useThisCopy": "להשתמש בעותק של היישום"
+  },
+  "sandbox": {
+    "users": "משתמשי ארגז החול",
+    "ready": "מותקן",
+    "notInstalled": "לא מותקן",
+    "needsAttention": "דורש טיפול",
+    "missing": "משתמשי ארגז החול אינם מותקנים. עד אז משימות strict בארגז חול נדחות.",
+    "broken": "משתמשי ארגז החול אינם מוכנים. ייתכן שמשימות strict בארגז חול יידחו.",
+    "installWith": "התקן את משתמשי ארגז החול והכלים שלהם בטרמינל (פקודה אחת):",
+    "repairWith": "תקן אותם בטרמינל (פקודה אחת):",
+    "copyCommand": "העתקת הפקודה"
+  },
+  "reset": {
+    "title": "איפוס",
+    "action": "איפוס kinhin…",
+    "preparing": "מכין את האיפוס…",
+    "scopeTitle": "איפוס kinhin",
+    "scopeMessage": "בחרו מה למחוק. במסך הבא יופיע בדיוק מה יימחק — אי אפשר לבטל פעולה זו.",
+    "next": "המשך",
+    "planTitle": "לאפס את kinhin — {scope}?",
+    "wordTitle": "הקלידו reset לאישור",
+    "wordMessage": "kinhin ימחק לצמיתות את כל מה שמופיע למעלה. אין ביטול ושום דבר לא נשמר.",
+    "wordHint": "הקלידו {word}",
+    "erase": "מחיקה",
+    "scopes": {
+      "sandbox": "משתמשי ארגז החול"
+    }
+  },
+  "feedback": {
+    "title": "משוב"
+  },
+  "support": {
+    "title": "תמיכה ב-kinhin",
+    "open": "תמיכה ב-kinhin…",
+    "message": "kinhin חינמי ונבנה על ידי מפתח אחד. תרומות ונותני חסות מחזיקים אותו בחיים.",
+    "wantLogo": "רוצים את הלוגו שלכם כאן?",
+    "becomeSponsor": "להיות נותן חסות"
+  }
+}

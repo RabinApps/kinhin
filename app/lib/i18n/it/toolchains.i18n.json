@@ -1,0 +1,93 @@
+{
+  "guide": {
+    "intro": "Ogni repo ha bisogno dei propri toolchain e in questa app non si sceglie nulla. Dichiararli nel .kinhin/config.yml del repo (o nel più vecchio .kinhin.yml; abilitato da una voce projects: con repo_file: true in config.yaml), oppure elencarli direttamente in projects[].toolchains in config.yaml.",
+    "neither": "I repo senza nessuno dei due ricevono la semplice immagine di base, senza toolchain integrati. I loro job possono comunque eseguire `kinhin-toolchain install` per ogni job.",
+    "docs": "Leggere la documentazione: toolchain per progetto",
+    "repoFile": {
+      "title": "Nel repo: .kinhin/config.yml",
+      "note": "Salvarlo come .kinhin/config.yml nel repo, poi abilitarlo in config.yaml con il secondo snippet."
+    },
+    "honor": {
+      "title": "In config.yaml: rispetta il file del repo",
+      "note": "Disattivato per impostazione predefinita: un file del repo sceglie cosa viene installato su questo Mac."
+    },
+    "direct": {
+      "title": "In config.yaml: toolchain elencati direttamente",
+      "note": "Nessun file del repo necessario. Queste versioni valgono per ogni repo corrispondente."
+    }
+  },
+  "repos": {
+    "title": "Repo",
+    "baseImage": "Immagine di base: {name}",
+    "source": {
+      "repoFile": ".kinhin/config.yml rispettato",
+      "project": "Toolchain dei progetti",
+      "none": "Nessun toolchain",
+      "others": "Nessun toolchain creato"
+    },
+    "detail": {
+      "repoFileWithFallback": "Le versioni provengono da .kinhin/config.yml (o dal più vecchio .kinhin.yml) nel repo, sul branch/tag di ogni job. Usati quando un repo non ha un file utilizzabile: i toolchain del progetto qui sotto.",
+      "repoFile": "Le versioni provengono da .kinhin/config.yml (o dal più vecchio .kinhin.yml) nel repo, sul branch/tag di ogni job. Senza un file utilizzabile, i job usano l'immagine di base.",
+      "project": "Il .kinhin/config.yml del repo viene ignorato (repo_file è disattivato); si applicano queste versioni.",
+      "none": "Nessun toolchain in questa voce di progetto e repo_file è disattivato: i job usano l'immagine di base.",
+      "others": "Nessun toolchain creato: i job usano l'immagine di base (possono comunque eseguire `kinhin-toolchain install` per ogni job)."
+    }
+  },
+  "images": {
+    "lastUsed": "ultimo uso {when}",
+    "repoFileTitle": "Immagini da file .kinhin/config.yml",
+    "repoFileSubtitle": "Immagini derivate non coperte da alcun elenco fisso di toolchain. Le versioni provengono da file del repo al momento del job."
+  },
+  "inspect": {
+    "image": "Immagine"
+  },
+  "base": {
+    "title": "Immagini di base",
+    "subtitle": "L'immagine da cui parte ogni job. Le immagini per repo con toolchain sono clonate da essa.",
+    "defaultImage": "predefinito",
+    "macos": "Immagine macOS (tart)",
+    "appleContainer": "Immagine Linux (container Apple)",
+    "docker": "Immagine Linux (Docker)",
+    "rebuild": "Ricostruisci immagine di base…",
+    "confirmTitle": "Ricostruire {image}?",
+    "confirmMessage": "Questo sostituisce l'immagine di base con una nuova che contiene solo gli agenti runner. Può richiedere 10–30 minuti e scarica molti dati. Le immagini per repo con toolchain vengono create separatamente, quando un job ne ha bisogno.",
+    "confirm": "Ricostruisci immagine",
+    "running": "Ricostruzione di {image}… può richiedere tempo.",
+    "succeeded": "Ricostruzione completata: {image} ✓",
+    "cancelled": "Annullato: l'immagine precedente è intatta"
+  },
+  "catalog": {
+    "examples": "Esempi",
+    "stacksNote": "Ricette incluse: più strumenti installati insieme.",
+    "examplesNote": "Copiare in .kinhin/config.yml in un repo (o in config.yaml).",
+    "bothSystems": "macOS · Linux",
+    "macosOnly": "Solo macOS",
+    "linuxOnly": "Solo Linux",
+    "latest": "ultima",
+    "noVersion": "nessuna @version",
+    "requires": "richiede {names} nelle specifiche (mai installato implicitamente)",
+    "bakeTitle": "Come vengono create le immagini",
+    "bake": "I toolchain di ogni progetto vengono creati una sola volta in un'immagine clonata dall'immagine di base, così insiemi identici tra repo condividono un'immagine. Un job in coda ricava il proprio insieme da .kinhin/config.yml (o .kinhin.yml) del repo sul branch o tag del job (solo se la voce del progetto ha repo_file: true), poi dai toolchains della voce del progetto. I repo senza nessuno dei due ricevono la semplice immagine di base e possono comunque eseguire kinhin-toolchain install per ogni job. Se l'immagine non è ancora creata, la creazione parte in background e nel frattempo il job usa l'immagine di base; i job successivi usano l'immagine creata. Le pull request da fork non usano mai il file del repo. Le immagini derivate inutilizzate, o oltre il limite di immagini, vengono eliminate.",
+    "platforms": "Le voci solo macOS (ad esempio react-native) vengono saltate nelle immagini Linux. Gli strumenti senza @version (php, dotnet, yamllint, composer) installano la versione corrente della piattaforma.",
+    "goNode": {
+      "title": "Go + Node",
+      "note": "Due linguaggi fissati. I repo che risolvono allo stesso insieme condividono un'immagine."
+    },
+    "web": {
+      "title": "App web con pnpm e Playwright",
+      "note": "pnpm e Playwright richiedono Node, quindi è elencato anche node."
+    },
+    "flutter": {
+      "title": "Stack Flutter",
+      "note": "macOS e Linux. La versione dopo @ è la versione dell'SDK Flutter."
+    },
+    "expo": {
+      "title": "Expo (React Native con Node)",
+      "note": "Lo stack expo richiede Node, quindi node è in specs."
+    },
+    "jvm": {
+      "title": "JVM con Gradle",
+      "note": "gradle richiede un JDK, quindi è elencato anche java."
+    }
+  }
+}

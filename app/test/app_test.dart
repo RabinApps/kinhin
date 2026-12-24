@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
-import 'package:kinhin_app/client/fake_kinhin_client.dart';
+import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/main.dart' as program;
 import 'package:kinhin_app/rpc/support_directory.dart';
