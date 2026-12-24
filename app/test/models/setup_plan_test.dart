@@ -1,17 +1,24 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
-import 'package:kinhin_app/schema/accounts.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../support/plain_edits.dart';
 
+SetupToolStatus _tool(RuntimeId runtime, SetupToolState state, [RunnerImageState image = RunnerImageState.missing]) =>
+    SetupToolStatus(
+      runtime: runtime,
+      state: state,
+      options: const [],
+      image: RunnerImage(name: 'image', state: image),
+    );
+
 SetupPlan _plan({
   Map<String, Object?> config = const {},
-  ToolState tart = ToolState.missing,
-  ToolState container = ToolState.missing,
-  ToolState docker = ToolState.missing,
-  SetupImageState image = SetupImageState.missing,
+  SetupToolState tart = SetupToolState.missing,
+  SetupToolState container = SetupToolState.missing,
+  SetupToolState docker = SetupToolState.missing,
+  RunnerImageState image = RunnerImageState.missing,
   bool connected = true,
   bool building = false,
   List<RuntimeId> runtimes = const [RuntimeId.tart, RuntimeId.appleContainer, RuntimeId.docker, RuntimeId.host],
@@ -27,14 +34,13 @@ SetupPlan _plan({
     daemonVersion: '1',
   ),
   config: Config.fromJson(config),
-  status: SetupStatus(
+  status: SetupStatusReply(
+    homebrew: true,
     tools: [
-      SetupTool(runtime: RuntimeId.tart, state: tart),
-      SetupTool(runtime: RuntimeId.appleContainer, state: container),
-      SetupTool(runtime: RuntimeId.docker, state: docker),
+      _tool(RuntimeId.tart, tart, image),
+      _tool(RuntimeId.appleContainer, container),
+      _tool(RuntimeId.docker, docker),
     ],
-    image: 'tahoe-base',
-    imageState: image,
   ),
   connected: connected,
   buildingImage: building,
@@ -50,34 +56,35 @@ void main() {
 
   test('something to run jobs on: tart with its image, or a runtime that is on and installed', () {
     bool ready(SetupPlan plan) => plan.blockers(SetupStep.machine).isEmpty;
-    expect(ready(_plan(tart: ToolState.installed)), isFalse, reason: 'no image');
-    expect(ready(_plan(tart: ToolState.installed, image: SetupImageState.ready)), isTrue);
-    expect(
-      ready(_plan(tart: ToolState.installed, image: SetupImageState.building)),
-      isTrue,
-      reason: 'it goes on',
-    );
-    expect(ready(_plan(tart: ToolState.installed, building: true)), isTrue);
+    expect(ready(_plan(tart: SetupToolState.installed)), isFalse, reason: 'no image');
+    expect(ready(_plan(tart: SetupToolState.installed, image: RunnerImageState.ready)), isTrue);
+    expect(ready(_plan(tart: SetupToolState.installed, building: true)), isTrue, reason: 'it goes on');
     const on = {
       'docker': {'enabled': true},
     };
-    expect(ready(_plan(docker: ToolState.installed)), isFalse, reason: 'it is off');
+    expect(ready(_plan(docker: SetupToolState.installed)), isFalse, reason: 'it is off');
     expect(ready(_plan(config: on)), isFalse, reason: 'it is not installed');
-    expect(ready(_plan(config: on, docker: ToolState.stopped)), isTrue);
+    expect(ready(_plan(config: on, docker: SetupToolState.stopped)), isTrue);
   });
 
   test('offers what the machine can run', () {
-    expect(_plan(container: ToolState.unsupported).linuxChoices, [LinuxChoice.docker, LinuxChoice.tart]);
+    expect(_plan(container: SetupToolState.unsupported).linuxChoices, [LinuxChoice.docker, LinuxChoice.tart]);
     expect(_plan(runtimes: const [RuntimeId.docker]).linuxChoices, [LinuxChoice.docker]);
     expect(_plan(runtimes: const [RuntimeId.docker]).tool(RuntimeId.tart), isNull);
   });
 
   test('switches on the only thing there is', () {
-    expect(_plan(docker: ToolState.installed, container: ToolState.installed).obviousChoice, LinuxChoice.docker);
-    expect(_plan(container: ToolState.stopped).obviousChoice, LinuxChoice.appleContainer);
+    expect(
+      _plan(docker: SetupToolState.installed, container: SetupToolState.installed).obviousChoice,
+      LinuxChoice.docker,
+    );
+    expect(_plan(container: SetupToolState.stopped).obviousChoice, LinuxChoice.appleContainer);
     expect(_plan().obviousChoice, isNull);
-    expect(_plan(docker: ToolState.installed, tart: ToolState.installed).obviousChoice, isNull);
-    expect(_plan(docker: ToolState.installed, config: const {'container': <String, Object?>{}}).obviousChoice, isNull);
+    expect(_plan(docker: SetupToolState.installed, tart: SetupToolState.installed).obviousChoice, isNull);
+    expect(
+      _plan(docker: SetupToolState.installed, config: const {'container': <String, Object?>{}}).obviousChoice,
+      isNull,
+    );
   });
 
   test('a section without a switch is on, and a switch can be text', () {
@@ -129,7 +136,7 @@ void main() {
     const docker = {
       'docker': {'enabled': true},
     };
-    final whole = _plan(tart: ToolState.installed, docker: ToolState.installed, config: docker);
+    final whole = _plan(tart: SetupToolState.installed, docker: SetupToolState.installed, config: docker);
     expect([whole.isSplit, whole.remainderPool], [false, RuntimeId.tart]);
     expect(whole.shares, {RuntimeId.tart: 100, RuntimeId.docker: 0});
     expect(plainEdits([whole.shareEdit(RuntimeId.docker, 30), whole.shareEdit(RuntimeId.docker, 100)]), [
@@ -142,8 +149,8 @@ void main() {
     ]);
 
     final split = _plan(
-      tart: ToolState.installed,
-      docker: ToolState.installed,
+      tart: SetupToolState.installed,
+      docker: SetupToolState.installed,
       config: const {
         ...docker,
         'runtimes': {
@@ -154,6 +161,6 @@ void main() {
     );
     expect([split.isSplit, split.remainderPool], [true, RuntimeId.docker]);
     expect(split.shares, {RuntimeId.tart: 40, RuntimeId.docker: 60});
-    expect(_plan(docker: ToolState.installed, config: docker).remainderPool, RuntimeId.docker);
+    expect(_plan(docker: SetupToolState.installed, config: docker).remainderPool, RuntimeId.docker);
   });
 }

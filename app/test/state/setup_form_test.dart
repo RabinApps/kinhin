@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
-import 'package:kinhin_app/schema/accounts.dart';
 import 'package:kinhin_app/state/accounts_controller.dart';
 import 'package:kinhin_app/state/accounts_form.dart';
 import 'package:kinhin_app/state/config_controller.dart';
@@ -44,7 +43,7 @@ void main() {
 
   test('switches the only runtime on once, and then leaves the choice to the user', () async {
     final it = _Setup();
-    it.client.accounts.tools[RuntimeId.docker] = ToolState.installed;
+    it.client.accounts.tools[RuntimeId.docker] = SetupToolState.installed;
     await it.open();
     it.form.show(SetupStep.machine);
     await pumpEventQueue();
@@ -71,19 +70,19 @@ void main() {
 
   test('starts the service of a runtime that has one', () async {
     final it = _Setup();
-    it.client.accounts.tools[RuntimeId.appleContainer] = ToolState.stopped;
+    it.client.accounts.tools[RuntimeId.appleContainer] = SetupToolState.stopped;
     await it.open();
     await it.form.use(LinuxChoice.appleContainer);
     expect(it.client.jobs.requests.single.arguments, {'runtime': 'appleContainer', 'method': 'start-service'});
     expect([it.form.isWorking, it.form.workedOn], [true, RuntimeId.appleContainer]);
     await pumpEventQueue(times: 100);
     expect(it.form.isWorking, isFalse);
-    expect(it.form.plan!.tool(RuntimeId.appleContainer)!.state, ToolState.installed, reason: 'it looked again');
+    expect(it.form.plan!.tool(RuntimeId.appleContainer)!.state, SetupToolState.installed, reason: 'it looked again');
   });
 
   test('the fleet can start while the image is prepared', () async {
     final it = _Setup();
-    it.client.accounts.tools[RuntimeId.tart] = ToolState.installed;
+    it.client.accounts.tools[RuntimeId.tart] = SetupToolState.installed;
     await it.open();
     await it.form.turn(LinuxChoice.tart, on: true);
     expect(it.form.imageIsOutdated, isTrue);
@@ -97,8 +96,8 @@ void main() {
   test('the share and the start at login are in the file', () async {
     final it = _Setup();
     it.client.accounts.tools
-      ..[RuntimeId.tart] = ToolState.installed
-      ..[RuntimeId.docker] = ToolState.installed;
+      ..[RuntimeId.tart] = SetupToolState.installed
+      ..[RuntimeId.docker] = SetupToolState.installed;
     await it.open();
     await it.form.turn(LinuxChoice.docker, on: true);
     await it.form.share(RuntimeId.docker, 25);

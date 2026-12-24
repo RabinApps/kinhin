@@ -100,7 +100,7 @@ class _Pool extends StatelessWidget {
     final words = t.runtimesPage.pools;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final built = view.status?.tools[RuntimeId.appleContainer]?.builtImages?.contains(pool.image);
+    final built = view.status?.tools[RuntimeId.appleContainer]?.status.builtImages?.contains(pool.image);
     final issue = context.watch<CapacityController>().issueOf(const {IdleFloor.pool}, name: pool.name);
     AppButton button(String label, String name, VoidCallback onPressed) =>
         AppButton(label, semanticLabel: name, small: true, onPressed: view.enabled ? onPressed : null);

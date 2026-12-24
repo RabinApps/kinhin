@@ -1,6 +1,5 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../schema/accounts.dart';
 import '../schema/background_job.dart';
 import '../schema/config_file.dart';
 import '../schema/host_info.dart';
@@ -45,14 +44,14 @@ enum LinuxChoice {
 
 /// How ready the machine is to run jobs, by its tools and by `config.yaml`.
 final class SetupPlan {
-  /// Creates the plan for [host]. [connected] says whether an account is ready, and `buildingImage` whether tart's image
+  /// Creates the plan for [host]. [connected] says whether an account is ready, and [buildingImage] whether tart's image
   /// is on its way.
   const SetupPlan({
     required this.host,
     required this.config,
     required this.status,
     required this.connected,
-    required this._buildingImage,
+    required this.buildingImage,
   });
 
   /// The machine.
@@ -62,12 +61,13 @@ final class SetupPlan {
   final Config config;
 
   /// The machine's tools.
-  final SetupStatus status;
+  final SetupStatusReply status;
 
   /// Whether an account has a token and something to serve.
   final bool connected;
 
-  final bool _buildingImage;
+  /// Whether tart's image is on its way. The fleet can start meanwhile.
+  final bool buildingImage;
 
   /// What turning on "Tart (Linux VM)" starts from.
   static const linuxVmImage = 'ghcr.io/cirruslabs/ubuntu:latest';
@@ -75,12 +75,12 @@ final class SetupPlan {
   static final _linuxVmImages = RegExp(r'^ghcr\.io/cirruslabs/(ubuntu|debian|fedora)(:latest)?(@|$)');
 
   /// The tool of [runtime]; null when this machine has no use for it.
-  SetupTool? tool(RuntimeId runtime) =>
+  SetupToolStatus? tool(RuntimeId runtime) =>
       host.runtimes.contains(runtime) ? status.tools.where((tool) => tool.runtime == runtime).firstOrNull : null;
 
   /// Whether the tool of [runtime] is there. A stopped service counts: it only has to be started.
   bool isInstalled(RuntimeId runtime) => switch (tool(runtime)?.state) {
-    ToolState.installed || ToolState.stopped => true,
+    SetupToolState.installed || SetupToolState.stopped => true,
     _ => false,
   };
 
@@ -118,7 +118,7 @@ final class SetupPlan {
   /// What this machine can offer for Linux jobs.
   List<LinuxChoice> get linuxChoices => [
     for (final choice in LinuxChoice.values)
-      if (tool(choice.runtime) case SetupTool(:final state) when state != ToolState.unsupported) choice,
+      if (tool(choice.runtime) case SetupToolStatus(:final state) when state != SetupToolState.unsupported) choice,
   ];
 
   /// The container runtimes that are switched on and installed.
@@ -127,11 +127,11 @@ final class SetupPlan {
       if (isOn(choice) && isInstalled(choice.runtime)) choice.runtime,
   ];
 
-  /// Whether tart can run jobs now.
-  bool get tartReady => isInstalled(RuntimeId.tart) && status.imageState == SetupImageState.ready;
+  /// Whether tart's image is there.
+  bool get isTartImageReady => tool(RuntimeId.tart)?.image.state == RunnerImageState.ready;
 
-  /// Whether tart's image is on its way. The fleet can start meanwhile.
-  bool get buildingImage => _buildingImage || status.imageState == SetupImageState.building;
+  /// Whether tart can run jobs now.
+  bool get tartReady => isInstalled(RuntimeId.tart) && isTartImageReady;
 
   /// What keeps the user from leaving [step]. The last step needs all of it.
   List<SetupBlocker> blockers(SetupStep step) => [

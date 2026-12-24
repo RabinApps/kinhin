@@ -26,7 +26,6 @@ import 'package:kinhin_app/models/runtimes/runtime_settings.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
-import 'package:kinhin_app/schema/accounts.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/queue_eta.dart';
@@ -283,10 +282,16 @@ void main() {
     SetupPlan plan() => SetupPlan(
       host: it.host.value!,
       config: it.config.value!.config!,
-      status: const SetupStatus(
-        tools: [SetupTool(runtime: RuntimeId.docker, state: ToolState.installed)],
-        image: 'kinhin',
-        imageState: SetupImageState.missing,
+      status: const SetupStatusReply(
+        homebrew: false,
+        tools: [
+          SetupToolStatus(
+            runtime: RuntimeId.docker,
+            state: SetupToolState.installed,
+            options: [],
+            image: RunnerImage(name: 'kinhin', state: RunnerImageState.missing),
+          ),
+        ],
       ),
       connected: true,
       buildingImage: false,

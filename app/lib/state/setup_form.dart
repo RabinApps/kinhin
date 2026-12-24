@@ -5,7 +5,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../models/setup_plan.dart';
 import '../rpc/rpc_failure.dart';
-import '../schema/accounts.dart';
 import '../schema/background_job.dart';
 import '../schema/config_file.dart';
 import 'accounts_form.dart';
@@ -116,8 +115,8 @@ final class SetupForm extends ChangeNotifier {
     final state = plan?.tool(choice.runtime)?.state;
     await turn(choice, on: true);
     if (_failure != null) return;
-    if (state == ToolState.missing) installing = choice.runtime;
-    if (state == ToolState.stopped) await startService(choice.runtime);
+    if (state == SetupToolState.missing) installing = choice.runtime;
+    if (state == SetupToolState.stopped) await startService(choice.runtime);
   }
 
   /// Gives [runtime] a share of [percent] of the machine.

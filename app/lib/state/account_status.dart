@@ -1,7 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_failure.dart';
-import '../schema/accounts.dart';
 
 /// The line of an account: what it is, or how the last thing the user did with it ended.
 sealed class AccountStatus {
@@ -71,7 +70,7 @@ final class TokenChecked extends AccountStatus {
   const TokenChecked(this.check);
 
   /// The verdict.
-  final TokenCheck check;
+  final ForgeProbeCheck check;
 }
 
 /// The account is in `config.yaml` with a new scope or server.

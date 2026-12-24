@@ -67,7 +67,7 @@ class LinuxImageBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.t.runtimesPage;
     final tool = view.status?.tools[runtime];
-    final built = tool?.builtImages?.contains(image) ?? false;
+    final built = tool?.status.builtImages?.contains(image) ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

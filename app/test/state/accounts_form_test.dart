@@ -86,7 +86,7 @@ void main() {
     expect(card.token, 'secret', reason: 'it was not sent');
     card.server = 'https://git.example.com';
     await card.connect();
-    expect((card.status as NowServing).scope, 'acme/api');
+    expect((card.status as TokenChecked).check.message, 'Token works against acme/api');
     expect(it.saved('gitea'), ('acme/api', 'https://git.example.com'));
   });
 

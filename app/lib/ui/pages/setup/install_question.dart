@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/accounts.dart';
 import '../../../state/setup_form.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
@@ -21,7 +21,7 @@ class InstallQuestion extends StatefulWidget {
   final SetupForm form;
 
   /// The tool.
-  final SetupTool tool;
+  final SetupToolStatus tool;
 
   /// Whether Homebrew is there.
   final bool hasHomebrew;
@@ -101,8 +101,8 @@ class _InstallQuestionState extends State<InstallQuestion> {
                   },
                 ),
               ],
-              if (option?.download case final page? when command == null || needsBrew)
-                AppButton(t.download(tool: name), onPressed: () => openAddress(context, '$page')),
+              if (option?.manualUrl case final page? when command == null || needsBrew)
+                AppButton(t.download(tool: name), onPressed: () => openAddress(context, page)),
               if (needsBrew) AppButton(t.getBrew, onPressed: () => openAddress(context, '$_homebrew')),
               AppButton(context.t.common.cancel, onPressed: () => widget.form.installing = null),
             ],

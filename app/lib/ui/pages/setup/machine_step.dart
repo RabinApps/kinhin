@@ -6,7 +6,6 @@ import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
 import '../../../models/runtimes/runtime_settings.dart';
 import '../../../models/setup_plan.dart';
-import '../../../schema/accounts.dart';
 import '../../../schema/config_file.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../../state/setup_form.dart';
@@ -60,7 +59,7 @@ class MacJobsCard extends StatelessWidget {
   Future<void> _build(BuildContext context) async {
     final t = context.t.setup;
     final sure =
-        plan.status.imageState != SetupImageState.ready ||
+        !plan.isTartImageReady ||
         await confirmDanger(
           context,
           title: t.mac.rebuildTitle,
@@ -76,9 +75,9 @@ class MacJobsCard extends StatelessWidget {
     final t = context.t.setup;
     final tart = plan.tool(RuntimeId.tart)!;
     final installed = plan.isInstalled(RuntimeId.tart);
-    final ready = plan.status.imageState == SetupImageState.ready;
+    final ready = plan.isTartImageReady;
     final free = enabled && !form.isWorking;
-    final image = plan.status.image;
+    final image = tart.image.name;
     final settings = RuntimeSettings(plan.config);
     return AppCard(
       widthClass: widthClass,
@@ -89,7 +88,7 @@ class MacJobsCard extends StatelessWidget {
           title: t.mac.tart,
           lines: [context.t.toolState(tart)],
           buttons: [
-            if (tart.state == ToolState.missing)
+            if (tart.state == SetupToolState.missing)
               AppButton(
                 t.tools.install,
                 small: true,
@@ -99,7 +98,7 @@ class MacJobsCard extends StatelessWidget {
           ],
         ),
         if (form.installing == RuntimeId.tart)
-          InstallQuestion(form, tart, hasHomebrew: plan.status.hasHomebrew, enabled: free),
+          InstallQuestion(form, tart, hasHomebrew: plan.status.homebrew, enabled: free),
         AppRow(
           title: t.mac.baseImage,
           lines: [
@@ -219,7 +218,7 @@ class LinuxJobsCard extends StatelessWidget {
             key: ValueKey(installing),
             form,
             plan.tool(installing)!,
-            hasHomebrew: plan.status.hasHomebrew,
+            hasHomebrew: plan.status.homebrew,
             enabled: free,
           ),
         if (plan.sendsMacJobsToLinux) Note(t.linux.macosLabel, color: colors.warn),
@@ -240,7 +239,7 @@ class _Runtime extends StatelessWidget {
   final SetupForm form;
   final SetupPlan plan;
   final LinuxChoice choice;
-  final SetupTool tool;
+  final SetupToolStatus tool;
   final bool enabled;
 
   @override
@@ -249,15 +248,15 @@ class _Runtime extends StatelessWidget {
     final isTart = choice == LinuxChoice.tart;
     final name = context.t.linuxName(choice);
     final isOn = plan.isOn(choice);
-    final possible = isTart ? plan.isInstalled(RuntimeId.tart) : tool.state != ToolState.unsupported;
+    final possible = isTart ? plan.isInstalled(RuntimeId.tart) : tool.state != SetupToolState.unsupported;
     final button = switch (tool.state) {
-      ToolState.missing when !isTart => AppButton(
+      SetupToolState.missing when !isTart => AppButton(
         t.tools.install,
         small: true,
         semanticLabel: context.t.common.about(action: t.tools.install, name: name),
         onPressed: enabled ? () => form.installing = tool.runtime : null,
       ),
-      ToolState.stopped when !isTart => AppButton(
+      SetupToolState.stopped when !isTart => AppButton(
         t.tools.startService,
         small: true,
         semanticLabel: context.t.common.about(action: t.tools.startService, name: name),
@@ -265,7 +264,7 @@ class _Runtime extends StatelessWidget {
             ? () => runAction(context, () => form.startService(tool.runtime), failureTitle: t.install.failed)
             : null,
       ),
-      ToolState.installed when isOn => AppButton(
+      SetupToolState.installed when isOn => AppButton(
         t.linux.buildImage,
         small: true,
         semanticLabel: context.t.common.about(action: t.linux.buildImage, name: name),
@@ -378,8 +377,8 @@ class _Chooser extends StatelessWidget {
               ],
               buttons: [
                 _use(context, choice, switch (plan.tool(choice.runtime)!.state) {
-                  ToolState.missing => t.linux.installAndUse,
-                  ToolState.stopped => t.linux.startAndUse,
+                  SetupToolState.missing => t.linux.installAndUse,
+                  SetupToolState.stopped => t.linux.startAndUse,
                   _ => t.linux.use,
                 }),
               ],

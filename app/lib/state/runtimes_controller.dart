@@ -32,7 +32,7 @@ final class RuntimesController extends LiveController<RuntimesStatus> {
   Future<RuntimesStatus> fetch() => _client.runtimesStatus();
 
   /// Installs [runtime]'s tool with [option]. With [prepareImage] its base image follows.
-  Future<void> install(RuntimeId runtime, InstallOption option, {bool prepareImage = false}) => _start(
+  Future<void> install(RuntimeId runtime, InstallChoice option, {bool prepareImage = false}) => _start(
     installPlace(runtime),
     JobRequest(
       JobKind.installTool,

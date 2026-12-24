@@ -2,7 +2,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/setup_plan.dart';
-import '../../../schema/accounts.dart';
 import '../../../state/accounts_form.dart';
 import '../accounts/accounts_words.dart';
 
@@ -48,12 +47,12 @@ extension SetupWords on Translations {
   };
 
   /// How far [tool] is.
-  String toolState(SetupTool tool) => switch (tool) {
-    SetupTool(state: ToolState.installed) => setup.tools.installed,
-    SetupTool(state: ToolState.stopped) => setup.tools.stopped,
-    SetupTool(state: ToolState.missing, :final problem?) => setup.tools.missingBecause(reason: problem),
-    SetupTool(state: ToolState.missing) => setup.tools.missing,
-    SetupTool(state: ToolState.unsupported, :final problem) => setup.tools.unsupported(reason: problem ?? ''),
+  String toolState(SetupToolStatus tool) => switch (tool) {
+    SetupToolStatus(state: SetupToolState.installed) => setup.tools.installed,
+    SetupToolStatus(state: SetupToolState.stopped) => setup.tools.stopped,
+    SetupToolStatus(state: SetupToolState.missing, :final problem?) => setup.tools.missingBecause(reason: problem),
+    SetupToolStatus(state: SetupToolState.missing) => setup.tools.missing,
+    SetupToolStatus(:final problem) => setup.tools.unsupported(reason: problem ?? ''),
   };
 
   /// What the fleet will run on.

@@ -5,7 +5,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../models/accounts.dart';
 import '../rpc/rpc_failure.dart';
-import '../schema/accounts.dart';
 import 'account_status.dart';
 import 'accounts_controller.dart';
 import 'config_controller.dart';
@@ -214,8 +213,8 @@ final class AccountForm {
   SavedAccount? get saved => savedAccount(_form._config.value?.config, name);
 
   /// What is known of its token; null when there is none.
-  Credential? get credential => switch (_form._accounts.credential(forge, name)) {
-    Credential(state: CredentialState.missing) => null,
+  StoredCredential? get credential => switch (_form._accounts.credential(forge, name)) {
+    StoredCredential(state: CredentialState.missing) => null,
     final credential => credential,
   };
 
@@ -233,16 +232,23 @@ final class AccountForm {
       _last ??
       switch (credential) {
         null => const NotConnected(),
-        Credential(state: CredentialState.locked, :final problem) => StoreLocked(problem ?? ''),
+        StoredCredential(state: CredentialState.locked, :final problem) => StoreLocked(problem ?? ''),
         _ => const TokenStored(),
       };
 
-  AccountTarget get _target => AccountTarget(
-    forge: forge,
-    name: name,
-    scope: _scope.trim(),
-    instance: _server.trim().isEmpty ? null : _server.trim(),
-  );
+  /// What to ask the forge: whether [token], or the stored one, can serve what was typed.
+  ForgeProbeRequest _question([String? token]) {
+    final (scope, server) = _typed;
+    return ForgeProbeRequest(
+      forge: forge,
+      name: name,
+      scope: scope.isEmpty ? null : scope,
+      instance: server.isEmpty ? null : server,
+      token: token,
+    );
+  }
+
+  (String scope, String server) get _typed => (_scope.trim(), _server.trim());
 
   /// Checks the pasted token with the forge, stores it when it works, and saves the scope and server that were typed
   /// before. The field is emptied as soon as the token is stored; one that was not stays, so that the user can correct it
@@ -255,7 +261,7 @@ final class AccountForm {
     _checking = true;
     _say(const CheckingToken());
     try {
-      final answer = await _form._accounts.probe(_target, token: token);
+      final answer = await _form._accounts.probe(_question(token));
       final check = answer.check;
       if (answer.problem case final problem?) return _say(TokenRefused(problem));
       // A card keeps a token that cannot serve this scope, since the user can choose another one. The other accounts
@@ -263,9 +269,9 @@ final class AccountForm {
       if (!isMain && check != null && !check.ok) return _say(TokenChecked(check));
       await _form._accounts.saveToken(forge, name, token);
       _token = '';
-      repositories = answer.repositories;
+      repositories = answer.repositories ?? const [];
       _listed = true;
-      _say(Connected(answer.visible));
+      _say(Connected(answer.visible ?? 0));
       final saved = await _save();
       if (saved && check != null) _say(TokenChecked(check));
     } on RpcFailure catch (failure) {
@@ -277,13 +283,13 @@ final class AccountForm {
 
   /// Saves the scope and the server in `config.yaml`, once there is a token.
   Future<void> commit() async {
-    final AccountTarget(:scope, :instance) = _target;
+    final (scope, server) = _typed;
     if (!hasToken || _checking || scope.isEmpty) return;
-    if (saved case final saved? when saved.scope == scope && saved.server == (instance ?? '')) return;
+    if (saved case final saved? when saved.scope == scope && saved.server == server) return;
     if (!await _save() || forge != ForgeId.github) return;
     try {
       // GitHub can say whether the stored token manages the runners of the new scope.
-      final TokenCheck? check = (await _form._accounts.probe(_target)).check;
+      final ForgeProbeCheck? check = (await _form._accounts.probe(_question())).check;
       if (check != null) _say(TokenChecked(check));
     } on RpcFailure {
       // The scope is saved, and that is what the line says.
@@ -292,12 +298,12 @@ final class AccountForm {
 
   /// False when the file did not take it.
   Future<bool> _save() async {
-    final AccountTarget(:scope, :instance) = _target;
+    final (scope, server) = _typed;
     if (scope.isEmpty) return true;
     try {
       final changed = await editWhenIdle(
         _form._config,
-        (config) => saveAccountEdits(config, forge: forge, name: name, scope: scope, server: instance ?? ''),
+        (config) => saveAccountEdits(config, forge: forge, name: name, scope: scope, server: server),
       );
       if (changed) _say(NowServing(scope));
       return true;
@@ -324,7 +330,7 @@ final class AccountForm {
 
   Future<void> _list() async {
     try {
-      final seen = (await _form._accounts.probe(_target)).repositories;
+      final seen = (await _form._accounts.probe(_question())).repositories ?? const [];
       _form._set(() => repositories = seen);
     } on RpcFailure {
       // The picker stays empty; the user can type.

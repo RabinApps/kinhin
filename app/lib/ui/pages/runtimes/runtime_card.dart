@@ -74,10 +74,10 @@ class RuntimeSettingsCard extends StatelessWidget {
       if (isHost)
         AppBadge(words.card.unisolated, color: colors.error)
       else if (on && tool != null)
-        switch (tool.health) {
-          RuntimeHealth.ready => AppBadge(words.card.ready, color: colors.ok),
-          RuntimeHealth.missing => AppBadge(words.card.missing(tool: t.toolName(runtime)), color: colors.error),
-          RuntimeHealth.broken => AppBadge(words.card.needsAttention, color: colors.warn),
+        switch (tool.status.health) {
+          RuntimeToolHealth.ready => AppBadge(words.card.ready, color: colors.ok),
+          RuntimeToolHealth.missing => AppBadge(words.card.missing(tool: t.toolName(runtime)), color: colors.error),
+          _ => AppBadge(words.card.needsAttention, color: colors.warn),
         },
       if (on && defaultRuntimeOf(view.settings, view.host.runtimes) == runtime)
         AppBadge(words.card.kDefault, color: colors.accentText),
@@ -92,8 +92,8 @@ class RuntimeSettingsCard extends StatelessWidget {
           title: t.runtimeCardTitle(runtime, view.host),
           subtitle: isHost
               ? (onMac ? words.host.detailMac : words.host.detailOther)
-              : on && tool != null && tool.labels.isNotEmpty
-              ? words.labels(labels: tool.labels.join(', '))
+              : on && tool != null && tool.status.labels.isNotEmpty
+              ? words.labels(labels: tool.status.labels.join(', '))
               : null,
           badges: beside ? const [] : badges,
           trailing: Row(
@@ -106,7 +106,7 @@ class RuntimeSettingsCard extends StatelessWidget {
           ),
           children: [
             if (isHost) Note(words.host.noSwitch),
-            if (on && tool != null && tool.health == RuntimeHealth.broken && tool.serviceRunning != false)
+            if (on && tool != null && tool.status.health == RuntimeToolHealth.broken && tool.serviceRunning != false)
               _ProblemRow(tool),
             if (!isHost && tool != null && (on || !tool.installed)) _ToolRow(runtime, tool, view),
             if (on)
@@ -163,9 +163,9 @@ class _ProblemRow extends StatelessWidget {
     final t = context.t.runtimesPage.card;
     final controller = context.read<RuntimesController>();
     return AppRow(
-      title: tool.problem ?? t.needsAttention,
+      title: tool.status.problem ?? t.needsAttention,
       buttons: [
-        if (tool.appPath case final app?)
+        if (tool.status.appPath case final app?)
           AppButton(
             t.openDocker,
             small: true,
@@ -198,18 +198,18 @@ class _ToolRow extends StatelessWidget {
         AppRow(
           title: runtime == RuntimeId.appleContainer ? words.containerService : runtime.raw,
           lines: [
-            [?tool.source, ?tool.path].join(' · '),
+            [?tool.status.source, ?tool.status.path].join(' · '),
           ],
           value: switch (tool) {
             RuntimeTool(installed: true) when stopped => words.serviceStopped,
             RuntimeTool(installed: true, serviceRunning: true) => '${words.installed} · ${words.serviceRunning}',
             RuntimeTool(installed: true) => words.installed,
-            RuntimeTool(:final blocked?) => words.unsupported(reason: blocked),
+            RuntimeTool(status: RuntimeToolStatus(:final blocked?)) => words.unsupported(reason: blocked),
             RuntimeTool(:final missingPath?) => words.missingPath(path: missingPath),
             _ => words.notInstalled,
           },
           buttons: [
-            if (!tool.installed && tool.blocked == null)
+            if (!tool.installed && tool.status.blocked == null)
               AppButton(
                 words.install,
                 small: true,
@@ -229,8 +229,10 @@ class _ToolRow extends StatelessWidget {
         ),
         JobPanel(
           RuntimesController.installPlace(runtime),
-          commandOf: (request) =>
-              tool.installOptions.where((option) => option.id == request.arguments['option']).firstOrNull?.command,
+          commandOf: (request) => tool.status.installOptions
+              .where((option) => option.id == request.arguments['option'])
+              .firstOrNull
+              ?.command,
         ),
       ],
     );
