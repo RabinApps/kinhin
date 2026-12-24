@@ -2,7 +2,6 @@
   "subtitle": "How jobs and tasks are kept apart from your Mac and from each other.",
   "subtitleMachine": "How jobs and tasks are kept apart from this machine and from each other.",
   "openConfig": "Open config.yaml",
-  "openConfigFailed": "Couldn't open the file",
   "saveFailed": "Couldn't save the setting",
   "banner": {
     "ownUserAllowed": "Tested live against hostile jobs. A task sandboxed as your own user can read the variables of your other programs, and the xcode profile also reaches launchd and your temp folder.",

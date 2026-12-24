@@ -9,8 +9,8 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
-import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
+import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -179,6 +179,47 @@ void main() {
     expect(level.last, 2);
     await showWidget(tester, const AppSegments(value: 1, options: {1: 'All'}, onChanged: null));
     expect(tester.widget<TextButton>(find.byType(TextButton)).onPressed, isNull);
+  });
+
+  testWidgets('larger text needs a wider row to keep the buttons beside it', (tester) async {
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    double drop() => tester.getTopLeft(find.byType(AppButton)).dy - tester.getTopLeft(find.text('postgres')).dy;
+    await showWidget(
+      tester,
+      AppRow(
+        title: 'postgres',
+        buttons: [AppButton('Stop', onPressed: () {})],
+      ),
+    );
+    expect(drop(), lessThan(10));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pump();
+    expect(drop(), greaterThan(20));
+  });
+
+  testWidgets('a question is about danger unless it says otherwise', (tester) async {
+    await showWidget(tester, const SizedBox(height: 1));
+    final context = tester.element(find.byType(Scaffold));
+    ButtonKind kindOf(String label) => tester.widget<AppButton>(find.widgetWithText(AppButton, label)).kind;
+    final danger = confirmDanger(context, title: 'Delete it?', message: 'For ever.', confirm: 'Delete');
+    await tester.pumpAndSettle();
+    expect(kindOf('Delete'), ButtonKind.danger);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await danger, isFalse);
+    if (!context.mounted) return;
+    final long = confirmDanger(
+      context,
+      title: 'Run it?',
+      message: 'It takes long.',
+      confirm: 'Run',
+      kind: ButtonKind.primary,
+    );
+    await tester.pumpAndSettle();
+    expect(kindOf('Run'), ButtonKind.primary);
+    await tester.tap(find.text('Run'));
+    await tester.pumpAndSettle();
+    expect(await long, isTrue);
   });
 
   testWidgets('a row puts its answer beside the name, or under it', (tester) async {
@@ -355,6 +396,19 @@ void main() {
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
     expect(top('ready'), greaterThan(tester.getBottomLeft(find.text('Docker')).dy));
     expect(top('Linux jobs'), greaterThan(tester.getBottomLeft(find.text('default')).dy));
+  });
+
+  test('two pages share a poll, and the second starts before the first stops', () async {
+    final host = HostController(FakeHostClient(FakeConnection()));
+    addTearDown(host.dispose);
+    host
+      ..startPolling()
+      ..startPolling()
+      ..stopPolling();
+    await pumpEventQueue();
+    expect(host.isPolling, isTrue);
+    host.stopPolling();
+    expect(host.isPolling, isFalse);
   });
 
   testWidgets('a page can fill the height, and keep a bar in view', (tester) async {

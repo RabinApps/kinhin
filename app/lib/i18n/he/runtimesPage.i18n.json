@@ -91,7 +91,6 @@
     "removeNamed": "הסרת מאגר הקונטיינרים {name}",
     "off": "כבוי",
     "kDefault": "ברירת מחדל",
-    "defaultNamed": "מאגר ברירת מחדל {name}",
     "size": "{cpus} vCPU · {memory} GB",
     "max": "לכל היותר {n} בו-זמנית",
     "minIdle": "מינימום פנויים {n}",

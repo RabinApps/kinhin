@@ -90,7 +90,6 @@
     "removeNamed": "Rimuovi il pool di container {name}",
     "off": "Disattivato",
     "kDefault": "Predefinito",
-    "defaultNamed": "Pool predefinito {name}",
     "size": "{cpus} vCPU · {memory} GB",
     "max": "al massimo {n} alla volta",
     "minIdle": "min. inattivi {n}",

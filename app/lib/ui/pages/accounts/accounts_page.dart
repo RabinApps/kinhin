@@ -12,10 +12,10 @@ import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'accounts_words.dart';
+import 'config_problem.dart';
 import 'forge_card.dart';
 import 'forge_picker.dart';
 import 'more_accounts_card.dart';
-import 'open_outside.dart';
 
 /// The Accounts page: the forges that kinhin serves, with a card for each, and every other account.
 class AccountsPage extends StatelessWidget {

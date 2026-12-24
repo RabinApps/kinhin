@@ -69,7 +69,6 @@
   "more": {
     "title": "Weitere Accounts…",
     "subtitle": "Weitere Accounts (andere Org, zweiter Server, GitLab-Gruppe) mit eigenen Tokens bedienen.",
-    "pastePersonal": "Persönliches Zugriffstoken einfügen",
     "add": "Account hinzufügen",
     "name": "Name",
     "nameHint": "Name, z. B. work",

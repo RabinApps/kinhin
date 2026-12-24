@@ -7,8 +7,8 @@ import '../../../state/setup_form.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/code_box.dart';
+import '../../components/open_target.dart';
 import '../../components/run_action.dart';
-import '../accounts/open_outside.dart';
 import 'setup_words.dart';
 
 /// Asks how to install a tool, and shows the command before it runs.
@@ -99,8 +99,8 @@ class _InstallQuestionState extends State<InstallQuestion> {
                 ),
               ],
               if (option?.download case final page? when command == null || needsBrew)
-                AppButton(t.download(tool: name), onPressed: () => openPage(context, page)),
-              if (needsBrew) AppButton(t.getBrew, onPressed: () => openPage(context, _homebrew)),
+                AppButton(t.download(tool: name), onPressed: () => openAddress(context, '$page')),
+              if (needsBrew) AppButton(t.getBrew, onPressed: () => openAddress(context, '$_homebrew')),
               AppButton(context.t.common.cancel, onPressed: () => widget.form.installing = null),
             ],
           ),

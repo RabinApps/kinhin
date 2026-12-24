@@ -6,7 +6,6 @@
   "openDaemonSettings": "Open Daemon Settings",
   "readOnly": "Tasks are read-only until the daemon is back.",
   "openConfig": "Open config.yaml",
-  "cannotOpen": "Couldn't open {path}",
   "empty": {
     "title": "No tasks yet",
     "text": "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."

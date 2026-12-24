@@ -4,6 +4,7 @@ import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/desktop/desktop.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/theme/theme.dart';
@@ -19,6 +20,7 @@ Future<void> openApp(
   double textScale = 1,
   AppLocale locale = AppLocale.en,
   Desktop? desktop,
+  PreferencesStore? preferences,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -29,7 +31,7 @@ Future<void> openApp(
   // The other languages load like files do, so they need real time.
   await tester.runAsync(() => LocaleSettings.setLocale(locale));
   addTearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
-  await tester.pumpWidget(KinhinApp(client: client, desktop: desktop ?? FakeDesktop()));
+  await tester.pumpWidget(KinhinApp(client: client, desktop: desktop ?? FakeDesktop(), preferences: preferences));
   // Without its state the app has no timers, which a test may not leave behind.
   addTearDown(() => tester.pumpWidget(const SizedBox()));
   await tester.pump();

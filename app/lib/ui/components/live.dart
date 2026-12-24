@@ -26,13 +26,19 @@ class WhileShown extends StatefulWidget {
 class _WhileShownState extends State<WhileShown> {
   late final AppLifecycleListener _listener = AppLifecycleListener(onShow: _start, onHide: _stop);
 
+  bool _polling = false;
+
   void _start() {
+    if (_polling) return;
+    _polling = true;
     for (final controller in widget.controllers) {
       controller.startPolling();
     }
   }
 
   void _stop() {
+    if (!_polling) return;
+    _polling = false;
     for (final controller in widget.controllers) {
       controller.stopPolling();
     }

@@ -10,28 +10,31 @@ import 'i18n/translations.g.dart';
 import 'models/app_version.dart';
 import 'rpc/socket_channel.dart';
 import 'rpc/support_directory.dart';
-import 'state/app_preferences.dart';
 import 'state/accounts_controller.dart';
+import 'state/app_preferences.dart';
+import 'state/benchmarks_controller.dart';
 import 'state/capacity_controller.dart';
 import 'state/config_controller.dart';
+import 'state/containers_controller.dart';
 import 'state/eta_controller.dart';
 import 'state/fleet_controller.dart';
+import 'state/healing_controller.dart';
+import 'state/health_controller.dart';
 import 'state/host_controller.dart';
 import 'state/isolation_controller.dart';
 import 'state/jobs_controller.dart';
-import 'state/sheet_controllers.dart';
-import 'state/setup_controller.dart';
-import 'state/shell_model.dart';
-import 'state/toolchains_controller.dart';
+import 'state/logs_controller.dart';
 import 'state/preferences_store.dart';
-import 'state/settings_controller.dart';
-import 'state/shell_model.dart';
-import 'state/telemetry_controller.dart';
-import 'ui/pages/settings/language.dart';
-import 'state/tasks_controller.dart';
 import 'state/runtimes_controller.dart';
+import 'state/settings_controller.dart';
+import 'state/setup_controller.dart';
+import 'state/sheet_controllers.dart';
 import 'state/shell_model.dart';
 import 'state/split_controller.dart';
+import 'state/tasks_controller.dart';
+import 'state/telemetry_controller.dart';
+import 'state/toolchains_controller.dart';
+import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/theme/theme.dart';
 
@@ -52,15 +55,14 @@ KinhinClient chooseClient({
 
 /// The app. This is the only place that creates the state objects and hands them to the widgets.
 class KinhinApp extends StatelessWidget {
-  /// Creates the app on [client].
+  /// Creates the app on [client]. Without [preferences] the user's choices end with the program.
   const KinhinApp({
     super.key,
     required this.client,
     this.desktop = const SystemDesktop(),
     this.version = const AppVersion(String.fromEnvironment('KINHIN_VERSION')),
+    this.preferences,
   });
-  /// Creates the app on [client]. Without [preferences] the user's choices end with the program.
-  const KinhinApp({super.key, required this.client, this.desktop = const SystemDesktop(), this.preferences});
 
   /// How it reaches the daemon.
   final KinhinClient client;
@@ -70,6 +72,7 @@ class KinhinApp extends StatelessWidget {
 
   /// The app's version, which the release build passes in as `--dart-define=KINHIN_VERSION=…`.
   final AppVersion version;
+
   /// Where the app keeps its own settings.
   final PreferencesStore? preferences;
 
@@ -79,7 +82,7 @@ class KinhinApp extends StatelessWidget {
       Provider.value(value: desktop),
       Provider.value(value: version),
       ChangeNotifierProvider(create: (_) => AppPreferences(preferences ?? MemoryPreferencesStore())),
-      ChangeNotifierProvider(create: (_) => ShellModel()),
+      ChangeNotifierProvider(create: (context) => _shellOf(context.read())),
       ChangeNotifierProvider(create: (_) => FleetController(client)..startPolling()),
       ChangeNotifierProvider(create: (_) => HostController(client.host)..startPolling()),
       // The rest start when a page that shows them does (`WhileShown`), and keep what they know when it closes.
@@ -103,6 +106,11 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),
       ChangeNotifierProvider(create: (context) => CapacityController(context.read())),
       ChangeNotifierProvider(create: (context) => SplitController(context.read(), context.read())),
+      ChangeNotifierProvider(create: (_) => HealthController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => HealingController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => LogsController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => BenchmarksController(client.diagnostics)),
+      ChangeNotifierProvider(create: (_) => ContainersController(client.diagnostics)),
     ],
     child: TranslationProvider(
       child: Builder(
@@ -120,6 +128,17 @@ class KinhinApp extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The shell where the user left it. It writes each change back.
+ShellModel _shellOf(AppPreferences preferences) {
+  final shell = ShellModel(section: preferences.lastSection, sidebarFolded: preferences.sidebarFolded);
+  shell.addListener(
+    () => preferences
+      ..lastSection = shell.section
+      ..sidebarFolded = shell.sidebarFolded,
+  );
+  return shell;
 }
 
 /// Tells the fleet's poll whether the window is on screen.

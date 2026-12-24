@@ -17,6 +17,7 @@ abstract class LiveController<T extends Object> extends ChangeNotifier {
   }
 
   late final Poller _poller;
+  int _pollers = 0;
   int _lastLook = 0;
   bool _disposed = false;
 
@@ -48,11 +49,19 @@ abstract class LiveController<T extends Object> extends ChangeNotifier {
   bool get watched => _poller.watched;
   set watched(bool watched) => _poller.watched = watched;
 
-  /// Looks now, and then keeps looking until [stopPolling].
-  void startPolling() => _poller.start();
+  /// Whether anyone asked it to keep looking.
+  bool get isPolling => _pollers > 0;
 
-  /// Ends the poll. A look under way still finishes.
-  void stopPolling() => _poller.stop();
+  /// Looks now, and then keeps looking until everyone who asked for it called [stopPolling]. Two pages can share a
+  /// controller, and the next page starts before the one it replaces stops.
+  void startPolling() {
+    if (_pollers++ == 0) _poller.start();
+  }
+
+  /// Takes back one [startPolling]. A look under way still finishes.
+  void stopPolling() {
+    if (--_pollers == 0) _poller.stop();
+  }
 
   /// Asks once. The latest question wins: an older answer that arrives after it is dropped.
   Future<void> refresh() async {

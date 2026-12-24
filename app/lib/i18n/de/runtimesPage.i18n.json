@@ -89,7 +89,6 @@
     "removeNamed": "Container-Pool {name} entfernen",
     "off": "Aus",
     "kDefault": "Standard",
-    "defaultNamed": "Standardpool {name}",
     "size": "{cpus} vCPU · {memory} GB",
     "max": "höchstens {n} gleichzeitig",
     "minIdle": "min. Leerlauf {n}",

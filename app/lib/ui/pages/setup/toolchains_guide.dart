@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../i18n/translations.g.dart';
 import '../../components/basics.dart';
 import '../../components/code_box.dart';
+import '../../components/open_target.dart';
 import '../accounts/accounts_words.dart';
-import '../accounts/open_outside.dart';
 
 /// "Every repo needs its own toolchains", with the three files to copy.
 class ToolchainsGuide extends StatefulWidget {
@@ -68,7 +68,7 @@ class _ToolchainsGuideState extends State<ToolchainsGuide> {
         ],
         Note(t.none),
         const SizedBox(height: 8),
-        AppButton(t.docs, small: true, onPressed: () => openPage(context, ToolchainsGuide.docs)),
+        AppButton(t.docs, small: true, onPressed: () => openAddress(context, '${ToolchainsGuide.docs}')),
       ],
     );
   }

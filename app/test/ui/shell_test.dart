@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
+import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/shell_model.dart';
+import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/line_icon.dart';
 import 'package:kinhin_app/ui/components/page_layout.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
@@ -25,6 +27,34 @@ void main() {
       final title = find.descendant(of: find.byType(PageLayout), matching: find.text(name));
       expect(title, findsWidgets, reason: 'the page says where the user is');
     }
+  });
+
+  testWidgets('the way to support kinhin is under the sections, also in the drawer', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle));
+    for (final size in const [Size(1000, 680), Size(350, 500)]) {
+      await resize(tester, size);
+      if (size.width < 650) {
+        await tester.tap(find.byTooltip('Open navigation'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Support kinhin'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSheet), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSheet), findsNothing);
+    }
+  });
+
+  testWidgets('the app opens where the user left it', (tester) async {
+    final store = MemoryPreferencesStore();
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle), preferences: store);
+    shellOf(tester)
+      ..select(Section.isolation)
+      ..toggleSidebar();
+    await tester.pumpWidget(const SizedBox());
+    await openApp(tester, FakeKinhinClient(DemoFleet.idle), preferences: store);
+    expect((shellOf(tester).section, shellOf(tester).sidebarFolded), (Section.isolation, true));
   });
 
   testWidgets('the rail names its icons for a pointer and for a screen reader', (tester) async {

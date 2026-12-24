@@ -50,10 +50,13 @@ enum DiagnosticsPane {
 
 /// Where the user is in the window. One object instead of a stack of routes, so a resize never loses the place.
 final class ShellModel extends ChangeNotifier {
-  Section _section = Section.fleet;
+  /// Starts at [_section], with the sidebar as the user left it.
+  ShellModel({this._section = Section.fleet, this._sidebarFolded = false});
+
+  Section _section;
   DiagnosticsPane _diagnosticsPane = DiagnosticsPane.health;
   String? _openTask;
-  bool _sidebarFolded = false;
+  bool _sidebarFolded;
 
   /// The page on screen.
   Section get section => _section;

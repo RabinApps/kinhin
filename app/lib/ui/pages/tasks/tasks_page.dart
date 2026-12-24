@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../desktop/desktop.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../rpc/rpc_failure.dart';
 import '../../../schema/tasks.dart';
@@ -12,9 +11,9 @@ import '../../../state/task_detail_controller.dart';
 import '../../../state/tasks_controller.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_card.dart';
-import '../../components/app_dialog.dart';
 import '../../components/basics.dart';
 import '../../components/live.dart';
+import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
@@ -227,7 +226,7 @@ class _TasksPageState extends State<TasksPage> {
           problem,
           widthClass: widthClass,
           color: colors.error,
-          action: AppButton(t.openConfig, small: true, onPressed: () => _openConfig(context, config!.path)),
+          action: AppButton(t.openConfig, small: true, onPressed: () => openFileAt(context, config!.path)),
         ),
       if (tasks.value?.missedRun case final run?)
         AppBanner(
@@ -242,11 +241,5 @@ class _TasksPageState extends State<TasksPage> {
   void _seeRun(TaskRun run) {
     _shell.showTask(run.task);
     _open!.show(run.id).ignore();
-  }
-
-  Future<void> _openConfig(BuildContext context, String path) async {
-    final title = context.t.tasks.cannotOpen(path: path);
-    final opened = await context.read<Desktop>().openPath(path);
-    if (!opened && context.mounted) await showFailure(context, title: title, message: path);
   }
 }

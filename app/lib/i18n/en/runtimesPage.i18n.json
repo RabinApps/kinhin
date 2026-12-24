@@ -174,7 +174,6 @@
     "notBuilt": "not built",
     "off": "Off",
     "kDefault": "Default",
-    "defaultNamed": "Default pool {name}",
     "size": "{cpus} vCPU · {memory} GB",
     "max": "at most {n} at once",
     "minIdle": "min idle {n}",

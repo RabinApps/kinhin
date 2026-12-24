@@ -2,7 +2,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../desktop/desktop.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
 import '../../../schema/host_info.dart';
@@ -11,10 +10,10 @@ import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/isolation_controller.dart';
 import '../../components/app_banner.dart';
-import '../../components/app_dialog.dart';
 import '../../components/app_sheet.dart';
 import '../../components/basics.dart';
 import '../../components/live.dart';
+import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
@@ -42,12 +41,6 @@ class _IsolationPageState extends State<IsolationPage> {
   // Here and not in its card, which moves to another column when the window grows.
   String? _profile;
 
-  Future<void> _openConfig(String path) async {
-    final t = context.t.isolation;
-    if (await context.read<Desktop>().openPath(path) || !mounted) return;
-    await showFailure(context, title: t.openConfigFailed, message: path);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -72,7 +65,7 @@ class _IsolationPageState extends State<IsolationPage> {
               problem,
               widthClass: widthClass,
               color: context.colors.error,
-              action: AppButton(t.isolation.openConfig, small: true, onPressed: () => _openConfig(file!.path)),
+              action: AppButton(t.isolation.openConfig, small: true, onPressed: () => openFileAt(context, file!.path)),
             ),
           if (sandbox != null && info != null && info.system != HostSystem.windows)
             _HostileJobsBanner(widthClass: widthClass, onMac: onMac, ownUserAllowed: sandbox.ownUserAllowed),

@@ -71,7 +71,6 @@
   "more": {
     "title": "חשבונות נוספים…",
     "subtitle": "שירות חשבונות נוספים (ארגון אחר, שרת שני, קבוצת GitLab) עם טוקנים משלהם.",
-    "pastePersonal": "הדביקו personal access token",
     "add": "הוספת חשבון",
     "name": "שם",
     "nameHint": "שם, לדוגמה work",

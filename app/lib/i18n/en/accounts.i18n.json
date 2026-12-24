@@ -5,7 +5,6 @@
   },
   "configProblem": "config.yaml has a problem — {reason}. Fix it in Runtimes → Edit YAML.",
   "openConfig": "Open config",
-  "openFailed": "Couldn't open it",
   "picker": {
     "title": "Where does your code live?",
     "hint": "Select every forge kinhin should serve; each gets its own card below.",
@@ -85,7 +84,6 @@
     "title": "More accounts…",
     "subtitle": "Serve additional accounts (another org, a second server, a GitLab group) with their own tokens.",
     "hidden": "The add form is hidden until config.yaml loads.",
-    "pastePersonal": "Paste a personal access token",
     "add": "Add an account",
     "forge": "Forge",
     "name": "Name",

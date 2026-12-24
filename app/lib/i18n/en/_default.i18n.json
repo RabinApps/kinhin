@@ -11,7 +11,6 @@
   },
   "shell": {
     "openNavigation": "Open navigation",
-    "pageNotBuilt": "This page is not in the Flutter app yet. Use the current kinhin app for it.",
     "updateDaemon": "This page needs a newer daemon. Update the daemon to use it.",
     "connecting": "Connecting…",
     "notResponding": "Fleet not responding — {reason}"
@@ -27,7 +26,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyNamed": "Copy {name}",
-    "linkFailed": "Couldn't open the link",
+    "openFailed": "Couldn't open it",
     "add": "Add",
     "remove": "Remove",
     "edit": "Edit",

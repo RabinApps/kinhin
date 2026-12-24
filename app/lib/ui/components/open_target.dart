@@ -15,10 +15,5 @@ Future<void> openFileAt(BuildContext context, String path) =>
 
 Future<void> _open(BuildContext context, String target, Future<bool> opening) async {
   if (await opening || !context.mounted) return;
-  final t = context.t.settings;
-  await showFailure(
-    context,
-    title: t.cannotOpen(target: target),
-    message: target,
-  );
+  await showFailure(context, title: context.t.common.openFailed, message: target);
 }

@@ -70,7 +70,6 @@
   "more": {
     "title": "Autres comptes…",
     "subtitle": "Servez des comptes supplémentaires (une autre organisation, un second serveur, un groupe GitLab) avec leurs propres jetons.",
-    "pastePersonal": "Collez un jeton d’accès personnel",
     "add": "Ajouter un compte",
     "name": "Nom",
     "nameHint": "nom, p. ex. work",

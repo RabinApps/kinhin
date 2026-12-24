@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../i18n/translations.g.dart';
 import '../../components/basics.dart';
 import '../../components/line_icon.dart';
-import 'open_outside.dart';
+import '../../components/open_target.dart';
 import 'token_needs.dart';
 
 /// "Token permissions needed": what a token must be allowed to do, and the page to create it on.
@@ -75,8 +75,8 @@ class _TokenNeedsPanelState extends State<TokenNeedsPanel> {
                     label: t.createFor(kind: option.kind),
                     button: true,
                     excludeSemantics: true,
-                    onTap: () => openPage(context, page),
-                    child: AppButton(t.create, small: true, onPressed: () => openPage(context, page)),
+                    onTap: () => openAddress(context, '$page'),
+                    child: AppButton(t.create, small: true, onPressed: () => openAddress(context, '$page')),
                   ),
                 ),
             ],

@@ -88,7 +88,6 @@
     "removeNamed": "コンテナプール {name} を削除",
     "off": "オフ",
     "kDefault": "デフォルト",
-    "defaultNamed": "デフォルトプール {name}",
     "size": "{cpus} vCPU · {memory} GB",
     "max": "同時に最大 {n}",
     "minIdle": "最小待機 {n}",

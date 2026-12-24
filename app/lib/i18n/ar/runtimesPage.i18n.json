@@ -93,7 +93,6 @@
     "removeNamed": "إزالة مجمّع الحاويات {name}",
     "off": "متوقف",
     "kDefault": "الافتراضي",
-    "defaultNamed": "المجمّع الافتراضي {name}",
     "size": "{cpus} vCPU · {memory} GB",
     "max": "{n} كحد أقصى في وقت واحد",
     "minIdle": "الحد الأدنى للخامل {n}",

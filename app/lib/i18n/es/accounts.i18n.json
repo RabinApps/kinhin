@@ -70,7 +70,6 @@
   "more": {
     "title": "Más cuentas…",
     "subtitle": "Atiende cuentas adicionales (otra organización, un segundo servidor, un grupo de GitLab) con sus propios tokens.",
-    "pastePersonal": "Pega un token de acceso personal",
     "add": "Agregar una cuenta",
     "name": "Nombre",
     "nameHint": "nombre, p. ej. trabajo",

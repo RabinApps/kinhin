@@ -1,0 +1,70 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
+/// The least a line of the log must be to show.
+enum LogLevel {
+  /// Every line.
+  debug,
+
+  /// Information and up.
+  info,
+
+  /// Warnings and errors.
+  warn,
+
+  /// Only errors.
+  error,
+}
+
+/// The lines of the log to show.
+final class LogFilter {
+  /// Creates a filter. An empty [query] matches every line.
+  const LogFilter({this.query = '', this.minLevel = LogLevel.debug});
+
+  /// What the message, the component or the level contains, in capitals or not.
+  final String query;
+
+  /// The least level.
+  final LogLevel minLevel;
+
+  /// Whether [entry] shows. A level that this version does not know shows only among all lines.
+  bool matches(LogEntry entry) {
+    final level = LogLevel.values.asNameMap()[entry.level] ?? LogLevel.debug;
+    if (level.index < minLevel.index) return false;
+    final wanted = query.toLowerCase();
+    return [entry.message, entry.component, entry.level].any((text) => text.toLowerCase().contains(wanted));
+  }
+}
+
+/// The daemon's log as far as this app saw it. It keeps lines that the daemon has dropped, or lost in a restart.
+final class LogBuffer {
+  /// How many lines it keeps.
+  static const capacity = 2000;
+
+  /// How far it grows past [capacity], so that lines are dropped seldom and many at once.
+  static const slack = 500;
+
+  final List<LogEntry> _entries = [];
+  int _lastSeq = 0;
+
+  /// The lines, the oldest first.
+  List<LogEntry> get entries => List.unmodifiable(_entries);
+
+  /// Adds what is new in [answer], the daemon's newest lines.
+  void add(List<LogEntry> answer) {
+    if (answer.isEmpty) return;
+    // A restarted daemon counts from the start again.
+    if (answer.last.seq < _lastSeq) _lastSeq = 0;
+    _entries.addAll(answer.where((entry) => entry.seq > _lastSeq));
+    _lastSeq = answer.last.seq;
+    if (_entries.length > capacity + slack) _entries.removeRange(0, _entries.length - capacity);
+  }
+}
+
+/// A line for the clipboard: `2026-12-24 12:04:11 [info] [fleet] runner vm-a1 started`, in local time, as in the log
+/// files.
+String logLine(LogEntry entry) {
+  // Further lines are indented, so text inside a message cannot pass for a line of its own.
+  final message = entry.message.replaceAll('\n', '\n    ');
+  final time = entry.timestamp.toDateTime().toLocal().toIso8601String().substring(0, 19).replaceFirst('T', ' ');
+  return '$time [${entry.level}] [${entry.component}] $message';
+}

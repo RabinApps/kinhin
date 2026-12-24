@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../i18n/translations.g.dart';
 import '../../state/shell_model.dart';
 import '../components/line_icon.dart';
+import '../sheets/support_sheet.dart';
 import '../theme/colors.dart';
 
 /// A section's name.
@@ -49,37 +50,56 @@ class Navigation extends StatelessWidget {
         color: colors.surfaceMuted,
         border: BorderDirectional(end: BorderSide(color: colors.line)),
       ),
-      child: ListView(
-        padding: const EdgeInsets.all(8),
+      child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
-            child: Row(
-              spacing: 8,
-              mainAxisAlignment: iconsOnly ? MainAxisAlignment.center : MainAxisAlignment.start,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(8),
               children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.accentText, width: 2.6),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
+                  child: Row(
+                    spacing: 8,
+                    mainAxisAlignment: iconsOnly ? MainAxisAlignment.center : MainAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.accentText, width: 2.6),
+                        ),
+                      ),
+                      if (!iconsOnly) Expanded(child: Text('kinhin', style: Theme.of(context).textTheme.titleMedium)),
+                    ],
                   ),
                 ),
-                if (!iconsOnly) Expanded(child: Text('kinhin', style: Theme.of(context).textTheme.titleMedium)),
+                for (final section in Section.values)
+                  _Destination(
+                    name: sectionName(context.t, section),
+                    icon: _iconOf(section),
+                    selected: section == selected,
+                    iconOnly: iconsOnly,
+                    onTap: () {
+                      context.read<ShellModel>().select(section);
+                      onSelected?.call();
+                    },
+                  ),
               ],
             ),
           ),
-          for (final section in Section.values)
-            _Destination(
-              section,
-              selected: section == selected,
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: _Destination(
+              name: context.t.settings.support.title,
+              icon: LineIcon.star,
               iconOnly: iconsOnly,
               onTap: () {
-                context.read<ShellModel>().select(section);
                 onSelected?.call();
+                showSupport(context).ignore();
               },
             ),
+          ),
         ],
       ),
     );
@@ -87,9 +107,16 @@ class Navigation extends StatelessWidget {
 }
 
 class _Destination extends StatelessWidget {
-  const _Destination(this.section, {required this.selected, required this.iconOnly, required this.onTap});
+  const _Destination({
+    required this.name,
+    required this.icon,
+    required this.iconOnly,
+    required this.onTap,
+    this.selected = false,
+  });
 
-  final Section section;
+  final String name;
+  final LineIcon icon;
   final bool selected;
   final bool iconOnly;
   final VoidCallback onTap;
@@ -97,9 +124,8 @@ class _Destination extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final name = sectionName(context.t, section);
     final color = selected ? colors.accentText : null;
-    final icon = LineIconView(_iconOf(section), color: color);
+    final icon = LineIconView(this.icon, color: color);
     final destination = Semantics(
       label: iconOnly ? name : null,
       selected: selected,

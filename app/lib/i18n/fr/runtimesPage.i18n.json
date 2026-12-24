@@ -90,7 +90,6 @@
     "removeNamed": "Retirer le pool de conteneurs {name}",
     "off": "Désactivé",
     "kDefault": "Par défaut",
-    "defaultNamed": "Pool par défaut {name}",
     "size": "{cpus} vCPU · {memory} Go",
     "max": "au plus {n} à la fois",
     "minIdle": "min. inactifs {n}",

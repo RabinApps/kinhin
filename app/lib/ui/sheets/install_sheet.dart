@@ -10,6 +10,7 @@ import '../../state/runtimes_controller.dart';
 import '../components/app_sheet.dart';
 import '../components/basics.dart';
 import '../components/choices.dart';
+import '../components/open_target.dart';
 import '../components/run_action.dart';
 import '../theme/theme.dart';
 import '../words/runtimes_text.dart';
@@ -106,7 +107,7 @@ class _InstallSheetState extends State<_InstallSheet> {
           children: [
             AppButton(_copied ? words.copied : words.copyCommand, onPressed: _copy),
             if (_option.needsTerminal && manualUrl != null)
-              AppButton(words.openGuide, onPressed: () => context.read<Desktop>().openLink(manualUrl)),
+              AppButton(words.openGuide, onPressed: () => openAddress(context, '$manualUrl')),
           ],
         ),
       ],

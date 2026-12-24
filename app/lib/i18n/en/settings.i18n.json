@@ -3,7 +3,6 @@
   "notApplied": "Config change not applied",
   "unreadableConfig": "config.yaml has a problem — {reason}. Fix it in Runtimes → Edit YAML.",
   "stillSaving": "Another change is still being saved — try again in a moment.",
-  "cannotOpen": "Couldn't open {target}",
   "language": {
     "title": "Language",
     "system": "Same as the system",

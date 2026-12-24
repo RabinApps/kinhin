@@ -303,7 +303,7 @@ void main() {
         prepare: (client) => client.config.problem = 'accounts: not a list',
       );
       await _tap(tester, _button('Open config.yaml'));
-      expect(find.text("Couldn't open the file"), findsOneWidget);
+      expect(find.text("Couldn't open it"), findsOneWidget);
       expect(find.text('/Users/me/.kinhin/config.yaml'), findsOneWidget);
     });
   });

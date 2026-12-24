@@ -112,7 +112,7 @@ void main() {
     ]);
     desktop.canOpen = false;
     await _tap(tester, _button('Open config file'));
-    expect(find.text("Couldn't open /Users/me/.kinhin/config.yaml"), findsOneWidget);
+    expect(find.text("Couldn't open it"), findsOneWidget);
   });
 
   testWidgets('the support sheet opens each way to help', (tester) async {
@@ -584,7 +584,7 @@ void main() {
     await open(tester, on: RpcKinhinClient(_OldDaemon()));
     expect(find.textContaining('This page needs a newer daemon.'), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
-    expect(find.text('Support kinhin'), findsOneWidget);
+    expect(find.text('Support kinhin…'), findsOneWidget);
     for (final title in const ['Launch', 'Files', 'Alerts', 'Command line tool', 'Reset', 'Installed']) {
       expect(find.text(title), findsNothing, reason: title);
     }
