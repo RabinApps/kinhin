@@ -8,6 +8,7 @@ import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
 import '../../components/line_icon.dart';
+import '../../components/selectable.dart';
 import '../../theme/colors.dart';
 
 /// The title of a part of the form.
@@ -61,7 +62,9 @@ class FormError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
-    child: Text(words, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.error)),
+    child: Selectable(
+      child: Text(words, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: context.colors.error)),
+    ),
   );
 }
 

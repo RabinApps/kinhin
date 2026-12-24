@@ -161,6 +161,24 @@ void main() {
       expect(find.text('No unapplied changes'), findsOneWidget);
     });
 
+    testWidgets('Return applies, but not from behind a sheet or the open navigation', (tester) async {
+      await open(tester);
+      await _tap(tester, find.byTooltip('Most VMs at once: more'));
+      await _tap(tester, _button('Add Route…'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await resize(tester, const Size(400, 700));
+      await _tap(tester, find.byTooltip('Open navigation'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect((await config()).maxRunners, 6);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect((await config()).maxRunners, 7);
+    });
+
     testWidgets('says why Apply was refused, or cannot be', (tester) async {
       await open(tester);
       client.config.check = (_) => 'max_runners is too high';

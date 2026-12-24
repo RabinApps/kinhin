@@ -116,6 +116,20 @@ void main() {
     expect((await client.config.read()).config!.autostart!.value, false);
   });
 
+  testWidgets('Return goes on, and answers the question about an install first', (tester) async {
+    final client = _client(docker: ToolState.installed);
+    await _open(tester, client, step: 2);
+    await press(tester, buttonNamed('Install…').first);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(client.jobs.requests.single.arguments['runtime'], 'tart');
+    expect(find.text('Get this Mac ready'), findsOneWidget);
+    await _finishJob(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Get this Mac ready'), findsNothing);
+  });
+
   testWidgets('a fleet that does not start says why, and the wizard stays', (tester) async {
     final client = _client(docker: ToolState.installed)..accounts.stored['github'] = ForgeId.github;
     client.config.settings = {

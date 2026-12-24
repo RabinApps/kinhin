@@ -7,6 +7,7 @@ import '../../../state/setup_form.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/code_box.dart';
+import '../../components/default_button.dart';
 import '../../components/open_target.dart';
 import '../../components/run_action.dart';
 import 'setup_words.dart';
@@ -79,16 +80,18 @@ class _InstallQuestionState extends State<InstallQuestion> {
             runSpacing: 8,
             children: [
               if (command != null && !needsBrew) ...[
-                AppButton(
-                  t.confirm,
-                  kind: ButtonKind.primary,
-                  onPressed: widget.enabled
-                      ? () => runAction(
-                          context,
-                          () => widget.form.install(widget.tool.runtime, option!.method),
-                          failureTitle: t.failed,
-                        )
-                      : null,
+                DefaultButton(
+                  AppButton(
+                    t.confirm,
+                    kind: ButtonKind.primary,
+                    onPressed: widget.enabled
+                        ? () => runAction(
+                            context,
+                            () => widget.form.install(widget.tool.runtime, option!.method),
+                            failureTitle: t.failed,
+                          )
+                        : null,
+                  ),
                 ),
                 AppButton(
                   _copied ? t.copied : t.copy,

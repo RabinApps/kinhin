@@ -5,6 +5,7 @@ import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import '../theme/theme.dart';
 import 'line_icon.dart';
+import 'selectable.dart';
 
 /// The label over a control, with the help or the error under it.
 class Labelled extends StatelessWidget {
@@ -39,7 +40,9 @@ class Labelled extends StatelessWidget {
         if (error case final error?)
           Semantics(
             liveRegion: true,
-            child: Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+            child: Selectable(
+              child: Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+            ),
           )
         else if (help case final help?)
           Text(help, style: text.bodySmall),

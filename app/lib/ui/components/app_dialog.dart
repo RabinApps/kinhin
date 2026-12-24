@@ -4,6 +4,8 @@ import '../../i18n/translations.g.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'basics.dart';
+import 'default_button.dart';
+import 'selectable.dart';
 
 /// Asks before something that cannot be undone, or with another [kind] before something that takes long. True when the
 /// user confirms; Escape and a click outside mean no.
@@ -56,12 +58,14 @@ class AppDialog extends StatelessWidget {
   /// Between the text and the buttons: a field, or a list of choices.
   final List<Widget> children;
 
-  /// In reading order for a wide window: Cancel first.
+  /// In reading order for a wide window: Cancel first. Return presses the default one ([DefaultButton]), which a button
+  /// that removes something never is.
   final List<Widget> buttons;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final buttons = DefaultButton.among(this.buttons);
     final narrow = WidthClass.of(MediaQuery.sizeOf(context).width).isNarrow;
     return Dialog(
       backgroundColor: context.colors.surface,
@@ -81,7 +85,9 @@ class AppDialog extends StatelessWidget {
             children: [
               Semantics(namesRoute: true, child: Text(title, style: text.titleLarge)),
               if (message case final message?)
-                Text(message, style: text.bodyMedium!.copyWith(color: context.colors.textMuted)),
+                Selectable(
+                  child: Text(message, style: text.bodyMedium!.copyWith(color: context.colors.textMuted)),
+                ),
               ...children,
               const SizedBox(height: 4),
               if (narrow)

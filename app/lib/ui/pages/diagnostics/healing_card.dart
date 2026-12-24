@@ -8,6 +8,7 @@ import '../../../state/healing_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
 import '../../components/run_action.dart';
+import '../../components/selectable.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'diagnostics_text.dart';
@@ -127,10 +128,18 @@ class _EventRow extends StatelessWidget {
               ],
             ),
           ),
-          // It can be selected, because it may hold a command to copy.
-          SelectableText(event.detail, style: text.bodyMedium),
-          if (event.reasoning case final reasoning?)
-            SelectableText(t.healing.reasoning(text: reasoning), style: text.bodySmall),
+          // It may hold a command to copy.
+          Selectable(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(event.detail, style: text.bodyMedium),
+                if (event.reasoning case final reasoning?)
+                  Text(t.healing.reasoning(text: reasoning), style: text.bodySmall),
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
 import 'basics.dart';
+import 'selectable.dart';
 
 /// A row in a card: a mark, a name with a badge, lines below, and what can be done with it. The [value] and the
-/// [buttons] are beside the text where the row has the room, and under it where it has not.
+/// [buttons] are beside the text where the row has the room, and under it where it has not. The text can be selected,
+/// except in a row that a click opens.
 class AppRow extends StatelessWidget {
   /// Creates a row.
   const AppRow({
@@ -61,7 +63,8 @@ class AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final actions = Wrap(spacing: 8, runSpacing: 6, children: buttons);
+    final actions = NotSelectable(child: Wrap(spacing: 8, runSpacing: 6, children: buttons));
+    Widget selectable(Widget words) => onTap == null ? Selectable(child: words) : words;
     final row = RowBox(
       highlighted: highlighted,
       child: LayoutBuilder(
@@ -86,32 +89,35 @@ class AppRow extends StatelessWidget {
               ?leading,
               Expanded(
                 flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 3,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(title, style: text.labelLarge!.copyWith(color: muted ? context.colors.textMuted : null)),
-                        ?badge,
-                      ],
-                    ),
-                    for (final line in lines)
-                      if (line.isNotEmpty) Text(line, style: text.bodySmall),
-                    if (!beside) ?answer,
-                    if (error case final error?)
-                      Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
-                    if (!beside && buttons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: actions),
-                  ],
+                child: selectable(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(title, style: text.labelLarge!.copyWith(color: muted ? context.colors.textMuted : null)),
+                          if (badge case final badge?) NotSelectable(child: badge),
+                        ],
+                      ),
+                      for (final line in lines)
+                        if (line.isNotEmpty) Text(line, style: text.bodySmall),
+                      if (!beside) ?answer,
+                      if (error case final error?)
+                        Text(error, style: text.bodySmall!.copyWith(color: context.colors.error)),
+                      if (!beside && buttons.isNotEmpty)
+                        Padding(padding: const EdgeInsets.only(top: 4), child: actions),
+                    ],
+                  ),
                 ),
               ),
               if (beside && answer != null)
                 Flexible(
                   flex: 2,
-                  child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: answer),
+                  child: Align(alignment: AlignmentDirectional.centerEnd, heightFactor: 1, child: selectable(answer)),
                 ),
               ?trailing,
               if (beside && buttons.isNotEmpty) actions,

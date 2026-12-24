@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import 'line_icon.dart';
+import 'selectable.dart';
 
-/// A message across the page. The text is never shortened.
+/// A message across the page. The text is never shortened, and can be selected.
 class AppBanner extends StatelessWidget {
   /// Creates a banner in [color], with an optional [action] button.
   const AppBanner(this.message, {super.key, required this.widthClass, required this.color, this.action});
@@ -23,7 +24,7 @@ class AppBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final words = Text(message, style: Theme.of(context).textTheme.bodyMedium);
+    final words = Selectable(child: Text(message, style: Theme.of(context).textTheme.bodyMedium));
     return Semantics(
       container: true,
       liveRegion: true,

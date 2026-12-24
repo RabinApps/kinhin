@@ -178,9 +178,7 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
           MusicWarning(:final text) => Note(text, color: context.colors.warn),
           MusicFailed(:final failure) => Note(t.failureReason(failure), color: context.colors.error),
           MusicAdded(:final title, :final video) => Note(words.added(title: title, video: video)),
-          MusicSaved(:final title, :final lines) => SelectionArea(
-            child: Note(words.saved(title: title, lines: lines)),
-          ),
+          MusicSaved(:final title, :final lines) => Note(words.saved(title: title, lines: lines)),
         },
       if (controller.tracks.isNotEmpty) ...[
         Column(

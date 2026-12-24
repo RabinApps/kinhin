@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
 import 'line_icon.dart';
+import 'selectable.dart';
 
 /// How much a button stands out.
 enum ButtonKind {
@@ -25,7 +26,8 @@ class AppButton extends StatelessWidget {
     this.kind = ButtonKind.plain,
     this.small = false,
     this.icon,
-  });
+    bool? isDefault,
+  }) : isDefault = isDefault ?? kind == ButtonKind.primary;
 
   /// What it does.
   final String label;
@@ -38,6 +40,9 @@ class AppButton extends StatelessWidget {
 
   /// Whether it is in a row, where it is lower.
   final bool small;
+
+  /// Whether Return presses it in a sheet or dialog. A primary button is one without being told.
+  final bool isDefault;
 
   /// Before the label.
   final LineIcon? icon;
@@ -143,7 +148,7 @@ class RowBox extends StatelessWidget {
   );
 }
 
-/// A line of small text under or between the parts of a card. [color] marks a warning or an error.
+/// A line of small text under or between the parts of a card, which can be selected. [color] marks a warning or an error.
 class Note extends StatelessWidget {
   /// Creates a note.
   const Note(this.text, {super.key, this.color});
@@ -157,7 +162,9 @@ class Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 8),
-    child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+    child: Selectable(
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color)),
+    ),
   );
 }
 
