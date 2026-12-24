@@ -524,6 +524,8 @@ class _Translations$tasks$ar extends Translations$tasks$en {
   @override
   String get seeRun => 'عرض التشغيل';
   @override
+  late final _Translations$tasks$gallery$ar gallery = _Translations$tasks$gallery$ar._(_root);
+  @override
   late final _Translations$tasks$tiles$ar tiles = _Translations$tasks$tiles$ar._(_root);
   @override
   late final _Translations$tasks$list$ar list = _Translations$tasks$list$ar._(_root);
@@ -2759,6 +2761,17 @@ class _Translations$tasks$empty$ar extends Translations$tasks$empty$en {
       'جدوِل سكربتًا أو أمرًا. يحصل كل تشغيل على جهاز افتراضي جديد أو بيئة معزولة بمجلد خاص، يُحذف بعده، باستثناء المخرجات التي تحتفظ بها.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$ar extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$ar fields = _Translations$tasks$gallery$fields$ar._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$ar extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -3723,6 +3736,17 @@ class _Translations$setup$tune$honorNote$ar extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'متوقف افتراضيًا: يحدد ملف المستودع ما يُثبَّت على هذا الـ Mac.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$ar extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'المضيف';
 }
 
 // Path: tasks.check.summary

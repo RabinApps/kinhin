@@ -19,7 +19,7 @@
 | Section | Holds | SwiftUI source (`Sources/kinhin-app/UI/SwiftUI/`) | Frames |
 |---|---|---|---|
 | Fleet | Status, start, stop, pause, banners, instances per runtime, current jobs, queued work | `Fleet/` | `Fleet`, `Fleet / …` |
-| Tasks | List, task detail (check, history, log, artifacts, settings) | `Tasks/` | `Tasks`, `Tasks / …` |
+| Tasks | List, gallery of ready-made tasks (drawn in `design/exports/task-gallery.png`), task detail (check, history, log, artifacts, settings) | `Tasks/` | `Tasks`, `Tasks / …` |
 | Runtimes | Capacity, split, a card per runtime, routes, Apply bar | `Runtimes/`, `Capacity/`, `MacTools/` | `Runtimes` |
 | Accounts | Forge picker, a card per forge, more accounts | `Accounts/`, `Connect/` | `Accounts` |
 | Toolchains | Guide, repos, base images, catalog (read-only except rebuilds) | `Toolchains/` | `Toolchains` |

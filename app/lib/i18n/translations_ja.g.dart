@@ -522,6 +522,8 @@ class _Translations$tasks$ja extends Translations$tasks$en {
   @override
   String get seeRun => '実行を表示';
   @override
+  late final _Translations$tasks$gallery$ja gallery = _Translations$tasks$gallery$ja._(_root);
+  @override
   late final _Translations$tasks$tiles$ja tiles = _Translations$tasks$tiles$ja._(_root);
   @override
   late final _Translations$tasks$list$ja list = _Translations$tasks$list$ja._(_root);
@@ -2677,6 +2679,17 @@ class _Translations$tasks$empty$ja extends Translations$tasks$empty$en {
   String get text => 'スクリプトやコマンドをスケジュールします。実行ごとに新しい VM か専用フォルダを持つサンドボックスが用意され、保持する成果物を除いて終了後に削除されます。';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$ja extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$ja fields = _Translations$tasks$gallery$fields$ja._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$ja extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -3596,6 +3609,17 @@ class _Translations$setup$tune$honorNote$ja extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'デフォルトはオフ: この Mac にインストールする内容はリポジトリのファイルで指定します。';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$ja extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'ホスト';
 }
 
 // Path: tasks.check.summary

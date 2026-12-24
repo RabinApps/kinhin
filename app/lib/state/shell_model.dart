@@ -56,6 +56,7 @@ final class ShellModel extends ChangeNotifier {
   Section _section;
   DiagnosticsPane _diagnosticsPane = DiagnosticsPane.health;
   String? _openTask;
+  bool _galleryOpen = false;
   bool _sidebarFolded;
 
   /// The page on screen.
@@ -67,13 +68,19 @@ final class ShellModel extends ChangeNotifier {
   /// The name of the task that is open in Tasks; null for the list.
   String? get openTask => _openTask;
 
+  /// Whether the gallery of ready-made tasks is open in Tasks, in place of the list.
+  bool get galleryOpen => _galleryOpen;
+
+  /// Whether Tasks shows something in place of its list.
+  bool get isDeepInTasks => _openTask != null || _galleryOpen;
+
   /// Whether the user folded the sidebar to its icons. Only the classes from Regular up have one to fold.
   bool get sidebarFolded => _sidebarFolded;
 
   /// Goes to [section]. Choosing Tasks again goes back to its list.
   void select(Section section) {
     if (section == _section) {
-      closeTask();
+      backToTasks();
       return;
     }
     _section = section;
@@ -91,13 +98,23 @@ final class ShellModel extends ChangeNotifier {
   void showTask(String name) {
     _section = Section.tasks;
     _openTask = name;
+    _galleryOpen = false;
+    notifyListeners();
+  }
+
+  /// Opens the gallery of ready-made tasks.
+  void showGallery() {
+    _section = Section.tasks;
+    _openTask = null;
+    _galleryOpen = true;
     notifyListeners();
   }
 
   /// Goes back to the list of tasks.
-  void closeTask() {
-    if (_openTask == null) return;
+  void backToTasks() {
+    if (!isDeepInTasks) return;
     _openTask = null;
+    _galleryOpen = false;
     notifyListeners();
   }
 

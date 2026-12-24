@@ -12,6 +12,11 @@
   "caughtUp": "Un’esecuzione pianificata è andata persa. {name} è stata eseguita una volta per recuperare.",
   "missedRun": "{name} ha perso un’esecuzione pianificata mentre kinhin non era in esecuzione.",
   "seeRun": "Vedi esecuzione",
+  "gallery": {
+    "fields": {
+      "host": "Host"
+    }
+  },
   "tiles": {
     "nextRun": "Prossima esecuzione",
     "lastDay": "Ultime 24 ore",

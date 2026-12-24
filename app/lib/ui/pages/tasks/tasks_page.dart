@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/task_template.dart';
 import '../../../rpc/rpc_failure.dart';
 import '../../../schema/tasks.dart';
 import '../../../state/config_controller.dart';
@@ -20,6 +21,7 @@ import '../../theme/width_class.dart';
 import 'run_command_sheet.dart';
 import 'task_card.dart';
 import 'task_detail_view.dart';
+import 'task_gallery.dart';
 import 'task_list_cards.dart';
 import 'task_sheet.dart';
 
@@ -66,7 +68,7 @@ class _TasksPageState extends State<TasksPage> {
   /// A task that someone took out of the settings has no page.
   void _closeIfGone() {
     final (name, list) = (_shell.openTask, _tasks.value);
-    if (name != null && list != null && !list.tasks.any((it) => it.task.name == name)) _shell.closeTask();
+    if (name != null && list != null && !list.tasks.any((it) => it.task.name == name)) _shell.backToTasks();
   }
 
   @override
@@ -95,7 +97,11 @@ class _TasksPageState extends State<TasksPage> {
           );
     return WhileShown(
       controllers: [_tasks, context.read<ConfigController>()],
-      child: detail != null && !split ? detail : _list(context, split: split, detail: detail),
+      child: context.select((ShellModel shell) => shell.galleryOpen)
+          ? TaskGallery(widthClass: widthClass)
+          : detail != null && !split
+          ? detail
+          : _list(context, split: split, detail: detail),
     );
   }
 
@@ -114,6 +120,7 @@ class _TasksPageState extends State<TasksPage> {
           onPressed: () => showTaskSheet(context, host: host),
         ),
         AppButton(t.runCommand, onPressed: () => showRunCommandSheet(context, host: host)),
+        if (TaskTemplate.of(host).isNotEmpty) AppButton(t.gallery.button, onPressed: _shell.showGallery),
       ],
     ];
     final banners = _banners(

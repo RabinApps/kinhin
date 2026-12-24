@@ -526,6 +526,8 @@ class _Translations$tasks$es extends Translations$tasks$en {
   @override
   String get seeRun => 'Ver ejecución';
   @override
+  late final _Translations$tasks$gallery$es gallery = _Translations$tasks$gallery$es._(_root);
+  @override
   late final _Translations$tasks$tiles$es tiles = _Translations$tasks$tiles$es._(_root);
   @override
   late final _Translations$tasks$list$es list = _Translations$tasks$list$es._(_root);
@@ -2765,6 +2767,17 @@ class _Translations$tasks$empty$es extends Translations$tasks$empty$en {
       'Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$es extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$es fields = _Translations$tasks$gallery$fields$es._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$es extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$es._(TranslationsEs root) : this._root = root, super.internal(root);
@@ -3726,6 +3739,17 @@ class _Translations$setup$tune$honorNote$es extends Translations$setup$tune$hono
   @override
   String get mac =>
       'Desactivado de forma predeterminada: un archivo del repositorio elige lo que se instala en este Mac.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$es extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'Host';
 }
 
 // Path: tasks.check.summary

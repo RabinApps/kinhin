@@ -13,6 +13,80 @@
   "caughtUp": "A scheduled run was missed. {name} ran once to catch up.",
   "missedRun": "{name} missed a scheduled run while kinhin was not running.",
   "seeRun": "See run",
+  "gallery": {
+    "button": "Gallery…",
+    "back": "‹ Tasks",
+    "title": "Task gallery",
+    "subtitle": "Ready-made tasks. Customize one, then add it to your setup. Add the same one again with a new name.",
+    "customize": "Customize…",
+    "from": "From the gallery · {name}",
+    "dependencyAudit": {
+      "name": "Nightly dependency audit",
+      "purpose": "Clones the repository, runs npm audit, and saves audit.json as an artifact. The run fails when an advisory at or above the level is found, which raises an alert."
+    },
+    "staleBranches": {
+      "name": "Stale branches",
+      "purpose": "Lists the branches of a repository with no commit in the given number of days, as stale-branches.txt. It only reports, and deletes nothing."
+    },
+    "outdatedDependencies": {
+      "name": "Outdated dependencies",
+      "purpose": "Installs a repository's npm dependencies and saves what is outdated as outdated.json. It never fails for outdated packages, only when the check itself breaks."
+    },
+    "endpointUptime": {
+      "name": "Endpoint uptime",
+      "purpose": "Requests a URL every 15 minutes and fails, which raises an alert, when the status is not the expected one or the request times out."
+    },
+    "certificateExpiry": {
+      "name": "Certificate expiry",
+      "purpose": "Warn before a host's TLS certificate expires."
+    },
+    "apiReport": {
+      "name": "API report",
+      "purpose": "Fetch a report from an API with a token kept in the Keychain.",
+      "purposeOther": "Fetch a report from an API with a token that the daemon keeps."
+    },
+    "repositoryMirror": {
+      "name": "Repository mirror",
+      "purpose": "Keep a weekly git bundle of a repository, copied out as an artifact."
+    },
+    "aiReview": {
+      "name": "AI review",
+      "purpose": "Builds the ai-review program from a repository, asks a local Ollama model for a verdict on the latest commit of another repository (decision.json), and writes a written review (review.md). Run it by hand."
+    },
+    "fields": {
+      "repository": "Repository (HTTPS)",
+      "level": "Fail on",
+      "staleDays": "Stale after (days)",
+      "url": "URL (HTTPS)",
+      "status": "Expected status",
+      "host": "Host",
+      "warnDays": "Warn within (days)",
+      "reportUrl": "Report URL (HTTPS)",
+      "tokenItem": "Keychain item for the token",
+      "tokenItemOther": "Secret name of the token",
+      "program": "Program repository (HTTPS)",
+      "programRef": "Program branch or tag",
+      "ollama": "Ollama address (loopback)",
+      "decisionModel": "Decision model",
+      "reviewModel": "Review model"
+    },
+    "levels": {
+      "moderate": "Moderate",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "problems": {
+      "repository": "Enter an https:// repository URL, for example https://github.com/acme/web.git.",
+      "url": "Enter an https:// URL without spaces or shell syntax.",
+      "days": "Enter a whole number of days, 1 to {max}.",
+      "status": "Enter an HTTP status code, for example 200.",
+      "host": "Enter a host name, for example example.com.",
+      "item": "Use letters, digits, . _ + : and - only.",
+      "ref": "Enter a name without spaces that does not start with a dash.",
+      "ollama": "Enter 127.0.0.1 or localhost with a port, such as 127.0.0.1:11434.",
+      "model": "Use letters, digits, . _ + : and - only."
+    }
+  },
   "tiles": {
     "nextRun": "Next run",
     "lastDay": "Last 24 hours",

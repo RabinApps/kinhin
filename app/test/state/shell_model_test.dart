@@ -27,7 +27,7 @@ void main() {
       ..select(Section.tasks)
       ..select(Section.tasks);
     expect(shell.openTask, isNull);
-    shell.closeTask();
+    shell.backToTasks();
     expect(changes, 4);
     shell.showDiagnostics(DiagnosticsPane.logs);
     expect((shell.section, shell.diagnosticsPane), (Section.diagnostics, DiagnosticsPane.logs));

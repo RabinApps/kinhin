@@ -12,6 +12,11 @@
   "caughtUp": "Se omitió una ejecución programada. {name} se ejecutó una vez para ponerse al día.",
   "missedRun": "{name} omitió una ejecución programada mientras kinhin no estaba en ejecución.",
   "seeRun": "Ver ejecución",
+  "gallery": {
+    "fields": {
+      "host": "Host"
+    }
+  },
   "tiles": {
     "nextRun": "Próxima ejecución",
     "lastDay": "Últimas 24 horas",

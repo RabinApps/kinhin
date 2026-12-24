@@ -524,6 +524,8 @@ class _Translations$tasks$he extends Translations$tasks$en {
   @override
   String get seeRun => 'הצגת ריצה';
   @override
+  late final _Translations$tasks$gallery$he gallery = _Translations$tasks$gallery$he._(_root);
+  @override
   late final _Translations$tasks$tiles$he tiles = _Translations$tasks$tiles$he._(_root);
   @override
   late final _Translations$tasks$list$he list = _Translations$tasks$list$he._(_root);
@@ -2740,6 +2742,17 @@ class _Translations$tasks$empty$he extends Translations$tasks$empty$en {
       'תזמנו סקריפט או פקודה. כל הרצה מקבלת VM חדש או ארגז חול עם תיקייה משלה, שנמחקת לאחריה, למעט התוצרים ששומרים.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$he extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$he fields = _Translations$tasks$gallery$fields$he._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$he extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -3697,6 +3710,17 @@ class _Translations$setup$tune$honorNote$he extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'כבוי כברירת מחדל: קובץ במאגר קובע מה מותקן ב-Mac הזה.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$he extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'Host';
 }
 
 // Path: tasks.check.summary

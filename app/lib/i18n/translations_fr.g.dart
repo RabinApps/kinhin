@@ -526,6 +526,8 @@ class _Translations$tasks$fr extends Translations$tasks$en {
   @override
   String get seeRun => 'Voir l’exécution';
   @override
+  late final _Translations$tasks$gallery$fr gallery = _Translations$tasks$gallery$fr._(_root);
+  @override
   late final _Translations$tasks$tiles$fr tiles = _Translations$tasks$tiles$fr._(_root);
   @override
   late final _Translations$tasks$list$fr list = _Translations$tasks$list$fr._(_root);
@@ -2766,6 +2768,17 @@ class _Translations$tasks$empty$fr extends Translations$tasks$empty$en {
       'Planifiez un script ou une commande. Chaque exécution reçoit une VM neuve ou un bac à sable avec son propre dossier, supprimé ensuite, sauf les artefacts que vous conservez.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$fr extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$fr fields = _Translations$tasks$gallery$fields$fr._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$fr extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -3729,6 +3742,17 @@ class _Translations$setup$tune$honorNote$fr extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'Désactivé par défaut : un fichier du dépôt choisit ce qui est installé sur ce Mac.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$fr extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'Hôte';
 }
 
 // Path: tasks.check.summary

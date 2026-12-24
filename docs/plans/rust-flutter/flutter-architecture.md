@@ -145,7 +145,8 @@ All eight sections, the setup wizard and their sheets exist. Everything beyond t
 - **Settings:** launch mode, launch at login and updates need plugins. "Start daemon" needs the CLI inside the app's bundle.
 - **Tray:** not tried on macOS and Windows. It has no update row yet, and its shortcuts show on macOS only, because they work nowhere else.
 - **Title bar:** the system's. The window's size is not remembered.
-- **Task gallery:** the Swift app's ready-made tasks are not offered.
+- **Task gallery:** its templates (`models/task_template.dart`) are a copy of `TaskTemplates.swift`, checked by hand on 2026-12-24. A change there needs
+  the same change here until the Swift app is gone.
 - **Translations:** 70 to 87 strings of each page group are not in the Swift catalog, and show in English in every language. In Arabic a number and its unit swap places
   ("s 6.2").
 - **Screenshot tests** against `design/exports/flutter/` (step 3 of [10](10-flutter-app.md)). So far the pages were compared by eye.

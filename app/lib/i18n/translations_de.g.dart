@@ -524,6 +524,8 @@ class _Translations$tasks$de extends Translations$tasks$en {
   @override
   String get seeRun => 'Lauf ansehen';
   @override
+  late final _Translations$tasks$gallery$de gallery = _Translations$tasks$gallery$de._(_root);
+  @override
   late final _Translations$tasks$tiles$de tiles = _Translations$tasks$tiles$de._(_root);
   @override
   late final _Translations$tasks$list$de list = _Translations$tasks$list$de._(_root);
@@ -2752,6 +2754,17 @@ class _Translations$tasks$empty$de extends Translations$tasks$empty$en {
       'Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst.';
 }
 
+// Path: tasks.gallery
+class _Translations$tasks$gallery$de extends Translations$tasks$gallery$en {
+  _Translations$tasks$gallery$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  late final _Translations$tasks$gallery$fields$de fields = _Translations$tasks$gallery$fields$de._(_root);
+}
+
 // Path: tasks.tiles
 class _Translations$tasks$tiles$de extends Translations$tasks$tiles$en {
   _Translations$tasks$tiles$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -3701,6 +3714,17 @@ class _Translations$setup$tune$honorNote$de extends Translations$setup$tune$hono
   // Translations
   @override
   String get mac => 'Standardmäßig aus: Eine Repo-Datei bestimmt, was auf diesem Mac installiert wird.';
+}
+
+// Path: tasks.gallery.fields
+class _Translations$tasks$gallery$fields$de extends Translations$tasks$gallery$fields$en {
+  _Translations$tasks$gallery$fields$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get host => 'Host';
 }
 
 // Path: tasks.check.summary

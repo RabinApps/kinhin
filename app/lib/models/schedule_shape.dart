@@ -9,6 +9,11 @@ sealed class ScheduleShape {
       final m = _number(minute, 59);
       final h = _number(hour, 23);
       if (m == 0 && hour == '*' && day == '*' && weekday == '*') return const Hourly();
+      if ((hour, day, weekday) == ('*', '*', '*') && minute.startsWith('*/')) {
+        final step = _number(minute.substring(2), 30);
+        // Any other step makes a shorter gap at the full hour.
+        return step != null && step > 1 && 60 % step == 0 ? EveryMinutes(step) : null;
+      }
       if (m == null || h == null) return null;
       return switch ((day, weekday)) {
         ('*', '*') => Daily(h, m),
@@ -25,6 +30,15 @@ sealed class ScheduleShape {
     final value = RegExp(r'^\d{1,2}$').hasMatch(text) ? int.parse(text) : null;
     return value == null || value > max ? null : value;
   }
+}
+
+/// At the same distance all day.
+final class EveryMinutes extends ScheduleShape {
+  /// Creates the shape.
+  const EveryMinutes(this.minutes);
+
+  /// The distance.
+  final int minutes;
 }
 
 /// At every full hour.

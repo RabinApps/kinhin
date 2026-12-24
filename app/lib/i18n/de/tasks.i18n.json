@@ -12,6 +12,11 @@
   "caughtUp": "Ein geplanter Lauf wurde verpasst. {name} lief einmal, um aufzuholen.",
   "missedRun": "{name} hat einen geplanten Lauf verpasst, während kinhin nicht lief.",
   "seeRun": "Lauf ansehen",
+  "gallery": {
+    "fields": {
+      "host": "Host"
+    }
+  },
   "tiles": {
     "nextRun": "Nächster Lauf",
     "lastDay": "Letzte 24 Stunden",

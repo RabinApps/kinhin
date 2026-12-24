@@ -12,6 +12,11 @@
   "caughtUp": "Une exécution planifiée a été manquée. {name} s’est exécutée une fois pour rattraper son retard.",
   "missedRun": "{name} a manqué une exécution planifiée pendant que kinhin n’était pas en cours d’exécution.",
   "seeRun": "Voir l’exécution",
+  "gallery": {
+    "fields": {
+      "host": "Hôte"
+    }
+  },
   "tiles": {
     "nextRun": "Prochaine exécution",
     "lastDay": "Dernières 24 heures",

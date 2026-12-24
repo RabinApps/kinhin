@@ -156,28 +156,9 @@ final class TaskDraft {
       retries = task.retries,
       concurrency = task.concurrency,
       missed = task.missed,
-      envRows = [for (final MapEntry(:key, :value) in task.env.entries) EnvRow(name: key, value: value)],
-      secretRows = [
-        for (final MapEntry(:key, :value) in task.secrets.entries)
-          SecretRow(name: key, item: value.item, env: value.env),
-      ] {
+      artifacts = task.artifacts {
     _takeRunner(task);
-    if (envRows.isEmpty) envRows.add(EnvRow());
-    if (secretRows.isEmpty) secretRows.add(SecretRow());
-    switch (task.schedule) {
-      case null:
-        schedule = SchedulePreset.byHand;
-      case IntervalSchedule(:final every):
-        schedule = SchedulePreset.every;
-        this.every = every;
-      case CronSchedule(:final expression, :final timeZone):
-        schedule = SchedulePreset.values.firstWhere(
-          (preset) => preset.expression == expression,
-          orElse: () => SchedulePreset.cron,
-        );
-        cron = expression;
-        this.timeZone = timeZone;
-    }
+    _takeRest(task);
   }
 
   /// The machine that will run it.
@@ -230,6 +211,9 @@ final class TaskDraft {
 
   /// The secrets.
   List<SecretRow> secretRows = [SecretRow()];
+
+  /// What is copied out after a run. The form does not show it.
+  List<String> artifacts = const [];
 
   /// Whether the user confirmed that nothing keeps the task apart.
   bool consent = false;
@@ -315,6 +299,37 @@ final class TaskDraft {
     _takeRunner(proposal);
   }
 
+  /// Fills in all but the name with [template], the task of a ready-made one.
+  void fill(TaskDefinition template) {
+    mode = TaskMode.ofTask(template);
+    _takeRunner(template);
+    _takeRest(template);
+    artifacts = template.artifacts;
+  }
+
+  void _takeRest(TaskDefinition task) {
+    envRows = [for (final MapEntry(:key, :value) in task.env.entries) EnvRow(name: key, value: value)];
+    if (envRows.isEmpty) envRows.add(EnvRow());
+    secretRows = [
+      for (final MapEntry(:key, :value) in task.secrets.entries) SecretRow(name: key, item: value.item, env: value.env),
+    ];
+    if (secretRows.isEmpty) secretRows.add(SecretRow());
+    switch (task.schedule) {
+      case null:
+        schedule = SchedulePreset.byHand;
+      case IntervalSchedule(:final every):
+        schedule = SchedulePreset.every;
+        this.every = every;
+      case CronSchedule(:final expression, :final timeZone):
+        schedule = SchedulePreset.values.firstWhere(
+          (preset) => preset.expression == expression,
+          orElse: () => SchedulePreset.cron,
+        );
+        cron = expression;
+        this.timeZone = timeZone;
+    }
+  }
+
   void _takeRunner(TaskDefinition task) {
     command = task.run;
     if (task.runtime case final runtime? when mode == TaskMode.virtualMachine) vmRuntime = runtime;
@@ -361,7 +376,7 @@ final class TaskDraft {
       network: sandboxed ? hosts : const [],
       inspectTls: sandboxed && inspectTls && canInspectTls,
       // The form does not show these, so a change keeps them.
-      artifacts: original?.artifacts ?? const [],
+      artifacts: artifacts,
       allowRead: sandboxed ? original?.allowRead ?? const [] : const [],
       notify: original?.notify ?? true,
     );

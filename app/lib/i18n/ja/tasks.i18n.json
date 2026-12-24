@@ -12,6 +12,11 @@
   "caughtUp": "スケジュールされた実行を逃しました。{name} が追いつくために 1 回実行しました。",
   "missedRun": "kinhin が実行されていない間に、{name} がスケジュールされた実行を逃しました。",
   "seeRun": "実行を表示",
+  "gallery": {
+    "fields": {
+      "host": "ホスト"
+    }
+  },
   "tiles": {
     "nextRun": "次回実行",
     "lastDay": "過去 24 時間",

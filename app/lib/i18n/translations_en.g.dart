@@ -714,6 +714,7 @@ class Translations$tasks$en {
   /// en: 'See run'
   String get seeRun => 'See run';
 
+  late final Translations$tasks$gallery$en gallery = Translations$tasks$gallery$en.internal(_root);
   late final Translations$tasks$tiles$en tiles = Translations$tasks$tiles$en.internal(_root);
   late final Translations$tasks$list$en list = Translations$tasks$list$en.internal(_root);
 
@@ -4680,6 +4681,54 @@ class Translations$tasks$empty$en {
       'Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.';
 }
 
+// Path: tasks.gallery
+class Translations$tasks$gallery$en {
+  Translations$tasks$gallery$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Gallery…'
+  String get button => 'Gallery…';
+
+  /// en: '‹ Tasks'
+  String get back => '‹ Tasks';
+
+  /// en: 'Task gallery'
+  String get title => 'Task gallery';
+
+  /// en: 'Ready-made tasks. Customize one, then add it to your setup. Add the same one again with a new name.'
+  String get subtitle =>
+      'Ready-made tasks. Customize one, then add it to your setup. Add the same one again with a new name.';
+
+  /// en: 'Customize…'
+  String get customize => 'Customize…';
+
+  /// en: 'From the gallery · {name}'
+  String from({required Object name}) => 'From the gallery · ${name}';
+
+  late final Translations$tasks$gallery$dependencyAudit$en dependencyAudit =
+      Translations$tasks$gallery$dependencyAudit$en.internal(_root);
+  late final Translations$tasks$gallery$staleBranches$en staleBranches =
+      Translations$tasks$gallery$staleBranches$en.internal(_root);
+  late final Translations$tasks$gallery$outdatedDependencies$en outdatedDependencies =
+      Translations$tasks$gallery$outdatedDependencies$en.internal(_root);
+  late final Translations$tasks$gallery$endpointUptime$en endpointUptime =
+      Translations$tasks$gallery$endpointUptime$en.internal(_root);
+  late final Translations$tasks$gallery$certificateExpiry$en certificateExpiry =
+      Translations$tasks$gallery$certificateExpiry$en.internal(_root);
+  late final Translations$tasks$gallery$apiReport$en apiReport = Translations$tasks$gallery$apiReport$en.internal(
+    _root,
+  );
+  late final Translations$tasks$gallery$repositoryMirror$en repositoryMirror =
+      Translations$tasks$gallery$repositoryMirror$en.internal(_root);
+  late final Translations$tasks$gallery$aiReview$en aiReview = Translations$tasks$gallery$aiReview$en.internal(_root);
+  late final Translations$tasks$gallery$fields$en fields = Translations$tasks$gallery$fields$en.internal(_root);
+  late final Translations$tasks$gallery$levels$en levels = Translations$tasks$gallery$levels$en.internal(_root);
+  late final Translations$tasks$gallery$problems$en problems = Translations$tasks$gallery$problems$en.internal(_root);
+}
+
 // Path: tasks.tiles
 class Translations$tasks$tiles$en {
   Translations$tasks$tiles$en.internal(this._root);
@@ -6761,6 +6810,242 @@ class Translations$setup$tune$honorNote$en {
 
   /// en: 'Off by default: a repo file chooses what is installed on this machine.'
   String get computer => 'Off by default: a repo file chooses what is installed on this machine.';
+}
+
+// Path: tasks.gallery.dependencyAudit
+class Translations$tasks$gallery$dependencyAudit$en {
+  Translations$tasks$gallery$dependencyAudit$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Nightly dependency audit'
+  String get name => 'Nightly dependency audit';
+
+  /// en: 'Clones the repository, runs npm audit, and saves audit.json as an artifact. The run fails when an advisory at or above the level is found, which raises an alert.'
+  String get purpose =>
+      'Clones the repository, runs npm audit, and saves audit.json as an artifact. The run fails when an advisory at or above the level is found, which raises an alert.';
+}
+
+// Path: tasks.gallery.staleBranches
+class Translations$tasks$gallery$staleBranches$en {
+  Translations$tasks$gallery$staleBranches$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Stale branches'
+  String get name => 'Stale branches';
+
+  /// en: 'Lists the branches of a repository with no commit in the given number of days, as stale-branches.txt. It only reports, and deletes nothing.'
+  String get purpose =>
+      'Lists the branches of a repository with no commit in the given number of days, as stale-branches.txt. It only reports, and deletes nothing.';
+}
+
+// Path: tasks.gallery.outdatedDependencies
+class Translations$tasks$gallery$outdatedDependencies$en {
+  Translations$tasks$gallery$outdatedDependencies$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Outdated dependencies'
+  String get name => 'Outdated dependencies';
+
+  /// en: 'Installs a repository's npm dependencies and saves what is outdated as outdated.json. It never fails for outdated packages, only when the check itself breaks.'
+  String get purpose =>
+      'Installs a repository\'s npm dependencies and saves what is outdated as outdated.json. It never fails for outdated packages, only when the check itself breaks.';
+}
+
+// Path: tasks.gallery.endpointUptime
+class Translations$tasks$gallery$endpointUptime$en {
+  Translations$tasks$gallery$endpointUptime$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Endpoint uptime'
+  String get name => 'Endpoint uptime';
+
+  /// en: 'Requests a URL every 15 minutes and fails, which raises an alert, when the status is not the expected one or the request times out.'
+  String get purpose =>
+      'Requests a URL every 15 minutes and fails, which raises an alert, when the status is not the expected one or the request times out.';
+}
+
+// Path: tasks.gallery.certificateExpiry
+class Translations$tasks$gallery$certificateExpiry$en {
+  Translations$tasks$gallery$certificateExpiry$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Certificate expiry'
+  String get name => 'Certificate expiry';
+
+  /// en: 'Warn before a host's TLS certificate expires.'
+  String get purpose => 'Warn before a host\'s TLS certificate expires.';
+}
+
+// Path: tasks.gallery.apiReport
+class Translations$tasks$gallery$apiReport$en {
+  Translations$tasks$gallery$apiReport$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'API report'
+  String get name => 'API report';
+
+  /// en: 'Fetch a report from an API with a token kept in the Keychain.'
+  String get purpose => 'Fetch a report from an API with a token kept in the Keychain.';
+
+  /// en: 'Fetch a report from an API with a token that the daemon keeps.'
+  String get purposeOther => 'Fetch a report from an API with a token that the daemon keeps.';
+}
+
+// Path: tasks.gallery.repositoryMirror
+class Translations$tasks$gallery$repositoryMirror$en {
+  Translations$tasks$gallery$repositoryMirror$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Repository mirror'
+  String get name => 'Repository mirror';
+
+  /// en: 'Keep a weekly git bundle of a repository, copied out as an artifact.'
+  String get purpose => 'Keep a weekly git bundle of a repository, copied out as an artifact.';
+}
+
+// Path: tasks.gallery.aiReview
+class Translations$tasks$gallery$aiReview$en {
+  Translations$tasks$gallery$aiReview$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'AI review'
+  String get name => 'AI review';
+
+  /// en: 'Builds the ai-review program from a repository, asks a local Ollama model for a verdict on the latest commit of another repository (decision.json), and writes a written review (review.md). Run it by hand.'
+  String get purpose =>
+      'Builds the ai-review program from a repository, asks a local Ollama model for a verdict on the latest commit of another repository (decision.json), and writes a written review (review.md). Run it by hand.';
+}
+
+// Path: tasks.gallery.fields
+class Translations$tasks$gallery$fields$en {
+  Translations$tasks$gallery$fields$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Repository (HTTPS)'
+  String get repository => 'Repository (HTTPS)';
+
+  /// en: 'Fail on'
+  String get level => 'Fail on';
+
+  /// en: 'Stale after (days)'
+  String get staleDays => 'Stale after (days)';
+
+  /// en: 'URL (HTTPS)'
+  String get url => 'URL (HTTPS)';
+
+  /// en: 'Expected status'
+  String get status => 'Expected status';
+
+  /// en: 'Host'
+  String get host => 'Host';
+
+  /// en: 'Warn within (days)'
+  String get warnDays => 'Warn within (days)';
+
+  /// en: 'Report URL (HTTPS)'
+  String get reportUrl => 'Report URL (HTTPS)';
+
+  /// en: 'Keychain item for the token'
+  String get tokenItem => 'Keychain item for the token';
+
+  /// en: 'Secret name of the token'
+  String get tokenItemOther => 'Secret name of the token';
+
+  /// en: 'Program repository (HTTPS)'
+  String get program => 'Program repository (HTTPS)';
+
+  /// en: 'Program branch or tag'
+  String get programRef => 'Program branch or tag';
+
+  /// en: 'Ollama address (loopback)'
+  String get ollama => 'Ollama address (loopback)';
+
+  /// en: 'Decision model'
+  String get decisionModel => 'Decision model';
+
+  /// en: 'Review model'
+  String get reviewModel => 'Review model';
+}
+
+// Path: tasks.gallery.levels
+class Translations$tasks$gallery$levels$en {
+  Translations$tasks$gallery$levels$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Moderate'
+  String get moderate => 'Moderate';
+
+  /// en: 'High'
+  String get high => 'High';
+
+  /// en: 'Critical'
+  String get critical => 'Critical';
+}
+
+// Path: tasks.gallery.problems
+class Translations$tasks$gallery$problems$en {
+  Translations$tasks$gallery$problems$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Enter an https:// repository URL, for example https://github.com/acme/web.git.'
+  String get repository => 'Enter an https:// repository URL, for example https://github.com/acme/web.git.';
+
+  /// en: 'Enter an https:// URL without spaces or shell syntax.'
+  String get url => 'Enter an https:// URL without spaces or shell syntax.';
+
+  /// en: 'Enter a whole number of days, 1 to {max}.'
+  String days({required Object max}) => 'Enter a whole number of days, 1 to ${max}.';
+
+  /// en: 'Enter an HTTP status code, for example 200.'
+  String get status => 'Enter an HTTP status code, for example 200.';
+
+  /// en: 'Enter a host name, for example example.com.'
+  String get host => 'Enter a host name, for example example.com.';
+
+  /// en: 'Use letters, digits, . _ + : and - only.'
+  String get item => 'Use letters, digits, . _ + : and - only.';
+
+  /// en: 'Enter a name without spaces that does not start with a dash.'
+  String get ref => 'Enter a name without spaces that does not start with a dash.';
+
+  /// en: 'Enter 127.0.0.1 or localhost with a port, such as 127.0.0.1:11434.'
+  String get ollama => 'Enter 127.0.0.1 or localhost with a port, such as 127.0.0.1:11434.';
+
+  /// en: 'Use letters, digits, . _ + : and - only.'
+  String get model => 'Use letters, digits, . _ + : and - only.';
 }
 
 // Path: tasks.schedule.days

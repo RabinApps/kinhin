@@ -136,30 +136,36 @@ class _Head extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Row(
-      spacing: 12,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Semantics(header: true, child: Text(page.title, style: text.headlineSmall)),
-                  ...page.badges,
-                ],
-              ),
-              if (page.subtitle case final subtitle?) _Subtitle(subtitle),
-            ],
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(header: true, child: Text(page.title, style: text.headlineSmall)),
+                    ...page.badges,
+                  ],
+                ),
+                if (page.subtitle case final subtitle?) _Subtitle(subtitle),
+              ],
+            ),
           ),
-        ),
-        _Actions(page.actions),
-      ],
+          // Large text makes the buttons wrap, so that the title keeps its room.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.65),
+            child: _Actions(page.actions),
+          ),
+        ],
+      ),
     );
   }
 }
