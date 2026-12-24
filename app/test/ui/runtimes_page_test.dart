@@ -564,7 +564,7 @@ void main() {
       final add = _button('Add image');
       await _type(tester, _field('New image name'), 'xcode');
       expect(find.text("An image named 'xcode' already exists."), findsOneWidget);
-      await _type(tester, _field('New image name'), 'old');
+      await _type(tester, _field('New image name'), 'old', enter: false);
       await _choose(tester, find.text('macOS 26 Tahoe (Xcode)').last, 'macOS 14 Sonoma (Xcode)');
       await _tap(tester, add);
       final added = (await config()).images!.last;

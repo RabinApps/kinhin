@@ -257,6 +257,7 @@ class _NewImageState extends State<_NewImage> {
     final words = context.t.runtimesPage.images;
     final name = _name.trim();
     final exists = widget.settings.images.any((image) => image.name == name);
+    final canAdd = widget.enabled && name.isNotEmpty && !exists;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(
@@ -272,6 +273,8 @@ class _NewImageState extends State<_NewImage> {
                 value: _name,
                 error: exists ? words.exists(name: name) : null,
                 onChanged: (text) => setState(() => _name = text),
+                // Return belongs to this field, not to the page's default button, which would drop the name.
+                onSubmitted: (_) => canAdd ? _add() : null,
               ),
               BaseImageField(
                 catalog: ImageCatalog.tart,
@@ -283,7 +286,7 @@ class _NewImageState extends State<_NewImage> {
               ),
             ],
           ),
-          AppButton(words.add, small: true, onPressed: widget.enabled && name.isNotEmpty && !exists ? _add : null),
+          AppButton(words.add, small: true, onPressed: canAdd ? _add : null),
         ],
       ),
     );

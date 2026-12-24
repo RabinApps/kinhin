@@ -2670,6 +2670,9 @@ class Translations$intents$vm$en {
 
   /// en: 'Deleting {id} is in progress — check the fleet status in a moment.'
   String deleting({required Object id}) => 'Deleting ${id} is in progress — check the fleet status in a moment.';
+
+  /// en: 'The fleet is still paused, so resume it when you want new jobs to run.'
+  String get stillPaused => 'The fleet is still paused, so resume it when you want new jobs to run.';
 }
 
 // Path: intents.diagnosis

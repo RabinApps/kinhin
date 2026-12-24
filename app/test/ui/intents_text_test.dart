@@ -103,6 +103,7 @@ void main() {
     String result(DeleteOutcome outcome) => t.deleteResult('vm-1', outcome);
     expect(result(const DeleteNotFound()), 'No VM named vm-1 is in the fleet.');
     expect(result(const DeleteUncertain()), 'Deleting vm-1 is in progress — check the fleet status in a moment.');
+    expect(result(const DeleteUncertain(pausedFirst: true)), endsWith('in a moment. ${t.intents.vm.stillPaused}'));
     expect(result(const Deleted(autoResume: true)), 'Deleted VM vm-1.');
     expect(
       result(const Deleted(pausedFirst: true, autoResume: true)),

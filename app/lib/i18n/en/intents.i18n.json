@@ -38,7 +38,8 @@
     "deleted": "Deleted VM {id}.",
     "deletedAutoResume": "Deleted VM {id}. The fleet is paused; auto-resume will release it when the queue is empty.",
     "deletedPaused": "Deleted VM {id}. The fleet is paused, so it won't be recreated until you resume.",
-    "deleting": "Deleting {id} is in progress — check the fleet status in a moment."
+    "deleting": "Deleting {id} is in progress — check the fleet status in a moment.",
+    "stillPaused": "The fleet is still paused, so resume it when you want new jobs to run."
   },
   "diagnosis": {
     "cloning": "VM {id} is still cloning.",

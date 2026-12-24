@@ -30,7 +30,7 @@ final class LogFile {
       final file = _file ??= _open();
       final isFull = file.lengthSync() > 0 && file.lengthSync() + line.length > maxBytes;
       (isFull ? _file = _rotate(file) : file).writeStringSync('$line\n');
-    } on FileSystemException catch (error) {
+    } on IOException catch (error) {
       _file = null;
       if (!_hasFailed) _problems.writeln('kinhin: could not write the log: $error; continuing without file logging');
       _hasFailed = true;
@@ -55,12 +55,17 @@ final class LogFile {
   RandomAccessFile _rotate(RandomAccessFile full) {
     try {
       full.closeSync();
+      // First, so that the older files stay as they are when it fails.
+      File(path).renameSync('$path.0');
       for (var number = keep - 1; number > 0; number--) {
         final older = File('$path.$number');
         if (older.existsSync()) older.renameSync('$path.${number + 1}');
       }
-      File(path).renameSync('$path.1');
+      File('$path.0').renameSync('$path.1');
     } on FileSystemException {
+      // On Windows a viewer that has the file open is in the way of the new name, so there is a while to close it.
+      final file = File(path);
+      if (file.existsSync() && file.lengthSync() < 2 * maxBytes) return _open();
       // An empty file still keeps the log small.
       File(path).writeAsStringSync('');
     }

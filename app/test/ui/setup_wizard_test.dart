@@ -368,8 +368,17 @@ void main() {
     testWidgets('further ones, with the VMs that wait saved at once', (tester) async {
       await _open(tester, client, step: 2, size: const Size(1000, 1800));
       expect(find.textContaining('Extra prepared images'), findsOneWidget);
+      await typeInto(tester, 'New image name', '');
+      Future<void> pressReturn() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      await pressReturn();
       await typeInto(tester, 'New image name', 'xcode');
-      await press(tester, buttonNamed('Add image'));
+      // It adds the image, and does not go on to the next step without it.
+      await pressReturn();
       expect((await config()).images!.single.name, 'xcode');
       final more = find.byTooltip('VMs kept ready: more');
       await tester.ensureVisible(more);

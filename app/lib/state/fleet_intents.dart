@@ -69,13 +69,25 @@ final class Deleted extends DeleteOutcome {
 /// The daemon took the request, and still lists the instance.
 final class DeleteUncertain extends DeleteOutcome {
   /// Creates the outcome.
-  const DeleteUncertain();
+  const DeleteUncertain({this.pausedFirst = false});
+
+  /// Whether the fleet was paused for it, and still is.
+  final bool pausedFirst;
+}
+
+/// The instance could not be deleted, and the pause that was made for it stays.
+final class DeleteFailedPaused implements Exception {
+  /// Creates the failure.
+  const DeleteFailedPaused(this.reason);
+
+  /// Why it was not deleted.
+  final RpcFailure reason;
 }
 
 /// What the Shortcuts and Siri actions of macOS do. It goes through the app's own controllers, so the window, the menus
 /// and the tray follow. Every request may come before anything was asked of the daemon, so each one asks first.
 ///
-/// Every method throws an [IntentRefusal] or an [RpcFailure].
+/// Every method throws an [IntentRefusal] or an [RpcFailure], and [delete] also a [DeleteFailedPaused].
 final class FleetIntents {
   /// Creates the actions on the app's controllers.
   const FleetIntents({required this._fleet, required this._host, required this._config, required this._health});
@@ -93,6 +105,7 @@ final class FleetIntents {
 
   /// Starts or stops the fleet, unless it is there already.
   Future<StartStopOutcome> setRunning({required bool running}) async {
+    await _whenIdle();
     if ((await status()).running == running) return StartStopOutcome.alreadyThere;
     await _act(running ? _fleet.start : _fleet.stop);
     return (await status()).running == running ? StartStopOutcome.done : StartStopOutcome.uncertain;
@@ -100,6 +113,7 @@ final class FleetIntents {
 
   /// Pauses the fleet or ends its pause, unless there is nothing to do.
   Future<PauseOutcome> setPaused({required bool paused}) async {
+    await _whenIdle();
     final before = await status();
     if (!before.running) return PauseOutcome.notRunning;
     if (before.paused == paused) return PauseOutcome.alreadyThere;
@@ -110,14 +124,20 @@ final class FleetIntents {
   /// Deletes the instance [id]. With [pauseFirst] a fleet that takes jobs is paused before, or it would make a new one
   /// at once; when that fails, nothing is deleted.
   Future<DeleteOutcome> delete(String id, {required bool pauseFirst}) async {
+    await _whenIdle();
     final before = await status();
     // An unknown one must not pause the fleet.
     if (!_lists(before, id)) return const DeleteNotFound();
     final pauses = pauseFirst && before.running && !before.paused;
     if (pauses) await _act(_fleet.pause);
-    await _act(() => _fleet.deleteInstance(id));
+    try {
+      await _act(() => _fleet.deleteInstance(id));
+    } on RpcFailure catch (failure) {
+      if (pauses) throw DeleteFailedPaused(failure);
+      rethrow;
+    }
     final after = await status();
-    if (_lists(after, id)) return const DeleteUncertain();
+    if (_lists(after, id)) return DeleteUncertain(pausedFirst: pauses);
     return Deleted(pausedFirst: pauses, autoResume: after.autoResume ?? false);
   }
 
@@ -153,13 +173,21 @@ final class FleetIntents {
     if (_host.value?.setupComplete == false) throw IntentRefusal.notSetUp;
   }
 
-  /// Runs [action] once no other is under way, because the controller ignores a second one and it would look done. A
-  /// start or stop takes long, so that one is not waited for.
+  /// Runs [action] once no other is under way, because the controller ignores a second one and it would look done.
   Future<void> _act(Future<void> Function() action) async {
+    // Looked at again after the wait: another one may have been quicker.
+    while (_fleet.pending != null) {
+      await _whenIdle();
+    }
+    await action();
+  }
+
+  /// What the fleet is like while an action changes it says nothing about how it will be. A start or stop takes long, so
+  /// that one is not waited for.
+  Future<void> _whenIdle() async {
     while (_fleet.pending != null) {
       if (_fleet.pending case FleetAction.start || FleetAction.stop) throw IntentRefusal.busy;
       await _fleet.nextChange();
     }
-    await action();
   }
 }

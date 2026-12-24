@@ -181,7 +181,8 @@ final class TaskFormController extends ChangeNotifier {
     _tried = true;
     _saveFailure = null;
     notifyListeners();
-    draft.secretValues.values.forEach(_log?.hide ?? (_) {});
+    // People put tokens in plain variables too.
+    [...draft.secretValues.values, for (final row in draft.envRows) row.value].forEach(_log?.hide ?? (_) {});
     return draft.problems.isEmpty && !_templateValues.keys.any(isWrong);
   }
 

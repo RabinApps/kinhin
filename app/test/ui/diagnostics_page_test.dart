@@ -267,7 +267,6 @@ void main() {
       });
 
       testWidgets('asked for again it starts a new text, and says when there is no match', (tester) async {
-        client.host.system = HostSystem.macos;
         await open(tester, DiagnosticsPane.logs);
         await keys(tester, const [control], LogicalKeyboardKey.keyF);
         expect(bar, findsNothing, reason: 'a Mac uses Command');
@@ -289,7 +288,7 @@ void main() {
         expect(editable.controller.selection.textInside(editable.controller.text), 'nothing like it');
         await _tap(tester, find.byTooltip('Close the find bar'));
         expect(bar, findsNothing);
-      });
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
       testWidgets('a dialog over the page keeps the keys', (tester) async {
         await open(tester, DiagnosticsPane.logs);
@@ -614,9 +613,9 @@ void main() {
       () => FakeKinhinClient(DemoFleet.running),
       open: (tester) async {
         await _show(tester, DiagnosticsPane.logs);
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await tester.pumpAndSettle();
         await tester.enterText(find.descendant(of: find.byType(LogFindBar), matching: find.byType(EditableText)), 'a');
         await tester.pumpAndSettle();

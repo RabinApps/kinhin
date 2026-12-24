@@ -135,6 +135,16 @@ void main() {
     await second;
   });
 
+  testWidgets('a VM that cannot be deleted says that the fleet stays paused', (tester) async {
+    await openApp(tester, RpcKinhinClient(_OldDaemon()), services: SystemServices(intents: intents));
+    final id = (await intents.actions.instances()).keys.first;
+    await expectLater(
+      intents.actions.deleteInstance(id, pauseFirst: true),
+      throwsA(isA<IntentFailed>().having((failure) => failure.message, 'message', endsWith(t.intents.vm.stillPaused))),
+    );
+    expect(await intents.actions.pause(), 'The fleet is already paused.');
+  });
+
   testWidgets('a daemon without the newer methods does the rest', (tester) async {
     await openApp(tester, RpcKinhinClient(_OldDaemon()), services: SystemServices(intents: intents));
     expect(await intents.actions.pause(), startsWith('Paused.'));

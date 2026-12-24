@@ -1,12 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/log_buffer.dart';
-import '../../../schema/host_info.dart';
-import '../../../state/host_controller.dart';
 import '../../components/fields.dart';
 import '../../components/line_icon.dart';
 import '../../theme/colors.dart';
@@ -102,7 +100,7 @@ class _LogFindKeysState extends State<LogFindKeys> {
   bool _onKey(KeyEvent event) {
     // A sheet or dialog over the page has the keys.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    final onMac = context.read<HostController>().value?.system == HostSystem.macos;
+    final onMac = defaultTargetPlatform == TargetPlatform.macOS;
     bool pressed(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, meta: onMac, control: !onMac, shift: shift).accepts(event, HardwareKeyboard.instance);
     final find = widget.find;

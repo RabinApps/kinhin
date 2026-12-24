@@ -109,6 +109,8 @@ final class SpokenIntents implements IntentActions {
       return await work();
     } on IntentRefusal catch (refusal) {
       throw IntentFailed(t.intentRefused(refusal));
+    } on DeleteFailedPaused catch (failure) {
+      throw IntentFailed('${t.intentFailure(failure.reason)} ${t.intents.vm.stillPaused}');
     } on RpcFailure catch (failure) {
       throw IntentFailed(t.intentFailure(failure));
     }

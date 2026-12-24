@@ -41,7 +41,8 @@ extension IntentsText on Translations {
   /// What came of a request to delete the instance [id]. A pause that stays says how it ends.
   String deleteResult(String id, DeleteOutcome outcome) => switch (outcome) {
     DeleteNotFound() => intents.vm.unknown(id: id),
-    DeleteUncertain() => intents.vm.deleting(id: id),
+    DeleteUncertain(pausedFirst: false) => intents.vm.deleting(id: id),
+    DeleteUncertain() => '${intents.vm.deleting(id: id)} ${intents.vm.stillPaused}',
     Deleted(pausedFirst: false) => intents.vm.deleted(id: id),
     Deleted(autoResume: true) => intents.vm.deletedAutoResume(id: id),
     Deleted() => intents.vm.deletedPaused(id: id),

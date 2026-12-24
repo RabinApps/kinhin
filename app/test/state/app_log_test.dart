@@ -122,6 +122,21 @@ void main() {
       expect(read('app.log'), 'second\n');
     });
 
+    test('goes on for a while when a viewer keeps it open, and leaves the older ones alone', () {
+      final full = file(maxBytes: 10)
+        ..write('first one')
+        ..write('second');
+      expect(read('app.log.1'), 'first one\n');
+      // Takes the place of a file that Windows does not rename.
+      Directory('${folder.path}/logs/app.log.0/x').createSync(recursive: true);
+      full
+        ..write('third')
+        ..write('fourth');
+      expect((read('app.log'), read('app.log.1')), ('second\nthird\nfourth\n', 'first one\n'));
+      full.write('fifth');
+      expect((read('app.log'), read('app.log.1')), ('fifth\n', 'first one\n'));
+    });
+
     test('is never written through a link, and the app says once that it has no log', () {
       final target = File('${folder.path}/other')..writeAsStringSync('mine');
       Directory('${folder.path}/logs').createSync();

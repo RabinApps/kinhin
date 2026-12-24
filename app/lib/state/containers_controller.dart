@@ -14,9 +14,11 @@ final class ContainersController extends LiveController<ContainerListing> {
 
   @override
   Future<ContainerListing> fetch() async {
-    final listing = await _client.containers(_tool);
+    final asked = _tool;
+    final listing = await _client.containers(asked);
     final ContainerListing(:tool, :installed) = listing;
-    if (installed.isEmpty || installed.contains(tool)) return listing;
+    // The user may have chosen another one meanwhile.
+    if (installed.isEmpty || installed.contains(tool) || _tool != asked) return listing;
     // The chosen tool is gone, and only the others are offered.
     return _client.containers(_tool = installed.first);
   }

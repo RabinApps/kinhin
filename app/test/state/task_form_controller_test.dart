@@ -112,10 +112,11 @@ void main() {
       ..change((draft) {
         addSecret(draft);
         draft.secretRows.single.value = 'correct horse';
+        draft.envRows.add(EnvRow(name: 'URL', value: 'battery staple'));
       });
     await form.save();
-    log.warn('tasks', 'refused: correct horse');
-    expect(log.entries.single.message, 'refused: [REDACTED]');
+    log.warn('tasks', 'refused: correct horse, battery staple');
+    expect(log.entries.single.message, 'refused: [REDACTED], [REDACTED]');
   });
 
   test('a check runs the draft unsaved, and says nothing about a changed one', () {

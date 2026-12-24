@@ -198,6 +198,28 @@ void main() {
       expect(await stopping, StartStopOutcome.done);
     });
 
+    test('nothing is there already while the opposite is under way', () async {
+      serve(DemoFleet.running);
+      final gate = daemon.gate = Completer();
+      final stopping = intents.setRunning(running: false);
+      await pumpEventQueue();
+      await expectLater(intents.setRunning(running: true), throwsA(IntentRefusal.busy));
+      gate.complete();
+      await stopping;
+    });
+
+    test('a pause waits for the end of a resume', () async {
+      serve(DemoFleet.paused);
+      final gate = daemon.gate = Completer();
+      final resuming = fleet.resume();
+      final pausing = intents.setPaused(paused: true);
+      await pumpEventQueue();
+      gate.complete();
+      await resuming;
+      expect(await pausing, PauseOutcome.done);
+      expect(daemon.commands, ['resume', 'pause']);
+    });
+
     test('a short action is waited for, also by two at once', () async {
       serve(DemoFleet.running);
       final gate = daemon.gate = Completer();
@@ -248,6 +270,17 @@ void main() {
       serve(DemoFleet.running);
       daemon.isPrompt = false;
       expect(await intents.delete('vm-a1', pauseFirst: false), isA<DeleteUncertain>());
+      expect(
+        await intents.delete('vm-a1', pauseFirst: true),
+        isA<DeleteUncertain>().having((outcome) => outcome.pausedFirst, 'pausedFirst', isTrue),
+      );
+    });
+
+    test('that fails says that the fleet stays paused', () async {
+      serve(DemoFleet.running);
+      daemon.refused = 'delete vm-a1';
+      await expectLater(intents.delete('vm-a1', pauseFirst: true), throwsA(isA<DeleteFailedPaused>()));
+      await expectLater(intents.delete('vm-a1', pauseFirst: false), refuses('delete vm-a1'));
     });
 
     test('is not tried when the pause fails', () async {
