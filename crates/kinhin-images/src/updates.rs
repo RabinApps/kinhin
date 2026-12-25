@@ -1,8 +1,8 @@
 //! Whether an image has a newer base than the one it was made from. Ported from `ImageUpdateChecker.swift`.
 
-use kinhin_config::{Docker, ImageUpdateMode};
+use kinhin_config::{Docker, Image};
 
-use crate::{BakedImages, BaseImage, ImageError, Registry};
+use crate::{BakedImages, BaseImage, ImageError, Registry, TartBase};
 
 /// The key of an image of Docker in the records. A name that two runtimes use stands for two images.
 #[must_use]
@@ -30,10 +30,14 @@ impl Candidate {
         })
     }
 
-    /// The same for the engine, which does not look when `image_updates.mode` is `off`.
+    /// The same for an image of Tart, unless it is made from another VM on this Mac.
     #[must_use]
-    pub fn followed(docker: &Docker, mode: ImageUpdateMode) -> Option<Self> {
-        Self::docker(docker).filter(|_| mode != ImageUpdateMode::Off)
+    pub fn tart(image: &Image) -> Option<Self> {
+        let base = TartBase::configured(image.base_image.as_deref());
+        (base.digest.is_none() && !base.is_local()).then(|| Self {
+            image: image.name.clone(),
+            reference: base.reference,
+        })
     }
 }
 

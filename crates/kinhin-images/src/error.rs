@@ -1,7 +1,7 @@
 //! The errors of this crate.
 
 use kinhin_core::credentials::CredentialError;
-use kinhin_domain::{CategorizedError, ErrorCategory, RuntimeError};
+use kinhin_domain::{CategorizedError, DateError, ErrorCategory, RuntimeError};
 
 /// Why an image could not be made, followed or removed. The texts are Swift's.
 #[derive(Debug, thiserror::Error)]
@@ -9,6 +9,15 @@ pub enum ImageError {
     /// A step of making it failed. The image of that name is the one from before.
     #[error("container image provisioning failed: {0}")]
     Provisioning(String),
+    /// The same for an image of Tart.
+    #[error("image provisioning failed: {0}")]
+    VmProvisioning(String),
+    /// The config wants toolchains in an image with macOS.
+    #[error(
+        "the image '{0}' has macOS, and this version of kinhin installs `toolchains:` in Linux images only — take them out \
+         and install them with a `provision_script`"
+    )]
+    MacToolchains(String),
     /// Nobody could use it: there is no token for any forge.
     #[error("no platform credentials: store at least one platform token first (kinhin auth set --account NAME)")]
     NoCredentials,
@@ -42,6 +51,9 @@ pub enum ImageError {
     /// Some of the images to remove are still there.
     #[error("image deletion failed for {} target(s): {}", .0.len(), .0.join("; "))]
     Deletion(Vec<String>),
+    /// The clock of this machine shows a time that nothing can be named after.
+    #[error("the clock of this machine is wrong: {0}")]
+    Clock(#[from] DateError),
     /// The stored tokens cannot be read, so nobody knows which agents the image needs.
     #[error(transparent)]
     Credentials(#[from] CredentialError),

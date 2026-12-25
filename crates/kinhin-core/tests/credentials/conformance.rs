@@ -58,6 +58,7 @@ pub(crate) fn check(host: &Host, open: Opens<'_>) {
         is_readable: true,
     });
     assert_eq!(store.repair().unwrap(), rows);
+    assert_eq!(store.verify().unwrap(), rows);
 
     let injected = open(&[("KINHIN_TOKEN_WORK", " injected-token\n"), ("KINHIN_TOKEN_GITHUB", " ")]);
     assert_eq!(

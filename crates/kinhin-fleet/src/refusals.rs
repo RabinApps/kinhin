@@ -285,8 +285,8 @@ impl Refusals {
         let keys: Vec<_> = self.entries.iter().map(|(key, _)| key.as_str()).collect();
         (!keys.is_empty()).then(|| {
             format!(
-                "isolation: strict refuses {}; jobs that need strict wait there (kinhin doctor says why; isolation: \
-                 shared lets them run)",
+                "isolation: strict refuses {}; jobs that need strict wait there; isolation: shared lets them run \
+                 (`kinhin doctor` says why)",
                 keys.join(", ")
             )
         })

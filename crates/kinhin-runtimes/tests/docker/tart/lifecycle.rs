@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::time::Duration;
 
-use kinhin_bootstrap::vm::{LOGIN_PATH, shared_guest_script};
+use kinhin_bootstrap::vm::{LOGIN_PATH, shared_guest_script, strict_guest_script};
 use kinhin_domain::{
     HostOs, InstanceState, IsolationMode, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
     RuntimeId, Secret,
@@ -57,6 +57,7 @@ async fn it_never_mistakes_an_unreachable_tart_for_an_empty_one() {
         };
         check_unreachable(&subject).await.unwrap();
         assert!(mac.runtime().is_macos("base").await);
+        assert_eq!(mac.runtime().guest_os("base").await, None);
         assert!(ready(&mac.runtime(), "kinhin-a").await.is_err());
         assert!(mac.runtime().usage(&CancellationToken::new()).await.is_err());
     }
@@ -271,10 +272,16 @@ async fn images_are_looked_for_by_name_and_read_for_their_system() {
     let runtime = mac.runtime();
     let missing = runtime.missing_images(&["tahoe-base", "other"]).await.unwrap();
     assert_eq!(missing, ["other"]);
-    let answers = [r#"{"OS":"linux"}"#, r#"{"OS":"darwin"}"#, "?"];
-    mac.tool().next("get", answers.map(|answer| Answer::Result(ok(answer))));
-    for expected in [false, true, true] {
-        assert_eq!(runtime.is_macos("tahoe-base").await, expected);
+    for (answer, system) in [
+        (r#"{"OS":"linux"}"#, Some(HostOs::Linux)),
+        (r#"{"OS":"darwin"}"#, Some(HostOs::MacOs)),
+        (r#"{"OS":"plan9"}"#, None),
+        ("?", None),
+    ] {
+        let answers = [answer, answer].map(|answer| Answer::Result(ok(answer)));
+        mac.tool().next("get", answers);
+        assert_eq!(runtime.guest_os("tahoe-base").await, system);
+        assert_eq!(runtime.is_macos("tahoe-base").await, system != Some(HostOs::Linux));
     }
     mac.tool().next("list", [Answer::Missing]);
     assert!(mac.runtime().missing_images(&["other"]).await.is_err());
@@ -369,9 +376,14 @@ async fn what_is_not_here_yet_is_refused_by_name() {
         assert_eq!(mac.lines(), [""; 0]);
         assert_eq!(script(&route, 1).await, in_script);
     }
-    let several = "kinhin-1: this version cannot keep several strict runners in one Tart VM apart. Set runners_per_vm: 1 \
-                   for this fleet";
-    assert_eq!(script(&route(IsolationMode::Strict), 2).await, several);
+    let sudo = RepoRoute {
+        runner_user_sudo: true,
+        ..route(IsolationMode::Strict)
+    };
+    let refused = "kinhin-1: strict runners that share a VM cannot have sudo. Turn runner_user_sudo off, or set \
+                   runners_per_vm: 1";
+    assert_eq!(script(&sudo, 2).await, refused);
+    assert!(script(&sudo, 1).await.starts_with(LOGIN_PATH));
 }
 
 /// The scripts themselves are tested where they are made.
@@ -382,7 +394,12 @@ async fn a_script_gives_runners_the_path_of_a_login_and_locks_a_shared_vm_first(
     assert!(one.starts_with(LOGIN_PATH) && !one.contains(&guard));
     assert!(two.starts_with(&format!("{LOGIN_PATH}{guard}")));
     assert!(one.contains("GT") && two.contains("GT"));
-    assert!(script(&route(IsolationMode::Strict), 1).await.starts_with(LOGIN_PATH));
+    assert!(!two.contains("kinhin-netgate"));
+    let strict = route(IsolationMode::Strict);
+    let (alone, parted) = (script(&strict, 1).await, script(&strict, 2).await);
+    assert!(alone.starts_with(LOGIN_PATH) && !alone.contains("kinhin-netgate"));
+    let first = format!("{LOGIN_PATH}{guard}{}", strict_guest_script(2));
+    assert!(parted.starts_with(&first) && !first.contains("GT") && parted.contains("GT"));
 }
 
 /// A name with a `/` is one in a registry, where Tart gets it from.
@@ -394,10 +411,11 @@ async fn an_image_that_is_not_there_is_named_before_a_clone() {
         ..shared()
     };
     let error = provision(&mac.runtime(), "kinhin-a", &of("mine")).await.unwrap_err();
-    let message = "the Tart image mine is not on this Mac, and this version cannot make it. Prepare it with the Swift \
-                   engine (kinhin image prepare), or set `image:` to one that `tart list` shows";
+    let message = "the Tart image mine is not on this Mac. Make it with: kinhin image prepare --target mine, or set \
+                   `image:` to one that `tart list` shows";
     assert_eq!(error.to_string(), message);
-    assert_eq!(mac.lines(), [LIST]);
+    // The first list can be an older one.
+    assert_eq!(mac.lines(), [LIST, LIST]);
     provision(&mac.runtime(), "kinhin-a", &of("ghcr.io/a/b")).await.unwrap();
 }
 

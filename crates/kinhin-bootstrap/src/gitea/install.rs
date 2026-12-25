@@ -2,8 +2,9 @@
 
 use kinhin_domain::LinuxPlatform;
 
+use super::{GITEA_RUNNER_RELEASES, gitea_runner_asset};
 use crate::RunnerVersion;
-use crate::container::{prerequisites, verified_download};
+use crate::container::{digest_from_list, prerequisites, verified_download};
 use crate::quote::shell_quote;
 use crate::template::render;
 
@@ -56,4 +57,16 @@ pub fn gitea_runner_install_script(version: &RunnerVersion, platform: LinuxPlatf
             ("nodump_source", NODUMP_SOURCE),
         ],
     )
+}
+
+/// Downloads the published program for `platform`, as [`gitea_runner_platform`](super::gitea_runner_platform) names it, to
+/// `gitea-runner`, and checks it.
+pub(crate) fn download(version: &RunnerVersion, platform: &str) -> String {
+    let asset = gitea_runner_asset(version, platform);
+    let release = format!(
+        "{GITEA_RUNNER_RELEASES}/gitea/runner/releases/download/v{}",
+        version.as_str()
+    );
+    let digest = digest_from_list(&format!("{release}/checksums.txt"), &asset);
+    verified_download(&format!("{release}/{asset}"), "gitea-runner", &digest)
 }

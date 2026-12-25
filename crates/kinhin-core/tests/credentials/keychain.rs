@@ -89,6 +89,7 @@ fn an_entry_of_another_program_is_refused_at_once_and_stays() {
     assert!(refused(store.set(&github("github"), &secret("mine")).unwrap_err()));
     assert!(refused(store.delete(&github("github")).unwrap_err()));
     assert!(refused(store.delete_all().unwrap_err()));
+    assert_eq!(store.verify().unwrap(), [row("github-pat", false, false)]);
     assert_eq!(store.list().unwrap(), ["github-pat"]);
     entries.security(&["delete-generic-password", "-a", "github-pat"]);
 }
@@ -159,9 +160,12 @@ fn repair_reports_what_can_be_read_and_old_tokens_that_are_still_used() {
     }
     let readable = [row("github-pat", false, true), row("gitea-pat", true, true)];
     assert_eq!(store.repair().unwrap(), readable);
-    keyring.fail(Step::Read, denied());
+    assert_eq!(store.verify().unwrap(), readable);
     let first_refused = [row("github-pat", false, false), row("gitea-pat", true, true)];
+    keyring.fail(Step::Read, denied());
     assert_eq!(store.repair().unwrap(), first_refused);
+    keyring.fail(Step::Read, denied());
+    assert_eq!(store.verify().unwrap(), first_refused);
     keyring.fail(Step::Read, Error::NoEntry);
     assert_eq!(
         store.repair().unwrap(),
@@ -213,6 +217,8 @@ fn every_failure_is_passed_on() {
         // The search for the old entries is the second one.
         keyring.fail_later(Step::Search, searches_before, denied());
         assert!(store.repair().is_err());
+        keyring.fail_later(Step::Search, searches_before, denied());
+        assert!(store.verify().is_err());
         keyring.fail_later(Step::Search, searches_before, denied());
         assert!(store.delete_all().is_err());
     }

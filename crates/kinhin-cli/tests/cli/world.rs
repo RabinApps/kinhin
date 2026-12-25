@@ -10,12 +10,14 @@ use std::sync::{Arc, Mutex};
 use std::task::Poll;
 
 use async_trait::async_trait;
-use kinhin_cli::{EndRequest, Executable, Process};
+use kinhin_cli::{EndRequest, Executable, Process, ToolHost};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::paths::Platform;
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::update::ReleaseSource;
-use kinhin_daemon::{Client, Connect, Error, HostAgentSource, RunnerFeeds, Stream};
+use kinhin_daemon::{
+    Client, Connect, Error, HostAgentSource, Launch, Launched, Launcher, Outcome as VmOutcome, RunnerFeeds, Stream,
+};
 use kinhin_domain::BuildKind;
 use kinhin_testkit::command::FakeRunner;
 use serde_json::{Value, json};
@@ -123,6 +125,23 @@ impl Outcome {
     }
 }
 
+/// Starts VMs of Tart that never end by themselves.
+struct FakeVms;
+
+impl Launcher for FakeVms {
+    fn launch(&self, _launch: Launch) -> io::Result<Box<dyn Launched>> {
+        Ok(Box::new(RunningVm))
+    }
+}
+
+struct RunningVm;
+
+impl Launched for RunningVm {
+    fn outcome(&mut self) -> Option<VmOutcome> {
+        None
+    }
+}
+
 /// Shows what is typed again when it goes.
 struct Shown(Arc<AtomicBool>);
 
@@ -154,6 +173,8 @@ pub struct World {
     pub disk: Arc<kinhin_testkit::tree::FakeTree>,
     pub agent_source: HostAgentSource,
     pub releases: ReleaseSource,
+    /// The programs that are there, by default none.
+    pub tools: ToolHost,
     pub log: Buffer,
     /// What the user types.
     pub answers: String,
@@ -192,6 +213,13 @@ impl World {
             agent_source: HostAgentSource::default(),
             // Nobody is there.
             releases: ReleaseSource::new("http://127.0.0.1:1", "a key"),
+            tools: ToolHost {
+                facts: kinhin_core::host::facts(),
+                find: Arc::new(|_| None),
+                root: folder.path().join("root"),
+                is_root: false,
+                in_terminal: Arc::new(|line| Err(format!("nobody expects {line:?}"))),
+            },
             log: Buffer::default(),
             answers: String::new(),
             stdin: Mutex::default(),
@@ -291,6 +319,7 @@ impl World {
             build: self.build,
             executable: self.executable.clone(),
             runner: self.runner.clone(),
+            launcher: Arc::new(FakeVms),
             #[cfg(unix)]
             root: kinhin_features::sandbox::RootHost {
                 tree: self.disk.clone(),
@@ -301,6 +330,7 @@ impl World {
             connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
             agent_source: self.agent_source.clone(),
             releases: self.releases.clone(),
+            tools: self.tools.clone(),
             // Nobody is there, so the versions that kinhin knows are taken.
             runner_feeds: RunnerFeeds {
                 github: "http://127.0.0.1:1".to_owned(),

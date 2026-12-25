@@ -84,7 +84,7 @@ impl Board {
             running_by_repo: None,
             desired: 0,
             capacity_cap: settings.bounds.capacity,
-            job_capacity: settings.bounds.job_capacity(settings.runners),
+            job_capacity: settings.job_capacity(None),
             capacity_by_runtime: settings.shares.caps.clone(),
             runtime: settings.pools.default().runtime,
             forges: Vec::new(),

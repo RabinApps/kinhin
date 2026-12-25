@@ -597,6 +597,20 @@ fn a_strict_account_gets_one_runner_per_container() {
     assert_eq!(slots("runners_per_vm: 1"), (3, false));
 }
 
+/// `testDoctorReportsTheRunnersTheJobSlotsAndWhatHoldsThemDown`, `testDoctorHoldsALinuxTartFleetAtOne`
+#[test]
+fn strict_runners_share_a_macos_vm_only() {
+    let linux = "\nbase_image: 'ghcr.io/cirruslabs/ubuntu:latest'\nmax_runners: 2";
+    for (more, slots, is_ignored) in [("", 4, false), (linux, 2, true)] {
+        let mut exam = healthy();
+        exam.os = HostOs::MacOs;
+        let more = format!("runners_per_vm: 2{more}");
+        exam.config = ConfigFound::Good(Box::new(config_with(HostOs::MacOs, ACCOUNT, &more)));
+        let found = report(exam).capacity.unwrap();
+        assert_eq!((found.job_slots, found.runners_per_vm_ignored), (slots, is_ignored));
+    }
+}
+
 #[test]
 fn a_full_disk_is_reported() {
     let pressure = |free| {

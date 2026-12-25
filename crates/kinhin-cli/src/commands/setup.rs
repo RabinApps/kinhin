@@ -1,6 +1,10 @@
-//! `setup repair`. `SetupRepairCommand.swift`, for the only thing this version can install.
+//! `setup repair`. `SetupRepairCommand.swift`.
 
-use kinhin_daemon::{HostAgentInstaller, InstallError, host_agents};
+mod docker;
+mod tools;
+
+use kinhin_daemon::{HostAgentInstaller, InstallError, InstallableTool, host_agents};
+use kinhin_domain::HostOs;
 use tokio::task::spawn_blocking;
 
 use crate::arguments::RepairTarget;
@@ -10,15 +14,30 @@ use crate::process::Machine;
 
 /// Installs `target` unless it is there.
 pub(super) async fn repair(machine: Machine, target: RepairTarget, output: &mut Output) -> Result<u8, Failure> {
+    match target {
+        RepairTarget::HostAgent => repair_host_agent(machine, output).await,
+        RepairTarget::Docker { method, yes } => {
+            let (tool, method) = (InstallableTool::Docker, method.as_deref());
+            if machine.tools.facts.os == HostOs::Linux {
+                let installer = tools::installer(&machine, tool, method)?;
+                docker::repair(machine, &installer, yes, output).await
+            } else {
+                tools::install(&machine, tool, method, output).await
+            }
+        }
+        RepairTarget::Container => tools::install(&machine, InstallableTool::Container, None, output).await,
+        RepairTarget::Tart => tools::install(&machine, InstallableTool::Tart, None, output).await,
+    }
+}
+
+async fn repair_host_agent(machine: Machine, output: &mut Output) -> Result<u8, Failure> {
     let source = machine.agent_source.clone();
     let (workshop, writer) = machine.workshop()?;
     let log = workshop.log.clone();
     let writing = spawn_blocking(|| writer.run());
     let agents = host_agents(workshop.outline().as_ref());
     let installer = HostAgentInstaller::new(workshop.paths.support(), agents, source, workshop.os, log.clone());
-    let result = match target {
-        RepairTarget::HostAgent => host_agent(&installer, output).await,
-    };
+    let result = host_agent(&installer, output).await;
     log.close();
     // The log is where one would say that writing it failed.
     drop(writing.await);

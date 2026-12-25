@@ -15,21 +15,28 @@ const RELEASES: &str = "https://api.github.com/repos/microsoft/azure-pipelines-a
 /// download is checked against the digest in the table that Microsoft publishes with the release.
 #[must_use]
 pub fn azure_agent_install_script(version: &RunnerVersion, platform: LinuxPlatform) -> String {
-    let version = version.as_str();
-    let archive = format!("vsts-agent-{}-{version}.tar.gz", platform.azure_agent_platform());
-    let digest = format!(
-        "curl --proto-redir '=https' --tlsv1.2 -fsSL {} | grep -o {} | head -1 | awk '{{print $NF}}'",
-        shell_quote(&format!("{RELEASES}/v{version}")),
-        shell_quote(&format!(r"{archive}) | [0-9a-f]\{{64\}}"))
-    );
-    let download = verified_download(&format!("{DOWNLOADS}/{version}/{archive}"), "agent.tar.gz", &digest);
     let tools = [("curl", "curl"), ("git", "git")];
     render(
         INSTALL,
         &[
             ("prerequisites", &prerequisites(&tools, &[])),
-            ("download", &download.replace('\n', "\n  ")),
-            ("version", version),
+            (
+                "download",
+                &download(version, platform.azure_agent_platform()).replace('\n', "\n  "),
+            ),
+            ("version", version.as_str()),
         ],
     )
+}
+
+/// Downloads the archive for `platform`, such as `osx-arm64`, to `agent.tar.gz`, and checks it.
+pub(crate) fn download(version: &RunnerVersion, platform: &str) -> String {
+    let version = version.as_str();
+    let archive = format!("vsts-agent-{platform}-{version}.tar.gz");
+    let digest = format!(
+        "curl --proto-redir '=https' --tlsv1.2 -fsSL {} | grep -o {} | head -1 | awk '{{print $NF}}'",
+        shell_quote(&format!("{RELEASES}/v{version}")),
+        shell_quote(&format!(r"{archive}) | [0-9a-f]\{{64\}}"))
+    );
+    verified_download(&format!("{DOWNLOADS}/{version}/{archive}"), "agent.tar.gz", &digest)
 }

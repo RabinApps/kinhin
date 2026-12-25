@@ -55,6 +55,16 @@ async fn no_account_means_no_start(mode: Mode) {
     world.engine.stop().await;
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_surprise_in_the_config_is_told_at_the_start() {
+    let world = Setup::new(Mode::Paused)
+        .config("isolation: shared\nimage: mine")
+        .start()
+        .await;
+    assert!(world.logged("image: mine is not used: it is for macOS VMs"));
+    world.stop_clean().await;
+}
+
 /// A config may have none yet.
 #[tokio::test]
 async fn an_engine_without_accounts_does_not_start() {

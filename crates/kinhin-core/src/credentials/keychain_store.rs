@@ -135,6 +135,27 @@ impl KeychainStore {
         }
         Ok(token)
     }
+
+    /// Reads every token in this `manner`. A legacy token whose account has a current one is left out, because nothing reads
+    /// it any more.
+    fn try_all(&self, manner: Manner) -> Result<Vec<Repaired>, StoreError> {
+        let current = self.accounts(&self.service)?;
+        let mut legacy = self.accounts(&self.legacy)?;
+        legacy.retain(|account| !current.contains(account));
+        let rows = [(current, &self.service, false), (legacy, &self.legacy, true)];
+        let rows = rows.into_iter().flat_map(|(accounts, service, is_legacy)| {
+            accounts.into_iter().filter_map(move |account| {
+                // One that was removed in the meantime is left out.
+                let token = self.read(manner, service, &account).transpose()?;
+                Some(Repaired {
+                    account,
+                    is_legacy,
+                    is_readable: token.is_ok(),
+                })
+            })
+        });
+        Ok(rows.collect())
+    }
 }
 
 impl CredentialStore for KeychainStore {
@@ -172,25 +193,13 @@ impl CredentialStore for KeychainStore {
         Ok(self.accounts(&self.service)?)
     }
 
-    /// Here macOS may ask. "Always Allow" lets this build read the token from then on. A legacy token whose account has a
-    /// current one is left out, because nothing reads it any more.
+    /// Here macOS may ask. "Always Allow" lets this build read the token from then on. "Allow" only lets this process.
     fn repair(&self) -> Result<Vec<Repaired>, CredentialError> {
-        let current = self.accounts(&self.service)?;
-        let mut legacy = self.accounts(&self.legacy)?;
-        legacy.retain(|account| !current.contains(account));
-        let rows = [(current, &self.service, false), (legacy, &self.legacy, true)];
-        let rows = rows.into_iter().flat_map(|(accounts, service, is_legacy)| {
-            accounts.into_iter().filter_map(move |account| {
-                // One that was removed in the meantime is left out.
-                let token = self.read(ASKING, service, &account).transpose()?;
-                Some(Repaired {
-                    account,
-                    is_legacy,
-                    is_readable: token.is_ok(),
-                })
-            })
-        });
-        Ok(rows.collect())
+        Ok(self.try_all(ASKING)?)
+    }
+
+    fn verify(&self) -> Result<Vec<Repaired>, CredentialError> {
+        Ok(self.try_all(QUIET)?)
     }
 
     fn delete_all(&self) -> Result<Vec<String>, CredentialError> {

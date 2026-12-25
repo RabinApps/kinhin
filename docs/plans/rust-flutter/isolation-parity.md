@@ -135,7 +135,12 @@ make or follow their images: `kinhin image prepare --container` of Swift does.
 |---|---|---|---|---|
 | Tart strict: sealed network, only DNS, DHCP | `TartNetwork` | Same, `runtimes/tart/network.rs`. Stronger: no start when the addresses of the Mac cannot be read | M | try |
 | Tart strict: pinned SSH host key | `TartRuntime` | Same, `runtimes/tart/pins.rs`. Stronger: a stored key that was changed stops the connection, also when not strict | M | try |
-| Tart strict: runners as separate users | `FleetLifecycle+StrictGuest` | Missing: one runner in each strict VM. Several `shared` runners in a VM are separate users, as in Swift | M | try |
+| Tart strict: several runners in a macOS VM as separate users, without `sudo`, the Docker group and Tart's guest agent | `RunnerBootstrap+StrictGuest`, `StrictSharing` | Same, `bootstrap/vm.rs`, `bootstrap/vm/strict.rs`, `fleet/settings/density.rs`. A Linux VM, or one whose system is not known, gets one runner, as in Swift. Stronger: the script itself fails in a Linux VM | M | try |
+| Tart strict: those runners reach no socket of each other, over IPv4 and IPv6 | `RunnerBootstrap+StrictGuestNetwork`, `Netgate.pl` | Same rules and gatekeeper, tried before any runner starts. Stronger: a VM without an address on `en0` or without a tool is an error | M | try |
+| Tart strict: a finished runner's user goes while others work, else the VM goes | `FleetLifecycle+StrictGuest` | Same, `fleet/lifecycle/leavers.rs` | M | try |
+| Tart: no clipboard and no sound of the Mac | `TartHostDevices` | Same, `runtimes/tart/provision.rs`. A strict VM never starts without these options | M | try |
+| Tart strict: server that does not hold a runner to one job is refused | `StrictRefusal` (`oneJobServerInVM`) | Same, `fleet/refusals.rs`, asked again before a runner registers | M | no |
+| Tart strict: Bitbucket's runner outside the VM | `TartRuntime+OutsideRunner` | Missing, package 9. Refused by name | M | try |
 | Apple strict: firewall in the init image, probed from inside before a job | `GuestFirewall/` | Same, `runtimes/firewall/init_image.rs`, `runtimes/firewall.rs` | M | try |
 | Apple strict: kernel arguments, own network | `StrictKernelSurface` | Same, `runtimes/firewall/kernel.rs`, `runtimes/networks.rs` | M | try |
 | Apple strict: no `docker: true`, no wider flags | `StrictRefusal` | Same, `runtimes/apple/refusal.rs`, asked by the fleet and again by the runtime | M | try |

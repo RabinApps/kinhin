@@ -14,17 +14,19 @@ use std::sync::{Arc, Mutex, PoisonError};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::credentials;
-use kinhin_core::host::{ARCH, boot_id};
+use kinhin_core::executable::find;
+use kinhin_core::host::{self, ARCH, boot_id};
 use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::update::{Origin, ReleaseSource, Updater};
 use kinhin_daemon::{
-    ALERT_INTERVAL, Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, Reset, RunnerFeeds,
-    ServiceError, ServiceHost, ThisMachine, Timings, UsersUninstall, Workshop, service_binary, socket_path,
+    ALERT_INTERVAL, Client, EndRequests, FindProgram, HealingTimings, HostAgentSource, InstalledDaemon, Launcher,
+    Reset, RunnerFeeds, ServiceError, ServiceHost, SwapGate, SystemLauncher, ThisMachine, Timings, UsersUninstall,
+    Workshop, service_binary, socket_path,
 };
-use kinhin_domain::{BuildKind, InstanceNaming, StepPairings};
+use kinhin_domain::{BuildKind, HostFacts, InstanceNaming, StepPairings};
 #[cfg(unix)]
 use kinhin_features::sandbox::UsersMachine;
 use tokio::task::spawn_blocking;
@@ -49,6 +51,36 @@ pub type EndRequest = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// Finds the path of this program.
 pub type Executable = Arc<dyn Fn() -> io::Result<PathBuf> + Send + Sync>;
+
+/// Runs a command line. An error says how it failed.
+pub type RunInTerminal = Arc<dyn Fn(&[String]) -> Result<(), String> + Send + Sync>;
+
+/// What `kinhin setup repair` finds out about this machine and does in the terminal.
+#[derive(Clone)]
+pub struct ToolHost {
+    /// This machine.
+    pub facts: HostFacts,
+    /// Finds a program by its name.
+    pub find: FindProgram,
+    /// The root of the disk, below which Linux says what it is.
+    pub root: PathBuf,
+    /// Whether root runs this.
+    pub is_root: bool,
+    /// Runs a command line in the terminal of the user, where `sudo` can ask for a password.
+    pub in_terminal: RunInTerminal,
+}
+
+impl ToolHost {
+    fn current() -> Self {
+        Self {
+            facts: host::facts(),
+            find: Arc::new(|name| find(&SystemOs, name, None, env::var_os("PATH").as_deref(), &[])),
+            root: PathBuf::from("/"),
+            is_root: SystemOs.effective_user() == 0,
+            in_terminal: Arc::new(in_terminal),
+        }
+    }
+}
 
 /// The process a command runs in.
 pub struct Process {
@@ -92,6 +124,8 @@ pub struct Process {
     pub executable: Executable,
     /// Runs the tools of the system.
     pub runner: Arc<dyn CommandRunner>,
+    /// Starts the VMs of Tart.
+    pub launcher: Arc<dyn Launcher>,
     /// What the commands work with that need root.
     #[cfg(unix)]
     pub root: kinhin_features::sandbox::RootHost,
@@ -106,6 +140,8 @@ pub struct Process {
     pub runner_feeds: RunnerFeeds,
     /// Where new versions of kinhin come from.
     pub releases: ReleaseSource,
+    /// How tools are found and installed.
+    pub tools: ToolHost,
 }
 
 impl Process {
@@ -134,6 +170,7 @@ impl Process {
             build: BuildKind::CURRENT,
             executable: Arc::new(executable),
             runner: Arc::new(SystemRunner::new(Reach::Process)),
+            launcher: Arc::new(SystemLauncher),
             #[cfg(unix)]
             root: kinhin_features::sandbox::RootHost {
                 tree: Arc::new(kinhin_core::tree::SystemTree),
@@ -145,6 +182,7 @@ impl Process {
             agent_source: HostAgentSource::default(),
             runner_feeds: RunnerFeeds::default(),
             releases: ReleaseSource::github(UPDATE_KEY.unwrap_or_default()),
+            tools: ToolHost::current(),
         }
     }
 
@@ -157,6 +195,7 @@ impl Process {
             temporary_directory: self.temporary_directory,
             stdin: self.stdin,
             is_interactive: self.is_interactive,
+            shows_in_terminal: self.shows_in_terminal,
             log: self.log,
             clock: self.clock,
             redactor: self.redactor,
@@ -167,6 +206,7 @@ impl Process {
             build: self.build,
             executable: self.executable,
             runner: self.runner,
+            launcher: self.launcher,
             #[cfg(unix)]
             root: self.root,
             #[cfg(unix)]
@@ -175,6 +215,7 @@ impl Process {
             agent_source: self.agent_source,
             runner_feeds: self.runner_feeds,
             releases: self.releases,
+            tools: self.tools,
         };
         (machine, Output::new(self.stdout, self.stderr, self.shows_in_terminal))
     }
@@ -188,6 +229,17 @@ fn exec(line: &[String]) -> io::Error {
         .split_first()
         .map_or(("", line), |(program, rest)| (program.as_str(), rest));
     std::process::Command::new(program).args(arguments).exec()
+}
+
+/// The child shares our terminal and our group of processes, so what the user types reaches it, Ctrl-C too.
+fn in_terminal(line: &[String]) -> Result<(), String> {
+    let (program, arguments) = line.split_first().ok_or("there is no command")?;
+    let status = std::process::Command::new(program).args(arguments).status();
+    match status {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(status.to_string()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 fn listen() -> io::Result<EndRequest> {
@@ -227,6 +279,20 @@ impl Input {
     }
 }
 
+impl Input {
+    /// All there is, or its first bytes when there are more than `most`: one more than that, so that the caller can tell.
+    pub(crate) async fn all(&self, most: u64) -> io::Result<Vec<u8>> {
+        let input = Arc::clone(&self.0);
+        let read = spawn_blocking(move || {
+            let mut bytes = Vec::new();
+            let mut input = input.lock().unwrap_or_else(PoisonError::into_inner);
+            let limited = (&mut *input).take(most.saturating_add(1)).read_to_end(&mut bytes);
+            limited.map(|_| bytes)
+        });
+        read.await.map_err(io::Error::other).flatten()
+    }
+}
+
 /// Who a command of root is for.
 #[cfg(unix)]
 pub(crate) struct Caller {
@@ -252,6 +318,7 @@ pub(crate) struct Machine {
     temporary_directory: PathBuf,
     stdin: Box<dyn BufRead + Send>,
     pub(crate) is_interactive: bool,
+    pub(crate) shows_in_terminal: bool,
     log: Box<dyn Write + Send>,
     pub(crate) clock: Arc<dyn Clock>,
     redactor: fn() -> Result<LogRedactor, regex::Error>,
@@ -260,8 +327,9 @@ pub(crate) struct Machine {
     pub(crate) hide_input: Arc<dyn Fn() -> Option<Hidden> + Send + Sync>,
     pub(crate) platform: Platform,
     build: BuildKind,
-    executable: Executable,
+    pub(crate) executable: Executable,
     pub(crate) runner: Arc<dyn CommandRunner>,
+    launcher: Arc<dyn Launcher>,
     #[cfg(unix)]
     pub(crate) root: kinhin_features::sandbox::RootHost,
     #[cfg(unix)]
@@ -270,6 +338,7 @@ pub(crate) struct Machine {
     pub(crate) agent_source: HostAgentSource,
     runner_feeds: RunnerFeeds,
     releases: ReleaseSource,
+    pub(crate) tools: ToolHost,
 }
 
 impl Machine {
@@ -466,7 +535,6 @@ impl Machine {
         self,
         arguments: Vec<String>,
     ) -> Result<(kinhin_daemon::outside::linux::command::HelperProcess, EndRequest), Failure> {
-        use kinhin_core::executable::find;
         use kinhin_daemon::outside::linux::{command::HelperProcess, links::own_link_directory, volume::SystemMounts};
 
         let asked = self.listen_in_terminal()?;
@@ -516,6 +584,7 @@ impl Machine {
         let environment = environment.map(|(name, value)| (name.to_owned(), value.to_owned()));
         let environment = environment.collect();
         let machine = ThisMachine {
+            facts: self.tools.facts,
             support: paths.support().to_owned(),
             home: self.home.clone(),
             path,
@@ -523,6 +592,7 @@ impl Machine {
             environment,
             pairings: pairings.clone(),
             runner: self.runner,
+            launcher: self.launcher,
             supervisor,
             temporary_directory: self.temporary_directory,
             os: Arc::clone(&os),
@@ -532,6 +602,7 @@ impl Machine {
             naming: naming.clone(),
             agent_source: self.agent_source,
             runner_feeds: self.runner_feeds,
+            swaps: SwapGate::default(),
         };
         let credentials = credentials::Settings {
             session: credentials::SessionTokens::default(),
@@ -612,5 +683,24 @@ mod tests {
         ] {
             assert_eq!(healing(speed, build), HealingTimings::default());
         }
+    }
+
+    #[test]
+    fn a_command_in_the_terminal_says_how_it_failed() {
+        let run = |line: &[&str]| in_terminal(&line.iter().copied().map(str::to_owned).collect::<Vec<_>>());
+        #[cfg(unix)]
+        let shell = ["/bin/sh", "-c"];
+        #[cfg(windows)]
+        let shell = ["cmd.exe", "/c"];
+        assert_eq!(run(&[&shell[..], &["exit 0"]].concat()), Ok(()));
+        let failed = run(&[&shell[..], &["exit 3"]].concat()).unwrap_err();
+        assert!(failed.ends_with(": 3"), "{failed}");
+        run(&["/nothing/here"]).unwrap_err();
+        run(&[]).unwrap_err();
+    }
+
+    #[test]
+    fn this_machine_has_no_program_of_that_name() {
+        assert_eq!((ToolHost::current().find)("no-such-program-of-kinhin"), None);
     }
 }

@@ -157,6 +157,20 @@ pub trait Runtime: Send + Sync {
         Err(RuntimeError::StreamUnsupported)
     }
 
+    /// Removes runner `number` of `id`, counted from 1, whose job is over: its user with all it left. The others in the
+    /// instance go on. The result says whether all of it is gone; one that was gone already is success. By default
+    /// [`RuntimeError::RemovalUnsupported`]: only in VMs do several strict runners share an instance.
+    async fn remove_runner(
+        &self,
+        _id: &InstanceId,
+        _ip: Option<&str>,
+        _number: usize,
+        _timeout: Duration,
+        _cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        Err(RuntimeError::RemovalUnsupported)
+    }
+
     /// Whether the runner of `id` is on this machine and only its steps are inside: one short look at the disk, so that is
     /// also known when the record is lost.
     fn keeps_runner_outside(&self, _id: &InstanceId) -> bool {
@@ -198,6 +212,12 @@ pub trait Runtime: Send + Sync {
     /// when the runtime cannot be asked.
     async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
         Ok(BTreeSet::new())
+    }
+
+    /// The system in the VMs that are made from `image`. `None` where nobody can tell, and by default: only Tart has VMs of
+    /// more than one system.
+    async fn guest_os(&self, _image: &str) -> Option<HostOs> {
+        None
     }
 
     /// Removes what instances left behind that are gone, once it is older than `grace`: something younger may belong to

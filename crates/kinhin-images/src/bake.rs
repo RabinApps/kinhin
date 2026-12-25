@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::registry::{Reference, is_digest};
 use crate::script::ProvisionScript;
+use crate::step::{failure, log_output};
 use crate::{DockerBake, ImageError};
 
 const COMPONENT: &str = "docker-image";
@@ -34,8 +35,6 @@ const RUN_USER_SCRIPT: &str = "set -euo pipefail\n\
     cat > /tmp/kinhin-provision.sh\n\
     bash /tmp/kinhin-provision.sh </dev/null\n\
     rm -f /tmp/kinhin-provision.sh";
-/// The most of a script's output that goes to the log.
-const LOGGED_OUTPUT: usize = 400;
 
 /// Everything one bake needs.
 pub(crate) struct Bake<'a> {
@@ -93,7 +92,7 @@ impl Bake<'_> {
             let output = self
                 .script(what, RUN_SCRIPT, install.script.into_bytes(), cancel)
                 .await?;
-            self.log_output("managed toolchain output", &output);
+            log_output(self.tool.services(), COMPONENT, "managed toolchain output", &output);
         }
         if let Some(script) = self.provision {
             log.info(
@@ -102,7 +101,7 @@ impl Bake<'_> {
             );
             let what = "user provision script failed: ";
             let output = self.script(what, RUN_USER_SCRIPT, script.text.clone(), cancel).await?;
-            self.log_output("provision script output", &output);
+            log_output(self.tool.services(), COMPONENT, "provision script output", &output);
         }
         self.commit(cancel).await?;
         Ok(digest)
@@ -147,7 +146,7 @@ impl Bake<'_> {
         }
         // Docker writes its progress first; the last line is the reason.
         let reason = if result.exit_code == TIMED_OUT {
-            self.failure(&result)
+            failure(self.tool.services(), &result, self.order.step_timeout)
         } else {
             let stderr = self.tool.services().redactor.tail(&result.stderr, 500);
             let last = stderr.lines().rfind(|line| !line.trim().is_empty());
@@ -213,7 +212,10 @@ impl Bake<'_> {
         if result.succeeded() {
             return Ok(result.stdout);
         }
-        Err(provisioning(format!("{what}{}", self.failure(&result))))
+        Err(provisioning(format!(
+            "{what}{}",
+            failure(self.tool.services(), &result, self.order.step_timeout)
+        )))
     }
 
     /// Gives the image its name, and removes the one that had it before.
@@ -226,7 +228,10 @@ impl Bake<'_> {
         let arguments = ["commit", "--change", &idle, &self.scratch, target];
         let result = self.docker(arguments, self.order.step_timeout, cancel).await?;
         if !result.succeeded() {
-            return Err(provisioning(format!("docker commit failed: {}", self.failure(&result))));
+            return Err(provisioning(format!(
+                "docker commit failed: {}",
+                failure(self.tool.services(), &result, self.order.step_timeout)
+            )));
         }
         if let Some(before) = before {
             self.remove_replaced(&before).await;
@@ -279,32 +284,6 @@ impl Bake<'_> {
     ) -> Result<ShellResult, RuntimeError> {
         self.tool.run(&self.tool.command(arguments, timeout), cancel).await
     }
-
-    /// Why a step failed. One that ran out of time says how to allow more: Docker says only that it was cancelled.
-    fn failure(&self, result: &ShellResult) -> String {
-        let excerpt = self.tool.excerpt(result);
-        if result.exit_code != TIMED_OUT {
-            return excerpt;
-        }
-        let said = if result.stderr.is_empty() {
-            String::new()
-        } else {
-            format!(" ({excerpt})")
-        };
-        format!(
-            "timed out after {}; allow more with `image_bake_timeout:` in the config or `kinhin image prepare \
-             --timeout`{said}",
-            duration(self.order.step_timeout)
-        )
-    }
-
-    fn log_output(&self, what: &str, output: &str) {
-        let services = self.tool.services();
-        let tail = services.redactor.tail(output.trim(), LOGGED_OUTPUT);
-        if !tail.is_empty() {
-            services.log.info(COMPONENT, &format!("{what} (tail): {tail}"));
-        }
-    }
 }
 
 const fn provisioning(why: String) -> ImageError {
@@ -324,19 +303,6 @@ fn digest_of(reference: &str, listed: &str) -> Option<String> {
     digests.next()
 }
 
-/// As the config writes it: `45m`.
-fn duration(time: Duration) -> String {
-    let seconds = time.as_secs();
-    let units = [("d", 86_400), ("h", 3600), ("m", 60)];
-    let unit = units
-        .iter()
-        .find(|(_, size)| seconds >= *size && seconds.is_multiple_of(*size));
-    unit.map_or_else(
-        || format!("{seconds}s"),
-        |(unit, size)| format!("{}{unit}", seconds / size),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -349,12 +315,5 @@ mod tests {
         assert_eq!(digest_of("debian:13", &listed), None);
         assert_eq!(digest_of("ubuntu:24.04", "null"), None);
         assert_eq!(digest_of("ubuntu@sha256:aa", &listed), None);
-    }
-
-    // TaskDuration.format
-    #[test]
-    fn a_limit_reads_as_in_the_config() {
-        let times = [90, 60, 2700, 7200, 86_400].map(|seconds| duration(Duration::from_secs(seconds)));
-        assert_eq!(times, ["90s", "1m", "45m", "2h", "1d"]);
     }
 }

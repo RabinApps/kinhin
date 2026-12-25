@@ -12,6 +12,7 @@ mod heal;
 mod image;
 #[cfg(target_os = "linux")]
 mod outside;
+mod repair;
 mod reset;
 mod sandbox;
 mod service;
@@ -24,4 +25,5 @@ mod task_check;
 mod telemetry;
 mod texts;
 mod update;
+mod vm_image;
 mod world;

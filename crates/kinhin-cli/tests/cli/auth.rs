@@ -466,3 +466,34 @@ async fn a_token_that_works_is_a_good_status() {
     let text = format!("token stored, checking {place}…\ntoken works against {place}\n");
     assert_eq!((status.code, status.stdout, status.stderr.as_str()), (0, text, ""));
 }
+
+/// `scripts/golden/expected/keychain-verify.txt`
+#[tokio::test]
+async fn the_environment_is_no_keychain_to_verify() {
+    let world = World::new();
+    for word in ["keychain-verify", "--keychain-verify"] {
+        let answer = world.run(&[word]).await;
+        let text = "environment mode: no Keychain to verify\n";
+        assert_eq!(
+            (answer.code, answer.stdout.as_str(), answer.stderr.as_str()),
+            (2, "", text)
+        );
+    }
+    assert_eq!(world.run(&["--keychain-verify", "now"]).await.code, 2);
+}
+
+/// Not the store of who runs the tests: on Linux it is a file of the test's own, and a debug build opens none on macOS.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_store_is_verified_without_the_environment() {
+    let mut world = World::new();
+    world.environment.remove(std::ffi::OsStr::new("KINHIN_TOKEN_STORE"));
+    let answer = world.run(&["keychain-verify"]).await;
+    let text = if cfg!(target_os = "macos") {
+        "keychain enumerate failed: "
+    } else {
+        "no tokens stored: nothing to verify\n"
+    };
+    assert_eq!((answer.code, answer.stdout.as_str()), (2, ""));
+    assert!(answer.stderr.starts_with(text), "{answer:?}");
+}

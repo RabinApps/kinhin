@@ -87,8 +87,8 @@ impl Fleet {
         let is_missing = !now.missing.is_empty();
         let notice = is_missing.then(|| {
             format!(
-                "Tart VMs are held: the image {} is not on this Mac, and this version cannot make it. Prepare it with \
-                 the Swift engine (kinhin image prepare), or set `image:` to one that `tart list` shows; their jobs wait",
+                "Tart VMs are held: the image {} is not on this Mac. Make it with `kinhin image prepare`, or set \
+                 `image:` to one that `tart list` shows; their jobs wait",
                 pool.image
             )
         });

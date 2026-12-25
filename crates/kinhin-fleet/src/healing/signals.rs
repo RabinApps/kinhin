@@ -41,7 +41,7 @@ impl Fleet {
         let is_failing = !failing.is_empty();
         signals.extend(failing);
         signals.extend(self.idle_too_long());
-        signals.extend(self.stale_image());
+        signals.extend(self.stale_images());
         signals.extend(self.setup_problems(is_failing).await);
         let mut seen = BTreeSet::new();
         signals.retain(|signal| seen.insert(signal.key()));

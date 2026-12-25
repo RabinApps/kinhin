@@ -7,7 +7,7 @@ use kinhin_domain::Redactor;
 use super::Workshop;
 
 /// The config as a client gets it.
-pub(super) enum View {
+pub(crate) enum View {
     /// Each value and comment was masked by itself.
     ByParts(Shown),
     /// Only the text could be, because it is not YAML, or a secret goes on from one value to the next.
@@ -15,7 +15,7 @@ pub(super) enum View {
 }
 
 impl View {
-    pub(super) fn text(&self) -> &str {
+    pub(crate) fn text(&self) -> &str {
         match self {
             Self::ByParts(shown) => shown.text(),
             Self::AsText(text) => text,
@@ -55,7 +55,7 @@ impl Secrets for InConfig<'_> {
 
 impl Workshop {
     /// `text`, which is the config file or would be, without its secrets. `config` is what it loads as.
-    pub(super) fn view(&self, text: &str, config: Option<&Config>) -> View {
+    pub(crate) fn view(&self, text: &str, config: Option<&Config>) -> View {
         let shown = Document::read(text).ok().map(|document| {
             // An address that is not in the text as it is used says that somebody has to look at how it is written.
             // Until then nobody knows which addresses are secrets.

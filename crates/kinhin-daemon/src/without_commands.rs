@@ -165,6 +165,10 @@ mod tests {
                 "ci:1: a newer ubuntu is available; until then nothing changes",
             ),
             (
+                "strict refuses x; isolation: shared lets them run (`kinhin doctor` says why)",
+                "strict refuses x; isolation: shared lets them run",
+            ),
+            (
                 "delete it with its runtime (`tart delete` or `docker rm -f`), then `kinhin cleanup --vms`",
                 "delete it with its runtime (`tart delete` or `docker rm -f`)",
             ),

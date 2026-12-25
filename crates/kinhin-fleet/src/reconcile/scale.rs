@@ -67,7 +67,9 @@ impl Fleet {
             runtimes: demand.pins.clone(),
             images: Vec::new(),
         };
-        input.runners_per_vm = settings.runners;
+        input.runners_per_vm = settings.density.most();
+        let is_single = |runtime: &RuntimeId| self.runners_on(*runtime) == 1;
+        input.single_runner.runtimes = RuntimeId::ALL.iter().copied().filter(is_single).collect();
         input.bounds = settings.bounds;
         input.runtimes = settings.runtimes().collect();
         // An instance on the machine itself has no size, so only the limits of the fleet count for it.
@@ -211,7 +213,7 @@ impl Fleet {
         let settings = &self.parts.settings;
         let pool = Some(slot).filter(|slot| slot.runtime != RuntimeId::Host);
         let pool = pool.map(|slot| settings.pools.of(slot.runtime, slot.pool.as_deref()));
-        settings.stamp(&mut record, pool, account);
+        settings.stamp(&mut record, pool, account, self.guest());
         // Before the instance exists, so that it is never without a record.
         self.store.upsert(record.clone());
         self.board.touch();

@@ -16,7 +16,7 @@ use kinhin_core::command::{Command, CommandRunner as _, Reach, SystemRunner};
 use kinhin_core::host::ARCH;
 use kinhin_core::os::SystemOs;
 use kinhin_domain::{ForgeId, LinuxPlatform};
-use kinhin_images::{BakedImages, BaseImage, DockerBake, DockerImages, RunnerFeeds, plan_prune};
+use kinhin_images::{BakedImages, BaseImage, DockerBake, DockerImages, RunnerFeeds, Workbench, plan_prune};
 use tokio_util::sync::CancellationToken;
 
 use crate::{bake, runtime, services};
@@ -44,7 +44,14 @@ async fn the_real_docker_makes_an_image_twice_and_removes_it() {
     ));
     std::fs::write(home.join("mine.sh"), "echo made > /made\n").unwrap();
     let feeds = RunnerFeeds::default();
-    let images = DockerImages::new(runtime, Arc::new(SystemOs), home, clock, feeds, baked.clone());
+    let tools = Workbench {
+        files: Arc::new(SystemOs),
+        home,
+        clock,
+        feeds,
+        baked: baked.clone(),
+    };
+    let images = DockerImages::new(runtime, tools);
     let base = env::var("KINHIN_LIVE_BASE").ok();
     let target = format!("r3live-{}", std::process::id());
     let order = DockerBake {

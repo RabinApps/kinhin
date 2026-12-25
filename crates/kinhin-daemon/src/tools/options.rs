@@ -14,8 +14,10 @@ const DESKTOP_URL: &str = "https://www.docker.com/products/docker-desktop/";
 const CONTAINER_MACOS: u32 = 26;
 /// Softnet, which Tart is installed with, needs it.
 const TART_MACOS: u32 = 26;
+/// Installs Softnet.
+pub(super) const SOFTNET: &str = "brew install openai/tools/softnet";
 /// Softnet runs as root, which Tart cannot arrange without a password.
-const SOFTNET_ROOT: &str = "sudo chown root \"$(readlink -f \"$(which softnet)\")\" && sudo chmod u+s \"$(readlink -f \
+pub(super) const SOFTNET_ROOT: &str = "sudo chown root \"$(readlink -f \"$(which softnet)\")\" && sudo chmod u+s \"$(readlink -f \
                             \"$(which softnet)\")\"";
 
 /// Why a Mac with these facts cannot run Apple's `container`, if it cannot.
@@ -50,10 +52,9 @@ pub(crate) fn tart_blocked(host: &HostFacts) -> Option<String> {
 pub(super) fn tart() -> Vec<InstallChoice> {
     let detail = "Runs macOS jobs in virtual machines. Adds the openai/tools tap, then installs tart and Softnet (the \
                   default isolation: strict boots every VM behind Softnet, so VMs won't start without it). One more \
-                  one-time step, which needs sudo, lets Tart run Softnet as root: SOFTNET_ROOT. This version runs VMs \
-                  and cannot make their images: that takes the Swift engine.";
+                  one-time step, which needs sudo, lets Tart run Softnet as root: SOFTNET_ROOT.";
     vec![InstallChoice {
-        command: Some(format!("{TART_INSTALL_COMMAND} && brew install openai/tools/softnet")),
+        command: Some(format!("{TART_INSTALL_COMMAND} && {SOFTNET}")),
         needs_homebrew: true,
         ..option(
             "tart-brew",

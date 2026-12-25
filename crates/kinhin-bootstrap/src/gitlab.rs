@@ -2,7 +2,7 @@
 //! made with the runner, and then deletes itself on the server.
 
 mod host;
-mod install;
+pub(crate) mod install;
 mod release;
 
 pub(crate) use host::host_registration;

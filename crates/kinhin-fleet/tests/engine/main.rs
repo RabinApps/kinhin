@@ -32,6 +32,7 @@ mod scale_sets;
 mod scaling;
 mod starting;
 mod strict_host;
+mod strict_vms;
 mod sweeps;
 mod swift_files;
 mod tart;

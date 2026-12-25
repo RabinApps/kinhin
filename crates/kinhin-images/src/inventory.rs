@@ -1,5 +1,5 @@
-//! What images there are, and removing them. Ported from `ImageInventory`, `ImageDeletePlan` and `ImagePrunePlan`, for
-//! Docker.
+//! What images there are, and removing them. Ported from `ImageInventory`, `ImageDeletePlan` and `ImagePrunePlan`. This
+//! file has the plans, which are the same for every runtime, and the images of Docker.
 //!
 //! Swift's prune offers every image that no runner uses, also those of the user's other work. Here it offers only what
 //! kinhin made.
@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use kinhin_domain::InstanceNaming;
+use kinhin_domain::{InstanceNaming, RuntimeId};
 use kinhin_runtimes::{Tool, firewall_image};
 use tokio_util::sync::CancellationToken;
 
@@ -16,13 +16,13 @@ use crate::{DockerImages, ImageError};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
 const FIREWALL_REPOSITORY: &str = "kinhin-firewall:";
-/// The start of the names of scratch containers.
-const SCRATCH: &str = "kinhin-prepare-tmp-";
 
-/// An image that Docker has.
+/// An image that a runtime has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InstalledImage {
-    /// Its name, with its tag.
+    /// What it is an image of.
+    pub runtime: RuntimeId,
+    /// Its name, for Docker with its tag.
     pub name: String,
     /// Its size, rounded to whole GB, at least 1.
     pub size_gb: Option<u64>,
@@ -30,7 +30,8 @@ pub struct InstalledImage {
     pub is_configured: bool,
     /// Whether kinhin made it.
     pub is_owned: bool,
-    /// The containers that were started from it, also those that no longer run.
+    /// The containers that were started from it, also those that no longer run. For Tart the VMs that may have been: it does
+    /// not say from which image a VM was cloned.
     pub used_by: Vec<String>,
     /// The toolchains kinhin installed in it.
     pub toolchains: Vec<String>,
@@ -45,6 +46,14 @@ pub enum Refusal {
     NotAnImage(String),
     /// Something uses it.
     InUse(String),
+}
+
+impl InstalledImage {
+    /// Whether `name` stands for it. Docker has several names for the same image, Tart has one.
+    #[must_use]
+    pub fn is_named(&self, name: &str) -> bool {
+        self.name == name || (self.runtime == RuntimeId::Docker && full_name(&self.name) == full_name(name))
+    }
 }
 
 impl Refusal {
@@ -72,7 +81,7 @@ impl DockerImages {
         let images = lines(&tool, images, "docker: listing images", cancel).await?;
         let users = ["ps", "--all", "--format", "{{.Names}}\t{{.Image}}"];
         let users = lines(&tool, users, "docker: listing containers", cancel).await?;
-        let records = self.baked.all().await;
+        let records = self.bench.baked.all().await;
         let configured: BTreeSet<String> = configured.iter().map(|name| full_name(name)).collect();
         let mut installed = Vec::new();
         for (name, size) in images.into_iter().filter(|(name, _)| !name.contains("<none>")) {
@@ -86,6 +95,7 @@ impl DockerImages {
             let is_owned = name.starts_with(FIREWALL_REPOSITORY)
                 || (record.is_some() && has_idle_command(&tool, &name, cancel).await?);
             installed.push(InstalledImage {
+                runtime: RuntimeId::Docker,
                 size_gb: gigabytes(&size),
                 is_configured: configured.contains(&full),
                 is_owned,
@@ -108,13 +118,13 @@ impl DockerImages {
             let command = tool.command(["image", "rm", name], COMMAND_TIMEOUT);
             let result = tool.run(&command, cancel).await?;
             if result.succeeded() || result.stderr.to_lowercase().contains("no such image") {
-                for record in self.baked.all().await {
+                for record in self.bench.baked.all().await {
                     if record
                         .image
                         .strip_prefix("docker:")
                         .is_some_and(|known| full_name(known) == full_name(name))
                     {
-                        self.baked.forget(&record.image).await;
+                        self.bench.baked.forget(&record.image).await;
                     }
                 }
             } else {
@@ -129,13 +139,6 @@ impl DockerImages {
     }
 }
 
-/// Whether the image `name` is among `installed`.
-#[must_use]
-pub fn is_installed(name: &str, installed: &[InstalledImage]) -> bool {
-    let full = full_name(name);
-    installed.iter().any(|image| full_name(&image.name) == full)
-}
-
 /// The images that `kinhin image prune` offers to remove: those kinhin made, that the config no longer names and nothing
 /// uses.
 #[must_use]
@@ -147,7 +150,8 @@ pub fn plan_prune(installed: &[InstalledImage]) -> Vec<&InstalledImage> {
     installed.iter().filter(is_free).collect()
 }
 
-/// The images to remove when the user names `names`, or why some of them cannot go. Then none goes.
+/// The images to remove when the user names `names`, or why some of them cannot go. Then none goes. A name that two runtimes
+/// use stands for both images, as in Swift.
 ///
 /// # Errors
 /// Every [`Refusal`].
@@ -155,28 +159,33 @@ pub fn plan_deletion(
     names: &[String],
     installed: &[InstalledImage],
     naming: &InstanceNaming,
-) -> Result<Vec<String>, Vec<Refusal>> {
+) -> Result<Vec<InstalledImage>, Vec<Refusal>> {
     let mut targets = Vec::new();
     let mut refusals = Vec::new();
     for name in names.iter().collect::<BTreeSet<_>>() {
-        let found = installed.iter().find(|image| full_name(&image.name) == full_name(name));
-        match found {
-            Some(image) if image.used_by.is_empty() => targets.push(image.name.clone()),
-            Some(image) => refusals.push(Refusal::InUse(format!(
+        let found: Vec<_> = installed.iter().filter(|image| image.is_named(name)).collect();
+        let users: Vec<_> = found.iter().flat_map(|image| &image.used_by).cloned().collect();
+        if !users.is_empty() {
+            refusals.push(Refusal::InUse(format!(
                 "'{name}' is in use by {} runner(s): {} — stop the fleet first: kinhin stop",
-                image.used_by.len(),
-                image.used_by.join(", ")
-            ))),
-            None if name.starts_with(SCRATCH) => refusals.push(Refusal::NotAnImage(format!(
-                "'{name}' is the container of an image that is being made, or that was not finished"
-            ))),
-            None if naming.existing_instance_id(name).is_ok() => refusals.push(Refusal::NotAnImage(format!(
+                users.len(),
+                users.join(", ")
+            )));
+        } else if !found.is_empty() {
+            targets.extend(found.into_iter().cloned());
+        } else if InstanceNaming::bakes().is_ours(name) {
+            refusals.push(Refusal::NotAnImage(format!(
+                "'{name}' is the container or VM of an image that is being made, or that was not finished"
+            )));
+        } else if naming.existing_instance_id(name).is_ok() {
+            refusals.push(Refusal::NotAnImage(format!(
                 "'{name}' is a runner VM, not an image — remove it with `kinhin cleanup --vms`"
-            ))),
-            None => refusals.push(Refusal::Unknown(format!(
+            )));
+        } else {
+            refusals.push(Refusal::Unknown(format!(
                 "no installed image named '{name}'{} — run `kinhin image list` to see what is installed",
                 suggestion(name, installed)
-            ))),
+            )));
         }
     }
     if refusals.is_empty() {

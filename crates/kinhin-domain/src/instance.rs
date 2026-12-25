@@ -11,6 +11,9 @@ const LEGACY_PREFIX: &str = "orchard-";
 /// The prefix on the names of task instances.
 const TASK_PREFIX: &str = "kinhintask-";
 
+/// The prefix on the names of the containers and VMs in which an image is made.
+const BAKE_PREFIX: &str = "kinhin-prepare-tmp-";
+
 /// Whether this is a debug build. Only one honours `KINHIN_INSTANCE_PREFIX`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuildKind {
@@ -85,6 +88,15 @@ impl InstanceNaming {
     pub fn tasks() -> Self {
         Self {
             prefix: TASK_PREFIX.to_owned(),
+        }
+    }
+
+    /// The names of the containers and VMs in which an image is made. They start with the prefix of a fleet, as in Swift, but
+    /// never look as if a fleet had generated them, so it leaves them alone.
+    #[must_use]
+    pub fn bakes() -> Self {
+        Self {
+            prefix: BAKE_PREFIX.to_owned(),
         }
     }
 
@@ -201,6 +213,14 @@ mod tests {
         assert_eq!(tasks.prefix(), "kinhintask-");
         assert!(tasks.is_ours("kinhintask-1") && !tasks.is_ours("kinhin-1"));
         assert!(!InstanceNaming::default().is_ours("kinhintask-1"));
+    }
+
+    #[test]
+    fn a_vm_for_a_bake_is_never_taken_for_a_runner() {
+        let id = InstanceNaming::bakes().mint(Timestamp::from_unix_seconds(1_760_000_000.0).unwrap(), 1);
+        assert_eq!(id.as_str(), "kinhin-prepare-tmp-1760000000-00000001");
+        assert!(InstanceNaming::bakes().is_ours(id.as_str()));
+        assert!(!InstanceNaming::default().is_generated(id.as_str()));
     }
 
     #[test]

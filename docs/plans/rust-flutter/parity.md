@@ -41,7 +41,6 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | Done, not tried with a real release |
 | `issue`, and the support bundle (`doctor --bundle`) | Done |
-| `config export` and `import`, `keychain-verify` | X5 |
 | Sandbox: users for a job, the sudoers rule, running as your own user ([details](#4-isolation-and-sandboxes)) | X6 |
 | Mobile, Video, Workflow | X7 |
 

@@ -215,7 +215,8 @@ impl Fleet {
         lock(&self.forges).clear();
         let result = self.launch(run).await;
         let mut has_started = result.is_ok();
-        let tries_again = patience == Patience::KeepsTrying && matches!(result, Err(StartError::NoForge(_)));
+        let no_forge = matches!(result, Err(StartError::NoForge(_)));
+        let tries_again = patience == Patience::KeepsTrying && no_forge;
         let first = self.parts.timings.retry;
         if !has_started {
             let next = tries_again.then(|| self.after(first));
@@ -231,7 +232,7 @@ impl Fleet {
         }
         if has_started {
             self.tasks.spawn(Arc::clone(self).heal(run.clone()));
-            self.tasks.spawn(Arc::clone(self).follow_image(run.clone()));
+            self.tasks.spawn(Arc::clone(self).follow_images(run.clone()));
             self.reconcile(run).await;
         }
     }

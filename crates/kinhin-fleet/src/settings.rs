@@ -1,6 +1,7 @@
 //! What a config asks of this engine, as one value that never changes. `Capacity+Config.swift`,
 //! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that containers and the machine itself need.
 
+mod density;
 mod host;
 pub(crate) mod labels;
 mod network;
@@ -10,17 +11,19 @@ mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdates, Route, Tart};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdateMode, ImageUpdates, Route};
 use kinhin_core::host::{HostResources, OS};
 use kinhin_domain::{
-    BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, RuntimeId,
-    StepFrontEnd, StepPairings, VmRecord,
+    BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, LinuxPlatform, RepoRoute, RuntimeId, StepFrontEnd,
+    StepPairings, VmRecord,
 };
 use kinhin_images::Candidate;
 use kinhin_plan::scale::Bounds;
 
+use crate::image_updates::Followed;
 use crate::isolation::{policy, runtime_of};
 
+pub(crate) use density::Density;
 pub(crate) use host::HostPool;
 pub(crate) use pools::{Pool, Pools, Shares};
 pub use unsupported::Unsupported;
@@ -67,8 +70,8 @@ pub struct Settings {
     routes: Vec<Route>,
     pub(crate) boot_timeout: Duration,
     guests: Guests,
-    /// How many runners each instance gets.
-    pub(crate) runners: i64,
+    /// How many runners an instance gets.
+    pub(crate) density: Density,
     pub(crate) bounds: Bounds,
     pub(crate) disk_reserve_gb: i64,
     /// Seconds between two looks at the queue.
@@ -77,8 +80,8 @@ pub struct Settings {
     pub(crate) healing: Healing,
     pub(crate) eta: Eta,
     pub(crate) image_updates: ImageUpdates,
-    /// The image to look for a newer base of, if any.
-    pub(crate) followed: Option<Candidate>,
+    /// The images to look for newer bases of.
+    pub(crate) followed: Vec<Followed>,
     /// For the log, when the engine starts.
     pub(crate) notes: Vec<String>,
 }
@@ -104,11 +107,7 @@ impl Settings {
             .map(|account| AccountSettings::new(config, account))
             .collect();
         let shares = Shares::new(config, &pools, host);
-        // Only an image in Docker is made and followed by this engine.
-        let docker = config
-            .docker
-            .as_ref()
-            .filter(|_| pools.on(RuntimeId::Docker).next().is_some());
+        let has_vms = pools.on(RuntimeId::Tart).next().is_some();
         let routes = config.runtimes.as_ref().map(|runtimes| runtimes.routes.clone());
         let routes = routes.unwrap_or_default();
         Ok(Self {
@@ -122,9 +121,9 @@ impl Settings {
                 sandbox: config.guest.runner_sandbox,
                 runner_user_sudo: config.guest.runner_user_sudo,
                 // Without VMs nobody asks.
-                softnet: config.guest.softnet && pools.on(RuntimeId::Tart).next().is_some(),
+                softnet: config.guest.softnet && has_vms,
             },
-            runners: runners(&accounts, config.fleet.runners_per_vm),
+            density: Density::new(config, &accounts, has_vms),
             bounds: Bounds {
                 min_runners: config.fleet.min_runners,
                 max_runners: config.fleet.max_runners,
@@ -137,7 +136,7 @@ impl Settings {
             auto_resume: config.fleet.auto_resume,
             healing: config.healing.clone(),
             eta: config.eta.clone(),
-            followed: docker.and_then(|docker| Candidate::followed(docker, config.image_updates.mode)),
+            followed: followed(config, &pools),
             image_updates: config.image_updates.clone(),
             notes: notes(config, &pools, &shares, host.arch),
             accounts,
@@ -165,10 +164,9 @@ impl Settings {
             .find(|account| account.account.name.as_str() == name)
     }
 
-    /// The image in Docker, the one that this engine makes and follows. "" without Docker.
-    pub(crate) fn docker_image(&self) -> &str {
-        let mut docker = self.pools.on(RuntimeId::Docker);
-        docker.next().map(|pool| pool.image.as_str()).unwrap_or_default()
+    /// How many jobs the fleet can run at once, where its VMs run `guest`.
+    pub(crate) fn job_capacity(&self, guest: Option<HostOs>) -> i64 {
+        self.density.job_capacity(self.bounds, &self.shares.caps, guest)
     }
 
     /// Whether a VM for jobs that need `mode` reaches the internet only. A container has other means.
@@ -202,7 +200,7 @@ impl Settings {
     /// Whether an instance that is not strict has what `runner_sandbox` and `runner_user_sudo` ask for now.
     pub(crate) fn meets_guest_settings(&self, record: &VmRecord) -> bool {
         // A runner that is alone and has no sandbox is the guest's own user, who has sudo whatever the setting says.
-        let is_shared = record.runners.unwrap_or(self.runners) > 1;
+        let is_shared = record.runners.unwrap_or(self.density.most()) > 1;
         let sudo_fits = !is_shared || self.guests.runner_user_sudo || record.runner_sudo == Some(false);
         let softnet_fits =
             !self.guests.softnet || runtime_of(record) != RuntimeId::Tart || record.softnet == Some(true);
@@ -262,12 +260,6 @@ fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec
             "this machine has no room for a Tart VM: `reserve`, `runtimes.budget` and the size in `vm` leave none"
                 .to_owned()
         }),
-        (has_tart && is_made(config)).then(|| {
-            format!(
-                "base_image, toolchains and tart: only say how image {image} is made, and this version makes no Tart \
-                 images. Prepare it with the Swift engine: kinhin image prepare"
-            )
-        }),
         (image != DEFAULT_IMAGE && !has_tart)
             .then(|| format!("image: {image} is not used: it is for macOS VMs. Containers run docker.image")),
         (config.uses_host() && config.guest.runner_sandbox).then(|| {
@@ -277,18 +269,19 @@ fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec
     notes.into_iter().flatten().collect()
 }
 
-/// Whether the config says how the Tart image is made.
-fn is_made(config: &Config) -> bool {
-    let image = &config.image;
-    image.base_image.is_some() || image.toolchains.is_some() || config.guest.tart != Tart::default()
-}
-
-/// How many runners each instance gets. A strict container has one, and one strict account is enough for that: the plan
-/// counts with one figure.
-fn runners(accounts: &[AccountSettings], configured: i64) -> i64 {
-    let strictest = accounts.iter().map(|account| account.isolation).min();
-    let policy = IsolationPolicy::new(strictest.unwrap_or(IsolationMode::Strict), false, JobOrigin::Unknown);
-    policy.effective_runners_per_vm(configured.max(1))
+/// The images that this engine makes and that `pools` start from. Those of Apple container are not among them.
+fn followed(config: &Config, pools: &Pools) -> Vec<Followed> {
+    let usual = config.image_updates.mode;
+    let is_used = |runtime| pools.on(runtime).next().is_some();
+    let docker = config.docker.as_ref().filter(|_| is_used(RuntimeId::Docker));
+    let docker = docker.and_then(Candidate::docker).map(|image| (image, usual));
+    let vm = is_used(RuntimeId::Tart).then_some(&config.image);
+    let vm = vm.and_then(Candidate::tart);
+    let vm = vm.map(|image| (image, config.image.update.unwrap_or(usual)));
+    let all = [vm, docker].into_iter().flatten();
+    all.filter(|(_, mode)| *mode != ImageUpdateMode::Off)
+        .map(|(image, mode)| Followed { image, mode })
+        .collect()
 }
 
 #[cfg(test)]

@@ -5,11 +5,16 @@
 //! kinhin restarts. Scripts run over SSH, after the VM got a host key of its own over Tart's guest agent, which no other
 //! VM can reach.
 //!
-//! Not here yet, and refused: the shared toolchain cache, several strict runners in one VM, and runners that stay outside
-//! it.
-//! Images are not made here either: the one of a route has to be there, or in a registry.
+//! Several strict runners share a macOS VM only, where scripts of `kinhin-bootstrap` part them. In a Linux one those
+//! scripts fail.
+//!
+//! Not here yet, and refused: the shared toolchain cache, and runners that stay outside their VM.
+//! [`TartRuntime::image_work`] has what `kinhin-images` makes an image with.
 
+mod gate;
+mod guest_key;
 mod health;
+mod image;
 mod launch;
 mod list;
 mod network;
@@ -19,7 +24,9 @@ mod prune;
 mod ssh;
 mod usage;
 
+pub use gate::SwapGate;
 pub use health::TART_INSTALL_COMMAND;
+pub use image::{ImageWork, TartImage, VmSource};
 pub use launch::{Launch, Launched, Launcher, Outcome, SystemLauncher};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,7 +35,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_bootstrap::vm::{LOGIN_PATH, shared_guest_script};
+use kinhin_bootstrap::vm::{LOGIN_PATH, remove_runner_script, shared_guest_script, strict_guest_script};
 use kinhin_core::executable::find;
 use kinhin_domain::{
     CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, OutputSink, RegistrationGuest,
@@ -107,6 +114,7 @@ pub struct TartRuntime {
     pins: Pins,
     list: ListCache,
     runs: Runs,
+    swaps: SwapGate,
     /// The CPU time each VM had used when it was last measured, in seconds. Held only to compare and replace it.
     cpu: Mutex<BTreeMap<InstanceId, (f64, Instant)>>,
 }
@@ -120,12 +128,19 @@ impl TartRuntime {
             pins: Pins::new(Arc::clone(&host.files), settings.state.clone()),
             list: ListCache::default(),
             runs: Runs::new(launcher, settings.state.join("tart-runs")),
+            swaps: SwapGate::default(),
             cpu: Mutex::new(BTreeMap::new()),
             services: common,
             settings,
             naming,
             host,
         }
+    }
+
+    /// The same, which shares `swaps` with the runtimes that make images in this process.
+    #[must_use]
+    pub fn with_swaps(self, swaps: SwapGate) -> Self {
+        Self { swaps, ..self }
     }
 
     /// Where the `tart` command is, if it is installed. Looked up at every use, so one installed later is found.
@@ -145,18 +160,26 @@ impl TartRuntime {
     /// # Errors
     /// When Tart does not say which there are.
     pub async fn missing_images<'a>(&self, images: &[&'a str]) -> Result<Vec<&'a str>, RuntimeError> {
-        let vms = self.vms(&CancellationToken::new()).await?;
-        let is_missing = |image: &&&str| !vms.iter().any(|vm| vm.name == **image);
-        Ok(images.iter().filter(is_missing).copied().collect())
+        let missing_in = |vms: &[Vm]| -> Vec<&'a str> {
+            let is_missing = |image: &&&str| !vms.iter().any(|vm| vm.name == **image);
+            images.iter().filter(is_missing).copied().collect()
+        };
+        let cancel = CancellationToken::new();
+        let missing = missing_in(&self.vms(&cancel).await?);
+        if missing.is_empty() {
+            return Ok(missing);
+        }
+        // The list can be from the moment in which one of them was being replaced.
+        for image in missing {
+            self.swaps.opened(image).await;
+        }
+        Ok(missing_in(&self.vms_now(&cancel).await?))
     }
 
     /// Whether the VM or image `name` runs macOS, of which a Mac runs two at most. One that cannot be read counts as one
     /// that does.
     pub async fn is_macos(&self, name: &str) -> bool {
-        let cancel = CancellationToken::new();
-        let answer = self.tart(["get", name, "--format", "json"], SHORT, &cancel).await;
-        let system = answer.ok().and_then(|answer| list::system(&answer.stdout));
-        system.is_none_or(|system| system != "linux")
+        self.guest_os(name).await != Some(HostOs::Linux)
     }
 
     fn find(&self, name: &str, configured: Option<&PathBuf>) -> Option<PathBuf> {
@@ -212,6 +235,12 @@ impl TartRuntime {
             self.list.invalidate();
         }
         self.list.get(|| self.read_list(cancel)).await
+    }
+
+    /// The same as it is now.
+    async fn vms_now(&self, cancel: &CancellationToken) -> Result<Arc<[Vm]>, RuntimeError> {
+        self.list.invalidate();
+        self.vms(cancel).await
     }
 
     /// Stops the VM and removes it. One that is not there is fine.
@@ -315,6 +344,17 @@ impl Runtime for TartRuntime {
         self.stream(id, ip, script, timeout, cancel, out).await
     }
 
+    async fn remove_runner(
+        &self,
+        id: &InstanceId,
+        ip: Option<&str>,
+        number: usize,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        self.exec(id, ip, &remove_runner_script(number), timeout, cancel).await
+    }
+
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
         let vms = self.vms(&CancellationToken::new()).await?;
         let ours = vms
@@ -346,17 +386,30 @@ impl Runtime for TartRuntime {
             return Err(Error::CacheUnsupported(id.clone()).into());
         }
         let is_shared = request.runner_count > 1;
-        // Swift also parts such runners on the network of the VM, and ends what one leaves behind.
-        if is_shared && route.isolation.mode == IsolationMode::Strict {
+        let is_parted = is_shared && route.isolation.mode == IsolationMode::Strict;
+        if is_parted && route.runner_user_sudo {
             return Err(Error::SharedVm(id.clone()).into());
         }
         let script = kinhin_bootstrap::registration_script(&request, RegistrationGuest::TartVm)?;
-        let guard = if is_shared {
-            shared_guest_script()
-        } else {
-            String::new()
-        };
+        let mut guard = String::new();
+        if is_shared {
+            guard += &shared_guest_script();
+        }
+        // Before any runner starts: it ends the script unless the runners are apart.
+        if is_parted {
+            guard += &strict_guest_script(request.runner_count);
+        }
         Ok(Secret::new(format!("{LOGIN_PATH}{guard}{}", script.expose())))
+    }
+
+    async fn guest_os(&self, image: &str) -> Option<HostOs> {
+        let cancel = CancellationToken::new();
+        let answer = self.tart(["get", image, "--format", "json"], SHORT, &cancel).await;
+        match list::system(&answer.ok()?.stdout)?.as_str() {
+            "linux" => Some(HostOs::Linux),
+            "darwin" => Some(HostOs::MacOs),
+            _ => None,
+        }
     }
 
     /// Its only pool has no name, so the answer has that of the image. Tart gets one from a registry by itself.

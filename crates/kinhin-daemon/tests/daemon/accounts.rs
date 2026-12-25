@@ -112,6 +112,7 @@ async fn a_locked_store_is_an_error() {
     let owner = TokenOwner::of(&github("work"));
     workshop.has_token(&owner).await.unwrap_err();
     workshop.remove_token(&owner).await.unwrap_err();
+    workshop.verify_tokens().await.unwrap_err();
     let why = workshop.repair_tokens().await.unwrap_err();
     assert!(
         why.reason().starts_with("could not list the stored tokens: "),
@@ -187,6 +188,7 @@ mod in_a_file {
         assert_eq!(workshop.has_token(&owner).await, Ok(true));
         let repaired = workshop.repair_tokens().await.unwrap();
         assert_eq!(repaired.len(), 1);
+        assert_eq!(workshop.verify_tokens().await, Ok(repaired));
         workshop.remove_token(&owner).await.unwrap();
         workshop.remove_token(&owner).await.unwrap();
         assert_eq!(workshop.has_token(&owner).await, Ok(false));

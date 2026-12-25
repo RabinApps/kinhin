@@ -3,9 +3,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use kinhin_core::clock::SystemClock;
-use kinhin_domain::{InstanceNaming, ToolchainsConfig};
-use kinhin_images::{DockerBake, DockerImages, InstalledImage, Refusal, RunnerFeeds, plan_deletion, plan_prune};
+use kinhin_domain::{InstanceNaming, RuntimeId, ToolchainsConfig};
+use kinhin_images::{
+    DockerBake, DockerImages, InstalledImage, Refusal, RunnerFeeds, Workbench, plan_deletion, plan_prune,
+};
 use kinhin_runtimes::firewall_image;
 use kinhin_testkit::command::Reply;
 use tokio_util::sync::CancellationToken;
@@ -94,6 +95,7 @@ async fn an_image_says_what_it_is_for() {
         ]
     );
     let expected = InstalledImage {
+        runtime: RuntimeId::Docker,
         name: "used:latest".to_owned(),
         size_gb: Some(1),
         is_configured: false,
@@ -148,7 +150,8 @@ async fn an_image_that_is_named_goes_unless_it_is_used() {
     let naming = InstanceNaming::default();
     let plan = |names: &[&str]| {
         let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
-        plan_deletion(&names, &installed, &naming)
+        let planned = plan_deletion(&names, &installed, &naming);
+        planned.map(|images| images.into_iter().map(|image| image.name).collect::<Vec<_>>())
     };
     assert_eq!(plan(&["old", "mine:1", "old"]).unwrap(), ["mine:1", "old:latest"]);
     let refusals = plan(&[
@@ -169,7 +172,7 @@ async fn an_image_that_is_named_goes_unless_it_is_used() {
              image list` to see what is installed"
                 .replace("KINHIN", &firewall_image()),
             "'kinhin-0a1b2c3d' is a runner VM, not an image — remove it with `kinhin cleanup --vms`".to_owned(),
-            "'kinhin-prepare-tmp-1' is the container of an image that is being made, or that was not finished".to_owned(),
+            "'kinhin-prepare-tmp-1' is the container or VM of an image that is being made, or that was not finished".to_owned(),
             "no installed image named 'nothing' — run `kinhin image list` to see what is installed".to_owned(),
             "no installed image named 'ubuntu:24' (did you mean: ubuntu:24.04?) — run `kinhin image list` to see what is \
              installed"
@@ -225,14 +228,11 @@ async fn without_docker_there_is_nothing_to_do() {
         bench.disk.path().to_path_buf(),
         Some(nowhere),
     );
-    bench.images = DockerImages::new(
-        Arc::new(runtime),
-        bench.files.clone(),
-        PathBuf::new(),
-        Arc::new(SystemClock::new()),
-        RunnerFeeds::default(),
-        bench.baked.clone(),
-    );
+    let tools = Workbench {
+        feeds: RunnerFeeds::default(),
+        ..bench.tools.clone()
+    };
+    bench.images = DockerImages::new(Arc::new(runtime), tools);
     let cancel = CancellationToken::new();
     let expected = "Docker is not installed (docker was not found).";
     assert_eq!(

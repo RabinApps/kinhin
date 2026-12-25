@@ -27,7 +27,7 @@ pub fn github_runner_install_script(version: &RunnerVersion, platform: LinuxPlat
 
 /// Downloads the archive for `platform`, as [`github_runner_platform`](super::github_runner_platform) names it, to
 /// `runner.tar.gz`, and checks it.
-pub(super) fn download(version: &RunnerVersion, platform: &str) -> String {
+pub(crate) fn download(version: &RunnerVersion, platform: &str) -> String {
     let version = version.as_str();
     let url = format!(
         "https://github.com/actions/runner/releases/download/v{version}/actions-runner-{platform}-{version}.tar.gz"

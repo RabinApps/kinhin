@@ -15,7 +15,7 @@ use clap::{ArgAction, Args, Parser, Subcommand};
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
 pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
-pub(crate) use image::{ImageCommand, Prepare};
+pub(crate) use image::{ImageCommand, NotYet, Prepare};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
 pub(crate) use update::Update;
@@ -131,7 +131,7 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: Option<AuthCommand>,
     },
-    /// Create the config file
+    /// Create the config file, or move it to another machine
     #[command(args_conflicts_with_subcommands = true)]
     Config {
         /// Overwrite an existing config
@@ -182,6 +182,12 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Check in a new process which stored tokens a daemon can read
+    ///
+    /// The answer is JSON. No token is shown and macOS does not ask you. Exits 0 when all can be read, 1 when one cannot, and
+    /// 2 when there is nothing to check.
+    #[command(hide = true)]
+    KeychainVerify,
     /// Print the version
     Version,
     /// Install what is missing
@@ -278,8 +284,8 @@ pub(crate) enum AlertsCommand {
     },
 }
 
-/// What to do with the config file. So far only its start.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+/// What to do with the config file.
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum ConfigCommand {
     /// Write a starter config file
     Init {
@@ -287,10 +293,32 @@ pub(crate) enum ConfigCommand {
         #[arg(long)]
         force: bool,
     },
+    /// Export the config for another machine
+    ///
+    /// Tokens are not in it. The address of a webhook gives access too, so it is cut out: write it in again before the
+    /// import.
+    Export {
+        /// Where to write it (default, and `-`: standard output)
+        file: Option<PathBuf>,
+        /// Overwrite FILE
+        #[arg(long)]
+        force: bool,
+    },
+    /// Import a config from another machine
+    ///
+    /// It is checked first. Settings that run code or name a server are listed for you to look at, and the tokens that are
+    /// missing here. Without --yes a config that is there already stays.
+    Import {
+        /// The config to import, or `-` to read standard input
+        file: Option<PathBuf>,
+        /// Replace the config that is there. It is kept as config.yaml.bak
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 /// What to set up. So far only the repairs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum SetupCommand {
     /// Install a missing prerequisite
     Repair {
@@ -300,7 +328,7 @@ pub(crate) enum SetupCommand {
 }
 
 /// What can be installed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum RepairTarget {
     /// Install the runner agent for host runs
     ///
@@ -308,6 +336,27 @@ pub(crate) enum RepairTarget {
     /// it can also read kinhin's tokens. Each forge in the config has an agent of its own, which comes from the maker of
     /// that forge and has to have the SHA-256 that its release publishes. One that is installed already is kept.
     HostAgent,
+    /// Install Docker
+    ///
+    /// On a Mac with Homebrew. On Ubuntu it shows the sudo commands and asks before it runs them. On other distributions and
+    /// on Windows it says where to get it.
+    Docker {
+        /// How to install it on a Mac: desktop, orbstack or colima (default: the first that the Mac supports)
+        #[arg(long)]
+        method: Option<String>,
+        /// On Linux, run the commands without asking
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Install Apple container and its service
+    ///
+    /// It comes from Homebrew, and needs Apple silicon and macOS 26 or later.
+    Container,
+    /// Install tart for macOS VMs, and Softnet, which keeps them apart
+    ///
+    /// They come from Homebrew, and need Apple silicon and macOS 26 or later. Softnet has to run as root: this shows the
+    /// command for that and does not run it.
+    Tart,
 }
 
 /// What to do with the daemon as a service, which runs at login. `DaemonCommand` of the catalog.
@@ -375,6 +424,7 @@ impl Command {
             | Self::Alerts { .. }
             | Self::Config { .. }
             | Self::Reset { .. }
+            | Self::KeychainVerify
             | Self::Version
             | Self::Setup { .. } => false,
         }
@@ -411,6 +461,13 @@ impl Stop {
 
 /// Reads the command line, whose first word is the name of the program.
 pub(crate) fn parse(arguments: &[OsString]) -> Result<Arguments, Stop> {
+    // What Swift runs to check the Keychain, and scripts may too.
+    let is_old_verify = arguments.iter().skip(1).eq(["--keychain-verify"]);
+    let arguments = if is_old_verify {
+        &["kinhin".into(), "keychain-verify".into()][..]
+    } else {
+        arguments
+    };
     Arguments::try_parse_from(arguments).map_err(|error| {
         let text = error.render().to_string();
         let text = text.trim_end();

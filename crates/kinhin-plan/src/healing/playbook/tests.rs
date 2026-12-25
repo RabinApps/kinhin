@@ -220,7 +220,7 @@ fn the_user_is_told_what_to_do() {
         (
             Kind::PrepareImage,
             Some("image"),
-            "this version of kinhin cannot make it",
+            "prepare it with `kinhin image prepare`",
         ),
         (
             Kind::ReviewSetup,

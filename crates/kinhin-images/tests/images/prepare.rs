@@ -391,7 +391,7 @@ async fn the_newest_agents_are_installed() {
         "GitHub PAT found — baking actions-runner 2.999.1",
         "Gitea token found — baking gitea-runner 9.9.9-rc1",
         "Azure DevOps token found — baking the Azure Pipelines agent 5.300.0",
-        "Bitbucket token found — baking the Bitbucket runner",
+        "Bitbucket token found — baking the Bitbucket runner 6.0.8",
         "GitLab runner version lookup failed, using pinned 19.4.1: tag 'v99.1.0-rc1' is not a stable v-prefixed \
          version",
         "Buildkite runner version lookup failed, using pinned 4.0.9: tag '4.8.8' is not a stable v-prefixed version",

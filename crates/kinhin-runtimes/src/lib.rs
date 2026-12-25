@@ -39,6 +39,7 @@ pub use networks::{ContainerNetworks, OrphanSweep};
 pub use outside::{OutsidePlan, OutsideRunning, OutsideSteps, ends_step};
 pub use sandbox::ContainerSandbox;
 pub use tart::{
-    Launch, Launched, Launcher, Outcome, SystemLauncher, TART_INSTALL_COMMAND, TartRuntime, TartServices, TartSettings,
+    ImageWork, Launch, Launched, Launcher, Outcome, SwapGate, SystemLauncher, TART_INSTALL_COMMAND, TartImage,
+    TartRuntime, TartServices, TartSettings, VmSource,
 };
 pub use tool::{Services, Tool};

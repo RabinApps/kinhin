@@ -201,6 +201,9 @@ async fn a_wrong_instance_prefix_stops_every_command_that_makes_instances() {
         &["daemon", "restart"],
         &["setup", "repair", "host-agent"],
         &["config", "init"],
+        &["config", "export"],
+        &["config", "import", "-"],
+        &["keychain-verify"],
         &["alerts", "test"],
         &["alerts", "set-token", "ops", "--token-stdin"],
     ] {

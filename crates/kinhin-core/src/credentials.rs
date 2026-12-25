@@ -92,6 +92,15 @@ pub trait CredentialStore: Send + Sync {
     /// When the store cannot be listed.
     fn repair(&self) -> Result<Vec<Repaired>, CredentialError>;
 
+    /// What [`repair`](Self::repair) reports when the system must not ask the user: whether a daemon can read the tokens.
+    ///
+    /// # Errors
+    /// When the store cannot be listed.
+    fn verify(&self) -> Result<Vec<Repaired>, CredentialError> {
+        // Only macOS asks.
+        self.repair()
+    }
+
     /// Removes every token, for a reset, and returns what was removed. A token that was still under kinhin's former name
     /// is called `legacy:<key>`.
     ///

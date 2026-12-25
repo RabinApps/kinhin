@@ -26,7 +26,7 @@ use kinhin_domain::{
 };
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
-use kinhin_images::{BakedImages, DockerImages};
+use kinhin_images::{BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
@@ -163,6 +163,11 @@ impl Outside for TestOutside {
 
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
         self.images.lock().unwrap().as_ref().unwrap().images(docker, baked)
+    }
+
+    fn tart_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages> {
+        let images = self.images.lock().unwrap();
+        images.as_ref().and_then(|machine| machine.tart_images(config, baked))
     }
 
     fn host_runtime(&self, _sandbox: HostSandboxMode) -> Arc<dyn Runtime> {

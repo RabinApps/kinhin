@@ -2,7 +2,7 @@
 //!
 //! A forge gives a job to any runner whose labels fit, so an instance is built for the strictest job it could get.
 
-use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, RuntimeId, VmRecord};
+use kinhin_domain::{HostOs, IsolationMode, IsolationPolicy, JobOrigin, RuntimeId, VmRecord};
 
 use crate::refusals::Refusals;
 use crate::settings::{AccountSettings, Pool, Settings};
@@ -75,8 +75,8 @@ pub(crate) fn stamp_outside(record: &mut VmRecord) {
 
 impl Settings {
     /// Whether `record`'s instance is isolated enough for the jobs of its account. Without a configured account that is
-    /// for the jobs of any.
-    pub(crate) fn accepts(&self, record: &VmRecord, refusals: &Refusals) -> bool {
+    /// for the jobs of any. The VMs run `guest`.
+    pub(crate) fn accepts(&self, record: &VmRecord, refusals: &Refusals, guest: Option<HostOs>) -> bool {
         let account = record.platform.as_deref().and_then(|name| self.account(name));
         let is_refused = refusals.refuse_record(record, self.pool_of(record).name.as_deref());
         let strictest = || self.accounts.iter().map(|account| account.isolation).min();
@@ -97,7 +97,12 @@ impl Settings {
             // Its jobs were sent there without isolation. Who may do that was settled with the route.
             return self.runs(RuntimeId::Host);
         }
-        is_enough && (is_strict(record) || self.meets_guest_settings(record))
+        let has_fitting_guest = if is_strict(record) {
+            runtime_of(record) != RuntimeId::Tart || self.density.allows(record.runners.unwrap_or(1), guest)
+        } else {
+            self.meets_guest_settings(record)
+        };
+        is_enough && has_fitting_guest
     }
 
     /// The mode of a container on `runtime` whose record is lost. It can only have been built without isolation where
@@ -109,10 +114,17 @@ impl Settings {
     }
 
     /// Writes into the record of a new instance what it is built with for `account`: a container from `pool`, or without
-    /// one an instance on the machine itself.
-    pub(crate) fn stamp(&self, record: &mut VmRecord, pool: Option<&Pool>, account: &AccountSettings) {
-        record.set_runtime_id(Some(pool.map_or(RuntimeId::Host, |pool| pool.runtime)));
-        record.runners = Some(self.runners);
+    /// one an instance on the machine itself. The VMs run `guest`.
+    pub(crate) fn stamp(
+        &self,
+        record: &mut VmRecord,
+        pool: Option<&Pool>,
+        account: &AccountSettings,
+        guest: Option<HostOs>,
+    ) {
+        let runtime = pool.map_or(RuntimeId::Host, |pool| pool.runtime);
+        record.set_runtime_id(Some(runtime));
+        record.runners = Some(self.density.on(runtime, guest));
         record.softnet = Some(false);
         let Some(pool) = pool else {
             // It has no size, no isolation and no user of its own, whatever the account asks for.
@@ -176,7 +188,7 @@ mod tests {
             (None, Some("strict"), true),
         ] {
             assert_eq!(
-                settings.accepts(&record(account, isolation), &refusals),
+                settings.accepts(&record(account, isolation), &refusals, None),
                 fits,
                 "{account:?} {isolation:?}"
             );
@@ -205,14 +217,18 @@ mod tests {
             let mut record = record(account, Some("strict"));
             record.outside_runner = is_outside.then_some(true);
             let refusals = settings.refusals(|_| OneJob::Held);
-            assert_eq!(settings.accepts(&record, &refusals), fits, "{account:?} {is_outside}");
+            assert_eq!(
+                settings.accepts(&record, &refusals, None),
+                fits,
+                "{account:?} {is_outside}"
+            );
         }
         // Without the pairing there is no such runner, also none from before.
         let unserved = bucket("strict").serving(StepPairings::served(BuildKind::Release, |_| None));
         let refusals = unserved.refusals(|_| OneJob::Held);
         let mut old = record(Some("bucket"), Some("strict"));
         stamp_outside(&mut old);
-        assert!(!unserved.accepts(&old, &refusals));
+        assert!(!unserved.accepts(&old, &refusals, None));
     }
 
     /// `FleetEngine.adoptedStamp`: a container whose record is lost counts as what the loosest account builds.

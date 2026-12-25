@@ -5,7 +5,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex};
 
 use kinhin_core::telemetry::{Attributes, Counter, attribute};
-use kinhin_domain::{Forge, InstanceId, RedactedText, Runtime, RuntimeId, VmRecord};
+use kinhin_domain::{Forge, HostOs, InstanceId, RedactedText, Runtime, RuntimeId, VmRecord};
 use kinhin_plan::backoff::SpawnBackoff;
 use tokio::sync::{Notify, Semaphore};
 use tokio::task::JoinError;
@@ -60,6 +60,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `refused` | what `isolation: strict` refused at the last look | to replace it |
 /// | `unbuilt` | the images that are missing, at the last look | to replace it |
+/// | `guest` | the system in the VMs, at the last look | to copy or replace it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
 /// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
@@ -99,6 +100,7 @@ pub(crate) struct Fleet {
     pub(crate) ordered: Mutex<BTreeSet<InstanceId>>,
     pub(crate) refused: Mutex<Vec<(String, Refusal)>>,
     pub(crate) unbuilt: Mutex<Unbuilt>,
+    pub(crate) guest: Mutex<Option<HostOs>>,
     pub(crate) sightings: Mutex<Sightings>,
     pub(crate) tasks: TaskTracker,
     /// One permit for each teardown that may run.
@@ -154,6 +156,7 @@ impl Fleet {
             ordered: Mutex::default(),
             refused: Mutex::default(),
             unbuilt: Mutex::default(),
+            guest: Mutex::default(),
             sightings: Mutex::default(),
             tasks: TaskTracker::new(),
             teardown_slots: Semaphore::new(TEARDOWNS),

@@ -17,7 +17,7 @@ use crate::tool::{Tool, says};
 const SSH: &str = "/usr/bin/ssh";
 /// The user of every image. A script is read from standard input: it holds a credential, and every user of the Mac can read
 /// the arguments.
-const USER: &str = "admin";
+pub(super) const USER: &str = "admin";
 const SHELL: &str = "bash -s";
 /// `ssh` itself failed. Any other status is that of the script.
 const SSH_FAILED: i32 = 255;
@@ -122,7 +122,7 @@ impl TartRuntime {
     }
 
     /// The key that `kinhin image prepare` made the images trust.
-    fn guest_key(&self) -> Option<PathBuf> {
+    pub(super) fn guest_key(&self) -> Option<PathBuf> {
         let folder = self.host.home.join(".tart/ssh");
         let keys = ["id_ed25519", "id_rsa"].map(|name| folder.join(name));
         keys.into_iter().find(|key| self.host.files.metadata(key).is_ok())

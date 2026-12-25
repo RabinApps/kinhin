@@ -79,8 +79,8 @@ async fn a_vm_without_an_image_is_not_started(mode: Mode) {
     let alert = world.until_alert("tart-image").await;
     assert_eq!(
         alert,
-        "Tart VMs are held: the image base is not on this Mac, and this version cannot make it. Prepare it with the \
-         Swift engine (kinhin image prepare), or set `image:` to one that `tart list` shows; their jobs wait"
+        "Tart VMs are held: the image base is not on this Mac. Make it with `kinhin image prepare`, or set `image:` to \
+         one that `tart list` shows; their jobs wait"
     );
     world.passes(3).await;
     assert_eq!(world.names(), [""; 0]);

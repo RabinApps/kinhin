@@ -104,7 +104,8 @@ impl Blockage {
             }
             Self::Total { running, limit } => {
                 let host = host.noun();
-                format!("{running} instances are running or about to and this {host} fits {limit}")
+                let instances = if running == 1 { "instance is" } else { "instances are" };
+                format!("{running} {instances} running or about to and this {host} fits {limit}")
             }
         }
     }

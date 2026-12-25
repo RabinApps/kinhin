@@ -1,13 +1,14 @@
-//! Following newer versions of what the image of the containers is made from. `FleetEngine+ImageUpdates.swift`.
+//! Following newer versions of what the images of the containers and VMs are made from. `FleetEngine+ImageUpdates.swift`.
 //!
 //! The engine asks the registry every `image_updates.check_interval_hours`. What it does about a newer version is
 //! `image_updates.mode`: say so, offer to make the image again (as a repair that waits for approval), or make it by
 //! itself once the fleet has been quiet.
 //!
 //! The file `image-update-check` says when the registry was last asked, so that a restart does not ask again. Swift only
-//! looks at how old it is. Here it also holds the answer, or a restart would forget about a newer version until the next
+//! looks at how old it is. Here it also holds the answers, or a restart would forget about a newer version until the next
 //! check.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -30,10 +31,18 @@ use crate::lock::lock;
 const ALERT: &str = "image-update";
 /// Between two looks while there is a newer version: it may be time to use it, or someone else did.
 const POLL: Duration = Duration::from_mins(1);
-/// The file has a date and a digest.
+/// The file has a date, and a line for each image.
 const MAX_MARKER_BYTES: u64 = 4096;
 
-/// The image that the containers of a fleet are started from, and the registry with its base.
+/// An image to look for a newer base of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Followed {
+    pub(crate) image: Candidate,
+    /// What to do about one. Never [`ImageUpdateMode::Off`].
+    pub(crate) mode: ImageUpdateMode,
+}
+
+/// The images that a fleet starts from, and the registries with their bases.
 #[async_trait]
 pub trait ImageSource: Send + Sync {
     /// Asks the registry whether there is a newer base for `image`. Dropping the call ends it.
@@ -42,9 +51,12 @@ pub trait ImageSource: Send + Sync {
     /// The version of the base that `image` was made from last, by whoever made it. `None` when nobody knows.
     async fn baked(&self, image: &Candidate) -> Option<String>;
 
-    /// Makes the image again from the base as the registry has it. When `cancel` is cancelled it leaves nothing behind,
-    /// so the call must not be dropped.
-    async fn update(&self, cancel: &CancellationToken) -> Result<(), ImageError>;
+    /// Makes the image with the key `image` again from the base as the registry has it. When `cancel` is cancelled it
+    /// leaves nothing behind, so the call must not be dropped.
+    async fn update(&self, image: &str, cancel: &CancellationToken) -> Result<(), ImageError>;
+
+    /// Removes what an earlier kinhin left behind that was killed while it made an image. What fails is only logged.
+    async fn sweep(&self);
 }
 
 /// What the tasks of the engine share about it.
@@ -52,7 +64,8 @@ pub trait ImageSource: Send + Sync {
 /// `state` is a leaf lock, held to read or change it.
 #[derive(Default)]
 pub(crate) struct ImageFollower {
-    state: Mutex<State>,
+    /// What is known about each image, by its key.
+    state: Mutex<BTreeMap<String, State>>,
 }
 
 #[derive(Default)]
@@ -63,22 +76,32 @@ struct State {
     failure: Option<String>,
 }
 
-/// What the registry said last.
+/// What the registries said last.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Check {
     at: Timestamp,
-    /// The version it has, when it said so.
-    latest: Option<String>,
+    /// The version of each base that has one, by the image and the name of the base.
+    latest: BTreeMap<(String, String), String>,
 }
 
 impl ImageFollower {
-    /// Notes whether there is a newer version. Returns what was known before.
-    fn found(&self, is_stale: bool) -> bool {
-        let mut state = lock(&self.state);
+    /// Notes whether there is a newer version for `image`.
+    fn found(&self, image: &Candidate, is_stale: bool) {
+        let mut states = lock(&self.state);
+        let state = states.entry(image.image.clone()).or_default();
         if !is_stale {
             state.failure = None;
         }
-        std::mem::replace(&mut state.is_stale, is_stale)
+        state.is_stale = is_stale;
+    }
+
+    /// Whether there is a newer version for `image`.
+    fn is_stale(&self, image: &Candidate) -> bool {
+        lock(&self.state).get(&image.image).is_some_and(|state| state.is_stale)
+    }
+
+    fn is_any_stale(&self) -> bool {
+        lock(&self.state).values().any(|state| state.is_stale)
     }
 }
 
@@ -87,24 +110,25 @@ struct Watch {
     check: Option<Check>,
     /// Since when no job waits or runs, as far as anyone looked.
     quiet_since: Instant,
-    /// Whether an update failed since the last check. A bake can take half an hour, so it is not tried every minute.
-    has_failed: bool,
+    /// The images whose update failed since the last check. A bake can take half an hour, so it is not tried every minute.
+    failed: BTreeSet<String>,
 }
 
 impl Fleet {
-    /// Follows the image until `run` is cancelled.
-    pub(crate) async fn follow_image(self: Arc<Self>, run: CancellationToken) {
-        let Some(image) = self.parts.settings.followed.clone() else {
+    /// Follows the images until `run` is cancelled.
+    pub(crate) async fn follow_images(self: Arc<Self>, run: CancellationToken) {
+        self.parts.images.sweep().await;
+        if self.parts.settings.followed.is_empty() {
             return;
-        };
+        }
         let mut watch = Watch {
             check: self.on_disk(Check::read).await.flatten(),
             quiet_since: Instant::now(),
-            has_failed: false,
+            failed: BTreeSet::new(),
         };
         while !run.is_cancelled() {
-            self.look_at_image(&image, &mut watch, &run).await;
-            let pause = if lock(&self.follower.state).is_stale {
+            self.look_at_images(&mut watch, &run).await;
+            let pause = if self.follower.is_any_stale() {
                 POLL
             } else {
                 self.until_check(watch.check.as_ref()).max(POLL)
@@ -113,59 +137,89 @@ impl Fleet {
         }
     }
 
-    async fn look_at_image(self: &Arc<Self>, image: &Candidate, watch: &mut Watch, run: &CancellationToken) {
+    async fn look_at_images(self: &Arc<Self>, watch: &mut Watch, run: &CancellationToken) {
         if self.until_check(watch.check.as_ref()).is_zero() {
-            let Some(status) = run.run_until_cancelled(self.parts.images.check(image)).await else {
+            let known = watch.check.as_ref().map(|check| &check.latest);
+            let Some(latest) = run.run_until_cancelled(self.ask_registries(known)).await else {
                 return;
             };
-            let known = watch.check.take().and_then(|check| check.latest);
             let check = Check {
                 at: self.now.get(),
-                latest: self.latest(image, status, known),
+                latest,
             };
             watch.check = Some(check.clone());
-            watch.has_failed = false;
+            watch.failed.clear();
             self.on_disk(move |os, file| check.write(os, file)).await;
         }
-        let latest = watch.check.as_ref().and_then(|check| check.latest.clone());
-        let baked = self.parts.images.baked(image).await;
-        let is_stale = latest.is_some() && baked.is_some() && latest != baked;
-        let was_stale = self.follower.found(is_stale);
+        let was_stale = self.follower.is_any_stale();
+        for Followed { image, .. } in &self.parts.settings.followed {
+            let latest = watch.check.as_ref().and_then(|check| check.latest.get(&key(image)));
+            let baked = self.parts.images.baked(image).await;
+            let is_stale = latest.is_some() && baked.is_some() && latest != baked.as_ref();
+            self.follower.found(image, is_stale);
+        }
         // Nobody looked before.
         if !was_stale || self.has_work() {
             watch.quiet_since = Instant::now();
         }
-        self.show_image(image);
+        self.show_images();
+        self.update_when_quiet(watch, run).await;
+    }
+
+    /// Makes an image again by itself, when that is wanted and nothing has run for a while. The next one has its turn at the
+    /// next look: jobs may have come meanwhile.
+    async fn update_when_quiet(self: &Arc<Self>, watch: &mut Watch, run: &CancellationToken) {
         let minutes = u64::try_from(self.parts.settings.image_updates.quiet_minutes).unwrap_or_default();
-        let is_due = is_stale && !watch.has_failed && watch.quiet_since.elapsed() >= Duration::from_mins(minutes);
-        if is_due && self.parts.settings.image_updates.mode == ImageUpdateMode::Auto {
-            let text = format!(
-                "{}: rebuilding from the newer version (the queue has been quiet)",
-                image.image
-            );
-            self.info("images", &text);
-            let (fleet, token) = (Arc::clone(self), run.clone());
-            let updated = supervised(&self.tasks, async move { fleet.update_image(&token).await }).await;
-            let updated = updated.unwrap_or_else(|panic| Err(panic.to_string()));
-            if let Err(why) = updated
-                && !run.is_cancelled()
-            {
-                let text = format!("{}: automatic update failed: {why}", image.image);
-                self.warn("images", &text);
-                watch.has_failed = true;
-                lock(&self.follower.state).failure = Some(why);
-                self.show_image(image);
-            }
+        if watch.quiet_since.elapsed() < Duration::from_mins(minutes) {
+            return;
+        }
+        let is_due = |followed: &&Followed| {
+            let Followed { image, mode } = followed;
+            *mode == ImageUpdateMode::Auto && self.follower.is_stale(image) && !watch.failed.contains(&image.image)
+        };
+        let Some(Followed { image, .. }) = self.parts.settings.followed.iter().find(is_due).cloned() else {
+            return;
+        };
+        let name = image.image;
+        let text = format!("{name}: rebuilding from the newer version (the queue has been quiet)");
+        self.info("images", &text);
+        let (fleet, image, token) = (Arc::clone(self), name.clone(), run.clone());
+        let updated = supervised(&self.tasks, async move { fleet.update_image(&image, &token).await }).await;
+        let updated = updated.unwrap_or_else(|panic| Err(panic.to_string()));
+        if let Err(why) = updated
+            && !run.is_cancelled()
+        {
+            self.warn("images", &format!("{name}: automatic update failed: {why}"));
+            watch.failed.insert(name.clone());
+            lock(&self.follower.state).entry(name).or_default().failure = Some(why);
+            self.show_images();
         }
     }
 
+    /// The version of every base that a registry has. `known` are those from the last time.
+    async fn ask_registries(
+        &self,
+        known: Option<&BTreeMap<(String, String), String>>,
+    ) -> BTreeMap<(String, String), String> {
+        let mut found = BTreeMap::new();
+        for followed in &self.parts.settings.followed {
+            let key = key(&followed.image);
+            let status = self.parts.images.check(&followed.image).await;
+            let known = known.and_then(|known| known.get(&key)).cloned();
+            if let Some(latest) = self.latest(followed, status, known) {
+                found.insert(key, latest);
+            }
+        }
+        found
+    }
+
     /// The version that the registry has: what it says now, or `known` from the last time when it does not answer.
-    fn latest(&self, image: &Candidate, status: UpdateStatus, known: Option<String>) -> Option<String> {
-        let Candidate { image, reference } = image;
+    fn latest(&self, followed: &Followed, status: UpdateStatus, known: Option<String>) -> Option<String> {
+        let Candidate { image, reference } = &followed.image;
         match status {
             UpdateStatus::UpToDate { digest } | UpdateStatus::BaselineRecorded { digest } => Some(digest),
             UpdateStatus::UpdateAvailable { latest, .. } => {
-                let mode = self.parts.settings.image_updates.mode.as_str();
+                let mode = followed.mode.as_str();
                 self.info("images", &format!("{image}: a newer {reference} is available ({mode})"));
                 Some(latest)
             }
@@ -196,55 +250,63 @@ impl Fleet {
         is_busy || self.board.read().queue_depth > 0
     }
 
-    /// Shows a newer version, when the user only wants to know of it, and an update that failed.
-    fn show_image(&self, image: &Candidate) {
-        let Candidate { image, reference } = image;
-        let is_news = self.parts.settings.image_updates.mode == ImageUpdateMode::Notify;
-        let state = lock(&self.follower.state);
-        let news = (state.is_stale && is_news).then(|| {
-            format!(
-                "{image}: a newer {reference} is available; run `kinhin image update --apply --image {image}` or set \
-                 image_updates.mode: approve or auto"
-            )
-        });
-        let failure = state
-            .failure
-            .as_ref()
-            .map(|why| format!("{image}: automatic update failed: {why}"));
-        drop(state);
-        self.board.alert(ALERT, news.or(failure));
+    /// Shows the newer versions of which the user only wants to know, and the updates that failed.
+    fn show_images(&self) {
+        let states = lock(&self.follower.state);
+        let show = |Followed { image, mode }: &Followed| {
+            let state = states.get(&image.image)?;
+            let Candidate { image, reference } = image;
+            let news = (state.is_stale && *mode == ImageUpdateMode::Notify).then(|| {
+                format!(
+                    "{image}: a newer {reference} is available; run `kinhin image update --apply --image {image}` or \
+                     set image_updates.mode: approve or auto"
+                )
+            });
+            let failure = state.failure.as_ref();
+            news.or_else(|| failure.map(|why| format!("{image}: automatic update failed: {why}")))
+        };
+        let shown: Vec<_> = self.parts.settings.followed.iter().filter_map(show).collect();
+        drop(states);
+        self.board.alert(ALERT, (!shown.is_empty()).then(|| shown.join("; ")));
     }
 
-    /// A newer version that waits for approval.
-    pub(crate) fn stale_image(&self) -> Option<Signal> {
-        let settings = &self.parts.settings;
-        let is_asked = settings.image_updates.mode == ImageUpdateMode::Approve && lock(&self.follower.state).is_stale;
-        let Candidate { image, reference } = settings.followed.as_ref().filter(|_| is_asked)?;
-        let detail = format!("{image} was baked from an older {reference} than the registry serves now");
-        Some(Signal::new(SignalKind::ImageStale, detail).about(image))
+    /// The newer versions that wait for approval.
+    pub(crate) fn stale_images(&self) -> Vec<Signal> {
+        let is_asked =
+            |followed: &&Followed| followed.mode == ImageUpdateMode::Approve && self.follower.is_stale(&followed.image);
+        let signal = |followed: &Followed| {
+            let Candidate { image, reference } = &followed.image;
+            let detail = format!("{image} was baked from an older {reference} than the registry serves now");
+            Signal::new(SignalKind::ImageStale, detail).about(image)
+        };
+        self.parts
+            .settings
+            .followed
+            .iter()
+            .filter(is_asked)
+            .map(signal)
+            .collect()
     }
 
-    /// Makes the image again. Returns what was done, or why it failed.
+    /// Makes the image with the key `image` again. Returns what was done, or why it failed.
     ///
-    /// Never runs twice at once: it depends on the mode whether healing or the task that follows the image calls it, and
-    /// each does one thing at a time.
-    pub(crate) async fn update_image(&self, run: &CancellationToken) -> Result<String, String> {
+    /// Never runs twice at once for the same one: it depends on its mode whether healing or the task that follows the images
+    /// calls it, and each does one thing at a time.
+    pub(crate) async fn update_image(&self, image: &str, run: &CancellationToken) -> Result<String, String> {
         let began = self.now.clock().elapsed();
-        let updated = self.parts.images.update(run).await;
+        let updated = self.parts.images.update(image, run).await;
         let seconds = self.now.clock().elapsed().saturating_sub(began).as_secs_f64();
-        self.count_bake(seconds, updated.is_ok());
+        let name = image.strip_prefix("docker:").unwrap_or(image);
+        self.count_bake(name, seconds, updated.is_ok());
         updated.map_err(|error| error.to_string())?;
-        *lock(&self.follower.state) = State::default();
-        self.board.alert(ALERT, None);
-        Ok(format!(
-            "rebuilt {} from the latest version",
-            self.parts.settings.docker_image()
-        ))
+        lock(&self.follower.state).remove(image);
+        self.show_images();
+        Ok(format!("rebuilt {name} from the latest version"))
     }
 
     /// Forgets what was found: the engine ends.
     pub(crate) fn end_following(&self) {
-        *lock(&self.follower.state) = State::default();
+        lock(&self.follower.state).clear();
         self.board.alert(ALERT, None);
     }
 
@@ -258,6 +320,11 @@ impl Fleet {
     }
 }
 
+/// What stands for a version in a [`Check`]. With another base an image has nothing in common with the one before.
+fn key(image: &Candidate) -> (String, String) {
+    (image.image.clone(), image.reference.clone())
+}
+
 impl Check {
     /// `None` when there is no file, or none that makes sense. Swift writes only the date.
     fn read(os: &dyn Os, file: &Path) -> Option<Self> {
@@ -265,14 +332,23 @@ impl Check {
         let text = String::from_utf8_lossy(&bytes);
         let mut lines = text.lines();
         let at = Timestamp::parse_iso8601(lines.next()?)?;
-        let latest = lines.next().map(str::to_owned);
-        Some(Self { at, latest })
+        let latest = lines.filter_map(|line| {
+            let (image, version) = line.split_once(' ')?;
+            let (reference, digest) = version.split_once(' ')?;
+            Some(((image.to_owned(), reference.to_owned()), digest.to_owned()))
+        });
+        Some(Self {
+            at,
+            latest: latest.collect(),
+        })
     }
 
     fn write(&self, os: &dyn Os, file: &Path) {
-        let latest = self.latest.iter().map(String::as_str);
-        let date = self.at.to_iso8601();
-        let lines: Vec<_> = std::iter::once(date.as_str()).chain(latest).collect();
+        // None of the three has a space in it.
+        let line = |((image, reference), digest): (&(String, String), &String)| format!("{image} {reference} {digest}");
+        let lines: Vec<_> = std::iter::once(self.at.to_iso8601())
+            .chain(self.latest.iter().map(line))
+            .collect();
         // Without it the next engine asks the registry again.
         let _ = write_private_file(os, lines.join("\n").as_bytes(), file);
     }

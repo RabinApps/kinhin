@@ -45,6 +45,7 @@ impl Case {
         let forge: Arc<dyn Forge> = Arc::new(FakeForge::gitea());
         let names = crate::isolation::runner_names(&self.record, 1);
         let decision = decide(&Finding {
+            guest: None,
             record: &self.record,
             account: self.record.platform.as_deref().unwrap(),
             names,

@@ -3,9 +3,10 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use kinhin_daemon::{Candidate, ImageError, ImageSource, SetupError, UpdateStatus};
-use kinhin_domain::{CategorizedError, ErrorCategory, LinuxPlatform};
+use kinhin_daemon::{Candidate, ImageError, ImageSource, InstalledImage, SetupError, UpdateStatus, VmSource};
+use kinhin_domain::{CategorizedError, ErrorCategory, HostOs, LinuxPlatform, RuntimeId};
 use kinhin_testkit::command::{FakeRunner, Reply};
+use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -45,12 +46,15 @@ async fn an_image_is_followed_and_made_again() {
     let images = world.workshop().0.images().await.unwrap();
     assert_eq!(images.bake.step_timeout.as_secs(), 45 * 60);
     assert_eq!(images.bake.platform, LinuxPlatform::Arm64);
-    let candidate = images.candidate.clone().unwrap();
+    let [followed] = &images.followed[..] else {
+        panic!("one image has a base that can move");
+    };
+    let candidate = followed.image.clone();
     assert_eq!(candidate.image, "docker:mine");
     assert_eq!(images.baked(&candidate).await, None);
 
     let cancel = CancellationToken::new();
-    images.update(&cancel).await.unwrap();
+    images.update(&candidate.image, &cancel).await.unwrap();
     assert_eq!(images.baked(&candidate).await.as_deref(), Some("sha256:aa"));
     let digest = "sha256:aa".to_owned();
     assert_eq!(images.check(&candidate).await, UpdateStatus::UpToDate { digest });
@@ -69,12 +73,179 @@ async fn an_image_is_followed_and_made_again() {
     assert!(has(&reference));
 
     runner.on("images", [Reply::says("mine:latest\t650MB\n")]);
-    let installed = images.installed(&cancel).await.unwrap();
+    let installed = images.installed(RuntimeId::Docker, &cancel).await.unwrap();
     assert!(installed[0].is_configured);
     let names = ["mine".to_owned()];
     let targets = images.plan_deletion(&names, &installed).unwrap();
     images.remove(&targets, &cancel).await.unwrap();
     assert!(has("mine:latest"));
+}
+
+/// `world` gets a Mac with a Tart, which has the VMs `names`. `more` is added to the config.
+fn with_tart(world: &World, names: &[&str], more: &str) -> Arc<FakeRunner> {
+    let runner = Arc::new(FakeRunner::new());
+    let (workshop, _writer) = world.workshop();
+    let folder = world.folder.path();
+    let mut machine = this_machine(world, &workshop, runner.clone());
+    machine.docker = Some(install(folder, "docker"));
+    machine.facts.os = HostOs::MacOs;
+    // A key that is there, so that nothing makes one.
+    let keys = machine.home.join(".tart/ssh");
+    std::fs::create_dir_all(&keys).unwrap();
+    std::fs::write(keys.join("id_ed25519"), "private").unwrap();
+    std::fs::write(keys.join("id_ed25519.pub"), "ssh-ed25519 AAAA kinhin\n").unwrap();
+    *world.outside.images.lock().unwrap() = Some(machine);
+
+    let tart = install(folder, "tart").display().to_string();
+    world.configure(&format!("{CONFIG}tart_path: '{tart}'\n{more}"));
+    let vm = |name: &&str| json!({"Name": name, "Source": "local", "State": "stopped"});
+    let vms = json!(names.iter().map(vm).collect::<Vec<_>>());
+    runner.on("list", [Reply::says(vms.to_string())]);
+    runner.on("ip", [Reply::says("192.168.64.3\n")]);
+    runner.on(
+        "exec",
+        [Reply::says("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeGuestHostKey\n")],
+    );
+    // The answer to `uname -s`. Every other script says the same, which nobody reads.
+    runner.on("BatchMode=yes", [Reply::says("Linux\n")]);
+    runner
+}
+
+fn has_call(runner: &FakeRunner, words: &[&str]) -> bool {
+    runner
+        .calls()
+        .iter()
+        .any(|call| call[1..].starts_with(&words.iter().map(|&word| word.to_owned()).collect::<Vec<_>>()))
+}
+
+#[tokio::test]
+async fn an_image_of_vms_is_made_too() {
+    let server = registry().await;
+    let reference = format!("{}/me/base:24", server.address());
+    let world = World::empty();
+    let more = format!(
+        "image: vm\nbase_image: my-base\nimages: [{{name: far, base_image: '{reference}', labels: [far], update: auto}}]\n"
+    );
+    let runner = with_tart(&world, &["my-base", "vm"], &more);
+    let images = world.workshop().0.images().await.unwrap();
+    assert_eq!(images.runtimes(), [RuntimeId::Tart, RuntimeId::Docker]);
+    let cancel = CancellationToken::new();
+    images.prepare_vm(&images.vm, &cancel).await.unwrap();
+    assert!(has_call(&runner, &["clone", "my-base"]));
+    images.update("far", &cancel).await.unwrap();
+    assert!(has_call(
+        &runner,
+        &["pull", &format!("{}@sha256:aa", reference.replace(":24", ""))]
+    ));
+    let far = Candidate {
+        image: "far".to_owned(),
+        reference,
+    };
+    assert_eq!(images.baked(&far).await.as_deref(), Some("sha256:aa"));
+    // The engine asks for it when it starts.
+    images.sweep().await;
+
+    images
+        .create_linux_vm("mine", VmSource::Image("ghcr.io/me/linux:1"), &cancel)
+        .await
+        .unwrap();
+    assert!(has_call(&runner, &["clone", "ghcr.io/me/linux:1", "mine"]));
+
+    runner.on("images", [Reply::says("vm:latest\t650MB\n")]);
+    let mut installed = images.installed(RuntimeId::Tart, &cancel).await.unwrap();
+    assert!(installed.iter().all(|image| image.is_configured));
+    installed.extend(images.installed(RuntimeId::Docker, &cancel).await.unwrap());
+    // A name can stand for an image of each.
+    let targets = images.plan_deletion(&["vm".to_owned()], &installed).unwrap();
+    assert_eq!(targets.len(), 2);
+    images.remove(&targets[..1], &cancel).await.unwrap();
+    images.remove(&targets[1..], &cancel).await.unwrap();
+    assert!(has_call(&runner, &["delete", "vm"]) && has_call(&runner, &["image", "rm", "vm:latest"]));
+}
+
+/// One image that stays does not keep the others.
+#[tokio::test]
+async fn what_stays_is_said_at_the_end() {
+    let world = World::empty();
+    let runner = with_tart(&world, &["vm"], "image: vm\n");
+    let images = world.workshop().0.images().await.unwrap();
+    let cancel = CancellationToken::new();
+    runner.on("images", [Reply::says("vm:latest\t650MB\n")]);
+    runner.on("delete", [Reply::fails(1, "it is locked")]);
+    runner.on("rm", [Reply::fails(1, "conflict"), Reply::Missing]);
+    let mut installed = images.installed(RuntimeId::Tart, &cancel).await.unwrap();
+    installed.extend(images.installed(RuntimeId::Docker, &cancel).await.unwrap());
+    let error = images.remove(&installed, &cancel).await.unwrap_err().to_string();
+    assert!(
+        error.contains("tart/vm: ") && error.contains("; docker/vm:latest: conflict"),
+        "{error}"
+    );
+    // Nobody knows what Docker did, which is no answer about one image.
+    let error = images.remove(&installed[1..], &cancel).await.unwrap_err();
+    assert!(!error.to_string().contains("target(s)"), "{error}");
+    cancel.cancel();
+    assert!(
+        images
+            .remove(&installed[..1], &cancel)
+            .await
+            .unwrap_err()
+            .is_cancelled()
+    );
+}
+
+/// Nothing starts from the images of a Tart that is turned off.
+#[tokio::test]
+async fn images_that_nothing_starts_from_are_not_followed() {
+    let world = World::empty();
+    with_tart(&world, &[], "image: vm\nbase_image: ubuntu\n");
+    let images = world.workshop().0.images().await.unwrap();
+    assert!(!images.wants_vms());
+    let followed: Vec<_> = images.followed.into_iter().map(|followed| followed.name).collect();
+    assert_eq!(followed, ["runner"]);
+}
+
+/// The base that kinhin takes without a config, and what another system says about it.
+#[tokio::test]
+async fn only_a_mac_has_images_of_vms() {
+    let world = World::empty();
+    let runner = with_docker(&world);
+    if let Some(machine) = world.outside.images.lock().unwrap().as_mut() {
+        machine.facts.os = HostOs::Linux;
+    }
+    let images = world.workshop().0.images().await.unwrap();
+    assert!(images.wants_vms() && images.followed.is_empty());
+    assert_eq!(images.vm.target, "tahoe-base");
+    assert_eq!(images.runtimes(), [RuntimeId::Docker]);
+    images.sweep().await;
+    let cancel = CancellationToken::new();
+    for result in [
+        images.prepare_vm(&images.vm, &cancel).await,
+        images.update("tahoe-base", &cancel).await,
+        images.create_linux_vm("mine", VmSource::Image("a/b"), &cancel).await,
+        images.installed(RuntimeId::Tart, &cancel).await.map(drop),
+    ] {
+        assert_eq!(result.unwrap_err().to_string(), "Tart VMs only run on a Mac");
+    }
+    assert!(runner.calls().is_empty());
+
+    let gone = InstalledImage {
+        runtime: RuntimeId::Tart,
+        name: "vm".to_owned(),
+        size_gb: None,
+        is_configured: false,
+        is_owned: true,
+        used_by: Vec::new(),
+        toolchains: Vec::new(),
+    };
+    assert!(images.remove(std::slice::from_ref(&gone), &cancel).await.is_err());
+
+    // The same without a config.
+    if let Some(machine) = world.outside.images.lock().unwrap().as_mut() {
+        machine.facts.os = HostOs::MacOs;
+    }
+    assert_eq!(images.runtimes(), [RuntimeId::Tart, RuntimeId::Docker]);
+    let error = images.prepare_vm(&images.vm, &cancel).await.unwrap_err();
+    assert!(matches!(error, ImageError::NoCredentials));
 }
 
 /// The agents an image gets are those of the forges with a token.
@@ -100,9 +271,13 @@ async fn an_image_needs_a_token() {
     world.environment.clear();
     world.platform = kinhin_core::paths::Platform::MacOs;
     let images = world.workshop().0.images().await.unwrap();
+    if let Some(machine) = world.outside.images.lock().unwrap().as_mut() {
+        machine.facts.os = HostOs::MacOs;
+    }
     for result in [
         images.prepare(&images.bake, &cancel).await,
-        images.update(&cancel).await,
+        images.update("docker:mine", &cancel).await,
+        images.prepare_vm(&images.vm, &cancel).await,
     ] {
         let error = result.unwrap_err();
         assert!(matches!(error, ImageError::Credentials(_)));

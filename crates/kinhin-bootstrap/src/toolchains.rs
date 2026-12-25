@@ -20,7 +20,7 @@ use selection::Selection;
 /// How to install a set of toolchains.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolchainsInstall {
-    /// Installs and then runs each of them, as root. It fails when one does not run.
+    /// Installs and then runs each of them. It fails when one does not run.
     pub script: String,
     /// The entries that only exist on macOS, which are left out.
     pub skipped: Vec<String>,
@@ -30,9 +30,20 @@ impl ToolchainsInstall {
     /// How to install `toolchains`, whose entries were checked when the config was loaded.
     #[must_use]
     pub fn new(toolchains: &ToolchainsConfig) -> Self {
+        Self::by(Privilege::Root, toolchains)
+    }
+
+    /// The same for a Linux VM, whose user is an ordinary one that may use `sudo`. What belongs to a user, such as the
+    /// tools of mise, is that user's, who also runs the jobs.
+    #[must_use]
+    pub fn in_vm(toolchains: &ToolchainsConfig) -> Self {
+        Self::by(Privilege::Job, toolchains)
+    }
+
+    fn by(privilege: Privilege, toolchains: &ToolchainsConfig) -> Self {
         let selection = Selection::new(toolchains);
         Self {
-            script: script::install(&selection, Privilege::Root),
+            script: script::install(&selection, privilege),
             skipped: selection.skipped,
         }
     }

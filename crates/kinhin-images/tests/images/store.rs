@@ -100,7 +100,7 @@ async fn a_record_that_cannot_be_written_does_not_fail_a_bake() {
 }
 
 /// A clock in the year 11000.
-struct WrongClock;
+pub struct WrongClock;
 
 impl Clock for WrongClock {
     fn wall(&self) -> SystemTime {

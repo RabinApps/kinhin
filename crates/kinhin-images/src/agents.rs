@@ -1,11 +1,12 @@
-//! The runner agents of a Linux image: which ones, and in which version. Ported from `RunnerAgentSpec`,
-//! `AgentSelection` and `RunnerVersions`.
+//! The runner agents of an image: which ones, and in which version. Ported from `RunnerAgentSpec`, `AgentSelection` and
+//! `RunnerVersions`.
 //!
 //! An image has the agent of each forge that there is a token for.
 
 use std::collections::BTreeSet;
 
 use futures_util::future::join_all;
+use kinhin_bootstrap::vm_image::{VmSystem, agent_script};
 use kinhin_bootstrap::{
     RunnerVersion, azure_agent_install_script, bitbucket_runner_install_script, buildkite_agent_install_script,
     gitea_runner_install_script, github_runner_install_script, gitlab_runner_install_script,
@@ -39,106 +40,122 @@ impl Default for RunnerFeeds {
     }
 }
 
-/// The agent of one or more forges.
+/// What the agents are installed in.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Guest {
+    /// A container with Linux, for this processor.
+    Container(LinuxPlatform),
+    /// A VM of Tart.
+    Vm(VmSystem),
+}
+
+/// The agent of one or two forges.
 struct Agent {
-    forges: &'static [ForgeId],
+    forge: ForgeId,
+    /// Another forge that has the same one.
+    also: Option<ForgeId>,
     /// What the user calls the token for them.
     credential: &'static str,
     /// What the user calls the agent.
     artifact: &'static str,
-    release: Release,
+    /// Where its newest version is. Not every vendor says.
+    feed: Option<Feed>,
+    /// The version to take without that.
+    pinned: RunnerVersion,
+    /// What installs it in a container.
+    container: fn(&RunnerVersion, LinuxPlatform) -> String,
 }
 
-/// Which version of an agent there is.
-enum Release {
-    /// The one that a feed names.
-    Newest {
-        /// What the user calls the feed.
-        feed: &'static str,
-        server: fn(&RunnerFeeds) -> &str,
-        path: &'static str,
-        /// Whether a version with a dash is not a finished one.
-        only_finished: bool,
-        /// The one to take when the feed does not say.
-        pinned: RunnerVersion,
-        script: fn(&RunnerVersion, LinuxPlatform) -> String,
-    },
-    /// The one in this script: the vendor has no feed.
-    Fixed(fn(LinuxPlatform) -> String),
+/// What names the newest version of an agent.
+struct Feed {
+    /// What the user calls it.
+    name: &'static str,
+    server: fn(&RunnerFeeds) -> &str,
+    path: &'static str,
+    /// Whether a version with a dash is not a finished one.
+    only_finished: bool,
 }
 
 /// In the order in which they are installed.
 static AGENTS: [Agent; 6] = [
     Agent {
-        forges: &[ForgeId::GitHub],
+        forge: ForgeId::GitHub,
+        also: None,
         credential: "GitHub PAT",
         artifact: "actions-runner",
-        release: Release::Newest {
-            feed: "GitHub",
+        feed: Some(Feed {
+            name: "GitHub",
             server: |feeds| &feeds.github,
             path: "/repos/actions/runner/releases/latest",
             only_finished: false,
-            pinned: RunnerVersion::PINNED_GITHUB,
-            script: github_runner_install_script,
-        },
+        }),
+        pinned: RunnerVersion::PINNED_GITHUB,
+        container: github_runner_install_script,
     },
     Agent {
-        forges: &[ForgeId::Gitea, ForgeId::Forgejo],
+        forge: ForgeId::Gitea,
+        also: Some(ForgeId::Forgejo),
         credential: "Gitea token",
         artifact: "gitea-runner",
-        release: Release::Newest {
-            feed: "Gitea",
+        feed: Some(Feed {
+            name: "Gitea",
             server: |feeds| &feeds.gitea,
             path: "/repos/gitea/runner/releases/latest",
             only_finished: false,
-            pinned: RunnerVersion::PINNED_GITEA,
-            script: gitea_runner_install_script,
-        },
+        }),
+        pinned: RunnerVersion::PINNED_GITEA,
+        container: gitea_runner_install_script,
     },
     Agent {
-        forges: &[ForgeId::GitLab],
+        forge: ForgeId::GitLab,
+        also: None,
         credential: "GitLab token",
         artifact: "gitlab-runner",
-        release: Release::Newest {
-            feed: "GitLab",
+        feed: Some(Feed {
+            name: "GitLab",
             server: |feeds| &feeds.gitlab,
             path: "/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest",
             only_finished: true,
-            pinned: RunnerVersion::PINNED_GITLAB,
-            script: gitlab_runner_install_script,
-        },
+        }),
+        pinned: RunnerVersion::PINNED_GITLAB,
+        container: gitlab_runner_install_script,
     },
     Agent {
-        forges: &[ForgeId::Buildkite],
+        forge: ForgeId::Buildkite,
+        also: None,
         credential: "Buildkite token",
         artifact: "buildkite-agent",
-        release: Release::Newest {
-            feed: "Buildkite",
+        feed: Some(Feed {
+            name: "Buildkite",
             server: |feeds| &feeds.github,
             path: "/repos/buildkite/agent/releases/latest",
             only_finished: true,
-            pinned: RunnerVersion::PINNED_BUILDKITE,
-            script: buildkite_agent_install_script,
-        },
+        }),
+        pinned: RunnerVersion::PINNED_BUILDKITE,
+        container: buildkite_agent_install_script,
     },
     Agent {
-        forges: &[ForgeId::AzureDevOps],
+        forge: ForgeId::AzureDevOps,
+        also: None,
         credential: "Azure DevOps token",
         artifact: "the Azure Pipelines agent",
-        release: Release::Newest {
-            feed: "Azure Pipelines",
+        feed: Some(Feed {
+            name: "Azure Pipelines",
             server: |feeds| &feeds.github,
             path: "/repos/microsoft/azure-pipelines-agent/releases/latest",
             only_finished: true,
-            pinned: RunnerVersion::PINNED_AZURE,
-            script: azure_agent_install_script,
-        },
+        }),
+        pinned: RunnerVersion::PINNED_AZURE,
+        container: azure_agent_install_script,
     },
     Agent {
-        forges: &[ForgeId::Bitbucket],
+        forge: ForgeId::Bitbucket,
+        also: None,
         credential: "Bitbucket token",
         artifact: "the Bitbucket runner",
-        release: Release::Fixed(bitbucket_runner_install_script),
+        feed: None,
+        pinned: RunnerVersion::PINNED_BITBUCKET,
+        container: |_, platform| bitbucket_runner_install_script(platform),
     },
 ];
 
@@ -147,74 +164,80 @@ pub(crate) fn has_agent(forges: &BTreeSet<ForgeId>) -> bool {
     AGENTS.iter().any(|agent| agent.is_for(forges))
 }
 
-/// Installs the agents for `forges`, each in its newest version.
+/// Installs the agents for `forges` in `guest`, each in its newest version.
 pub(crate) async fn install_scripts(
     forges: &BTreeSet<ForgeId>,
-    platform: LinuxPlatform,
+    guest: Guest,
     feeds: &RunnerFeeds,
     log: &Log,
 ) -> Vec<String> {
+    let component = guest.component();
     let (wanted, others): (Vec<_>, Vec<_>) = AGENTS.iter().partition(|agent| agent.is_for(forges));
     for Agent {
         credential, artifact, ..
     } in others
     {
-        log.info(
-            COMPONENT,
-            &format!("no {credential} stored — skipping {artifact} install"),
-        );
+        let text = format!("no {credential} stored — skipping {artifact} install");
+        log.info(component, &text);
     }
-    join_all(wanted.iter().map(|agent| agent.script(platform, feeds, log))).await
+    join_all(wanted.iter().map(|agent| agent.script(guest, feeds, log))).await
 }
 
-/// The component in the log.
-const COMPONENT: &str = "docker-image";
+impl Guest {
+    /// The component in the log.
+    const fn component(self) -> &'static str {
+        match self {
+            Self::Container(_) => "docker-image",
+            Self::Vm(_) => "image",
+        }
+    }
+}
 
 impl Agent {
     fn is_for(&self, forges: &BTreeSet<ForgeId>) -> bool {
-        self.forges.iter().any(|forge| forges.contains(forge))
+        forges.contains(&self.forge) || self.also.is_some_and(|forge| forges.contains(&forge))
     }
 
     /// Installs it.
-    async fn script(&self, platform: LinuxPlatform, feeds: &RunnerFeeds, log: &Log) -> String {
-        let (version, script) = self.release.script(platform, feeds, log).await;
+    async fn script(&self, guest: Guest, feeds: &RunnerFeeds, log: &Log) -> String {
+        let version = self.version(feeds, log).await;
         let Self {
             credential, artifact, ..
         } = self;
-        log.info(COMPONENT, &format!("{credential} found — baking {artifact}{version}"));
-        script
+        let shown = version.as_str();
+        log.info(
+            guest.component(),
+            &format!("{credential} found — baking {artifact} {shown}"),
+        );
+        match guest {
+            Guest::Container(platform) => (self.container)(&version, platform),
+            Guest::Vm(system) => agent_script(self.forge, &version, system),
+        }
+    }
+
+    /// The newest version. An image can be made without the feed.
+    async fn version(&self, feeds: &RunnerFeeds, log: &Log) -> RunnerVersion {
+        let Some(feed) = &self.feed else {
+            return self.pinned.clone();
+        };
+        feed.newest(feeds).await.unwrap_or_else(|why| {
+            let (name, pinned) = (feed.name, self.pinned.as_str());
+            let text = format!("{name} runner version lookup failed, using pinned {pinned}: {why}");
+            log.warn("image", &text);
+            self.pinned.clone()
+        })
     }
 }
 
-impl Release {
-    /// The version, with a space before it if it is known, and what installs it. An image can be made without the feed.
-    async fn script(&self, platform: LinuxPlatform, feeds: &RunnerFeeds, log: &Log) -> (String, String) {
-        let (feed, url, only_finished, pinned, script) = match self {
-            Self::Fixed(script) => return (String::new(), script(platform)),
-            Self::Newest {
-                feed,
-                server,
-                path,
-                only_finished,
-                pinned,
-                script,
-            } => (feed, format!("{}{path}", server(feeds)), *only_finished, pinned, script),
-        };
-        let answer = ask(Method::GET, &url, HeaderMap::new()).await;
-        let version = answer.and_then(|answer| {
-            if answer.status.is_success() {
-                version_in(&answer.body, only_finished)
-            } else {
-                Err(format!("HTTP {}", answer.status.as_u16()))
-            }
-        });
-        let version = version.unwrap_or_else(|why| {
-            let pinned_text = pinned.as_str();
-            let text = format!("{feed} runner version lookup failed, using pinned {pinned_text}: {why}");
-            log.warn("image", &text);
-            pinned.clone()
-        });
-        (format!(" {}", version.as_str()), script(&version, platform))
+impl Feed {
+    async fn newest(&self, feeds: &RunnerFeeds) -> Result<RunnerVersion, String> {
+        let url = format!("{}{}", (self.server)(feeds), self.path);
+        let answer = ask(Method::GET, &url, HeaderMap::new()).await?;
+        if answer.status.is_success() {
+            version_in(&answer.body, self.only_finished)
+        } else {
+            Err(format!("HTTP {}", answer.status.as_u16()))
+        }
     }
 }
 

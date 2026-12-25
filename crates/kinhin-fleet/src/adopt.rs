@@ -24,6 +24,7 @@ impl Fleet {
     /// Matches the records with the instances that exist. What is still there is held until its forge says how to go on.
     pub(crate) async fn recover(self: &Arc<Self>) {
         self.info("engine", "reconciling existing instances after (re)start");
+        self.look_at_guest().await;
         let mut listed = Listed::new();
         for (runtime, instances) in self.runtimes() {
             match instances.existing_instance_ids().await {
@@ -66,6 +67,8 @@ impl Fleet {
     fn unclaimed(&self, id: &InstanceId, runtime: RuntimeId) -> VmRecord {
         let mut record = VmRecord::new(id.as_str(), VmPhase::Registering, self.now.get());
         record.set_runtime_id(Some(runtime));
+        // Their names depend on it.
+        record.runners = Some(self.runners_on(runtime));
         let mode = self.parts.settings.lost_mode(runtime);
         record.isolation = mode.map(|mode| mode.as_str().to_owned());
         if self.runtime(runtime).keeps_runner_outside(id) {
@@ -95,6 +98,7 @@ impl Fleet {
                     names: self.runner_names(&record),
                     settings: &self.parts.settings,
                     refusals: &refusals,
+                    guest: self.guest(),
                     timings: &self.parts.timings,
                     forge: forges.get(account),
                     listing: listings.get(account),

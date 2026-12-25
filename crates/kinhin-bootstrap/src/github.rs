@@ -1,7 +1,7 @@
 //! GitHub. Its runner registers with `config.sh` and runs with `run.sh`, both in a directory of its own.
 
 mod host;
-mod install;
+pub(crate) mod install;
 pub(crate) mod jit;
 mod release;
 

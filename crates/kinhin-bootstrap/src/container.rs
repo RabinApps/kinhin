@@ -23,6 +23,7 @@ pub const DOCKER_BUILDER: &str = include_str!("scripts/container/docker-builder.
 const DOCKER_INSTALL: &str = include_str!("scripts/container/docker-install.sh");
 const DOCKER_DAEMON_CONFIG: &str = include_str!("scripts/container/docker-daemon-config.sh");
 const PREREQUISITES: &str = include_str!("scripts/container/prerequisites.sh");
+const PREREQUISITES_WITH_SUDO: &str = include_str!("scripts/toolchains/prerequisites-maybe-sudo.sh");
 const VERIFIED_DOWNLOAD: &str = include_str!("scripts/container/verified-download.sh");
 const CACHE_VARIABLE: &str = include_str!("scripts/container/cache-variable.sh");
 
@@ -38,7 +39,7 @@ const IMAGE_TOOLS: [(&str, &str); 6] = [
 ];
 
 /// The pnpm that `pnpm/action-setup` downloads does not start without it.
-const IMAGE_LIBRARIES: [&str; 1] = ["libatomic1"];
+pub(crate) const IMAGE_LIBRARIES: [&str; 1] = ["libatomic1"];
 
 /// Installs the packages every runner image needs. The first script of a bake.
 #[must_use]
@@ -91,9 +92,22 @@ pub fn cache_prefix(variables: &[CacheVariable]) -> String {
     )
 }
 
-/// Installs whichever of the `tools` (a command and its package), the `libraries` and the CA certificates are missing. A
-/// library has no command to look for, so dpkg is asked.
+/// Installs whichever of the `tools` (a command and its package), the `libraries` and the CA certificates are missing.
 pub(crate) fn prerequisites(tools: &[(&str, &str)], libraries: &[&str]) -> String {
+    render(PREREQUISITES, &[("checks", &missing_checks(tools, libraries))])
+}
+
+/// The same for a user who is root or may use `sudo`. Sets `$SUDO`, which goes before what needs root.
+pub(crate) fn prerequisites_with_sudo(tools: &[(&str, &str)], libraries: &[&str]) -> String {
+    render(
+        PREREQUISITES_WITH_SUDO,
+        &[("checks", &missing_checks(tools, libraries))],
+    )
+}
+
+/// Adds the package of each of the `tools` and `libraries` that is missing to `$need`. A library has no command to look
+/// for, so dpkg is asked.
+fn missing_checks(tools: &[(&str, &str)], libraries: &[&str]) -> String {
     let tools = tools
         .iter()
         .map(|(command, package)| format!("command -v {command} >/dev/null 2>&1 || need=\"$need {package}\""));
@@ -102,8 +116,7 @@ pub(crate) fn prerequisites(tools: &[(&str, &str)], libraries: &[&str]) -> Strin
             "dpkg-query -W -f='${{Status}}' {library} 2>/dev/null | grep -q 'ok installed' || need=\"$need {library}\""
         )
     });
-    let checks: Vec<String> = tools.chain(libraries).collect();
-    render(PREREQUISITES, &[("checks", &checks.join("\n"))])
+    tools.chain(libraries).collect::<Vec<_>>().join("\n")
 }
 
 /// Downloads `url` to `file`, a plain name, and stops the script unless its SHA-256 is the one that `digest_command`

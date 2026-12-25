@@ -82,7 +82,7 @@ pub(super) fn capacity(os: HostOs, config: &Config, host: &HostResources) -> Opt
         )
     };
     let instances = room.min(pool.max).min(config.fleet.max_runners);
-    let runners = runners(config);
+    let runners = runners(config, pool.runtime);
     Some(DoctorReplyCapacity {
         binding_constraint: limit,
         fits: pool.cpus <= usable_cpu && pool.memory_gb <= usable_memory,
@@ -92,8 +92,11 @@ pub(super) fn capacity(os: HostOs, config: &Config, host: &HostResources) -> Opt
     })
 }
 
-/// How many runners the engine puts in each container: one as soon as an account is strict.
-fn runners(config: &Config) -> i64 {
+/// How many runners the engine puts in each instance: one as soon as an account is strict, except in a macOS VM.
+fn runners(config: &Config, runtime: RuntimeId) -> i64 {
+    if runtime == RuntimeId::Tart && config.shares_strict_vms() {
+        return config.fleet.runners_per_vm;
+    }
     let modes = config.accounts.iter().map(|account| config.required_isolation(account));
     let strictest = modes.min().unwrap_or(IsolationMode::Strict);
     let policy = IsolationPolicy::new(strictest, false, JobOrigin::Unknown);

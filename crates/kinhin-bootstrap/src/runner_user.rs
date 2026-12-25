@@ -80,10 +80,19 @@ impl RunnerUser {
         &self.name
     }
 
-    /// Creates the user, gives it a copy of the baked toolchains and its own cache directories, then makes
-    /// `directories` and hands them over. `sudo` is `runner_user_sudo`; without it, the entry of an earlier run is
+    /// Counted from 1.
+    pub(crate) const fn index(&self) -> usize {
+        self.index
+    }
+
+    /// The number of the user on macOS, and of its group.
+    pub(crate) const fn mac_id(&self) -> usize {
+        600 + self.index
+    }
+
+    /// Creates the user, unless it is there. `sudo` is `runner_user_sudo`; without it, the entry of an earlier run is
     /// removed.
-    pub(crate) fn set_up_script(&self, directories: &Directories<'_>, sudo: bool) -> String {
+    pub(crate) fn create_script(&self, sudo: bool) -> String {
         let user = ("user", self.name());
         let index = self.index.to_string();
         let index = ("index", index.as_str());
@@ -92,15 +101,19 @@ impl RunnerUser {
         } else {
             format!("$kinhin_sudo rm -f /etc/sudoers.d/{}", self.name)
         };
-        let id = (600 + self.index).to_string();
+        let id = self.mac_id().to_string();
+        render(CREATE, &[user, index, ("id", &id), ("sudoers", &sudoers)])
+    }
+
+    /// Creates the user, gives it a copy of the baked toolchains and its own cache directories, then makes
+    /// `directories` and hands them over. `sudo` is as for [`create_script`](Self::create_script).
+    pub(crate) fn set_up_script(&self, directories: &Directories<'_>, sudo: bool) -> String {
+        let user = ("user", self.name());
         let mut steps = vec![render(
             DIRECTORY,
             &[
                 user,
-                (
-                    "create_user",
-                    &render(CREATE, &[user, index, ("id", &id), ("sudoers", &sudoers)]),
-                ),
+                ("create_user", &self.create_script(sudo)),
                 ("copy_toolchains", &render(TOOLCHAINS, &[user])),
             ],
         )];

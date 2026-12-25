@@ -1,4 +1,6 @@
-//! `image` on the command line. `CommandCatalog+Images`, for Docker.
+//! `image` on the command line. `CommandCatalog+Images`, for Docker and Tart.
+
+use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 
@@ -7,8 +9,9 @@ use clap::{Args, Subcommand};
 pub(crate) enum ImageCommand {
     /// Make the image that the runners start from, with the runner agent of each forge that has a token
     ///
-    /// The image from before stays in use until the new one is finished.
-    Prepare(Prepare),
+    /// Without --docker this is the image of the Tart VMs, which takes a Mac. The image from before stays in use until the
+    /// new one is finished.
+    Prepare(Box<Prepare>),
     /// Show which version of an image its registry has now, to fix `base_image` to it
     Digest {
         /// Such as ubuntu:24.04
@@ -38,8 +41,8 @@ pub(crate) enum ImageCommand {
         /// Machine-readable output on stdout
         #[arg(long)]
         json: bool,
-        /// Only of this runtime. This version of kinhin only knows docker
-        #[arg(long, value_name = "RUNTIME", value_parser = ["docker"])]
+        /// Only of this runtime
+        #[arg(long, value_name = "RUNTIME", value_parser = ["tart", "docker"])]
         runtime: Vec<String>,
     },
     /// Remove images by name
@@ -68,17 +71,26 @@ impl ImageCommand {
 /// How to make an image. A flag wins over the config.
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prepare {
-    /// Make a Docker image. This version of kinhin makes no others
-    #[arg(long, required = true)]
+    /// Make a Docker image
+    #[arg(long, conflicts_with_all = ["image", "all", "source", "linux"])]
     pub(crate) docker: bool,
-    /// What to make it from: a Debian or Ubuntu image
-    #[arg(long, value_name = "IMAGE")]
+    /// The Tart image of this name in `images:`
+    #[arg(long, value_name = "NAME", conflicts_with = "all")]
+    pub(crate) image: Option<String>,
+    /// Every Tart image in the config, one after the other
+    #[arg(long, conflicts_with_all = ["source", "target"])]
+    pub(crate) all: bool,
+    /// What to make a Tart image from: a VM on this Mac, or an image in a registry
+    #[arg(long, value_name = "NAME")]
+    pub(crate) source: Option<String>,
+    /// What to make a Docker image from: a Debian or Ubuntu image
+    #[arg(long, value_name = "IMAGE", requires = "docker")]
     pub(crate) docker_image: Option<String>,
     /// The name of the new image
-    #[arg(long, value_name = "NAME", default_value = kinhin_config::LINUX_IMAGE)]
-    pub(crate) target: String,
-    /// linux/arm64 or linux/amd64
-    #[arg(long)]
+    #[arg(long, value_name = "NAME")]
+    pub(crate) target: Option<String>,
+    /// linux/arm64 or linux/amd64, for Docker
+    #[arg(long, requires = "docker")]
     pub(crate) platform: Option<String>,
     /// A script that runs in the image last
     #[arg(long, value_name = "PATH")]
@@ -86,4 +98,37 @@ pub(crate) struct Prepare {
     /// How long each step may take, such as 45m
     #[arg(long, value_name = "DURATION")]
     pub(crate) timeout: Option<String>,
+    #[command(flatten)]
+    pub(crate) vm: LinuxVm,
+    #[command(flatten)]
+    pub(crate) not_yet: NotYet,
+}
+
+/// Making a VM and no image.
+#[derive(Args, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinuxVm {
+    /// Only make a Linux VM with the name --target, for a later --source
+    #[arg(
+        long,
+        requires_all = ["target", "made_of"],
+        conflicts_with_all = ["image", "source", "provision_script", "timeout"]
+    )]
+    pub(crate) linux: bool,
+    /// Make that VM from this image
+    #[arg(long, value_name = "IMAGE", requires = "linux", group = "made_of")]
+    pub(crate) from: Option<String>,
+    /// Install that VM in its window, from this installer for arm64
+    #[arg(long, value_name = "PATH", requires = "linux", group = "made_of")]
+    pub(crate) iso: Option<PathBuf>,
+}
+
+/// What Swift can do besides. The error names it.
+#[derive(Args, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct NotYet {
+    /// Not in this version
+    #[arg(long, hide = true)]
+    pub(crate) container: bool,
+    /// Not in this version
+    #[arg(long, hide = true, value_name = "REPOSITORY")]
+    pub(crate) project: Option<String>,
 }

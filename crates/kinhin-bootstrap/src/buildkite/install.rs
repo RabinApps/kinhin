@@ -13,14 +13,7 @@ const RELEASES: &str = "https://github.com/buildkite/agent/releases/download";
 /// digest in the list that Buildkite publishes with the release.
 #[must_use]
 pub fn buildkite_agent_install_script(version: &RunnerVersion, platform: LinuxPlatform) -> String {
-    let version = version.as_str();
-    let archive = format!(
-        "buildkite-agent-linux-{}-{version}.tar.gz",
-        platform.buildkite_agent_arch()
-    );
-    let digests = format!("{RELEASES}/v{version}/buildkite-agent-{version}.SHA256SUMS");
-    let url = format!("{RELEASES}/v{version}/{archive}");
-    let download = verified_download(&url, "agent.tar.gz", &digest_from_list(&digests, &archive));
+    let platform = format!("linux-{}", platform.buildkite_agent_arch());
     render(
         INSTALL,
         &[
@@ -28,8 +21,17 @@ pub fn buildkite_agent_install_script(version: &RunnerVersion, platform: LinuxPl
                 "prerequisites",
                 &prerequisites(&[("curl", "curl"), ("git", "git")], &[]),
             ),
-            ("download", &download.replace('\n', "\n  ")),
-            ("version", version),
+            ("download", &download(version, &platform).replace('\n', "\n  ")),
+            ("version", version.as_str()),
         ],
     )
+}
+
+/// Downloads the archive for `platform`, such as `darwin-arm64`, to `agent.tar.gz`, and checks it.
+pub(crate) fn download(version: &RunnerVersion, platform: &str) -> String {
+    let version = version.as_str();
+    let archive = format!("buildkite-agent-{platform}-{version}.tar.gz");
+    let release = format!("{RELEASES}/v{version}");
+    let digest = digest_from_list(&format!("{release}/buildkite-agent-{version}.SHA256SUMS"), &archive);
+    verified_download(&format!("{release}/{archive}"), "agent.tar.gz", &digest)
 }

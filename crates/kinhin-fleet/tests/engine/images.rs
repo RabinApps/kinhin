@@ -43,14 +43,19 @@ pub struct TestImages {
     pub status: Mutex<UpdateStatus>,
     pub baked: Mutex<Option<&'static str>>,
     pub checks: AtomicUsize,
+    pub sweeps: AtomicUsize,
     /// The bakes that were begun.
     pub updates: AtomicUsize,
+    /// The images they made.
+    made: Mutex<Vec<String>>,
     /// Why every bake fails.
     pub problem: Mutex<Option<&'static str>>,
     /// The next bake panics.
     pub panics: AtomicBool,
     /// Neither the registry nor a bake is ever done while this is set.
     pub is_held: AtomicBool,
+    /// A bake makes one image new, not all of them.
+    pub is_one_by_one: AtomicBool,
 }
 
 impl Default for TestImages {
@@ -61,10 +66,13 @@ impl Default for TestImages {
             }),
             baked: Mutex::new(Some("sha256:old")),
             checks: AtomicUsize::default(),
+            sweeps: AtomicUsize::default(),
             updates: AtomicUsize::default(),
+            made: Mutex::default(),
             problem: Mutex::default(),
             panics: AtomicBool::default(),
             is_held: AtomicBool::default(),
+            is_one_by_one: AtomicBool::default(),
         }
     }
 }
@@ -101,11 +109,19 @@ impl ImageSource for TestImages {
         lock(&self.status).clone()
     }
 
-    async fn baked(&self, _image: &Candidate) -> Option<String> {
+    async fn baked(&self, image: &Candidate) -> Option<String> {
+        if self.is_one_by_one.load(Ordering::SeqCst) && !lock(&self.made).contains(&image.image) {
+            return Some("sha256:old".to_owned());
+        }
         lock(&self.baked).map(str::to_owned)
     }
 
-    async fn update(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
+    async fn sweep(&self) {
+        self.sweeps.fetch_add(1, Ordering::SeqCst);
+    }
+
+    async fn update(&self, image: &str, cancel: &CancellationToken) -> Result<(), ImageError> {
+        lock(&self.made).push(image.to_owned());
         self.updates.fetch_add(1, Ordering::SeqCst);
         assert!(!self.panics.swap(false, Ordering::SeqCst), "the bake panics");
         if self.is_held.load(Ordering::SeqCst) {
@@ -247,7 +263,7 @@ async fn the_registry_is_asked_once_in_a_while() {
     });
     sleep(minutes(122)).await;
     assert_eq!((world.images.checks(), world.alert(ALERT)), (5, None));
-    assert!(world.marker().ends_with("\nsha256:old"));
+    assert!(world.marker().ends_with("\ndocker:runner ubuntu:24.04 sha256:old"));
     world.stop_clean().await;
 }
 
@@ -260,6 +276,7 @@ async fn the_date_of_the_last_check_is_read() {
         ("yesterday", 1),
         ("2026-12-01T00:00:00Z", 1),
         ("2099-01-01T00:00:00Z", 1),
+        ("2026-12-11T14:00:00Z\nsha256:old\ndocker:runner sha256:old", 0),
     ];
     for (text, checks) in table {
         let world = Setup::new(Mode::Paused).config(NOTIFY).build();
@@ -320,4 +337,32 @@ async fn a_stop_interrupts_a_bake_nobody_asked_for() {
     world.until_so("a bake", |_| world.images.updates() == 1).await;
     world.stop_clean().await;
     assert!(!world.logged("automatic update failed"));
+}
+
+/// Each image has its own mode, and one bake follows the other.
+#[tokio::test(start_paused = true)]
+async fn the_image_of_the_vms_is_followed_as_well() {
+    let tart = "runtimes: {default: tart}\nimage: base";
+    let world = Setup::new(Mode::Paused).tart(tart).config(NOTIFY).build();
+    world.images.publish();
+    world.engine.start().await.unwrap();
+    let news = "base: a newer ghcr.io/cirruslabs/macos-tahoe-base:latest is available; run `kinhin image update --apply \
+                --image base` or set image_updates.mode: approve or auto";
+    assert_eq!(world.until_alert(ALERT).await, format!("{news}; {NEWS}"));
+    assert_eq!(
+        (world.images.checks(), world.images.sweeps.load(Ordering::SeqCst)),
+        (2, 1)
+    );
+    world.stop_clean().await;
+
+    let world = Setup::new(Mode::Paused).tart(tart).config(AUTO).build();
+    world.images.publish();
+    world.images.is_one_by_one.store(true, Ordering::SeqCst);
+    world.engine.start().await.unwrap();
+    sleep(minutes(11)).await;
+    assert_eq!(*lock(&world.images.made), ["base"]);
+    sleep(minutes(2)).await;
+    assert_eq!(*lock(&world.images.made), ["base", "docker:runner"]);
+    assert_eq!(world.alert(ALERT), None);
+    world.stop_clean().await;
 }

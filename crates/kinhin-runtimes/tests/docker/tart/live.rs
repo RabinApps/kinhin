@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use kinhin_bootstrap::vm::{shared_guest_script, strict_guest_script};
 use kinhin_core::command::{Reach, SystemRunner};
 use kinhin_core::os::SystemOs;
 use kinhin_domain::{HostOs, InstanceState, IsolationMode, RepoRoute, Runtime, RuntimeError, Secret};
@@ -112,4 +113,35 @@ async fn reaches_the_mac(mode: IsolationMode) -> bool {
 async fn a_strict_vm_cannot_reach_the_mac_and_a_shared_one_can() {
     assert!(!reaches_the_mac(IsolationMode::Strict).await);
     assert!(reaches_the_mac(IsolationMode::Shared).await, "is a firewall on?");
+}
+
+/// The scripts try by themselves whether the runners are apart. Then one goes, and what parts the others stays.
+#[tokio::test]
+#[ignore = "needs Tart, Softnet and an image of macOS"]
+async fn runners_that_share_a_strict_vm_are_parted_and_one_can_go() {
+    let (runtime, cancel, minutes) = (runtime(), CancellationToken::new(), Duration::from_mins(5));
+    let [id, _] = new_ids();
+    let route = image(IsolationMode::Strict);
+    assert_eq!(runtime.guest_os(&route.image).await, Some(HostOs::MacOs));
+    let used = async {
+        runtime.provision(&id, &route, &cancel).await?;
+        let ip = runtime.await_ready(&id, BOOT, &cancel).await?;
+        let run = |script: String| runtime.exec_registration(&id, ip.as_deref(), Secret::new(script), minutes, &cancel);
+        let parted = run(shared_guest_script() + &strict_guest_script(3) + "echo parted\n").await?;
+        let removed = runtime.remove_runner(&id, ip.as_deref(), 2, minutes, &cancel).await?;
+        let left = "for n in 1 2 3; do id kinhin-r$n >/dev/null 2>&1 && echo $n; done\n\
+                    sudo -n pfctl -a com.apple/kinhin-runners -sr 2>/dev/null | grep -c 'pass quick on lo0'\n\
+                    test -f /var/run/kinhin-netgate.ready && echo guarded\n";
+        Ok::<_, RuntimeError>((parted, removed, run(left.to_owned()).await?))
+    };
+    let used = used.await;
+    runtime.teardown(&id).await.unwrap();
+    let (parted, removed, left) = used.unwrap();
+    assert!(parted.stdout.ends_with("parted\n"), "{parted:?}");
+    assert!(removed.succeeded(), "{removed:?}");
+    let words: Vec<_> = left.stdout.split_whitespace().collect();
+    assert!(
+        words.starts_with(&["1", "3"]) && words.ends_with(&["guarded"]) && words[2] != "0",
+        "{left:?}"
+    );
 }

@@ -10,6 +10,7 @@ mod eta;
 mod heal;
 mod image;
 mod issue;
+mod keychain;
 mod reset;
 mod sandbox;
 mod secret;
@@ -65,13 +66,13 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Alerts { command } => alerts::run(machine, command, output).await,
         Command::Auth { set, command } => auth::run(machine, command.unwrap_or(AuthCommand::Set(set)), output).await,
         Command::Config { force, command } => {
-            let force = command.map_or(force, |ConfigCommand::Init { force }| force);
-            config::init(machine, force, output).await
+            config::run(machine, command.unwrap_or(ConfigCommand::Init { force }), output).await
         }
         Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
         Command::Sandbox { command } => sandbox::run(machine, command, output).await,
         Command::Task { command } => task::run(machine, command, output).await,
         Command::Update(asked) => update::run(machine, asked, output).await,
+        Command::KeychainVerify => keychain::verify(machine, output).await,
         Command::Version => {
             output.print(&format!("kinhin {VERSION}"));
             Ok(0)

@@ -212,6 +212,12 @@ impl Runs {
         Ok(file)
     }
 
+    /// How the `tart run` of the VM ended, if this process started it and it has. [`Runs::note_ended`] still tells it.
+    pub(super) fn ended(&self, files: &dyn Os, id: &InstanceId, services: &Services) -> Option<RuntimeError> {
+        let outcome = self.running().get_mut(id).and_then(|run| run.outcome())?;
+        Some(failed(id, describe(&outcome, &self.said(files, id), services)))
+    }
+
     /// Logs which VMs have ended since the last time, and whether there are any.
     pub(super) fn note_ended(&self, files: &dyn Os, services: &Services) -> bool {
         let mut ended = Vec::new();

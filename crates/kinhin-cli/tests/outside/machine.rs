@@ -13,10 +13,11 @@ use std::time::{Duration, Instant};
 use kinhin_config::Docker;
 use kinhin_core::clock::SystemClock;
 use kinhin_core::command::{Reach, SystemRunner};
+use kinhin_core::host;
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::os::SystemOs;
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{HostAgentSource, Outside as _, RunnerFeeds, ThisMachine};
+use kinhin_daemon::{HostAgentSource, Outside as _, RunnerFeeds, SwapGate, SystemLauncher, ThisMachine};
 use kinhin_domain::{
     BuildKind, InstanceId, InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute,
     Runtime, Secret, StepPairings,
@@ -85,6 +86,7 @@ impl Machine {
         environment.insert("KINHIN_INSTANCE_PREFIX".to_owned(), self.prefix.clone());
         environment.insert("KINHIN_TRIAL_BITBUCKET_DOCKER".to_owned(), "1".to_owned());
         ThisMachine {
+            facts: host::facts(),
             support: self.support.clone(),
             home: self.support.clone(),
             path: env::var_os("PATH"),
@@ -92,6 +94,7 @@ impl Machine {
             pairings: StepPairings::served(BuildKind::Debug, |name| environment.get(name).cloned()),
             environment,
             runner: Arc::new(SystemRunner::new(Reach::Process)),
+            launcher: Arc::new(SystemLauncher),
             supervisor: env!("CARGO_BIN_EXE_kinhin").into(),
             temporary_directory: env::temp_dir(),
             os: Arc::new(SystemOs),
@@ -101,6 +104,7 @@ impl Machine {
             naming: self.naming.clone(),
             agent_source: HostAgentSource::default(),
             runner_feeds: RunnerFeeds::default(),
+            swaps: SwapGate::default(),
         }
     }
 
