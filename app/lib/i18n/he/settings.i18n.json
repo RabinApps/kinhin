@@ -14,23 +14,31 @@
     "shows": "מה kinhin מציג בהפעלה",
     "modes": {
       "windowAndMenuBar": "חלון + שורת תפריטים",
+      "windowAndMenuBarMachine": "חלון + מגש המערכת",
       "windowOnly": "חלון בלבד",
-      "menuBarOnly": "שורת תפריטים בלבד"
+      "menuBarOnly": "שורת תפריטים בלבד",
+      "menuBarOnlyMachine": "מגש המערכת בלבד"
     },
     "effects": {
       "windowAndMenuBar": "פותח חלון צי ושומר את ה-○ בשורת התפריטים.",
+      "windowAndMenuBarMachine": "פותח חלון צי ושומר את ה-○ במגש המערכת.",
       "windowOnly": "אפליקציה רגילה — ללא פריט בשורת התפריטים; סגירת החלון סוגרת את kinhin.",
+      "windowOnlyMachine": "אפליקציה רגילה — ללא סמל במגש המערכת; סגירת החלון סוגרת את kinhin.",
       "menuBarOnly": "אפליקציית המגש הקלאסית — פתחו את החלון בכל עת מהתפריט."
     },
     "noMenuBar": "שולחן העבודה הזה אינו מציג פריטים בשורת התפריטים. ב-GNOME, ההרחבה AppIndicator מוסיפה אותם.",
+    "noMenuBarMachine": "שולחן העבודה הזה אינו מציג סמלים במגש המערכת. ב-GNOME, ההרחבה AppIndicator מוסיפה אותם.",
     "atLogin": "הפעל את kinhin בהתחברות",
     "notInstalled": "חל על kinhin.app המותקן.",
+    "notInstalledMachine": "חל על האפליקציה המותקנת.",
     "startFleet": "הפעל את הצי בהתחברות",
     "loginFailed": {
       "title": "הפעלה בהתחברות",
       "needsApproval": "kinhin צריך את אישורכם כדי להיפתח בהתחברות. אשרו זאת ב-System Settings → General → Login Items.",
       "notAdded": "לא ניתן היה להוסיף את kinhin לפריטי ההתחברות שלכם: {reason}",
-      "notRemoved": "לא ניתן היה להסיר את kinhin מפריטי ההתחברות שלכם: {reason}"
+      "notAddedMachine": "לא ניתן היה להגדיר את kinhin להיפתח בהתחברות: {reason}",
+      "notRemoved": "לא ניתן היה להסיר את kinhin מפריטי ההתחברות שלכם: {reason}",
+      "notRemovedMachine": "kinhin עדיין נפתח בהתחברות: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "כלי שורת פקודה",
     "subtitle": "שימוש ב-`kinhin` במסוף.",
+    "subtitleMachine": "שימוש ב-`kinhin` בחלון טרמינל.",
     "installed": "מותקן",
     "otherCopy": "מצביע על עותק אחר של kinhin",
     "foreign": "כבר מותקן kinhin אחר",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. ‏kinhin משאיר אותו כפי שהוא.",
     "linksInto": "הפקודה תקושר אל {folder}.",
     "noFolder": "אין תיקייה שניתן לכתוב אליה: ‎/opt/homebrew/bin, ‎/usr/local/bin או ‎~/.local/bin.",
+    "noFolderMachine": "אין תיקייה שניתן לכתוב אליה: ‎/usr/local/bin או ‎~/.local/bin.",
     "notBundled": "זמין ב-kinhin.app המותקן.",
+    "notBundledMachine": "זמין באפליקציה המותקנת.",
     "needsMove": "יש להעביר קודם את kinhin לתיקיית היישומים.",
     "install": "התקנת כלי שורת הפקודה",
     "useThisCopy": "להשתמש בעותק הזה",
     "pathHint": "אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH.",
+    "pathHintMachine": "אם הטרמינל לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH.",
     "failed": "לא ניתן ליצור את הקישור"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "הסרת ההתקנה עוצרת את הצי. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
     "confirmTitle": "להסיר את ה-daemon?",
     "confirmMessage": "הצי ייעצר, המכונות הווירטואליות יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
+    "confirmMessageMachine": "הצי ייעצר, המופעים יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.",
     "confirm": "הסר התקנה",
     "binaryMissing": "ה-LaunchAgent של ה-daemon מותקן אך הקובץ הבינארי שלו חסר — הריצו `kinhin daemon uninstall` כדי להסיר אותו",
+    "binaryMissingMachine": "ה-daemon ברקע מותקן אך הקובץ הבינארי שלו חסר — הריצו `kinhin daemon uninstall` כדי להסיר אותו",
     "mismatch": "הדמון ברקע מריץ את {daemon}, והיישום הוא {app}.",
     "olderBuild": "הדמון ברקע מריץ גרסה ישנה יותר מהיישום ({app}).",
     "useThisCopy": "להשתמש בעותק של היישום"
@@ -204,6 +218,7 @@
     },
     "summaries": {
       "config": "מחיקת קובץ התצורה, כל הטוקנים השמורים, היומנים והמצב המקומי. ה-VM, האימג'ים, מטמון ה-toolchains וה-daemon נשמרים.",
+      "configMachine": "מחיקת קובץ התצורה, כל הטוקנים השמורים, היומנים והמצב המקומי. הקונטיינרים, האימג'ים, מטמון ה-toolchains וה-daemon נשמרים.",
       "daemon": "עצירת הצי והסרת ה-daemon שברקע. כל השאר נשמר; `kinhin daemon install` מתקין אותו מחדש.",
       "sandbox": "הסרת משתמשי ארגז החול של kinhin‏ (_kinhinsb*) וספריות הבית שלהם תחת ‎/private/var/kinhin-sandbox. כל השאר נשמר; `kinhin sandbox setup` יוצר אותם מחדש.",
       "allMac": "איפוס להגדרות היצרן: תצורה, טוקנים, יומנים, מצב, ה-daemon, כל ה-VM והאימג'ים, מטמון ה-toolchains ומשתמשי ארגז החול של kinhin.",

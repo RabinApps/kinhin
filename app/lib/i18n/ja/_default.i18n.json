@@ -91,6 +91,7 @@
     "succeeded": "完了しました。",
     "failed": "失敗しました: {reason}",
     "byHand": "\nTerminal でも実行できます: {command}",
+    "byHandMachine": "\nターミナルでも実行できます: {command}",
     "cancelled": "キャンセルしました。",
     "lost": "現在、状況を取得できません: {reason}",
     "cancelFailed": "停止できませんでした"

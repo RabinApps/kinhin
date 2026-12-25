@@ -14,23 +14,31 @@
     "shows": "Ce que kinhin affiche au lancement",
     "modes": {
       "windowAndMenuBar": "Fenêtre + barre des menus",
+      "windowAndMenuBarMachine": "Fenêtre + zone de notification",
       "windowOnly": "Fenêtre uniquement",
-      "menuBarOnly": "Barre des menus uniquement"
+      "menuBarOnly": "Barre des menus uniquement",
+      "menuBarOnlyMachine": "Zone de notification uniquement"
     },
     "effects": {
       "windowAndMenuBar": "Ouvre une fenêtre de flotte et conserve le ○ dans la barre des menus.",
+      "windowAndMenuBarMachine": "Ouvre une fenêtre de flotte et conserve le ○ dans la zone de notification.",
       "windowOnly": "Une app normale — pas d’élément dans la barre des menus ; fermer la fenêtre quitte kinhin.",
+      "windowOnlyMachine": "Une app normale — pas d’icône dans la zone de notification ; fermer la fenêtre quitte kinhin.",
       "menuBarOnly": "L’app classique de barre des menus — ouvrez la fenêtre à tout moment depuis le menu."
     },
     "noMenuBar": "Ce bureau n’affiche pas d’éléments dans la barre des menus. Sous GNOME, l’extension AppIndicator les ajoute.",
+    "noMenuBarMachine": "Ce bureau n’affiche pas d’icônes dans la zone de notification. Sous GNOME, l’extension AppIndicator les ajoute.",
     "atLogin": "Lancer kinhin à l’ouverture de session",
     "notInstalled": "S’applique à l’app kinhin.app installée.",
+    "notInstalledMachine": "S’applique à l’app installée.",
     "startFleet": "Démarrer la flotte à l’ouverture de session",
     "loginFailed": {
       "title": "Ouverture à la connexion",
       "needsApproval": "kinhin a besoin de votre approbation pour s’ouvrir à la connexion. Approuvez-le dans Réglages Système → Général → Éléments de connexion.",
       "notAdded": "kinhin n’a pas pu être ajouté à vos éléments d’ouverture : {reason}",
-      "notRemoved": "kinhin n’a pas pu être retiré de vos éléments d’ouverture : {reason}"
+      "notAddedMachine": "L’ouverture de kinhin à la connexion n’a pas pu être activée : {reason}",
+      "notRemoved": "kinhin n’a pas pu être retiré de vos éléments d’ouverture : {reason}",
+      "notRemovedMachine": "kinhin s’ouvre toujours à la connexion : {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "Outil en ligne de commande",
     "subtitle": "Utilisez `kinhin` dans Terminal.",
+    "subtitleMachine": "Utilisez `kinhin` dans un terminal.",
     "installed": "Installé",
     "otherCopy": "Pointe vers une autre copie de kinhin",
     "foreign": "Un autre kinhin est déjà installé",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. kinhin le laisse tel quel.",
     "linksInto": "Crée un lien vers la commande dans {folder}.",
     "noFolder": "Aucun dossier accessible en écriture : /opt/homebrew/bin, /usr/local/bin ou ~/.local/bin.",
+    "noFolderMachine": "Aucun dossier accessible en écriture : /usr/local/bin ou ~/.local/bin.",
     "notBundled": "Disponible dans l’app kinhin.app installée.",
+    "notBundledMachine": "Disponible dans l’app installée.",
     "needsMove": "Déplacez d’abord kinhin dans le dossier Applications.",
     "install": "Installer l’outil en ligne de commande",
     "useThisCopy": "Utiliser cette copie",
     "pathHint": "Si Terminal ne trouve pas kinhin, ajoutez ~/.local/bin à votre PATH.",
+    "pathHintMachine": "Si votre terminal ne trouve pas kinhin, ajoutez ~/.local/bin à votre PATH.",
     "failed": "Impossible de créer le lien"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "La désinstallation arrête la flotte. kinhin réinstallera le daemon à la prochaine ouverture.",
     "confirmTitle": "Désinstaller le daemon ?",
     "confirmMessage": "La flotte s’arrête, ses VM sont supprimées et les tâches en cours annulées. kinhin réinstallera le daemon à la prochaine ouverture.",
+    "confirmMessageMachine": "La flotte s’arrête, ses instances sont supprimées et les tâches en cours annulées. kinhin réinstallera le daemon à la prochaine ouverture.",
     "confirm": "Désinstaller",
     "binaryMissing": "le LaunchAgent du daemon est installé mais son binaire est introuvable — exécutez `kinhin daemon uninstall` pour le retirer",
+    "binaryMissingMachine": "le daemon en arrière-plan est installé mais son binaire est introuvable — exécutez `kinhin daemon uninstall` pour le retirer",
     "mismatch": "Le démon en arrière-plan exécute la version {daemon}, cette app est en {app}.",
     "olderBuild": "Le démon en arrière-plan exécute une version plus ancienne que cette app ({app}).",
     "useThisCopy": "Utiliser la copie de cette app"
@@ -204,6 +218,7 @@
     },
     "summaries": {
       "config": "Supprime le fichier de config, tous les jetons enregistrés, les journaux et l’état local. Les VM, les images, le cache des toolchains et le daemon sont conservés.",
+      "configMachine": "Supprime le fichier de config, tous les jetons enregistrés, les journaux et l’état local. Les conteneurs, les images, le cache des toolchains et le daemon sont conservés.",
       "daemon": "Arrête la flotte et retire le daemon en arrière-plan. Tout le reste est conservé ; `kinhin daemon install` le réinstalle.",
       "sandbox": "Supprime les utilisateurs du bac à sable de kinhin (_kinhinsb*) et leurs dossiers personnels sous /private/var/kinhin-sandbox. Tout le reste est conservé ; `kinhin sandbox setup` les recrée.",
       "allMac": "Une remise à zéro complète : config, jetons, journaux, état, le daemon, toutes les VM et images, le cache des toolchains et les utilisateurs du bac à sable de kinhin.",

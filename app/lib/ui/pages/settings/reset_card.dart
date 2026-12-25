@@ -14,6 +14,7 @@ import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
 import '../../components/job_panel.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../components/sandbox_removal.dart';
 import '../../theme/colors.dart';
@@ -143,7 +144,7 @@ class _ScopeDialogState extends State<_ScopeDialog> {
                   Text(_nameOf(context.t, scope), style: text.labelLarge),
                   Text(
                     switch (scope) {
-                      ResetScope.config => t.summaries.config,
+                      ResetScope.config => context.onMac ? t.summaries.config : t.summaries.configMachine,
                       ResetScope.daemon => t.summaries.daemon,
                       ResetScope.sandbox => t.summaries.sandbox,
                       ResetScope.all => widget.sandbox ? t.summaries.allMac : t.summaries.all,

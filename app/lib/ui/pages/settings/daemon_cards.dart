@@ -17,6 +17,7 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/code_box.dart';
 import '../../components/daemon_banners.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../components/sandbox_removal.dart';
 import '../../theme/colors.dart';
@@ -37,7 +38,12 @@ class DaemonCard extends StatelessWidget {
     final settings = context.read<SettingsController>();
     // The page is built anew when the window crosses a breakpoint; its navigator stays.
     final window = Navigator.of(context).context;
-    final sure = await confirmDanger(window, title: t.confirmTitle, message: t.confirmMessage, confirm: t.confirm);
+    final sure = await confirmDanger(
+      window,
+      title: t.confirmTitle,
+      message: context.isOnMac ? t.confirmMessage : t.confirmMessageMachine,
+      confirm: t.confirm,
+    );
     if (sure && window.mounted) await runAction(window, settings.uninstallDaemon, failureTitle: t.uninstallFailed);
   }
 
@@ -71,7 +77,10 @@ class DaemonCard extends StatelessWidget {
             ],
           ),
         if (progress != null) Semantics(liveRegion: true, child: Note(progress)),
-        if (installation?.cli == AppCli.missing) Note(context.t.fleet.notes.startDaemon.withoutTicks),
+        if (installation?.cli == AppCli.missing)
+          Note(
+            (context.onMac ? context.t.fleet.notes.startDaemon : context.t.fleet.notes.startDaemonMachine).withoutTicks,
+          ),
         if (installation case Installation(cli: AppCli.needsMove, daemonInstalled: false))
           Note(context.t.daemonStart.needsMove, color: context.colors.warn),
         if (installation case Installation(cli: != AppCli.missing, daemonInstalled: true)) Note(t.uninstallHint),

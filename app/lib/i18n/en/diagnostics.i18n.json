@@ -43,6 +43,7 @@
     "unusedImages": "Unused images",
     "capacity": "Capacity",
     "capacityDetail": "{vms} VMs · {slots} job slots — {limit}",
+    "capacityDetailMachine": "{vms} instances · {slots} job slots — {limit}",
     "diskPressure": "Disk pressure",
     "diskPressureDetail": "{free} GB free, a new {runtime} instance needs {disk} GB + {reserve} GB reserve — the fleet holds spawns",
     "isolation": "Isolation & transport",
@@ -201,7 +202,7 @@
   "benchmarks": {
     "title": "Run a benchmark",
     "subtitleMac": "Measure how fast runtimes boot, workloads run and toolchains install on this Mac. Temporary VMs and containers are removed afterwards.",
-    "subtitleMachine": "Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary VMs and containers are removed afterwards.",
+    "subtitleMachine": "Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary containers are removed afterwards.",
     "lastRun": "Last run {when} on {chip}",
     "quick": "Quick",
     "thorough": "Thorough",
@@ -212,7 +213,12 @@
       "one": "The fleet has {n} live VM. It is paused while the benchmark runs and resumed afterwards; busy VMs finish their jobs first.",
       "other": "The fleet has {n} live VMs. It is paused while the benchmark runs and resumed afterwards; busy VMs finish their jobs first."
     },
+    "confirmLiveMachine": {
+      "one": "The fleet has {n} live instance. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first.",
+      "other": "The fleet has {n} live instances. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first."
+    },
     "confirmIdle": "The benchmark creates temporary VMs and containers and removes them when it ends.",
+    "confirmIdleMachine": "The benchmark creates temporary containers and removes them when it ends.",
     "confirm": "Run",
     "startFailed": "Couldn't start the benchmark",
     "cancelFailed": "Couldn't stop the benchmark",

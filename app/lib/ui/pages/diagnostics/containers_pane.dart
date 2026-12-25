@@ -11,6 +11,7 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import 'diagnostics_text.dart';
@@ -101,7 +102,7 @@ class _ContainersPaneState extends State<ContainersPane> {
     final listing = controller.listing;
     final tool = controller.tool;
     final canAct = controller.canAct;
-    final possible = [if (daemonOnMac(context)) RuntimeId.appleContainer, RuntimeId.docker];
+    final possible = [if (context.onMac) RuntimeId.appleContainer, RuntimeId.docker];
     // Without any, all stay in view, so that the page can say how to install one.
     final tools = controller.installed.isEmpty ? possible : possible.where(controller.installed.contains);
     final installed = listing != null && listing.installed.contains(listing.tool);
@@ -138,7 +139,7 @@ class _ContainersPaneState extends State<ContainersPane> {
                 ),
                 if (listing != null && !installed)
                   Note(
-                    daemonOnMac(context)
+                    context.onMac
                         ? t.notInstalledMac(tool: _toolName(listing.tool))
                         : t.notInstalledMachine(tool: _toolName(listing.tool)),
                     color: context.colors.warn,

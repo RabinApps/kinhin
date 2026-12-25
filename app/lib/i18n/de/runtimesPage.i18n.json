@@ -15,12 +15,16 @@
     "title": "Kapazität der Flotte",
     "subtitle": "Gilt für jede Runtime. Änderungen werden erst mit „Anwenden“ übernommen.",
     "maxRunners": "Max. VMs gleichzeitig",
+    "maxRunnersMachine": "Max. Instanzen gleichzeitig",
     "minRunners": "Wenigste bereitgehalten",
     "runnersPerVm": "Jobs pro VM",
+    "runnersPerVmMachine": "Jobs pro Instanz",
     "pollInterval": "Nach Jobs suchen alle (s)",
     "autoResume": "Von selbst fortsetzen, sobald die Warteschlange leer ist",
     "ephemeral": "Frische VM für jeden Job (empfohlen)",
+    "ephemeralMachine": "Frische Instanz für jeden Job (empfohlen)",
     "eachVm": "Jede VM",
+    "eachVmMachine": "Jede Instanz",
     "cpuCores": "CPU-Kerne",
     "memory": "Arbeitsspeicher (GB)",
     "keepFreeMac": "Für deinen Mac frei halten",
@@ -29,7 +33,9 @@
     "disk": "Festplatte (GB)",
     "sharesMacOs": "Jobs teilen sich jede strict-macOS-VM als getrennte Gastbenutzer ohne sudo; zwischen ihnen gibt es keine VM-Grenze. Linux-VMs und Container übernehmen je einen Job.",
     "heldByAccounts": "Auf 1 begrenzt: {names} kann keine strict-VM teilen, daher übernimmt jede VM und jeder Container einen Job.",
+    "heldByAccountsMachine": "Auf 1 begrenzt: {names} kann keine strict-Instanz teilen, daher übernimmt jeder Container einen Job.",
     "noMacOsVm": "Auf 1 begrenzt: strict teilt nur macOS-VMs. Linux-VMs und Container übernehmen je einen Job.",
+    "noMacOsVmMachine": "Auf 1 begrenzt: Bei strict übernimmt jeder Container einen Job.",
     "pollIntervalShort": "Suchen alle (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "Gilt ohne Neustart",
     "exceedsMost": "Mehr als „Max. gleichzeitig“ ({n})",
     "exceedsFleet": "Mehr als „Max. VMs gleichzeitig“ ({n})",
+    "exceedsFleetMachine": "Mehr als „Max. Instanzen gleichzeitig“ ({n})",
     "totalExceedsFleet": "„Im Leerlauf halten“ ergibt zusammen {total}, mehr als „Max. VMs gleichzeitig“ ({n})",
+    "totalExceedsFleetMachine": "„Im Leerlauf halten“ ergibt zusammen {total}, mehr als „Max. Instanzen gleichzeitig“ ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {

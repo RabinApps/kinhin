@@ -9,6 +9,7 @@ import '../../../state/healing_controller.dart';
 import '../../../state/health_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/width_class.dart';
 import 'check_card.dart';
@@ -29,7 +30,7 @@ class HealthPane extends StatelessWidget {
     final health = context.watch<HealthController>();
     final healing = context.watch<HealingController>();
     final imageNotice = context.select((FleetController fleet) => fleet.value?.imageNotice);
-    final onMac = daemonOnMac(context);
+    final onMac = context.onMac;
     final report = health.value;
     return frame.cards(
       context,

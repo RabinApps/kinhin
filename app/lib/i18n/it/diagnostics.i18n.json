@@ -43,6 +43,7 @@
     "unusedImages": "Immagini inutilizzate",
     "capacity": "Capacità",
     "capacityDetail": "{vms} VM · {slots} slot per job — {limit}",
+    "capacityDetailMachine": "{vms} istanze · {slots} slot per job — {limit}",
     "diskPressure": "Pressione sul disco",
     "diskPressureDetail": "{free} GB liberi; una nuova istanza {runtime} richiede {disk} GB + {reserve} GB di riserva — la flotta trattiene gli avvii",
     "isolation": "Isolamento e trasporto",
@@ -203,7 +204,7 @@
   "benchmarks": {
     "title": "Esegui un benchmark",
     "subtitleMac": "Misura la velocità di avvio dei runtime, di esecuzione dei carichi e di installazione dei toolchain su questo Mac. VM e container temporanei vengono rimossi al termine.",
-    "subtitleMachine": "Misura la velocità di avvio dei runtime, di esecuzione dei carichi e di installazione dei toolchain su questo computer. VM e container temporanei vengono rimossi al termine.",
+    "subtitleMachine": "Misura la velocità di avvio dei runtime, di esecuzione dei carichi e di installazione dei toolchain su questo computer. I container temporanei vengono rimossi al termine.",
     "lastRun": "Ultima esecuzione {when} su {chip}",
     "quick": "Rapido",
     "thorough": "Approfondito",
@@ -215,7 +216,13 @@
       "one": "La flotta ha {n} VM attiva. Viene messa in pausa durante il benchmark e ripresa al termine; le VM occupate terminano prima i loro job.",
       "other": "La flotta ha {n} VM attive. Viene messa in pausa durante il benchmark e ripresa al termine; le VM occupate terminano prima i loro job."
     },
+    "confirmLiveMachine": {
+      "many": "La flotta ha {n} istanze attive. Viene messa in pausa durante il benchmark e ripresa al termine; le istanze occupate terminano prima i loro job.",
+      "one": "La flotta ha {n} istanza attiva. Viene messa in pausa durante il benchmark e ripresa al termine; le istanze occupate terminano prima i loro job.",
+      "other": "La flotta ha {n} istanze attive. Viene messa in pausa durante il benchmark e ripresa al termine; le istanze occupate terminano prima i loro job."
+    },
     "confirmIdle": "Il benchmark crea VM e container temporanei e li rimuove al termine.",
+    "confirmIdleMachine": "Il benchmark crea container temporanei e li rimuove al termine.",
     "confirm": "Esegui",
     "startFailed": "Impossibile avviare il benchmark",
     "cancelFailed": "Impossibile arrestare il benchmark",

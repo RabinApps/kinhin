@@ -15,12 +15,16 @@
     "title": "Fleet capacity",
     "subtitle": "Applies to every runtime. Changes stage until you press Apply.",
     "maxRunners": "Most VMs at once",
+    "maxRunnersMachine": "Most instances at once",
     "minRunners": "Fewest kept ready",
     "runnersPerVm": "Jobs per VM",
+    "runnersPerVmMachine": "Jobs per instance",
     "pollInterval": "Look for jobs every (s)",
     "autoResume": "Resume on its own once the queue is empty",
     "ephemeral": "Fresh VM for every job (recommended)",
+    "ephemeralMachine": "Fresh instance for every job (recommended)",
     "eachVm": "Each VM",
+    "eachVmMachine": "Each instance",
     "cpuCores": "CPU cores",
     "memory": "Memory (GB)",
     "keepFreeMac": "Keep free for your Mac",
@@ -29,7 +33,9 @@
     "disk": "Disk (GB)",
     "sharesMacOs": "Jobs share each strict macOS VM as separate guest users without sudo, with no VM boundary between them. Linux VMs and containers take one job each.",
     "heldByAccounts": "Held at 1: {names} can't share a strict VM, so every VM and container takes one job.",
+    "heldByAccountsMachine": "Held at 1: {names} can't share a strict instance, so every container takes one job.",
     "noMacOsVm": "Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each.",
+    "noMacOsVmMachine": "Held at 1: under strict, every container takes one job.",
     "pollIntervalShort": "Look every (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "Applies without restart",
     "exceedsMost": "Exceeds most at once ({n})",
     "exceedsFleet": "Exceeds most VMs at once ({n})",
+    "exceedsFleetMachine": "Exceeds most instances at once ({n})",
     "totalExceedsFleet": "Keep idle adds up to {total}, more than most VMs at once ({n})",
+    "totalExceedsFleetMachine": "Keep idle adds up to {total}, more than most instances at once ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {

@@ -91,6 +91,7 @@
     "succeeded": "Fatto.",
     "failed": "Non riuscito: {reason}",
     "byHand": "\nÈ possibile eseguirlo anche nel Terminale: {command}",
+    "byHandMachine": "\nÈ possibile eseguirlo anche in un terminale: {command}",
     "cancelled": "Annullato.",
     "lost": "Nessuna notizia al momento: {reason}",
     "cancelFailed": "Impossibile arrestare"

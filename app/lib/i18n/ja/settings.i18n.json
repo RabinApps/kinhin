@@ -14,23 +14,31 @@
     "shows": "kinhin が起動時に表示する内容",
     "modes": {
       "windowAndMenuBar": "ウインドウ + メニューバー",
+      "windowAndMenuBarMachine": "ウインドウ + システムトレイ",
       "windowOnly": "ウインドウのみ",
-      "menuBarOnly": "メニューバーのみ"
+      "menuBarOnly": "メニューバーのみ",
+      "menuBarOnlyMachine": "システムトレイのみ"
     },
     "effects": {
       "windowAndMenuBar": "フリートのウインドウを開き、メニューバーに ○ を残します。",
+      "windowAndMenuBarMachine": "フリートのウインドウを開き、システムトレイに ○ を残します。",
       "windowOnly": "通常のアプリです。メニューバー項目はなく、ウインドウを閉じると kinhin が終了します。",
+      "windowOnlyMachine": "通常のアプリです。システムトレイのアイコンはなく、ウインドウを閉じると kinhin が終了します。",
       "menuBarOnly": "従来のトレイアプリ — メニューからいつでもウインドウを開けます。"
     },
     "noMenuBar": "このデスクトップにはメニューバー項目が表示されません。GNOME では AppIndicator 拡張機能で表示できます。",
+    "noMenuBarMachine": "このデスクトップにはシステムトレイのアイコンが表示されません。GNOME では AppIndicator 拡張機能で表示できます。",
     "atLogin": "ログイン時に kinhin を起動",
     "notInstalled": "インストール済みの kinhin.app に適用されます。",
+    "notInstalledMachine": "インストール済みのアプリに適用されます。",
     "startFleet": "ログイン時にフリートを開始",
     "loginFailed": {
       "title": "ログイン時に起動",
       "needsApproval": "kinhin がログイン時に開くには、承認が必要です。システム設定 → 一般 → ログイン項目 で承認してください。",
       "notAdded": "kinhin をログイン項目に追加できませんでした: {reason}",
-      "notRemoved": "kinhin をログイン項目から削除できませんでした: {reason}"
+      "notAddedMachine": "kinhin をログイン時に開くように設定できませんでした: {reason}",
+      "notRemoved": "kinhin をログイン項目から削除できませんでした: {reason}",
+      "notRemovedMachine": "kinhin は引き続きログイン時に開きます: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "コマンドラインツール",
     "subtitle": "ターミナルで `kinhin` を使えるようにします。",
+    "subtitleMachine": "ターミナルで `kinhin` を使えるようにします。",
     "installed": "インストール済み",
     "otherCopy": "別の kinhin を指しています",
     "foreign": "別の kinhin がすでにインストールされています",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}。kinhin は変更しません。",
     "linksInto": "コマンドを {folder} にリンクします。",
     "noFolder": "書き込めるフォルダがありません：/opt/homebrew/bin、/usr/local/bin、~/.local/bin。",
+    "noFolderMachine": "書き込めるフォルダがありません：/usr/local/bin、~/.local/bin。",
     "notBundled": "インストール済みの kinhin.app で利用できます。",
+    "notBundledMachine": "インストール済みのアプリで利用できます。",
     "needsMove": "先に kinhin を「アプリケーション」フォルダに移動してください。",
     "install": "コマンドラインツールをインストール",
     "useThisCopy": "このコピーを使う",
     "pathHint": "ターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。",
+    "pathHintMachine": "お使いのターミナルで kinhin が見つからない場合は、~/.local/bin を PATH に追加してください。",
     "failed": "リンクを作成できませんでした"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "アンインストールするとフリートは停止します。kinhin は次に開いたときにデーモンを再インストールします。",
     "confirmTitle": "デーモンをアンインストールしますか？",
     "confirmMessage": "フリートは停止し、VM は削除され、実行中のジョブはキャンセルされます。kinhin は次に開いたときにデーモンを再インストールします。",
+    "confirmMessageMachine": "フリートは停止し、インスタンスは削除され、実行中のジョブはキャンセルされます。kinhin は次に開いたときにデーモンを再インストールします。",
     "confirm": "アンインストール",
     "binaryMissing": "デーモンの LaunchAgent はインストールされていますが、バイナリがありません — `kinhin daemon uninstall` を実行して削除してください",
+    "binaryMissingMachine": "バックグラウンドデーモンはインストールされていますが、バイナリがありません — `kinhin daemon uninstall` を実行して削除してください",
     "mismatch": "バックグラウンドデーモンは {daemon} を実行中ですが、このアプリは {app} です。",
     "olderBuild": "バックグラウンドデーモンはこのアプリ（{app}）より古いビルドを実行中です。",
     "useThisCopy": "このアプリのコピーを使う"
@@ -204,6 +218,7 @@
     },
     "summaries": {
       "config": "設定ファイル、保存されているすべてのトークン、ログ、ローカルの状態を削除します。VM、イメージ、ツールチェーンのキャッシュ、デーモンは残ります。",
+      "configMachine": "設定ファイル、保存されているすべてのトークン、ログ、ローカルの状態を削除します。コンテナ、イメージ、ツールチェーンのキャッシュ、デーモンは残ります。",
       "daemon": "フリートを停止し、バックグラウンドデーモンを削除します。それ以外はすべて残ります。`kinhin daemon install` で再インストールできます。",
       "sandbox": "kinhin のサンドボックス用ユーザ (_kinhinsb*) と、/private/var/kinhin-sandbox にあるそのホームディレクトリを削除します。それ以外はすべて残ります。`kinhin sandbox setup` で再作成できます。",
       "allMac": "初期状態へのリセット: 設定、トークン、ログ、状態、デーモン、すべての VM とイメージ、ツールチェーンのキャッシュ、kinhin のサンドボックス用ユーザを削除します。",

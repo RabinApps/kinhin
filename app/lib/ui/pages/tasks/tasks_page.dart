@@ -17,6 +17,7 @@ import '../../components/app_card.dart';
 import '../../components/basics.dart';
 import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
 import '../../theme/colors.dart';
@@ -148,7 +149,7 @@ class _TasksPageState extends State<TasksPage> {
         AppCard(
           widthClass: widthClass,
           title: t.empty.title,
-          subtitle: t.empty.text,
+          subtitle: context.onMac ? t.empty.text : t.empty.textMachine,
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 12),

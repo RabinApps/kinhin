@@ -322,6 +322,8 @@ class _Translations$jobs$ar extends Translations$jobs$en {
   @override
   String byHand({required Object command}) => '\nيمكنك أيضًا تشغيل هذا في الطرفية: ${command}';
   @override
+  String byHandMachine({required Object command}) => '\nيمكنك أيضًا تشغيل هذا في نافذة طرفية: ${command}';
+  @override
   String get cancelled => 'أُلغي.';
   @override
   String lost({required Object reason}) => 'لا أخبار عنها في الوقت الحالي: ${reason}';
@@ -557,11 +559,15 @@ class _Translations$pipeline$ar extends Translations$pipeline$en {
   @override
   String get thisVm => 'هذا الـ VM';
   @override
+  String get thisVmMachine => 'هذه النسخة';
+  @override
   String runner({required Object name}) => 'المشغّل ${name}';
   @override
   String get loading => 'جارٍ التحميل…';
   @override
   String get none => 'لا توجد مهمة قيد التشغيل على هذا الـ VM.';
+  @override
+  String get noneMachine => 'لا توجد مهمة قيد التشغيل على هذه النسخة.';
   @override
   String get ended => 'انتهت هذه المهمة؛ يُعرض آخر وضع معروف لها.';
   @override
@@ -920,9 +926,15 @@ class _Translations$tray$ar extends Translations$tray$en {
   @override
   String get instances => 'VMs';
   @override
+  String get instancesMachine => 'النسخ';
+  @override
   String get noInstances => '  (لا توجد VMs)';
   @override
+  String get noInstancesMachine => '  (لا توجد نسخ)';
+  @override
   String get deleteHint => '(انقر على VM لحذفه — مع طلب التأكيد أولًا)';
+  @override
+  String get deleteHintMachine => '(انقر على نسخة لحذفها — مع طلب التأكيد أولًا)';
   @override
   String taskRunning({required Object name, required Object place}) => '  قيد التشغيل: ${name} · ${place}';
   @override
@@ -1315,6 +1327,9 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
       '‎${vms} VMs‏ · ${slots} خانة مهام — ${limit}';
   @override
+  String capacityDetailMachine({required Object vms, required Object slots, required Object limit}) =>
+      '‎${vms} نسخة‏ · ${slots} خانة مهام — ${limit}';
+  @override
   String get diskPressure => 'ضغط القرص';
   @override
   String diskPressureDetail({
@@ -1661,7 +1676,7 @@ class _Translations$diagnostics$benchmarks$ar extends Translations$diagnostics$b
       'قِس سرعة إقلاع بيئات التشغيل وتنفيذ أحمال العمل وتثبيت toolchains على هذا الـ Mac. تُزال VMs والحاويات المؤقتة بعد ذلك.';
   @override
   String get subtitleMachine =>
-      'قِس سرعة إقلاع بيئات التشغيل وتنفيذ أحمال العمل وتثبيت toolchains على هذا الجهاز. تُزال VMs والحاويات المؤقتة بعد ذلك.';
+      'قِس سرعة إقلاع بيئات التشغيل وتنفيذ أحمال العمل وتثبيت toolchains على هذا الجهاز. تُزال الحاويات المؤقتة بعد ذلك.';
   @override
   String lastRun({required Object when, required Object chip}) => 'آخر تشغيل ${when} على ${chip}';
   @override
@@ -1691,7 +1706,23 @@ class _Translations$diagnostics$benchmarks$ar extends Translations$diagnostics$b
         'يضم الأسطول ‎${n} VM نشط. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي VMs المشغولة مهامها أولًا.',
   );
   @override
+  String confirmLiveMachine({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
+    n,
+    few:
+        'يضم الأسطول ‎${n} نسخ نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي النسخ المشغولة مهامها أولًا.',
+    many:
+        'يضم الأسطول ‎${n} نسخة نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي النسخ المشغولة مهامها أولًا.',
+    one: 'يضم الأسطول نسخة واحدة نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي النسخ المشغولة مهامها أولًا.',
+    other:
+        'يضم الأسطول ‎${n} نسخة نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي النسخ المشغولة مهامها أولًا.',
+    two: 'يضم الأسطول نسختين نشطتين. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي النسخ المشغولة مهامها أولًا.',
+    zero:
+        'يضم الأسطول ‎${n} نسخة نشطة. يُوقف مؤقتًا أثناء تشغيل اختبار الأداء ويُستأنف بعده؛ تنهي النسخ المشغولة مهامها أولًا.',
+  );
+  @override
   String get confirmIdle => 'ينشئ اختبار الأداء VMs وحاويات مؤقتة ويزيلها عند انتهائه.';
+  @override
+  String get confirmIdleMachine => 'ينشئ اختبار الأداء حاويات مؤقتة ويزيلها عند انتهائه.';
   @override
   String get confirm => 'تشغيل';
   @override
@@ -1988,10 +2019,15 @@ class _Translations$fleet$notes$ar extends Translations$fleet$notes$en {
   String get startDaemon =>
       'لا يمكن لهذه النسخة من kinhin تثبيت daemon الخلفية. شغّل `kinhin daemon` في Terminal لبدئه.';
   @override
+  String get startDaemonMachine =>
+      'لا يمكن لهذه النسخة من kinhin تثبيت daemon الخلفية. شغّل `kinhin daemon` في نافذة طرفية لبدئه.';
+  @override
   String configProblem({required Object reason}) =>
       'تم حفظ تغيير إعداداتك لكن تعذّر تطبيقه: ${reason}. لا يزال الأسطول يستخدم الإعدادات السابقة.';
   @override
   String get updateDaemon => 'شغّل `kinhin daemon install` في الطرفية لاستخدام إصدار هذا التطبيق.';
+  @override
+  String get updateDaemonMachine => 'شغّل `kinhin daemon install` في نافذة طرفية لاستخدام إصدار هذا التطبيق.';
 }
 
 // Path: fleet.deleteInstance
@@ -2005,6 +2041,8 @@ class _Translations$fleet$deleteInstance$ar extends Translations$fleet$deleteIns
   String title({required Object id}) => 'حذف ${id}؟';
   @override
   String get message => 'يوقف هذا الـ VM ويزيله. تُلغى أي مهمة تعمل عليه.';
+  @override
+  String get messageMachine => 'يوقف هذا النسخة ويزيلها. تُلغى أي مهمة تعمل عليها.';
 }
 
 // Path: fleet.summary
@@ -2131,8 +2169,14 @@ class _Translations$fleet$queue$ar extends Translations$fleet$queue$en {
   String get pinnedNote =>
       'تحصل المهام المثبّتة على الأولوية في خانة الـVM الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
   @override
+  String get pinnedNoteMachine =>
+      'تحصل المهام المثبّتة على الأولوية في خانة النسخة الحرة التالية عندما تستطيع بيئة تشغيلها استقبالها. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
+  @override
   String get dragNote =>
       'اسحب المهام المثبّتة لتحديد أي بيئة تشغيل لها الأولوية على خانة الـVM الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
+  @override
+  String get dragNoteMachine =>
+      'اسحب المهام المثبّتة لتحديد أي بيئة تشغيل لها الأولوية على خانة النسخة الحرة التالية. وتظل المنصّة هي من تختار المهمة التي يأخذها المشغّل.';
   @override
   String move({required Object name}) => 'نقل ${name}';
 }
@@ -2915,9 +2959,13 @@ class _Translations$runtimesPage$capacity$ar extends Translations$runtimesPage$c
   @override
   String get maxRunners => 'أكبر عدد من VMs في وقت واحد';
   @override
+  String get maxRunnersMachine => 'أكبر عدد من النسخ في وقت واحد';
+  @override
   String get minRunners => 'أقل عدد مُبقى جاهزًا';
   @override
   String get runnersPerVm => 'المهام لكل VM';
+  @override
+  String get runnersPerVmMachine => 'المهام لكل نسخة';
   @override
   String get pollInterval => 'البحث عن مهام كل (ث)';
   @override
@@ -2925,7 +2973,11 @@ class _Translations$runtimesPage$capacity$ar extends Translations$runtimesPage$c
   @override
   String get ephemeral => 'VM جديدة لكل مهمة (موصى به)';
   @override
+  String get ephemeralMachine => 'نسخة جديدة لكل مهمة (موصى به)';
+  @override
   String get eachVm => 'كل VM';
+  @override
+  String get eachVmMachine => 'كل نسخة';
   @override
   String get cpuCores => 'أنوية CPU';
   @override
@@ -2945,8 +2997,13 @@ class _Translations$runtimesPage$capacity$ar extends Translations$runtimesPage$c
   String heldByAccounts({required Object names}) =>
       'مثبّت على 1: لا يمكن لـ ${names} مشاركة VM في وضع strict، لذلك تنفّذ كل VM وكل حاوية مهمة واحدة.';
   @override
+  String heldByAccountsMachine({required Object names}) =>
+      'مثبّت على 1: لا يمكن لـ ${names} مشاركة نسخة في وضع strict، لذلك تنفّذ كل حاوية مهمة واحدة.';
+  @override
   String get noMacOsVm =>
       'مثبّت على 1: لا يشارك وضع strict إلا أجهزة VM من macOS. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة.';
+  @override
+  String get noMacOsVmMachine => 'مثبّت على 1: في وضع strict تنفّذ كل حاوية مهمة واحدة.';
   @override
   String get pollIntervalShort => 'البحث كل (ث)';
 }
@@ -2977,8 +3034,13 @@ class _Translations$runtimesPage$idle$ar extends Translations$runtimesPage$idle$
   @override
   String exceedsFleet({required Object n}) => 'يتجاوز «أكبر عدد من VMs في وقت واحد» (${n})';
   @override
+  String exceedsFleetMachine({required Object n}) => 'يتجاوز «أكبر عدد من النسخ في وقت واحد» (${n})';
+  @override
   String totalExceedsFleet({required Object total, required Object n}) =>
       'مجموع «إبقاء خاملة» هو ${total}، أي أكثر من «أكبر عدد من VMs في وقت واحد» (${n})';
+  @override
+  String totalExceedsFleetMachine({required Object total, required Object n}) =>
+      'مجموع «إبقاء خاملة» هو ${total}، أي أكثر من «أكبر عدد من النسخ في وقت واحد» (${n})';
   @override
   String about({required Object name, required Object problem}) => '${name}: ${problem}';
 }
@@ -3625,9 +3687,13 @@ class _Translations$settings$launch$ar extends Translations$settings$launch$en {
   @override
   String get noMenuBar => 'سطح المكتب هذا لا يعرض عناصر في شريط القوائم. في GNOME يضيفها ملحق AppIndicator.';
   @override
+  String get noMenuBarMachine => 'سطح المكتب هذا لا يعرض أيقونات في شريط النظام. في GNOME يضيفها ملحق AppIndicator.';
+  @override
   String get atLogin => 'تشغيل kinhin عند تسجيل الدخول';
   @override
   String get notInstalled => 'ينطبق على تطبيق kinhin.app المثبّت.';
+  @override
+  String get notInstalledMachine => 'ينطبق على التطبيق المثبّت.';
   @override
   String get startFleet => 'بدء الأسطول عند تسجيل الدخول';
   @override
@@ -3686,6 +3752,8 @@ class _Translations$settings$commandLine$ar extends Translations$settings$comman
   @override
   String get subtitle => 'استخدم `kinhin` في الطرفية.';
   @override
+  String get subtitleMachine => 'استخدم `kinhin` في نافذة طرفية.';
+  @override
   String get installed => 'مثبّت';
   @override
   String get otherCopy => 'يشير إلى نسخة أخرى من kinhin';
@@ -3703,7 +3771,11 @@ class _Translations$settings$commandLine$ar extends Translations$settings$comman
   @override
   String get noFolder => 'لا يوجد مجلد قابل للكتابة: ‎/opt/homebrew/bin أو ‎/usr/local/bin أو ‎~/.local/bin.';
   @override
+  String get noFolderMachine => 'لا يوجد مجلد قابل للكتابة: ‎/usr/local/bin أو ‎~/.local/bin.';
+  @override
   String get notBundled => 'متاح في تطبيق kinhin.app المثبّت.';
+  @override
+  String get notBundledMachine => 'متاح في التطبيق المثبّت.';
   @override
   String get needsMove => 'انقل kinhin إلى مجلد التطبيقات أولاً.';
   @override
@@ -3712,6 +3784,8 @@ class _Translations$settings$commandLine$ar extends Translations$settings$comman
   String get useThisCopy => 'استخدام هذه النسخة';
   @override
   String get pathHint => 'إذا لم يعثر الطرفية على kinhin، فأضف ~/.local/bin إلى PATH.';
+  @override
+  String get pathHintMachine => 'إذا لم تعثر نافذة الطرفية على kinhin، فأضف ~/.local/bin إلى PATH.';
   @override
   String get failed => 'تعذّر إنشاء الرابط';
 }
@@ -3922,10 +3996,16 @@ class _Translations$settings$daemon$ar extends Translations$settings$daemon$en {
   String get confirmMessage =>
       'يتوقف الأسطول وتُحذف أجهزته الافتراضية وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.';
   @override
+  String get confirmMessageMachine =>
+      'يتوقف الأسطول وتُحذف نسخه وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.';
+  @override
   String get confirm => 'إلغاء التثبيت';
   @override
   String get binaryMissing =>
       'تم تثبيت LaunchAgent لـ daemon لكن ملفه التنفيذي مفقود — شغّل `kinhin daemon uninstall` لإزالته';
+  @override
+  String get binaryMissingMachine =>
+      'daemon الخلفية مثبّت لكن ملفه التنفيذي مفقود — شغّل `kinhin daemon uninstall` لإزالته';
   @override
   String mismatch({required Object daemon, required Object app}) =>
       'تعمل خدمة الخلفية بالإصدار ${daemon}، وهذا التطبيق بالإصدار ${app}.';
@@ -4413,6 +4493,9 @@ class _Translations$tasks$empty$ar extends Translations$tasks$empty$en {
   @override
   String get text =>
       'جدوِل سكربتًا أو أمرًا. يحصل كل تشغيل على جهاز افتراضي جديد أو بيئة معزولة بمجلد خاص، يُحذف بعده، باستثناء المخرجات التي تحتفظ بها.';
+  @override
+  String get textMachine =>
+      'جدوِل سكربتًا أو أمرًا. يحصل كل تشغيل على حاوية جديدة أو بيئة معزولة بمجلد خاص، يُحذف بعده، باستثناء المخرجات التي تحتفظ بها.';
 }
 
 // Path: tasks.gallery
@@ -4502,6 +4585,9 @@ class _Translations$tasks$tiles$ar extends Translations$tasks$tiles$en {
   @override
   String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
       '${sandboxed} في بيئة معزولة · ${vm} في جهاز افتراضي · ${unisolated} بلا عزل';
+  @override
+  String placesMachine({required Object sandboxed, required Object unisolated}) =>
+      '${sandboxed} في بيئة معزولة · ${unisolated} بلا عزل';
   @override
   String docker({required Object n}) => '${n} في Docker‏';
 }
@@ -4787,6 +4873,9 @@ class _Translations$tasks$check$ar extends Translations$tasks$check$en {
   String get never =>
       'لم يُفحص بعد. يبدأ الفحص VM المهمة أو حاويتها أو صندوق حمايتها مرة واحدة ويشغّل الأمر كما هو مكتوب.';
   @override
+  String get neverMachine =>
+      'لم يُفحص بعد. يبدأ الفحص حاوية المهمة أو صندوق حمايتها مرة واحدة ويشغّل الأمر كما هو مكتوب.';
+  @override
   String get needsNewer => 'يحتاج التحقق من مهمة إلى daemon أحدث.';
   @override
   String failed({required Object reason}) => 'لم ينجح التحقق: ${reason}';
@@ -5028,6 +5117,9 @@ class _Translations$tasks$form$ar extends Translations$tasks$form$en {
   @override
   String get dockerHelp =>
       'حاوية Docker جديدة ومقيّدة لكل تشغيل، تُحذف بعد ذلك. وهي أضعف من VM لأنها تشارك حاوياتك الأخرى نواة Linux واحدة. يجب أن يكون Docker قيد التشغيل، وأن تحتوي الصورة على bash والأدوات التي يسردها الفحص. اترك الصورة فارغة لاستخدام صورة مشغّلات Docker لديك.';
+  @override
+  String get dockerHelpMachine =>
+      'حاوية Docker جديدة ومقيّدة لكل تشغيل، تُحذف بعد ذلك. وهي تشارك حاوياتك الأخرى نواة Linux واحدة. يجب أن يكون Docker قيد التشغيل، وأن تحتوي الصورة على bash والأدوات التي يسردها الفحص. اترك الصورة فارغة لاستخدام صورة مشغّلات Docker لديك.';
   @override
   String get profile => 'ملف التعريف';
   @override
@@ -6063,9 +6155,13 @@ class _Translations$settings$launch$modes$ar extends Translations$settings$launc
   @override
   String get windowAndMenuBar => 'النافذة + شريط القوائم';
   @override
+  String get windowAndMenuBarMachine => 'النافذة + شريط النظام';
+  @override
   String get windowOnly => 'النافذة فقط';
   @override
   String get menuBarOnly => 'شريط القوائم فقط';
+  @override
+  String get menuBarOnlyMachine => 'شريط النظام فقط';
 }
 
 // Path: settings.launch.effects
@@ -6078,7 +6174,11 @@ class _Translations$settings$launch$effects$ar extends Translations$settings$lau
   @override
   String get windowAndMenuBar => 'يفتح نافذة الأسطول ويُبقي ○ في شريط القوائم.';
   @override
+  String get windowAndMenuBarMachine => 'يفتح نافذة الأسطول ويُبقي ○ في شريط النظام.';
+  @override
   String get windowOnly => 'تطبيق عادي — بلا عنصر في شريط القوائم؛ إغلاق النافذة ينهي kinhin.';
+  @override
+  String get windowOnlyMachine => 'تطبيق عادي — بلا أيقونة في شريط النظام؛ إغلاق النافذة ينهي kinhin.';
   @override
   String get menuBarOnly => 'تطبيق الشريط الكلاسيكي — افتح النافذة في أي وقت من القائمة.';
 }
@@ -6098,7 +6198,11 @@ class _Translations$settings$launch$loginFailed$ar extends Translations$settings
   @override
   String notAdded({required Object reason}) => 'تعذّرت إضافة kinhin إلى عناصر تسجيل الدخول: ${reason}';
   @override
+  String notAddedMachine({required Object reason}) => 'تعذّر ضبط kinhin ليفتح عند تسجيل الدخول: ${reason}';
+  @override
   String notRemoved({required Object reason}) => 'تعذّرت إزالة kinhin من عناصر تسجيل الدخول: ${reason}';
+  @override
+  String notRemovedMachine({required Object reason}) => 'ما زال kinhin يفتح عند تسجيل الدخول: ${reason}';
 }
 
 // Path: settings.reset.sandboxToo
@@ -6144,6 +6248,9 @@ class _Translations$settings$reset$summaries$ar extends Translations$settings$re
   @override
   String get config =>
       'حذف ملف الإعداد وكل الرموز المحفوظة والسجلات والحالة المحلية. يُحتفظ بـ VMs والصور وذاكرة toolchains المؤقتة والـ daemon.';
+  @override
+  String get configMachine =>
+      'حذف ملف الإعداد وكل الرموز المحفوظة والسجلات والحالة المحلية. يُحتفظ بالحاويات والصور وذاكرة toolchains المؤقتة والـ daemon.';
   @override
   String get daemon =>
       'إيقاف الأسطول وإزالة daemon الخلفية. يُحتفظ بكل ما عدا ذلك؛ يعيد `kinhin daemon install` تثبيته.';

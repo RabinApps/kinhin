@@ -376,6 +376,9 @@ class Translations$jobs$en {
   /// en: ' You can also run this in Terminal: {command}'
   String byHand({required Object command}) => '\nYou can also run this in Terminal: ${command}';
 
+  /// en: ' You can also run this in a terminal: {command}'
+  String byHandMachine({required Object command}) => '\nYou can also run this in a terminal: ${command}';
+
   /// en: 'Cancelled.'
   String get cancelled => 'Cancelled.';
 
@@ -581,6 +584,9 @@ class Translations$pipeline$en {
   /// en: 'this VM'
   String get thisVm => 'this VM';
 
+  /// en: 'this instance'
+  String get thisVmMachine => 'this instance';
+
   /// en: 'Runner {name}'
   String runner({required Object name}) => 'Runner ${name}';
 
@@ -589,6 +595,9 @@ class Translations$pipeline$en {
 
   /// en: 'No job is running on this VM.'
   String get none => 'No job is running on this VM.';
+
+  /// en: 'No job is running on this instance.'
+  String get noneMachine => 'No job is running on this instance.';
 
   /// en: 'This job has finished; showing its last known state.'
   String get ended => 'This job has finished; showing its last known state.';
@@ -943,11 +952,20 @@ class Translations$tray$en {
   /// en: 'VMs'
   String get instances => 'VMs';
 
+  /// en: 'Instances'
+  String get instancesMachine => 'Instances';
+
   /// en: ' (no VMs)'
   String get noInstances => '  (no VMs)';
 
+  /// en: ' (no instances)'
+  String get noInstancesMachine => '  (no instances)';
+
   /// en: '(click a VM to delete it — confirms first)'
   String get deleteHint => '(click a VM to delete it — confirms first)';
+
+  /// en: '(click an instance to delete it — confirms first)'
+  String get deleteHintMachine => '(click an instance to delete it — confirms first)';
 
   /// en: ' Running: {name} · {place}'
   String taskRunning({required Object name, required Object place}) => '  Running: ${name} · ${place}';
@@ -1454,6 +1472,10 @@ class Translations$diagnostics$checks$en {
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
       '${vms} VMs · ${slots} job slots — ${limit}';
 
+  /// en: '{vms} instances · {slots} job slots — {limit}'
+  String capacityDetailMachine({required Object vms, required Object slots, required Object limit}) =>
+      '${vms} instances · ${slots} job slots — ${limit}';
+
   /// en: 'Disk pressure'
   String get diskPressure => 'Disk pressure';
 
@@ -1909,9 +1931,9 @@ class Translations$diagnostics$benchmarks$en {
   String get subtitleMac =>
       'Measure how fast runtimes boot, workloads run and toolchains install on this Mac. Temporary VMs and containers are removed afterwards.';
 
-  /// en: 'Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary VMs and containers are removed afterwards.'
+  /// en: 'Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary containers are removed afterwards.'
   String get subtitleMachine =>
-      'Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary VMs and containers are removed afterwards.';
+      'Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary containers are removed afterwards.';
 
   /// en: 'Last run {when} on {chip}'
   String lastRun({required Object when, required Object chip}) => 'Last run ${when} on ${chip}';
@@ -1941,8 +1963,20 @@ class Translations$diagnostics$benchmarks$en {
         'The fleet has ${n} live VMs. It is paused while the benchmark runs and resumed afterwards; busy VMs finish their jobs first.',
   );
 
+  /// en: '(one) {The fleet has {n} live instance. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first.} (other) {The fleet has {n} live instances. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first.}'
+  String confirmLiveMachine({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one:
+        'The fleet has ${n} live instance. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first.',
+    other:
+        'The fleet has ${n} live instances. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first.',
+  );
+
   /// en: 'The benchmark creates temporary VMs and containers and removes them when it ends.'
   String get confirmIdle => 'The benchmark creates temporary VMs and containers and removes them when it ends.';
+
+  /// en: 'The benchmark creates temporary containers and removes them when it ends.'
+  String get confirmIdleMachine => 'The benchmark creates temporary containers and removes them when it ends.';
 
   /// en: 'Run'
   String get confirm => 'Run';
@@ -2345,12 +2379,19 @@ class Translations$fleet$notes$en {
   String get startDaemon =>
       'This build of kinhin can\'t install the background daemon. Run `kinhin daemon` in Terminal to start it.';
 
+  /// en: 'This build of kinhin can't install the background daemon. Run `kinhin daemon` in a terminal to start it.'
+  String get startDaemonMachine =>
+      'This build of kinhin can\'t install the background daemon. Run `kinhin daemon` in a terminal to start it.';
+
   /// en: 'Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.'
   String configProblem({required Object reason}) =>
       'Your config change was saved but couldn\'t be applied: ${reason}. The fleet is still using the previous config.';
 
   /// en: 'Run `kinhin daemon install` in Terminal to run this app's version.'
   String get updateDaemon => 'Run `kinhin daemon install` in Terminal to run this app\'s version.';
+
+  /// en: 'Run `kinhin daemon install` in a terminal to run this app's version.'
+  String get updateDaemonMachine => 'Run `kinhin daemon install` in a terminal to run this app\'s version.';
 }
 
 // Path: fleet.deleteInstance
@@ -2366,6 +2407,9 @@ class Translations$fleet$deleteInstance$en {
 
   /// en: 'This stops the VM and removes it. Any job running on it is cancelled.'
   String get message => 'This stops the VM and removes it. Any job running on it is cancelled.';
+
+  /// en: 'This stops the instance and removes it. Any job running on it is cancelled.'
+  String get messageMachine => 'This stops the instance and removes it. Any job running on it is cancelled.';
 }
 
 // Path: fleet.summary
@@ -2517,9 +2561,17 @@ class Translations$fleet$queue$en {
   String get pinnedNote =>
       'Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.';
 
+  /// en: 'Pinned jobs get priority for the next free instance slot when their runtime can take one. The forge still picks which job a runner takes.'
+  String get pinnedNoteMachine =>
+      'Pinned jobs get priority for the next free instance slot when their runtime can take one. The forge still picks which job a runner takes.';
+
   /// en: 'Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.'
   String get dragNote =>
       'Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.';
+
+  /// en: 'Drag pinned jobs to set which runtime gets priority for the next free instance. The forge still picks which job a runner takes.'
+  String get dragNoteMachine =>
+      'Drag pinned jobs to set which runtime gets priority for the next free instance. The forge still picks which job a runner takes.';
 
   /// en: 'Move {name}'
   String move({required Object name}) => 'Move ${name}';
@@ -3503,11 +3555,17 @@ class Translations$runtimesPage$capacity$en {
   /// en: 'Most VMs at once'
   String get maxRunners => 'Most VMs at once';
 
+  /// en: 'Most instances at once'
+  String get maxRunnersMachine => 'Most instances at once';
+
   /// en: 'Fewest kept ready'
   String get minRunners => 'Fewest kept ready';
 
   /// en: 'Jobs per VM'
   String get runnersPerVm => 'Jobs per VM';
+
+  /// en: 'Jobs per instance'
+  String get runnersPerVmMachine => 'Jobs per instance';
 
   /// en: 'Look for jobs every (s)'
   String get pollInterval => 'Look for jobs every (s)';
@@ -3518,8 +3576,14 @@ class Translations$runtimesPage$capacity$en {
   /// en: 'Fresh VM for every job (recommended)'
   String get ephemeral => 'Fresh VM for every job (recommended)';
 
+  /// en: 'Fresh instance for every job (recommended)'
+  String get ephemeralMachine => 'Fresh instance for every job (recommended)';
+
   /// en: 'Each VM'
   String get eachVm => 'Each VM';
+
+  /// en: 'Each instance'
+  String get eachVmMachine => 'Each instance';
 
   /// en: 'CPU cores'
   String get cpuCores => 'CPU cores';
@@ -3547,8 +3611,15 @@ class Translations$runtimesPage$capacity$en {
   String heldByAccounts({required Object names}) =>
       'Held at 1: ${names} can\'t share a strict VM, so every VM and container takes one job.';
 
+  /// en: 'Held at 1: {names} can't share a strict instance, so every container takes one job.'
+  String heldByAccountsMachine({required Object names}) =>
+      'Held at 1: ${names} can\'t share a strict instance, so every container takes one job.';
+
   /// en: 'Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each.'
   String get noMacOsVm => 'Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each.';
+
+  /// en: 'Held at 1: under strict, every container takes one job.'
+  String get noMacOsVmMachine => 'Held at 1: under strict, every container takes one job.';
 
   /// en: 'Look every (s)'
   String get pollIntervalShort => 'Look every (s)';
@@ -3589,9 +3660,16 @@ class Translations$runtimesPage$idle$en {
   /// en: 'Exceeds most VMs at once ({n})'
   String exceedsFleet({required Object n}) => 'Exceeds most VMs at once (${n})';
 
+  /// en: 'Exceeds most instances at once ({n})'
+  String exceedsFleetMachine({required Object n}) => 'Exceeds most instances at once (${n})';
+
   /// en: 'Keep idle adds up to {total}, more than most VMs at once ({n})'
   String totalExceedsFleet({required Object total, required Object n}) =>
       'Keep idle adds up to ${total}, more than most VMs at once (${n})';
+
+  /// en: 'Keep idle adds up to {total}, more than most instances at once ({n})'
+  String totalExceedsFleetMachine({required Object total, required Object n}) =>
+      'Keep idle adds up to ${total}, more than most instances at once (${n})';
 
   /// en: '{name}: {problem}'
   String about({required Object name, required Object problem}) => '${name}: ${problem}';
@@ -4438,11 +4516,18 @@ class Translations$settings$launch$en {
   /// en: 'This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.'
   String get noMenuBar => 'This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.';
 
+  /// en: 'This desktop shows no system tray icons. On GNOME, the AppIndicator extension adds them.'
+  String get noMenuBarMachine =>
+      'This desktop shows no system tray icons. On GNOME, the AppIndicator extension adds them.';
+
   /// en: 'Launch kinhin at login'
   String get atLogin => 'Launch kinhin at login';
 
   /// en: 'Applies to the installed kinhin.app.'
   String get notInstalled => 'Applies to the installed kinhin.app.';
+
+  /// en: 'Applies to the installed app.'
+  String get notInstalledMachine => 'Applies to the installed app.';
 
   /// en: 'Start the fleet at login'
   String get startFleet => 'Start the fleet at login';
@@ -4518,6 +4603,9 @@ class Translations$settings$commandLine$en {
   /// en: 'Use `kinhin` in Terminal.'
   String get subtitle => 'Use `kinhin` in Terminal.';
 
+  /// en: 'Use `kinhin` in a terminal.'
+  String get subtitleMachine => 'Use `kinhin` in a terminal.';
+
   /// en: 'Installed'
   String get installed => 'Installed';
 
@@ -4543,8 +4631,14 @@ class Translations$settings$commandLine$en {
   /// en: 'No writable folder: /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.'
   String get noFolder => 'No writable folder: /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.';
 
+  /// en: 'No writable folder: /usr/local/bin or ~/.local/bin.'
+  String get noFolderMachine => 'No writable folder: /usr/local/bin or ~/.local/bin.';
+
   /// en: 'Available in the installed kinhin.app.'
   String get notBundled => 'Available in the installed kinhin.app.';
+
+  /// en: 'Available in the installed app.'
+  String get notBundledMachine => 'Available in the installed app.';
 
   /// en: 'Move kinhin to your Applications folder first.'
   String get needsMove => 'Move kinhin to your Applications folder first.';
@@ -4557,6 +4651,9 @@ class Translations$settings$commandLine$en {
 
   /// en: 'Add ~/.local/bin to your PATH if Terminal can't find kinhin.'
   String get pathHint => 'Add ~/.local/bin to your PATH if Terminal can\'t find kinhin.';
+
+  /// en: 'Add ~/.local/bin to your PATH if your terminal can't find kinhin.'
+  String get pathHintMachine => 'Add ~/.local/bin to your PATH if your terminal can\'t find kinhin.';
 
   /// en: 'Couldn't create the link'
   String get failed => 'Couldn\'t create the link';
@@ -4844,12 +4941,20 @@ class Translations$settings$daemon$en {
   String get confirmMessage =>
       'The fleet stops, its VMs are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.';
 
+  /// en: 'The fleet stops, its instances are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.'
+  String get confirmMessageMachine =>
+      'The fleet stops, its instances are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.';
+
   /// en: 'Uninstall'
   String get confirm => 'Uninstall';
 
   /// en: 'the daemon LaunchAgent is installed but its binary is missing — run `kinhin daemon uninstall` to remove it'
   String get binaryMissing =>
       'the daemon LaunchAgent is installed but its binary is missing — run `kinhin daemon uninstall` to remove it';
+
+  /// en: 'the background daemon is installed but its binary is missing — run `kinhin daemon uninstall` to remove it'
+  String get binaryMissingMachine =>
+      'the background daemon is installed but its binary is missing — run `kinhin daemon uninstall` to remove it';
 
   /// en: 'The background daemon runs {daemon}, this app is {app}.'
   String mismatch({required Object daemon, required Object app}) =>
@@ -5483,6 +5588,10 @@ class Translations$tasks$empty$en {
   /// en: 'Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.'
   String get text =>
       'Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.';
+
+  /// en: 'Schedule a script or command. Each run gets a fresh container or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.'
+  String get textMachine =>
+      'Schedule a script or command. Each run gets a fresh container or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.';
 }
 
 // Path: tasks.gallery
@@ -5567,6 +5676,10 @@ class Translations$tasks$tiles$en {
   /// en: '{sandboxed} sandboxed · {vm} in a VM · {unisolated} unisolated'
   String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
       '${sandboxed} sandboxed · ${vm} in a VM · ${unisolated} unisolated';
+
+  /// en: '{sandboxed} sandboxed · {unisolated} unisolated'
+  String placesMachine({required Object sandboxed, required Object unisolated}) =>
+      '${sandboxed} sandboxed · ${unisolated} unisolated';
 
   /// en: '{n} in Docker'
   String docker({required Object n}) => '${n} in Docker';
@@ -5917,6 +6030,10 @@ class Translations$tasks$check$en {
   String get never =>
       'Not checked yet. A check starts the task\'s VM, container or sandbox once and runs the command as written.';
 
+  /// en: 'Not checked yet. A check starts the task's container or sandbox once and runs the command as written.'
+  String get neverMachine =>
+      'Not checked yet. A check starts the task\'s container or sandbox once and runs the command as written.';
+
   /// en: 'Checking a task needs a newer daemon.'
   String get needsNewer => 'Checking a task needs a newer daemon.';
 
@@ -6245,6 +6362,10 @@ class Translations$tasks$form$en {
   /// en: 'A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.'
   String get dockerHelp =>
       'A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.';
+
+  /// en: 'A fresh, locked-down Docker container per run, deleted afterwards. It shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.'
+  String get dockerHelpMachine =>
+      'A fresh, locked-down Docker container per run, deleted afterwards. It shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.';
 
   /// en: 'Profile'
   String get profile => 'Profile';
@@ -7538,11 +7659,17 @@ class Translations$settings$launch$modes$en {
   /// en: 'Window + menu bar'
   String get windowAndMenuBar => 'Window + menu bar';
 
+  /// en: 'Window + system tray'
+  String get windowAndMenuBarMachine => 'Window + system tray';
+
   /// en: 'Window only'
   String get windowOnly => 'Window only';
 
   /// en: 'Menu bar only'
   String get menuBarOnly => 'Menu bar only';
+
+  /// en: 'System tray only'
+  String get menuBarOnlyMachine => 'System tray only';
 }
 
 // Path: settings.launch.effects
@@ -7556,8 +7683,14 @@ class Translations$settings$launch$effects$en {
   /// en: 'Opens a fleet window and keeps the ○ in the menu bar.'
   String get windowAndMenuBar => 'Opens a fleet window and keeps the ○ in the menu bar.';
 
+  /// en: 'Opens a fleet window and keeps the ○ in the system tray.'
+  String get windowAndMenuBarMachine => 'Opens a fleet window and keeps the ○ in the system tray.';
+
   /// en: 'A normal app — no menu bar item; closing the window quits kinhin.'
   String get windowOnly => 'A normal app — no menu bar item; closing the window quits kinhin.';
+
+  /// en: 'A normal app — no system tray icon; closing the window quits kinhin.'
+  String get windowOnlyMachine => 'A normal app — no system tray icon; closing the window quits kinhin.';
 
   /// en: 'The classic tray app — open the window any time from the menu.'
   String get menuBarOnly => 'The classic tray app — open the window any time from the menu.';
@@ -7581,8 +7714,14 @@ class Translations$settings$launch$loginFailed$en {
   /// en: 'kinhin could not be added to your login items: {reason}'
   String notAdded({required Object reason}) => 'kinhin could not be added to your login items: ${reason}';
 
+  /// en: 'kinhin could not be set to open at login: {reason}'
+  String notAddedMachine({required Object reason}) => 'kinhin could not be set to open at login: ${reason}';
+
   /// en: 'kinhin could not be removed from your login items: {reason}'
   String notRemoved({required Object reason}) => 'kinhin could not be removed from your login items: ${reason}';
+
+  /// en: 'kinhin still opens at login: {reason}'
+  String notRemovedMachine({required Object reason}) => 'kinhin still opens at login: ${reason}';
 }
 
 // Path: settings.reset.sandboxToo
@@ -7636,6 +7775,10 @@ class Translations$settings$reset$summaries$en {
   /// en: 'Delete the config file, every stored token, logs and local state. VMs, images, the toolchain cache and the daemon are kept.'
   String get config =>
       'Delete the config file, every stored token, logs and local state. VMs, images, the toolchain cache and the daemon are kept.';
+
+  /// en: 'Delete the config file, every stored token, logs and local state. Containers, images, the toolchain cache and the daemon are kept.'
+  String get configMachine =>
+      'Delete the config file, every stored token, logs and local state. Containers, images, the toolchain cache and the daemon are kept.';
 
   /// en: 'Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it.'
   String get daemon =>

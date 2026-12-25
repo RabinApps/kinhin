@@ -8,19 +8,22 @@ import '../../desktop/system_services.dart';
 import '../../i18n/translations.g.dart';
 import '../../state/app_preferences.dart';
 import '../components/app_dialog.dart';
+import '../components/on_mac.dart';
 import 'login_switch.dart';
 
 /// Puts the app on the list of what opens at login, or takes it off, and says when that did not work.
 Future<void> changeLoginItem(BuildContext context, {required bool on}) async {
   final failure = await context.read<LoginSwitch>().turn(on: on);
   if (failure == null || !context.mounted) return;
+  final onMac = context.isOnMac;
   final t = context.t.settings.launch.loginFailed;
   await showFailure(
     context,
     title: t.title,
     message: switch (failure) {
       LoginItemNeedsApproval() => t.needsApproval,
-      LoginItemRefused(:final reason) => on ? t.notAdded(reason: reason) : t.notRemoved(reason: reason),
+      LoginItemRefused(:final reason) when on => onMac ? t.notAdded(reason: reason) : t.notAddedMachine(reason: reason),
+      LoginItemRefused(:final reason) => onMac ? t.notRemoved(reason: reason) : t.notRemovedMachine(reason: reason),
     },
   );
 }

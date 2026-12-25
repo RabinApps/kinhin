@@ -5,11 +5,11 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/health_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
+import '../../components/on_mac.dart';
 import '../../components/selectable.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'health_text.dart';
-import 'pane_frame.dart';
 
 /// A card with checks of the machine, and Re-check.
 class CheckCard extends StatelessWidget {
@@ -34,7 +34,7 @@ class CheckCard extends StatelessWidget {
       widthClass: widthClass,
       title: title,
       subtitle: switch (health.checkedAt) {
-        _ when health.isChecking => daemonOnMac(context) ? t.probingMac : t.probingMachine,
+        _ when health.isChecking => context.onMac ? t.probingMac : t.probingMachine,
         final at? => '${t.checked(time: TimeOfDay.fromDateTime(at).format(context))} · ${t.whenProbed}',
         null => null,
       },

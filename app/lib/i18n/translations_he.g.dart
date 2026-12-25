@@ -322,6 +322,8 @@ class _Translations$jobs$he extends Translations$jobs$en {
   @override
   String byHand({required Object command}) => '\nאפשר גם להריץ זאת בטרמינל: ${command}';
   @override
+  String byHandMachine({required Object command}) => '\nאפשר גם להריץ זאת בחלון טרמינל: ${command}';
+  @override
   String get cancelled => 'בוטל.';
   @override
   String lost({required Object reason}) => 'אין עדכון כרגע: ${reason}';
@@ -557,11 +559,15 @@ class _Translations$pipeline$he extends Translations$pipeline$en {
   @override
   String get thisVm => 'ה-VM הזה';
   @override
+  String get thisVmMachine => 'המופע הזה';
+  @override
   String runner({required Object name}) => 'runner ${name}';
   @override
   String get loading => 'טוען…';
   @override
   String get none => 'אין משימה שרצה על ה-VM הזה.';
+  @override
+  String get noneMachine => 'אין משימה שרצה על המופע הזה.';
   @override
   String get ended => 'המשימה הזו הסתיימה; מוצג המצב האחרון הידוע שלה.';
   @override
@@ -920,9 +926,15 @@ class _Translations$tray$he extends Translations$tray$en {
   @override
   String get instances => 'VM';
   @override
+  String get instancesMachine => 'מופעים';
+  @override
   String get noInstances => '  (אין VM)';
   @override
+  String get noInstancesMachine => '  (אין מופעים)';
+  @override
   String get deleteHint => '(לחצו על VM כדי למחוק אותו — עם אישור תחילה)';
+  @override
+  String get deleteHintMachine => '(לחצו על מופע כדי למחוק אותו — עם אישור תחילה)';
   @override
   String taskRunning({required Object name, required Object place}) => '  פועל: ${name} · ${place}';
   @override
@@ -1315,6 +1327,9 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
       '‎${vms} VM‏ · ${slots} משבצות משימה — ${limit}';
   @override
+  String capacityDetailMachine({required Object vms, required Object slots, required Object limit}) =>
+      '‎${vms} מופעים‏ · ${slots} משבצות משימה — ${limit}';
+  @override
   String get diskPressure => 'עומס דיסק';
   @override
   String diskPressureDetail({
@@ -1653,7 +1668,7 @@ class _Translations$diagnostics$benchmarks$he extends Translations$diagnostics$b
       'מדידה כמה מהר סביבות מאותחלות, עומסי עבודה רצים ו-toolchains מותקנים ב-Mac הזה. VM וקונטיינרים זמניים מוסרים לאחר מכן.';
   @override
   String get subtitleMachine =>
-      'מדידה כמה מהר סביבות מאותחלות, עומסי עבודה רצים ו-toolchains מותקנים במחשב הזה. VM וקונטיינרים זמניים מוסרים לאחר מכן.';
+      'מדידה כמה מהר סביבות מאותחלות, עומסי עבודה רצים ו-toolchains מותקנים במחשב הזה. קונטיינרים זמניים מוסרים לאחר מכן.';
   @override
   String lastRun({required Object when, required Object chip}) => 'הרצה אחרונה ${when} ב-${chip}';
   @override
@@ -1679,7 +1694,21 @@ class _Translations$diagnostics$benchmarks$he extends Translations$diagnostics$b
         'בצי יש ‎${n} VM חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; VM עסוקים מסיימים את משימותיהם קודם.',
   );
   @override
+  String confirmLiveMachine({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('he'))(
+    n,
+    many:
+        'בצי יש ‎${n} מופעים חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; מופעים עסוקים מסיימים את משימותיהם קודם.',
+    one:
+        'בצי יש ‎${n} מופע חי. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; מופעים עסוקים מסיימים את משימותיהם קודם.',
+    other:
+        'בצי יש ‎${n} מופעים חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; מופעים עסוקים מסיימים את משימותיהם קודם.',
+    two:
+        'בצי יש ‎${n} מופעים חיים. הוא מושהה בזמן שבדיקת הביצועים רצה ומחודש לאחר מכן; מופעים עסוקים מסיימים את משימותיהם קודם.',
+  );
+  @override
   String get confirmIdle => 'בדיקת הביצועים יוצרת VM וקונטיינרים זמניים ומסירה אותם בסיומה.';
+  @override
+  String get confirmIdleMachine => 'בדיקת הביצועים יוצרת קונטיינרים זמניים ומסירה אותם בסיומה.';
   @override
   String get confirm => 'הרצה';
   @override
@@ -1974,10 +2003,15 @@ class _Translations$fleet$notes$he extends Translations$fleet$notes$en {
   String get startDaemon =>
       'גרסה זו של kinhin לא יכולה להתקין את ה-daemon ברקע. הרץ `kinhin daemon` ב-Terminal כדי להפעיל אותו.';
   @override
+  String get startDaemonMachine =>
+      'גרסה זו של kinhin לא יכולה להתקין את ה-daemon ברקע. הריצו `kinhin daemon` בחלון טרמינל כדי להפעיל אותו.';
+  @override
   String configProblem({required Object reason}) =>
       'שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: ${reason}. הצי עדיין משתמש בתצורה הקודמת.';
   @override
   String get updateDaemon => 'הריצו `kinhin daemon install` בטרמינל כדי להשתמש בגרסה של האפליקציה הזו.';
+  @override
+  String get updateDaemonMachine => 'הריצו `kinhin daemon install` בחלון טרמינל כדי להשתמש בגרסה של האפליקציה הזו.';
 }
 
 // Path: fleet.deleteInstance
@@ -1991,6 +2025,8 @@ class _Translations$fleet$deleteInstance$he extends Translations$fleet$deleteIns
   String title({required Object id}) => 'למחוק את ${id}?';
   @override
   String get message => 'פעולה זו עוצרת את ה-VM ומסירה אותו. כל משימה שרצה עליו מבוטלת.';
+  @override
+  String get messageMachine => 'פעולה זו עוצרת את המופע ומסירה אותו. כל משימה שרצה עליו מבוטלת.';
 }
 
 // Path: fleet.summary
@@ -2113,8 +2149,14 @@ class _Translations$fleet$queue$he extends Translations$fleet$queue$en {
   String get pinnedNote =>
       'משימות מוצמדות מקבלות עדיפות על מקום ה־VM הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
   @override
+  String get pinnedNoteMachine =>
+      'משימות מוצמדות מקבלות עדיפות על מקום המופע הפנוי הבא כשסביבת ההרצה שלהן יכולה לקבל אחד. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
+  @override
   String get dragNote =>
       'גררו משימות מוצמדות כדי לקבוע לאיזו סביבת הרצה תהיה עדיפות על מקום ה־VM הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
+  @override
+  String get dragNoteMachine =>
+      'גררו משימות מוצמדות כדי לקבוע לאיזו סביבת הרצה תהיה עדיפות על מקום המופע הפנוי הבא. ה־forge ממשיך לבחור איזו משימה הרצן ייקח.';
   @override
   String move({required Object name}) => 'העברת ${name}';
 }
@@ -2887,9 +2929,13 @@ class _Translations$runtimesPage$capacity$he extends Translations$runtimesPage$c
   @override
   String get maxRunners => 'מספר מרבי של VM בו-זמנית';
   @override
+  String get maxRunnersMachine => 'מספר מרבי של מופעים בו-זמנית';
+  @override
   String get minRunners => 'הכי פחות נשמרים מוכנים';
   @override
   String get runnersPerVm => 'משימות לכל VM';
+  @override
+  String get runnersPerVmMachine => 'משימות לכל מופע';
   @override
   String get pollInterval => 'חיפוש משימות כל (שנ׳)';
   @override
@@ -2897,7 +2943,11 @@ class _Translations$runtimesPage$capacity$he extends Translations$runtimesPage$c
   @override
   String get ephemeral => 'VM חדש לכל משימה (מומלץ)';
   @override
+  String get ephemeralMachine => 'מופע חדש לכל משימה (מומלץ)';
+  @override
   String get eachVm => 'כל VM';
+  @override
+  String get eachVmMachine => 'כל מופע';
   @override
   String get cpuCores => 'ליבות CPU';
   @override
@@ -2917,8 +2967,13 @@ class _Translations$runtimesPage$capacity$he extends Translations$runtimesPage$c
   String heldByAccounts({required Object names}) =>
       'מוגבל ל-1: ${names} לא יכול לחלוק VM במצב strict, ולכן כל VM וכל קונטיינר מקבל עבודה אחת.';
   @override
+  String heldByAccountsMachine({required Object names}) =>
+      'מוגבל ל-1: ${names} לא יכול לחלוק מופע במצב strict, ולכן כל קונטיינר מקבל עבודה אחת.';
+  @override
   String get noMacOsVm =>
       'מוגבל ל-1: במצב strict משותפות רק מכונות VM של macOS. כל VM של Linux וכל קונטיינר מקבל עבודה אחת.';
+  @override
+  String get noMacOsVmMachine => 'מוגבל ל-1: במצב strict כל קונטיינר מקבל עבודה אחת.';
   @override
   String get pollIntervalShort => 'חיפוש כל (שנ׳)';
 }
@@ -2949,8 +3004,13 @@ class _Translations$runtimesPage$idle$he extends Translations$runtimesPage$idle$
   @override
   String exceedsFleet({required Object n}) => 'חורג מ״מספר מרבי של VM בו-זמנית״ (${n})';
   @override
+  String exceedsFleetMachine({required Object n}) => 'חורג מ״מספר מרבי של מופעים בו-זמנית״ (${n})';
+  @override
   String totalExceedsFleet({required Object total, required Object n}) =>
       '״לשמור פנויים״ מסתכם ב-${total}, יותר מ״מספר מרבי של VM בו-זמנית״ (${n})';
+  @override
+  String totalExceedsFleetMachine({required Object total, required Object n}) =>
+      '״לשמור פנויים״ מסתכם ב-${total}, יותר מ״מספר מרבי של מופעים בו-זמנית״ (${n})';
   @override
   String about({required Object name, required Object problem}) => '${name}: ${problem}';
 }
@@ -3593,9 +3653,14 @@ class _Translations$settings$launch$he extends Translations$settings$launch$en {
   @override
   String get noMenuBar => 'שולחן העבודה הזה אינו מציג פריטים בשורת התפריטים. ב-GNOME, ההרחבה AppIndicator מוסיפה אותם.';
   @override
+  String get noMenuBarMachine =>
+      'שולחן העבודה הזה אינו מציג סמלים במגש המערכת. ב-GNOME, ההרחבה AppIndicator מוסיפה אותם.';
+  @override
   String get atLogin => 'הפעל את kinhin בהתחברות';
   @override
   String get notInstalled => 'חל על kinhin.app המותקן.';
+  @override
+  String get notInstalledMachine => 'חל על האפליקציה המותקנת.';
   @override
   String get startFleet => 'הפעל את הצי בהתחברות';
   @override
@@ -3655,6 +3720,8 @@ class _Translations$settings$commandLine$he extends Translations$settings$comman
   @override
   String get subtitle => 'שימוש ב-`kinhin` במסוף.';
   @override
+  String get subtitleMachine => 'שימוש ב-`kinhin` בחלון טרמינל.';
+  @override
   String get installed => 'מותקן';
   @override
   String get otherCopy => 'מצביע על עותק אחר של kinhin';
@@ -3672,7 +3739,11 @@ class _Translations$settings$commandLine$he extends Translations$settings$comman
   @override
   String get noFolder => 'אין תיקייה שניתן לכתוב אליה: ‎/opt/homebrew/bin, ‎/usr/local/bin או ‎~/.local/bin.';
   @override
+  String get noFolderMachine => 'אין תיקייה שניתן לכתוב אליה: ‎/usr/local/bin או ‎~/.local/bin.';
+  @override
   String get notBundled => 'זמין ב-kinhin.app המותקן.';
+  @override
+  String get notBundledMachine => 'זמין באפליקציה המותקנת.';
   @override
   String get needsMove => 'יש להעביר קודם את kinhin לתיקיית היישומים.';
   @override
@@ -3681,6 +3752,8 @@ class _Translations$settings$commandLine$he extends Translations$settings$comman
   String get useThisCopy => 'להשתמש בעותק הזה';
   @override
   String get pathHint => 'אם מסוף לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH.';
+  @override
+  String get pathHintMachine => 'אם הטרמינל לא מוצא את kinhin, יש להוסיף את ~/.local/bin ל-PATH.';
   @override
   String get failed => 'לא ניתן ליצור את הקישור';
 }
@@ -3890,10 +3963,16 @@ class _Translations$settings$daemon$he extends Translations$settings$daemon$en {
   String get confirmMessage =>
       'הצי ייעצר, המכונות הווירטואליות יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.';
   @override
+  String get confirmMessageMachine =>
+      'הצי ייעצר, המופעים יימחקו ומשימות רצות יבוטלו. kinhin יתקין את ה-daemon שוב בפתיחה הבאה.';
+  @override
   String get confirm => 'הסר התקנה';
   @override
   String get binaryMissing =>
       'ה-LaunchAgent של ה-daemon מותקן אך הקובץ הבינארי שלו חסר — הריצו `kinhin daemon uninstall` כדי להסיר אותו';
+  @override
+  String get binaryMissingMachine =>
+      'ה-daemon ברקע מותקן אך הקובץ הבינארי שלו חסר — הריצו `kinhin daemon uninstall` כדי להסיר אותו';
   @override
   String mismatch({required Object daemon, required Object app}) => 'הדמון ברקע מריץ את ${daemon}, והיישום הוא ${app}.';
   @override
@@ -4379,6 +4458,9 @@ class _Translations$tasks$empty$he extends Translations$tasks$empty$en {
   @override
   String get text =>
       'תזמנו סקריפט או פקודה. כל הרצה מקבלת VM חדש או ארגז חול עם תיקייה משלה, שנמחקת לאחריה, למעט התוצרים ששומרים.';
+  @override
+  String get textMachine =>
+      'תזמנו סקריפט או פקודה. כל הרצה מקבלת קונטיינר חדש או ארגז חול עם תיקייה משלה, שנמחקת לאחריה, למעט התוצרים ששומרים.';
 }
 
 // Path: tasks.gallery
@@ -4465,6 +4547,9 @@ class _Translations$tasks$tiles$he extends Translations$tasks$tiles$en {
   @override
   String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
       '${sandboxed} בארגז חול · ${vm} ב-VM‏ · ${unisolated} ללא בידוד';
+  @override
+  String placesMachine({required Object sandboxed, required Object unisolated}) =>
+      '${sandboxed} בארגז חול · ${unisolated} ללא בידוד';
   @override
   String docker({required Object n}) => '${n} ב-Docker‏';
 }
@@ -4746,6 +4831,9 @@ class _Translations$tasks$check$he extends Translations$tasks$check$en {
   String get never =>
       'טרם נבדק. בדיקה מפעילה פעם אחת את ה-VM, הקונטיינר או ארגז החול של המשימה ומריצה את הפקודה כפי שנכתבה.';
   @override
+  String get neverMachine =>
+      'טרם נבדק. בדיקה מפעילה פעם אחת את הקונטיינר או ארגז החול של המשימה ומריצה את הפקודה כפי שנכתבה.';
+  @override
   String get needsNewer => 'בדיקת משימה דורשת daemon חדש יותר.';
   @override
   String failed({required Object reason}) => 'הבדיקה לא עבדה: ${reason}';
@@ -4988,6 +5076,9 @@ class _Translations$tasks$form$he extends Translations$tasks$form$en {
   @override
   String get dockerHelp =>
       'קונטיינר Docker חדש ונעול בכל ריצה, שנמחק לאחר מכן. הוא חלש יותר מ-VM: הוא חולק ליבת Linux אחת עם הקונטיינרים האחרים שלכם. Docker חייב לפעול, והאימג\' צריך להכיל bash ואת הכלים שהבדיקה מפרטת. השאירו את האימג\' ריק כדי להשתמש בזה של ה-runners של Docker.';
+  @override
+  String get dockerHelpMachine =>
+      'קונטיינר Docker חדש ונעול בכל ריצה, שנמחק לאחר מכן. הוא חולק ליבת Linux אחת עם הקונטיינרים האחרים שלכם. Docker חייב לפעול, והאימג\' צריך להכיל bash ואת הכלים שהבדיקה מפרטת. השאירו את האימג\' ריק כדי להשתמש בזה של ה-runners של Docker.';
   @override
   String get profile => 'פרופיל';
   @override
@@ -6008,9 +6099,13 @@ class _Translations$settings$launch$modes$he extends Translations$settings$launc
   @override
   String get windowAndMenuBar => 'חלון + שורת תפריטים';
   @override
+  String get windowAndMenuBarMachine => 'חלון + מגש המערכת';
+  @override
   String get windowOnly => 'חלון בלבד';
   @override
   String get menuBarOnly => 'שורת תפריטים בלבד';
+  @override
+  String get menuBarOnlyMachine => 'מגש המערכת בלבד';
 }
 
 // Path: settings.launch.effects
@@ -6023,7 +6118,11 @@ class _Translations$settings$launch$effects$he extends Translations$settings$lau
   @override
   String get windowAndMenuBar => 'פותח חלון צי ושומר את ה-○ בשורת התפריטים.';
   @override
+  String get windowAndMenuBarMachine => 'פותח חלון צי ושומר את ה-○ במגש המערכת.';
+  @override
   String get windowOnly => 'אפליקציה רגילה — ללא פריט בשורת התפריטים; סגירת החלון סוגרת את kinhin.';
+  @override
+  String get windowOnlyMachine => 'אפליקציה רגילה — ללא סמל במגש המערכת; סגירת החלון סוגרת את kinhin.';
   @override
   String get menuBarOnly => 'אפליקציית המגש הקלאסית — פתחו את החלון בכל עת מהתפריט.';
 }
@@ -6043,7 +6142,11 @@ class _Translations$settings$launch$loginFailed$he extends Translations$settings
   @override
   String notAdded({required Object reason}) => 'לא ניתן היה להוסיף את kinhin לפריטי ההתחברות שלכם: ${reason}';
   @override
+  String notAddedMachine({required Object reason}) => 'לא ניתן היה להגדיר את kinhin להיפתח בהתחברות: ${reason}';
+  @override
   String notRemoved({required Object reason}) => 'לא ניתן היה להסיר את kinhin מפריטי ההתחברות שלכם: ${reason}';
+  @override
+  String notRemovedMachine({required Object reason}) => 'kinhin עדיין נפתח בהתחברות: ${reason}';
 }
 
 // Path: settings.reset.sandboxToo
@@ -6089,6 +6192,9 @@ class _Translations$settings$reset$summaries$he extends Translations$settings$re
   @override
   String get config =>
       'מחיקת קובץ התצורה, כל הטוקנים השמורים, היומנים והמצב המקומי. ה-VM, האימג\'ים, מטמון ה-toolchains וה-daemon נשמרים.';
+  @override
+  String get configMachine =>
+      'מחיקת קובץ התצורה, כל הטוקנים השמורים, היומנים והמצב המקומי. הקונטיינרים, האימג\'ים, מטמון ה-toolchains וה-daemon נשמרים.';
   @override
   String get daemon => 'עצירת הצי והסרת ה-daemon שברקע. כל השאר נשמר; `kinhin daemon install` מתקין אותו מחדש.';
   @override

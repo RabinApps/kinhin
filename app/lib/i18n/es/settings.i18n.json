@@ -14,23 +14,31 @@
     "shows": "Qué muestra kinhin al iniciar",
     "modes": {
       "windowAndMenuBar": "Ventana + barra de menús",
+      "windowAndMenuBarMachine": "Ventana + bandeja del sistema",
       "windowOnly": "Solo ventana",
-      "menuBarOnly": "Solo barra de menús"
+      "menuBarOnly": "Solo barra de menús",
+      "menuBarOnlyMachine": "Solo bandeja del sistema"
     },
     "effects": {
       "windowAndMenuBar": "Abre una ventana de la flota y mantiene el ○ en la barra de menús.",
+      "windowAndMenuBarMachine": "Abre una ventana de la flota y mantiene el ○ en la bandeja del sistema.",
       "windowOnly": "Una app normal: sin ítem en la barra de menús; al cerrar la ventana se sale de kinhin.",
+      "windowOnlyMachine": "Una app normal: sin icono en la bandeja del sistema; al cerrar la ventana se sale de kinhin.",
       "menuBarOnly": "La app clásica de barra de menús: abre la ventana cuando quieras desde el menú."
     },
     "noMenuBar": "Este escritorio no muestra ítems en la barra de menús. En GNOME, los añade la extensión AppIndicator.",
+    "noMenuBarMachine": "Este escritorio no muestra iconos en la bandeja del sistema. En GNOME, los añade la extensión AppIndicator.",
     "atLogin": "Abrir kinhin al iniciar sesión",
     "notInstalled": "Se aplica a la app kinhin.app instalada.",
+    "notInstalledMachine": "Se aplica a la app instalada.",
     "startFleet": "Iniciar la flota al iniciar sesión",
     "loginFailed": {
       "title": "Abrir al iniciar sesión",
       "needsApproval": "kinhin necesita tu aprobación para abrirse al iniciar sesión. Apruébalo en Ajustes del Sistema → General → Ítems de inicio.",
       "notAdded": "No se pudo agregar kinhin a tus ítems de inicio de sesión: {reason}",
-      "notRemoved": "No se pudo quitar kinhin de tus ítems de inicio de sesión: {reason}"
+      "notAddedMachine": "No se pudo configurar kinhin para que se abra al iniciar sesión: {reason}",
+      "notRemoved": "No se pudo quitar kinhin de tus ítems de inicio de sesión: {reason}",
+      "notRemovedMachine": "kinhin sigue abriéndose al iniciar sesión: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "Herramienta de línea de comandos",
     "subtitle": "Usa `kinhin` en Terminal.",
+    "subtitleMachine": "Usa `kinhin` en un terminal.",
     "installed": "Instalado",
     "otherCopy": "Apunta a otra copia de kinhin",
     "foreign": "Ya hay otro kinhin instalado",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. kinhin no lo modifica.",
     "linksInto": "Enlaza el comando en {folder}.",
     "noFolder": "No se puede escribir en ninguna carpeta: /opt/homebrew/bin, /usr/local/bin ni ~/.local/bin.",
+    "noFolderMachine": "No se puede escribir en ninguna carpeta: /usr/local/bin ni ~/.local/bin.",
     "notBundled": "Disponible en la app kinhin.app instalada.",
+    "notBundledMachine": "Disponible en la app instalada.",
     "needsMove": "Primero mueve kinhin a la carpeta Aplicaciones.",
     "install": "Instalar herramienta de línea de comandos",
     "useThisCopy": "Usar esta copia",
     "pathHint": "Si Terminal no encuentra kinhin, añade ~/.local/bin a tu PATH.",
+    "pathHintMachine": "Si tu terminal no encuentra kinhin, añade ~/.local/bin a tu PATH.",
     "failed": "No se pudo crear el enlace"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "Al desinstalar se detiene la flota. kinhin volverá a instalar el daemon la próxima vez que se abra.",
     "confirmTitle": "¿Desinstalar el daemon?",
     "confirmMessage": "La flota se detiene, sus VM se eliminan y los trabajos en curso se cancelan. kinhin volverá a instalar el daemon la próxima vez que se abra.",
+    "confirmMessageMachine": "La flota se detiene, sus instancias se eliminan y los trabajos en curso se cancelan. kinhin volverá a instalar el daemon la próxima vez que se abra.",
     "confirm": "Desinstalar",
     "binaryMissing": "el LaunchAgent del daemon está instalado, pero falta su binario: ejecuta `kinhin daemon uninstall` para quitarlo",
+    "binaryMissingMachine": "el daemon en segundo plano está instalado, pero falta su binario: ejecuta `kinhin daemon uninstall` para quitarlo",
     "mismatch": "El daemon en segundo plano ejecuta la versión {daemon} y esta app es la {app}.",
     "olderBuild": "El daemon en segundo plano ejecuta una versión anterior a la de esta app ({app}).",
     "useThisCopy": "Usar la copia de esta app"
@@ -204,6 +218,7 @@
     },
     "summaries": {
       "config": "Elimina el archivo de configuración, todos los tokens guardados, los registros y el estado local. Se conservan las VMs, las imágenes, la caché de toolchains y el daemon.",
+      "configMachine": "Elimina el archivo de configuración, todos los tokens guardados, los registros y el estado local. Se conservan los contenedores, las imágenes, la caché de toolchains y el daemon.",
       "daemon": "Detiene la flota y quita el daemon en segundo plano. Todo lo demás se conserva; `kinhin daemon install` lo reinstala.",
       "sandbox": "Quita los usuarios del sandbox de kinhin (_kinhinsb*) y sus directorios personales en /private/var/kinhin-sandbox. Todo lo demás se conserva; `kinhin sandbox setup` los vuelve a crear.",
       "allMac": "Un restablecimiento de fábrica: configuración, tokens, registros, estado, el daemon, todas las VMs e imágenes, la caché de toolchains y los usuarios del sandbox de kinhin.",

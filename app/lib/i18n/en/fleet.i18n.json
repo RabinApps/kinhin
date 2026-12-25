@@ -56,12 +56,15 @@
     "starting": "Starting the fleet… (controls disabled)",
     "stopping": "Stopping the fleet… (controls disabled)",
     "startDaemon": "This build of kinhin can't install the background daemon. Run `kinhin daemon` in Terminal to start it.",
+    "startDaemonMachine": "This build of kinhin can't install the background daemon. Run `kinhin daemon` in a terminal to start it.",
     "configProblem": "Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.",
-    "updateDaemon": "Run `kinhin daemon install` in Terminal to run this app's version."
+    "updateDaemon": "Run `kinhin daemon install` in Terminal to run this app's version.",
+    "updateDaemonMachine": "Run `kinhin daemon install` in a terminal to run this app's version."
   },
   "deleteInstance": {
     "title": "Delete {id}?",
-    "message": "This stops the VM and removes it. Any job running on it is cancelled."
+    "message": "This stops the VM and removes it. Any job running on it is cancelled.",
+    "messageMachine": "This stops the instance and removes it. Any job running on it is cancelled."
   },
   "summary": {
     "counters": "Queue {queue} · Desired {desired} · Cap {cap}",
@@ -117,7 +120,9 @@
     "noForges": "No forges attached — queue will always be empty.",
     "none": "No jobs waiting.",
     "pinnedNote": "Pinned jobs get priority for the next free VM slot when their runtime can take one. The forge still picks which job a runner takes.",
+    "pinnedNoteMachine": "Pinned jobs get priority for the next free instance slot when their runtime can take one. The forge still picks which job a runner takes.",
     "dragNote": "Drag pinned jobs to set which runtime gets priority for the next free VM. The forge still picks which job a runner takes.",
+    "dragNoteMachine": "Drag pinned jobs to set which runtime gets priority for the next free instance. The forge still picks which job a runner takes.",
     "move": "Move {name}"
   },
   "daemonBadge": "background daemon",

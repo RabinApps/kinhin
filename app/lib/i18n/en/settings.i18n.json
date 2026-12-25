@@ -14,23 +14,31 @@
     "shows": "What kinhin shows at launch",
     "modes": {
       "windowAndMenuBar": "Window + menu bar",
+      "windowAndMenuBarMachine": "Window + system tray",
       "windowOnly": "Window only",
-      "menuBarOnly": "Menu bar only"
+      "menuBarOnly": "Menu bar only",
+      "menuBarOnlyMachine": "System tray only"
     },
     "effects": {
       "windowAndMenuBar": "Opens a fleet window and keeps the ○ in the menu bar.",
+      "windowAndMenuBarMachine": "Opens a fleet window and keeps the ○ in the system tray.",
       "windowOnly": "A normal app — no menu bar item; closing the window quits kinhin.",
+      "windowOnlyMachine": "A normal app — no system tray icon; closing the window quits kinhin.",
       "menuBarOnly": "The classic tray app — open the window any time from the menu."
     },
     "noMenuBar": "This desktop shows no menu bar items. On GNOME, the AppIndicator extension adds them.",
+    "noMenuBarMachine": "This desktop shows no system tray icons. On GNOME, the AppIndicator extension adds them.",
     "atLogin": "Launch kinhin at login",
     "notInstalled": "Applies to the installed kinhin.app.",
+    "notInstalledMachine": "Applies to the installed app.",
     "startFleet": "Start the fleet at login",
     "loginFailed": {
       "title": "Launch at login",
       "needsApproval": "kinhin needs your approval to open at login. Approve it in System Settings → General → Login Items.",
       "notAdded": "kinhin could not be added to your login items: {reason}",
-      "notRemoved": "kinhin could not be removed from your login items: {reason}"
+      "notAddedMachine": "kinhin could not be set to open at login: {reason}",
+      "notRemoved": "kinhin could not be removed from your login items: {reason}",
+      "notRemovedMachine": "kinhin still opens at login: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "Command line tool",
     "subtitle": "Use `kinhin` in Terminal.",
+    "subtitleMachine": "Use `kinhin` in a terminal.",
     "installed": "Installed",
     "otherCopy": "Points to another copy of kinhin",
     "foreign": "Another kinhin is already installed",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. kinhin leaves it as it is.",
     "linksInto": "Links the command into {folder}.",
     "noFolder": "No writable folder: /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.",
+    "noFolderMachine": "No writable folder: /usr/local/bin or ~/.local/bin.",
     "notBundled": "Available in the installed kinhin.app.",
+    "notBundledMachine": "Available in the installed app.",
     "needsMove": "Move kinhin to your Applications folder first.",
     "install": "Install command line tool",
     "useThisCopy": "Use this copy",
     "pathHint": "Add ~/.local/bin to your PATH if Terminal can't find kinhin.",
+    "pathHintMachine": "Add ~/.local/bin to your PATH if your terminal can't find kinhin.",
     "failed": "Couldn't create the link"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "Uninstalling stops the fleet. kinhin installs the daemon again the next time it opens.",
     "confirmTitle": "Uninstall the daemon?",
     "confirmMessage": "The fleet stops, its VMs are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.",
+    "confirmMessageMachine": "The fleet stops, its instances are deleted and running jobs are cancelled. kinhin installs the daemon again the next time it opens.",
     "confirm": "Uninstall",
     "binaryMissing": "the daemon LaunchAgent is installed but its binary is missing — run `kinhin daemon uninstall` to remove it",
+    "binaryMissingMachine": "the background daemon is installed but its binary is missing — run `kinhin daemon uninstall` to remove it",
     "mismatch": "The background daemon runs {daemon}, this app is {app}.",
     "olderBuild": "The background daemon runs an older build than this app ({app}).",
     "useThisCopy": "Use this app’s copy"
@@ -204,6 +218,7 @@
     },
     "summaries": {
       "config": "Delete the config file, every stored token, logs and local state. VMs, images, the toolchain cache and the daemon are kept.",
+      "configMachine": "Delete the config file, every stored token, logs and local state. Containers, images, the toolchain cache and the daemon are kept.",
       "daemon": "Stop the fleet and remove the background daemon. Everything else is kept; `kinhin daemon install` reinstalls it.",
       "sandbox": "Remove the kinhin sandbox users (_kinhinsb*) and their home directories under /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them.",
       "allMac": "A factory reset: config, tokens, logs, state, the daemon, all VMs and images, the toolchain cache, and the kinhin sandbox users.",

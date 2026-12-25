@@ -14,23 +14,31 @@
     "shows": "ما يعرضه kinhin عند التشغيل",
     "modes": {
       "windowAndMenuBar": "النافذة + شريط القوائم",
+      "windowAndMenuBarMachine": "النافذة + شريط النظام",
       "windowOnly": "النافذة فقط",
-      "menuBarOnly": "شريط القوائم فقط"
+      "menuBarOnly": "شريط القوائم فقط",
+      "menuBarOnlyMachine": "شريط النظام فقط"
     },
     "effects": {
       "windowAndMenuBar": "يفتح نافذة الأسطول ويُبقي ○ في شريط القوائم.",
+      "windowAndMenuBarMachine": "يفتح نافذة الأسطول ويُبقي ○ في شريط النظام.",
       "windowOnly": "تطبيق عادي — بلا عنصر في شريط القوائم؛ إغلاق النافذة ينهي kinhin.",
+      "windowOnlyMachine": "تطبيق عادي — بلا أيقونة في شريط النظام؛ إغلاق النافذة ينهي kinhin.",
       "menuBarOnly": "تطبيق الشريط الكلاسيكي — افتح النافذة في أي وقت من القائمة."
     },
     "noMenuBar": "سطح المكتب هذا لا يعرض عناصر في شريط القوائم. في GNOME يضيفها ملحق AppIndicator.",
+    "noMenuBarMachine": "سطح المكتب هذا لا يعرض أيقونات في شريط النظام. في GNOME يضيفها ملحق AppIndicator.",
     "atLogin": "تشغيل kinhin عند تسجيل الدخول",
     "notInstalled": "ينطبق على تطبيق kinhin.app المثبّت.",
+    "notInstalledMachine": "ينطبق على التطبيق المثبّت.",
     "startFleet": "بدء الأسطول عند تسجيل الدخول",
     "loginFailed": {
       "title": "التشغيل عند تسجيل الدخول",
       "needsApproval": "يحتاج kinhin إلى موافقتك ليفتح عند تسجيل الدخول. وافق عليه في System Settings → General → Login Items.",
       "notAdded": "تعذّرت إضافة kinhin إلى عناصر تسجيل الدخول: {reason}",
-      "notRemoved": "تعذّرت إزالة kinhin من عناصر تسجيل الدخول: {reason}"
+      "notAddedMachine": "تعذّر ضبط kinhin ليفتح عند تسجيل الدخول: {reason}",
+      "notRemoved": "تعذّرت إزالة kinhin من عناصر تسجيل الدخول: {reason}",
+      "notRemovedMachine": "ما زال kinhin يفتح عند تسجيل الدخول: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "أداة سطر الأوامر",
     "subtitle": "استخدم `kinhin` في الطرفية.",
+    "subtitleMachine": "استخدم `kinhin` في نافذة طرفية.",
     "installed": "مثبّت",
     "otherCopy": "يشير إلى نسخة أخرى من kinhin",
     "foreign": "يوجد kinhin آخر مثبّت بالفعل",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. يترك kinhin الملف كما هو.",
     "linksInto": "يربط الأمر في {folder}.",
     "noFolder": "لا يوجد مجلد قابل للكتابة: ‎/opt/homebrew/bin أو ‎/usr/local/bin أو ‎~/.local/bin.",
+    "noFolderMachine": "لا يوجد مجلد قابل للكتابة: ‎/usr/local/bin أو ‎~/.local/bin.",
     "notBundled": "متاح في تطبيق kinhin.app المثبّت.",
+    "notBundledMachine": "متاح في التطبيق المثبّت.",
     "needsMove": "انقل kinhin إلى مجلد التطبيقات أولاً.",
     "install": "تثبيت أداة سطر الأوامر",
     "useThisCopy": "استخدام هذه النسخة",
     "pathHint": "إذا لم يعثر الطرفية على kinhin، فأضف ~/.local/bin إلى PATH.",
+    "pathHintMachine": "إذا لم تعثر نافذة الطرفية على kinhin، فأضف ~/.local/bin إلى PATH.",
     "failed": "تعذّر إنشاء الرابط"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "يؤدي إلغاء التثبيت إلى إيقاف الأسطول. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
     "confirmTitle": "إلغاء تثبيت الـ daemon؟",
     "confirmMessage": "يتوقف الأسطول وتُحذف أجهزته الافتراضية وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
+    "confirmMessageMachine": "يتوقف الأسطول وتُحذف نسخه وتُلغى المهام الجارية. سيثبّت kinhin الـ daemon مجددًا عند فتحه في المرة القادمة.",
     "confirm": "إلغاء التثبيت",
     "binaryMissing": "تم تثبيت LaunchAgent لـ daemon لكن ملفه التنفيذي مفقود — شغّل `kinhin daemon uninstall` لإزالته",
+    "binaryMissingMachine": "daemon الخلفية مثبّت لكن ملفه التنفيذي مفقود — شغّل `kinhin daemon uninstall` لإزالته",
     "mismatch": "تعمل خدمة الخلفية بالإصدار {daemon}، وهذا التطبيق بالإصدار {app}.",
     "olderBuild": "تعمل خدمة الخلفية بإصدار أقدم من هذا التطبيق ({app}).",
     "useThisCopy": "استخدام نسخة هذا التطبيق"
@@ -204,6 +218,7 @@
     },
     "summaries": {
       "config": "حذف ملف الإعداد وكل الرموز المحفوظة والسجلات والحالة المحلية. يُحتفظ بـ VMs والصور وذاكرة toolchains المؤقتة والـ daemon.",
+      "configMachine": "حذف ملف الإعداد وكل الرموز المحفوظة والسجلات والحالة المحلية. يُحتفظ بالحاويات والصور وذاكرة toolchains المؤقتة والـ daemon.",
       "daemon": "إيقاف الأسطول وإزالة daemon الخلفية. يُحتفظ بكل ما عدا ذلك؛ يعيد `kinhin daemon install` تثبيته.",
       "sandbox": "إزالة مستخدمي صندوق الحماية الخاصين بـ kinhin ‏(_kinhinsb*) ومجلداتهم الرئيسية ضمن ‎/private/var/kinhin-sandbox. يُحتفظ بكل ما عدا ذلك؛ يعيد `kinhin sandbox setup` إنشاءهم.",
       "allMac": "إعادة ضبط المصنع: الإعداد والرموز والسجلات والحالة والـ daemon وكل VMs والصور وذاكرة toolchains المؤقتة ومستخدمو صندوق الحماية الخاصون بـ kinhin.",

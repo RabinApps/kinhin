@@ -97,7 +97,11 @@ extension HealthText on Translations {
       if (report.unusedImages case final images?) CheckView(t.unusedImages, [images], ok: true),
       if (capacity != null)
         CheckView(t.capacity, [
-          t.capacityDetail(vms: capacity.maxConcurrent, slots: capacity.jobSlots, limit: capacity.bindingConstraint),
+          (onMac ? t.capacityDetail.call : t.capacityDetailMachine.call)(
+            vms: capacity.maxConcurrent,
+            slots: capacity.jobSlots,
+            limit: capacity.bindingConstraint,
+          ),
         ], ok: capacity.fits),
       if (diskPressure != null)
         CheckView(t.diskPressure, [

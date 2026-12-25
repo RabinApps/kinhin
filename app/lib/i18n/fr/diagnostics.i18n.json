@@ -43,6 +43,7 @@
     "unusedImages": "Images inutilisées",
     "capacity": "Capacité",
     "capacityDetail": "{vms} VM · {slots} emplacements de job — {limit}",
+    "capacityDetailMachine": "{vms} instances · {slots} emplacements de job — {limit}",
     "diskPressure": "Pression sur le disque",
     "diskPressureDetail": "{free} Go libres, une nouvelle instance {runtime} nécessite {disk} Go + {reserve} Go de réserve — la flotte retient les démarrages",
     "isolation": "Isolation et transport",
@@ -203,7 +204,7 @@
   "benchmarks": {
     "title": "Lancer un benchmark",
     "subtitleMac": "Mesurez la vitesse de démarrage des runtimes, d’exécution des charges et d’installation des toolchains sur ce Mac. Les VM et conteneurs temporaires sont supprimés ensuite.",
-    "subtitleMachine": "Mesurez la vitesse de démarrage des runtimes, d’exécution des charges et d’installation des toolchains sur cette machine. Les VM et conteneurs temporaires sont supprimés ensuite.",
+    "subtitleMachine": "Mesurez la vitesse de démarrage des runtimes, d’exécution des charges et d’installation des toolchains sur cette machine. Les conteneurs temporaires sont supprimés ensuite.",
     "lastRun": "Dernière exécution {when} sur {chip}",
     "quick": "Rapide",
     "thorough": "Approfondi",
@@ -215,7 +216,13 @@
       "one": "La flotte compte {n} VM active. Elle est mise en pause pendant le benchmark puis reprise ; les VM occupées terminent d’abord leurs jobs.",
       "other": "La flotte compte {n} VM actives. Elle est mise en pause pendant le benchmark puis reprise ; les VM occupées terminent d’abord leurs jobs."
     },
+    "confirmLiveMachine": {
+      "many": "La flotte compte {n} instances actives. Elle est mise en pause pendant le benchmark puis reprise ; les instances occupées terminent d’abord leurs jobs.",
+      "one": "La flotte compte {n} instance active. Elle est mise en pause pendant le benchmark puis reprise ; les instances occupées terminent d’abord leurs jobs.",
+      "other": "La flotte compte {n} instances actives. Elle est mise en pause pendant le benchmark puis reprise ; les instances occupées terminent d’abord leurs jobs."
+    },
     "confirmIdle": "Le benchmark crée des VM et conteneurs temporaires et les supprime à la fin.",
+    "confirmIdleMachine": "Le benchmark crée des conteneurs temporaires et les supprime à la fin.",
     "confirm": "Lancer",
     "startFailed": "Impossible de démarrer le benchmark",
     "cancelFailed": "Impossible d’arrêter le benchmark",

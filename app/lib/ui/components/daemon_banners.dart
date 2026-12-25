@@ -15,6 +15,7 @@ import '../theme/width_class.dart';
 import '../words/common_words.dart';
 import 'app_banner.dart';
 import 'basics.dart';
+import 'on_mac.dart';
 import 'run_action.dart';
 
 /// What is being done to the daemon; null when nothing is.
@@ -65,7 +66,9 @@ Widget notRespondingBanner(
           // Null is not known yet.
           AppCli.ready || null => const <String>[],
           AppCli.needsMove => [t.daemonStart.needsMove],
-          AppCli.missing => [t.fleet.notes.startDaemon.withoutTicks],
+          AppCli.missing => [
+            (context.onMac ? t.fleet.notes.startDaemon : t.fleet.notes.startDaemonMachine).withoutTicks,
+          ],
         },
     ].join('\n'),
     widthClass: widthClass,
@@ -105,10 +108,18 @@ List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass
   final color = context.colors.warn;
   return [
     if (installation?.daemonBinaryMissing ?? false)
-      AppBanner(t.settings.daemon.binaryMissing.withoutTicks, widthClass: widthClass, color: color),
+      AppBanner(
+        (context.onMac ? t.settings.daemon.binaryMissing : t.settings.daemon.binaryMissingMachine).withoutTicks,
+        widthClass: widthClass,
+        color: color,
+      ),
     if (installation?.mismatch case final mismatch?)
       AppBanner(
-        [t.daemonMismatch(mismatch), if (mismatch.fix == null) t.fleet.notes.updateDaemon.withoutTicks].join('\n'),
+        [
+          t.daemonMismatch(mismatch),
+          if (mismatch.fix == null)
+            (context.onMac ? t.fleet.notes.updateDaemon : t.fleet.notes.updateDaemonMachine).withoutTicks,
+        ].join('\n'),
         widthClass: widthClass,
         color: color,
         action: daemonUpdateButton(context),

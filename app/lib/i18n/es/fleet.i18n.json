@@ -56,12 +56,15 @@
     "starting": "Iniciando la flota… (controles desactivados)",
     "stopping": "Deteniendo la flota… (controles desactivados)",
     "startDaemon": "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en Terminal para iniciarlo.",
+    "startDaemonMachine": "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en un terminal para iniciarlo.",
     "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior.",
-    "updateDaemon": "Ejecuta `kinhin daemon install` en Terminal para usar la versión de esta app."
+    "updateDaemon": "Ejecuta `kinhin daemon install` en Terminal para usar la versión de esta app.",
+    "updateDaemonMachine": "Ejecuta `kinhin daemon install` en un terminal para usar la versión de esta app."
   },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",
-    "message": "Esto detiene la VM y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella."
+    "message": "Esto detiene la VM y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella.",
+    "messageMachine": "Esto detiene la instancia y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella."
   },
   "summary": {
     "counters": "Cola {queue} · Deseados {desired} · Límite {cap}",
@@ -119,7 +122,9 @@
     "noForges": "No hay forjas conectadas: la cola siempre estará vacía.",
     "none": "No hay trabajos en espera.",
     "pinnedNote": "Los trabajos fijados tienen prioridad en el siguiente hueco de VM libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner.",
+    "pinnedNoteMachine": "Los trabajos fijados tienen prioridad en el siguiente hueco de instancia libre cuando su runtime puede asumirlo. La forja sigue decidiendo qué trabajo toma un runner.",
     "dragNote": "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de VM libre. La forja sigue decidiendo qué trabajo toma un runner.",
+    "dragNoteMachine": "Arrastra los trabajos fijados para decidir qué runtime tiene prioridad en el siguiente hueco de instancia libre. La forja sigue decidiendo qué trabajo toma un runner.",
     "move": "Mover {name}"
   },
   "daemonBadge": "daemon en segundo plano",
