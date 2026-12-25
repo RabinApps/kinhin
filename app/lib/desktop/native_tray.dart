@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dbus/dbus.dart';
@@ -100,7 +101,7 @@ final class NativeTray implements Tray {
   native.TrayIcon? _create() {
     final icon = native.TrayIcon.create();
     if (icon == null) return null;
-    icon.icon = native.Image.fromFile(_asset(Platform.isMacOS ? 'tray-template.png' : 'tray.png'));
+    icon.icon = _image(_asset(Platform.isMacOS ? 'tray-template.png' : 'tray.png'));
     icon.isIconTemplate = Platform.isMacOS;
     if (Platform.isMacOS) icon.iconSize = const native.Size(width: 18, height: 18);
     // On Windows a click opens the app and a right click its menu. Elsewhere any click opens the menu.
@@ -113,6 +114,11 @@ final class NativeTray implements Tray {
     icon.setVisible(true);
     return icon;
   }
+
+  /// On Windows an image from a file keeps the file locked while the app runs, and an upgrade then leaves a copy of it behind.
+  native.Image? _image(String file) => Platform.isWindows
+      ? native.Image.fromBase64(base64Encode(File(file).readAsBytesSync()))
+      : native.Image.fromFile(file);
 
   native.Menu _build(List<TrayEntry> entries, List<native.MenuItem> items) {
     final menu = native.Menu.create()!;

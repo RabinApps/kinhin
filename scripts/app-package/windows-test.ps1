@@ -108,6 +108,14 @@ try {
     $log = "$data\logs\kinhin-app.log"
     Check ((Test-Path $log) -and (Select-String -Quiet 'the app starts' $log)) 'the app did not get to its start'
     Ok 'the app and the daemon run'
+    # The installer cannot set aside a file that does not let itself be renamed: it leaves a copy behind.
+    $locked = @(Get-ChildItem -File "$app\data\flutter_assets\assets\icons" | Where-Object {
+            try { Rename-Item $_.FullName "$($_.Name).moved" } catch { return $true }
+            Rename-Item "$($_.FullName).moved" $_.Name
+            $false
+        })
+    Check ($locked.Count -eq 0) "the app keeps locked: $($locked.FullName -join ', ')"
+    Ok 'the app locks none of its icons'
 
     $installed = (Entries)[0].DisplayVersion
     Expect (Installer '/i' $Failing) @(1603) 'the upgrade that must fail'
