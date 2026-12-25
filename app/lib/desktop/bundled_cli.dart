@@ -7,8 +7,9 @@ abstract interface class BundledCli {
   /// Whether the app runs from a place that goes away, such as a disk image. Then nothing may be pointed at the CLI.
   Future<bool> goesAway();
 
-  /// Runs it with [arguments], for at most [timeLimit]. It has no input, so it can ask nothing.
-  CliRun run(List<String> arguments, {required Duration timeLimit});
+  /// Runs it with [arguments], for at most [timeLimit]. It has no input, so it can ask nothing. [onLine] hears each line
+  /// of its standard output as soon as it is whole.
+  CliRun run(List<String> arguments, {required Duration timeLimit, void Function(String line)? onLine});
 }
 
 /// The CLI while it runs.
