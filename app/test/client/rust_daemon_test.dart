@@ -89,6 +89,7 @@ void main() {
       'not_in_use': (true, null),
       'live': (true, null),
       'strict': (true, null),
+      'strict_accounts': (true, null),
       'sandbox_ready': (true, null),
       'host_route': (true, null),
     });

@@ -56,7 +56,8 @@ void main() {
   }
 
   for (final (name, daemon) in [
-    for (final name in const ['live', 'strict', 'host_route', 'sandbox_ready']) (name, () => RecordedDaemon(name)),
+    for (final name in const ['live', 'strict', 'strict_accounts', 'host_route', 'sandbox_ready'])
+      (name, () => RecordedDaemon(name)),
     ('tasks', RecordedDaemon.withTasks),
   ]) {
     testWidgets('$name: no page names what only a Mac has', (tester) async {

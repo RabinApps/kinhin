@@ -191,7 +191,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket',
+  'reload failed: the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for ',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -1094,6 +1094,25 @@ runtimes:
     final off = TelemetryOverview(await it.client.settings.telemetry(), configured: false, now: DateTime.now());
     expect(off.state, TelemetryState.off);
   });
+
+  test('strict has no place for Bitbucket on Linux, with a code of its own, and shared helps', () async {
+    final it = await _World.start('''
+autostart: false
+accounts:
+  - {name: work, forge: bitbucket, scope: "acme/web"}
+docker: {image: ci}
+isolation: strict
+''');
+    final refusal = (await it.client.isolation.sandbox()).refusalOf('work')!;
+    expect(refusal.code, IsolationRefusalCode.outsideRunner);
+    expect(refusal.reason, contains('or set isolation: shared to use it'));
+    final overview = IsolationOverview(it.config.value!.config!, hasTart: false);
+    expect(overview.canLoosen('work', refusal.code), isTrue);
+    await it.config.edit([levelEdit('work', IsolationMode.shared)]);
+    final after = await it.client.isolation.sandbox();
+    expect(after.refusedAccounts, isEmpty);
+    expect(after.refusalOf('work'), isNull);
+  }, skip: Platform.isLinux ? null : 'a Mac has places for it');
 
   test('GitLab has jobs on the machine itself, but not while it is strict, and Bitbucket has them too', () async {
     String file(String forge, {String isolation = 'strict'}) =>

@@ -18,6 +18,7 @@ const recordings = [
   'not_in_use',
   'live',
   'strict',
+  'strict_accounts',
   'sandbox_ready',
   'host_route',
 ];
