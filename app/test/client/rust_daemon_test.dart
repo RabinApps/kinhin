@@ -181,9 +181,10 @@ void main() {
     expect(report.reply.toolchainCache, isNull);
   });
 
-  test('a method that was not ported means that the daemon is too old', () {
-    final client = RpcKinhinClient(RecordedDaemon('ready'));
-    expect(client.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
+  test('no benchmark yet is no error, but a daemon that does not know the method is too old', () async {
+    expect(await RpcKinhinClient(RecordedDaemon('ready')).diagnostics.benchmark(), isNull);
+    final old = RpcKinhinClient(RecordedDaemon.of({}));
+    expect(old.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
   });
 
   test('healing says what waits, or that there is no fleet to look after', () async {

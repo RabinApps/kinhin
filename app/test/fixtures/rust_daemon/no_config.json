@@ -61,14 +61,14 @@
     "payload": {
       "alerts": [
         {
-          "message": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+          "message": "config not found at /home/me/.local/share/kinhin/config.yaml",
           "source": "startup"
         }
       ],
       "capacityCap": 0,
       "desired": 0,
       "jobCapacity": 0,
-      "lastError": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+      "lastError": "config not found at /home/me/.local/share/kinhin/config.yaml",
       "paused": false,
       "queueDepth": 0,
       "records": [],
@@ -97,7 +97,7 @@
     "payload": {
       "masked": false,
       "path": "/home/me/.local/share/kinhin/config.yaml",
-      "problem": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+      "problem": "config not found at /home/me/.local/share/kinhin/config.yaml",
       "revision": "none",
       "text": ""
     }
@@ -105,7 +105,7 @@
   "config_validate": {
     "payload": {
       "accounts": [],
-      "error": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+      "error": "config not found at /home/me/.local/share/kinhin/config.yaml",
       "labels": [],
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "runtimeRoutes": 0,
@@ -178,7 +178,7 @@
           "title": "Config created"
         },
         {
-          "detail": "config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one",
+          "detail": "config not found at /home/me/.local/share/kinhin/config.yaml",
           "id": "daemon",
           "ok": false,
           "title": "Daemon can run the fleet"
@@ -215,13 +215,13 @@
     }
   },
   "healing_status": {
-    "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one"
+    "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml"
   },
   "bench_status": {
-    "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+    "error": "no benchmark run '(none started)'"
   },
   "eta_status": {
-    "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml — run `kinhin config init` to create one"
+    "error": "the daemon has no fleet yet: config not found at /home/me/.local/share/kinhin/config.yaml"
   },
   "setup_status": {
     "payload": {
