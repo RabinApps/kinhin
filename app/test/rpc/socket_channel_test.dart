@@ -53,7 +53,7 @@ void main() {
     final rpc = channel(path);
     expect(await rpc.call(RpcMethod.ping), {'pong': true});
     expect(await rpc.call(RpcMethod.deleteVm, payload: {'id': 'vm-a1'}), {'pong': true});
-    expect(requests.first, {'id': 1, 'method': 'ping'});
+    expect(requests.first, {'id': 1, 'method': 'ping', 'withoutCommands': true});
     expect(requests.last['id'], 2);
     expect(jsonDecode(utf8.decode(base64Decode(requests.last['payload']! as String))), {'id': 'vm-a1'});
   });
