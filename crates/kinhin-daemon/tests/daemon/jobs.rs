@@ -249,6 +249,8 @@ async fn the_container_service_is_started_and_looked_at() {
 async fn an_image_for_docker_is_made() {
     let world = World::new();
     let runner = with_docker(&world);
+    // A Mac also has images for Tart.
+    world.outside.images.lock().unwrap().as_mut().unwrap().facts.os = HostOs::Linux;
     let daemon = world.start().await;
     let client = &daemon.client;
     let id = start(client, image("docker")).await;
