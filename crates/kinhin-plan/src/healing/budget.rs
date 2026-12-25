@@ -39,10 +39,10 @@ impl Budget {
         self.entry(signal, fix).attempts >= self.max_attempts
     }
 
-    /// Whether the last try is long enough ago, or there was none.
+    /// Whether the last try is long enough ago, or there was none. One in the future is from before the clock was put back.
     pub(super) fn has_cooled_down(&self, signal: &Signal, fix: &Remediation, now: Timestamp) -> bool {
         let last = self.entry(signal, fix).last;
-        last.is_none_or(|last| now.seconds_since(last) >= self.cooldown)
+        last.is_none_or(|last| !(0.0..self.cooldown).contains(&now.seconds_since(last)))
     }
 
     pub(super) fn record(&mut self, signal: &Signal, fix: &Remediation, now: Timestamp) {
@@ -104,6 +104,10 @@ mod tests {
         budget.record(&signal, &fix, at(0.0));
         assert!(!budget.has_cooled_down(&signal, &fix, at(30.0)));
         assert!(budget.has_cooled_down(&signal, &fix, at(60.0)));
+        assert!(
+            budget.has_cooled_down(&signal, &fix, at(-1.0)),
+            "the clock was put back"
+        );
         assert!(!budget.is_exhausted(&signal, &fix));
         budget.record(&signal, &fix, at(60.0));
         assert!(budget.is_exhausted(&signal, &fix));

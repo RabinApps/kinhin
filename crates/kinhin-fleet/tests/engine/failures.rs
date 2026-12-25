@@ -367,3 +367,53 @@ async fn without_randomness_nothing_starts(mode: Mode) {
     assert!(world.logged("could not name a new instance: "));
     world.stop_clean().await;
 }
+
+/// Seconds.
+const DAY: f64 = 86_400.0;
+
+/// As after sleep, or when the network corrects a clock.
+#[tokio::test(start_paused = true)]
+async fn a_date_that_jumps_disturbs_no_job_and_no_wait() {
+    let world = Setup::new(Mode::Paused)
+        .config("isolation: shared\nmax_runners: 2")
+        .start()
+        .await;
+    let busy = world.until_busy().await;
+    world.forge().queue(1);
+    let two = |status: &FleetStatus| {
+        status
+            .records
+            .iter()
+            .filter(|record| record.phase != VmPhase::Busy)
+            .count()
+            == 1
+    };
+    world.until_so("an idle one next to it", two).await;
+    let names = world.names();
+    for days in [1.0, -30.0, 29.0] {
+        world.clock.set_date_by(days * DAY);
+        world.passes(5).await;
+        assert_eq!(world.names(), names, "{days} days");
+    }
+    world.forge().finish_job(&busy, true);
+    world.until_so("the next one", |_| !world.names().contains(&busy)).await;
+    world.stop_clean().await;
+
+    // A wait that began while the date was wrong ends when it is corrected.
+    let world = Setup::new(Mode::Paused).config(SHARED).build();
+    let refused = ShellResult {
+        exit_code: 1,
+        ..ShellResult::default()
+    };
+    world.docker().respond_to("register", refused);
+    world.clock.set_date_by(DAY);
+    world.engine.start().await.unwrap();
+    world.forge().queue(1);
+    world.until_alert("spawn-backoff").await;
+    world.clock.set_date_by(-DAY);
+    let began = tokio::time::Instant::now();
+    let tries = || world.docker().control().count(RuntimeOperation::Provision);
+    world.until_so("a third try", |_| tries() == 3).await;
+    assert!(began.elapsed() < Duration::from_mins(1), "{:?}", began.elapsed());
+    world.stop_clean().await;
+}

@@ -28,6 +28,7 @@ At most three agents work at once: each needs its own share of four cores and of
 | A live log could show a token that ends with its own first character | Tests, and the live log of a real job |
 | A daemon that started on a full disk never started a runner | A real disk without a free byte, then with room again |
 | Gitea hangs or is down while a job runs | A paused and a stopped Gitea; the job and the fleet went on |
+| A clock that was a day ahead and is put back held runner starts, and repairs, for that day (Swift does too: `SpawnBackoff.swift`, `HealingBudget.swift`) | An engine with a date that jumps |
 
 ## 3. Wave 1: what exists, tried for real
 

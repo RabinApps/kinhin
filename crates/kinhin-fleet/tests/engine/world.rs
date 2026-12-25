@@ -21,7 +21,7 @@ use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, RunStamp, Settings, 
 use kinhin_testkit::os::FaultyOs;
 use kinhin_testkit::runtime::FakeRuntime;
 use tempfile::TempDir;
-use tokio::time::{Instant, timeout};
+use tokio::time::timeout;
 
 use crate::connector::{StoppedClock, TestClock, TestConnector};
 use crate::forge::TestForge;
@@ -89,6 +89,7 @@ pub struct World {
     pub disk_gb: Arc<AtomicU32>,
     /// How often the machine was measured.
     pub host_samples: Arc<AtomicUsize>,
+    pub clock: Arc<TestClock>,
     pub log: Log,
     pub engine: Arc<Engine>,
     parts: Parts,
@@ -271,7 +272,8 @@ impl Setup {
         let advisor = Arc::new(TestAdvisor::default());
         let images = Arc::new(TestImages::default());
         let asked: Option<Arc<dyn Advisor>> = if self.has_advisor { Some(advisor.clone()) } else { None };
-        let clock: Arc<dyn Clock> = Arc::new(TestClock(Instant::now()));
+        let dated = Arc::new(TestClock::new());
+        let clock: Arc<dyn Clock> = dated.clone();
         let redactor = Arc::new(LogRedactor::new().unwrap());
         let (log, _writer) = Log::new(
             LogOptions::default(),
@@ -334,6 +336,7 @@ impl Setup {
             images,
             disk_gb,
             host_samples,
+            clock: dated,
             log,
             parts,
         }
