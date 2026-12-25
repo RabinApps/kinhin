@@ -14,6 +14,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${KINHIN_RS:?the kinhin-rs to test}"
 export KINHIN_RS
+# The test takes the socket of Docker from it.
+DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
+export DOCKER_HOST
 
 # Never kinhin-*: a kinhin that runs on this machine takes such a container for one of its own.
 server=setup-live-server
