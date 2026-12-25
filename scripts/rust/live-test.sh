@@ -148,6 +148,11 @@ if [[ "$(uname -s)" = Linux && "$(id -u)" -eq 0 ]] && command -v iptables >/dev/
     public_url="http://$public:$port"
 fi
 
+# The daemons get a home of their own, where `docker` does not find the context that is in use here, such as that of Docker
+# Desktop.
+DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
+export DOCKER_HOST
+
 echo "live test: $server_image is at $url"
 export KINHIN_LIVE_PREFIX="$prefix" KINHIN_LIVE_SERVER="$server" KINHIN_LIVE_IMAGE="$runner_image" \
     KINHIN_LIVE_URL="$url" KINHIN_LIVE_PUBLIC_URL="$public_url" KINHIN_LIVE_FOLDER="$folder" \

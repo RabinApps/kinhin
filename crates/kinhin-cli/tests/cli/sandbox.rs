@@ -22,7 +22,19 @@ async fn the_status_needs_no_daemon_and_no_config() {
 
 #[tokio::test]
 async fn what_only_a_mac_has_is_refused() {
-    let world = World::new();
+    refuses_what_only_a_mac_has(&World::new()).await;
+}
+
+/// The same, tested on a Mac too. There the test above is about a user who is not root.
+#[cfg(unix)]
+#[tokio::test]
+async fn linux_has_no_users_for_tasks() {
+    let mut world = World::new();
+    world.platform = Platform::Linux;
+    refuses_what_only_a_mac_has(&world).await;
+}
+
+async fn refuses_what_only_a_mac_has(world: &World) {
     for command in [
         &["sandbox", "install", "--users", "3"][..],
         &["sandbox", "setup", "--dry-run"],
