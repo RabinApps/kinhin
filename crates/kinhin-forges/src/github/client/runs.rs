@@ -2,11 +2,14 @@
 //!
 //! GitHub has no list of an organization's runs, so they are read from each of its repositories, within bounds.
 
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use futures_util::future::try_join;
 use futures_util::stream::{self, StreamExt as _, TryStreamExt as _};
-use kinhin_domain::{FinishedJob, ForgeId, ForgeJob, JobCorrelation, JobOutcome, PipelineDetail, Timestamp};
+use kinhin_domain::{
+    FinishedJob, ForgeId, ForgeJob, ForgeRateLimit, JobCorrelation, JobOutcome, PipelineDetail, Timestamp,
+};
 
 use super::{GitHubClient, PARALLEL_READS};
 use crate::Error;
@@ -95,9 +98,16 @@ impl GitHubClient {
     /// Those of `names` whose job ended in one of the newest runs. A runner can take its one job and be gone between
     /// two reads of the runner list, and this is the evidence that it ran.
     pub(in crate::github) async fn finished_runner_names(&self, names: &[String]) -> Result<BTreeSet<String>, Error> {
-        let mut recent = self.runs("in_progress").await?;
-        recent.truncate(RECENT_RUNS);
-        recent.extend(self.runs("completed").await?);
+        // The poll and the removal of runners need what is left more. A budget that was reset since is not low any more.
+        let is_low = |limit: ForgeRateLimit| limit.is_low() && self.services().now() < Some(limit.reset_at);
+        if self.rate_limit().is_some_and(is_low) {
+            return Ok(BTreeSet::new());
+        }
+        let mut recent = self.runs("in_progress", PAGE_SIZE).await?;
+        let mut completed = self.runs("completed", RECENT_RUNS).await?;
+        // An organization's come repository by repository, and the job can have run in any of them.
+        completed.sort_by_key(|run| Reverse(run.updated_at));
+        recent.append(&mut completed);
         recent.truncate(RECENT_RUNS);
         let mut found = BTreeSet::new();
         for run in &recent {
@@ -117,7 +127,7 @@ impl GitHubClient {
         since: Timestamp,
         limit: usize,
     ) -> Result<Vec<FinishedJob>, Error> {
-        let runs = self.runs("completed").await?;
+        let runs = self.runs("completed", PAGE_SIZE).await?;
         // Nothing in a run ends after its last change, so the jobs of an old one cost no request.
         let recent = runs
             .iter()
@@ -149,21 +159,21 @@ impl GitHubClient {
 
     /// The runs that can have a job which waits or runs. A run can be `queued` while one of its jobs already runs.
     async fn active_runs(&self) -> Result<Vec<Run>, Error> {
-        let (queued, active) = try_join(self.runs("queued"), self.runs("in_progress")).await?;
+        let (queued, active) = try_join(self.runs("queued", PAGE_SIZE), self.runs("in_progress", PAGE_SIZE)).await?;
         Ok(select(queued, active, MAX_RUNS))
     }
 
-    /// The runs of the scope that have `status`, the newest of each repository first.
-    pub(super) async fn runs(&self, status: &str) -> Result<Vec<Run>, Error> {
+    /// The runs of the scope that have `status`: the `newest` of each repository, at most a page, the last one first.
+    pub(super) async fn runs(&self, status: &str, newest: usize) -> Result<Vec<Run>, Error> {
         if let Some(repository) = self.credentials.repository() {
-            return self.runs_in(repository, status).await;
+            return self.runs_in(repository, status, newest).await;
         }
         let repositories = self.organization_repositories().await?;
         let reads: Vec<_> = repositories
             .iter()
             .take(MAX_REPOSITORIES)
             .map(|repository| async move {
-                match self.runs_in(repository, status).await {
+                match self.runs_in(repository, status, newest).await {
                     // The token may not read this one.
                     Err(Error::NotFound { .. }) => Ok(None),
                     runs => runs.map(Some),
@@ -181,9 +191,9 @@ impl GitHubClient {
         Ok(read.into_iter().flatten().flatten().collect())
     }
 
-    async fn runs_in(&self, repository: &str, status: &str) -> Result<Vec<Run>, Error> {
+    async fn runs_in(&self, repository: &str, status: &str, newest: usize) -> Result<Vec<Run>, Error> {
         // One page holds more runs than any caller looks at.
-        let path = format!("/repos/{repository}/actions/runs?status={status}&per_page={PAGE_SIZE}&page=1");
+        let path = format!("/repos/{repository}/actions/runs?status={status}&per_page={newest}&page=1");
         let runs = self.get::<RunPage>("runs", &path).await?.workflow_runs;
         Ok(runs.into_iter().map(|run| run.read_from(repository)).collect())
     }

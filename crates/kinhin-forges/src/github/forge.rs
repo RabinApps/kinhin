@@ -167,6 +167,10 @@ impl Forge for GitHubForge {
         })
     }
 
+    fn finished_lookup_costs_requests(&self) -> bool {
+        true
+    }
+
     async fn delete_runner(&self, id: &str) -> Result<(), ForgeError> {
         let id = self.id().numeric_runner_id(id)?;
         Ok(self.client().delete_runner(id).await?)

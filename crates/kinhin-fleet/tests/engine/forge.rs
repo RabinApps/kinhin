@@ -1,8 +1,9 @@
 //! A Gitea account for the scenarios, or one that removes its runners after a job, as GitHub.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
@@ -56,6 +57,10 @@ pub struct TestForge {
     pub has_history: AtomicBool,
     /// A runner leaves the list after its job.
     pub deregisters: AtomicBool,
+    /// How many seconds it searches for finished runners, with requests that count. 0: it knows them.
+    pub search_seconds: AtomicU64,
+    /// How often it was asked for finished runners.
+    pub searches: AtomicUsize,
     /// Each runner is made with a token of its own, as on GitLab, and no other token exists.
     pub makes_runners: AtomicBool,
     /// The server says that its scope has many repositories.
@@ -78,6 +83,8 @@ impl TestForge {
             has_queue_actions: AtomicBool::new(false),
             has_history: AtomicBool::new(true),
             deregisters: AtomicBool::new(false),
+            search_seconds: AtomicU64::new(0),
+            searches: AtomicUsize::new(0),
             makes_runners: AtomicBool::new(false),
             covers_many: AtomicBool::new(false),
             is_downgraded: AtomicBool::new(false),
@@ -343,7 +350,13 @@ impl Forge for TestForge {
     }
 
     async fn runners_reported_finished(&self, names: &[String]) -> BTreeSet<String> {
+        self.searches.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_secs(self.search_seconds.load(Ordering::SeqCst))).await;
         self.fake.runners_reported_finished(names).await
+    }
+
+    fn finished_lookup_costs_requests(&self) -> bool {
+        self.search_seconds.load(Ordering::SeqCst) > 0
     }
 
     async fn unlisted_runner_activity(&self, _fresh: bool) -> Result<Option<usize>, ForgeError> {

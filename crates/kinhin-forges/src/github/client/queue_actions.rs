@@ -8,7 +8,7 @@ use reqwest::Method;
 
 use super::{GitHubClient, PARALLEL_READS};
 use crate::Error;
-use crate::github::models::{Job, Run, RunState};
+use crate::github::models::{Job, PAGE_SIZE, Run, RunState};
 
 /// How often a cancelled run is looked at until it has stopped.
 const POLLS: usize = 30;
@@ -34,7 +34,7 @@ impl GitHubClient {
         if ids.is_empty() {
             return Ok(());
         }
-        let queued = self.runs("queued").await?;
+        let queued = self.runs("queued", PAGE_SIZE).await?;
         let actions: Vec<_> = queued
             .iter()
             .filter(|run| ids.contains(&run.id))

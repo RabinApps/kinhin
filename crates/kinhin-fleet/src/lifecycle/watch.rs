@@ -7,6 +7,7 @@ use tokio::time::Instant;
 use super::guest::Worked;
 use super::held::Held;
 use super::leavers::Leavers;
+use super::lookups::Lookups;
 use super::verdict::{Answer, Question, Verdict};
 use super::{FINISHED, Worker};
 use crate::error::LifecycleError;
@@ -20,6 +21,7 @@ pub(super) struct Watched {
     pub(super) worked: Option<Worked>,
     /// The runners that go one by one.
     pub(super) leavers: Option<Leavers>,
+    lookups: Lookups,
 }
 
 /// Asks now and then whether an instance is alive.
@@ -44,6 +46,7 @@ impl Worker {
             verdict: Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline).kept_when_idle(reuses),
             is_holding: true,
             worked: None,
+            lookups: Lookups::new(self.forge().finished_lookup_costs_requests(), timings.watch, started),
         };
         let mut has_worked = false;
         let mut liveness = Liveness {
@@ -88,10 +91,12 @@ impl Worker {
         }
         let verdict = &mut watched.verdict;
         let unseen = verdict.unseen(&runners);
-        if !unseen.is_empty() {
+        // The same time for both: a runner is not given up on before its last chance.
+        let now = Instant::now();
+        if !unseen.is_empty() && watched.lookups.is_due(now, verdict.is_overdue(now)) {
             verdict.report(self.forge().runners_reported_finished(&unseen).await);
         }
-        let sight = verdict.look(&runners, Instant::now());
+        let sight = verdict.look(&runners, now);
         if sight.phase == Some(VmPhase::Busy) {
             watched.worked = None;
             if watched.is_holding {

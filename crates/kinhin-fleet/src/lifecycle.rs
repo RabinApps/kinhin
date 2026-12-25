@@ -5,6 +5,7 @@ mod follow;
 mod guest;
 mod held;
 mod leavers;
+mod lookups;
 mod register;
 mod verdict;
 mod warm;

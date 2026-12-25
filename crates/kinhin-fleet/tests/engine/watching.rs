@@ -262,6 +262,46 @@ async fn a_runner_that_never_comes_online_ends_its_instance() {
     world.stop_clean().await;
 }
 
+/// An instance on a forge that removes its runners after a job and needs `search_seconds` to search for finished ones.
+/// No list shows its runner yet.
+async fn unlisted(search_seconds: u64) -> (World, String) {
+    let world = Setup::new(Mode::Paused).config(SHARED).build();
+    world.forge().deregisters.store(true, Ordering::SeqCst);
+    world.forge().search_seconds.store(search_seconds, Ordering::SeqCst);
+    world.runtime.registers.store(false, Ordering::SeqCst);
+    world.engine.start().await.unwrap();
+    world.forge().queue(1);
+    let name = world.until_one(VmPhase::Ready).await;
+    world.engine.pause();
+    (world, name)
+}
+
+/// `FinishedLookupPaceTests.testARunnerThatNeverRegistersIsSearchedForAFewTimes`. GitHub's budget is gone after some
+/// hundred searches.
+#[tokio::test(start_paused = true)]
+async fn a_runner_that_never_comes_is_searched_for_a_few_times() {
+    let (world, _) = unlisted(1).await;
+    world.until_phase(VmPhase::Ready, 0).await;
+    assert!(world.logged("deleting instance (registration timeout)"));
+    assert_eq!(world.forge().searches.load(Ordering::SeqCst), 7);
+    world.stop_clean().await;
+}
+
+/// `FinishedLookupPaceTests.testALookupDoesNotHideAShortJob`
+#[tokio::test(start_paused = true)]
+async fn a_search_does_not_hide_a_short_job() {
+    let (world, name) = unlisted(30).await;
+    let start = Instant::now();
+    sleep(Duration::from_secs(3)).await;
+    world.forge().start_job(&name);
+    sleep(Duration::from_secs(20)).await;
+    world.forge().finish_job(&name, true);
+    world.until_phase(VmPhase::Ready, 0).await;
+    assert!(world.logged("deleting instance (jobs finished)"));
+    assert!(start.elapsed() < Duration::from_mins(1), "{:?}", start.elapsed());
+    world.stop_clean().await;
+}
+
 /// `ForgeRunnerRecordLifecycleTests.testASlotListedButNeverOnlineDoesNotTearDownTheVMForTheSlotsThatDid`
 #[tokio::test(start_paused = true)]
 async fn an_instance_goes_on_without_a_runner_that_never_came() {

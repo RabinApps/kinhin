@@ -152,6 +152,12 @@ pub trait Forge: Send + Sync {
         BTreeSet::new()
     }
 
+    /// Whether [`runners_reported_finished`](Forge::runners_reported_finished) sends requests that count toward an API
+    /// budget. The engine then asks rarely instead of on every look at the runners.
+    fn finished_lookup_costs_requests(&self) -> bool {
+        false
+    }
+
     /// For an instance that serves exactly one job (`isolation: strict`): closes `runners`, which are its own, to further
     /// jobs and removes the ones whose job is done, returning the removed ids.
     async fn retire_single_job_runners(&self, _runners: &[ForgeRunner]) -> BTreeSet<String> {

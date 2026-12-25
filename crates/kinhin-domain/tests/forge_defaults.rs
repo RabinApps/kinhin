@@ -147,6 +147,7 @@ async fn a_forge_claims_nothing_it_did_not_implement() {
     assert_eq!(forge.runners_limited_to_one_job(), None);
     assert!(!forge.one_job_depends_on_release());
     assert!(!forge.refuses_to_remove_busy_runners());
+    assert!(!forge.finished_lookup_costs_requests());
     assert_eq!(forge.rate_limit(), None);
     assert!(forge.relabeled(&[], &[]).is_none());
 

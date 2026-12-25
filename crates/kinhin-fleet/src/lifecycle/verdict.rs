@@ -134,6 +134,11 @@ impl Verdict {
         unseen.cloned().collect()
     }
 
+    /// Whether every runner had to be online by now.
+    pub(super) fn is_overdue(&self, now: Instant) -> bool {
+        now > self.deadline
+    }
+
     /// Takes in which runners the forge says have finished a job.
     pub(super) fn report(&mut self, finished: BTreeSet<String>) {
         self.listed.extend(finished.iter().cloned());
@@ -157,7 +162,7 @@ impl Verdict {
         let question = if !is_present && self.is_finished() {
             Some(Question::Gone)
         } else if !self.is_complete() {
-            (now > self.deadline).then_some(Question::Missing)
+            self.is_overdue(now).then_some(Question::Missing)
         } else {
             let grace = self
                 .idle_grace

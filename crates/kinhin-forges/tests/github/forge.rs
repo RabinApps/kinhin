@@ -2,12 +2,17 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use kinhin_domain::{
     Forge as _, ForgeExitSemantics, ForgeId, ForgeRegistration, JobOrigin, JobResult, QueueActionsForge as _,
 };
 
-use crate::support::owned;
+use kinhin_forges::github::GitHubForge;
+use wiremock::matchers::method;
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use crate::support::{Rig, owned};
 use crate::{Connected, MINE, job, job_list, jobs, run, run_list, runs, web};
 
 #[tokio::test]
@@ -21,6 +26,7 @@ async fn the_forge_describes_itself() {
     assert_eq!(forge.exit_semantics(), ForgeExitSemantics::Deregisters);
     assert_eq!(forge.registration_url(), format!("{}/acme/web", connected.server.uri()));
     assert!(forge.jit().is_none() && forge.queue_actions().is_some());
+    assert!(forge.finished_lookup_costs_requests());
 }
 
 // GitHubClientTests, queued jobs in queued and in running runs, their labels, forks and times
@@ -216,7 +222,7 @@ async fn a_runner_that_came_and_went_is_found_in_the_finished_jobs() {
     let answer = |request: &str| {
         let body = match request {
             _ if request == runs("in_progress") => run_list(&[run(1, "acme/web", "acme/web")]),
-            _ if request == runs("completed") => {
+            _ if request == web("/actions/runs?status=completed&per_page=20&page=1") => {
                 let many: Vec<_> = (2..60).map(|id| run(id, "acme/web", "acme/web")).collect();
                 run_list(&many)
             }
@@ -252,6 +258,58 @@ async fn a_runner_that_came_and_went_is_found_in_the_finished_jobs() {
         log[0].starts_with("debug github: could not read the finished jobs: "),
         "{log:?}"
     );
+}
+
+// GitHubRunnersFinishedTests.testAnOrganizationIsSearchedInItsNewestRuns
+#[tokio::test]
+async fn a_finished_runner_is_looked_for_in_the_newest_runs_of_all_repositories() {
+    let connected = Connected::new("acme", |request| {
+        let body = match request {
+            _ if request.contains("/repos?") => listed(&["acme/api", "acme/web"]),
+            _ if request.contains("status=completed") => {
+                let (first, name, day) = if request.contains("/acme/web/") {
+                    (100, "acme/web", 24)
+                } else {
+                    (1, "acme/api", 23)
+                };
+                let updated = format!(r#"{{"updated_at":"2026-12-{day}T12:00:00Z","#);
+                let ended = |id| run(id, name, name).replacen('{', &updated, 1);
+                run_list(&(first..first + 20).map(ended).collect::<Vec<_>>())
+            }
+            _ if request.contains("/runs?") => run_list(&[]),
+            _ => job_list(&[]),
+        };
+        (200, body)
+    })
+    .await;
+    let finished = connected.forge.runners_reported_finished(&owned(&["a"])).await;
+    assert_eq!(finished, BTreeSet::new());
+    let requests = connected.requests().await;
+    let jobs: Vec<_> = requests.iter().filter(|request| request.contains("/jobs?")).collect();
+    assert_eq!(jobs.len(), 20);
+    assert!(jobs.iter().all(|request| request.contains("/acme/web/")), "{jobs:?}");
+}
+
+// GitHubRunnersFinishedTests.testALowBudgetIsNotSpentOnTheSearch
+#[tokio::test]
+async fn a_low_budget_is_not_spent_on_finished_runners() {
+    let answer = ResponseTemplate::new(200)
+        .insert_header("x-ratelimit-limit", "5000")
+        .insert_header("x-ratelimit-remaining", "400")
+        // A minute after the clock's start.
+        .insert_header("x-ratelimit-reset", "1798115505")
+        .set_body_string(run_list(&[]));
+    let server = MockServer::start().await;
+    Mock::given(method("GET")).respond_with(answer).mount(&server).await;
+    let rig = Rig::new();
+    let forge = GitHubForge::new(rig.client("acme/web", &server.uri()), crate::settings());
+    let names = owned(&["a"]);
+    // Only the first answer tells that the budget is low.
+    for (passed, requests) in [(0, 2), (0, 2), (60, 4)] {
+        rig.clock.advance(Duration::from_secs(passed));
+        assert_eq!(forge.runners_reported_finished(&names).await, BTreeSet::new());
+        assert_eq!(server.received_requests().await.unwrap().len(), requests, "{passed}");
+    }
 }
 
 // GitHubClientTests, jobOutcome
