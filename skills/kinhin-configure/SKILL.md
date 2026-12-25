@@ -12,7 +12,9 @@ every runtime; GitHub on Tart macOS VMs and apple/container; Azure DevOps on app
 
 - The config is `~/Library/Application Support/Kinhin/config.yaml` (capital K). `kinhin config init` writes a
   commented starter. Edits made through the CLI or app preserve comments. Routes, projects and labels reload live in a
-  running daemon.
+  running daemon. After editing the file by hand run `kinhin config reload`; while the fleet runs it asks first, so without
+  a terminal add `--yes`, once the user agrees. Running jobs go on, and a reload refuses to remove or move an account that
+  still has instances: wait until they are gone, never stop the fleet for it without asking.
 - **Never put tokens in the config.** Tokens live in the Keychain: `kinhin auth set [--account NAME]`.
 - Every forge goes under `accounts:`. The old top-level `repo:`, `gitea:` and `forgejo:` keys are rejected.
 - After every edit run `kinhin config validate`. It exits 3 when the config is invalid.

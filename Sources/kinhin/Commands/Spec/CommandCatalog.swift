@@ -63,10 +63,14 @@ enum CommandCatalog {
                         name: "reload",
                         command: .configInit,
                         summary: "Make the running daemon re-read the config",
+                        flags: [.bool("--yes", "Reload without asking while the fleet is running")],
                         details: [
                             "Validates the file first (exit 3 when invalid, so a bad edit never reaches the daemon). "
-                                + "Telemetry and routing changes apply in place; other changes rebuild the engine without "
-                                + "touching running instances. Exits 1 when no daemon is running."
+                                + "Telemetry and routing changes apply in place; other changes rebuild the engine. "
+                                + "Running jobs and instances go on.",
+                            "Asks first while the fleet is running; without a terminal it needs --yes (exit 2).",
+                            "Refuses a config that removes or moves an account, or drops a runtime, that still has "
+                                + "instances. Exits 1 when no daemon is running.",
                         ]),
                     CommandSpec(
                         name: "migrate",
