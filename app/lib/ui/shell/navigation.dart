@@ -80,7 +80,7 @@ class Navigation extends StatelessWidget {
                             border: Border.all(color: colors.accentText, width: 2.6),
                           ),
                         ),
-                      if (!iconsOnly) Expanded(child: Text('kinhin', style: Theme.of(context).textTheme.titleMedium)),
+                      if (!iconsOnly) Expanded(child: Text('Kinhin', style: Theme.of(context).textTheme.titleMedium)),
                       // The same button in both shapes, so that it keeps the focus.
                       if (toggle case final toggle?) KeyedSubtree(key: const ValueKey('toggle'), child: toggle),
                     ],

@@ -970,8 +970,8 @@ class Translations$tray$en {
   /// en: 'Open Tasks…'
   String get openTasks => 'Open Tasks…';
 
-  /// en: 'Open kinhin'
-  String get open => 'Open kinhin';
+  /// en: 'Open Kinhin'
+  String get open => 'Open Kinhin';
 
   /// en: 'Setup…'
   String get setup => 'Setup…';
@@ -3334,11 +3334,11 @@ class Translations$menu$app$en {
 
   // Translations
 
-  /// en: 'About kinhin'
-  String get about => 'About kinhin';
+  /// en: 'About Kinhin'
+  String get about => 'About Kinhin';
 
-  /// en: 'Hide kinhin'
-  String get hide => 'Hide kinhin';
+  /// en: 'Hide Kinhin'
+  String get hide => 'Hide Kinhin';
 
   /// en: 'Hide Others'
   String get hideOthers => 'Hide Others';
@@ -3346,8 +3346,8 @@ class Translations$menu$app$en {
   /// en: 'Show All'
   String get showAll => 'Show All';
 
-  /// en: 'Quit kinhin'
-  String get quit => 'Quit kinhin';
+  /// en: 'Quit Kinhin'
+  String get quit => 'Quit Kinhin';
 }
 
 // Path: menu.edit

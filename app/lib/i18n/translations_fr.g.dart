@@ -943,7 +943,7 @@ class _Translations$tray$fr extends Translations$tray$en {
   @override
   String get openTasks => 'Ouvrir les tâches…';
   @override
-  String get open => 'Ouvrir kinhin';
+  String get open => 'Ouvrir Kinhin';
   @override
   String get setup => 'Configuration…';
   @override
@@ -2787,15 +2787,15 @@ class _Translations$menu$app$fr extends Translations$menu$app$en {
 
   // Translations
   @override
-  String get about => 'À propos de kinhin';
+  String get about => 'À propos de Kinhin';
   @override
-  String get hide => 'Masquer kinhin';
+  String get hide => 'Masquer Kinhin';
   @override
   String get hideOthers => 'Masquer les autres';
   @override
   String get showAll => 'Tout afficher';
   @override
-  String get quit => 'Quitter kinhin';
+  String get quit => 'Quitter Kinhin';
 }
 
 // Path: menu.edit

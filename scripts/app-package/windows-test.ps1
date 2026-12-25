@@ -14,7 +14,7 @@ if (-not $env:CI -and -not $Force) { throw 'this changes the machine: run it in 
 
 $app = "$env:ProgramFiles\kinhin"
 $data = "$env:LOCALAPPDATA\Kinhin"
-$shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\kinhin.lnk"
+$shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Kinhin.lnk"
 $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 $work = Join-Path ([IO.Path]::GetTempPath()) "kinhin-test-$([guid]::NewGuid())"
 New-Item -ItemType Directory $work | Out-Null
@@ -26,7 +26,7 @@ function MachinePath { (Get-Item $key).GetValue('Path', '', 'DoNotExpandEnvironm
 function PathEntries { @((MachinePath) -split ';' | Where-Object { $_.TrimEnd('\') -eq $app }).Count }
 function Entries {
     @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'kinhin' })
+        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Kinhin' })
 }
 
 # Runs Windows Installer without windows, and returns its exit code. 3010 means that it is done, and that a file in use goes

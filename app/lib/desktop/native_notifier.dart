@@ -66,7 +66,7 @@ final class NativeNotifier implements Notifier {
     ),
     linux: LinuxInitializationSettings(defaultActionName: 'Open', defaultIcon: AssetsLinuxIcon(_icon)),
     windows: WindowsInitializationSettings(
-      appName: 'kinhin',
+      appName: 'Kinhin',
       appUserModelId: 'com.RabinApps.kinhinApp',
       // Windows finds the app of a click by this. It must never change, and no other app may use it.
       guid: 'adbfc208-0978-4496-b4f8-ef64936a15b1',

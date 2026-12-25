@@ -4,7 +4,7 @@
      %LOCALAPPDATA%\Kinhin, where a user's settings, tokens and logs are. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- The upgrade code is how a new version finds the old one. It must never change. -->
-  <Product Id="*" Name="kinhin" Language="1033" Codepage="1252" Version="$(var.MsiVersion)"
+  <Product Id="*" Name="Kinhin" Language="1033" Codepage="1252" Version="$(var.MsiVersion)"
            Manufacturer="Rabin Apps, LLC" UpgradeCode="0E69C52F-E68C-4A73-8469-A212150E9E92">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
              Description="kinhin $(var.Version)" Manufacturer="Rabin Apps, LLC" />
@@ -30,7 +30,7 @@
           <Component Id="App" Guid="*">
             <File Id="App" Source="$(var.Stage)/kinhin_app.exe" KeyPath="yes">
               <!-- The id is the one that the app shows notifications with (lib/desktop/native_notifier.dart). -->
-              <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="kinhin" WorkingDirectory="INSTALLFOLDER"
+              <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Kinhin" WorkingDirectory="INSTALLFOLDER"
                         Description="Run CI jobs on this machine">
                 <ShortcutProperty Key="System.AppUserModel.ID" Value="com.RabinApps.kinhinApp" />
               </Shortcut>

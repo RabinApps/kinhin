@@ -938,7 +938,7 @@ class _Translations$tray$he extends Translations$tray$en {
   @override
   String get openTasks => 'פתיחת משימות…';
   @override
-  String get open => 'פתיחת kinhin';
+  String get open => 'פתיחת Kinhin';
   @override
   String get setup => 'Setup…';
   @override
@@ -2754,15 +2754,15 @@ class _Translations$menu$app$he extends Translations$menu$app$en {
 
   // Translations
   @override
-  String get about => 'אודות kinhin';
+  String get about => 'אודות Kinhin';
   @override
-  String get hide => 'הסתרת kinhin';
+  String get hide => 'הסתרת Kinhin';
   @override
   String get hideOthers => 'הסתרת האחרים';
   @override
   String get showAll => 'הצגת הכול';
   @override
-  String get quit => 'יציאה מ-kinhin';
+  String get quit => 'יציאה מ-Kinhin';
 }
 
 // Path: menu.edit

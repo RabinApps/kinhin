@@ -105,7 +105,7 @@ TrayMenu trayMenu(
       FleetState.checking || FleetState.unreachable || FleetState.stopped => t.tray.label.notRunning,
     },
     entries: [
-      const TrayAction('kinhin'),
+      const TrayAction('Kinhin'),
       for (final line in t.trayStatus(
         state: state,
         status: status,
