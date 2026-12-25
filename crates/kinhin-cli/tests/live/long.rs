@@ -13,6 +13,9 @@ const ASLEEP: Duration = Duration::from_secs(70);
 const WARM_UP: usize = 10;
 /// How much more memory it may have at the end, in KB. An allocator does not give back every page.
 const GROWTH: u64 = 12 * 1024;
+/// How many more files it may have open: a connection to the server or to Docker stays for a while. Each round starts two
+/// jobs, so what leaks is far more.
+const CONNECTIONS: usize = 3;
 
 /// What one daemon had after each round, with nothing left to do.
 #[derive(Default)]
@@ -43,16 +46,20 @@ impl Sizes {
             all.sort_unstable();
             all[all.len() / 2]
         };
-        let files = |sizes: &[Size]| sizes.iter().map(|size| size.files).min();
+        let files = |sizes: &[Size]| sizes.iter().map(|size| size.files).min().unwrap();
         println!(
-            "memory {} -> {} KB, files {:?} -> {:?}",
+            "memory {} -> {} KB, files {} -> {}",
             memory(first),
             memory(last),
             files(first),
             files(last)
         );
         assert!(memory(last) <= memory(first) + GROWTH, "the memory grows: {:?}", self.0);
-        assert!(files(last) <= files(first), "open files pile up: {:?}", self.0);
+        assert!(
+            files(last) <= files(first) + CONNECTIONS,
+            "open files pile up: {:?}",
+            self.0
+        );
     }
 }
 
