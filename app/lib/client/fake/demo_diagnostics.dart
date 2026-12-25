@@ -7,38 +7,7 @@ import '../../schema/doctor_report.dart';
 const demoReport = DoctorReport(
   demoReply,
   commandLineTools: ToolCheck(ok: true, state: 'Installed', version: '16.1'),
-  tart: ToolCheck(ok: true, state: 'healthy', version: '0.31.0'),
-  baseImage: BaseImageCheck(
-    ok: true,
-    reference: 'ghcr.io/cirruslabs/macos-tahoe-base:latest',
-    warning: "tag 'latest' is mutable. Pin a digest so rebuilds are reproducible.",
-  ),
-  appleContainer: RuntimeCheck(
-    ok: false,
-    image: 'kinhin-linux',
-    imageFound: false,
-    note:
-        "container is ad-hoc signed and its data is on an external volume. Install Apple's signed package "
-        'instead.',
-  ),
-  images: 'tart 45 GB · container 4 GB',
-  unusedImages: '2 unused image(s) (up to ~3 GB allocated) — review with: kinhin image prune',
-  network: NetworkCheck(
-    softnetEnabled: true,
-    softnetRequired: true,
-    softnetInstalled: true,
-    sharedCacheWritable: false,
-    sharedGuests: ['bitbucket'],
-  ),
-  storage: [
-    StorageCheck(
-      key: 'container_app_root',
-      path: '/Volumes/Slow/container',
-      ok: false,
-      problem: 'the volume does not have ownership enabled',
-      fix: 'run `sudo diskutil enableOwnership /Volumes/Slow`',
-    ),
-  ],
+  sharing: SharingCheck(cacheWritable: false, guests: ['bitbucket']),
   registryCache: RegistryCacheCheck(
     running: true,
     address: '127.0.0.1:5000',
@@ -69,9 +38,18 @@ const demoReply = DoctorReply(
     DoctorReplyCheck(id: 'tart', title: 'Tart', ok: true, detail: '0.31.0'),
     DoctorReplyCheck(id: 'container', title: 'Apple container', ok: false, detail: 'image not found: kinhin-linux'),
   ],
+  container: DoctorReplyContainer(
+    ok: true,
+    state: 'ready',
+    image: 'kinhin-linux',
+    imageFound: false,
+    fix: 'kinhin image prepare --container --target kinhin-linux',
+  ),
   diskPressure: DoctorReplyDiskPressure(freeGb: 8, instanceDiskGb: 50, reserveGb: 20, runtime: 'tart'),
   dockerAvailability: DoctorReplyDockerAvailability(installed: false, supported: true),
   host: DoctorReplyHost(arm64: true, freeDiskGb: 210, logicalCores: 10, memoryGb: 32),
+  imagePrune: DoctorReplyImagePrune(command: 'kinhin image prune', count: 2, reclaimGb: 3),
+  imageTotalGb: {'tart': 45, 'container': 4},
   notChecked: [],
   ready: false,
   sandbox: DoctorReplySandbox(
@@ -94,7 +72,30 @@ const demoReply = DoctorReply(
     ),
     ok: true,
     refusedAccounts: [],
+    softnetEnabled: true,
+    softnetInstalled: true,
+    softnetRequired: true,
     warnings: [],
+  ),
+  storage: DoctorReplyStorage(
+    ok: false,
+    paths: [
+      DoctorReplyStoragePath(
+        key: 'container_app_root',
+        path: '/Volumes/Slow/container',
+        ok: false,
+        problem: 'the volume does not have ownership enabled',
+        fix: 'run `sudo diskutil enableOwnership /Volumes/Slow`',
+      ),
+    ],
+  ),
+  tart: DoctorReplyTart(ok: true, repairCommands: [], state: 'healthy'),
+  tartBaseImage: DoctorReplyTartBaseImage(
+    ok: true,
+    pinned: false,
+    reference: 'ghcr.io/cirruslabs/macos-tahoe-base:latest',
+    state: 'known',
+    warning: "tag 'latest' is mutable. Pin a digest so rebuilds are reproducible.",
   ),
 );
 

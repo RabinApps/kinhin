@@ -2,7 +2,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../schema/pipeline.dart';
 import '../schema/queue_eta.dart';
-import '../schema/video.dart';
 
 /// Pipelines with their jobs, steps and output, the queue's work on the forges and its ETA, and the two tools that run
 /// beside the fleet: the test of a workflow and the video builder.
@@ -27,15 +26,15 @@ abstract interface class PipelinesClient {
 
   /// The videos in the folder [repository]. `JobKind.makeVideo` builds one, with the arguments `repository`, `video` and
   /// `fast`.
-  Future<VideoFolder> videos(String repository);
+  Future<VideoProjectsReply> videos(String repository);
 
   /// Writes a first version of the video [name], and returns the videos with it.
-  Future<VideoFolder> createVideo(String repository, String name);
+  Future<VideoProjectsReply> createVideo(String repository, String name);
 
-  /// Looks for free music.
-  Future<MusicSearch> searchMusic(String query);
+  /// Looks for free music in the video image and, over the internet, at Openverse.
+  Future<VideoMusicSearchReply> searchMusic(String query);
 
-  /// Puts [track] into [video]. Returns null when that is done, or the lines that the user must add to the video's file,
-  /// when the daemon cannot edit it.
-  Future<String?> addMusic(String repository, String video, MusicTrack track);
+  /// Puts [track] into [video]. The answer has the lines that the user must add to the video's file when the daemon cannot
+  /// edit it.
+  Future<VideoMusicAddReply> addMusic(String repository, String video, VideoMusicTrack track);
 }

@@ -42,14 +42,18 @@
     },
     "showFailed": "Couldn't open the folder",
     "imageNote": "Builds run in a container (Apple container or Docker); the first build downloads the video image.",
+    "reach": "The build runs in a container that sees all of {folder}, also .git and files such as .env. It runs the project’s own scripts and can reach the internet, so build only videos you trust.",
     "make": "Make Video",
     "music": "Music",
     "searchHint": "Search free music (CC0 and public domain)",
+    "searchNote": "Your search words go to Openverse.",
     "search": "Search",
     "addToVideo": "Add to video",
     "builtIn": "built in",
+    "current": "Music in this video: {track}",
     "added": "Added “{title}” to {video}.",
     "saved": "Saved “{title}”. Add this to the video's config:\n{lines}",
+    "credit": "Name this track with the video: {credit}",
     "license": "Licenses are as declared by the source. You are responsible for how you use a track."
   }
 }

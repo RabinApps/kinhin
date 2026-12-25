@@ -42,6 +42,12 @@ extension HealthText on Translations {
       :diskPressure,
       :security,
       :blockedTasks,
+      :tart,
+      :tartBaseImage,
+      :container,
+      :imageTotalGb,
+      :imagePrune,
+      :storage,
     ) = report.reply;
     final skipped = skippedParts(report, onMac: onMac);
     return [
@@ -54,33 +60,20 @@ extension HealthText on Translations {
           [tools.state, ?tools.version].join(' · '),
           if (!tools.ok) ?tools.fix,
         ], ok: tools.ok),
-      if (report.tart case final tart?)
-        CheckView(
-          t.tart,
-          [
-            [if (tart.ok) t.healthy else tart.state, ?tart.version].join(' · '),
-          ],
-          ok: tart.ok,
-          command: tart.fix,
-        ),
+      if (tart != null) _tart(tart, report.reply.checks),
       for (final check in report.tartChecks) _inItsWords(check),
-      if (report.baseImage case final image?)
+      // One that is pinned and there has nothing to say.
+      if (tartBaseImage case DoctorReplyTartBaseImage(:final ok, :final reference, :final fix, :final warning)
+          when !ok || warning != null)
         CheckView(
           t.baseImage,
           [
-            [image.reference, ?image.fix].join(' — '),
+            [reference, ?fix].join(' — '),
           ],
-          ok: image.ok,
-          warning: image.warning,
+          ok: ok,
+          warning: warning,
         ),
-      if (report.appleContainer case final runtime?)
-        CheckView(
-          t.container,
-          _runtime(runtime.image, found: runtime.imageFound, fix: runtime.fix, missing: t.containerImageMissing),
-          ok: runtime.ok,
-          warning: runtime.note,
-        ),
-      // The Rust daemon has nothing else about it, and Swift's has no such rows.
+      if (container != null) _container(container),
       for (final check in report.containerChecks) _inItsWords(check),
       if (docker != null)
         CheckView(
@@ -103,8 +96,18 @@ extension HealthText on Translations {
           ok: hostRuntime.ok,
           warning: hostRuntime.warning,
         ),
-      if (report.images case final images?) CheckView(t.images, [images], ok: true),
-      if (report.unusedImages case final images?) CheckView(t.unusedImages, [images], ok: true),
+      if (imageTotalGb != null)
+        CheckView(t.images, [
+          [for (final MapEntry(key: runtime, value: size) in imageTotalGb.entries) '$runtime ${_gigabytes(size)}']
+              .join(' · '),
+        ], ok: true),
+      if (imagePrune case DoctorReplyImagePrune(:final count, :final reclaimGb, :final command))
+        CheckView(
+          t.unusedImages,
+          [if (reclaimGb == null) '$count' else t.unusedImagesDetail(count: count, size: _gigabytes(reclaimGb))],
+          ok: true,
+          command: command,
+        ),
       if (capacity != null)
         CheckView(t.capacity, [
           (onMac ? t.capacityDetail.call : t.capacityDetailMachine.call)(
@@ -113,6 +116,7 @@ extension HealthText on Translations {
             limit: capacity.bindingConstraint,
           ),
         ], ok: capacity.fits),
+      for (final check in report.roomChecks) _inItsWords(check),
       if (diskPressure != null)
         CheckView(t.diskPressure, [
           t.diskPressureDetail(
@@ -126,9 +130,9 @@ extension HealthText on Translations {
         CheckView(
           t.isolation,
           [
-            if (report.network case final network?)
-              switch (_softnet(network)) {
-                _Softnet.missing => t.softnetMissing(fix: network.fix ?? 'install softnet'),
+            if (_softnet(security) case final softnet?)
+              switch (softnet) {
+                _Softnet.missing => t.softnetMissing(fix: _softnetFix),
                 _Softnet.on => t.softnetOn,
                 _Softnet.strictOnly => t.softnetStrict,
                 _Softnet.off => t.softnetOff,
@@ -149,7 +153,7 @@ extension HealthText on Translations {
           CheckView(t.toolchainCache, [t.cachedEmpty(size: fileSize(totalBytes))], ok: false)
         else
           CheckView(t.toolchainCache, [t.cached(size: fileSize(totalBytes))], ok: true),
-      for (final storage in report.storage) _storage(storage),
+      for (final folder in storage?.paths ?? const <DoctorReplyStoragePath>[]) _storage(folder),
       if (report.registryCache case final cache?) _registryCache(cache),
       if (imageNotice case final notice? when notice.isNotEmpty) CheckView(t.projectImages, [notice], ok: true),
       if (skipped.isNotEmpty) CheckView(t.notChecked, [t.notCheckedDetail(names: skipped.join(', '))], ok: null),
@@ -162,9 +166,9 @@ extension HealthText on Translations {
     final t = diagnostics.posture;
     final none = diagnostics.health.none;
     final DoctorReply(:security, :sandbox, :hostRuntime) = report.reply;
-    final network = report.network;
+    final sharing = report.sharing;
     CheckView skipped(String title) => CheckView(title, [t.notChecked], ok: null);
-    final softnet = network == null ? null : _softnet(network);
+    final softnet = security == null ? null : _softnet(security);
     final looked = security != null || report.skips(DoctorPart.security);
     final unisolated = {
       ...?security?.isolation.unisolated,
@@ -172,19 +176,19 @@ extension HealthText on Translations {
       ...unisolatedTasks,
     };
     return [
-      if (network != null)
+      if (softnet != null)
         CheckView(
           'Softnet',
           [
-            switch (softnet!) {
+            switch (softnet) {
               _Softnet.missing => t.softnetMissing,
               _Softnet.on => t.softnetOn,
               _Softnet.strictOnly => t.softnetStrict,
               _Softnet.off => t.softnetOff,
             },
           ],
-          ok: softnet == _Softnet.on && network.softnetInstalled,
-          warning: network.fix,
+          ok: softnet == _Softnet.on,
+          command: softnet == _Softnet.missing ? _softnetFix : null,
         )
       // It is a part of Tart.
       else if (onMac && looked)
@@ -204,20 +208,20 @@ extension HealthText on Translations {
         _sandboxUsers(found)
       else if (onMac && report.skips(DoctorPart.sandboxUsers))
         skipped(diagnostics.checks.parts.sandboxUsers),
-      if (network != null)
+      if (sharing != null)
         CheckView(t.sharedGuests, [
-          if (network.sharedGuests.isEmpty) none else t.sharedGuestsDetail(names: network.sharedGuests.join(', ')),
-        ], ok: network.sharedGuests.isEmpty)
+          if (sharing.guests.isEmpty) none else t.sharedGuestsDetail(names: sharing.guests.join(', ')),
+        ], ok: sharing.guests.isEmpty)
       else if (looked)
         skipped(t.sharedGuests),
       if (security != null)
         CheckView(t.unisolated, [if (unisolated.isEmpty) none else unisolated.join(', ')], ok: unisolated.isEmpty)
       else if (looked)
         skipped(t.unisolated),
-      if (network != null)
+      if (sharing != null)
         CheckView(t.sharedCache, [
-          if (network.sharedCacheWritable) t.sharedCacheWritable else t.sharedCacheSafe,
-        ], ok: !network.sharedCacheWritable)
+          if (sharing.cacheWritable) t.sharedCacheWritable else t.sharedCacheSafe,
+        ], ok: !sharing.cacheWritable)
       else if (looked)
         skipped(t.sharedCache),
       if (security != null)
@@ -283,6 +287,37 @@ extension HealthText on Translations {
     ], ok: true);
   }
 
+  /// The section says more than the check, except about a Tart that is not there.
+  CheckView _tart(DoctorReplyTart tart, List<DoctorReplyCheck> checks) {
+    final t = diagnostics.checks;
+    final missing = checks.where((check) => check.id == 'tart' && !check.ok).firstOrNull?.detail;
+    return CheckView(
+      t.tart,
+      [if (tart.ok) t.healthy else tart.reason ?? missing ?? tart.state],
+      ok: tart.ok,
+      command: tart.repairCommands.firstOrNull,
+    );
+  }
+
+  CheckView _container(DoctorReplyContainer container) {
+    final t = diagnostics.checks;
+    final DoctorReplyContainer(:ok, :image, :imageFound, :fix, :state) = container;
+    return CheckView(
+      t.container,
+      [
+        if (!ok)
+          fix ?? state
+        else if (imageFound)
+          t.imageReady(image: image)
+        else
+          t.containerImageMissing(image: image),
+      ],
+      ok: ok && imageFound,
+      // While it does not work, this is the reason.
+      command: ok ? fix : null,
+    );
+  }
+
   List<String> _runtime(
     String image, {
     required bool found,
@@ -307,9 +342,9 @@ extension HealthText on Translations {
     };
   }
 
-  CheckView _storage(StorageCheck storage) {
+  CheckView _storage(DoctorReplyStoragePath storage) {
     final t = diagnostics.checks;
-    final StorageCheck(:path, :mount, :problem, :fix) = storage;
+    final DoctorReplyStoragePath(:path, mountPoint: mount, :problem, :fix) = storage;
     return CheckView(t.storage(key: storage.key), [
       if (storage.ok)
         mount == null ? t.storageOk(path: path) : t.storageOn(path: path, mount: mount)
@@ -351,9 +386,17 @@ extension HealthText on Translations {
 /// How far Softnet keeps the runner VMs apart.
 enum _Softnet { missing, on, strictOnly, off }
 
-_Softnet _softnet(NetworkCheck security) => switch (security) {
-  NetworkCheck(softnetRequired: true, softnetInstalled: false) => _Softnet.missing,
-  NetworkCheck(softnetEnabled: true) => _Softnet.on,
-  NetworkCheck(softnetRequired: true) => _Softnet.strictOnly,
+/// Null when the daemon has no VMs to say it of.
+_Softnet? _softnet(DoctorReplySecurity security) => switch (security) {
+  DoctorReplySecurity(softnetEnabled: null) => null,
+  DoctorReplySecurity(softnetRequired: true, softnetInstalled: false) => _Softnet.missing,
+  DoctorReplySecurity(softnetEnabled: true) => _Softnet.on,
+  DoctorReplySecurity(softnetRequired: true) => _Softnet.strictOnly,
   _ => _Softnet.off,
 };
+
+/// Installs Tart with Softnet.
+const _softnetFix = 'kinhin setup repair tart';
+
+/// A size that the daemon rounds down.
+String _gigabytes(int size) => size > 0 ? '$size GB' : '<1 GB';

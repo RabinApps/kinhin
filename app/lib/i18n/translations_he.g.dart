@@ -1316,8 +1316,7 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   @override
   String imageReady({required Object image}) => 'מוכן — אימג\' ${image}';
   @override
-  String containerImageMissing({required Object image}) =>
-      'האימג\' ${image} עדיין לא נבנה (kinhin image prepare --container)';
+  String containerImageMissing({required Object image}) => 'האימג\' ${image} עדיין לא נבנה';
   @override
   String dockerImageMissing({required Object image}) =>
       'האימג\' ${image} עדיין לא נבנה (kinhin image prepare --docker)';
@@ -1333,6 +1332,8 @@ class _Translations$diagnostics$checks$he extends Translations$diagnostics$check
   String get images => 'שימוש בדיסק של אימג\'ים';
   @override
   String get unusedImages => 'אימג\'ים שאינם בשימוש';
+  @override
+  String unusedImagesDetail({required Object count, required Object size}) => '${count}, עד ${size}';
   @override
   String get capacity => 'קיבולת';
   @override
@@ -5678,11 +5679,16 @@ class _Translations$tools$video$he extends Translations$tools$video$en {
   @override
   String get imageNote => 'בנייה רצה בקונטיינר (Apple container או Docker); הבנייה הראשונה מורידה את אימג\' הווידאו.';
   @override
+  String reach({required Object folder}) =>
+      'הבנייה רצה בקונטיינר שרואה את כל ${folder}, כולל ‎.git וקבצים כמו ‎.env. היא מריצה את הסקריפטים של הפרויקט ויכולה לגשת לאינטרנט, לכן כדאי לבנות רק סרטונים מהימנים.';
+  @override
   String get make => 'יצירת סרטון';
   @override
   String get music => 'מוזיקה';
   @override
   String get searchHint => 'חיפוש מוזיקה חופשית (CC0 ונחלת הכלל)';
+  @override
+  String get searchNote => 'מילות החיפוש נשלחות אל Openverse.';
   @override
   String get search => 'חיפוש';
   @override
@@ -5690,10 +5696,14 @@ class _Translations$tools$video$he extends Translations$tools$video$en {
   @override
   String get builtIn => 'מובנה';
   @override
+  String current({required Object track}) => 'המוזיקה בסרטון הזה: ${track}';
+  @override
   String added({required Object title, required Object video}) => '“${title}” נוסף ל-${video}.';
   @override
   String saved({required Object title, required Object lines}) =>
       '“${title}” נשמר. הוסיפו זאת לתצורת הסרטון:\n${lines}';
+  @override
+  String credit({required Object credit}) => 'יש לציין את הרצועה הזו לצד הסרטון: ${credit}';
   @override
   String get license => 'הרישיונות הם כפי שהמקור הצהיר. האחריות לשימוש ברצועה היא עליכם.';
 }

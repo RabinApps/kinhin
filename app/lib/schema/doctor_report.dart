@@ -5,18 +5,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 /// that nobody looked at it.
 final class DoctorReport {
   /// Creates the report.
-  const DoctorReport(
-    this.reply, {
-    this.commandLineTools,
-    this.tart,
-    this.baseImage,
-    this.appleContainer,
-    this.images,
-    this.unusedImages,
-    this.network,
-    this.storage = const [],
-    this.registryCache,
-  });
+  const DoctorReport(this.reply, {this.commandLineTools, this.sharing, this.registryCache});
 
   /// The daemon's answer to `doctor`. Its `ready` and `checks` say nothing about what [skips].
   final DoctorReply reply;
@@ -24,44 +13,32 @@ final class DoctorReport {
   /// Whether the daemon did not check [part].
   bool skips(DoctorPart part) => reply.notChecked.contains(part.raw);
 
-  /// What the daemon's list of checks says about Apple container: its program, kernel and images. It is empty when the
-  /// config does not use it.
-  Iterable<DoctorReplyCheck> get containerChecks => reply.checks.where((check) => check.id.startsWith('container-'));
+  /// Whether the daemon said how the VMs are kept off the network of the Mac.
+  bool get hasSoftnet => reply.security?.softnetEnabled != null;
 
-  /// What the daemon's list of checks says about Tart: its program, Softnet and the images of the VMs. It is empty when the
-  /// config does not use it, or when the daemon has the sections [tart] and [baseImage].
-  Iterable<DoctorReplyCheck> get tartChecks => tart == null
-      ? reply.checks.where((check) => _tart.contains(check.id) || check.id.startsWith(_namedImage))
-      : const [];
+  /// What the daemon's list of checks says about Apple container. The section of the reply has all of it but the kernel.
+  Iterable<DoctorReplyCheck> get containerChecks => reply.checks.where(
+    (check) => check.id.startsWith('container-') && (reply.container == null || check.id == 'container-kernel'),
+  );
 
-  static const _tart = {'tart', 'tart-rollback', 'softnet', 'image'};
+  /// What the daemon's list of checks says about Tart: its program, Softnet and the images of the VMs. What a section of
+  /// the reply has is left out.
+  Iterable<DoctorReplyCheck> get tartChecks => reply.checks.where(
+    (check) => switch (check.id) {
+      'tart' || 'tart-rollback' => reply.tart == null,
+      'softnet' => !hasSoftnet,
+      final id => id == 'image' || id.startsWith('image-'),
+    },
+  );
 
-  /// The start of the ids of the checks for the images under `images:`.
-  static const _namedImage = 'image-';
+  /// The runners that are too big for this machine.
+  Iterable<DoctorReplyCheck> get roomChecks => reply.checks.where((check) => check.id.startsWith('room-'));
 
   /// Apple's Command Line Tools.
   final ToolCheck? commandLineTools;
 
-  /// Tart.
-  final ToolCheck? tart;
-
-  /// The configured `base_image`, only when there is something to say about it.
-  final BaseImageCheck? baseImage;
-
-  /// Apple container, when the config uses it.
-  final RuntimeCheck? appleContainer;
-
-  /// The disk space that images take, one line in the daemon's words.
-  final String? images;
-
-  /// The unused images and how to remove them, one line in the daemon's words.
-  final String? unusedImages;
-
-  /// The network of the runner VMs, and what jobs share. The rest of what weakens isolation is in [reply].
-  final NetworkCheck? network;
-
-  /// The folders that the config places somewhere else.
-  final List<StorageCheck> storage;
+  /// What jobs share. The rest of what weakens isolation is in [reply].
+  final SharingCheck? sharing;
 
   /// The cache of Docker Hub images; null when it is off.
   final RegistryCacheCheck? registryCache;
@@ -137,98 +114,16 @@ final class ToolCheck {
   final String? fix;
 }
 
-/// The image that macOS VMs are made from.
-final class BaseImageCheck {
+/// What jobs share.
+final class SharingCheck {
   /// Creates the check.
-  const BaseImageCheck({required this.ok, required this.reference, required this.warning, this.fix});
-
-  /// Whether it can be used.
-  final bool ok;
-
-  /// Its name.
-  final String reference;
-
-  /// What to know about it.
-  final String warning;
-
-  /// How to repair it.
-  final String? fix;
-}
-
-/// Whether a container runtime is ready for jobs.
-final class RuntimeCheck {
-  /// Creates the check.
-  const RuntimeCheck({required this.ok, required this.image, required this.imageFound, this.fix, this.note});
-
-  /// Whether it works.
-  final bool ok;
-
-  /// The image of its runners.
-  final String image;
-
-  /// Whether that image is on the machine.
-  final bool imageFound;
-
-  /// What is wrong and how to repair it.
-  final String? fix;
-
-  /// What else to know about it, such as how it was installed.
-  final String? note;
-}
-
-/// The network of the runner VMs, and what jobs share.
-final class NetworkCheck {
-  /// Creates the check.
-  const NetworkCheck({
-    required this.softnetEnabled,
-    required this.softnetRequired,
-    required this.softnetInstalled,
-    required this.sharedCacheWritable,
-    this.sharedGuests = const [],
-    this.fix,
-  });
-
-  /// Whether every runner VM boots behind Softnet.
-  final bool softnetEnabled;
-
-  /// Whether some VM needs Softnet.
-  final bool softnetRequired;
-
-  /// Whether Softnet is installed.
-  final bool softnetInstalled;
+  const SharingCheck({required this.cacheWritable, this.guests = const []});
 
   /// Whether a job can write to the cache that all jobs read.
-  final bool sharedCacheWritable;
+  final bool cacheWritable;
 
   /// The accounts whose runners share a guest and can read each other's credentials.
-  final List<String> sharedGuests;
-
-  /// The command that installs Softnet.
-  final String? fix;
-}
-
-/// One folder that the config places somewhere else.
-final class StorageCheck {
-  /// Creates the check.
-  const StorageCheck({required this.key, required this.path, required this.ok, this.mount, this.problem, this.fix});
-
-  /// Its key in `config.yaml`.
-  final String key;
-
-  /// Where it is.
-  final String path;
-
-  /// Whether it can be used.
-  final bool ok;
-
-  /// The volume it is on.
-  final String? mount;
-
-  /// What is wrong with it.
-  final String? problem;
-
-  /// How to repair it.
-  final String? fix;
+  final List<String> guests;
 }
 
 /// The cache of Docker Hub images.

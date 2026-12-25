@@ -54,6 +54,7 @@ import 'package:kinhin_app/state/task_form_controller.dart';
 import 'package:kinhin_app/state/tasks_controller.dart';
 import 'package:kinhin_app/state/telemetry_controller.dart';
 import 'package:kinhin_app/ui/pages/accounts/accounts_words.dart';
+import 'package:kinhin_app/ui/pages/diagnostics/health_text.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_app/ui/pages/isolation/account_level.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -436,6 +437,8 @@ ${_start}tasks:
     expect(reply.security!.ok, isFalse);
     expect(reply.security!.refusedAccounts, ['gitea']);
     expect(reply.security!.warnings.join(), contains('isolation: strict refuses this: 127.0.0.1'));
+    expect(reply.notChecked, isNot(contains('storage')));
+    expect(reply.storage?.paths, isNull, reason: 'no folder is somewhere else');
     // What the app shows when the user types that server is the same reason.
     const question = ForgeProbeRequest(
       forge: ForgeId.gitea,
@@ -614,6 +617,64 @@ jobs:
       expect(status.state, JobState.succeeded);
       expect(status.lines.join(), contains('one'));
     }
+  });
+
+  test('videos: a new one, the music it gets, and a build', () async {
+    final it = await _World.start(_start);
+    final pipelines = it.client.pipelines;
+    await expectLater(pipelines.videos('${it.folder.path}/none'), throwsA(isA<DaemonRefused>()));
+    final web = Directory('${it.folder.path}/web')..createSync();
+    Directory('${web.path}/.git').createSync();
+    expect((await pipelines.videos(web.path)).videos, isEmpty);
+    final made = await pipelines.createVideo(web.path, 'launch');
+    expect(made.videos, ['launch']);
+    expect(made.repository, web.path);
+    expect(made.outputPath, startsWith(web.path));
+    await expectLater(pipelines.createVideo(web.path, 'launch'), throwsA(isA<DaemonRefused>()));
+
+    // Without the internet it still knows the music of its own image.
+    final found = await pipelines.searchMusic('light');
+    final track = found.tracks.firstWhere((track) => track.builtIn);
+    expect(track.license, isNotEmpty);
+    final added = await pipelines.addMusic(web.path, 'launch', track);
+    expect(added.lines, isNull, reason: 'it could write that itself');
+    expect((await pipelines.videos(web.path)).music.single.track, track.id);
+    await expectLater(pipelines.addMusic(web.path, 'none', track), throwsA(isA<DaemonRefused>()));
+
+    final jobs = it.client.jobs;
+    const kind = JobKind.makeVideo;
+    await expectLater(
+      jobs.start(JobRequest(kind, arguments: {'repository': web.path, 'video': 'none', 'fast': true})),
+      throwsA(isA<DaemonRefused>()),
+    );
+    final request = JobRequest(kind, arguments: {'repository': web.path, 'video': 'launch', 'fast': true});
+    final String id;
+    try {
+      id = await jobs.start(request);
+    } on DaemonRefused catch (refusal) {
+      expect(refusal.message, contains('videos build in a container'));
+      return markTestSkipped('no container runtime runs here');
+    }
+    if (await jobs.current() case final current?) expect((current.id, current.request.kind), (id, kind));
+    await jobs.cancel(id);
+    var status = await jobs.status(id, fromLine: 0);
+    for (var tries = 0; status.state == JobState.running && tries < 300; tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      status = await jobs.status(id, fromLine: 0);
+    }
+    expect(status.state, isNot(JobState.running));
+  });
+
+  test('a folder that the config puts somewhere else has a row in the health check', () async {
+    final it = await _World.start('${_start}toolchain_cache_path: /mnt/none/cache\n');
+    final report = await it.client.diagnostics.doctor();
+    final row = AppLocale.en
+        .buildSync()
+        .healthChecks(report, onMac: Platform.isMacOS)
+        .where((row) => row.title.startsWith('Storage'));
+    expect(row.single.title, 'Storage · toolchain_cache_path');
+    expect(row.single.details.single, contains('/mnt/none/cache'));
+    expect(row.single.ok, report.reply.storage!.ok);
   });
 
   test('the choices of the wizard', () async {

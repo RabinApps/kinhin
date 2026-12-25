@@ -42,14 +42,18 @@
     },
     "showFailed": "Impossible d’ouvrir le dossier",
     "imageNote": "Les builds s’exécutent dans un conteneur (conteneur Apple ou Docker) ; le premier build télécharge l’image vidéo.",
+    "reach": "Le build s’exécute dans un conteneur qui voit tout {folder}, y compris .git et des fichiers comme .env. Il lance les scripts du projet et peut accéder à Internet : ne construisez que des vidéos de confiance.",
     "make": "Créer la vidéo",
     "music": "Musique",
     "searchHint": "Rechercher de la musique libre (CC0 et domaine public)",
+    "searchNote": "Vos mots de recherche sont envoyés à Openverse.",
     "search": "Rechercher",
     "addToVideo": "Ajouter à la vidéo",
     "builtIn": "intégrée",
+    "current": "Musique de cette vidéo : {track}",
     "added": "« {title} » ajouté à {video}.",
     "saved": "« {title} » enregistré. Ajoutez ceci à la config de la vidéo :\n{lines}",
+    "credit": "Mentionnez ce morceau avec la vidéo : {credit}",
     "license": "Les licences sont celles déclarées par la source. Vous êtes responsable de l’usage que vous faites d’un morceau."
   }
 }

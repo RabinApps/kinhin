@@ -47,8 +47,11 @@ void main() {
       ),
     );
     await jobs.start(const JobRequest(JobKind.testWorkflow, arguments: {'path': '/web/ci.yml', 'job': 'build'}));
+    await jobs.start(
+      const JobRequest(JobKind.makeVideo, arguments: {'repository': '/web', 'video': 'launch', 'fast': true}),
+    );
     await jobs.cancel('7');
-    expect(daemon.calls.map((call) => call.$1), [...List.filled(6, 'job_start'), 'job_cancel']);
+    expect(daemon.calls.map((call) => call.$1), [...List.filled(7, 'job_start'), 'job_cancel']);
     expect(daemon.calls.map((call) => call.$2), [
       {'kind': 'prepare_image', 'runtime': 'docker', 'image': 'x'},
       {'kind': 'install', 'runtime': 'tart', 'method': 'brew'},
@@ -60,6 +63,7 @@ void main() {
         'timeoutSeconds': 60,
       },
       {'kind': 'test_workflow', 'path': '/web/ci.yml', 'job': 'build'},
+      {'kind': 'make_video', 'repository': '/web', 'video': 'launch', 'fast': true},
       {'id': '7'},
     ]);
   });
@@ -72,8 +76,9 @@ void main() {
       JobKind.installSandbox,
       JobKind.runCommand,
       JobKind.testWorkflow,
+      JobKind.makeVideo,
     ]);
-    await expectLater(jobs.start(const JobRequest(JobKind.makeVideo)), throwsA(isA<DaemonTooOld>()));
+    await expectLater(jobs.start(const JobRequest(JobKind.reset)), throwsA(isA<DaemonTooOld>()));
     expect(daemon.calls, isEmpty);
   });
 

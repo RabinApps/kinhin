@@ -13,7 +13,8 @@ extension DoctorWords on Translations {
   /// Whether the section of [part] is missing, and yet its checks are there.
   static bool _isInChecks(DoctorPart part, DoctorReport report) => switch (part) {
     DoctorPart.appleContainer => report.containerChecks.isNotEmpty,
-    DoctorPart.tart || DoctorPart.softnet || DoctorPart.baseImage => report.tartChecks.isNotEmpty,
+    DoctorPart.softnet => report.hasSoftnet || report.tartChecks.isNotEmpty,
+    DoctorPart.tart || DoctorPart.baseImage => report.tartChecks.isNotEmpty,
     _ => false,
   };
 

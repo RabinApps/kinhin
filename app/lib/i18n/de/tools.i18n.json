@@ -42,14 +42,18 @@
     },
     "showFailed": "Ordner konnte nicht geöffnet werden",
     "imageNote": "Builds laufen in einem Container (Apple-Container oder Docker); der erste Build lädt das Video-Image herunter.",
+    "reach": "Der Build läuft in einem Container, der {folder} vollständig sieht, auch .git und Dateien wie .env. Er führt die Skripte des Projekts aus und kann das Internet erreichen. Baue nur Videos, denen du vertraust.",
     "make": "Video erstellen",
     "music": "Musik",
     "searchHint": "Freie Musik suchen (CC0 und gemeinfrei)",
+    "searchNote": "Deine Suchwörter gehen an Openverse.",
     "search": "Suchen",
     "addToVideo": "Zum Video hinzufügen",
     "builtIn": "mitgeliefert",
+    "current": "Musik in diesem Video: {track}",
     "added": "„{title}“ zu {video} hinzugefügt.",
     "saved": "„{title}“ gesichert. Füge dies zur Konfiguration des Videos hinzu:\n{lines}",
+    "credit": "Nenne diesen Titel beim Video: {credit}",
     "license": "Lizenzen entsprechen den Angaben der Quelle. Du bist selbst dafür verantwortlich, wie du einen Titel verwendest."
   }
 }

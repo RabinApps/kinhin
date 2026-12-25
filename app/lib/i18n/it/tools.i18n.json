@@ -42,14 +42,18 @@
     },
     "showFailed": "Impossibile aprire la cartella",
     "imageNote": "Le build vengono eseguite in un container (container Apple o Docker); la prima build scarica l'immagine video.",
+    "reach": "La build viene eseguita in un container che vede tutto {folder}, compresi .git e file come .env. Esegue gli script del progetto e può accedere a Internet: crea solo video di cui ti fidi.",
     "make": "Crea video",
     "music": "Musica",
     "searchHint": "Cerca musica gratuita (CC0 e pubblico dominio)",
+    "searchNote": "Le parole cercate vengono inviate a Openverse.",
     "search": "Cerca",
     "addToVideo": "Aggiungi al video",
     "builtIn": "inclusa",
+    "current": "Musica di questo video: {track}",
     "added": "Aggiunto “{title}” a {video}.",
     "saved": "Salvato “{title}”. Aggiungere questo alla configurazione del video:\n{lines}",
+    "credit": "Cita questo brano insieme al video: {credit}",
     "license": "Le licenze sono quelle dichiarate dalla fonte. L'uso di un brano è responsabilità dell'utente."
   }
 }

@@ -62,6 +62,7 @@ void main() {
     expect(_action(tester, 'Make Video'), isNull);
     await _tap(tester, _button('Choose Repository…'));
     expect(find.text('/web'), findsOneWidget);
+    expect(find.textContaining('sees all of /web, also .git and files such as .env'), findsOneWidget);
     await _tap(tester, find.text('launch'));
     await _tap(tester, find.text('social/vertical').last);
     await _tap(tester, find.text('Build'));
@@ -141,9 +142,13 @@ void main() {
     expect(find.text('holizna · 2m 05s · freesound · CC0'), findsOneWidget);
     await _tap(tester, _button('Add to video').last);
     expect(find.text('Added “Lofi Loop” to launch.'), findsOneWidget);
-    client.pipelines.canEditVideo = false;
+    expect(find.text('Music in this video: Lofi Loop'), findsOneWidget);
+    client.pipelines
+      ..canEditVideo = false
+      ..musicCredit = 'First Light by kinhin';
     await _tap(tester, _button('Add to video').first);
     expect(find.textContaining('Saved “First Light”.'), findsOneWidget);
+    expect(find.text('Name this track with the video: First Light by kinhin'), findsOneWidget);
     client.failure = const DaemonRefused('offline');
     await _tap(tester, _button('Search'));
     expect(find.text('offline'), findsWidgets);
@@ -152,7 +157,9 @@ void main() {
 
   testLayout(
     'Make a video',
-    () => FakeKinhinClient(DemoFleet.running)..pipelines.canEditVideo = false,
+    () => FakeKinhinClient(DemoFleet.running)
+      ..pipelines.canEditVideo = false
+      ..pipelines.musicCredit = 'First Light by kinhin',
     open: (tester) async {
       (tester.element(find.byType(AppShell)).read<Desktop>() as FakeDesktop).choice = '/web';
       await _show(tester);

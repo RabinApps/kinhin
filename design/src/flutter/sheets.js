@@ -39,7 +39,20 @@ function toolchainImages(w) {
       return sRow(k, by, "acme/web", { sub: [".kinhin/config.yml honored", "Base image: kinhin-ci-linux"] }) - 8; });
   }));
 }
-function makeVideo() { return dlg("Make a video", "Launch videos built in a container", 560, (f, y, w) => { button(f, "Choose Video Config…", 20, y, {}); y += 44; field(f, "Video", "Select video config (kinhin.yml)", 20, y, w, { ph: true }); y += 62; segmented(f, ["Fast preview", "Build", "Cloud"], 1, 20, y, { iw: 110 }); y += 44; check(f, 20, y, true); text(f, "Show in Finder when done", 46, y, { size: 13 }); y += 32; text(f, "Builds download the video image on first run.", 20, y, { size: 12, color: K.mut, w }); return foot(f, y + 28, w, [["Make Video", true], ["Close"]]); }); }
+function makeVideo() {
+  return dlg("Make a video", "~/web", 560, (f, y, w) => {
+    button(f, "Change Repository…", 20, y, {}); y += 44; y = fld(f, "Video", "launch", y, w, { select: true });
+    field(f, "", "New video name (default: launch)", 20, y - 6, w - 110, { ph: true }); button(f, "New Video", 20 + w - 100, y - 4, {}); y += 38;
+    segmented(f, ["Fast preview", "Build"], 0, 20, y, { iw: 110 }); y += 44; check(f, 20, y, true); text(f, "Show in Finder when done", 46, y, { size: 13 }); y += 30;
+    y = para(f, "Builds run in a container (Apple container or Docker); the first build downloads the video image.", 20, y, w) + 6;
+    y = para(f, "The build runs in a container that sees all of ~/web, also .git and files such as .env. It runs the project’s own scripts and can reach the internet, so build only videos you trust.", 20, y, w, { color: K.warn }) + 12;
+    field(f, "Music", "Search free music (CC0 and public domain)", 20, y, w - 90, { ph: true }); button(f, "Search", 20 + w - 80, y + 21, {}); y += 62;
+    y = para(f, "Music in this video: Lofi Loop", 20, y, w) + 4; y = para(f, "Your search words go to Openverse.", 20, y, w) + 8;
+    for (const [n, sub] of [["First Light", "built in · CC0"], ["Lofi Loop", "holizna · 2m 05s · freesound · CC0"]]) y = sRow(f, y, n, { x: 20, w, sub, btn: "Add to video" });
+    y = para(f, "Licenses are as declared by the source. You are responsible for how you use a track.", 20, y + 2, w) + 12;
+    return foot(f, y, w, [["Make Video", true], ["Close"]]);
+  });
+}
 function runCommand(w = 520) { return dlg("Run a Command", "Runs once in a sandbox: in an empty folder, without network or your files. Nothing is scheduled.", w, (f, y, iw) => { y = fld(f, "Command", "for i in 1 2 3; do echo $i; done", y, iw, { mono: true }); y = fld(f, "Timeout", "30 min", y, iw, { select: true }); return foot(f, y + 4, iw, [["Cancel"], ["Run", true]]); }); }
 // A strict sandboxed task needs the sandbox users: what is wrong with them, and the command that puts it right.
 function usersNotice(f, y, w) { const put = (s, o) => { const t = text(f, s, 20, y, { size: 12, color: K.mut, w, ...o }); y += Math.ceil(t.height) + 6; }; put("The sandbox users aren't installed. Strict sandboxed tasks are refused until they are.", { color: K.warn }); put("Install the sandbox users and their tools in Terminal (one command):"); const h = codeBox(f, 20, y, w, ["sudo kinhin isolation install --install-tools"]); y += h + 8; button(f, "Copy command", 20, y, { h: 28 }); return y + 42; }

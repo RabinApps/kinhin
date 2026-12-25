@@ -1321,8 +1321,7 @@ class _Translations$diagnostics$checks$es extends Translations$diagnostics$check
   @override
   String imageReady({required Object image}) => 'listo — imagen ${image}';
   @override
-  String containerImageMissing({required Object image}) =>
-      'la imagen ${image} aún no está compilada (kinhin image prepare --container)';
+  String containerImageMissing({required Object image}) => 'la imagen ${image} aún no está compilada';
   @override
   String dockerImageMissing({required Object image}) =>
       'la imagen ${image} aún no está compilada (kinhin image prepare --docker)';
@@ -1339,6 +1338,8 @@ class _Translations$diagnostics$checks$es extends Translations$diagnostics$check
   String get images => 'Uso de disco de imágenes';
   @override
   String get unusedImages => 'Imágenes sin usar';
+  @override
+  String unusedImagesDetail({required Object count, required Object size}) => '${count}, hasta ${size}';
   @override
   String get capacity => 'Capacidad';
   @override
@@ -5741,11 +5742,16 @@ class _Translations$tools$video$es extends Translations$tools$video$en {
   String get imageNote =>
       'Las compilaciones se ejecutan en un contenedor (contenedor de Apple o Docker); la primera descarga la imagen de video.';
   @override
+  String reach({required Object folder}) =>
+      'La compilación se ejecuta en un contenedor que ve todo ${folder}, también .git y archivos como .env. Ejecuta los scripts del proyecto y puede acceder a internet, así que compila solo videos de confianza.';
+  @override
   String get make => 'Crear video';
   @override
   String get music => 'Música';
   @override
   String get searchHint => 'Buscar música libre (CC0 y dominio público)';
+  @override
+  String get searchNote => 'Las palabras de búsqueda se envían a Openverse.';
   @override
   String get search => 'Buscar';
   @override
@@ -5753,10 +5759,14 @@ class _Translations$tools$video$es extends Translations$tools$video$en {
   @override
   String get builtIn => 'incluida';
   @override
+  String current({required Object track}) => 'Música de este video: ${track}';
+  @override
   String added({required Object title, required Object video}) => 'Se agregó “${title}” a ${video}.';
   @override
   String saved({required Object title, required Object lines}) =>
       'Se guardó “${title}”. Agrega esto a la configuración del video:\n${lines}';
+  @override
+  String credit({required Object credit}) => 'Menciona esta pista junto al video: ${credit}';
   @override
   String get license =>
       'Las licencias son las declaradas por la fuente. Eres responsable del uso que hagas de una pista.';

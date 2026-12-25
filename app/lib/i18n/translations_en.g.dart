@@ -1455,9 +1455,8 @@ class Translations$diagnostics$checks$en {
   /// en: 'ready — image {image}'
   String imageReady({required Object image}) => 'ready — image ${image}';
 
-  /// en: 'image {image} not built yet (kinhin image prepare --container)'
-  String containerImageMissing({required Object image}) =>
-      'image ${image} not built yet (kinhin image prepare --container)';
+  /// en: 'image {image} not built yet'
+  String containerImageMissing({required Object image}) => 'image ${image} not built yet';
 
   /// en: 'image {image} not built yet (kinhin image prepare --docker)'
   String dockerImageMissing({required Object image}) => 'image ${image} not built yet (kinhin image prepare --docker)';
@@ -1479,6 +1478,9 @@ class Translations$diagnostics$checks$en {
 
   /// en: 'Unused images'
   String get unusedImages => 'Unused images';
+
+  /// en: '{count}, up to {size}'
+  String unusedImagesDetail({required Object count, required Object size}) => '${count}, up to ${size}';
 
   /// en: 'Capacity'
   String get capacity => 'Capacity';
@@ -7156,6 +7158,10 @@ class Translations$tools$video$en {
   String get imageNote =>
       'Builds run in a container (Apple container or Docker); the first build downloads the video image.';
 
+  /// en: 'The build runs in a container that sees all of {folder}, also .git and files such as .env. It runs the project’s own scripts and can reach the internet, so build only videos you trust.'
+  String reach({required Object folder}) =>
+      'The build runs in a container that sees all of ${folder}, also .git and files such as .env. It runs the project’s own scripts and can reach the internet, so build only videos you trust.';
+
   /// en: 'Make Video'
   String get make => 'Make Video';
 
@@ -7164,6 +7170,9 @@ class Translations$tools$video$en {
 
   /// en: 'Search free music (CC0 and public domain)'
   String get searchHint => 'Search free music (CC0 and public domain)';
+
+  /// en: 'Your search words go to Openverse.'
+  String get searchNote => 'Your search words go to Openverse.';
 
   /// en: 'Search'
   String get search => 'Search';
@@ -7174,12 +7183,18 @@ class Translations$tools$video$en {
   /// en: 'built in'
   String get builtIn => 'built in';
 
+  /// en: 'Music in this video: {track}'
+  String current({required Object track}) => 'Music in this video: ${track}';
+
   /// en: 'Added “{title}” to {video}.'
   String added({required Object title, required Object video}) => 'Added “${title}” to ${video}.';
 
   /// en: 'Saved “{title}”. Add this to the video's config: {lines}'
   String saved({required Object title, required Object lines}) =>
       'Saved “${title}”. Add this to the video\'s config:\n${lines}';
+
+  /// en: 'Name this track with the video: {credit}'
+  String credit({required Object credit}) => 'Name this track with the video: ${credit}';
 
   /// en: 'Licenses are as declared by the source. You are responsible for how you use a track.'
   String get license => 'Licenses are as declared by the source. You are responsible for how you use a track.';

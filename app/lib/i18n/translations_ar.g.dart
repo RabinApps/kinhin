@@ -1317,8 +1317,7 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   @override
   String imageReady({required Object image}) => 'جاهز — الصورة ${image}';
   @override
-  String containerImageMissing({required Object image}) =>
-      'الصورة ${image} لم تُبنَ بعد (kinhin image prepare --container)';
+  String containerImageMissing({required Object image}) => 'الصورة ${image} لم تُبنَ بعد';
   @override
   String dockerImageMissing({required Object image}) => 'الصورة ${image} لم تُبنَ بعد (kinhin image prepare --docker)';
   @override
@@ -1333,6 +1332,8 @@ class _Translations$diagnostics$checks$ar extends Translations$diagnostics$check
   String get images => 'استخدام قرص الصور';
   @override
   String get unusedImages => 'الصور غير المستخدمة';
+  @override
+  String unusedImagesDetail({required Object count, required Object size}) => '${count}، حتى ${size}';
   @override
   String get capacity => 'السعة';
   @override
@@ -5734,11 +5735,16 @@ class _Translations$tools$video$ar extends Translations$tools$video$en {
   @override
   String get imageNote => 'تعمل عمليات البناء في حاوية (حاوية Apple أو Docker)؛ يُنزّل أول بناء صورة الفيديو.';
   @override
+  String reach({required Object folder}) =>
+      'يعمل البناء في حاوية ترى كل محتوى ${folder}، بما فيه ‎.git وملفات مثل ‎.env. يشغّل البناء نصوص المشروع البرمجية ويمكنه الوصول إلى الإنترنت، لذا ابنِ فقط مقاطع الفيديو التي تثق بها.';
+  @override
   String get make => 'إنشاء الفيديو';
   @override
   String get music => 'الموسيقى';
   @override
   String get searchHint => 'ابحث عن موسيقى مجانية (CC0 والملك العام)';
+  @override
+  String get searchNote => 'تُرسل كلمات البحث إلى Openverse.';
   @override
   String get search => 'بحث';
   @override
@@ -5746,10 +5752,14 @@ class _Translations$tools$video$ar extends Translations$tools$video$en {
   @override
   String get builtIn => 'مضمّنة';
   @override
+  String current({required Object track}) => 'الموسيقى في هذا الفيديو: ${track}';
+  @override
   String added({required Object title, required Object video}) => 'تمت إضافة “${title}” إلى ${video}.';
   @override
   String saved({required Object title, required Object lines}) =>
       'تم حفظ “${title}”. أضف هذا إلى إعدادات الفيديو:\n${lines}';
+  @override
+  String credit({required Object credit}) => 'اذكر هذه المقطوعة مع الفيديو: ${credit}';
   @override
   String get license => 'التراخيص كما صرّح بها المصدر. أنت مسؤول عن كيفية استخدامك للمقطوعة.';
 }
