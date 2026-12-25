@@ -338,7 +338,12 @@ async fn a_vm_that_does_not_boot_is_removed(mode: Mode) {
     control.fail_next(RuntimeOperation::AwaitReady, || FakeError::new("no address").into());
     world.engine.start().await.unwrap();
     until_warm(&world).await;
-    assert!(world.logged("deleting instance (failed: no address)"));
+    // When it fails while a pass runs, that pass makes the new one, and only the next pass removes it.
+    world
+        .until_so("it is removed", |_| {
+            world.logged("deleting instance (failed: no address)")
+        })
+        .await;
     assert_eq!(made(&world).len(), 2);
     stop(world).await;
 }
