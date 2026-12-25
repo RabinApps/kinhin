@@ -1,4 +1,4 @@
-//! A stand-in for the Windows Credential Manager, on every system. Like the real one it does not tell capitals from small
+//! A stand-in for the Windows Credential Manager, on every system, and for the login keychain in the tests of its failures. Like the real one it does not tell capitals from small
 //! letters, also holds the entries of other programs, and has room for 2,560 bytes per entry.
 
 use std::any::Any;
@@ -26,7 +26,9 @@ type Specifiers = Option<(String, String)>;
 struct State {
     /// By name, in small letters.
     entries: BTreeMap<String, (Specifiers, Vec<u8>)>,
-    failure: Option<(Step, Error)>,
+    /// How many such calls still go well, and what the one after them fails with.
+    failure: Option<(Step, usize, Error)>,
+    is_keychain: bool,
 }
 
 /// One user's store. A clone is the same store.
@@ -34,9 +36,22 @@ struct State {
 pub(crate) struct FakeKeyring(Arc<Mutex<State>>);
 
 impl FakeKeyring {
+    /// One that stands in for the login keychain, which knows no persistence.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn keychain() -> Self {
+        let keyring = Self::default();
+        keyring.0.lock().unwrap().is_keychain = true;
+        keyring
+    }
+
     /// Makes the next `step` fail with `error`.
     pub(crate) fn fail(&self, step: Step, error: Error) {
-        self.0.lock().unwrap().failure = Some((step, error));
+        self.fail_later(step, 0, error);
+    }
+
+    /// Makes the `step` fail that comes after `before` others.
+    pub(crate) fn fail_later(&self, step: Step, before: usize, error: Error) {
+        self.0.lock().unwrap().failure = Some((step, before, error));
     }
 
     /// Stores `bytes` as another program would.
@@ -61,8 +76,13 @@ impl FakeKeyring {
 
     fn enter(&self, step: Step) -> Result<()> {
         let failure = &mut self.0.lock().unwrap().failure;
-        match failure.take_if(|(planned, _)| *planned == step) {
-            Some((_, error)) => Err(error),
+        let is_due = |(planned, before, _): &mut (Step, usize, Error)| {
+            let is_due = *planned == step && *before == 0;
+            *before -= usize::from(*planned == step && !is_due);
+            is_due
+        };
+        match failure.take_if(is_due) {
+            Some((_, _, error)) => Err(error),
             None => Ok(()),
         }
     }
@@ -78,7 +98,9 @@ impl CredentialStoreApi for FakeKeyring {
     }
 
     fn build(&self, service: &str, user: &str, modifiers: Option<&HashMap<&str, &str>>) -> Result<Entry> {
-        assert_eq!(modifiers, Some(&HashMap::from([("persistence", "Local")])));
+        let local = HashMap::from([("persistence", "Local")]);
+        let is_keychain = self.0.lock().unwrap().is_keychain;
+        assert_eq!(modifiers, (!is_keychain).then_some(&local));
         self.enter(Step::Build)?;
         let entry = self.entry(Some((service.to_owned(), user.to_owned())));
         Ok(Entry::new_with_credential(Arc::new(entry)))

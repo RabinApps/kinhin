@@ -1,6 +1,6 @@
 # Test plan for macOS and Windows
 
-> **Status:** Written 2026-12-24 from the code at `50aaf3eb`. No check in the "Hand" column has been done yet. It covers the Flutter app and the Rust daemon that replace the Swift app. The layers and the coverage rule are in [test-strategy.md](test-strategy.md); gates are only in the [README](README.md#7-gates).
+> **Status:** Written 2026-12-24 from the code at `50aaf3eb`. The first round on a Mac was done the same day: see [5.11](#511-results-of-the-first-round-on-a-mac). Windows has not been tried. It covers the Flutter app and the Rust daemon that replace the Swift app. The layers and the coverage rule are in [test-strategy.md](test-strategy.md); gates are only in the [README](README.md#7-gates).
 
 - [1. How to read it](#1-how-to-read-it)
 - [2. What stops us today](#2-what-stops-us-today)
@@ -38,8 +38,8 @@ Rules for every run:
 
 | # | System | Problem | Effect on testing |
 |---|---|---|---|
-| B1 | macOS | The Rust engine has no Keychain. A release build refuses every token (`crates/kinhin-core/src/credentials.rs`); `kinhin-macos-helper` ([09](09-macos-helper.md)) does not exist | The packaged app cannot finish its setup or run a job. Only a debug build with tokens in its environment can |
-| B2 | macOS | The sandbox for tasks needs the same helper | Sandboxed tasks are refused; the hostile tests cannot start |
+| B1 | macOS | The Rust engine had no Keychain. Solved on 2026-12-24: [it asks the Keychain itself](09-macos-helper.md#who-may-ask-for-a-token). A debug build still has none, on purpose | None |
+| B2 | macOS | The sandbox for tasks needs the same helper. Solved on 2026-12-24: `sandbox.check` and `detach` are made, and the hostile tests passed with them | None |
 | B3 | macOS | The Rust engine runs jobs in Tart VMs, but makes no images for them | An image has to be made with the Swift engine first |
 | B4 | Windows | The app looks for a Unix socket (`app/lib/rpc/socket_channel.dart`), the daemon serves a named pipe | The app never reaches the daemon. Only the CLI can be tested end to end |
 | B5 | Windows | There is no daemon service. `daemon install`, `restart` and `uninstall` end with exit code 4 | The daemon runs only in a terminal |
@@ -80,8 +80,8 @@ Preparation for all of them:
 1. Use a test machine and a new user account. Several checks remove config, tokens and sandbox users.
 2. Use a throwaway Gitea or Forgejo, and a test repository with one short job, one job that fails and one job of ten minutes. Never call a test container `kinhin-*`: the daemon would adopt and delete it.
 3. Take the packages from the artifacts of `App packages` for the commit under test.
-4. Until B1 is solved, run the Rust daemon on a Mac from a debug build: `cargo build -p kinhin-cli`, then `target/debug/kinhin daemon` with `KINHIN_TOKEN_STORE=env` and one `KINHIN_TOKEN_<NAME>` per account. That daemon cannot be installed as a service.
-   It uses the same socket, so the installed app connects to it. If a banner asks to replace it, do not: the app would install its own CLI, which B1 stops.
+4. To test on a Mac without its Keychain, run the Rust daemon from a debug build: `cargo build -p kinhin-cli`, then `target/debug/kinhin daemon` with `KINHIN_TOKEN_STORE=env` and one `KINHIN_TOKEN_<NAME>` per account. That daemon cannot be installed as a service.
+   It uses the same socket, so the installed app connects to it. If a banner asks to replace it, do not: the app would install its own CLI, which uses the Keychain.
 5. To look at the app without a daemon, use a debug build with `KINHIN_DEMO`. It shows made-up data, so it proves windows and menus, not the fleet.
 
 ## 5. macOS
@@ -93,10 +93,10 @@ Preparation for all of them:
 | M1 | + | Open the DMG, drag the app to Applications, open it | The window opens; the setup starts because there is no config | CI: `package (macos)` mounts the image, checks the signature and starts the app. Hand: the drag and the first window | Ready |
 | M2 | − | Download the DMG with a browser and open the app | With a Developer ID and notarization it opens after one question. Today macOS blocks it, because the app is only signed ad hoc | Hand | Fails until it is signed |
 | M3 | − | Start the app inside the DMG and install the daemon | Refused: "move kinhin.app to Applications, open it from there and try again" | CI: `package (macos)` | Ready |
-| M4 | + | Accept the offer of a command-line link, then run `kinhin version` in a new terminal | The version of the app. A `kinhin` that something else put there is not replaced | CI, stand-in; Hand | Ready |
-| M5 | + | Put the Flutter app over the last Swift release | Config, fleet state, launch mode and "Start the fleet at login" stay as they were; there is one app and one daemon | CI, stand-in: `old_preferences_test`, `autostart_migration_test`. Hand | Tokens blocked by B1 |
+| M4 | + | Accept the offer of a command-line link, then run `kinhin --version` in a new terminal | The version of the app. A `kinhin` that something else put there is not replaced | CI, stand-in; Hand | Ready |
+| M5 | + | Put the Flutter app over the last Swift release | Config, fleet state, launch mode and "Start the fleet at login" stay as they were; there is one app and one daemon | CI, stand-in: `old_preferences_test`, `autostart_migration_test`. Hand | Ready, not run |
 | M6 | + | Settings → Uninstall daemon, then move the app to the Trash | The daemon and `~/Library/LaunchAgents/com.kinhin.daemon.plist` are gone; config and history stay | CI, stand-in; Hand | Ready |
-| M7 | + | `kinhin reset --scope all`, answer the questions | It lists what goes, asks, and removes config, tokens, daemon files and sandbox users | CI, stand-in: `reset.rs`. Hand | Tokens blocked by B1 |
+| M7 | + | `kinhin reset --scope all`, answer the questions | It lists what goes, asks, and removes config, tokens, daemon files and sandbox users | CI, stand-in: `reset.rs`. Hand | Ready, not run |
 | M8 | − | Start a reset and answer no; start it again while a job runs | Nothing is removed; the running job is named in the plan | CI, stand-in; Hand | Ready |
 
 ### 5.2 Daemon: start, stop, restart
@@ -105,12 +105,12 @@ Preparation for all of them:
 |---|---|---|---|---|---|
 | M9 | + | Open the app with no daemon | It installs the LaunchAgent and connects; `launchctl print gui/$UID/com.kinhin.daemon` shows it running | CI, stand-in: `installed/agent.rs`, `daemon_controller_test`. Hand | Ready |
 | M10 | + | Log out and in | The daemon runs again. The fleet starts only if "Start the fleet at login" is on | Hand | Ready |
-| M11 | + | Start, pause, resume and stop the fleet from the app, then from the CLI | App, menu bar and `kinhin status` agree within a few seconds; stop removes every instance | CI, stand-in; Hand | Real jobs: debug build, B1 |
-| M12 | + | `kinhin daemon restart` while a job runs | The job goes on and is adopted; a pause or a stop survives | CI, stand-in: `installed/restart.rs`. Hand | Debug build cannot be a service; blocked by B1 |
-| M13 | − | `kill -9` the daemon while a job runs | launchd starts it again; it adopts the job; no second runner appears at the forge | Hand | Blocked by B1 as a service; Ready by starting the debug build again |
+| M11 | + | Start, pause, resume and stop the fleet from the app, then from the CLI | App, menu bar and `kinhin status` agree within a few seconds; stop removes every instance | CI, stand-in; Hand | Ready; real jobs not run |
+| M12 | + | `kinhin daemon restart` while a job runs | The job goes on and is adopted; a pause or a stop survives | CI, stand-in: `installed/restart.rs`. Hand | Ready with a release build, not run |
+| M13 | − | `kill -9` the daemon while a job runs | launchd starts it again; it adopts the job; no second runner appears at the forge | Hand | Ready with a release build, not run with a job |
 | M14 | − | Start a second `kinhin daemon` | "a daemon is already running", exit code 4; the first goes on | CI; Hand | Ready |
 | M15 | − | Damage `fleet.json`, start the daemon | It starts without its records, keeps the damaged file aside and says so | CI: Rust tests. Hand | Ready |
-| M16 | − | Restart while a task runs, then with `--force` | First refused with the reason; with `--force` the task is cancelled | CI, stand-in; Hand | Blocked by B1 as a service |
+| M16 | − | Restart while a task runs, then with `--force` | First refused with the reason; with `--force` the task is cancelled | CI, stand-in; Hand | Ready with a release build, not run |
 | M17 | − | Remove the CLI from the app bundle, open the app | An error that says what is missing; no endless "Connecting" | CI, stand-in; Hand | Ready |
 | M18 | − | Install with a debug build | Refused: "install a release build" | CI, stand-in | Ready |
 | M19 | − | Run the daemon of another version, open the app | The banner with Restart daemon or "Use this app's copy"; it works after the click | CI, stand-in: `daemon_launch_test`. Hand | Ready |
@@ -119,7 +119,7 @@ Preparation for all of them:
 
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
-| M20 | + | Go through the setup with a new account, store the token, finish | The fleet starts and the runner is at the forge | CI, stand-in: `setup_controller_test`. Hand | Blocked by B1 |
+| M20 | + | Go through the setup with a new account, store the token, finish | The fleet starts and the runner is at the forge | CI, stand-in: `setup_controller_test`. Hand | Ready, not run |
 | M21 | + | Push the short job (Docker) | It is picked up, runs and is green; status and log show it; the instance is gone; the fleet is back at zero | Hand | Ready, debug build |
 | M22 | − | Push the job that fails; cancel the long job at the forge | One red, one cancelled; both instances are gone | Hand | Ready, debug build |
 | M23 | − | Give a wrong token, one without rights, one that was revoked during a run | The account shows the reason and what to do; other accounts go on | CI, stand-in; Hand | Ready, debug build |
@@ -140,7 +140,7 @@ Use an older signed build, a local feed (`KINHIN_UPDATE_FEED`) and a newer build
 | M31 | − | Check offline; use a feed that is not XML | An error with a reason; the next check works | CI, stand-in; Hand | Needs a build with a key |
 | M32 | − | Offer an update with a wrong signature | Refused; the old version stays and works | Hand | Needs a build with a key |
 | M33 | − | Open a build without a key | The card says that this copy does not update itself; no check happens | CI, stand-in; Hand | Ready |
-| M34 | + | Update from the last Swift release through its own updater | As M5 | Hand | Blocked by B1; needs signing |
+| M34 | + | Update from the last Swift release through its own updater | As M5 | Hand | Needs signing |
 
 ### 5.5 Shortcuts and Siri
 
@@ -186,10 +186,10 @@ Actions: fleet status, start, stop, pause, resume, run diagnostics, turn auto-re
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
 | M57 | − | Run a sandboxed task today | Refused with a reason; it never runs without the sandbox | CI, stand-in; Hand | Refused |
-| M58 | + | `sudo kinhin sandbox install`, `kinhin sandbox status`, a `strict` task | The run gets a user of its own; it is gone afterwards | CI, stand-in: `cli/sandbox.rs`. Script: `scripts/rust/sandbox-mac-test.sh` | Blocked by B2 |
-| M59 | − | Let the script attack from inside | No write outside the run, no read of the keychain or of decoy keys, no `launchd` job, no port, socket or shared memory, no process left | Script, as M58 | Blocked by B2 |
+| M58 | + | `sudo kinhin sandbox install`, `kinhin sandbox status`, a `strict` task | The run gets a user of its own; it is gone afterwards | CI, stand-in: `cli/sandbox.rs`. Script: `scripts/rust/sandbox-mac-test.sh` | Ready |
+| M59 | − | Let the script attack from inside | No write outside the run, no read of the keychain or of decoy keys, no `launchd` job, no port, socket or shared memory, no process left | Script, as M58 | Ready |
 | M60 | − | Break the tools: remove `srt`, `rg` or `node`; install without `sudo` | Each is named with how to fix it | CI, stand-in; Hand | Ready |
-| M61 | + | `sudo kinhin sandbox allow-own-user`, a run, `refuse-own-user` | Runs as you while allowed; refused after | CI, stand-in; Script | Blocked by B2 |
+| M61 | + | `sudo kinhin sandbox allow-own-user`, a run, `refuse-own-user` | Runs as you while allowed; refused after | CI, stand-in; Script | Ready |
 | M62 | + | `sudo kinhin sandbox uninstall`; until B2 is solved on a Mac where the Swift app made the users | No `_kinhinsb` user and no file of theirs stays | CI, stand-in; Hand | Ready |
 | M63 | − | Run the hostile suite of the Swift app: `scripts/hostile.sh` | All suites pass. It is what the Rust sandbox has to match | Script, Swift engine | Passed on 2026-12-21 for Swift |
 
@@ -199,11 +199,11 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
-| M64 | + | `container system start --enable-kernel-install`, then `scripts/rust/container-test.sh` | Create, run, stop and remove work; nothing stays | Script. CI has only stand-ins | Ready; never run |
+| M64 | + | `container system start --enable-kernel-install`, then `scripts/rust/container-test.sh` | Create, run, stop and remove work; nothing stays | Script. CI has only stand-ins | Ready |
 | M65 | + | A real job in Apple container, `shared` and then `strict` | Green; the container is gone | Hand. The image comes from the Swift `kinhin image prepare --container` | Ready, debug build |
-| M66 | − | From a `strict` container, reach the Mac, the LAN, another container and the internet | Only the internet and the forge answer | Script, same as M64; Hand | Ready; never run |
+| M66 | − | From a `strict` container, reach the Mac, the LAN, another container and the internet | Only the internet and the forge answer | Script, same as M64; Hand | Ready |
 | M67 | − | `docker: true` cache, `scale_set` with pools, Bitbucket with `strict`; macOS 15; service stopped | Each is refused with its reason | CI, stand-in; Hand | Ready |
-| M68 | − | A config with `tart:` and the Rust daemon | Refused by name; nothing starts | CI; Hand | Refused |
+| M68 | − | A config with `tart:` and the Rust daemon on Linux or Windows | Refused by name; nothing starts | CI; Hand | Refused |
 | M69 | + | A macOS and a Linux job in a Tart VM with the Swift engine | Green; the VM is gone. The same check applies to Rust, with the image that Swift made | Script: `scripts/e2e.sh` in `e2e.yml` | Rust: Ready, not tried yet; Swift blocked by B7 |
 | M70 | − | Delete a running VM by hand; ask for a third macOS VM | The job is reported as lost; the third waits, because Apple allows two | Script, Swift engine | As M69 |
 
@@ -218,6 +218,42 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 | M75 | + | `kinhin setup repair host-agent`, then a host job with consent | The agent has the published checksum; the job runs as you and is green | CI, stand-in; Hand | Ready, debug build |
 | M76 | − | A host agent with a wrong checksum; no network | Nothing is installed; the old agent stays | CI, stand-in | Ready |
 | M77 | − | A host job that starts a background process; cancel it | The process ends too. A process that made a session of its own can escape on macOS: note it, it is a known limit | CI, stand-in; Hand | Ready, debug build |
+
+### 5.11 Results of the first round on a Mac
+
+2026-12-24. **Mac:** a physical one with macOS 27.2.1, Docker Desktop and Apple container, with debug builds. **VM:** a new Tart VM with macOS 26.6.2, with the package of `scripts/app-package.sh`, signed ad hoc. The commits are those of the branch `verify/rust-mac`, which starts at `5ff9a3be`.
+
+| Checks | Where | Result |
+|---|---|---|
+| M1, M9 | VM | Failed at first: launchd was still starting the daemon (`state = xpcproxy`), and the install took itself back. Fixed; then the setup opened and the daemon ran. The app was copied by a script, not dragged |
+| M3 | VM | Passed |
+| M6 | VM | The daemon part passed, with `kinhin daemon uninstall`. The button was not tried |
+| M10 | VM | Passed for the daemon, with a restart of the system while the app was open. There was no fleet to start |
+| M12, M13 | VM | Without a job: the daemon was restarted, and launchd started it again within a second after `kill -9` |
+| M14, M15 | VM, Mac | Passed |
+| M17 | VM | Passed: the app says that this build cannot install the daemon |
+| M19 | VM | **Open:** the setup says nothing about a daemon of another version. The banner of the other pages was not reached |
+| M21, M22, M24, M25, M72 | Mac | Passed as far as the scenarios of `scripts/rust/live-test.sh` go, all with Docker and `shared`. Of its 18 scenarios 8 run on a Mac; the other 10 skip themselves: the seven on the machine itself, the full disk and the two with `strict`. A job cancelled at the forge (M22) is in a skipped one. Docker was taken away with a socket of the test's own |
+| M27, M67, M68, M71, M73, M74 | Mac | `kinhin doctor` refused each with its reason. Not tried: macOS 15, a stopped `container` service, an old Gitea or Forgejo |
+| M49 | VM | Failed at first: a release build lost its lock at the first garbage collection, and two copies ran. Fixed, also for Linux |
+| M50 | VM | Opened normally after `kill -9`. A real crash was not tried |
+| M54 | VM | The banner came. The notification was not seen |
+| M58, M59, M61, M62 | VM | Passed: 9 of 9 attacks held, and nothing stayed but the empty folder `/Library/Application Support/Kinhin` |
+| M64 | Mac | Passed: 3 of 3 |
+| M66 | Mac | Only what the script of M64 tries |
+
+`app/tool/live_setup.sh` was run on the Mac without its last part, a `reset`, which would reach the daemon that is installed there. The wizard connected a throwaway Gitea, started the fleet, and a real job in Docker succeeded.
+
+It also showed a bug: a Gitea job that asks for a label no runner has made kinhin start container after container. Fixed in the Rust engine, with a scenario in `scripts/rust/live-test.sh`, which passes. By its code the Swift engine does it too; that was not run.
+
+Not done:
+
+- **Were blocked by B1, not run since:** M5, M7, M16, M20, M34, and M11, M12 and M13 with a job. Only the daemon and the CLI were tried with the Keychain, in the VM, against a stand-in for Gitea.
+- **Need clicks in the app:** M4, M8, M23, M35, M38, M39, M41 to M45, M47, M48, M51 to M53, M55, M56, M60. The VM has no program that may click.
+- **Need a key, a signature or a feed:** M2, M28 to M33, M37.
+- **Need somebody at a Mac:** M26, M36, M46.
+- **Need a real Tart VM of the Rust engine, not tried since it can run them:** M40, M43, M69, M70.
+- **M75 to M77**, a real job on the machine itself, and **M65**, one in Apple container.
 
 ## 6. Windows
 
@@ -315,10 +351,10 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 
 In the order in which they hold up testing:
 
-1. **The macOS helper** (B1, B2): Keychain first, then the sandbox. Without the first, no packaged app works on a Mac.
+1. **The Keychain on macOS** (B1). Done on 2026-12-24, apart from the entries of a signed Swift release.
 2. **The app's connection on Windows** (B4). CI does not notice today, because the package test asks only the CLI for the status. Add a check that the installed app reaches the daemon.
 3. **Two test machines** (B7): a Mac and a Windows 11 PC with Docker Desktop, both registered as runners and online.
-4. **End-to-end tests for the Rust daemon.** `scripts/e2e.sh` has no switch for the engine: `KINHIN_ENGINE` is only in documents. The Rust live tests are Unix only (`crates/kinhin-cli/tests/live`), and `scripts/rust/live-test.sh` was never run on a Mac. Nothing exists for Windows.
+4. **End-to-end tests for the Rust daemon.** `scripts/e2e.sh` has no switch for the engine: `KINHIN_ENGINE` is only in documents. The Rust live tests are Unix only (`crates/kinhin-cli/tests/live`); `scripts/rust/live-test.sh` passed on a Mac on 2026-12-24, by hand, with the 8 of 18 scenarios that run there. Nothing exists for Windows.
 5. **End-to-end tests for the app.** There is no `integration_test` folder and no comparison with the design's screenshots, which G4 asks for.
 6. **CI that finishes.** A new push cancels the run before it, so the macOS jobs often never end. The `Rust` job is red on all three systems, and neither workflow has one required check.
 7. **Contract tests and CLI goldens** run only against the Swift daemon, on macOS and Linux.

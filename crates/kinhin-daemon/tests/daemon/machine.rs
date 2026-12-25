@@ -227,7 +227,8 @@ async fn the_doctor_asks_tart() {
     assert_eq!(machine.tart_findings(&linux, None).await, None);
     let found = machine.tart_findings(&mac, None).await.unwrap();
     assert!(matches!(found.health, RuntimeHealth::Missing { .. }));
-    assert_eq!((found.program, found.image, found.has_softnet), (None, None, false));
+    // Not whether there is a softnet: that is also looked for outside this test's folder, and a Mac can have one.
+    assert_eq!((found.program, found.image), (None, None));
 
     let tart = install(folder, "tart");
     install(folder, "softnet");

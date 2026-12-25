@@ -286,14 +286,17 @@ async fn a_folder_that_this_user_cannot_change_is_refused() {
     let updater = world.updater(Origin::Tar);
     let release = newest(&updater).await;
     // Root can write anywhere, so for root it has to be a system that nobody can write to.
+    let system = if cfg!(target_os = "linux") {
+        "/proc/self"
+    } else {
+        "/usr/bin"
+    };
     let read_only = Updater {
-        program: "/proc/self/kinhin".into(),
+        program: Path::new(system).join("kinhin"),
         ..world.updater(Origin::Tar)
     };
-    if cfg!(target_os = "linux") {
-        let refused = read_only.can_install(&release).unwrap_err();
-        assert!(!matches!(refused, UpdateError::Disk(_)), "{refused}");
-    }
+    let refused = read_only.can_install(&release).unwrap_err();
+    assert!(!matches!(refused, UpdateError::Disk(_)), "{refused}");
     let nowhere = Updater {
         program: world.root().join("gone/kinhin"),
         ..world.updater(Origin::Tar)

@@ -150,12 +150,12 @@ export DISPLAY=:77
 start_app() {
     as_user env LIBGL_ALWAYS_SOFTWARE=1 $APP/kinhin_app >/tmp/app.log 2>&1 &
     for _ in $(seq 40); do
-        xprop -name kinhin WM_CLASS >/dev/null 2>&1 && break
+        xprop -name Kinhin WM_CLASS >/dev/null 2>&1 && break
         sleep 1
     done
     sleep 5
     app="$(pgrep -u tester -x kinhin_app | tail -1 || true)"
-    if [[ -z "$app" ]] || ! xprop -name kinhin WM_NAME WM_CLASS >$LOG 2>&1; then
+    if [[ -z "$app" ]] || ! xprop -name Kinhin WM_NAME WM_CLASS >$LOG 2>&1; then
         cp /tmp/app.log $LOG
         fail "the app did not open its window"
     fi

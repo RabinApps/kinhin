@@ -27,6 +27,7 @@ kinhin-cli = { path = "crates/kinhin-cli" }
 kinhin-testkit = { path = "crates/kinhin-testkit" }
 
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
 async-trait = "0.1"
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.23"
@@ -53,6 +54,7 @@ rusqlite = { version = "0.44", default-features = false, features = ["bundled"] 
 rustix = "1"
 rustls-pki-types = { version = "1", default-features = false }
 rustls-webpki = { version = "0.103", default-features = false }
+security-framework = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde-saphyr = "3.1"

@@ -3,7 +3,7 @@
   <id>com.rabinapps.kinhin_app</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>Apache-2.0</project_license>
-  <name>kinhin</name>
+  <name>Kinhin</name>
   <summary>Run CI jobs on your own machine, each in its own clean room</summary>
   <description>
     <p>

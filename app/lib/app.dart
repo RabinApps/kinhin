@@ -211,7 +211,7 @@ class KinhinApp extends StatelessWidget {
     child: TranslationProvider(
       child: Builder(
         builder: (context) => MaterialApp(
-          title: 'kinhin',
+          title: 'Kinhin',
           debugShowCheckedModeBanner: false,
           theme: kinhinTheme(Brightness.light),
           darkTheme: kinhinTheme(Brightness.dark),

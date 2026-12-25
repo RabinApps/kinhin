@@ -179,7 +179,7 @@ function settings(os = "macOS") {
   });
 }
 // ---------------- Setup wizard (3 steps, no sidebar) ----------------
-function plainWin(w, h, os) { const win = figma.createFrame(); win.name = "w"; win.resize(w, h); win.fills = [P(K.bg)]; win.clipsContent = true; win.cornerRadius = os === "Windows" ? 8 : 12; win.strokes = [LINE()]; win.strokeWeight = 1; figma.currentPage.appendChild(win); const th = chrome(win, os, w, "kinhin"); return { win, th }; }
+function plainWin(w, h, os) { const win = figma.createFrame(); win.name = "w"; win.resize(w, h); win.fills = [P(K.bg)]; win.clipsContent = true; win.cornerRadius = os === "Windows" ? 8 : 12; win.strokes = [LINE()]; win.strokeWeight = 1; figma.currentPage.appendChild(win); const th = chrome(win, os, w, "Kinhin"); return { win, th }; }
 function wizard(os = "macOS", step = 1) {
   const { win, th } = plainWin(720, step === 2 ? 780 : 660, os), m = 720 - 48;
   [1, 2, 3].forEach((i) => { const d = oval(win, 24 + (i - 1) * 30, th + 22, 22, 22, { fill: i === step ? P(K.acc) : P(K.line, 0.1) }); text(win, String(i), 24 + (i - 1) * 30, th + 26, { size: 12, weight: 600, color: i === step ? K.onAcc : K.mut, w: 22, align: "CENTER" }); });
@@ -214,14 +214,14 @@ function menu(os, st = 0) { // st: the place in MENU_STATES. The rows are those 
   const lines = { "Needs setup": ["Needs setup — open the Setup tab"], Paused: ["Paused — queue 0 · desired 0 · cap 6 · 8 job slots", "⏳ auto-resume: releases when the queue is empty", "⏱ queue age: 4s old", "background daemon"], Stopped: ["Stopped — queue 0 · desired 0 · cap 6 · 8 job slots", "⏱ queue age: 95s old (stale — a forge poll failed or the engine is stopped)", "background daemon"], "Not responding": ["Fleet not responding — the daemon isn't running", "background daemon"] }[MENU_STATES[st]]
     ?? ["Running — queue 3 · desired 4 · cap 6 · 8 job slots", "⏱ queue age: 4s old", "🖥 Host CPU 34% · RAM 21.0/64 GB", "↳ acme/web ×2, acme/api ×1", "▶ acme/web ×1", "background daemon", ...(is("Update") ? ["⚠ The background daemon runs 0.9.1, this app is 0.9.2."] : [])];
   const vms = is("Running") || is("Tasks") || is("Update") ? ["vm-a1 — busy — acme/web · build", "vm-a2 — warm", "(click a VM to delete it — confirms first)"] : ["(no VMs)"], live = !(is("Needs setup") || is("Stopped") || is("Not responding"));
-  let y = 12; text(f, "kinhin", 16, y, { size: 13, weight: 600 }); y += 22;
+  let y = 12; text(f, "Kinhin", 16, y, { size: 13, weight: 600 }); y += 22;
   // The system draws these signs in colour; the drawing's font lacks them, so here they are the outlines of a clock and a screen.
   const sign = (s) => { if (/^(⏱|⏳)/u.test(s)) { oval(f, 17, y + 3, 10, 10, { stroke: P(K.mut), sw: 1.4 }); rect(f, 21.4, y + 5, 1.3, 4, { fill: P(K.mut) }); } else { rect(f, 16, y + 3, 12, 1.4, { fill: P(K.mut) }); rect(f, 16, y + 9.6, 12, 1.4, { fill: P(K.mut) }); rect(f, 16, y + 3, 1.4, 8, { fill: P(K.mut) }); rect(f, 26.6, y + 3, 1.4, 8, { fill: P(K.mut) }); rect(f, 19, y + 12.4, 6, 1.3, { fill: P(K.mut) }); } return s.replace(/^\S+ /u, ""); };
   const grey = (s, x = 16) => { if (/^(⏱|⏳|🖥)/u.test(s)) { s = sign(s); x += 15; } y = para(f, s, x, y, 324 - x, { size: 12, color: K.mut }) + 4; }, rule = () => { y += 4; hline(f, 0, y, 340); y += 6; };
   const row = (s, key, x = 16) => { text(f, s, x, y + 6, { size: 13, color: K.tx }); if (key) text(f, sc + key, 0, y + 7, { size: 12, color: K.dim, w: 324, align: "RIGHT" }); y += 28; };
   lines.forEach((s) => grey(s)); rule(); grey("VMs"); vms.forEach((s) => (/^\(/.test(s) ? grey(s, 24) : row(s, null, 24))); rule();
   if (is("Tasks")) { grey("Tasks"); grey("Running: nightly-backup · Sandbox user", 24); grey("Next: sync-assets · in 12 min", 24); grey("Last failed: db-vacuum · 09:14", 24); row("Run Task ▸"); row("Open Tasks…", "T"); rule(); }
-  row("Open kinhin"); if (is("Needs setup")) row("Setup…"); row("Settings…", ","); rule();
+  row("Open Kinhin"); if (is("Needs setup")) row("Setup…"); row("Settings…", ","); rule();
   if (live) { row("Stop Fleet", "K"); is("Paused") ? row("Resume Fleet", "R") : row("Pause Fleet", "P"); } else row("Start Fleet", "S"); rule();
   if (is("Update")) row("Update available — kinhin 0.9.3…"); grey(is("Update") ? "kinhin 0.9.2" : "kinhin 0.9.2 (up to date)"); row("Open Logs"); row("Support kinhin…"); rule(); row("Quit", "Q");
   f.resize(340, y + 8); return f;

@@ -114,12 +114,25 @@ package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CZlib")
 #if os(macOS)
 package.products += [
     .executable(name: "kinhin-app", targets: ["kinhin-app"]),
+    .executable(name: "kinhin-macos-helper", targets: ["kinhin-macos-helper"]),
 ]
 package.dependencies += [
     // Self-updater for the menu bar app (download, EdDSA check, in-place install, relaunch).
     .package(url: "https://github.com/sparkle-project/Sparkle.git", from: "2.10.0"),
 ]
 package.targets += [
+        // What only Apple's calls can do, for the Rust engine (docs/plans/rust-flutter/09-macos-helper.md). Without
+        // KinhinKit, so that it stays small.
+        .executableTarget(
+            name: "kinhin-macos-helper",
+            dependencies: ["CKinhinSandbox"],
+            path: "Sources/kinhin-macos-helper"
+        ),
+        .testTarget(
+            name: "KinhinMacosHelperTests",
+            dependencies: ["kinhin-macos-helper"],
+            path: "Tests/KinhinMacosHelperTests"
+        ),
         // Menu bar application.
         .executableTarget(
             name: "kinhin-app",

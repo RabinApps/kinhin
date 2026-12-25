@@ -39,6 +39,28 @@ async fn jobs_pass_fail_and_run_side_by_side() {
     host.finish(daemon).await;
 }
 
+/// The labels are compared as they are written, by the server too.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_job_that_no_runner_fits_starts_none() {
+    let host = TestHost::new("unfit", 2).await;
+    for (name, label) in [("other", "no-such-label"), ("upper", "KINHIN-DOCKER")] {
+        host.repository.commit_for(label, "", name, &[(name, "echo never")]);
+        host.repository.dispatch(name);
+    }
+    host.repository.commit("fits", &[("fits", "echo it works")]);
+    let daemon = host.daemon().await;
+    sleep(Duration::from_secs(12)).await;
+    assert_eq!(host.containers(), Vec::<String>::new(), "{}", host.log());
+    host.repository.dispatch("fits");
+    host.until_ended("fits", "success").await;
+    for name in ["other", "upper"] {
+        assert_eq!(host.repository.job(name).runner, "", "{name}");
+    }
+    host.until_empty().await;
+    host.finish(daemon).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "scripts/rust/live-test.sh runs it"]
 async fn a_job_outlives_its_daemon_and_the_records() {

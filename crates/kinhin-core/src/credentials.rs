@@ -1,8 +1,11 @@
 //! Where kinhin keeps its tokens. Ported from `KeychainTokenStore`, `TokenFile`, `TokenKeySeal` and `TokenEncryption`.
 //!
 //! [`open`] picks the store of this host: on Linux a file that only its owner can read, encrypted when there is a key
-//! ([`encryption`]), on Windows the Windows Credential Manager. A debug build with `KINHIN_TOKEN_STORE=env` reads tokens
-//! from the environment instead and keeps nothing. macOS has no store in Rust yet.
+//! ([`encryption`]), on Windows the Windows Credential Manager, on macOS the login keychain. A debug build with
+//! `KINHIN_TOKEN_STORE=env` reads tokens from the environment instead and keeps nothing.
+//!
+//! **A debug build has no code that opens kinhin's own entries in the Keychain.** So no test, and no daemon that someone
+//! tries out, can read or remove the tokens of the kinhin that is installed on the same Mac.
 //!
 //! Every call is synchronous and can wait: for the disk, for another process that holds the lock, or up to 20 seconds
 //! for `systemd-creds`. On the async runtime, call it in `spawn_blocking`.
@@ -22,6 +25,8 @@ mod file_store;
 mod key;
 #[cfg(unix)]
 mod key_seal;
+#[cfg(target_os = "macos")]
+mod keychain_store;
 mod keyring_store;
 mod session_store;
 #[cfg(unix)]
@@ -30,6 +35,8 @@ mod token_file;
 pub use account::Account;
 pub use environment::Environment;
 pub use error::{CredentialError, StoreError};
+#[cfg(target_os = "macos")]
+pub use keychain_store::login_keychain;
 #[cfg(windows)]
 pub use keyring_store::credential_manager;
 
@@ -44,6 +51,7 @@ use crate::paths::Platform;
 use crate::redact::LogRedactor;
 use keyring_store::KeyringStore;
 use session_store::SessionStore;
+pub use session_store::SessionTokens;
 
 /// Turns the environment into the store when its value is `env`. Debug builds only.
 const MODE_VARIABLE: &str = "KINHIN_TOKEN_STORE";
@@ -137,10 +145,12 @@ pub struct Settings {
     pub support: PathBuf,
     /// The environment of the process.
     pub environment: Environment,
+    /// What is saved while the environment is the store. Copies of these settings share it.
+    pub session: SessionTokens,
 }
 
 impl Settings {
-    /// Whether the environment is the store. That one keeps nothing.
+    /// Whether the environment is the store. That one keeps nothing longer than this program runs.
     #[must_use]
     pub fn uses_environment(&self) -> bool {
         is_environment_mode(cfg!(debug_assertions), &self.environment)
@@ -174,7 +184,7 @@ fn is_environment_mode(is_debug_build: bool, environment: &Environment) -> bool 
 /// The store of this host.
 ///
 /// # Errors
-/// [`StoreError::Unavailable`] on macOS, and for a platform that is not this host's, unless the environment is the store.
+/// [`StoreError::Unavailable`] for a debug build on macOS, and for a platform that is not this host's, unless the environment is the store.
 pub fn open(settings: Settings) -> Result<Arc<dyn CredentialStore>, CredentialError> {
     if settings.uses_environment() {
         return Ok(Arc::new(SessionStore::new(settings)));
@@ -185,6 +195,10 @@ pub fn open(settings: Settings) -> Result<Arc<dyn CredentialStore>, CredentialEr
         #[cfg(windows)]
         Platform::Windows => credential_manager()
             .map(|keyring| open_keyring(settings, keyring, SERVICE))
+            .map_err(CredentialError::from),
+        #[cfg(all(target_os = "macos", not(debug_assertions)))]
+        Platform::MacOs => login_keychain()
+            .map(|keyring| open_keychain(settings, keyring, SERVICE, "com.orchard.runner"))
             .map_err(CredentialError::from),
         platform => Err(StoreError::Unavailable { platform }.into()),
     }
@@ -199,6 +213,25 @@ pub fn open_keyring(
     service: &str,
 ) -> Arc<dyn CredentialStore> {
     Arc::new(KeyringStore::new(settings, keyring, service))
+}
+
+/// The store of macOS over `keyring`, for the entries of `service` and those that a build from before kinhin had its name
+/// left under `legacy_service`. [`open`] uses it with the login keychain in a release build. A test brings services of its
+/// own.
+#[cfg(target_os = "macos")]
+#[must_use]
+pub fn open_keychain(
+    settings: Settings,
+    keyring: Arc<keyring_core::CredentialStore>,
+    service: &str,
+    legacy_service: &str,
+) -> Arc<dyn CredentialStore> {
+    Arc::new(keychain_store::KeychainStore::new(
+        settings,
+        keyring,
+        service,
+        legacy_service,
+    ))
 }
 
 /// What messages call the place tokens are kept: "stored in the token file".

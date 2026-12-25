@@ -164,7 +164,8 @@ they merge. The Rust parts:
 | Start time of a process | `/proc` on Linux, `ps` on macOS, `winsafe` on Windows |
 | The per-user temporary folder on macOS (`confstr`) | `getconf DARWIN_USER_TEMP_DIR` |
 | Windows Credential Manager | `windows-native-keyring-store`, behind the interface of `keyring-core` |
-| Keychain, `sandbox_check`, `csops` | The Swift helper |
+| macOS login keychain | `apple-native-keyring-store`, behind the interface of `keyring-core`; `security-framework` for the switch that keeps macOS from asking |
+| `sandbox_check`, `csops` | The Swift helper |
 
 - `std::env::set_var` is unsafe in edition 2024. Pass the environment as a value and set it only on child processes.
 

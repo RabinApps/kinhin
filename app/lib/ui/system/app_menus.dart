@@ -13,7 +13,7 @@ typedef AppMenuActions = ({
 List<AppMenuSection> appMenus(Translations t, AppMenuActions actions) {
   final menu = t.menu;
   return [
-    AppMenuSection('kinhin', [
+    AppMenuSection('Kinhin', [
       AppMenuRow.system(menu.app.about, SystemCommand.about),
       const AppMenuLine(),
       AppMenuRow(t.tray.settings, onChosen: actions.openSettings, shortcut: ','),

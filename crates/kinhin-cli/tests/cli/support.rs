@@ -34,11 +34,11 @@ async fn the_page_for_a_report_is_opened_or_shown() {
     world.run(&["issue"]).await;
     world.platform = Platform::Windows;
     world.run(&["issue"]).await;
-    world.set("SystemRoot", "D:");
+    world.set("SystemRoot", "D:/Windows");
     world.run(&["issue"]).await;
     let calls = world.runner.calls();
     let programs: Vec<_> = calls.iter().map(|call| call[0].replace('\\', "/")).collect();
-    let windows = ["C:/Windows/System32/rundll32.exe", "D:/System32/rundll32.exe"];
+    let windows = ["C:/Windows/System32/rundll32.exe", "D:/Windows/System32/rundll32.exe"];
     assert_eq!(
         programs,
         ["xdg-open", "xdg-open", "/usr/bin/open", windows[0], windows[1]]
