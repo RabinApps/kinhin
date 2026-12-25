@@ -17,7 +17,7 @@ let package = Package(
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.2"),
         // OpenTelemetry (opt-in metrics, traces and logs over OTLP, local Prometheus endpoint). The SDK and
         // the OTLP/Prometheus exporters are pinned exactly: metrics and logs are still maturing upstream.
-        .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", exact: "2.6.0"),
+        .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", exact: "2.6.1"),
         .package(url: "https://github.com/open-telemetry/opentelemetry-swift.git", exact: "2.6.0"),
         // The gRPC channel the OTLP gRPC exporters take (same pin as opentelemetry-swift's own).
         .package(url: "https://github.com/grpc/grpc-swift.git", exact: "1.27.6"),
