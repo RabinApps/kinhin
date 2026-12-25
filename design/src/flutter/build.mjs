@@ -82,6 +82,7 @@ for (const theme of ["light", "dark"]) {
   add("Confirm / Reset with sandbox users", "resetByHand(480)", 480, 420, 38); n("Confirm reset with sandbox users", "resetByHand(330)", 480, 39); n("Setup broken config", "setupBroken()", 560, 39);
   // A source and a check in the form of a task. Rows 40 and 41, after everything else.
   add("Sheet / New Task from a source", "taskSource(640)", 640, 900, 40); add("Sheet / Check states", "taskChecks(640)", 640, 1400, 40); add("Confirm / Stop the check", 'confirm("Stop the check?", "Closing the form stops the check. It is a real run, so what it has done until now stays done.", "Stop and Close", true)', 360, 220, 40);
+  add("Confirm / Use the new settings", 'confirm("Use the new settings now?", "The fleet is running. Its jobs and instances go on; none is stopped.", "Use now", false)', 360, 220, 40);
   n("New Task from a source", "taskSource(350)", 1100, 41); n("Check states", "taskChecks(350)", 1500, 41);
   // Starts and settings that wait, runs without a slot, connections to repair, Tart without images; updates on Linux and Windows. Rows 42 to 44.
   const signals = [["Fleet / Tries again by itself", "fleetRetries", 560], ["Fleet / Changed config", "fleetConfigChanged", 560], ["Tasks / Waiting for a slot", "tasksWaiting", 760], ["Accounts / Address or token", "probeAnswers", 760], ["Runtimes / Tart without images", "tartWithoutImages", 560], ["Diagnostics / Health with Tart", "doctorTart", 760]];

@@ -422,6 +422,8 @@ class _Translations$fleet$he extends Translations$fleet$en {
   @override
   late final _Translations$fleet$notes$he notes = _Translations$fleet$notes$he._(_root);
   @override
+  late final _Translations$fleet$reloadConfig$he reloadConfig = _Translations$fleet$reloadConfig$he._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$he deleteInstance = _Translations$fleet$deleteInstance$he._(_root);
   @override
   late final _Translations$fleet$summary$he summary = _Translations$fleet$summary$he._(_root);
@@ -2034,6 +2036,21 @@ class _Translations$fleet$notes$he extends Translations$fleet$notes$en {
   String get configChanged => '‎config.yaml השתנה מחוץ לאפליקציה ועדיין אינו בשימוש. הצי עדיין משתמש בהגדרות הקודמות.';
   @override
   String get useConfig => 'שימוש בהגדרות החדשות';
+}
+
+// Path: fleet.reloadConfig
+class _Translations$fleet$reloadConfig$he extends Translations$fleet$reloadConfig$en {
+  _Translations$fleet$reloadConfig$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'להשתמש בהגדרות החדשות עכשיו?';
+  @override
+  String get message => 'הצי פועל. המשימות והמופעים שלו ממשיכים; דבר אינו נעצר.';
+  @override
+  String get confirm => 'שימוש עכשיו';
 }
 
 // Path: fleet.deleteInstance

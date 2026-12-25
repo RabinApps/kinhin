@@ -421,6 +421,8 @@ class _Translations$fleet$ja extends Translations$fleet$en {
   @override
   late final _Translations$fleet$notes$ja notes = _Translations$fleet$notes$ja._(_root);
   @override
+  late final _Translations$fleet$reloadConfig$ja reloadConfig = _Translations$fleet$reloadConfig$ja._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$ja deleteInstance = _Translations$fleet$deleteInstance$ja._(_root);
   @override
   late final _Translations$fleet$summary$ja summary = _Translations$fleet$summary$ja._(_root);
@@ -1984,6 +1986,21 @@ class _Translations$fleet$notes$ja extends Translations$fleet$notes$en {
   String get configChanged => 'config.yaml がアプリの外で変更されましたが、まだ使用されていません。フリートは以前の設定を使用し続けています。';
   @override
   String get useConfig => '新しい設定を使う';
+}
+
+// Path: fleet.reloadConfig
+class _Translations$fleet$reloadConfig$ja extends Translations$fleet$reloadConfig$en {
+  _Translations$fleet$reloadConfig$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '新しい設定を今すぐ使いますか？';
+  @override
+  String get message => 'フリートは実行中です。ジョブとインスタンスはそのまま続き、停止されるものはありません。';
+  @override
+  String get confirm => '今すぐ使う';
 }
 
 // Path: fleet.deleteInstance

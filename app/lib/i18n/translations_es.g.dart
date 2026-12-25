@@ -423,6 +423,8 @@ class _Translations$fleet$es extends Translations$fleet$en {
   @override
   late final _Translations$fleet$notes$es notes = _Translations$fleet$notes$es._(_root);
   @override
+  late final _Translations$fleet$reloadConfig$es reloadConfig = _Translations$fleet$reloadConfig$es._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$es deleteInstance = _Translations$fleet$deleteInstance$es._(_root);
   @override
   late final _Translations$fleet$summary$es summary = _Translations$fleet$summary$es._(_root);
@@ -2047,6 +2049,21 @@ class _Translations$fleet$notes$es extends Translations$fleet$notes$en {
       'config.yaml se cambió fuera de la app y aún no está en uso. La flota sigue usando la configuración anterior.';
   @override
   String get useConfig => 'Usar la nueva configuración';
+}
+
+// Path: fleet.reloadConfig
+class _Translations$fleet$reloadConfig$es extends Translations$fleet$reloadConfig$en {
+  _Translations$fleet$reloadConfig$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '¿Usar la nueva configuración ahora?';
+  @override
+  String get message => 'La flota está en marcha. Sus trabajos e instancias continúan; no se detiene nada.';
+  @override
+  String get confirm => 'Usar ahora';
 }
 
 // Path: fleet.deleteInstance

@@ -152,6 +152,11 @@ void main() {
       }
       expect(client.config.isChanged, isTrue, reason: 'nobody pressed the button');
       await press(tester, buttonNamed('Use the new settings'));
+      expect(find.textContaining('Its jobs and instances go on'), findsOneWidget);
+      await press(tester, buttonNamed('Cancel'));
+      expect(client.config.isChanged, isTrue, reason: 'the user said no');
+      await press(tester, buttonNamed('Use the new settings'));
+      await press(tester, buttonNamed('Use now'));
       expect(client.config.isChanged, isFalse);
       for (final page in pages) {
         await goTo(tester, page);
@@ -159,9 +164,17 @@ void main() {
       }
     });
 
+    testWidgets('is used without a question while the fleet is stopped', (tester) async {
+      final client = FakeKinhinClient(DemoFleet.stopped)..config.isChanged = true;
+      await openApp(tester, client);
+      await press(tester, buttonNamed('Use the new settings'));
+      expect(client.config.isChanged, isFalse);
+    });
+
     testWidgets('that the fleet does not take says why, and stays', (tester) async {
       await openApp(tester, _edited()..config.reloadProblem = 'no token');
       await press(tester, buttonNamed('Use the new settings'));
+      await press(tester, buttonNamed('Use now'));
       expect(find.text("Couldn't use the new settings"), findsOneWidget);
       expect(find.textContaining('reload failed: no token'), findsOneWidget);
       await press(tester, buttonNamed('OK'));
