@@ -15,6 +15,9 @@ final class OnlyCopy {
   final Directory _folder;
   final Future<RandomAccessFile?> Function(File file) _lock;
   RandomAccessFile? _held;
+
+  /// The locks of this process. Dart closes a file that nothing points at any more, and the lock would go with it.
+  static final Set<RandomAccessFile> _locks = {};
   ServerSocket? _socket;
 
   /// Whether this is the only copy, or the first one does not answer: an app too many is better than none. Later
@@ -25,6 +28,7 @@ final class OnlyCopy {
       _folder.createSync(recursive: true);
       _held = await _lock(File(path.join(_folder.path, 'app.lock')));
       if (_held == null) return !await _wake(address);
+      _locks.add(_held!);
       // Left behind by a copy that crashed.
       final old = File(address.address);
       if (FileSystemEntity.typeSync(old.path) != FileSystemEntityType.notFound) old.deleteSync();
@@ -55,6 +59,7 @@ final class OnlyCopy {
   /// Lets another copy be the first.
   Future<void> release() async {
     await _socket?.close();
+    _locks.remove(_held);
     await _held?.close();
   }
 }
