@@ -105,8 +105,20 @@ extension TaskRunView on TaskRunRecord {
   /// Whether it is going.
   bool get isRunning => status == TaskRunRecordStatus.running;
 
+  /// Whether it has not begun, because it waits for a free slot. The daemon counts it as running all the same.
+  bool get isWaiting => isRunning && waitingFor != null;
+
   /// Whether it went wrong, so that it is worth another try.
   bool get hasFailed => status == TaskRunRecordStatus.failed || status == TaskRunRecordStatus.timedOut;
+}
+
+/// What the app asks of a task in the list.
+extension TaskRunCounts on TaskListReplyTask {
+  /// How many runs wait for a free slot.
+  int get waitingRuns => waiting ?? 0;
+
+  /// How many runs are at work. The daemon's `running` also counts those that wait.
+  int get workingRuns => running - waitingRuns;
 }
 
 /// What a daemon can do with a task besides showing and running it. Each needs methods that came later.

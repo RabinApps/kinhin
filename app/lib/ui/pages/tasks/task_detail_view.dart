@@ -104,8 +104,9 @@ class TaskDetailView extends StatelessWidget {
     if (running) {
       final run = open.detail.runs.first;
       final start = run.startedAt.local;
+      final time = t.clock(start.hour, start.minute);
       return [
-        t.tasks.running.since(time: t.clock(start.hour, start.minute)),
+        run.isWaiting ? t.tasks.running.waiting(time: time) : t.tasks.running.since(time: time),
         // The daemon counts the attempts when the run ends. Before that it says 0, which is not a number to show.
         if (summary.task.retries > 0 && run.attempts > 0)
           t.tasks.running.retries(used: run.attempts - 1, all: summary.task.retries),
@@ -198,7 +199,7 @@ class TaskDetailView extends StatelessWidget {
     final canCheck = context.select((TasksController tasks) => tasks.canCheck);
     final log = [
       if (run != null) _LogCard(run, open.log, widthClass: widthClass),
-      if (running) Text(t.running.note, style: Theme.of(context).textTheme.bodySmall),
+      if (running && !(run?.isWaiting ?? false)) Text(t.running.note, style: Theme.of(context).textTheme.bodySmall),
     ];
     return [
       // While it runs, its output is what the user came for.
@@ -347,18 +348,24 @@ class _LogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t.tasks.log;
     final live = run.isRunning;
+    final waitsFor = run.isWaiting ? run.waitingFor : null;
     return AppCard(
       widthClass: widthClass,
       title: t.title,
-      trailing: live ? AppBadge('● ${t.live}', color: context.colors.ok) : AppBadge(t.finished),
+      trailing: waitsFor != null
+          ? RunStateBadge(run)
+          : live
+          ? AppBadge('● ${t.live}', color: context.colors.ok)
+          : AppBadge(t.finished),
       children: [
         if (log.lines.isNotEmpty)
           CodeBox(log.lines.join('\n'), maxHeight: 360, followEnd: true)
         else
           Note(
-            // A run may wait for a free slot or for its image before it prints anything.
+            // A run may wait for its image before it prints anything.
             live ? context.t.pipeline.noOutput : (run.reason == null ? t.none : context.t.runMessage(run)),
           ),
+        if (waitsFor != null) Note(context.t.tasks.running.slot(reason: waitsFor)),
         if (log.truncated && !live) Note(t.newest),
       ],
     );

@@ -290,7 +290,7 @@ void main() {
     });
 
     testWidgets('a run that has printed nothing yet does not look like a silent one', (tester) async {
-      client.tasks.waitsForSlot = true;
+      client.tasks.isStuck = true;
       await open(tester, size: const Size(1000, 1700), task: 'db-vacuum');
       await _tap(tester, _button('Run now'));
       expect(find.text('● live'), findsOneWidget);

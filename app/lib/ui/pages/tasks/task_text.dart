@@ -104,6 +104,9 @@ extension TaskText on Translations {
     _ => state!.raw,
   };
 
+  /// How [run] stands: also that it waits, which its status does not say. Null for a task that never ran.
+  String runWord(TaskRunRecord? run) => run != null && run.isWaiting ? tasks.states.waiting : runStateWord(run?.status);
+
   /// What started a run.
   String triggerWord(TaskRunRecordTrigger trigger) => switch (trigger) {
     TaskRunRecordTrigger.schedule => tasks.triggers.schedule,
@@ -331,20 +334,21 @@ class PlaceBadge extends StatelessWidget {
   }
 }
 
-/// The badge that says how a run ended.
+/// The badge that says how a run stands or ended.
 class RunStateBadge extends StatelessWidget {
-  /// Creates the badge; a null [state] is a task that never ran.
-  const RunStateBadge(this.state, {super.key});
+  /// Creates the badge; a null [run] is a task that never ran.
+  const RunStateBadge(this.run, {super.key});
 
-  /// How it ended.
-  final TaskRunRecordStatus? state;
+  /// The run.
+  final TaskRunRecord? run;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return AppBadge(
-      context.t.runStateWord(state),
-      color: switch (state) {
+      context.t.runWord(run),
+      color: switch (run?.status) {
+        TaskRunRecordStatus.running when run!.isWaiting => null,
         TaskRunRecordStatus.running => colors.accentText,
         TaskRunRecordStatus.succeeded => colors.ok,
         TaskRunRecordStatus.failed || TaskRunRecordStatus.timedOut => colors.error,

@@ -205,12 +205,22 @@ void main() {
             for (final now in [start, DateTime(2026, 12, 10), DateTime(2026, 12, 12)])
               Text(context.dayAndTime(start, now: now)),
             for (final place in TaskListReplyTaskPlace.known) PlaceBadge(place),
-            for (final state in [null, ...TaskRunRecordStatus.known]) RunStateBadge(state),
+            for (final state in [null, ...TaskRunRecordStatus.known])
+              RunStateBadge(state == null ? null : fakeRun(id: 'r', task: 't', startedAt: start, status: state)),
+            RunStateBadge(
+              fakeRun(
+                id: 'r',
+                task: 't',
+                startedAt: start,
+                status: TaskRunRecordStatus.running,
+                waitingFor: '2 instances are running',
+              ),
+            ),
           ],
         ),
       ),
     );
-    for (final text in const ['Today 02:00', 'Yesterday 02:00', 'Wed, Dec 9 02:00', "Can't run", 'missed']) {
+    for (final text in const ['Today 02:00', 'Yesterday 02:00', 'Wed, Dec 9 02:00', "Can't run", 'missed', 'waiting']) {
       expect(find.text(text), findsOneWidget);
     }
   });
