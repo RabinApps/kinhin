@@ -428,10 +428,10 @@ async fn a_daemon_is_asked_for_a_run() {
     assert_eq!(world.run(&["task", "run", "a"]).await.code, 1);
 }
 
-/// `docker` is not there, so the run fails before anything is started.
+/// Its secret is not there, so the run fails before it looks for the Docker of this machine.
 #[tokio::test]
 async fn a_run_without_a_daemon_ends_in_the_history() {
-    let world = with_tasks(&shared("a", ""));
+    let world = with_tasks(&shared("a", ", secrets: {KEY: {keychain: api}}"));
     let failed = world.run(&["task", "run", "a"]).await;
     assert_eq!(failed.code, 1, "{failed:?}");
     assert!(

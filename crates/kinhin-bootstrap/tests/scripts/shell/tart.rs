@@ -246,13 +246,17 @@ fn a_bitbucket_runner_needs_the_system_it_was_made_for() {
 fn a_vm_has_the_directories_of_its_user_first_in_the_path() {
     let guest = guest(&[]);
     fs::create_dir_all(guest.path("home/.local/share/mise/shims")).unwrap();
-    let twice = [vm::LOGIN_PATH, vm::LOGIN_PATH, "printf '%s' \"$PATH\" > path"].concat();
-    let output = guest.run(&twice, &[]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    let path = guest.read("path");
     let shims = guest.path("home/.local/share/mise/shims").display().to_string();
-    assert!(path.starts_with(&shims), "{path}");
-    assert_eq!(path.matches(&shims).count(), 1, "{path}");
+    let path = |preludes: &[&str]| {
+        let output = guest.run(&(preludes.concat() + "printf '%s' \"$PATH\" > path"), &[]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        guest.read("path")
+    };
+    let once = path(&[vm::LOGIN_PATH]);
+    assert!(once.starts_with(&shims), "{once}");
+    // The second time, macOS's `path_helper` puts the directories of the system before the others.
+    let twice = path(&[vm::LOGIN_PATH; 2]);
+    assert_eq!(twice.matches(&shims).count(), 1, "{twice}");
 }
 
 /// Runs the script before several runners, in a guest whose `sudo` does what it is asked.

@@ -168,10 +168,10 @@ async fn a_task_never_runs_without_its_sandbox() {
     world.environment.push(("PATH", empty));
     world.environment.push(("LANG", "C.UTF-8".to_owned()));
     let daemon = world.start().await;
-    let is_linux = kinhin_core::host::OS == kinhin_domain::HostOs::Linux;
+    let has_sandbox = kinhin_core::host::OS != kinhin_domain::HostOs::Windows;
     let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
     let is_placed = list.tasks[0].place == TaskListReplyTaskPlace::SandboxYou;
-    assert_eq!(is_placed, is_linux);
+    assert_eq!(is_placed, has_sandbox);
     if is_placed {
         run(&daemon.client, "closed").await;
         let run = newest(&daemon, "closed", TaskRunRecordStatus::Failed).await;
@@ -329,6 +329,8 @@ async fn nothing_starts_during_a_drain() {
         })
         .await;
         newest(&daemon, "report", TaskRunRecordStatus::Succeeded).await;
+        // The history has the end a moment before the place is free again.
+        until("nothing runs", async || daemon.status().await.running_tasks == Some(0)).await;
     }
     daemon.end().await.unwrap();
 }
