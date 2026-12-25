@@ -130,6 +130,7 @@
 
 **Fixed**
 
+- The Stop Fleet action in Shortcuts now says that it cancels running jobs. Its description said that they finish first.
 - The Add webhook sheet shows its event types in two columns, each name on one line. They shared one row, so names such as `credentials` broke in the middle of a word.
 - A config reload no longer ends the jobs of an account that the new config removes or moves. When it removed an account that still had instances, or moved it to another forge, server or scope, kinhin deleted them in the middle of their jobs. Such a reload is now refused, from the CLI and after an edit in the app, with a message that names each account and its number of instances. A config is also refused that drops the runtime of a running instance, or whose account with instances cannot connect. See [Live reload](https://kinhin.dev/guide/config#live-reload).
 - `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
