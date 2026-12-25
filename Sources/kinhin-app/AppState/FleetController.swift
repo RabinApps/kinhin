@@ -23,6 +23,10 @@ final class FleetController {
     /// controls disable until the command and its status refresh complete.
     var pendingFleetAction: FleetAction?
 
+    /// A fleet confirmation is on screen. Its modal run loop still delivers menu items and shortcuts, which must not
+    /// open a second one on top (`confirmOnce`).
+    @ObservationIgnored var isConfirming = false
+
     /// Set while first-run onboarding is up (or no usable config exists).
     var setupIncomplete = false
 

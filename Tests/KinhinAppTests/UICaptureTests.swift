@@ -458,6 +458,14 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
+        // Its own model, so the sheet above keeps "All event types" on.
+        let pickedEvents = AlertsModel()
+        pickedEvents.beginAdd()
+        pickedEvents.draft?.name = "slack-ops"
+        pickedEvents.draft?.format = .slack
+        pickedEvents.draft?.allEvents = false
+        pickedEvents.draft?.events = [.disk, .credentials, .spawnBackoff]
+        sheets.append(("webhook-events", AnyView(AlertWebhookSheet(model: pickedEvents))))
         sheets.append(
             (
                 "new-task",
