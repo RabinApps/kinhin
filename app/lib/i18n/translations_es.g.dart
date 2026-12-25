@@ -3392,7 +3392,7 @@ class _Translations$runtimesPage$pools$es extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'no toma trabajos, y la marca Predeterminado vuelve a aplicar cuando se reactiva.';
   @override
   String buildIt({required Object name}) =>
-      'Aún no está construida, así que sus trabajos esperan. Constrúyela: kinhin image prepare --container --pool ${name}';
+      'Aún no está construida, así que sus trabajos esperan. Esta versión de kinhin no puede construirla; la versión Swift para Mac sí: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => '¿Quitar el pool de contenedores “${name}”?';
   @override
@@ -3455,7 +3455,7 @@ class _Translations$runtimesPage$poolSheet$es extends Translations$runtimesPage$
   String get flags => 'Opciones de ejecución (una por línea)';
   @override
   String get help =>
-      'Deja un campo vacío para usar el valor de la sección container:. Las opciones de ejecución llevan un argumento por línea. Los runners del pool también llevan la etiqueta kinhin-container-<name>; construye su imagen con kinhin image prepare --container --pool <name>.';
+      'Deja un campo vacío para usar el valor de la sección container:. Las opciones de ejecución llevan un argumento por línea. Los runners del pool también llevan la etiqueta kinhin-container-<name>. Esta versión de kinhin no puede construir la imagen de un pool; la versión Swift para Mac sí: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$es problem =
       _Translations$runtimesPage$poolSheet$problem$es._(_root);

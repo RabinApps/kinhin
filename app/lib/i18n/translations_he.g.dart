@@ -3359,7 +3359,7 @@ class _Translations$runtimesPage$pools$he extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'לא מקבל משימות, והסימון ברירת מחדל חל שוב כשהוא חוזר.';
   @override
   String buildIt({required Object name}) =>
-      'עדיין לא נבנה, ולכן המשימות שלו ממתינות. לבנייה: kinhin image prepare --container --pool ${name}';
+      'עדיין לא נבנה, ולכן המשימות שלו ממתינות. הגרסה הזו של kinhin אינה יכולה לבנות אותו; גרסת Swift ל-Mac יכולה: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'להסיר את מאגר הקונטיינרים “${name}”?';
   @override
@@ -3422,7 +3422,7 @@ class _Translations$runtimesPage$poolSheet$he extends Translations$runtimesPage$
   String get flags => 'דגלי הרצה (אחד בכל שורה)';
   @override
   String get help =>
-      'השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>; בונים את האימג׳ שלו עם kinhin image prepare --container --pool <name>.';
+      'השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>. הגרסה הזו של kinhin אינה יכולה לבנות אימג׳ של מאגר; גרסת Swift ל-Mac יכולה: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$he problem =
       _Translations$runtimesPage$poolSheet$problem$he._(_root);

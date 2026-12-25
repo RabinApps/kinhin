@@ -197,7 +197,7 @@
     "image": "イメージ: {name}",
     "takesNone": "ジョブを受け付けず、ランナーは順次終了します。",
     "takesNoneMarked": "ジョブを受け付けず、「デフォルト」のマークは復帰時に再び適用されます。",
-    "buildIt": "まだビルドされていないため、ジョブは待機します。ビルド: kinhin image prepare --container --pool {name}",
+    "buildIt": "まだビルドされていないため、ジョブは待機します。このバージョンの kinhin ではビルドできません。Mac 用の Swift 版ではビルドできます: kinhin image prepare --container --pool {name}",
     "removeTitle": "コンテナプール「{name}」を削除しますか?",
     "removeMessage": "kinhin はこのプールのランナーを起動しなくなり、そのラベルを要求するジョブは待機します。イメージはディスクに残ります。"
   },
@@ -224,7 +224,7 @@
     "image": "イメージ",
     "baseImage": "ベースイメージ",
     "flags": "実行フラグ (1 行に 1 つ)",
-    "help": "空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。イメージは kinhin image prepare --container --pool <name> でビルドします。",
+    "help": "空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。このバージョンの kinhin ではプールのイメージをビルドできません。Mac 用の Swift 版ではビルドできます: kinhin image prepare --container --pool <name>",
     "problem": {
       "noName": "プール名を入力してください。",
       "badName": "プール名は小文字、数字、途中のハイフンのみで、32 文字以内です（ランナーのラベルの一部になります）。",

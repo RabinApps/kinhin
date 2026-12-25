@@ -203,7 +203,7 @@
     "image": "אימג׳: {name}",
     "takesNone": "לא מקבל משימות, והרנרים שלו מתרוקנים.",
     "takesNoneMarked": "לא מקבל משימות, והסימון ברירת מחדל חל שוב כשהוא חוזר.",
-    "buildIt": "עדיין לא נבנה, ולכן המשימות שלו ממתינות. לבנייה: kinhin image prepare --container --pool {name}",
+    "buildIt": "עדיין לא נבנה, ולכן המשימות שלו ממתינות. הגרסה הזו של kinhin אינה יכולה לבנות אותו; גרסת Swift ל-Mac יכולה: kinhin image prepare --container --pool {name}",
     "removeTitle": "להסיר את מאגר הקונטיינרים “{name}”?",
     "removeMessage": "kinhin מפסיק להפעיל runners עבור מאגר זה, ומשימות שמבקשות את התוויות שלו ממתינות. האימג׳ שלו נשאר בדיסק."
   },
@@ -230,7 +230,7 @@
     "image": "אימג'",
     "baseImage": "אימג' בסיס",
     "flags": "דגלי הרצה (אחד בכל שורה)",
-    "help": "השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>; בונים את האימג׳ שלו עם kinhin image prepare --container --pool <name>.",
+    "help": "השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>. הגרסה הזו של kinhin אינה יכולה לבנות אימג׳ של מאגר; גרסת Swift ל-Mac יכולה: kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "יש להזין שם מאגר.",
       "badName": "שם מאגר מורכב מאותיות קטנות, ספרות ומקפים פנימיים, עד 32 תווים (הוא הופך לחלק מתווית של runner).",

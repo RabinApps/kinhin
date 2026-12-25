@@ -3365,7 +3365,7 @@ class _Translations$runtimesPage$pools$de extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'übernimmt keine Jobs, und die Standard-Markierung gilt wieder, wenn er zurück ist.';
   @override
   String buildIt({required Object name}) =>
-      'Noch nicht gebaut, daher warten seine Jobs. Bauen: kinhin image prepare --container --pool ${name}';
+      'Noch nicht gebaut, daher warten seine Jobs. Diese Version von kinhin kann es nicht bauen, die Swift-Version für den Mac schon: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'Container-Pool „${name}“ entfernen?';
   @override
@@ -3428,7 +3428,7 @@ class _Translations$runtimesPage$poolSheet$de extends Translations$runtimesPage$
   String get flags => 'Run-Flags (eines pro Zeile)';
   @override
   String get help =>
-      'Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>; baue sein Image mit kinhin image prepare --container --pool <name>.';
+      'Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>. Diese Version von kinhin kann das Image eines Pools nicht bauen, die Swift-Version für den Mac schon: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$de problem =
       _Translations$runtimesPage$poolSheet$problem$de._(_root);

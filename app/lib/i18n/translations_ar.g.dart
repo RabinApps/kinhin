@@ -3392,7 +3392,7 @@ class _Translations$runtimesPage$pools$ar extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'لا يستقبل مهام، وتعود علامة «افتراضي» للتطبيق عند عودته.';
   @override
   String buildIt({required Object name}) =>
-      'لم تُبنَ بعد، لذا تنتظر مهامه. ابنِها: kinhin image prepare --container --pool ${name}';
+      'لم تُبنَ بعد، لذا تنتظر مهامه. لا يستطيع هذا الإصدار من kinhin بناءها، ويستطيع ذلك إصدار Swift لأجهزة Mac: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'إزالة مجمّع الحاويات “${name}”؟';
   @override
@@ -3455,7 +3455,7 @@ class _Translations$runtimesPage$poolSheet$ar extends Translations$runtimesPage$
   String get flags => 'خيارات التشغيل (واحد في كل سطر)';
   @override
   String get help =>
-      'اترك الحقل فارغًا لاستخدام قيمة القسم container:. تأخذ خيارات التشغيل وسيطة واحدة في كل سطر. تحمل مشغّلات المجمّع أيضًا الوسم kinhin-container-<name>؛ ابنِ صورته باستخدام kinhin image prepare --container --pool <name>.';
+      'اترك الحقل فارغًا لاستخدام قيمة القسم container:. تأخذ خيارات التشغيل وسيطة واحدة في كل سطر. تحمل مشغّلات المجمّع أيضًا الوسم kinhin-container-<name>. لا يستطيع هذا الإصدار من kinhin بناء صورة مجمّع، ويستطيع ذلك إصدار Swift لأجهزة Mac: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$ar problem =
       _Translations$runtimesPage$poolSheet$problem$ar._(_root);

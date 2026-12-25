@@ -4132,9 +4132,9 @@ class Translations$runtimesPage$pools$en {
   /// en: 'takes no jobs, and the Default mark applies again when it is back on.'
   String get takesNoneMarked => 'takes no jobs, and the Default mark applies again when it is back on.';
 
-  /// en: 'Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool {name}'
+  /// en: 'Not built yet, so its jobs wait. This version of kinhin can't build it; the Swift one for Mac can: kinhin image prepare --container --pool {name}'
   String buildIt({required Object name}) =>
-      'Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool ${name}';
+      'Not built yet, so its jobs wait. This version of kinhin can\'t build it; the Swift one for Mac can: kinhin image prepare --container --pool ${name}';
 
   /// en: 'Remove container pool “{name}”?'
   String removeTitle({required Object name}) => 'Remove container pool “${name}”?';
@@ -4220,9 +4220,9 @@ class Translations$runtimesPage$poolSheet$en {
   /// en: 'Run flags (one per line)'
   String get flags => 'Run flags (one per line)';
 
-  /// en: 'Leave a field blank to use the container: section's value. Run flags take one argument per line. The pool's runners also carry the label kinhin-container-<name>; build its image with kinhin image prepare --container --pool <name>.'
+  /// en: 'Leave a field blank to use the container: section's value. Run flags take one argument per line. The pool's runners also carry the label kinhin-container-<name>. This version of kinhin can't build a pool's image; the Swift one for Mac can: kinhin image prepare --container --pool <name>.'
   String get help =>
-      'Leave a field blank to use the container: section\'s value. Run flags take one argument per line. The pool\'s runners also carry the label kinhin-container-<name>; build its image with kinhin image prepare --container --pool <name>.';
+      'Leave a field blank to use the container: section\'s value. Run flags take one argument per line. The pool\'s runners also carry the label kinhin-container-<name>. This version of kinhin can\'t build a pool\'s image; the Swift one for Mac can: kinhin image prepare --container --pool <name>.';
 
   late final Translations$runtimesPage$poolSheet$problem$en problem =
       Translations$runtimesPage$poolSheet$problem$en.internal(_root);

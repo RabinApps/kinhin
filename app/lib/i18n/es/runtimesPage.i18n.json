@@ -201,7 +201,7 @@
     "image": "imagen: {name}",
     "takesNone": "no toma trabajos, y sus runners se agotan.",
     "takesNoneMarked": "no toma trabajos, y la marca Predeterminado vuelve a aplicar cuando se reactiva.",
-    "buildIt": "Aún no está construida, así que sus trabajos esperan. Constrúyela: kinhin image prepare --container --pool {name}",
+    "buildIt": "Aún no está construida, así que sus trabajos esperan. Esta versión de kinhin no puede construirla; la versión Swift para Mac sí: kinhin image prepare --container --pool {name}",
     "removeTitle": "¿Quitar el pool de contenedores “{name}”?",
     "removeMessage": "kinhin deja de iniciar runners para este pool, y los trabajos que piden sus etiquetas esperan. Su imagen se queda en el disco."
   },
@@ -228,7 +228,7 @@
     "image": "Imagen",
     "baseImage": "Imagen base",
     "flags": "Opciones de ejecución (una por línea)",
-    "help": "Deja un campo vacío para usar el valor de la sección container:. Las opciones de ejecución llevan un argumento por línea. Los runners del pool también llevan la etiqueta kinhin-container-<name>; construye su imagen con kinhin image prepare --container --pool <name>.",
+    "help": "Deja un campo vacío para usar el valor de la sección container:. Las opciones de ejecución llevan un argumento por línea. Los runners del pool también llevan la etiqueta kinhin-container-<name>. Esta versión de kinhin no puede construir la imagen de un pool; la versión Swift para Mac sí: kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "Escribe un nombre de pool.",
       "badName": "Un nombre de pool lleva minúsculas, dígitos y guiones internos, hasta 32 caracteres (forma parte de una etiqueta de runner).",

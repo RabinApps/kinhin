@@ -3243,7 +3243,7 @@ class _Translations$runtimesPage$pools$ja extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'ジョブを受け付けず、「デフォルト」のマークは復帰時に再び適用されます。';
   @override
   String buildIt({required Object name}) =>
-      'まだビルドされていないため、ジョブは待機します。ビルド: kinhin image prepare --container --pool ${name}';
+      'まだビルドされていないため、ジョブは待機します。このバージョンの kinhin ではビルドできません。Mac 用の Swift 版ではビルドできます: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'コンテナプール「${name}」を削除しますか?';
   @override
@@ -3305,7 +3305,7 @@ class _Translations$runtimesPage$poolSheet$ja extends Translations$runtimesPage$
   String get flags => '実行フラグ (1 行に 1 つ)';
   @override
   String get help =>
-      '空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。イメージは kinhin image prepare --container --pool <name> でビルドします。';
+      '空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。このバージョンの kinhin ではプールのイメージをビルドできません。Mac 用の Swift 版ではビルドできます: kinhin image prepare --container --pool <name>';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$ja problem =
       _Translations$runtimesPage$poolSheet$problem$ja._(_root);

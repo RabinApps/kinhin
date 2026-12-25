@@ -3388,7 +3388,7 @@ class _Translations$runtimesPage$pools$it extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'non prende job e il contrassegno Predefinito si riapplica quando torna attivo.';
   @override
   String buildIt({required Object name}) =>
-      'Non ancora creata, quindi i suoi job aspettano. Creala: kinhin image prepare --container --pool ${name}';
+      'Non ancora creata, quindi i suoi job aspettano. Questa versione di kinhin non può crearla; la versione Swift per Mac sì: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'Rimuovere il pool di container “${name}”?';
   @override
@@ -3451,7 +3451,7 @@ class _Translations$runtimesPage$poolSheet$it extends Translations$runtimesPage$
   String get flags => 'Flag di esecuzione (uno per riga)';
   @override
   String get help =>
-      'Lascia un campo vuoto per usare il valore della sezione container:. I flag di esecuzione vogliono un argomento per riga. I runner del pool portano anche l\'etichetta kinhin-container-<name>; crea la sua immagine con kinhin image prepare --container --pool <name>.';
+      'Lascia un campo vuoto per usare il valore della sezione container:. I flag di esecuzione vogliono un argomento per riga. I runner del pool portano anche l\'etichetta kinhin-container-<name>. Questa versione di kinhin non può creare l\'immagine di un pool; la versione Swift per Mac sì: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$it problem =
       _Translations$runtimesPage$poolSheet$problem$it._(_root);
