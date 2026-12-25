@@ -62,20 +62,18 @@ async fn the_status_says_what_is_in_the_way() {
         "asks for more: max_project_images, warm_pool.",
     )
     .await;
-    let world = World::empty();
-    let without_docker = CONFIG.replace("docker: {image: runner, max_slots: 20}\n", "");
-    world.configure(
-        &without_docker
-            .replace("default: docker", "default: tart")
-            .replace("false", "true"),
-    );
-    // A Mac could have Tart, only this version cannot use it.
-    let problem = if cfg!(target_os = "macos") {
-        SetupProblem::Unsupported
-    } else {
-        SetupProblem::ConfigInvalid
-    };
-    assert_reason(world, problem, "config").await;
+    // A Mac can have Tart.
+    #[cfg(not(target_os = "macos"))]
+    {
+        let world = World::empty();
+        let without_docker = CONFIG.replace("docker: {image: runner, max_slots: 20}\n", "");
+        world.configure(
+            &without_docker
+                .replace("default: docker", "default: tart")
+                .replace("false", "true"),
+        );
+        assert_reason(world, SetupProblem::ConfigInvalid, "config").await;
+    }
 
     assert_reason(World::empty(), SetupProblem::ConfigMissing, "config not found at ").await;
     let world = World::empty();
