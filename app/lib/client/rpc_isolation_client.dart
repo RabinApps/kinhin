@@ -28,7 +28,7 @@ final class RpcIsolationClient implements IsolationClient {
   Future<void> allowOwnUser({required bool allowed}) => _channel.call(
     RpcMethod.allowOwnUserSandbox,
     payload: AllowOwnUserSandboxRequest(allowed: allowed).toJson(),
-    // An administrator types a password in the meantime.
-    deadline: const Duration(minutes: 2),
+    // macOS gives an administrator five minutes to answer (docs/rpc-protocol.md), and only then the daemon does.
+    deadline: const Duration(minutes: 6),
   );
 }

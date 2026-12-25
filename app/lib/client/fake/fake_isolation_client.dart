@@ -71,6 +71,9 @@ final class FakeIsolationClient implements IsolationClient {
   /// Whether the administrator says no when asked.
   bool administratorRefuses = false;
 
+  /// Completes when the administrator answers; null when they do at once.
+  Future<void>? administratorAnswers;
+
   /// Takes away what the sandbox is built with on a Mac.
   void loseEngine() {
     engine = const [
@@ -134,7 +137,10 @@ final class FakeIsolationClient implements IsolationClient {
   @override
   Future<void> allowOwnUser({required bool allowed}) async {
     connection.check();
-    if (administratorRefuses) throw const DaemonRefused('cancelled');
+    await administratorAnswers;
+    if (administratorRefuses) {
+      throw const DaemonRefused('cancelled: the administrator did not agree, so nothing was changed');
+    }
     ownUserAllowed = allowed;
   }
 }

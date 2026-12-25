@@ -6,7 +6,9 @@ extension DoctorWords on Translations {
   /// The parts that the daemon of [report] did not look at. A part that only a Mac has is left out [onMac] false.
   List<String> skippedParts(DoctorReport report, {required bool onMac}) => [
     for (final name in report.reply.notChecked)
-      if (onMac || !DoctorPart(name).isMacOnly) _part(DoctorPart(name)),
+      if (onMac || !DoctorPart(name).isMacOnly)
+        // Its section is missing, and yet its checks can be there.
+        if (DoctorPart(name) != DoctorPart.appleContainer || report.containerChecks.isEmpty) _part(DoctorPart(name)),
   ];
 
   String _part(DoctorPart part) {

@@ -87,6 +87,7 @@
     "followsFleet": "Flotta ({mode})",
     "refused": "Strict non avvia alcun runner per questo account, quindi i suoi job restano in attesa.",
     "unreachable": "{host} è su questo computer o su una rete privata, che un runner strict non può raggiungere, quindi non potrebbe mai registrarsi.",
+    "overridden": "Un progetto o un instradamento in config.yaml chiede strict, quindi un altro livello per questo account non cambierebbe nulla.",
     "trust": "`shared` o `none` significa che ti fidi di tutto ciò che quell'account esegue."
   },
   "runners": {
@@ -130,6 +131,7 @@
     "allow": "Consenti attività nella sandbox come te",
     "keys": "`isolation: shared` con `runtime: sandboxed`",
     "text": "Disattivato finché un amministratore non lo attiva, perché un’attività del genere può leggere le variabili degli altri tuoi programmi. Per cambiarlo servono nome e password di un amministratore. Finché è disattivato queste attività vengono rifiutate, e `isolation: strict` le esegue come utente della sandbox.",
+    "waiting": "In attesa di un amministratore: macOS chiede nome e password. Nel frattempo puoi continuare a usare kinhin.",
     "fixed": "Questo daemon non può ancora modificare questa impostazione.",
     "failed": "L’impostazione non è stata modificata"
   },
@@ -150,7 +152,7 @@
     "available": "Disponibile",
     "notAvailable": "Non disponibile",
     "notChecked": "Non controllato",
-    "removeHint": "L’app non li installa. Impostazioni → Sandbox può rimuoverli.",
+    "removeHint": "L’app non li installa e non li rimuove. Per rimuoverli con le loro cartelle Inizio, esegui questo in Terminale:",
     "installHint": "L’app non li installa. Esegui tu questi comandi.",
     "ready": "Gli utenti sandbox sono installati.",
     "checking": "Controllo degli utenti sandbox…",

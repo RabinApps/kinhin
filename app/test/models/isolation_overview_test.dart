@@ -271,6 +271,46 @@ void main() {
     });
   });
 
+  group('shared for a refused account', () {
+    test('helps against all that the daemon refuses now, and nobody knows about a newer reason', () {
+      final overview = _overview({
+        'accounts': [_account()],
+      });
+      for (final code in [null, ...IsolationRefusalCode.known]) {
+        expect(overview.canLoosen('acct', code), isTrue, reason: code?.raw);
+      }
+      expect(IsolationRefusalCode.known.map((code) => code.raw), [
+        'privateServer', 'sharedVirtualMachine', 'noOneJobLimit', 'outsideRunner', 'widenedContainer', //
+      ], reason: 'for a new code, see in crates/kinhin-fleet/src/refusals.rs whether shared helps');
+      expect(overview.canLoosen('acct', const IsolationRefusalCode('eclipse')), isFalse);
+    });
+
+    test('does not help where a project or a route asks for strict', () {
+      for (final more in const [
+        {
+          'projects': [
+            {'pattern': 'acme/web', 'isolation': 'strict'},
+          ],
+        },
+        {
+          'runtimes': {
+            'routes': [
+              {'pattern': 'acme/web@ci.yml', 'runtime': 'docker', 'isolation': 'strict'},
+            ],
+          },
+        },
+      ]) {
+        final overview = _overview({
+          'accounts': [_account()],
+          ...more,
+        });
+        expect(overview.isHeldStrict('acct'), isTrue, reason: '$more');
+        expect(overview.canLoosen('acct', IsolationRefusalCode.widenedContainer), isFalse, reason: '$more');
+        expect(overview.isHeldStrict('gone'), isFalse);
+      }
+    });
+  });
+
   group('the alert of the fleet', () {
     FleetStatus status(String message, {String source = 'isolation'}) => FleetStatus(
       running: true,

@@ -5,6 +5,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/fleet_controller.dart';
 import '../../components/app_dialog.dart';
 import '../../components/basics.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 
 /// The page's buttons: Start for a stopped fleet, otherwise Stop with Pause or Resume. The one that is at work shows it.
@@ -69,7 +70,7 @@ Future<void> deleteInstance(BuildContext context, String id) async {
   final confirmed = await confirmDanger(
     context,
     title: t.fleet.deleteInstance.title(id: id),
-    message: t.fleet.deleteInstance.message,
+    message: context.isOnMac ? t.fleet.deleteInstance.message : t.fleet.deleteInstance.messageMachine,
     confirm: t.common.delete,
   );
   if (!confirmed || !context.mounted) return;

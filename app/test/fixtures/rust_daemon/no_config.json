@@ -165,7 +165,7 @@
       "blockedTasks": [],
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 46 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 44 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -190,7 +190,7 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 46,
+        "freeDiskGB": 44,
         "logicalCores": 4,
         "memoryGB": 15
       },

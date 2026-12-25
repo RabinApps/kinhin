@@ -21,10 +21,10 @@ import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
-import '../accounts/accounts_words.dart';
 import '../isolation/sandbox_users_cards.dart';
 import 'check_report.dart';
 import 'task_rows.dart';
@@ -346,7 +346,7 @@ class _TaskSheetState extends State<_TaskSheet> {
           ),
           FormHelp(t.vmHelp),
         ],
-        TaskMode.docker => [_image(context), FormHelp(t.dockerHelp)],
+        TaskMode.docker => [_image(context), FormHelp(context.onMac ? t.dockerHelp : t.dockerHelpMachine)],
         TaskMode.sandboxed => [
           FieldGrid(
             minWidth: 240,

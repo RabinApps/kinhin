@@ -8,6 +8,7 @@ import '../theme/colors.dart';
 import '../words/common_words.dart';
 import 'basics.dart';
 import 'code_box.dart';
+import 'on_mac.dart';
 import 'run_action.dart';
 
 /// The long work of one [place] in the app: how far it is, its output, and Cancel. Nothing when it has none.
@@ -34,7 +35,8 @@ class JobPanel extends StatelessWidget {
       JobState.failed => (
         [
           t.jobs.failed(reason: job.error ?? ''),
-          if (commandOf?.call(job.request) case final command? when command.isNotEmpty) t.jobs.byHand(command: command),
+          if (commandOf?.call(job.request) case final command? when command.isNotEmpty)
+            context.onMac ? t.jobs.byHand(command: command) : t.jobs.byHandMachine(command: command),
         ].join(),
         colors.error,
       ),

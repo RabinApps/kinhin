@@ -83,7 +83,9 @@ class _LogsPaneState extends State<LogsPane> {
           // Larger text needs more room for the same words.
           final oneLine = room.maxWidth >= scaler.scale(_roomForOneLine);
           final count = Text(
-            t.diagnostics.logs.lines(n: logs.value?.length ?? 0),
+            logs.filter.isActive
+                ? t.diagnostics.logs.matching(n: visible.length, total: logs.value?.length ?? 0)
+                : t.diagnostics.logs.lines(n: logs.value?.length ?? 0),
             style: Theme.of(context).textTheme.bodySmall,
           );
           return SingleChildScrollView(

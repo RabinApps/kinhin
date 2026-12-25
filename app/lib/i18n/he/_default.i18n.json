@@ -91,6 +91,7 @@
     "succeeded": "בוצע.",
     "failed": "הפעולה נכשלה: {reason}",
     "byHand": "\nאפשר גם להריץ זאת בטרמינל: {command}",
+    "byHandMachine": "\nאפשר גם להריץ זאת בחלון טרמינל: {command}",
     "cancelled": "בוטל.",
     "lost": "אין עדכון כרגע: {reason}",
     "cancelFailed": "לא ניתן לעצור"

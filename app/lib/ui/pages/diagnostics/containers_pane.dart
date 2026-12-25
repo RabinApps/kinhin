@@ -11,6 +11,7 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import 'diagnostics_text.dart';
@@ -101,7 +102,7 @@ class _ContainersPaneState extends State<ContainersPane> {
     final listing = controller.listing;
     final tool = controller.tool;
     final canAct = controller.canAct;
-    final possible = [if (daemonOnMac(context)) RuntimeId.appleContainer, RuntimeId.docker];
+    final possible = [if (context.onMac) RuntimeId.appleContainer, RuntimeId.docker];
     // Without any, all stay in view, so that the page can say how to install one.
     final tools = controller.installed.isEmpty ? possible : possible.where(controller.installed.contains);
     final installed = listing != null && listing.installed.contains(listing.tool);
@@ -112,40 +113,41 @@ class _ContainersPaneState extends State<ContainersPane> {
       banners: connectionBanners(context, [controller], widthClass: widthClass),
       columns: [
         [
-          AppCard(
-            widthClass: widthClass,
-            title: t.tool,
-            children: [
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (tool != null)
+          // Until the daemon has answered there is nothing to choose, and a banner says why it does not.
+          if (tool != null)
+            AppCard(
+              widthClass: widthClass,
+              title: t.tool,
+              children: [
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
                       AppSegments(
                         value: tool,
                         options: {for (final tool in tools) tool: _toolName(tool)},
                         onChanged: controller.select,
                       ),
-                    AppButton(context.t.common.refresh, onPressed: controller.refresh),
-                  ],
+                      AppButton(context.t.common.refresh, onPressed: controller.refresh),
+                    ],
+                  ),
                 ),
-              ),
-              if (listing != null && !installed)
-                Note(
-                  daemonOnMac(context)
-                      ? t.notInstalledMac(tool: _toolName(listing.tool))
-                      : t.notInstalledMachine(tool: _toolName(listing.tool)),
-                  color: context.colors.warn,
-                ),
-              if (_deleted case final deleted?)
-                Semantics(liveRegion: true, child: Note(deleted, color: context.colors.ok)),
-            ],
-          ),
+                if (listing != null && !installed)
+                  Note(
+                    context.onMac
+                        ? t.notInstalledMac(tool: _toolName(listing.tool))
+                        : t.notInstalledMachine(tool: _toolName(listing.tool)),
+                    color: context.colors.warn,
+                  ),
+                if (_deleted case final deleted?)
+                  Semantics(liveRegion: true, child: Note(deleted, color: context.colors.ok)),
+              ],
+            ),
           if (installed)
             AppCard(
               widthClass: widthClass,

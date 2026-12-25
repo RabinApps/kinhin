@@ -18,6 +18,7 @@ const recordings = [
   'not_in_use',
   'live',
   'strict',
+  'strict_accounts',
   'sandbox_ready',
   'host_route',
 ];
@@ -40,6 +41,9 @@ final class RecordedDaemon implements RpcChannel {
   /// Every call, with its payload.
   final List<(String, Object?)> calls = [];
 
+  /// How long the last caller would have waited.
+  Duration? lastDeadline;
+
   /// The payload that answers [method].
   Map<String, Object?> payload(String method) =>
       (answers[method]! as Map<String, Object?>)['payload']! as Map<String, Object?>;
@@ -47,6 +51,7 @@ final class RecordedDaemon implements RpcChannel {
   @override
   Future<Object?> call(RpcMethod method, {Object? payload, Duration deadline = Duration.zero}) async {
     calls.add((method.raw, payload));
+    lastDeadline = deadline;
     return switch (answers[method.raw]) {
       {'error': final String error} => throw RpcFailure.refused(error),
       // An action answers without a payload.

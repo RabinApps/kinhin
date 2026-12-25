@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_system_services.dart';
@@ -97,9 +98,11 @@ void main() {
     client.settings.cli = AppCli.missing;
     await tester.pump(const Duration(seconds: 16));
     await tester.pump();
-    expect(find.textContaining('Run kinhin daemon in Terminal'), findsOneWidget);
+    // No daemon has said which system it runs on, so the app goes by its own.
+    final where = defaultTargetPlatform == TargetPlatform.macOS ? 'in Terminal' : 'in a terminal';
+    expect(find.textContaining('Run kinhin daemon $where'), findsOneWidget);
     expect(_button('Start daemon'), findsNothing);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux, TargetPlatform.windows}));
 
   testWidgets('a page that needs a newer daemon has the button for it', (tester) async {
     client.failure = const DaemonTooOld();

@@ -401,6 +401,15 @@ void main() {
     expect(find.textContaining('bubblewrap: not installed'), findsOneWidget);
   });
 
+  testWidgets('each account that strict refuses says why, on Accounts and on Isolation', (tester) async {
+    await openApp(tester, RpcKinhinClient(RecordedDaemon('strict_accounts')), size: const Size(1000, 3000));
+    for (final section in const [Section.accounts, Section.isolation]) {
+      await goTo(tester, section);
+      expect(find.textContaining('strict Bitbucket jobs run only in Tart VMs'), findsOneWidget, reason: section.name);
+      expect(find.textContaining('192.168.1.5 is on this machine or a private network'), findsOneWidget);
+    }
+  });
+
   for (final (name, isReady) in const [('ready', false), ('sandbox_ready', true)]) {
     testWidgets('the sandbox of Linux in the recording $name', (tester) async {
       await openApp(tester, RpcKinhinClient(RecordedDaemon(name)), size: const Size(1000, 3000));

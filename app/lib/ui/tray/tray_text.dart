@@ -63,7 +63,8 @@ extension TrayText on Translations {
     final isStale = seconds > (every ?? status.pollInterval ?? 0);
     return [
       isStale ? t.queueAgeStale(n: seconds) : t.queueAge(n: seconds),
-      if ((status.pollSlowdown, every) case (final reason?, final every?)) t.slowed(seconds: every, reason: reason),
+      if ((status.pollSlowdown, every) case (final reason?, final every?) when !status.paused)
+        t.slowed(seconds: every, reason: reason),
     ].join(' · ');
   }
 

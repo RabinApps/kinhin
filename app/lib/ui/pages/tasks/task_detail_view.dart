@@ -14,6 +14,7 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/code_box.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../components/page_layout.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
@@ -216,7 +217,16 @@ class TaskDetailView extends StatelessWidget {
                 ? null
                 : controller.check,
           ),
-          children: [CheckResult(controller.checker, never: canCheck ? t.check.never : t.check.needsNewer)],
+          children: [
+            CheckResult(
+              controller.checker,
+              never: !canCheck
+                  ? t.check.needsNewer
+                  : context.onMac
+                  ? t.check.never
+                  : t.check.neverMachine,
+            ),
+          ],
         ),
       ),
       RunHistoryCard(open, widthClass: widthClass, now: now(), onSelected: controller.show),

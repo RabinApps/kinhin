@@ -22,7 +22,9 @@ import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
+import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/components/sandbox_removal.dart';
 import 'package:kinhin_app/ui/pages/settings/settings_page.dart';
 import 'package:kinhin_app/ui/pages/setup/setup_wizard.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
@@ -495,24 +497,33 @@ void main() {
   });
 
   group('the sandbox users', () {
-    testWidgets('are removed after a question', (tester) async {
-      await open(tester);
-      await _tap(tester, _button('Uninstall sandbox'));
-      expect(find.textContaining('until kinhin sandbox setup runs again'), findsOneWidget);
-      await _tap(tester, _onTop('Cancel'));
-      expect(client.jobs.requests, isEmpty);
-      await _tap(tester, _button('Uninstall sandbox'));
-      await _tap(tester, _onTop('Remove them'));
-      expect(client.jobs.requests.single.arguments, {'scope': 'sandbox'});
-      await _settle(tester);
-      expect(find.text('Done.'), findsWidgets);
-      expect(_button('Uninstall sandbox'), findsNothing);
-      expect(find.textContaining("The sandbox users aren't installed."), findsOneWidget);
+    /// What was put on the clipboard.
+    List<Object?> listen(WidgetTester tester) {
       final copied = <Object?>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text']);
         return null;
       });
+      return copied;
+    }
+
+    testWidgets('are removed by a command in Terminal, and not by the app', (tester) async {
+      await open(tester);
+      final copied = listen(tester);
+      expect(find.textContaining('until kinhin sandbox setup runs again'), findsOneWidget);
+      expect(find.textContaining('asks for your administrator password and cannot be undone'), findsOneWidget);
+      await _tap(tester, find.descendant(of: find.byType(SandboxUsersRemoval), matching: find.byType(CopyButton)));
+      expect(copied, [r'sudo "$(command -v kinhin)" sandbox uninstall']);
+      expect(client.jobs.requests, isEmpty);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('that are missing can be installed, and there is nothing to remove', (tester) async {
+      client.isolation.users = sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup');
+      await open(tester);
+      final copied = listen(tester);
+      expect(find.textContaining("The sandbox users aren't installed."), findsOneWidget);
+      expect(find.byType(SandboxUsersRemoval), findsNothing);
       await _tap(tester, _button('Copy command'));
       expect(copied, ['sudo kinhin sandbox setup']);
     });
@@ -534,13 +545,14 @@ void main() {
       await open(tester);
       expect(find.text('Not checked'), findsOneWidget);
       expect(find.textContaining('so they may still be on this Mac'), findsOneWidget);
-      expect(_button('Uninstall sandbox'), findsNothing);
+      expect(find.byType(SandboxUsersRemoval), findsOneWidget);
     });
 
     testWidgets('are not there on Linux, and nothing speaks of a Mac', (tester) async {
       client.host.system = HostSystem.linux;
       await open(tester);
       expect(find.text('Sandbox users'), findsNothing);
+      expect(find.byType(SandboxUsersRemoval), findsNothing);
       expect(find.textContaining('LaunchAgent'), findsNothing);
       expect(find.textContaining('Keychain'), findsNothing);
       await _tap(tester, _button('Reset kinhin…'));
@@ -551,7 +563,7 @@ void main() {
 
   group('reset', () {
     /// Goes to the last question.
-    Future<void> goToWord(WidgetTester tester, String scope) async {
+    Future<void> goToWord(WidgetTester tester, String scope, {void Function()? onPlan}) async {
       await _tap(tester, _button('Reset kinhin…'));
       expect(_enabled(tester, _onTop('Continue')), isFalse, reason: 'nothing is chosen yet');
       await _tap(tester, find.widgetWithText(ChoiceBox, scope));
@@ -561,6 +573,7 @@ void main() {
         await _tap(tester, _onTop('Remove them'));
       }
       expect(find.text('Reset kinhin — $scope?'), findsOneWidget);
+      onPlan?.call();
       await _tap(tester, _onTop('Continue'));
     }
 
@@ -581,8 +594,7 @@ void main() {
       expect(_enabled(tester, _button('Reset kinhin…')), isTrue);
     });
 
-    testWidgets('of everything asks about the sandbox users, whatever else is known of them', (tester) async {
-      client.settings.knowsSandboxUsers = false;
+    testWidgets('of everything asks about the sandbox users', (tester) async {
       await open(tester);
       await _tap(tester, _button('Reset kinhin…'));
       await _tap(tester, find.widgetWithText(ChoiceBox, 'Everything'));
@@ -651,18 +663,33 @@ void main() {
       expect(preferencesOf(tester).sidebarFolded, isTrue);
     });
 
-    testWidgets('has the sandbox users only when they can be removed', (tester) async {
+    testWidgets('of the sandbox users alone says which command does it, and starts nothing', (tester) async {
       await open(tester);
-      final choice = find.widgetWithText(ChoiceBox, 'Sandbox users');
       await _tap(tester, _button('Reset kinhin…'));
-      expect(choice, findsOneWidget);
+      expect(find.byType(ChoiceBox), findsNWidgets(4));
+      await _tap(tester, find.widgetWithText(ChoiceBox, 'Sandbox users'));
+      await _tap(tester, _onTop('Continue'));
+      final dialog = find.byType(AppDialog);
+      expect(find.descendant(of: dialog, matching: find.byType(SandboxUsersRemoval)), findsOneWidget);
+      await _tap(tester, _onTop('Close'));
+      expect(dialog, findsNothing);
+      expect(client.jobs.requests, isEmpty);
+    });
+
+    testWidgets('of everything offers the command for the sandbox users before it starts', (tester) async {
+      const byHand =
+          'Only an administrator can remove the sandbox users. If they are left behind, run this in Terminal:';
+      await open(tester);
+      await goToWord(
+        tester,
+        'Everything',
+        onPlan: () {
+          expect(find.text(byHand), findsOneWidget);
+          expect(find.text(r'sudo "$(command -v kinhin)" sandbox uninstall'), findsAtLeast(1));
+        },
+      );
       await _tap(tester, _onTop('Cancel'));
-      client.settings.knowsSandboxUsers = false;
-      await _tap(tester, _button('Reset kinhin…'));
-      expect(find.byType(ChoiceBox), findsNWidgets(3));
-      expect(find.textContaining('kinhin daemon install reinstalls it.'), findsOneWidget);
-      expect(choice, findsNothing);
-      expect(find.textContaining('the daemon and the toolchain cache.'), findsOneWidget);
+      await goToWord(tester, 'Daemon', onPlan: () => expect(find.text(byHand), findsNothing));
     });
 
     testWidgets('needs a plan', (tester) async {

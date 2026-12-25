@@ -4,6 +4,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/accounts_form.dart';
 import '../../components/basics.dart';
 import '../../components/fields.dart';
+import '../../components/on_mac.dart';
 import '../../theme/colors.dart';
 import 'accounts_words.dart';
 

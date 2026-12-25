@@ -22,12 +22,13 @@ FleetOverview _overview({
   ReferenceDate? polledAt,
   ReferenceDate? budgetBackAt,
   List<FleetJobsReportEntry>? queued,
+  bool paused = false,
 }) => FleetOverview(
   FleetStatus(
     capacityCap: 2,
     desired: 1,
     jobCapacity: jobCapacity,
-    paused: false,
+    paused: paused,
     queueDepth: queueDepth,
     records: records,
     running: true,
@@ -123,6 +124,13 @@ void main() {
       "The forge's API budget is running low; polling is slowed until it resets at 9:10.",
       'queued: a ×1',
     ]);
+  });
+
+  test('a paused fleet does not say that it checks', () {
+    final polled = ReferenceDate(_date.seconds - 42);
+    expect(_lines(_overview(every: 20, polledAt: polled, paused: true)), ['Queue age 42s']);
+    expect(_lines(_overview(every: 20, slowdown: 'idle', paused: true)), isEmpty);
+    expect(_lines(_overview(every: 20)), ['checking every 20s']);
   });
 
   test('what is around a job depends on the runtime', () {

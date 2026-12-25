@@ -7,6 +7,7 @@ import '../../../state/settings_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
+import '../../components/on_mac.dart';
 import '../../components/open_target.dart';
 import '../../components/run_action.dart';
 import '../../sheets/support_sheet.dart';
@@ -53,6 +54,7 @@ class CommandLineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t.settings.commandLine;
+    final onMac = context.onMac;
     final settings = context.watch<SettingsController>();
     final CommandLineTool(:path, :source) = tool;
     final (title, detail, action) = switch (tool.state) {
@@ -64,14 +66,14 @@ class CommandLineCard extends StatelessWidget {
         null,
       ),
       CommandLineState.notInstalled => (t.notInstalled, t.linksInto(folder: path), t.install),
-      CommandLineState.noWritableFolder => (t.notInstalled, t.noFolder, null),
+      CommandLineState.noWritableFolder => (t.notInstalled, onMac ? t.noFolder : t.noFolderMachine, null),
       CommandLineState.needsMove => (t.notInstalled, t.needsMove, null),
-      CommandLineState.notBundled => (t.notInstalled, t.notBundled, null),
+      CommandLineState.notBundled => (t.notInstalled, onMac ? t.notBundled : t.notBundledMachine, null),
     };
     return AppCard(
       widthClass: widthClass,
       title: t.title,
-      subtitle: t.subtitle.withoutTicks,
+      subtitle: (onMac ? t.subtitle : t.subtitleMachine).withoutTicks,
       children: [
         AppRow(
           title: title,
@@ -88,7 +90,7 @@ class CommandLineCard extends StatelessWidget {
               ),
           ],
         ),
-        if (tool.needsPath) Note(t.pathHint),
+        if (tool.needsPath) Note(onMac ? t.pathHint : t.pathHintMachine),
       ],
     );
   }

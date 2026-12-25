@@ -87,6 +87,7 @@
     "followsFleet": "Flotte ({mode})",
     "refused": "Strict ne démarre aucun runner pour ce compte : ses jobs attendent.",
     "unreachable": "{host} se trouve sur cette machine ou sur un réseau privé, qu’un runner strict ne peut pas atteindre ; il ne pourrait donc jamais s’enregistrer.",
+    "overridden": "Un projet ou une route dans config.yaml demande strict : un autre niveau pour ce compte ne changerait rien.",
     "trust": "`shared` ou `none` signifie que vous faites confiance à tout ce que ce compte exécute."
   },
   "runners": {
@@ -130,6 +131,7 @@
     "allow": "Autoriser les tâches en bac à sable sous votre utilisateur",
     "keys": "`isolation: shared` avec `runtime: sandboxed`",
     "text": "Désactivé tant qu’un administrateur ne l’active pas, car une telle tâche peut lire les variables de vos autres programmes. Le modifier demande le nom et le mot de passe d’un administrateur. Tant qu’il est désactivé, ces tâches sont refusées, et `isolation: strict` les exécute sous un utilisateur de bac à sable.",
+    "waiting": "En attente d’un administrateur : macOS demande un nom et un mot de passe. Vous pouvez continuer à utiliser kinhin entre-temps.",
     "fixed": "Ce daemon ne peut pas encore modifier ce réglage.",
     "failed": "Le réglage n’a pas été modifié"
   },
@@ -150,7 +152,7 @@
     "available": "Disponible",
     "notAvailable": "Non disponible",
     "notChecked": "Non vérifié",
-    "removeHint": "L’app ne les installe pas. Réglages → Bac à sable permet de les retirer.",
+    "removeHint": "L’app ne les installe pas et ne les supprime pas. Pour les supprimer avec leurs dossiers personnels, exécutez ceci dans Terminal :",
     "installHint": "L’app ne les installe pas. Exécutez ces commandes vous-même.",
     "ready": "Les utilisateurs du bac à sable sont installés.",
     "checking": "Vérification des utilisateurs du bac à sable…",

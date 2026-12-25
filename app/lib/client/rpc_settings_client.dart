@@ -22,10 +22,6 @@ final class RpcSettingsClient implements SettingsClient {
     payload: CredentialSetRequest(webhook: account, token: token).toJson(),
   );
 
-  /// It has no reset.
-  @override
-  Future<bool> canResetSandboxUsers() async => false;
-
   /// Nothing runs that it could stop.
   @override
   void cancelDaemonWork() {}

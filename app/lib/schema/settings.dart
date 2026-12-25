@@ -29,6 +29,9 @@ final class ResetPlan {
 
   /// What the daemon could not look at, and so will not remove.
   final List<String> problems;
+
+  /// Whether it names the sandbox users of a Mac. The app cannot ask for the administrator's password, so they may stay.
+  bool get hasSandboxUsers => removes.any((line) => line.contains('_kinhinsb'));
 }
 
 /// What the command `kinhin` in a terminal is.

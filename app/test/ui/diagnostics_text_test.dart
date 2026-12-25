@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
+import 'package:kinhin_app/client/fake/fake_isolation_client.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/schema/doctor_report.dart';
 import 'package:kinhin_app/ui/pages/diagnostics/diagnostics_text.dart';
@@ -16,10 +17,12 @@ DoctorReply _reply({
   List<String> notChecked = const [],
   DoctorReplySecurity? security,
   DoctorReplyHostRuntime? hostRuntime,
+  DoctorReplySandboxUser? sandboxUser,
+  List<DoctorReplyCheck> checks = const [],
 }) => DoctorReply(
   auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
   blockedTasks: const [],
-  checks: const [],
+  checks: checks,
   docker: docker,
   dockerAvailability: availability,
   host: const DoctorReplyHost(arm64: false, freeDiskGb: 100, logicalCores: 8, memoryGb: 16),
@@ -27,6 +30,7 @@ DoctorReply _reply({
   ready: true,
   security: security,
   hostRuntime: hostRuntime,
+  sandboxUser: sandboxUser,
 );
 
 DoctorReplySecurity _security({
@@ -263,6 +267,67 @@ void main() {
         'Sandbox users, Storage, Base image (macOS VMs)',
       ),
     );
+  });
+
+  test('shows what the Rust daemon found about Apple container, and does not call that unchecked', () {
+    const checks = [
+      DoctorReplyCheck(id: 'config', title: 'Config', ok: true, detail: 'read'),
+      DoctorReplyCheck(id: 'container-cli', title: 'Apple container', ok: true, detail: 'installed and running'),
+      DoctorReplyCheck(id: 'container-kernel', title: 'Container Linux kernel', ok: false, detail: 'not installed'),
+      DoctorReplyCheck(
+        id: 'container-image',
+        title: 'Container image prepared',
+        ok: false,
+        detail: "image 'a' not local",
+      ),
+    ];
+    final rows = health(DoctorReport(_reply(checks: checks, notChecked: ['container', 'tart'])));
+    expect(_row(rows, 'Apple container'), 'ok | installed and running');
+    expect(_row(rows, 'Container Linux kernel'), 'bad | not installed');
+    expect(_row(rows, 'Container image prepared'), "bad | image 'a' not local");
+    expect(_row(rows, 'Not checked'), 'unknown | This daemon does not check: Tart (macOS VMs)');
+    expect(rows.map((row) => row.title), isNot(contains('Config')));
+  });
+
+  test('says how the sandbox users are', () {
+    String? users({bool required = true, required IsolationUsers status}) => _row(
+      t.isolationChecks(
+        DoctorReport(
+          _reply(
+            sandboxUser: DoctorReplySandboxUser(required: required, status: status),
+          ),
+        ),
+        onMac: true,
+      ),
+      'Sandbox users',
+    );
+    const two = [
+      IsolationUser(name: '_kinhinsb1', uid: 450, busy: false),
+      IsolationUser(name: '_kinhinsb2', uid: 451, busy: true),
+    ];
+    expect(users(status: sandboxUsers(users: two)), 'ok | 2 installed');
+    expect(
+      users(
+        status: sandboxUsers(users: two, problems: ['one is old']),
+      ),
+      'ok | 2 installed | one is old',
+    );
+    expect(
+      users(
+        status: sandboxUsers(ok: false, problems: ['no sudoers rule'], fix: 'sudo kinhin sandbox setup'),
+      ),
+      'bad | installed, with problems / no sudoers rule / Fix: sudo kinhin sandbox setup',
+    );
+    final missing = sandboxUsers(installed: false, ok: false, toolProblems: ['no srt'], fix: 'sudo kinhin');
+    expect(users(status: missing), 'bad | not installed — a task needs them / no srt / Fix: sudo kinhin');
+    expect(users(required: false, status: missing), 'unknown | Not installed / no srt / Fix: sudo kinhin');
+
+    List<CheckView> skipped({required bool onMac}) =>
+        t.isolationChecks(DoctorReport(_reply(notChecked: ['sandboxUser'])), onMac: onMac);
+    expect(_row(skipped(onMac: true), 'Sandbox users'), 'unknown | not checked by this daemon');
+    expect(skipped(onMac: false).map((row) => row.title), isNot(contains('Sandbox users')));
+    final silent = t.isolationChecks(DoctorReport(_reply()), onMac: true);
+    expect(silent.map((row) => row.title), isNot(contains('Sandbox users')), reason: 'nothing needs them');
   });
 
   group('on Linux', () {

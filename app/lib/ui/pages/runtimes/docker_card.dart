@@ -10,7 +10,7 @@ import '../../../models/runtimes/runtime_settings.dart';
 import '../../../schema/config_file.dart';
 import '../../components/basics.dart';
 import '../../components/fields.dart';
-import '../accounts/accounts_words.dart';
+import '../../components/on_mac.dart';
 import 'capacity_card.dart';
 import 'linux_image_box.dart';
 import 'runtime_card.dart';

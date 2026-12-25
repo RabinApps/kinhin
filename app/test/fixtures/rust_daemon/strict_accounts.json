@@ -1,0 +1,564 @@
+{
+  "ping": {
+    "payload": {
+      "capabilities": [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "healing_status",
+        "healing_approve",
+        "healing_dismiss",
+        "telemetry_status",
+        "config_edit",
+        "config_get",
+        "config_validate",
+        "credential_delete",
+        "credential_set",
+        "credential_status",
+        "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
+        "forge_probe",
+        "host_info",
+        "isolation_status",
+        "runtimes_status",
+        "setup_status",
+        "task_cancel",
+        "task_detail",
+        "task_list",
+        "task_log",
+        "task_preview",
+        "task_run",
+        "task_save",
+        "task_set_enabled"
+      ],
+      "pong": true,
+      "protocol": 1,
+      "version": "0.0.0"
+    }
+  },
+  "status": {
+    "payload": {
+      "autoResume": false,
+      "capacityByRuntime": {
+        "docker": "1"
+      },
+      "capacityCap": 1,
+      "desired": 0,
+      "draining": false,
+      "forges": [],
+      "healing": {
+        "automatic": true,
+        "enabled": true,
+        "events": []
+      },
+      "host": {
+        "memoryTotalGB": 15.7099609375,
+        "memoryUsedGB": 0.5087890625
+      },
+      "jobCapacity": 1,
+      "paused": false,
+      "pollInterval": 20,
+      "queueDepth": 0,
+      "records": [],
+      "running": false,
+      "runningTasks": 0,
+      "runtime": "docker",
+      "updatedAt": 788000000.5
+    }
+  },
+  "host_info": {
+    "payload": {
+      "chip": "Example CPU",
+      "cpus": 4,
+      "daemonVersion": "0.0.0",
+      "memoryGB": 15,
+      "name": "runner-01",
+      "runtimes": [
+        "docker",
+        "host"
+      ],
+      "setupComplete": true,
+      "system": "linux"
+    }
+  },
+  "config_get": {
+    "payload": {
+      "config": {
+        "accounts": [
+          {
+            "forge": "bitbucket",
+            "name": "bitbucket",
+            "scope": "acme/api"
+          },
+          {
+            "forge": "gitea",
+            "instance": "https://192.168.1.5",
+            "name": "gitea",
+            "scope": "acme/api"
+          }
+        ],
+        "autostart": false,
+        "docker": {
+          "cpus": 2,
+          "image": "runner",
+          "max_slots": 2,
+          "memory_gb": 4
+        },
+        "isolation": "strict",
+        "runtimes": {
+          "default": "docker",
+          "tart": {
+            "enabled": false
+          }
+        }
+      },
+      "masked": false,
+      "path": "/home/me/.local/share/kinhin/config.yaml",
+      "revision": "a4c4ebb1c50fc183",
+      "text": "accounts:\n  - {name: bitbucket, forge: bitbucket, scope: acme/api}\n  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://192.168.1.5'}\ndocker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 2}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: strict\nautostart: false\n"
+    }
+  },
+  "config_validate": {
+    "payload": {
+      "accounts": [
+        {
+          "forge": "bitbucket",
+          "name": "bitbucket",
+          "scope": "acme/api"
+        },
+        {
+          "forge": "gitea",
+          "name": "gitea",
+          "scope": "acme/api"
+        }
+      ],
+      "labels": [
+        "self-hosted",
+        "kinhin-docker",
+        "x64"
+      ],
+      "path": "/home/me/.local/share/kinhin/config.yaml",
+      "runtimeRoutes": 0,
+      "valid": true
+    }
+  },
+  "doctor": {
+    "payload": {
+      "auth": {
+        "accounts": [
+          {
+            "detail": "stored in the environment · scope: acme/api",
+            "forge": "bitbucket",
+            "name": "bitbucket",
+            "scope": "acme/api",
+            "stored": true
+          },
+          {
+            "detail": "stored in the environment · scope: acme/api",
+            "forge": "gitea",
+            "instance": "https://192.168.1.5",
+            "name": "gitea",
+            "scope": "acme/api",
+            "stored": true
+          }
+        ],
+        "allGood": true,
+        "forges": [
+          {
+            "configured": false,
+            "detail": "no token stored — add a github account to config.yaml, then run: kinhin auth set",
+            "id": "github",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a gitlab account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "gitlab",
+            "stored": false
+          },
+          {
+            "configured": true,
+            "detail": "stored in the environment · scope: acme/api @ https://192.168.1.5",
+            "id": "gitea",
+            "instance": "https://192.168.1.5",
+            "scope": "acme/api",
+            "stored": true
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a forgejo account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "forgejo",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add a buildkite account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "buildkite",
+            "stored": false
+          },
+          {
+            "configured": false,
+            "detail": "no token stored — add an azuredevops account to config.yaml, then run: kinhin auth set --account NAME",
+            "id": "azuredevops",
+            "stored": false
+          },
+          {
+            "configured": true,
+            "detail": "stored in the environment · scope: acme/api",
+            "id": "bitbucket",
+            "scope": "acme/api",
+            "stored": true
+          }
+        ]
+      },
+      "blockedTasks": [],
+      "capacity": {
+        "bindingConstraint": "cpu (need 2 cores per VM, 2 usable)",
+        "fits": true,
+        "jobSlots": 1,
+        "maxConcurrent": 1,
+        "runnersPerVMIgnored": false
+      },
+      "checks": [
+        {
+          "detail": "4 cores · 15 GB RAM · 44 GB free disk",
+          "id": "arch",
+          "ok": true,
+          "title": "Linux host"
+        },
+        {
+          "detail": "bitbucket: acme/api, gitea: acme/api @ https://192.168.1.5 · labels: self-hosted,kinhin-docker,x64",
+          "id": "config",
+          "ok": true,
+          "title": "Config created"
+        },
+        {
+          "detail": "the config and the tokens are what it needs",
+          "id": "daemon",
+          "ok": true,
+          "title": "Daemon can run the fleet"
+        },
+        {
+          "action": "replace_account_token",
+          "detail": "stored in the environment",
+          "id": "account-token-bitbucket",
+          "ok": true,
+          "title": "Bitbucket token stored (bitbucket)"
+        },
+        {
+          "action": "replace_account_token",
+          "detail": "stored in the environment",
+          "id": "account-token-gitea",
+          "ok": true,
+          "title": "Gitea token stored (gitea)"
+        },
+        {
+          "detail": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "id": "docker-cli",
+          "ok": false,
+          "title": "Docker"
+        },
+        {
+          "action": "prepare_docker_image",
+          "detail": "run after the Docker daemon is reachable",
+          "id": "docker-image",
+          "ok": false,
+          "title": "Docker image prepared"
+        }
+      ],
+      "docker": {
+        "fix": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+        "image": "runner",
+        "imageFound": false,
+        "ok": false,
+        "platform": "linux/amd64",
+        "state": "broken"
+      },
+      "dockerAvailability": {
+        "installed": true,
+        "supported": true
+      },
+      "host": {
+        "arm64": false,
+        "freeDiskGB": 44,
+        "logicalCores": 4,
+        "memoryGB": 15
+      },
+      "notChecked": [
+        "imagePrune",
+        "imageTotalGB",
+        "install",
+        "storage",
+        "toolchainCache"
+      ],
+      "ready": false,
+      "security": {
+        "insecureHTTPAccounts": [],
+        "isolation": {
+          "fleetMode": "strict",
+          "overrides": {},
+          "runnerSandbox": false,
+          "unisolated": [],
+          "untrustedDefault": "strict"
+        },
+        "ok": false,
+        "refusedAccounts": [
+          "bitbucket",
+          "gitea"
+        ],
+        "warnings": [
+          "accounts.bitbucket: isolation: strict refuses this: strict Bitbucket jobs run only in Tart VMs or Apple containers, and this fleet has no Tart pool and no Apple container pool that strict allows. Give the fleet a Tart pool (a runtimes: section, with tart on) on a Mac, or an Apple container pool without docker: true or widening flags:, or set isolation: shared to use it (docs/isolation.md)",
+          "accounts.gitea: isolation: strict refuses this: 192.168.1.5 is on this machine or a private network, which a strict runner cannot reach, so it could never register. Set isolation: shared to use it (at the top level for an account with many repositories) (docs/isolation.md)"
+        ]
+      }
+    }
+  },
+  "telemetry_status": {
+    "payload": {
+      "enabled": false,
+      "endpoints": {},
+      "exportFailures": 0,
+      "jobAttributes": [],
+      "signals": []
+    }
+  },
+  "healing_status": {
+    "payload": {
+      "automatic": true,
+      "enabled": true,
+      "events": []
+    }
+  },
+  "bench_status": {
+    "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+  },
+  "eta_status": {
+    "payload": {
+      "enabled": false,
+      "lookbackDays": 30,
+      "minSamples": 20,
+      "samples": 0,
+      "storeBuilt": false
+    }
+  },
+  "setup_status": {
+    "payload": {
+      "homebrew": false,
+      "tools": [
+        {
+          "image": {
+            "name": "runner",
+            "problem": "could not look for image 'runner': Docker does not answer",
+            "state": "unclear"
+          },
+          "options": [
+            {
+              "detail": "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; elsewhere, follow Docker's instructions, then add your user to the docker group.",
+              "id": "docker-engine",
+              "manualURL": "https://docs.docker.com/engine/install/",
+              "method": "engine",
+              "needsHomebrew": false,
+              "needsTerminal": true,
+              "title": "Docker Engine"
+            }
+          ],
+          "problem": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "runtime": "docker",
+          "state": "stopped"
+        }
+      ]
+    }
+  },
+  "runtimes_status": {
+    "payload": {
+      "homebrew": false,
+      "tools": [
+        {
+          "health": "broken",
+          "image": {
+            "name": "runner",
+            "problem": "could not look for image 'runner': Docker does not answer",
+            "state": "unclear"
+          },
+          "installOptions": [
+            {
+              "detail": "Runs Linux jobs in containers. On Ubuntu, `kinhin setup repair docker` installs it after asking; elsewhere, follow Docker's instructions, then add your user to the docker group.",
+              "id": "docker-engine",
+              "manualURL": "https://docs.docker.com/engine/install/",
+              "method": "engine",
+              "needsHomebrew": false,
+              "needsTerminal": true,
+              "title": "Docker Engine"
+            }
+          ],
+          "labels": [
+            "self-hosted",
+            "kinhin-docker",
+            "x64"
+          ],
+          "path": "/usr/bin/docker",
+          "problem": "the Docker daemon is not reachable — start it with: sudo systemctl start docker",
+          "runtime": "docker"
+        }
+      ]
+    }
+  },
+  "credential_status": {
+    "payload": {
+      "credentials": [
+        {
+          "forge": "bitbucket",
+          "name": "bitbucket",
+          "state": "present"
+        },
+        {
+          "forge": "gitea",
+          "name": "gitea",
+          "state": "present"
+        },
+        {
+          "forge": "github",
+          "name": "github",
+          "state": "missing"
+        },
+        {
+          "forge": "gitlab",
+          "name": "gitlab",
+          "state": "missing"
+        },
+        {
+          "forge": "forgejo",
+          "name": "forgejo",
+          "state": "missing"
+        },
+        {
+          "forge": "buildkite",
+          "name": "buildkite",
+          "state": "missing"
+        },
+        {
+          "forge": "azuredevops",
+          "name": "azuredevops",
+          "state": "missing"
+        }
+      ],
+      "place": "the environment"
+    }
+  },
+  "isolation_status": {
+    "payload": {
+      "accountRefusals": [
+        {
+          "code": "outsideRunner",
+          "name": "bitbucket",
+          "reason": "isolation: strict refuses this: strict Bitbucket jobs run only in Tart VMs or Apple containers, and this fleet has no Tart pool and no Apple container pool that strict allows. Give the fleet a Tart pool (a runtimes: section, with tart on) on a Mac, or an Apple container pool without docker: true or widening flags:, or set isolation: shared to use it (docs/isolation.md)"
+        },
+        {
+          "code": "privateServer",
+          "name": "gitea",
+          "reason": "isolation: strict refuses this: 192.168.1.5 is on this machine or a private network, which a strict runner cannot reach, so it could never register. Set isolation: shared to use it (at the top level for an account with many repositories) (docs/isolation.md)"
+        }
+      ],
+      "engine": [
+        {
+          "detail": "22.24.0",
+          "minimum": "22.12",
+          "name": "node",
+          "ok": true
+        },
+        {
+          "detail": "14.1.0",
+          "name": "ripgrep",
+          "ok": true
+        },
+        {
+          "detail": "not installed",
+          "name": "srt",
+          "ok": false
+        },
+        {
+          "detail": "not installed",
+          "name": "bubblewrap",
+          "ok": false
+        },
+        {
+          "detail": "not installed",
+          "name": "socat",
+          "ok": false
+        }
+      ],
+      "engineInstallCommand": "sudo apt-get install -y bubblewrap socat ripgrep && sudo npm install -g @anthropic-ai/sandbox-runtime@0.0.83",
+      "gvisorInstalled": false,
+      "ownUserAllowed": true,
+      "profiles": [
+        {
+          "hosts": [],
+          "name": "generic",
+          "opensSharedTemp": false,
+          "unreadable": [
+            "/home",
+            "/root",
+            "/media",
+            "/mnt",
+            "/srv",
+            "/tmp",
+            "/var/tmp",
+            "/run"
+          ],
+          "writable": [
+            "<run>/work",
+            "<run>/home",
+            "<run>/tmp"
+          ]
+        },
+        {
+          "hosts": [
+            "registry.npmjs.org"
+          ],
+          "name": "node",
+          "opensSharedTemp": false,
+          "unreadable": [
+            "/home",
+            "/root",
+            "/media",
+            "/mnt",
+            "/srv",
+            "/tmp",
+            "/var/tmp",
+            "/run"
+          ],
+          "writable": [
+            "<run>/work",
+            "<run>/home",
+            "<run>/tmp"
+          ]
+        }
+      ],
+      "refusedAccounts": [
+        "bitbucket",
+        "gitea"
+      ]
+    }
+  }
+}

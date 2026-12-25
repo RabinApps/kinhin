@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/translations.g.dart';
@@ -152,6 +154,8 @@ class AppBadge extends StatelessWidget {
   /// Creates a badge.
   const AppBadge(this.label, {super.key, this.color});
 
+  static const _padding = 3.0;
+
   /// The word.
   final String label;
 
@@ -162,7 +166,7 @@ class AppBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: _padding),
       decoration: BoxDecoration(
         color: color?.withValues(alpha: 0.14) ?? colors.ink.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(11),
@@ -187,6 +191,32 @@ class StatusDot extends StatelessWidget {
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     ),
   );
+}
+
+/// A dot or a checkbox beside a text that may have several lines: on the middle of the first one, at every text size.
+class FirstLineMark extends StatelessWidget {
+  /// Creates the place of [child] beside a text in [style], which is followed by an [AppBadge] when it [hasBadge].
+  const FirstLineMark({super.key, required this.style, this.hasBadge = false, required this.child});
+
+  /// The style of the first line.
+  final TextStyle style;
+
+  /// Whether a badge makes that line higher.
+  final bool hasBadge;
+
+  /// The mark.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double heightOf(TextStyle style) => scaler.scale(style.fontSize!) * style.height!;
+    final badge = hasBadge ? heightOf(Theme.of(context).textTheme.labelMedium!) + 2 * AppBadge._padding : 0.0;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: math.max(heightOf(style), badge)),
+      child: Align(widthFactor: 1, heightFactor: 1, child: child),
+    );
+  }
 }
 
 /// The grey box of one instance or job inside a card.

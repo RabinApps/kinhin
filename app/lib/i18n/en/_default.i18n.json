@@ -91,6 +91,7 @@
     "succeeded": "Done.",
     "failed": "It failed: {reason}",
     "byHand": "\nYou can also run this in Terminal: {command}",
+    "byHandMachine": "\nYou can also run this in a terminal: {command}",
     "cancelled": "Cancelled.",
     "lost": "No news from it at the moment: {reason}",
     "cancelFailed": "Couldn't stop it"

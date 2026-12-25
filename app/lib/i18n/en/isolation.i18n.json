@@ -87,6 +87,7 @@
     "followsFleet": "Fleet ({mode})",
     "refused": "Strict starts no runner for this account, so its jobs wait.",
     "unreachable": "{host} is on this machine or a private network, which a strict runner cannot reach, so it could never register.",
+    "overridden": "A project or route in config.yaml asks for strict, so another level for this account would change nothing.",
     "trust": "`shared` or `none` means you trust everything that account runs."
   },
   "runners": {
@@ -130,6 +131,7 @@
     "allow": "Allow tasks sandboxed as you",
     "keys": "`isolation: shared` with `runtime: sandboxed`",
     "text": "Off until an administrator turns it on, because such a task can read the variables of your other programs. Changing it asks for an administrator’s name and password. While it is off these tasks are refused, and `isolation: strict` runs them as a sandbox user.",
+    "waiting": "Waiting for an administrator: macOS asks for a name and password. You can keep using kinhin meanwhile.",
     "fixed": "This daemon can't change this setting yet.",
     "failed": "The setting was not changed"
   },
@@ -150,7 +152,7 @@
     "available": "Available",
     "notAvailable": "Not available",
     "notChecked": "Not checked",
-    "removeHint": "The app does not install them. Settings → Sandbox can remove them.",
+    "removeHint": "The app does not install or remove them. To remove them and their home directories, run this in Terminal:",
     "installHint": "The app does not install them. Run these commands yourself.",
     "ready": "The sandbox users are installed.",
     "checking": "Checking the sandbox users…",

@@ -42,7 +42,6 @@ void main() {
       ],
     );
     client.cancelDaemonWork();
-    expect(await client.canResetSandboxUsers(), isFalse);
     for (final call in [
       () => client.testAlert('a'),
       () => client.resetPlan(ResetScope.all),
@@ -74,10 +73,8 @@ void main() {
         expect((await client.settings.resetPlan(scope)).removes, isNotEmpty);
       }
       expect((await client.config.read()).config!.accounts, hasLength(4));
-      expect(await client.settings.canResetSandboxUsers(), isTrue);
       client.host.system = HostSystem.linux;
       expect((await client.settings.resetPlan(ResetScope.all)).removes.join(), isNot(contains('sandbox')));
-      expect(await client.settings.canResetSandboxUsers(), isFalse);
     });
 
     test('a reset takes only its scope', () async {

@@ -15,12 +15,16 @@
     "title": "Capacidad de la flota",
     "subtitle": "Se aplica a todos los entornos de ejecución. Los cambios quedan pendientes hasta que pulses Aplicar.",
     "maxRunners": "Máximo de VMs a la vez",
+    "maxRunnersMachine": "Máximo de instancias a la vez",
     "minRunners": "Menos mantenidos listos",
     "runnersPerVm": "Trabajos por VM",
+    "runnersPerVmMachine": "Trabajos por instancia",
     "pollInterval": "Buscar trabajos cada (s)",
     "autoResume": "Reanudar sola cuando la cola esté vacía",
     "ephemeral": "VM nueva para cada trabajo (recomendado)",
+    "ephemeralMachine": "Instancia nueva para cada trabajo (recomendado)",
     "eachVm": "Cada VM",
+    "eachVmMachine": "Cada instancia",
     "cpuCores": "Núcleos de CPU",
     "memory": "Memoria (GB)",
     "keepFreeMac": "Reservar para tu Mac",
@@ -29,7 +33,9 @@
     "disk": "Disco (GB)",
     "sharesMacOs": "Los trabajos comparten cada VM strict de macOS como usuarios invitados separados sin sudo, sin una barrera de VM entre ellos. Cada VM de Linux y cada contenedor acepta un solo trabajo.",
     "heldByAccounts": "Limitado a 1: {names} no puede compartir una VM strict, así que cada VM y cada contenedor acepta un solo trabajo.",
+    "heldByAccountsMachine": "Limitado a 1: {names} no puede compartir una instancia strict, así que cada contenedor acepta un solo trabajo.",
     "noMacOsVm": "Limitado a 1: strict solo comparte las VM de macOS. Cada VM de Linux y cada contenedor acepta un solo trabajo.",
+    "noMacOsVmMachine": "Limitado a 1: con strict, cada contenedor acepta un solo trabajo.",
     "pollIntervalShort": "Buscar cada (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "Se aplica sin reiniciar",
     "exceedsMost": "Supera el «Máximo a la vez» ({n})",
     "exceedsFleet": "Supera el «Máximo de VMs a la vez» ({n})",
+    "exceedsFleetMachine": "Supera el «Máximo de instancias a la vez» ({n})",
     "totalExceedsFleet": "«Mantener inactivos» suma {total}, más que el «Máximo de VMs a la vez» ({n})",
+    "totalExceedsFleetMachine": "«Mantener inactivos» suma {total}, más que el «Máximo de instancias a la vez» ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {
