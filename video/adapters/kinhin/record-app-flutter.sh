@@ -62,7 +62,7 @@ APP_PID=$!
 
 is_open() {
   local id
-  for id in $(xdotool search --onlyvisible --name '^kinhin$' 2>/dev/null); do
+  for id in $(xdotool search --onlyvisible --name '^Kinhin$' 2>/dev/null); do
     xdotool getwindowgeometry --shell "$id" | tr '\n' ' ' | grep -q "X=0 Y=0 WIDTH=$W HEIGHT=$H " && return
   done
   return 1

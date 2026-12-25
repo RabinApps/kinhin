@@ -48,6 +48,18 @@ fn nothing_is_written_and_another_store_does_not_see_it() {
     assert_eq!(store.saved_place(), "memory, until this process ends");
 }
 
+/// A daemon opens the store for each request.
+#[test]
+fn the_next_store_of_the_same_settings_has_what_was_saved() {
+    let host = Host::new(Platform::MacOs);
+    let settings = host.settings(&[MODE]);
+    let open = || kinhin_core::credentials::open(settings.clone()).unwrap();
+    open().set(&github("work"), &secret("typed-in-ui")).unwrap();
+    assert_eq!(token(open().as_ref(), &github("work")).as_deref(), Some("typed-in-ui"));
+    assert_eq!(host.logged().len(), 2, "each line once: {:?}", host.logged());
+    assert_eq!(format!("{:?}", settings.session), "SessionTokens");
+}
+
 #[test]
 fn a_reset_forgets_what_was_saved_and_there_is_nothing_to_repair() {
     let host = Host::new(Platform::Linux);

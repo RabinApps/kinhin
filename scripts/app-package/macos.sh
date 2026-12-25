@@ -52,7 +52,16 @@ build_system() (
     export FLUTTER_XCODE_KINHIN_SPARKLE_PUBLIC_KEY="$PUBLIC_KEY"
     [[ -z "${KINHIN_APPCAST_URL:-}" ]] || export FLUTTER_XCODE_KINHIN_APPCAST_URL="$KINHIN_APPCAST_URL"
     build_app macos "$(bundle_version "$VERSION")"
+    swift build --package-path "$ROOT" -c release --product kinhin-macos-helper
 )
+
+# The program for what only Apple's own calls can do (docs/plans/rust-flutter/09-macos-helper.md).
+built_helper() {
+    local folder
+    folder="$(swift build --package-path "$ROOT" -c release --show-bin-path)"
+    [[ -x "$folder/kinhin-macos-helper" ]] || die "the helper is not built"
+    echo "$folder/kinhin-macos-helper"
+}
 
 plist() { /usr/libexec/PlistBuddy -c "$1" "$APP/Contents/Info.plist"; }
 
@@ -78,6 +87,7 @@ sign_app() {
     local each sparkle="$APP/Contents/Frameworks/Sparkle.framework"
     # The Keychain knows the CLI by this name, so every copy has the same one (scripts/build-app.sh).
     sign --identifier kinhin "$APP/Contents/Resources/bin/kinhin"
+    sign --identifier kinhin-macos-helper "$APP/Contents/Resources/bin/kinhin-macos-helper"
     [[ -d "$sparkle" ]] || die "Sparkle is not in the app"
     # The one XPC service that has entitlements keeps them, as Sparkle's documentation says.
     for each in "$sparkle"/Versions/Current/XPCServices/*.xpc "$sparkle/Versions/Current/Updater.app" \
@@ -101,7 +111,11 @@ package_system() {
     ditto "$built" "$APP"
     mkdir -p "$APP/Contents/Resources/bin"
     cp "$(built_cli)" "$APP/Contents/Resources/bin/kinhin"
-    chmod 755 "$APP/Contents/Resources/bin/kinhin"
+    local helper
+    helper="$(built_helper)"
+    # kinhin looks for it beside itself and nowhere else.
+    cp "$helper" "$APP/Contents/Resources/bin/kinhin-macos-helper"
+    chmod 755 "$APP/Contents/Resources/bin/kinhin" "$APP/Contents/Resources/bin/kinhin-macos-helper"
     # Tells `kinhin update` who installed it. It is not a program, so the signature of the app covers it.
     echo app >"$APP/Contents/Resources/bin/install-method"
     # The strip of cargo leaves a program with the signature of the linker, so it runs.
@@ -121,7 +135,8 @@ package_system() {
     expect_plist CFBundleVersion "$(bundle_version "$VERSION")"
     [[ "$IDENTITY" == - ]] || expect_plist SUPublicEDKey "$PUBLIC_KEY"
     local program
-    for program in "$APP/Contents/MacOS/$APP_NAME" "$APP/Contents/Resources/bin/kinhin"; do
+    for program in "$APP/Contents/MacOS/$APP_NAME" "$APP/Contents/Resources/bin/kinhin" \
+        "$APP/Contents/Resources/bin/kinhin-macos-helper"; do
         lipo -archs "$program" | grep -qw arm64 || die "$program does not run on Apple silicon"
     done
     step "signature ($IDENTITY)"

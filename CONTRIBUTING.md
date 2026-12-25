@@ -251,17 +251,18 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
 - `scripts/rust/sandbox-test.sh` attacks the real sandbox for tasks (`crates/kinhin-features/tests/sandbox_live`) with decoys
   that it makes itself. Run it after a change to `crates/kinhin-features/src/sandbox`. It needs Linux and the programs in
   [the guide to tasks](docs/tasks.md#sandboxed-runs-on-linux). Its first lines list the options.
-- `scripts/rust/sandbox-mac-test.sh` does it on a Mac. Nobody has run it yet: see
+- `scripts/rust/sandbox-mac-test.sh` does it on a Mac that is there for tests, such as a VM: see
   [the plan](docs/plans/rust-flutter/09-macos-helper.md#the-sandbox-tests-on-a-mac).
 - `scripts/rust/outside-test.sh` runs steps with a runner that stays outside its containers, as strict Bitbucket has it on Linux
   (`crates/kinhin-cli/tests/outside`): the real bubblewrap, Landlock, `fuse2fs` and Docker, and stand-ins for Bitbucket's server
   and runner. Run it after a change to `crates/kinhin-outside`. It needs root. Its first lines list the options.
 - `scripts/rust/container-test.sh` runs the Apple container runtime over the real `container` of a Mac: its life cycle, a strict
   container with its firewall and its own network, and what strict refuses. Run it after a change to
-  `crates/kinhin-runtimes/src/apple` or `firewall`. It needs Apple silicon, macOS 26 and a started container system. Nobody
-  has run it yet: it was written on Linux.
+  `crates/kinhin-runtimes/src/apple` or `firewall`. It needs Apple silicon, macOS 26 and a started container system. It
+  passed on macOS 27 on 2026-12-24.
 - `KINHIN_TART_IMAGE=NAME scripts/rust/tart-test.sh` does the same for the Tart runtime over the real `tart`. Run it after a
-  change to `crates/kinhin-runtimes/src/tart`. It needs Apple silicon, Tart and Softnet. Nobody has run it yet either.
+  change to `crates/kinhin-runtimes/src/tart`. It needs Apple silicon, Tart and Softnet. Nobody has run it yet: it was
+  written on Linux.
 - `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
 - `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 

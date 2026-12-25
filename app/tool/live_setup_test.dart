@@ -51,7 +51,9 @@ final class _Gitea {
   Future<void> push(String repository) => call('POST', 'repos/$repository/contents/.gitea/workflows/ci.yml', {
     'message': 'ci',
     'content': base64Encode(
-      utf8.encode('on: push\njobs:\n  hello:\n    runs-on: linux\n    steps:\n      - run: echo hello; sleep 15\n'),
+      utf8.encode(
+        'on: push\njobs:\n  hello:\n    runs-on: kinhin-docker\n    steps:\n      - run: echo hello; sleep 15\n',
+      ),
     ),
   });
 
@@ -65,7 +67,11 @@ final class _Gitea {
   }
 }
 
-/// The daemon, with its real token store, and a Docker that can be taken away from it.
+/// Where Docker listens. Docker Desktop on a Mac makes the usual one only when its settings say so.
+final String _socketOfDocker = Uri.parse(Platform.environment['DOCKER_HOST'] ?? 'unix:///var/run/docker.sock').path;
+
+/// The daemon, with a Docker that can be taken away from it. Its token store is the real one, but not on a Mac: the Rust
+/// engine has none there yet, and the tokens last until the daemon stops.
 final class _Daemon {
   _Daemon(this.folder);
 
@@ -75,7 +81,7 @@ final class _Daemon {
   File get config => File('${folder.path}/config.yaml');
   Link get _docker => Link('${folder.path}/docker.sock');
 
-  void connectDocker() => _docker.createSync('/var/run/docker.sock');
+  void connectDocker() => _docker.createSync(_socketOfDocker);
   void takeDockerAway() => _docker.deleteSync();
 
   Future<void> start() async {
@@ -86,6 +92,7 @@ final class _Daemon {
         'KINHIN_SUPPORT_DIR': folder.path,
         'KINHIN_INSTANCE_PREFIX': 'try-',
         'DOCKER_HOST': 'unix://${_docker.path}',
+        if (Platform.isMacOS) 'KINHIN_TOKEN_STORE': 'env',
       },
     );
     process.stdout.drain<void>().ignore();
@@ -176,7 +183,9 @@ void main() {
     await see(find.textContaining("installed, but it doesn't work — "));
     await see(find.text('Docker is installed, so it is on for Linux jobs. Change it any time.'));
     daemon.connectDocker();
-    await see(find.text('kinhin image prepare --docker'));
+    // A machine where kinhin is in use has the image already.
+    final image = await Process.run('docker', ['image', 'inspect', 'kinhin-ci-linux']);
+    if (image.exitCode != 0) await see(find.text('kinhin image prepare --docker'));
     expect(canPress(tester, 'Continue'), isTrue);
     expect(daemon.config.readAsStringSync(), contains('autostart: false'));
     expect(daemon.config.statSync().mode & 0x3f, 0, reason: 'for its owner only');
@@ -196,14 +205,14 @@ void main() {
     await see(find.textContaining("That token didn't work — Gitea did not answer"));
     await typeInto(tester, 'Gitea server address', gitea.url);
     await connect('wrong');
-    await see(find.textContaining('invalid Gitea instance URL'));
+    await see(find.textContaining('uses plain http'));
 
     // The user leaves, writes that word, and the image that they have, into the file, and comes back.
     await tester.pumpWidget(const SizedBox());
     await daemon.stop();
-    final image = _need('KINHIN_LIVE_IMAGE');
+    final ownImage = _need('KINHIN_LIVE_IMAGE');
     daemon.config.writeAsStringSync(
-      '${daemon.config.readAsStringSync().replaceFirst(RegExp(r'image: "?kinhin-ci-linux"?'), 'image: "$image"')}\n'
+      '${daemon.config.readAsStringSync().replaceFirst(RegExp(r'^  image: "?kinhin-ci-linux"?', multiLine: true), '  image: "$ownImage"')}\n'
       'isolation: shared\n'
       'accounts:\n'
       '  - name: gitea\n    forge: gitea\n    instance: ${gitea.url}\n    scope: $repository\n    allow_insecure_http: true\n',
@@ -229,11 +238,12 @@ void main() {
     expect((app.read<SetupController>().isNeeded, fleet.value?.running ?? false), (true, false));
 
     // The file changes by hand while the wizard is open.
-    daemon.config.writeAsStringSync(daemon.config.readAsStringSync().replaceFirst('max_slots: 4', 'max_slots: 3'));
+    daemon.config.writeAsStringSync(daemon.config.readAsStringSync().replaceFirst('max_runners: 2', 'max_runners: 3'));
     await tester.pump(const Duration(seconds: 4));
     await press(tester, buttonNamed('Continue'));
-    await see(find.text('Step 2 of 3 — Get this machine ready'));
-    expect(tester.widget<AppCheckbox>(find.byType(AppCheckbox).first).value, isTrue);
+    await see(find.text('Step 2 of 3 — Get this ${Platform.isMacOS ? 'Mac' : 'machine'} ready'));
+    final docker = find.byWidgetPredicate((it) => it is AppCheckbox && it.label.startsWith('Docker'));
+    expect(tester.widget<AppCheckbox>(docker).value, isTrue);
     final status = app.read<SetupController>().value!.tools.map((it) => it.toJson());
     expect(find.textContaining('kinhin image prepare'), findsNothing, reason: '$status');
     await press(tester, buttonNamed('Continue'));
@@ -243,7 +253,7 @@ void main() {
     expect(fleet.state, FleetState.running);
     expect(fleet.value!.forges!.map((it) => it.account), ['gitea']);
     final file = daemon.config.readAsStringSync();
-    expect((file.contains('autostart: true'), file.contains('max_slots: 3')), (true, true), reason: file);
+    expect((file.contains('autostart: true'), file.contains('max_runners: 3')), (true, true), reason: file);
 
     // A real job, as the Fleet page shows it.
     await gitea.push(repository);

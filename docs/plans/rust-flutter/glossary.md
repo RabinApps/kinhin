@@ -7,7 +7,7 @@
 | Engine | The code that decides how many runners to run and provisions them (today `KinhinKit/Fleet`) |
 | Daemon | The long-running process hosting the engine and serving the RPC; today Swift, later Rust (`kinhin-daemon`) |
 | RPC | The versioned request and response protocol between daemon and clients (app, CLI), see [01](01-contracts.md) |
-| Helper | `kinhin-macos-helper`, the small Swift process for Keychain, sandbox probes and service registration ([09](09-macos-helper.md)) |
+| Helper | `kinhin-macos-helper`, the small Swift process for sandbox probes and service registration ([09](09-macos-helper.md)) |
 | Forge | A CI system that hands out jobs: GitHub, GitLab, Gitea/Forgejo, Bitbucket, Azure DevOps, Buildkite |
 | Runtime / provider | Where a job runs (Tart, Apple container, Docker, host); a provider implements the `Runtime` trait |
 | Instance | One provisioned VM or container managed by a runtime |

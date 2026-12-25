@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use kinhin_core::clock::SystemClock;
-use kinhin_core::credentials::{Settings, StoreError};
+use kinhin_core::credentials::{SessionTokens, Settings, StoreError};
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::os::SystemOs;
 use kinhin_core::paths::Platform;
@@ -90,6 +90,7 @@ fn a_swap_tells_what_was_there() {
         platform: Platform::CURRENT,
         support: PathBuf::new(),
         environment: environment.into_iter().collect(),
+        session: SessionTokens::default(),
     };
     let new = Secret::new("new".to_owned());
     let swapped = |item: &str, value| {
@@ -97,6 +98,7 @@ fn a_swap_tells_what_was_there() {
         old.map(|old| old.expose().clone())
     };
     assert_eq!(swapped("a", Some(&new)).as_deref(), Some("old"));
-    assert_eq!(swapped("a", None).as_deref(), Some("old"));
+    // Also this store has it as long as the program runs.
+    assert_eq!(swapped("a", None).as_deref(), Some("new"));
     assert_eq!(swapped("b", None), None);
 }

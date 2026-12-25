@@ -12,7 +12,7 @@
 |---|---|---|
 | Core language | Rust, with no unsafe code ([rules](rust-core.md#4-rules-for-every-crate)) | 2026-12-24 |
 | UI | Flutter, one design system, adaptive shell ([`design/kinhin-flutter.fig`](../../../design/kinhin-flutter.fig)) | 2026-12-18 |
-| Swift after cutover | A thin macOS helper only: Keychain, sandbox checks, service registration | 2026-12-18 |
+| Swift after cutover | A thin macOS helper only: sandbox checks, service registration | 2026-12-18 |
 | Migration style | Strangler: Rust and Swift share the RPC and on-disk state; no big-bang rewrite | 2026-12-18 |
 | Hosts | macOS, Linux and Windows | 2026-12-18 |
 | Windows runtimes | Docker and host mode now; Windows VMs later | 2026-12-23 |
@@ -33,7 +33,7 @@
 1. **Contracts before code.** No slice starts before the RPC, config schema, on-disk state and CLI outputs it touches are frozen ([01](01-contracts.md)).
 2. **No behavior change during a port.** A port reproduces the Swift behavior, including its bugs, unless a sub-plan lists the deviation.
 3. **State is compatible both ways** until cutover: a fleet started by Swift can be adopted by Rust and the reverse, with no migration step.
-4. **The helper API stays tiny.** Only Keychain, sandbox probes and service registration cross it ([09](09-macos-helper.md)).
+4. **The helper API stays tiny.** Only sandbox probes and service registration cross it ([09](09-macos-helper.md)).
 5. **A slice ships with its tests.** Code is not ported without the Swift tests for it, or a recorded equivalent ([appendix-test-migration.md](appendix-test-migration.md)).
    New Rust and Dart code has 100% coverage from its first PR, and each slice adds its happy and unhappy e2e cases ([test-strategy.md](test-strategy.md)).
 6. **Swift is bug-fix-only** for a slice once that slice reaches shadow mode.
@@ -52,7 +52,8 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md). What is st
 | `KinhinKit/Fleet` (+ RPC, daemon) | Replace; **wire protocol kept** | `kinhin-fleet`, `kinhin-daemon` | [06](06-fleet-engine.md) |
 | `KinhinKit` Tasks, Setup, Telemetry, Alerting, Cache, Benchmarks, Workflow, Mobile, Video | Replace, after the engine | feature crates | [07](07-features.md) |
 | `kinhin` CLI | Replace; **commands, flags, output, exit codes kept** | `kinhin-cli` (clap) | [08](08-cli.md) |
-| Keychain (`Core/TokenStore*`), `Sandbox/`, `CKinhinSandbox`, LaunchAgent | **Keep, as the Swift helper** | `kinhin-macos-helper` | [09](09-macos-helper.md) |
+| Keychain (`Core/TokenStore*`) | Replace; same entries | `kinhin-core` | [09](09-macos-helper.md#who-may-ask-for-a-token) |
+| `Sandbox/`, `CKinhinSandbox`, LaunchAgent | **Keep, as the Swift helper** | `kinhin-macos-helper` | [09](09-macos-helper.md) |
 | App Intents (`kinhin-app/Intents/`) | **Keep in Swift, thin**; Dart does the work | `app/macos/Runner/Intents/` | [09](09-macos-helper.md) |
 | `kinhin-app` (SwiftUI/AppKit) | Replace | Flutter app | [10](10-flutter-app.md) |
 | Signing, notarization, appcast, npm, Homebrew | Keep the process, swap the binaries; add MSI, winget, deb, rpm | release scripts | [11](11-packaging-release.md) |
@@ -71,7 +72,7 @@ Detail per directory: [appendix-inventory.md](appendix-inventory.md). What is st
                               |
         .--------------------+---------------------.
    CLIs: tart, docker,   OS service managers:   kinhin-macos-helper (Swift, macOS only):
-   container, host exec  launchd/systemd/SCM    Keychain, sandbox probes, service registration
+   container, host exec  launchd/systemd/SCM    sandbox probes, service registration
 ```
 
 Which crate takes what from Swift, and which may depend on which, is in [rust-core.md](rust-core.md#2-crates).

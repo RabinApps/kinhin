@@ -1,6 +1,8 @@
 //! What Gitea and Forgejo answer. The shapes differ between releases, so a field that can be missing is optional: a job
 //! that names no repository is still a job. Ported from `GiteaModels.swift` and the decoders of `GiteaClient.swift`.
 
+use std::collections::BTreeSet;
+
 use kinhin_domain::{
     FinishedJob, ForgeJob, JobCorrelation, JobOutcome, JobResult, PipelineStep, PipelineStepState, Timestamp,
 };
@@ -190,7 +192,7 @@ impl From<TaskList> for TaskPage {
 pub(super) struct QueuedJob {
     /// What tells two jobs of one workflow apart that was started twice. Swift does not read it.
     #[serde(default, deserialize_with = "lenient")]
-    id: Option<i64>,
+    pub(super) id: Option<i64>,
     name: Option<String>,
     status: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
@@ -211,6 +213,12 @@ pub(super) struct QueuedJob {
 impl QueuedJob {
     pub(super) fn is_waiting(&self) -> bool {
         self.status.as_deref().is_none_or(|status| status == "waiting")
+    }
+
+    /// Whether a runner with the labels `served` can take it. The server wants every label, written exactly alike.
+    pub(super) fn fits(&self, served: &BTreeSet<&str>) -> bool {
+        let mut asked = self.labels.iter().chain(&self.runs_on).flatten();
+        asked.all(|label| served.contains(label.as_str()))
     }
 
     /// `scope` is the repository all jobs of the account belong to, when it serves only one: Forgejo names none.

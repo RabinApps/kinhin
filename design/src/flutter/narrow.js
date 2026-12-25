@@ -72,7 +72,7 @@ function nFleet(o = {}) {
 }
 function nDrawer(os = "macOS") { // the sidebar over a dimmed page, opened from the header's menu button
   const win = nFleet({ h: 500, os }), th = win.children[0].height, c = frame(win, "Drawer layer", 0, th, NW, 500 - th, {}); rect(c, 0, 0, NW, 500 - th, { fill: P("#000000", K.scrim), name: "scrim" });
-  const d = frame(c, "Drawer", 0, 0, 264, 500 - th, { fill: P(K.surf2) }); oval(d, 16, 16, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); text(d, "kinhin", 44, 15, { size: 16, weight: 600 }); iconBtn(d, "x", 220, 5, "Close navigation");
+  const d = frame(c, "Drawer", 0, 0, 264, 500 - th, { fill: P(K.surf2) }); oval(d, 16, 16, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); text(d, "Kinhin", 44, 15, { size: 16, weight: 600 }); iconBtn(d, "x", 220, 5, "Close navigation");
   SECTIONS.forEach(([lab, ic], i) => { const f = frame(d, "nav/" + lab, 8, 50 + i * 40, 248, 38, { r: 8, fill: i === 0 ? P(K.acc, 0.14) : undefined }); icon(f, ic, 10, 9, i === 0 ? K.accT : K.mut); text(f, lab, 42, 11, { size: 13, weight: i === 0 ? 600 : 500, color: i === 0 ? K.accT : K.tx }); });
   hline(d, 0, 500 - th - 84, 264); badge(d, "Update available", 16, 500 - th - 72, "acc"); icon(d, "star", 18, 500 - th - 36, "#B7791F"); text(d, "Support kinhin", 50, 500 - th - 34, { size: 13, color: K.mut }); return win;
 }

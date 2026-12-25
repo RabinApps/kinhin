@@ -29,23 +29,23 @@ void main() {
 
   testWidgets('has the menus of the design', (tester) async {
     await open(tester);
-    expect([for (final section in menu.sections) section.title], ['kinhin', 'Edit', 'Window', 'Help']);
+    expect([for (final section in menu.sections) section.title], ['Kinhin', 'Edit', 'Window', 'Help']);
     expect(menu.texts(0), [
-      'About kinhin',
+      'About Kinhin',
       null,
       'Settings…',
       'Setup…',
       null,
-      'Hide kinhin',
+      'Hide Kinhin',
       'Hide Others',
       'Show All',
       null,
-      'Quit kinhin',
+      'Quit Kinhin',
     ]);
     expect(menu.texts(1), ['Undo', 'Redo', null, 'Cut', 'Copy', 'Paste', 'Select All']);
     expect(menu.texts(2), ['Minimize', 'Close']);
     expect(menu.texts(3), ['Support kinhin…']);
-    expect([menu.row('Settings…').shortcut, menu.row('Quit kinhin').shortcut], [',', 'q']);
+    expect([menu.row('Settings…').shortcut, menu.row('Quit Kinhin').shortcut], [',', 'q']);
     final others = menu.row('Hide Others');
     expect((others.command, others.shortcut, others.withOption), (SystemCommand.hideOthers, 'h', true));
     expect((menu.row('Redo').shortcut, menu.row('Redo').withShift), ('z', true));
@@ -62,7 +62,7 @@ void main() {
     menu.row('Support kinhin…').onChosen!();
     await tester.pumpAndSettle();
     expect((find.byType(AppSheet).evaluate().length, window.opened), (1, 3));
-    menu.row('Quit kinhin').onChosen!();
+    menu.row('Quit Kinhin').onChosen!();
     expect(window.hasQuit, isTrue);
   });
 
@@ -82,7 +82,7 @@ void main() {
 
   testWidgets('speaks the language of the app, and follows a change', (tester) async {
     await open(tester, locale: AppLocale.de);
-    expect(menu.texts(0), containsAll(['Über kinhin', 'Einstellungen…', 'kinhin beenden']));
+    expect(menu.texts(0), containsAll(['Über Kinhin', 'Einstellungen…', 'Kinhin beenden']));
     expect(menu.sections[1].title, 'Bearbeiten');
     await tester.runAsync(() => LocaleSettings.setLocale(AppLocale.fr));
     await tester.pumpAndSettle();

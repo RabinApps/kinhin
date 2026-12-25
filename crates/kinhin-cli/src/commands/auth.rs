@@ -431,6 +431,13 @@ async fn repair(machine: Machine, output: &mut Output) -> Result<u8, Failure> {
     tokens.map(show).map_err(failed)
 }
 
+/// macOS refuses to replace the entry of another build too, so storing it again is not enough there.
+#[cfg(target_os = "macos")]
+const STILL_BLOCKED: &str = "still blocked: run this again and answer with Always Allow, or delete the entry in the app \
+                             Keychain Access and store it again with `kinhin auth set`";
+#[cfg(not(target_os = "macos"))]
+const STILL_BLOCKED: &str = "still blocked: store it again with `kinhin auth set`";
+
 /// What to say about the tokens that were read, and the exit code.
 fn repaired(tokens: &[Repaired]) -> (Vec<String>, u8) {
     if tokens.is_empty() {
@@ -441,7 +448,7 @@ fn repaired(tokens: &[Repaired]) -> (Vec<String>, u8) {
         let state = if token.is_readable {
             "can be read"
         } else {
-            "still blocked: store it again with `kinhin auth set`"
+            STILL_BLOCKED
         };
         format!("{}: {state}", token.label())
     };

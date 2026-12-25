@@ -1,10 +1,10 @@
 {
   "app": {
-    "about": "Über kinhin",
-    "hide": "kinhin ausblenden",
+    "about": "Über Kinhin",
+    "hide": "Kinhin ausblenden",
     "hideOthers": "Andere ausblenden",
     "showAll": "Alle einblenden",
-    "quit": "kinhin beenden"
+    "quit": "Kinhin beenden"
   },
   "edit": {
     "title": "Bearbeiten",

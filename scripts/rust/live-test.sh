@@ -8,7 +8,7 @@
 #                              data.forgejo.org/forgejo/forgejo:15. What an older Forgejo cannot do is checked as such:
 #                              see lists_runners and holds_runners_to_one_job in tests/live/server.rs
 #   RUST_TEST_THREADS          how many scenarios run at once, default 2
-#   KINHIN_LIVE_ADDRESS        an address of this machine that containers reach too, default that of Docker's bridge
+#   KINHIN_LIVE_ADDRESS        an address of this machine that containers reach too, default see live-test/address.sh
 #   KINHIN_LIVE_PORT           the server's port there, default 3001
 #   KINHIN_LIVE_CA             a file with certificates, for a network whose proxy opens TLS connections. kinhin cannot
 #                              build its firewall image there, so the script does, with these certificates
@@ -32,7 +32,7 @@ server="$prefix-server"
 runner_image="$prefix-runner"
 # Looks public, which `isolation: strict` asks for. Only this machine sees it, on this port, during the run.
 public=9.9.9.9
-address="${KINHIN_LIVE_ADDRESS:-$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')}"
+address="${KINHIN_LIVE_ADDRESS:-$(scripts/rust/live-test/address.sh)}"
 url="http://$address:$port"
 
 if [[ -n "$(docker ps --all --quiet --filter "name=^$prefix")" ]]; then
@@ -147,6 +147,11 @@ if [[ "$(uname -s)" = Linux && "$(id -u)" -eq 0 ]] && command -v iptables >/dev/
     done
     public_url="http://$public:$port"
 fi
+
+# The daemons get a home of their own, where `docker` does not find the context that is in use here, such as that of Docker
+# Desktop.
+DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
+export DOCKER_HOST
 
 echo "live test: $server_image is at $url"
 export KINHIN_LIVE_PREFIX="$prefix" KINHIN_LIVE_SERVER="$server" KINHIN_LIVE_IMAGE="$runner_image" \

@@ -203,7 +203,8 @@ class LinuxJobsCard extends StatelessWidget {
         ],
         if (form.switchedOn case final choice?)
           Note(
-            onMac
+            // An engine without tart does not list it, which says nothing about whether it is installed.
+            plan.tool(RuntimeId.tart)?.state == SetupToolState.missing
                 ? t.linux.switchedOn.mac(runtime: context.t.linuxName(choice))
                 : t.linux.switchedOn.computer(runtime: context.t.linuxName(choice)),
             color: colors.ok,

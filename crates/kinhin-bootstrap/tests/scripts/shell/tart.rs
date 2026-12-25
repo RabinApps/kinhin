@@ -246,12 +246,14 @@ fn a_bitbucket_runner_needs_the_system_it_was_made_for() {
 fn a_vm_has_the_directories_of_its_user_first_in_the_path() {
     let guest = guest(&[]);
     fs::create_dir_all(guest.path("home/.local/share/mise/shims")).unwrap();
-    let twice = [vm::LOGIN_PATH, vm::LOGIN_PATH, "printf '%s' \"$PATH\" > path"].concat();
+    let say = |file: &str| format!("printf '%s' \"$PATH\" > {file}\n");
+    // Only the first time counts for the order: macOS puts its own directories first again whenever it is asked.
+    let twice = [vm::LOGIN_PATH, &say("first"), vm::LOGIN_PATH, &say("path")].concat();
     let output = guest.run(&twice, &[]);
     assert!(output.status.success(), "{}", stderr(&output));
-    let path = guest.read("path");
+    let (first, path) = (guest.read("first"), guest.read("path"));
     let shims = guest.path("home/.local/share/mise/shims").display().to_string();
-    assert!(path.starts_with(&shims), "{path}");
+    assert!(first.starts_with(&shims), "{first}");
     assert_eq!(path.matches(&shims).count(), 1, "{path}");
 }
 

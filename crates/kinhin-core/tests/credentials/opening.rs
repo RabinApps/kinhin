@@ -21,7 +21,7 @@ fn a_system_without_a_store_says_so_and_touches_nothing() {
         assert!(matches!(error, CredentialError::Store(_)));
         assert_eq!(
             error.to_string(),
-            format!("kinhin's Rust engine cannot keep tokens on {name} yet")
+            format!("this build of kinhin cannot keep tokens on {name}")
         );
         assert!(!host.support().exists());
     }

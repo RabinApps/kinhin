@@ -228,6 +228,7 @@ mod tests {
             Box::new(io::sink()),
         );
         let settings = Settings {
+            session: crate::credentials::SessionTokens::default(),
             os: Arc::new(SystemOs),
             log,
             redactor,
