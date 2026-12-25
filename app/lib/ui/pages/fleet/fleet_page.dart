@@ -94,6 +94,8 @@ class FleetPage extends StatelessWidget {
     final t = context.t;
     final colors = context.colors;
     final status = fleet.value;
+    final retry = startRetry(status);
+    final retryNote = retry == null ? null : t.fleet.notes.retry(time: TimeOfDay.fromDateTime(retry).format(context));
     final configWarning = t.configWarning(status, reason: context.select((ConfigController config) => config.notInUse));
     Widget note(String text) => Text(text, style: Theme.of(context).textTheme.bodySmall);
     Widget error(String text) => AppBanner(text, widthClass: widthClass, color: colors.error);
@@ -112,9 +114,10 @@ class FleetPage extends StatelessWidget {
           ),
         ),
       if (configWarning != null) error(configWarning),
+      ?newConfigBanner(context, widthClass: widthClass),
       if (fleetError(status) case final text?)
         AppBanner(
-          text,
+          [text, ?retryNote].join('\n'),
           widthClass: widthClass,
           color: colors.error,
           action: hasNoFleet(status)
@@ -133,7 +136,8 @@ class FleetPage extends StatelessWidget {
       if (fleet.state == FleetState.checking) note(t.fleet.notes.checking),
       if (fleet.state == FleetState.starting) note(t.fleet.notes.starting),
       if (fleet.state == FleetState.stopping) note(t.fleet.notes.stopping),
-      if (fleet.state == FleetState.stopped) note(t.fleet.notes.stopped),
+      if (fleet.state == FleetState.stopped)
+        if (retryNote == null) note(t.fleet.notes.stopped) else if (fleetError(status) == null) note(retryNote),
       if (status case FleetStatus(paused: true, autoResume: true, :final pollInterval))
         note(pollInterval == null ? t.fleet.notes.autoResume : t.fleet.notes.autoResumeEvery(seconds: pollInterval)),
     ];

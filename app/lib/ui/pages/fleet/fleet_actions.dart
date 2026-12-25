@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../models/fleet_overview.dart';
 import '../../../state/fleet_controller.dart';
 import '../../components/app_dialog.dart';
 import '../../components/basics.dart';
 import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 
-/// The page's buttons: Start for a stopped fleet, otherwise Stop with Pause or Resume. The one that is at work shows it.
+/// The page's buttons: Start for a stopped fleet, with a way to end its own attempts to start, otherwise Stop with
+/// Pause or Resume. The one that is at work shows it.
 List<Widget> fleetActions(BuildContext context) {
   final controller = context.read<FleetController>();
   final (canAct, status, pending) = context.select(
@@ -44,6 +46,14 @@ List<Widget> fleetActions(BuildContext context) {
         working: (t.state.starting, words.starting),
         failureTitle: t.actionFailed.start,
       ),
+      if (startRetry(status) != null)
+        button(
+          FleetAction.stop,
+          controller.stop,
+          idle: (t.actions.stopTrying, words.stopTrying),
+          working: (t.state.stopping, words.stopping),
+          failureTitle: t.actionFailed.stop,
+        ),
     ];
   }
   final pause = (t.actions.pause, words.pause);

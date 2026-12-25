@@ -50,6 +50,9 @@ final class RpcConfigClient implements ConfigClient {
   Future<SavedConfig> replace(String revision, String text) =>
       _change(ConfigEditRequest(revision: revision, text: text));
 
+  @override
+  Future<void> reload() async => await _channel.call(RpcMethod.reloadConfig);
+
   Future<SavedConfig> _change(ConfigEditRequest request) async {
     final reply = await _channel.ask(
       RpcMethod.configEdit,

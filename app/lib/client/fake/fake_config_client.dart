@@ -46,7 +46,10 @@ final class FakeConfigClient implements ConfigClient {
   String? get notInUse => problem ?? _refused;
 
   /// The fleet starts again, with the file as it is.
-  void onFleetStarted() => _refused = null;
+  void onFleetStarted() {
+    _refused = null;
+    isChanged = false;
+  }
 
   /// Every edit that was sent, for tests.
   final List<ConfigEdit> edits = [];
@@ -61,6 +64,17 @@ final class FakeConfigClient implements ConfigClient {
   set settings(Map<String, Object?> settings) {
     _settings = settings;
     _revision++;
+  }
+
+  /// Whether the file was changed behind the app's back and the fleet does not use it yet.
+  bool isChanged = false;
+
+  @override
+  Future<void> reload() async {
+    connection.check();
+    if (reloadProblem case final problem?) throw DaemonRefused('reload failed: $problem');
+    isChanged = false;
+    _refused = null;
   }
 
   @override

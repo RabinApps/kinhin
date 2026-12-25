@@ -127,6 +127,27 @@ List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass
   ];
 }
 
+/// Says that somebody changed `config.yaml` outside the app and that the fleet does not use it yet, with the button that
+/// has it do so. Never by itself: the user may still be writing. Nothing while the app changes the file itself.
+Widget? newConfigBanner(BuildContext context, {required WidthClass widthClass}) {
+  final t = context.t.fleet;
+  final isNew = context.select((FleetController fleet) => fleet.hasNewConfig);
+  final config = context.watch<ConfigController>();
+  final isReloading = config.isReloading;
+  if (!isNew || (config.pending != null && !isReloading)) return null;
+  return AppBanner(
+    t.notes.configChanged,
+    widthClass: widthClass,
+    color: context.colors.warn,
+    action: AppButton(
+      t.notes.useConfig,
+      small: true,
+      busy: isReloading,
+      onPressed: isReloading ? null : () => runAction(context, config.reload, failureTitle: t.actionFailed.useConfig),
+    ),
+  );
+}
+
 /// Says that the fleet does not use `config.yaml` as it is, and why. Nothing when the file does not load: each page says
 /// that in words of its own.
 List<Widget> notAppliedBanner(BuildContext context, {required WidthClass widthClass}) {
@@ -135,5 +156,8 @@ List<Widget> notAppliedBanner(BuildContext context, {required WidthClass widthCl
   );
   final status = context.select((FleetController fleet) => fleet.value);
   final warning = loads ? context.t.configWarning(status, reason: reason) : null;
-  return [if (warning != null) AppBanner(warning, widthClass: widthClass, color: context.colors.error)];
+  return [
+    if (warning != null) AppBanner(warning, widthClass: widthClass, color: context.colors.error),
+    ?newConfigBanner(context, widthClass: widthClass),
+  ];
 }

@@ -18,4 +18,8 @@ abstract interface class ConfigClient {
   /// Replaces the whole file, which must be [ConfigFile.editable]. What is hidden in [text] stays as it is in the file.
   /// Fails like [edit].
   Future<SavedConfig> replace(String revision, String text);
+
+  /// Has the fleet use the file as it is now, also after somebody else changed it. Jobs that run go on. Throws
+  /// `DaemonRefused` when the fleet cannot take it; it keeps the settings from before then.
+  Future<void> reload();
 }

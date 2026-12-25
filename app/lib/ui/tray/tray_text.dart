@@ -1,6 +1,7 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../i18n/translations.g.dart';
+import '../../models/fleet_overview.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../state/fleet_controller.dart';
 import '../pages/fleet/fleet_text.dart';
@@ -44,6 +45,7 @@ extension TrayText on Translations {
         t.counters(state: stateWord(state), queue: status.queueDepth, desired: status.desired, cap: status.capacityCap),
         if (status.jobCapacity > 0) fleet.summary.jobSlots(n: status.jobCapacity),
       ].join(' · '),
+      if (startRetry(status) case final time?) '⏳ ${t.retry(time: clock(time.hour, time.minute))}',
       if (status.paused && (status.autoResume ?? false)) '⏳ ${t.autoResume}',
       if (polled != null) '⏱ ${_queueAge(status, now.difference(polled).inSeconds)}',
       if (status.host case final host?) '🖥 ${_host(host)}',

@@ -116,6 +116,7 @@ TrayMenu trayMenu(
           if (daemonProblem != null) t.daemonProblem(daemonProblem),
           if (mismatch != null) t.daemonMismatch(mismatch),
           if (hasNoFleet(status)) ?status!.lastError else ?t.configWarning(status, reason: config.notInUse),
+          if (fleet.hasNewConfig && config.pending == null) t.fleet.notes.configChanged,
         ],
         now: now,
       ))
@@ -180,9 +181,9 @@ Iterable<TrayEntry> _taskRows(
   yield TrayAction(t.sections.tasks);
   if (scheduled) {
     for (final task in list.tasks) {
-      if (task.running > 0) {
-        yield TrayAction(t.tray.taskRunning(name: task.task.name, place: t.placeWord(task.place)));
-      }
+      final (name, place) = (task.task.name, t.placeWord(task.place));
+      if (task.workingRuns > 0) yield TrayAction(t.tray.taskRunning(name: name, place: place));
+      if (task.waitingRuns > 0) yield TrayAction(t.tray.taskWaiting(name: name, place: place));
     }
     final next = [
       for (final task in list.tasks)

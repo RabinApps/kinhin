@@ -48,6 +48,16 @@ final class ConfigController extends LiveController<ConfigFile> {
     return _client.replace(revision, text);
   });
 
+  /// Whether [reload] is under way.
+  bool get isReloading => pending == #reload;
+
+  /// Has the fleet use the file as it is, after somebody changed it outside the app.
+  Future<void> reload() => act(#reload, () async {
+    await _client.reload();
+    _reloadProblem = null;
+    unawaited(Future.wait([for (final other in _others) other.refresh()]));
+  });
+
   Future<void> _save(Object action, Future<SavedConfig> Function() save) => act(action, () async {
     final saved = await save();
     if (!saved.isChanged) return;

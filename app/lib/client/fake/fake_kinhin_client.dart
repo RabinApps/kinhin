@@ -160,6 +160,8 @@ final class FakeKinhinClient implements KinhinClient {
       queuedJobs: List.of(_queue),
       records: List.of(_records),
       lastError: lastError ?? strictRefusal,
+      startRetryAt: _running ? null : startRetryAt,
+      configChanged: config.isChanged,
       healing: diagnostics.healingSnapshot,
       alerts: switch (config.notInUse) {
         final reason? => [FleetStatusAlert(source: 'config', message: 'config.yaml is not in use: $reason')],
@@ -171,6 +173,9 @@ final class FakeKinhinClient implements KinhinClient {
       updatedAt: ReferenceDate.fromDateTime(_now()),
     );
   }
+
+  /// When a start that was blocked is tried again; null when it is not.
+  ReferenceDate? startRetryAt;
 
   /// The daemon's message about [strictRefuses].
   String? get strictRefusal => switch (strictRefuses) {
@@ -201,6 +206,7 @@ final class FakeKinhinClient implements KinhinClient {
   Future<void> stop() async {
     connection.check();
     _running = false;
+    startRetryAt = null;
     _paused = false;
     _records.clear();
   }

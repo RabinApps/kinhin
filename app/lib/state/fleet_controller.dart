@@ -128,6 +128,10 @@ final class FleetController extends LiveController<FleetStatus> {
     _ => FleetState.running,
   };
 
+  /// Whether the fleet does not use `config.yaml` as somebody changed it outside the app. False for a daemon that does
+  /// not tell.
+  bool get hasNewConfig => failure == null && (value?.configChanged ?? false);
+
   /// Whether the last look found the fleet taking jobs. False while that is unknown. A start or stop under way does not
   /// count until it is done.
   bool get isServing => failure == null && (value?.running ?? false) && !value!.paused;
