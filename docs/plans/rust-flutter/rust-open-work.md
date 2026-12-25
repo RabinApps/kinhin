@@ -38,7 +38,7 @@ At most three agents work at once: each needs its own share of four cores and of
 | W2 Files shared with Swift, done | Build the Swift daemon on Linux. Each engine takes over the other's `fleet.json`, token file, ledger, run stamp and a job that runs | Both directions pass, and their files are kept as fixtures | tests only |
 | W3 Tokens and pipe on Windows, written | A token store that only the user can read, and a named pipe that only the user can open | `kinhin daemon` and `status` talk on Windows in CI | `kinhin-core`, then `kinhin-daemon` |
 | W4 Loose ends, done | Token errors keep their category, and tokens are read off the async threads. A job that ended is no longer shown on its instance | Tests in both crates | `kinhin-fleet`, `kinhin-daemon` |
-| W5 Long run | Hours of jobs with a daemon that is stopped and continued, and a clock that jumps, as after sleep | No growth of memory, open files or containers | tests only |
+| W5 Long run, done | Hours of jobs with a daemon that is stopped and continued, and a clock that jumps, as after sleep | No growth of memory, open files or containers | tests only |
 | W6 Forgejo, done | The live suite on Forgejo 11 and 15 | Same results as Gitea, apart from what Forgejo 11 cannot do: it keeps every runner, and `strict` needs the runner that kinhin builds | tests only |
 
 - The pipe of W3 has only been linted on Linux. Its tests run on Windows in CI, where they still have to pass for the first time.
