@@ -70,7 +70,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - An update can remove the program of the daemon that runs, which each new runner needs. The runtime then takes the one that took its place (`opt/<formula>` of Homebrew, `kinhin/current` of the install script). Where there is none, the error says to restart the daemon, and no runner is registered.
 - Only the agents of the forges in the config are installed. Swift always installs those of Gitea and GitHub.
 
-`kinhin-bootstrap` has the registration scripts of Gitea, Forgejo, GitHub, GitLab and Buildkite for Linux containers and the scripts that install their agents in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift, so compare them with real Swift output on a Mac before cutover.
+`kinhin-bootstrap` has the registration scripts of Gitea, Forgejo, GitHub, GitLab and Buildkite for Linux containers and the scripts that install their agents in the image. Any other forge or guest is an error that names it. The golden scripts were derived from the Swift source without running Swift. On 2026-12-24 all 68 were compared with real Swift output on a Mac: 67 are the same byte for byte, and `gitea-shared-two-with-toolchains` in its parts.
 
 ### Docker images in Rust
 

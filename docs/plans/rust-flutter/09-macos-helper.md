@@ -86,7 +86,8 @@ on a Mac. Until then a task that would run as the own user is refused while ther
 
 ### The sandbox tests on a Mac
 
-**Nobody has run them.** They were only compiled for a Mac. They need the helper, and a Mac that is there for tests:
+**All 9 passed on 2026-12-24**, in a Tart VM with macOS 26.6.2, and `uninstall` left no user, no file and no process. They need
+the helper, and a Mac that is there for tests:
 
 ```bash
 cargo build -p kinhin-cli                          # and put kinhin-macos-helper into target/debug
@@ -96,6 +97,10 @@ scripts/rust/sandbox-mac-test.sh
 sudo target/debug/kinhin-rs sandbox uninstall
 sudo target/debug/kinhin-rs sandbox refuse-own-user
 ```
+
+`sandbox install` checks every file of `sudo` and stops when one of them is wrong, also one that is not kinhin's. The Tart image had such
+a file (`/etc/sudoers.d/admin-nopasswd` with mode 0640). The users were made by then, and stayed until `uninstall`; `sandbox status`
+names what is missing.
 
 They only go for decoys that they made themselves: files under all their names, a keychain, `launchd`, other processes, ports and
 sockets, shared memory, and a strict run as a user of its own. Not ported yet are the Swift tests of the `xcode` profile, of TLS
