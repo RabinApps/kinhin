@@ -5,7 +5,7 @@ mod demand;
 mod requests;
 mod sessions;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -59,6 +59,7 @@ fn target(name: &str, runtime: RuntimeId, labels: &[&str]) -> ScaleSetTarget {
     ScaleSetTarget {
         name: name.to_owned(),
         runtime,
+        image: None,
         labels: owned(labels),
     }
 }
@@ -241,7 +242,8 @@ impl Fake {
     }
 
     fn offer(&self, slots: usize) {
-        self.forge.offer(&BTreeMap::from([(RuntimeId::Docker, slots)]));
+        self.forge
+            .offer(&BTreeMap::from([(RuntimeId::Docker, slots)]), &BTreeSet::new());
     }
 
     /// Waits until `is_so`, looking again after each request and each change.

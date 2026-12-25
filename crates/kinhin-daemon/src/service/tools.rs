@@ -10,7 +10,7 @@ use tokio::task::{JoinError, spawn_blocking};
 
 use super::Service;
 use crate::tools::{ContainerSurvey, Survey, TartSurvey};
-use crate::workshop::usual_container;
+use crate::workshop::{WantedContainers, container_of};
 use crate::{Answer, Refusal, Workshop};
 
 impl Service {
@@ -40,11 +40,13 @@ impl Workshop {
         let usual = || Docker::new(LINUX_IMAGE.to_owned(), LinuxPlatform::native(host.arch));
         let docker = config.as_ref().and_then(|config| config.docker.clone());
         let docker = docker.unwrap_or_else(usual);
-        let container = config.as_ref().and_then(|config| config.container.clone());
-        let container = container.unwrap_or_else(usual_container);
+        let container = container_of(config.as_ref());
         let container_labels = config.as_ref().map(|config| container_labels(config, &container));
         let container_labels = container_labels.unwrap_or_default();
-        let examined = self.outside.examine_container(Some(&container)).await;
+        let examined = self
+            .outside
+            .examine_container(config.as_ref(), WantedContainers::Any)
+            .await;
         let tart = self
             .outside
             // It can be installed before anything uses it.

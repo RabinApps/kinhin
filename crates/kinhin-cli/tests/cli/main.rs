@@ -28,6 +28,7 @@ mod telemetry;
 mod texts;
 mod toolchains;
 mod update;
+mod video;
 mod vm_image;
 mod workflow;
 mod world;

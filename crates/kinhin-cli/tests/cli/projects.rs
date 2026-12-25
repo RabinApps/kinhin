@@ -51,6 +51,19 @@ async fn an_overview_shows_the_projects_and_the_catalog() {
     assert!(shown.stdout.contains(none) && shown.stderr.starts_with("warning: "));
 }
 
+#[tokio::test]
+async fn the_cache_is_where_the_config_puts_it() {
+    let world = World::new();
+    // One that does not exist, so nothing is in it.
+    let own = "/kinhin-test/own downloads";
+    world.write(
+        "config.yaml",
+        &format!("docker: {{image: runner}}\ntoolchain_cache_path: {own}\n"),
+    );
+    let shown = world.run(&["toolchains", "--json"]).await.json();
+    assert_eq!(shown["cache"]["path"], own);
+}
+
 /// The record of an image for a project that was used at this time.
 fn record(name: &str, used: &str) -> Value {
     json!({

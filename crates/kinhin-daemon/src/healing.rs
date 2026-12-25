@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::cache_sweep::{BoundedCache, is_deferred};
 use crate::doctor::{check, container_checks, docker_checks, tart_checks};
-use crate::{ContainerFindings, Outside, TartFindings, Workshop};
+use crate::{ContainerFindings, Outside, TartFindings, WantedContainers, Workshop};
 
 /// What a prune of Tart's cache says when the config wants none.
 const NO_BOUNDS: &str = "Tart's cache is not bounded";
@@ -33,9 +33,7 @@ struct Setup {
     outside: Arc<dyn Outside>,
     /// Docker, if the fleet uses it.
     docker: Option<Docker>,
-    /// `container:`, if the fleet uses it.
-    container: Option<Container>,
-    /// What says whether the fleet runs Tart VMs, and which.
+    /// What says whether the fleet runs Apple containers and Tart VMs, and which.
     config: Config,
     /// What runs its jobs on the machine itself. Nothing when none do.
     host_agents: Vec<HostAgent>,
@@ -74,8 +72,8 @@ impl Setup {
 
 /// The rows about `container`, as far as they say something. As with Docker, nobody can say anything about the images
 /// before it works.
-fn container_problems(container: Option<&Container>, found: Option<&ContainerFindings>) -> Vec<DoctorReplyCheck> {
-    let Some((container, found)) = container.zip(found) else {
+fn container_problems(container: &Container, found: Option<&ContainerFindings>) -> Vec<DoctorReplyCheck> {
+    let Some(found) = found else {
         return Vec::new();
     };
     let mut checks = container_checks(container, found);
@@ -102,9 +100,13 @@ impl Repairs for Setup {
     /// Only what has a fix, as in Swift.
     async fn setup_problems(&self) -> Vec<Signal> {
         let mut checks = self.docker().await;
-        let container = self.container.as_ref();
-        let found = self.outside.examine_container(container).await;
-        checks.extend(container_problems(container, found.as_ref()));
+        if let Some(container) = used_container(&self.config) {
+            let found = self
+                .outside
+                .examine_container(Some(&self.config), WantedContainers::Any)
+                .await;
+            checks.extend(container_problems(container, found.as_ref()));
+        }
         let found = self.outside.examine_tart(Some(&self.config)).await;
         checks.extend(tart_problems(&self.config, found.as_ref()));
         checks.extend(self.host_agent().await);
@@ -178,7 +180,6 @@ impl Workshop {
             repairs: Arc::new(Setup {
                 outside: Arc::clone(&self.outside),
                 docker: config.docker.clone().filter(|docker| docker.enabled),
-                container: used_container(config).cloned(),
                 config: config.clone(),
                 host_agents: if config.uses_host() {
                     host_agents(Some(config))
@@ -256,14 +257,14 @@ mod tests {
     #[test]
     fn healing_looks_at_the_apple_containers_that_are_used() {
         let config = apple_config("container: {image: runner}");
-        let container = used_container(&config);
+        let container = used_container(&config).unwrap();
         let ids = |container, found: Option<&ContainerFindings>| {
             let problems = container_problems(container, found);
             problems.into_iter().map(|check| check.id).collect::<Vec<_>>()
         };
         let mut found = container_found();
         assert_eq!(ids(container, Some(&found)), ["container-cli", "container-image"]);
-        assert!(ids(None, Some(&found)).is_empty() && ids(container, None).is_empty());
+        assert!(ids(container, None).is_empty());
         found.health = RuntimeHealth::Broken("it sleeps".to_owned());
         assert_eq!(ids(container, Some(&found)), ["container-cli"]);
         let unused = apple_config("container: {image: runner, enabled: false}\ndocker: {image: runner}");

@@ -1,7 +1,7 @@
 //! The script that installs toolchains in a VM with macOS, in a real shell. Its programs are stand-ins that note their
 //! arguments.
 
-use kinhin_bootstrap::toolchains::{ToolchainsInstall, vm_cache_prefix};
+use kinhin_bootstrap::toolchains::{RunningGuest, ToolchainsInstall, running_install_script, vm_cache_prefix};
 use kinhin_domain::ToolchainsConfig;
 
 use super::*;
@@ -121,5 +121,18 @@ fn a_vm_uses_the_cache_that_it_finds() {
     assert_eq!(cache("Linux", true), "/link/npm");
     for system in ["Darwin", "Linux"] {
         assert_eq!(cache(system, false), "none");
+    }
+}
+
+#[test]
+fn the_script_for_running_guests_is_valid_bash() {
+    let toolchains = ToolchainsConfig {
+        specs: Some(vec!["node@22".to_owned(), "pnpm".to_owned(), "fastlane".to_owned()]),
+        ..ToolchainsConfig::default()
+    };
+    for guest in [RunningGuest::Container, RunningGuest::LinuxVm, RunningGuest::MacVm] {
+        let script = running_install_script(guest, &toolchains);
+        let output = run(Command::new("bash").arg("-n"), &script);
+        assert!(output.status.success(), "{guest:?}: {}", stderr(&output));
     }
 }

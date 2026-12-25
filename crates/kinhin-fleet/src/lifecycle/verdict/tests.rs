@@ -143,6 +143,17 @@ fn a_missing_runner_does_not_cost_the_others() {
     assert_eq!(watch.look(182, "a b c"), (READY, None));
 }
 
+/// `vm.ephemeral: false`
+#[test]
+fn a_runner_that_takes_more_jobs_is_never_done_by_being_idle() {
+    let mut watch = Watch::new("a", false);
+    watch.verdict = watch.verdict.kept_when_idle(true);
+    assert_eq!(watch.look(1, "!a"), (BUSY, None));
+    assert_eq!(watch.look(5_000, "a"), (READY, None));
+    assert_eq!(watch.look(9_000, "a"), (READY, None));
+    assert_eq!(watch.look(9_001, "").1, Some(Question::Gone));
+}
+
 #[test]
 fn a_dropped_runner_at_work_keeps_the_instance_even_offline() {
     let mut watch = Watch::new("a b", false);

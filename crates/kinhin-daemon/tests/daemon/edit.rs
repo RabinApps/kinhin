@@ -306,15 +306,14 @@ async fn a_mask_is_no_new_value() {
 #[tokio::test]
 async fn a_disk_that_refuses_leaves_the_file_as_it_was() {
     let world = World::new();
-    // Healing keeps a file of its own, whose writes could meet the faults planned here.
-    let config = format!("{CONFIG}healing: {{enabled: false}}\n");
-    world.configure(&config);
     let daemon = world.start().await;
-    world.os.fail(Call::Rename, 1, ErrorKind::StorageFull);
+    // The engine writes files of its own at any moment, which must not take the faults planned here.
+    let file = world.file("config.yaml");
+    world.os.fail_for(&file, Call::Rename, 1, ErrorKind::StorageFull);
     let change = || vec![set(vec![number("poll_interval", 45)])];
     let why = edit(&daemon, change()).await.unwrap_err();
     assert!(why.starts_with("config could not be written: "), "{why}");
-    assert_eq!(on_disk(&world), config);
+    assert_eq!(on_disk(&world), CONFIG);
     let left: Vec<_> = fs::read_dir(world.paths().support())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -322,13 +321,16 @@ async fn a_disk_that_refuses_leaves_the_file_as_it_was() {
         .collect();
     assert_eq!(left, Vec::<String>::new());
 
-    // Not even its look at the file goes wrong for the client.
-    world.os.before(Call::Open, 1, || panic!("the disk is gone"));
-    let revision = "whatever";
-    assert!(edit_at(&daemon, revision, change()).await.is_err());
+    // Not even its look at the file goes wrong for the client. The tasks look at it too, now and then: when they are first,
+    // the edit only finds a file that changed.
+    until("its look at the file goes wrong", async || {
+        world.os.before_for(&file, Call::Open, 1, || panic!("the disk is gone"));
+        edit_at(&daemon, "whatever", change()).await.is_err()
+    })
+    .await;
 
     // The mode only matters to other users.
-    world.os.fail(Call::SetMode, 1, ErrorKind::PermissionDenied);
+    world.os.fail_for(&file, Call::SetMode, 1, ErrorKind::PermissionDenied);
     let reply = edit(&daemon, change()).await.unwrap();
     assert_eq!(reply.outcome, ConfigEditReplyOutcome::Saved);
     assert!(daemon.logged("is readable for its owner only now"));
@@ -514,8 +516,11 @@ async fn a_first_file_does_not_replace_one_that_just_appeared() {
     };
     until("the start is over", is_up).await;
     // The first look at the file finds none, the second one theirs.
-    let path = world.file("config.yaml");
-    world.os.before(Call::Open, 2, move || fs::write(path, CONFIG).unwrap());
+    let file = world.file("config.yaml");
+    let path = file.clone();
+    world
+        .os
+        .before_for(&file, Call::Open, 2, move || fs::write(path, CONFIG).unwrap());
     let reply = edit_at(&daemon, "none", vec![account("gitea")]).await.unwrap();
     assert_eq!(
         (reply.outcome, reply.config.text.as_str()),
@@ -523,8 +528,8 @@ async fn a_first_file_does_not_replace_one_that_just_appeared() {
     );
     assert_eq!(on_disk(&world), CONFIG);
 
-    fs::remove_file(world.file("config.yaml")).unwrap();
-    world.os.fail(Call::Rename, 1, ErrorKind::StorageFull);
+    fs::remove_file(&file).unwrap();
+    world.os.fail_for(&file, Call::Rename, 1, ErrorKind::StorageFull);
     let why = edit_at(&daemon, "none", Vec::new()).await.unwrap_err();
     assert!(why.starts_with("config could not be written: "), "{why}");
     assert!(!world.file("config.yaml").exists());

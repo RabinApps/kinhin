@@ -88,7 +88,7 @@ pub use tasks::{
 };
 pub use telemetry::{CaFileError, JobAttribute, ListenAddress, LogFormat, LogLevel, OtlpProtocol, Signal, Telemetry};
 pub use template::template;
-pub use toolchains::{advertised_labels, tool_labels};
+pub use toolchains::{advertised_labels, split_spec, tool_labels};
 pub use transfer::{redirected_tokens, review, with_export_header, without_export_header};
 pub use vm::{Guest, Reserve, Tart, Vm, bake_timeout};
 pub use yaml::SyntaxError;

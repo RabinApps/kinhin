@@ -7,7 +7,7 @@ use kinhin_domain::{
     InstanceState, IsolationMode, LinuxPlatform, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
     RuntimeId, Secret, Timestamp,
 };
-use kinhin_runtimes::{ApplePool, Error};
+use kinhin_runtimes::{ApplePool, ContainerStart, Error};
 use kinhin_testkit::forge::FakeForge;
 use kinhin_testkit::runtime::conformance::{Subject, check_lifecycle, check_unreachable};
 use tokio_util::sync::CancellationToken;
@@ -77,6 +77,102 @@ async fn it_never_mistakes_an_unreachable_service_for_an_empty_one() {
     assert!(streamed.await.is_err());
     let now = Timestamp::parse_iso8601("2026-02-01T00:00:00Z").unwrap();
     assert!(runtime.sweep_leftovers(minute, now).await.is_err());
+}
+
+/// What the service says about where it keeps everything.
+fn says_root(mac: &Mac, answer: &str) {
+    mac.tool().always("--format json", ok(answer));
+}
+
+fn root_of(path: &std::path::Path) -> String {
+    serde_json::json!({"status": "running", "paths": {"appRoot": path}}).to_string()
+}
+
+/// `AppleContainerStorageTests`: everything is on the disk that the config names, or nothing starts.
+#[tokio::test(start_paused = true)]
+async fn its_folder_can_be_on_another_disk() {
+    let route = route(IsolationMode::Shared);
+    let mut mac = Mac::new();
+    let root = mac.bench.disk.path().join("big disk");
+    std::fs::create_dir_all(root.join("kernels")).unwrap();
+    std::fs::write(root.join("kernels").join("vmlinux"), "").unwrap();
+    assert!(!mac.runtime().has_kernel());
+    mac.settings.app_root = Some(root.clone());
+    assert!(mac.runtime().has_kernel());
+
+    // An older command that does not say it counts as good.
+    for answer in [root_of(&root), "apiserver is running".to_owned()] {
+        let good = Mac {
+            settings: mac.settings.clone(),
+            ..Mac::new()
+        };
+        says_root(&good, &answer);
+        assert_eq!(good.runtime().health().await, RuntimeHealth::Ready);
+        provision(&good, "kinhin-a", &route).await.unwrap();
+    }
+
+    let elsewhere = Mac::new();
+    let other = elsewhere.bench.disk.path().join("other");
+    says_root(&elsewhere, &root_of(&other));
+    let elsewhere = Mac {
+        settings: mac.settings.clone(),
+        ..elsewhere
+    };
+    let why = provision(&elsewhere, "kinhin-a", &route).await.unwrap_err().to_string();
+    let running = format!("the container system is running with the app root {}", other.display());
+    assert!(
+        why.contains(&running) && why.contains("run `container system stop`"),
+        "{why}"
+    );
+    assert_eq!(elsewhere.runtime().health().await, RuntimeHealth::Broken(why));
+    assert_eq!(elsewhere.tool().containers(), [""; 0]);
+
+    let mut mute = Mac::new();
+    mute.settings.app_root = Some(root.clone());
+    mute.tool().next("--format json", [Answer::Missing]);
+    assert_eq!(mute.runtime().health().await, RuntimeHealth::Ready);
+    let log = mute.bench.log.recent(10);
+    assert!(
+        log.iter()
+            .any(|line| line.message.contains("could not read the container system's app root"))
+    );
+
+    mute.tool().always("system status", failure("not running"));
+    let RuntimeHealth::Broken(why) = mute.runtime().health().await else {
+        panic!("it does not run");
+    };
+    assert!(
+        why.contains("start it with: container system start --app-root '"),
+        "{why}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_starts_while_its_disk_is_away() {
+    let mut mac = Mac::new();
+    mac.settings.app_root = Some("/Volumes/kinhin-test-away/container".into());
+    let error = provision(&mac, "kinhin-a", &route(IsolationMode::Shared))
+        .await
+        .unwrap_err();
+    let why = error.to_string();
+    assert!(
+        why.contains("the volume /Volumes/kinhin-test-away is not mounted"),
+        "{why}"
+    );
+    assert_eq!(mac.runtime().health().await, RuntimeHealth::Broken(why));
+    assert_eq!(mac.lines(), [""; 0]);
+}
+
+#[test]
+fn the_start_names_the_folder() {
+    let start = |root: Option<&str>| ContainerStart::new(root.map(std::path::Path::new));
+    assert_eq!(start(None).line, "container system start --enable-kernel-install");
+    let own = start(Some("/Volumes/Big Disk/container"));
+    assert_eq!(own.words[3..5], ["--app-root", "/Volumes/Big Disk/container"]);
+    assert_eq!(
+        own.line,
+        "container system start --app-root '/Volumes/Big Disk/container' --enable-kernel-install"
+    );
 }
 
 #[tokio::test(start_paused = true)]

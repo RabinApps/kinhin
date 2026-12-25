@@ -16,6 +16,7 @@ mod task_check;
 mod task_edit;
 mod tools;
 mod transfer;
+mod video;
 mod workflow;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -45,6 +46,7 @@ use crate::{
     telemetry,
 };
 
+pub(crate) use accounts::saved;
 pub use accounts::{AccountToken, TokenKey};
 pub use transfer::{ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TransferError};
 
@@ -411,6 +413,7 @@ impl Handler for Service {
             Call::TaskPreview(change) => return self.preview_task(change).await,
             Call::TaskAnalyze { path } => return self.analyze_task(path).await,
             Call::WorkflowRead { path } => return self.read_workflow(path).await,
+            Call::Video(asked) => return self.videos(asked).await,
             Call::TaskCheck(change) => return self.check_task(change).await,
             Call::TaskCheckReport { id } => return self.tasks.check_report(&id),
             Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,

@@ -6,18 +6,21 @@ use std::sync::Arc;
 use kinhin_config::Config;
 use kinhin_core::credentials;
 use kinhin_core::host::{self, HostResources};
-use kinhin_domain::{AccountName, HostOs, Redactor};
-use kinhin_fleet::ForgeConnector;
+use kinhin_core::storage::{StorageState, examine_storage};
+use kinhin_domain::{AccountName, HostOs, Redactor, RuntimeHealth, RuntimeId, Timestamp};
+use kinhin_fleet::{ForgeConnector, Settings};
 use kinhin_runtimes::ToolchainCache;
 use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
+use tokio_util::sync::CancellationToken;
 
 use super::isolation::{self, used_docker};
 use super::{Fleet, Service};
-use crate::doctor::{ConfigFound, Exam, FORGES, IsolationFindings, TokenFindings, TokenState, probed, report};
-use crate::healing::used_container;
-use crate::workshop::Gap;
+use crate::doctor::{
+    ConfigFound, Exam, FORGES, ImageFindings, IsolationFindings, TokenFindings, TokenState, probed, report,
+};
+use crate::workshop::{Gap, WantedContainers};
 use crate::{Answer, Refusal, SetupError, Workshop};
 
 /// What is read from the disk.
@@ -27,6 +30,16 @@ struct OnDisk {
     tokens: TokenFindings,
     isolation: Option<isolation::OnDisk>,
     toolchain_cache: Option<u64>,
+    /// The folders that the config names, in its order.
+    storage: Vec<StorageState>,
+}
+
+/// Whether each runtime that the config uses works. `None` for one that it does not use.
+#[derive(Clone, Copy)]
+struct Ready {
+    tart: Option<bool>,
+    container: Option<bool>,
+    docker: Option<bool>,
 }
 
 impl Service {
@@ -139,14 +152,29 @@ impl Workshop {
             tokens,
             isolation,
             toolchain_cache,
+            storage,
         } = found;
+        let toolchain_cache_path = self.toolchain_cache(config.config()).display().to_string();
         let docker = self
             .outside
             .examine_docker(config.config().and_then(used_docker).as_ref())
             .await;
-        let container = config.config().and_then(used_container);
-        let container = self.outside.examine_container(container).await;
+        let wanted = WantedContainers::Used;
+        let container = self.outside.examine_container(config.config(), wanted).await;
         let tart = self.outside.examine_tart(config.config()).await;
+        let ready = Ready {
+            tart: tart.as_ref().map(|found| found.health.is_ready()),
+            container: container.as_ref().map(|found| found.health.is_ready()),
+            docker: docker.health.as_ref().map(RuntimeHealth::is_ready),
+        };
+        let images = match config.config() {
+            Some(config) => Some(self.examine_images(config, ready).await),
+            None => None,
+        };
+        let settings = config.config().map(|config| self.fleet_settings(config, &host));
+        // A config that this engine does not serve has no pools. The row about the daemon says so.
+        let settings = settings.and_then(Result::ok);
+        let now = Timestamp::from(self.clock.wall());
         let isolation = match config.config().zip(isolation) {
             Some((config, found)) => self.examine_isolation(config, found, &docker).await,
             None => IsolationFindings::default(),
@@ -170,11 +198,49 @@ impl Workshop {
             container,
             tart,
             toolchain_cache,
-            toolchain_cache_path: self.paths.default_toolchain_cache().display().to_string(),
+            toolchain_cache_path,
+            storage,
+            images,
+            stuck: settings
+                .as_ref()
+                .map(|settings| settings.pools_without_room(now))
+                .unwrap_or_default(),
+            container_budget: settings.as_ref().and_then(Settings::container_budget),
             isolation,
             tokens,
             token_checks,
         }))
+    }
+
+    /// The images of the runtimes that `config` uses. One that does not work, or does not say which it has, is left out.
+    async fn examine_images(&self, config: &Config, ready: Ready) -> ImageFindings {
+        let images = self.images_for(Some(config.clone()));
+        let used = [
+            ("tart", RuntimeId::Tart, ready.tart),
+            ("container", RuntimeId::AppleContainer, ready.container),
+            ("docker", RuntimeId::Docker, ready.docker),
+        ];
+        let used = used
+            .into_iter()
+            .filter_map(|(name, runtime, ready)| Some((name, runtime, ready?)));
+        let mut found = ImageFindings {
+            is_complete: true,
+            ..ImageFindings::default()
+        };
+        for (name, runtime, is_ready) in used {
+            let listed = if is_ready {
+                images.installed(runtime, &CancellationToken::new()).await.ok()
+            } else {
+                None
+            };
+            match listed {
+                Some(images) => {
+                    found.installed.insert(name, images);
+                }
+                None => found.is_complete = false,
+            }
+        }
+        found
     }
 
     fn examine(&self) -> OnDisk {
@@ -190,9 +256,18 @@ impl Workshop {
             isolation: ours.map(|config| self.isolation_on_disk(config, &host)),
             host,
             tokens: self.examine_tokens(config.config()),
-            toolchain_cache: ToolchainCache::new(self.paths.default_toolchain_cache()).size(),
+            toolchain_cache: ToolchainCache::new(self.toolchain_cache(ours)).size(),
+            storage: ours.map(|config| self.storage_states(config)).unwrap_or_default(),
             config,
         }
+    }
+
+    /// Whether the folders that `config` names can be used.
+    fn storage_states(&self, config: &Config) -> Vec<StorageState> {
+        let named = config.storage.configured();
+        named
+            .map(|(place, path)| examine_storage(&*self.os, place, path))
+            .collect()
     }
 
     pub(super) fn examine_tokens(&self, config: Option<&Config>) -> TokenFindings {

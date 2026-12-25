@@ -6,13 +6,14 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use kinhin_config::{Container, LINUX_IMAGE, Pool};
+use kinhin_config::{Config, Container, LINUX_IMAGE, Pool};
 use kinhin_domain::{HostFacts, HostOs, LinuxPlatform, Runtime, RuntimeHealth};
 use kinhin_images::{AppleImages, BakedImages};
 use kinhin_runtimes::{AppleContainerRuntime, ApplePool, AppleSettings};
 
 use super::ThisMachine;
 use super::machine::size;
+use crate::healing::used_container;
 use crate::tools::container_blocked;
 
 /// Apple's `container` on a Mac.
@@ -42,38 +43,47 @@ pub(crate) fn images(container: &Container) -> Vec<&str> {
 }
 
 impl ThisMachine {
-    fn apple(&self, container: &Container) -> AppleContainerRuntime {
-        AppleContainerRuntime::new(settings(container), self.naming.clone(), self.host(), self.services())
+    fn apple(&self, config: Option<&Config>) -> AppleContainerRuntime {
+        let root = config.and_then(|config| config.storage.container_app_root.as_ref());
+        let settings = AppleSettings {
+            app_root: root.map(PathBuf::from),
+            ..settings(&of(config))
+        };
+        AppleContainerRuntime::new(settings, self.naming.clone(), self.host(), self.services())
     }
 
-    /// Runs the containers that `container` describes, or the usual ones, on a machine with `os`. `None` when that is no
-    /// Mac.
+    /// Runs the containers that `config` describes, or the usual ones, on a machine with `os`. `None` when that is no Mac.
     #[must_use]
-    pub fn containers_on(&self, os: HostOs, container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
-        (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.apple(container.unwrap_or(&usual()))) })
+    pub fn containers_on(&self, os: HostOs, config: Option<&Config>) -> Option<Arc<dyn Runtime>> {
+        (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.apple(config)) })
     }
 
     /// The images of those containers, on a machine that `self.facts` describes. `None` when that is no Mac.
-    pub(super) fn container_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages> {
+    pub(super) fn container_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<AppleImages> {
         (self.facts.os == HostOs::MacOs).then(|| {
-            let runtime = Arc::new(self.apple(container.unwrap_or(&usual())));
+            let runtime = Arc::new(self.apple(config));
             // The folder of `Paths::state`.
             let state = self.support.join("state");
             AppleImages::new(runtime, self.services(), self.workbench(baked), state)
         })
     }
 
-    /// Looks at those of `container` for the doctor, on a machine with `facts`.
+    /// Looks at those of `config` that are `wanted`, on a machine with `facts`. `None` when that is no Mac, or there are none.
     pub async fn container_findings(
         &self,
         facts: &HostFacts,
-        container: Option<&Container>,
+        config: Option<&Config>,
+        wanted: WantedContainers,
     ) -> Option<ContainerFindings> {
-        let container = container.filter(|_| facts.os == HostOs::MacOs)?;
-        let runtime = self.apple(container);
+        let is_unused = wanted == WantedContainers::Used && config.and_then(used_container).is_none();
+        if facts.os != HostOs::MacOs || is_unused {
+            return None;
+        }
+        let runtime = self.apple(config);
         let health = runtime.health().await;
         let missing_images = if health.is_ready() {
-            let missing = runtime.missing_images(&images(container)).await;
+            let container = of(config);
+            let missing = runtime.missing_images(&images(&container)).await;
             let missing = missing.map(|images| images.into_iter().map(str::to_owned).collect());
             Some(missing.map_err(|error| error.to_string()))
         } else {
@@ -89,9 +99,24 @@ impl ThisMachine {
     }
 }
 
+/// Which containers somebody asks about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WantedContainers {
+    /// Those that take jobs.
+    Used,
+    /// Those of `container:`, whether they take jobs or not, and without that section the usual ones.
+    Any,
+}
+
 /// What `container:` is when the config does not say it. The runtime then finds what an earlier config left.
 pub(crate) fn usual() -> Container {
     Container::new(LINUX_IMAGE.to_owned(), LinuxPlatform::Arm64)
+}
+
+/// `container:` of `config`, or the usual one.
+pub(crate) fn of(config: Option<&Config>) -> Container {
+    let section = config.and_then(|config| config.container.clone());
+    section.unwrap_or_else(usual)
 }
 
 fn settings(container: &Container) -> AppleSettings {

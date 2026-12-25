@@ -1,6 +1,7 @@
 //! `ImagePreparerTests`, `ImagePreparerCancellationTests`, `ImagePreparerBakedDigestTests` and the Tart parts of
 //! `ImageInventoryTests` in Swift. The `tart` and `ssh` here only know which VMs there are; no real one ran these.
 
+mod add;
 mod projects;
 
 use std::collections::{BTreeMap, BTreeSet};

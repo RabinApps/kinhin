@@ -1,6 +1,7 @@
 //! What the jobs of each repository find installed: `ProjectToolchainsOverview`, `RepoInspector` and
 //! `ProjectImageService` in Swift.
 
+mod add;
 mod inspect;
 mod overview;
 mod project;
@@ -10,6 +11,8 @@ use kinhin_config::Config;
 use kinhin_fleet::ProjectBuild;
 use kinhin_schema::rpc::ToolchainsInspectRequest;
 
+pub use add::{AddError, AddedTools, ImageOutcome, NotUpdated};
+pub(crate) use add::{Kind, Target};
 pub use project::{ProjectError, ProjectToolchains, ToolchainsOrigin};
 
 use crate::{Answer, Refusal, SetupError, Workshop};

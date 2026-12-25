@@ -515,7 +515,7 @@ async fn no_image_is_made_without_tart_or_the_disk_it_is_on() {
     mac.settings.tart_home = Some("/Volumes/kinhin-test-away/tart".into());
     let runtime = mac.runtime();
     let error = runtime.image_work().err().unwrap();
-    assert!(matches!(provider(&error), Error::TartHomeAway(_)), "{error}");
+    assert!(matches!(provider(&error), Error::Storage(_)), "{error}");
     let image = VmSource::Image("x/y");
     assert!(runtime.create_linux_vm("mine", image, &token()).await.is_err());
     mac.settings.tart_home = None;

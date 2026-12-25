@@ -528,6 +528,14 @@ Tart VMs are reached through the guest agent (`tart exec`), so an instance witho
 that several runners share is reached over SSH instead, and only if kinhin verified its host key at boot; otherwise it
 is reported as not updated and gets the tools when it is replaced from the updated image.
 
+In the Rust version, `kinhin toolchains add` also:
+
+- edits a `toolchains:` section that is written on one line,
+- counts only macOS VMs towards the limit of two, and needs no free one for a Linux image,
+- leaves a Docker image alone if it was rebuilt while the tools were being added, and asks you to run the command again,
+- leaves no half-made image or VM behind when you press Ctrl-C (exit code 130), and
+- changes nothing, not even `config.yaml`, when it cannot read which instances are running.
+
 ## The shared download cache
 
 A host-side cache at `~/Library/Application Support/Kinhin/toolchain-cache/` lets repeated bakes and installs skip

@@ -1,6 +1,7 @@
 //! Long work on this machine, as a client asks for it.
 
 use kinhin_domain::RuntimeId;
+use kinhin_features::video::BuildOptions;
 use kinhin_schema::rpc::{
     JobCancelRequest, JobStartRequest, JobStatusRequest, MachineJobKind, SandboxPart as AskedPart,
 };
@@ -10,7 +11,8 @@ use crate::{InstallableTool, ResetScope, SandboxPart};
 
 /// Work on this machine that takes longer than a call may. It says what to do by names that the daemon knows, never by an
 /// address. Only what [`RunCommand`](Self::RunCommand) runs is the client's own, and that never leaves its sandbox. Only
-/// [`TestWorkflow`](Self::TestWorkflow) names a path, and what it finds there runs in containers that get a copy.
+/// [`TestWorkflow`](Self::TestWorkflow) and [`MakeVideo`](Self::MakeVideo) name a path. What they find there runs in
+/// containers: those of a workflow get a copy, and that of a video can only read the folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MachineJob {
     /// Installs a tool that runs jobs, unless it is there.
@@ -55,6 +57,13 @@ pub enum MachineJob {
         /// The only job to run, by its id or name.
         job: Option<String>,
     },
+    /// Builds a video of a project, in a container.
+    MakeVideo {
+        /// The absolute path of the project's folder.
+        repository: String,
+        /// Which video, and how.
+        options: Box<BuildOptions>,
+    },
     /// Something with this name, which this version cannot do.
     Unknown(String),
 }
@@ -96,6 +105,13 @@ pub(super) fn start(asked: JobStartRequest) -> Option<Call> {
         MachineJobKind::TestWorkflow => MachineJob::TestWorkflow {
             path: asked.path?,
             job: asked.job,
+        },
+        MachineJobKind::MakeVideo => MachineJob::MakeVideo {
+            repository: asked.repository?,
+            options: Box::new(BuildOptions {
+                fast: asked.fast == Some(true),
+                ..BuildOptions::of(&asked.video?)
+            }),
         },
         MachineJobKind::Unknown(kind) => MachineJob::Unknown(kind),
     };

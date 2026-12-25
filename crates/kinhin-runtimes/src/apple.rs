@@ -11,9 +11,12 @@
 mod exec;
 mod provision;
 mod refusal;
+mod root;
 mod stats;
 
 pub use refusal::strict_refusal;
+pub use root::ContainerStart;
+use root::start_hint;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -76,6 +79,8 @@ pub struct AppleSettings {
     pub named_pools: BTreeMap<String, ApplePool>,
     /// The `container` command, when it is not to be looked for.
     pub binary: Option<PathBuf>,
+    /// Where the command keeps everything, when that is not the usual place (`container_app_root`).
+    pub app_root: Option<PathBuf>,
 }
 
 impl AppleSettings {
@@ -86,6 +91,7 @@ impl AppleSettings {
             default_pool: pool,
             named_pools: BTreeMap::new(),
             binary: None,
+            app_root: None,
         }
     }
 }
@@ -145,7 +151,7 @@ impl AppleContainerRuntime {
     /// nobody can tell.
     #[must_use]
     pub fn has_kernel(&self) -> bool {
-        let kernels = self.host.home.join(KERNELS);
+        let kernels = self.root().join("kernels");
         let found = self.host.files.read_dir(&kernels).unwrap_or_default();
         found.iter().any(|entry| !entry.to_string_lossy().starts_with('.'))
     }
@@ -188,18 +194,29 @@ impl AppleContainerRuntime {
                 fix: "brew install container && container system start --enable-kernel-install".to_owned(),
             };
         };
+        // Before the hint to start the service, which would then write to the wrong disk.
+        if let Err(problem) = self.require_root() {
+            return RuntimeHealth::Broken(problem.to_string());
+        }
         // Every other command fails without the service, and says little about why.
         let status = tool.command(["system", "status"], COMMAND_TIMEOUT);
         match tool.run(&status, &CancellationToken::new()).await {
-            Ok(result) if result.succeeded() => return RuntimeHealth::Ready,
+            Ok(result) if result.succeeded() => {
+                let problem = self.wrong_root(&tool, &CancellationToken::new()).await;
+                return problem.map_or(RuntimeHealth::Ready, |problem| {
+                    RuntimeHealth::Broken(problem.to_string())
+                });
+            }
             Ok(_) => {}
             Err(error) => {
                 let text = format!("system status probe failed: {error}");
                 self.services.log.warn("container", &text);
             }
         }
-        let why = "the container system service is not running — start it with: container system start";
-        RuntimeHealth::Broken(why.to_owned())
+        let start = start_hint(self.settings.app_root.as_deref());
+        RuntimeHealth::Broken(format!(
+            "the container system service is not running — start it with: {start}"
+        ))
     }
 
     /// The names of the containers, also of those that are not kinhin's: the running ones, or `all`.
@@ -245,9 +262,6 @@ fn is_image(name: &str, wanted: &str) -> bool {
     let has_tag = wanted.contains('@') || last.contains(':');
     name == wanted || (!has_tag && name.strip_suffix(":latest") == Some(wanted))
 }
-
-/// Where the command keeps its kernels, in the home folder. kinhin does not move them: `container_app_root:` is refused.
-const KERNELS: &str = "Library/Application Support/com.apple.container/kernels";
 
 /// How long a command may take that only asks or changes something small.
 const COMMAND_TIMEOUT: Duration = Duration::from_mins(2);

@@ -6,7 +6,7 @@ use std::io;
 use std::os::windows::fs::FileExt;
 use std::path::Path;
 
-use super::{DiskSpace, FileKind};
+use super::{DiskSpace, FileKind, Volume};
 
 pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
     options
@@ -86,6 +86,15 @@ pub(super) fn disk_space(path: &Path) -> io::Result<DiskSpace> {
 #[allow(clippy::unnecessary_wraps, reason = "the call can fail on the other systems")]
 pub(super) fn is_read_only_volume(_path: &Path) -> io::Result<bool> {
     Ok(false)
+}
+
+/// The drive. A folder that another volume is mounted at counts as one of the drive: nothing asks about those yet.
+pub(super) fn volume(path: &Path) -> io::Result<Volume> {
+    let real = fs::canonicalize(path)?;
+    Ok(Volume {
+        mount_point: real.ancestors().last().unwrap_or(&real).to_path_buf(),
+        ignores_ownership: false,
+    })
 }
 
 pub(super) fn effective_user() -> u32 {

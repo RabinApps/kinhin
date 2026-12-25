@@ -106,13 +106,11 @@ impl DockerImages {
             log: &tool.services().log,
         };
         let scripts = LinuxScripts::gather(bake, maker, forges, &self.bench).await?;
-        let now = self.bench.clock.wall().duration_since(std::time::UNIX_EPOCH);
         let run = Bake {
             tool: &tool,
             order: bake,
             scripts,
-            // Two at once must not remove each other's container.
-            scratch: format!("kinhin-prepare-tmp-{}", now.unwrap_or_default().as_nanos()),
+            scratch: self.scratch(),
         };
         let digest = run.run(cancel).await?;
         let toolchains = bake.toolchains.as_ref().map(entries);
@@ -136,6 +134,12 @@ impl DockerImages {
         let digest = cancel.run_until_cancelled(registry.digest(&bake.base.reference)).await;
         bake.base.digest = Some(digest.ok_or(RuntimeError::Cancelled)??);
         self.prepare(&bake, forges, cancel).await
+    }
+
+    /// The name of a new scratch container. Two at once must not remove each other's.
+    pub(crate) fn scratch(&self) -> String {
+        let now = self.bench.clock.wall().duration_since(std::time::UNIX_EPOCH);
+        format!("kinhin-prepare-tmp-{}", now.unwrap_or_default().as_nanos())
     }
 
     pub(crate) fn tool(&self) -> Result<Tool, ImageError> {

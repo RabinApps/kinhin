@@ -1,6 +1,6 @@
 //! What the engine does with a forge that hands out its jobs over a connection.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -113,7 +113,7 @@ impl ListenerForge for ScaleSet {
         vec![listener]
     }
 
-    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>) {
+    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>, _closed: &BTreeSet<String>) {
         *self.connection.slots.lock().unwrap() = Some(slots.clone());
     }
 

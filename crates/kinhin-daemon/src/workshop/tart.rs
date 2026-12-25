@@ -33,6 +33,8 @@ pub struct TartFindings {
     pub has_softnet: bool,
     /// Whether the image of the VMs can be used, or why nobody knows. `None` when Tart does not work.
     pub image: Option<Result<TartImage, String>>,
+    /// Where `base_image` is, when the config has one and Tart works.
+    pub base: Option<TartImage>,
     /// Where each image of `images:` is. Empty when nobody knows.
     pub named: BTreeMap<String, TartImage>,
     /// The networks of VMs whose addresses another network of this Mac has too.
@@ -92,7 +94,7 @@ impl ThisMachine {
             disk_gb: vm.disk_gb.map(size),
             boot_timeout: Duration::from_secs(u64::try_from(guest.boot_timeout).unwrap_or(0)),
             tart_home: config.storage.tart_home.as_ref().map(PathBuf::from).or(usual.tart_home),
-            toolchain_cache: usual.toolchain_cache,
+            toolchain_cache: config.storage.toolchain_cache_path.as_ref().map(PathBuf::from),
             state: usual.state,
         }
     }
@@ -137,14 +139,18 @@ impl ThisMachine {
         let health = runtime.health().await;
         let image = config.map_or(DEFAULT_IMAGE, |config| config.image.name.as_str());
         let named: Vec<_> = config.iter().flat_map(|config| &config.images).collect();
-        let all: Vec<_> = named.iter().map(|image| image.name.as_str()).chain([image]).collect();
+        let base = config.and_then(|config| config.image.base_image.as_deref());
+        let used = named.iter().map(|image| image.name.as_str()).chain([image]);
+        let all: Vec<_> = used.chain(base).collect();
         let missing = if health.is_ready() {
             Some(runtime.missing_images(&all).await.map_err(|error| error.to_string()))
         } else {
             None
         };
         let place = |image: &str, missing: &[&str]| place_of(image, !missing.contains(&image));
-        let known = missing.iter().flatten();
+        let known = missing.as_ref().and_then(|missing| missing.as_ref().ok());
+        let base = base.zip(known).map(|(base, missing)| place(base, missing));
+        let known = known.into_iter();
         let named = known.flat_map(|missing| {
             named
                 .iter()
@@ -158,6 +164,7 @@ impl ThisMachine {
             blocked: tart_blocked(facts),
             has_softnet: runtime.softnet().is_some(),
             image,
+            base,
             named,
             overlaps: runtime.network_overlaps(),
         })

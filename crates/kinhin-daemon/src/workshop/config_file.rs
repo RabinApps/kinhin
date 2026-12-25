@@ -306,7 +306,7 @@ fn has_mask(edit: &Edit) -> bool {
         Edit::Add { name, values, .. } => is_masked(name) || in_values(values),
         Edit::Update { new_name, values, .. } => new_name.iter().any(is_masked) || in_values(values),
         Edit::SaveTask { new, .. } => is_masked(&new.run) || new.env.values().any(is_masked),
-        Edit::Remove { .. } => false,
+        Edit::Remove { .. } | Edit::OwnToolchains { .. } => false,
     }
 }
 

@@ -137,8 +137,13 @@ async fn what_cannot_be_saved_changes_nothing() {
     let client = &daemon.client;
     let before = on_disk(&world);
     // The name that the new task would have is switched before the file is written.
-    for (nth, expected) in [(1, "could not write disabled.json"), (2, "config could not be written")] {
-        world.os.fail(Call::Rename, nth, ErrorKind::PermissionDenied);
+    let switched_off = world.paths().state().join("tasks").join("disabled.json");
+    let file = world.file("config.yaml");
+    for (refused, expected) in [
+        (&switched_off, "could not write disabled.json"),
+        (&file, "config could not be written"),
+    ] {
+        world.os.fail_for(refused, Call::Rename, 1, ErrorKind::PermissionDenied);
         let why = refusal(client, RpcMethod::TaskSave, &save(task("new"), Some("old"))).await;
         assert!(why.starts_with(expected), "{why}");
         assert_eq!(on_disk(&world), before);
@@ -150,7 +155,7 @@ async fn what_cannot_be_saved_changes_nothing() {
         let why = refusal(client, RpcMethod::TaskSave, &asked).await;
         assert!(why.starts_with(expected), "{why}");
     }
-    world.os.fail(Call::Rename, 1, ErrorKind::PermissionDenied);
+    world.os.fail_for(&file, Call::Rename, 1, ErrorKind::PermissionDenied);
     let why = refusal(client, RpcMethod::TaskSave, &save(task("a"), None)).await;
     assert!(why.starts_with("config could not be written"), "{why}");
     assert_eq!(on_disk(&world), before);

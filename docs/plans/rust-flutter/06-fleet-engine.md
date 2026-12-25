@@ -48,6 +48,8 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - `forge: gitea` on a Forgejo server raises an alert that says so. Swift shows an empty queue and starts nothing.
 - An instance shows no job any more once its runner is idle or gone. Swift shows it until the running jobs are read again.
 - A teardown that failed is tried again only when no job can run in the instance, or after six hours; a delete that a client asked for does not wait. Swift removes the instance with the job.
+- An idle runner whose labels lack one that the config gives it now is replaced, such as after `placement` was turned on. A job could wait for that label for ever while the old
+  runner counts as free. Swift keeps it. A record from Swift or an older build does not name its labels, and counts as good.
 - Host mode also runs on Linux. Swift allows it on a Mac only.
 - An account that serves many repositories is refused on the host again when a runner registers, not only when the config loads.
 - Healing never removes Docker images, because it cannot tell kinhin's from the user's. Swift removes any unused one after a yes.

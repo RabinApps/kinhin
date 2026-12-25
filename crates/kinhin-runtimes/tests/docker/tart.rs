@@ -6,6 +6,7 @@ mod image;
 mod lifecycle;
 mod live;
 mod network;
+mod owner;
 mod prune;
 mod ssh;
 mod start;

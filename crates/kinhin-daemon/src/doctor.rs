@@ -8,21 +8,27 @@ mod accounts;
 mod alerts;
 mod container;
 mod docker;
+mod images;
 mod isolation;
 mod room;
+mod storage;
 mod tart;
 
 use kinhin_config::Config;
 use kinhin_core::host::HostResources;
+use kinhin_core::storage::StorageState;
 use kinhin_domain::{HostArch, HostOs};
+use kinhin_fleet::PoolWithoutRoom;
+use kinhin_plan::scale::Budget;
 use kinhin_schema::rpc::{
-    DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplySandboxUser, DoctorReplyTokenCheck,
+    DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplySandboxUser, DoctorReplySecurity, DoctorReplyTokenCheck,
     DoctorReplyToolchainCache,
 };
 
 pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
 pub(crate) use container::{checks as container_checks, image_problem as container_image_problem};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
+pub(crate) use images::ImageFindings;
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
 pub(crate) use tart::{checks as tart_checks, missing_image as missing_tart_image};
 
@@ -30,10 +36,10 @@ use crate::workshop::{Gap, labels};
 use crate::{ContainerFindings, DockerFindings, TartFindings};
 
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
-const NOT_CHECKED: &[&str] = &["imagePrune", "imageTotalGB", "install", "storage"];
-/// Those that only a Mac has. The ones about Apple's `container`, Tart and Softnet say more than whether they work; what
-/// is in the way of the runners is in the list of checks.
-const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "softnet", "tart", "tartBaseImage"];
+/// How kinhin itself was installed is for its command to say, which also asks for a newer release.
+const NOT_CHECKED: &[&str] = &["install"];
+/// Those that only a Mac has. Nothing in this engine needs Apple's Command Line Tools.
+const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt"];
 
 /// The config file.
 pub(crate) enum ConfigFound {
@@ -76,6 +82,14 @@ pub(crate) struct Exam {
     pub(crate) toolchain_cache: Option<u64>,
     /// Where that is.
     pub(crate) toolchain_cache_path: String,
+    /// The folders that the config names, and whether each can be used.
+    pub(crate) storage: Vec<StorageState>,
+    /// The images, when there is a config that says which runtimes to ask.
+    pub(crate) images: Option<ImageFindings>,
+    /// The pools that can never start an instance here.
+    pub(crate) stuck: Vec<PoolWithoutRoom>,
+    /// What the pools of `container.pools` share.
+    pub(crate) container_budget: Option<Budget>,
     pub(crate) isolation: IsolationFindings,
     pub(crate) tokens: TokenFindings,
     /// What the forges said about the tokens, if they were asked.
@@ -104,35 +118,15 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     checks.extend(used.into_iter().flat_map(|(docker, health)| {
         docker::checks(exam.os, exam.host.arch, docker, health, exam.docker.image.as_ref())
     }));
+    checks.extend(room::checks(&exam.stuck));
+    checks.extend(storage::checks(&exam.storage));
     let toolchain_cache = config.and_then(|config| toolchain_cache(&exam, config));
     checks.extend(toolchain_cache.as_ref().map(|cache| cache_check(&exam, cache)));
-    let not_checked = NOT_CHECKED.iter().chain(match exam.os {
-        HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
-        HostOs::Linux | HostOs::Windows => &[],
-    });
-    // Nobody can look at the settings of a config that is not there, nor at a host mode whose settings are refused.
-    let lacks_host = config.is_none_or(|config| config.uses_host() && exam.isolation.host.is_none());
-    let unknown = [
-        (config.is_none(), "security"),
-        (lacks_host, "hostRuntime"),
-        (toolchain_cache.is_none(), "toolchainCache"),
-    ];
-    let unknown = unknown
-        .iter()
-        .filter(|(is_unknown, _)| *is_unknown)
-        .map(|(_, name)| name);
-    let not_checked = not_checked.chain(unknown);
+    let not_checked = not_checked(&exam, toolchain_cache.is_some());
     let alerts = config.and_then(|config| alerts::section(&config.alerts, &exam.tokens));
     let alerts_work = alerts.as_ref().is_none_or(|alerts| alerts.ok);
     let findings = &exam.isolation;
-    let security = config.map(|config| {
-        let mut security = isolation::security(config, findings, &exam.docker);
-        let tart = exam.tart.iter();
-        security
-            .warnings
-            .extend(tart.flat_map(|found| tart::network_warnings(config, found)));
-        security
-    });
+    let security = config.map(|config| security(config, &exam));
     let is_secure = security.as_ref().is_none_or(|security| security.ok);
     let host = config.zip(findings.host.as_ref());
     let host_runtime = host.map(|(config, host)| isolation::host_runtime(exam.os, config, host));
@@ -149,6 +143,8 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         blocked_tasks,
         capacity: config.and_then(|config| room::capacity(exam.os, config, &exam.host)),
         checks,
+        container: apple
+            .map(|(container, found)| container::section(container, found, &exam.stuck, exam.container_budget)),
         disk_pressure: config.and_then(|config| room::disk_pressure(exam.os, config, &exam.host)),
         docker: used.map(|(docker, health)| docker::section(exam.host.arch, docker, health, &exam.docker)),
         docker_availability: docker::availability(exam.os, exam.host.memory_gb, exam.docker.is_installed),
@@ -159,7 +155,9 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
             memory_gb: exam.host.memory_gb.into(),
         },
         host_runtime,
-        not_checked: not_checked.map(|name| (*name).to_owned()).collect(),
+        image_prune: exam.images.as_ref().and_then(ImageFindings::prune),
+        image_total_gb: exam.images.as_ref().and_then(ImageFindings::total_gb),
+        not_checked,
         sandbox,
         sandbox_user: exam.isolation.sandbox_user.map(|status| DoctorReplySandboxUser {
             required: exam.isolation.needs_sandbox_user,
@@ -167,8 +165,56 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         }),
         security,
         setup_problem: exam.no_fleet.map(|gap| gap.problem),
+        storage: storage::section(&exam.storage),
+        tart: exam.tart.as_ref().map(tart::section),
+        tart_base_image: vms.and_then(|(config, found)| tart::base_image(config, found)),
         token_checks: exam.token_checks,
         toolchain_cache,
+    }
+}
+
+/// The names of the parts of the answer that this daemon does not look at, or could not this time.
+fn not_checked(exam: &Exam, has_toolchain_cache: bool) -> Vec<String> {
+    let config = exam.config.config();
+    let not_checked = NOT_CHECKED.iter().chain(match exam.os {
+        HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
+        HostOs::Linux | HostOs::Windows => &[],
+    });
+    // Nobody can look at the settings of a config that is not there, nor at a host mode whose settings are refused.
+    let lacks_host = config.is_none_or(|config| config.uses_host() && exam.isolation.host.is_none());
+    let is_mac = exam.os == HostOs::MacOs;
+    let lacks_images = exam.images.as_ref().is_none_or(|images| !images.is_complete);
+    let unknown = [
+        (lacks_images, "imagePrune"),
+        (lacks_images, "imageTotalGB"),
+        (config.is_none(), "storage"),
+        (is_mac && config.is_none(), "container"),
+        (is_mac && config.is_none(), "softnet"),
+        (is_mac && config.is_none(), "tartBaseImage"),
+        (config.is_none(), "security"),
+        (lacks_host, "hostRuntime"),
+        (!has_toolchain_cache, "toolchainCache"),
+    ];
+    let unknown = unknown
+        .iter()
+        .filter(|(is_unknown, _)| *is_unknown)
+        .map(|(_, name)| name);
+    not_checked.chain(unknown).map(|name| (*name).to_owned()).collect()
+}
+
+/// How closed the instances are, with what Tart adds to it.
+fn security(config: &Config, exam: &Exam) -> DoctorReplySecurity {
+    let mut security = isolation::security(config, &exam.isolation, &exam.docker);
+    let tart = exam.tart.iter();
+    security
+        .warnings
+        .extend(tart.flat_map(|found| tart::network_warnings(config, found)));
+    let softnet = exam.tart.as_ref().map(|found| tart::softnet(config, found));
+    DoctorReplySecurity {
+        softnet_enabled: softnet.map(|softnet| softnet.is_everywhere),
+        softnet_required: softnet.map(|softnet| softnet.is_needed),
+        softnet_installed: softnet.map(|softnet| softnet.is_installed),
+        ..security
     }
 }
 

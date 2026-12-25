@@ -29,6 +29,10 @@ impl AppleContainerRuntime {
             return Err(Error::StrictRefused(reason).into());
         }
         let tool = self.tool()?;
+        self.require_root()?;
+        if let Some(problem) = self.wrong_root(&tool, cancel).await {
+            return Err(Error::Storage(problem).into());
+        }
         if self.has_container(id, true, cancel).await? {
             let text = "container already exists; starting it (recovery)";
             self.services.log.info(id.as_str(), text);

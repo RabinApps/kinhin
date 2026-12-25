@@ -128,15 +128,17 @@ fn only_a_vm_with_a_known_disk_has_a_size_with_one() {
     }
 }
 
+/// Every clone grows to the size in the config, so each image counts with that. Swift asks `tart list` for more.
 #[test]
-fn what_placement_cannot_do_yet_is_refused_by_name() {
-    let refused = |more: &str| load(more).unwrap_err().0;
-    let disks = ENABLED.replace("cpus: 8", "disk_gb: 80");
-    assert_eq!(
-        refused(&format!("{disks}{IMAGES}")),
-        ["placement.sizes with disk_gb, next to images"]
-    );
-    assert!(load(&format!("{}{IMAGES}", disks.replace("true", "false"))).is_ok());
+fn an_image_counts_with_the_disk_that_the_config_gives_its_vms() {
+    let disks = "placement: {enabled: true, sizes: {roomy: {disk_gb: 80}}}\n";
+    for (more, has_it) in [("", false), ("disk_gb: 79\n", false), ("disk_gb: 80\n", true)] {
+        let fleet = settings(&gitea(&format!("{disks}{IMAGES}{more}")));
+        for (image, name) in [(None, "kinhin-linux-roomy"), (Some("xcode"), "kinhin-macos-roomy")] {
+            let has = names(&fleet, Tart, image).contains(&name.to_owned());
+            assert_eq!(has, has_it, "{more} {name}");
+        }
+    }
 }
 
 /// testGitHubCountsAGeneralJobWithoutTheFleetLabels, the names that the forge is given

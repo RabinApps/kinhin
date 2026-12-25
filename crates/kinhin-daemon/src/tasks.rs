@@ -9,6 +9,7 @@ mod config;
 mod edit;
 mod room;
 mod users;
+mod videos;
 mod workflows;
 
 use std::ffi::OsString;

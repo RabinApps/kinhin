@@ -1,17 +1,21 @@
 //! The calls that look at the machine and its config. They work without a fleet.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 
 use kinhin_core::host;
 use kinhin_core::paths::Platform;
-use kinhin_daemon::Client;
-use kinhin_domain::HostOs;
+use kinhin_daemon::{Client, ContainerFindings, TartFindings};
+use kinhin_domain::{HostOs, RuntimeHealth};
 use kinhin_schema::rpc::{
     ConfigReply, ConfigValidateRequest, ConfigValidation, DoctorReply, DoctorRequest, HostInfoReply,
     HostInfoReplySystem, RpcMethod, RuntimeId, SetupProblem,
 };
+use kinhin_testkit::command::Reply;
 use serde_json::json;
 
+use crate::images::with_docker;
+use crate::jobs::working;
 use crate::world::{CONFIG, PANIC, World, ask, read};
 
 /// What `kinhin config init` leaves: a file nobody has filled in.
@@ -267,6 +271,76 @@ async fn the_doctor_finds_nothing_in_the_way() {
     assert!(!found.ready && !checks[0].ok);
     assert!(checks[0].message.contains("the token was refused"), "{checks:?}");
     daemon.end().await.unwrap();
+}
+
+/// What only a look at the disk and at the runtimes says.
+#[tokio::test]
+async fn the_doctor_looks_at_the_folders_the_sizes_and_the_images() {
+    let world = World::new();
+    let runner = with_docker(&world);
+    let look = async |more: &str| {
+        world.configure(&format!("{CONFIG}{more}"));
+        world.workshop().0.doctor(false).await.unwrap()
+    };
+    runner.on(
+        "images",
+        [Reply::says("old:latest\t650MB\n"), Reply::fails(1, "denied")],
+    );
+    let has = |found: &DoctorReply, name: &str| found.not_checked.iter().any(|other| other == name);
+    let found = look("").await;
+    assert!(found.image_total_gb.unwrap().contains_key("docker"));
+    let denied = look("").await;
+    assert!(has(&denied, "imageTotalGB") && denied.image_total_gb.is_none());
+
+    let away = "toolchain_cache_path: /Volumes/kinhin-test-away/cache\n";
+    let found = look(away).await;
+    assert!(!found.ready);
+    let storage = found.storage.unwrap();
+    assert_eq!(
+        (storage.ok, storage.paths[0].key.as_str()),
+        (false, "toolchain_cache_path")
+    );
+    assert!(storage.paths[0].problem.as_ref().unwrap().contains("is not mounted"));
+
+    let big = CONFIG.replace("max_slots: 20", "max_slots: 20, memory_gb: 9000");
+    world.configure(&big);
+    let found = world.workshop().0.doctor(false).await.unwrap();
+    let row = found.checks.iter().find(|check| check.id == "room-docker").unwrap();
+    assert!(!row.ok && !found.ready, "{row:?}");
+
+    // One that does not work is not asked.
+    world.outside.docker.lock().unwrap().health = Some(RuntimeHealth::Broken("it sleeps".to_owned()));
+    let asked = runner.calls().len();
+    assert!(has(&look("").await, "imagePrune"));
+    assert_eq!(runner.calls().len(), asked);
+}
+
+/// On a Mac there can be all three.
+#[tokio::test]
+async fn the_doctor_looks_at_the_images_of_each_runtime() {
+    let world = World::new();
+    with_docker(&world);
+    let look = async |health: RuntimeHealth| {
+        *world.outside.container.lock().unwrap() = Some(ContainerFindings {
+            health: health.clone(),
+            ..working()
+        });
+        *world.outside.tart.lock().unwrap() = Some(TartFindings {
+            program: None,
+            health,
+            blocked: None,
+            has_softnet: false,
+            image: None,
+            base: None,
+            named: BTreeMap::new(),
+            overlaps: Vec::new(),
+        });
+        world.workshop().0.doctor(false).await.unwrap()
+    };
+    assert!(look(RuntimeHealth::Ready).await.docker.is_some());
+    // Two of them cannot be asked, so the sum is not known.
+    let found = look(RuntimeHealth::Broken("it sleeps".to_owned())).await;
+    assert!(found.not_checked.iter().any(|name| name == "imageTotalGB"));
 }
 
 #[tokio::test]

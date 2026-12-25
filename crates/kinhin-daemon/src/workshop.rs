@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::{
-    Account, Config, ConfigError, Container, Docker, Facts, LINUX_IMAGE, Loaded, Machine, check_change, load, outline,
+    Account, Config, ConfigError, Docker, Facts, LINUX_IMAGE, Loaded, Machine, check_change, load, outline,
 };
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
@@ -47,8 +47,8 @@ use tokio::task::{JoinError, spawn_blocking};
 
 use crate::{BoundedCache, JobOutput, Programs, ToolInstaller};
 
-pub use apple::ContainerFindings;
-pub(crate) use apple::{images as container_images, usual as usual_container};
+pub use apple::{ContainerFindings, WantedContainers};
+pub(crate) use apple::{images as container_images, of as container_of, usual as usual_container};
 pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
 pub use downloads::megabytes;
@@ -174,9 +174,9 @@ pub trait Outside: Send + Sync {
     /// Runs the containers `docker` describes. A step leaves `reserve_disk_gb` GB of the disk of this machine free.
     fn runtime(&self, docker: &Docker, reserve_disk_gb: u32) -> Arc<dyn Runtime>;
 
-    /// Runs the Apple containers that `container` describes, on a Mac. Without it, the runtime only finds and removes what
-    /// an earlier config left. `None` on another system.
-    fn apple_runtime(&self, container: Option<&Container>) -> Option<Arc<dyn Runtime>>;
+    /// Runs the Apple containers that `config` describes, on a Mac. Also when it has none: the runtime then finds and removes
+    /// what an earlier config left. `None` on another system.
+    fn apple_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>>;
 
     /// Runs the Tart VMs that `config` describes, on a Mac. Also when it has none: the runtime then finds and removes what an
     /// earlier config left. `None` on another system.
@@ -211,9 +211,9 @@ pub trait Outside: Send + Sync {
     /// `baked`. `None` on another system than a Mac's.
     fn tart_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages>;
 
-    /// The images of the Apple containers that `container` describes, or of the usual ones without it. The bakes are
+    /// The images of the Apple containers that `config` describes, or of the usual ones where it says nothing. The bakes are
     /// recorded in `baked`. `None` on another system than a Mac's.
-    fn apple_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages>;
+    fn apple_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<AppleImages>;
 
     /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;
@@ -221,9 +221,9 @@ pub trait Outside: Send + Sync {
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
 
-    /// Looks at Apple's `container` for the doctor, and whether it can run the containers `container` describes. `None`
-    /// without any, and on another system than a Mac's.
-    async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings>;
+    /// Looks at Apple's `container`, and whether it can run those containers of `config` that are `wanted`. `None` on another
+    /// system than a Mac's, and when there are none.
+    async fn examine_container(&self, config: Option<&Config>, wanted: WantedContainers) -> Option<ContainerFindings>;
 
     /// Looks at Tart for the doctor, and whether it can run the VMs that `config` describes, or the usual ones without a
     /// config. `None` when that has no use for Tart, and on another system than a Mac's.
@@ -409,7 +409,7 @@ impl Workshop {
         Ok(Parts {
             host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
-            apple: self.outside.apple_runtime(config.container.as_ref()),
+            apple: self.outside.apple_runtime(config),
             tart: self.outside.tart_runtime(config),
             runtime: self
                 .outside

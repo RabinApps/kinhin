@@ -527,23 +527,51 @@ fn a_mac_runs_vms_when_it_has_nothing_else_or_is_told_to() {
         name: "ci".to_owned(),
         runner_group: None,
     };
+    // The name itself is for the VMs, as the guide says.
     let sets = settings(&format!("{DOCKER}runtimes: {{default: tart}}")).scale_sets(&set);
-    let names: Vec<_> = sets.into_iter().map(|set| set.name).collect();
-    assert_eq!(names, ["ci-docker", "ci-tart"]);
+    let names: Vec<_> = sets.into_iter().map(|set| (set.name, set.image)).collect();
+    let expected = [("ci-docker", None), ("ci", Some("tahoe-base"))];
+    assert_eq!(
+        names,
+        expected.map(|(name, image)| (name.to_owned(), image.map(str::to_owned)))
+    );
+}
+
+/// `GitHubScaleSetForgeTests` on `scaleSetPlan` with `images:`. The labels of a set lead its jobs to its image.
+#[test]
+fn each_image_with_labels_has_a_scale_set() {
+    let set = ScaleSet {
+        name: "ci".to_owned(),
+        runner_group: None,
+    };
+    let bare = IMAGES.replace("images:", "images:\n  - {name: bare}");
+    let fleet = settings(&bare);
+    let sets = fleet.scale_sets(&set);
+    let names: Vec<_> = sets
+        .iter()
+        .map(|set| (set.name.as_str(), set.image.as_deref()))
+        .collect();
+    let expected = [
+        ("ci", Some("base")),
+        ("ci-xcode", Some("xcode")),
+        ("ci-pinned", Some("pinned")),
+        ("ci-linux", Some("linux")),
+    ];
+    assert_eq!(names, expected);
+    for set in sets {
+        let image = fleet.pools.image_for(&set.labels).map(|pool| pool.image.clone());
+        assert_eq!((image, set.runtime), (set.image, RuntimeId::Tart));
+    }
 }
 
 #[test]
 fn what_vms_cannot_do_yet_is_refused_by_name() {
     let refused = |more: &str| load(more).unwrap_err().0;
-    for (more, expected) in [
-        ("vm: {ephemeral: false}", "vm.ephemeral: false"),
-        ("toolchain_cache_path: /big/cache", "storage"),
-    ] {
-        assert_eq!(refused(more), [expected], "{more}");
+    // What only the containers of Apple have.
+    for key in ["container_app_root", "registry_cache_path"] {
+        assert_eq!(refused(&format!("{key}: /big/data")), [key]);
     }
-    let sets = "accounts: [{name: hub, forge: github, scope: acme/web, scale_set: {name: ci}}]\n";
     let images = "images: [{name: other, labels: [other]}]";
-    assert_eq!(refused(&format!("{sets}{images}")), ["scale_set with images"]);
     // Without VMs nothing starts from them.
     assert_eq!(refused(&format!("{PLAIN}{images}")), ["images"]);
     let warm = format!("{PLAIN}warm_pool: 1\nwarm_max_age_minutes: 5");
@@ -559,6 +587,18 @@ fn what_vms_cannot_do_yet_is_refused_by_name() {
     };
     let found = Settings::on(HostOs::MacOs, &unserved, &host).unwrap_err();
     assert_eq!(found.0, ["runtimes.routes to an Apple container"]);
+    let sizes = "placement: {enabled: true, sizes: {big: {disk_gb: 80}}}";
+    let sets = "accounts: [{name: hub, forge: github, scope: acme/web, scale_set: {name: ci}}]";
+    for more in [
+        format!("{sizes}\n{images}"),
+        format!("{sets}\n{images}"),
+        "vm: {ephemeral: false}\ntoolchain_cache_path: /big/cache".to_owned(),
+        format!(
+            "{PLAIN}container_app_root: /big/data\nregistry_cache_path: /big/cache\nruntimes: {{default: appleContainer, {NO_TART}}}"
+        ),
+    ] {
+        assert!(load(&more).is_ok(), "{more}");
+    }
     let own = "tart_path: /opt/tart\ntart_home: /Volumes/big/tart\ntart_softnet: true\nvm: {cpu: 6}\ntart: {linux: \
                {provision_script: /setup.sh}}";
     assert!(load(own).is_ok());

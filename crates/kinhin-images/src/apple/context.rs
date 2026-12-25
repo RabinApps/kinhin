@@ -7,6 +7,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use kinhin_bootstrap::toolchains::ToolchainsInstall;
 use kinhin_core::file_lock::{FileLock, IfHeld};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
@@ -55,6 +56,15 @@ pub(super) fn files(base: &str, scripts: &LinuxScripts, unique: &str) -> Vec<Con
     files
 }
 
+/// The files that put one more layer on `image`, which stays as it is otherwise. The script is another one each time: the
+/// builder would take the layer that it kept for one that was put on an older image of this name.
+pub(super) fn layer(image: &str, install: &ToolchainsInstall, unique: &str) -> Vec<ContextFile> {
+    let script = format!("{}\n# kinhin: added {unique}\n", install.script);
+    let step: ContextFile = ("bake-toolchains", TOOLCHAINS, script.into_bytes());
+    let dockerfile = format!("FROM {image}\n{}\n", run(&step));
+    vec![step, ("", "Dockerfile", dockerfile.into_bytes())]
+}
+
 fn dockerfile(base: &str, steps: &[ContextFile]) -> String {
     let apt = r"RUN command -v apt-get >/dev/null || { printf 'kinhin: base image has no %s\n' apt-get >&2; exit 1; }";
     let mut lines = vec![
@@ -63,11 +73,14 @@ fn dockerfile(base: &str, steps: &[ContextFile]) -> String {
         "ENTRYPOINT []".to_owned(),
         apt.to_owned(),
     ];
-    lines.extend(steps.iter().map(|(folder, script, _)| {
-        let mount = format!("--mount=type=bind,source={folder},target={MOUNT}");
-        format!(r#"RUN {mount} ["/bin/bash", "-l", "{MOUNT}/{script}"]"#)
-    }));
+    lines.extend(steps.iter().map(run));
     lines.join("\n") + "\n"
+}
+
+/// The line that runs a script of the folder.
+fn run((folder, script, _): &ContextFile) -> String {
+    let mount = format!("--mount=type=bind,source={folder},target={MOUNT}");
+    format!(r#"RUN {mount} ["/bin/bash", "-l", "{MOUNT}/{script}"]"#)
 }
 
 /// What a build says when `script` failed. Its name alone is also in the part of the Dockerfile that is printed when the step

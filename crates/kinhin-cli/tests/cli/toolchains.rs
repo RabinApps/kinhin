@@ -1,5 +1,7 @@
 //! `toolchains prune`. `ToolchainsCommandTests`
 
+mod add;
+
 use std::fs::{self, File, FileTimes};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};

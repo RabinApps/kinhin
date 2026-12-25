@@ -1,5 +1,6 @@
 //! Long work on the machine, as a client starts, follows and cancels it.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -8,6 +9,7 @@ use kinhin_daemon::{Client, ContainerFindings};
 use kinhin_domain::{HostOs, RuntimeHealth};
 use kinhin_schema::rpc::{HostInfoReply, JobStartReply, JobStatusReply, MachineJobKind, MachineJobState, RpcMethod};
 use kinhin_testkit::command::{FakeRunner, Reply};
+use kinhin_testkit::os::Call;
 use serde_json::{Value, json};
 
 use crate::calls::refusal;
@@ -189,7 +191,7 @@ async fn what_cannot_work_is_refused_at_once() {
 }
 
 /// What is found of a `container` that works.
-fn working() -> ContainerFindings {
+pub fn working() -> ContainerFindings {
     ContainerFindings {
         program: Some("/opt/container".into()),
         health: RuntimeHealth::Ready,
@@ -320,15 +322,47 @@ async fn an_image_of_vms_is_made() {
 }
 
 #[tokio::test]
-async fn a_folder_of_its_own_for_container_is_not_there_yet() {
-    let world = World::empty();
-    world.configure(&format!("{CONFIG}container_app_root: /tmp/apple\n"));
+async fn the_container_service_keeps_everything_where_the_config_says() {
+    let world = World::new();
     find_tools(&world, &["container"], "");
-    let daemon = world.launch();
-    until("it answers", async || daemon.client.is_alive().await).await;
-    let service = json!({"kind": "start_container_service"});
-    let error = refusal(&daemon.client, RpcMethod::JobStart, &service).await;
-    assert!(error.contains("does not have `container_app_root:`"), "{error}");
+    *world.outside.container.lock().unwrap() = Some(working());
+    let runner = &world.outside.task_commands;
+    let daemon = world.start().await;
+    let configure = |root: &str| world.configure(&format!("{CONFIG}container_app_root: '{root}'\n"));
+    let run = async || {
+        let id = start(&daemon.client, json!({"kind": "start_container_service"})).await;
+        end_of(&daemon.client, &id).await
+    };
+    configure("/kinhin test/apple");
+    let ended = run().await;
+    let command = "container system start --app-root '/kinhin test/apple' --enable-kernel-install";
+    assert_eq!(
+        (ended.state, ended.lines[0].as_str()),
+        (MachineJobState::Succeeded, command)
+    );
+    let call = runner.calls().pop().unwrap();
+    assert_eq!(call[3..5], ["--app-root", "/kinhin test/apple"]);
+
+    // The service would make the folder on the disk of the system.
+    configure("/Volumes/kinhin-test-away/apple");
+    let asked = runner.calls().len();
+    let ended = run().await;
+    let problem = ended.problem.unwrap();
+    assert!(
+        problem.contains("the volume /Volumes/kinhin-test-away is not mounted"),
+        "{problem}"
+    );
+    assert_eq!((ended.state, ended.command), (MachineJobState::Failed, None));
+    assert_eq!(runner.calls().len(), asked);
+
+    configure("/kinhin test/apple");
+    let root = Path::new("/kinhin test/apple");
+    world
+        .os
+        .before_for(root, Call::Metadata, 1, || panic!("the disk is gone"));
+    let ended = run().await;
+    assert_eq!((ended.state, ended.command), (MachineJobState::Failed, None));
+    assert_eq!(runner.calls().len(), asked);
     drop(daemon.ask_to_end().await);
 }
 
@@ -437,13 +471,9 @@ async fn the_sandbox_is_not_installed_with_a_password() {
 async fn work_that_is_not_there_yet_is_named() {
     let world = World::new();
     let daemon = world.start().await;
-    for (kind, why) in [
-        ("make_video", "it makes no videos"),
-        ("dance", "it does not know such work"),
-    ] {
-        let error = refusal(&daemon.client, RpcMethod::JobStart, &json!({"kind": kind})).await;
-        assert_eq!(error, format!("this version of kinhin has no job '{kind}': {why}"));
-    }
+    let error = refusal(&daemon.client, RpcMethod::JobStart, &json!({"kind": "dance"})).await;
+    let why = "this version of kinhin has no job 'dance': it does not know such work";
+    assert_eq!(error, why);
     daemon.end().await.unwrap();
 }
 

@@ -424,7 +424,10 @@ async fn the_list_shows_the_tasks_and_the_last_day() {
     assert!(!shown.tasks[1].enabled && shown.tasks[1].next_run.is_none());
     let why = refusal(&daemon.client, RpcMethod::TaskSetEnabled, &enable("x", true)).await;
     assert_eq!(why, "no task named 'x' (tasks: in the config)");
-    world.os.fail(Call::Rename, 1, std::io::ErrorKind::PermissionDenied);
+    let file = world.paths().state().join("tasks").join("disabled.json");
+    world
+        .os
+        .fail_for(&file, Call::Rename, 1, std::io::ErrorKind::PermissionDenied);
     let why = refusal(&daemon.client, RpcMethod::TaskSetEnabled, &enable("report", true)).await;
     assert!(why.starts_with("could not write disabled.json"), "{why}");
     daemon.end().await.unwrap();

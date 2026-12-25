@@ -1,0 +1,41 @@
+# Builds a video from .kinhin/videos/ on a kinhin runner, with kinhin's published video image (no copy of the suite
+# needed). The runner needs Docker and a network that can pull the image. The video is kept as the kinhin-video
+# artifact.
+# Make a pipeline whose steps are `buildkite-agent pipeline upload .buildkite/kinhin-video.yml`, with no
+# trigger on push, and start a build by hand. `$$` keeps a variable for the agent's shell (Buildkite would
+# otherwise fill it in at upload time).
+steps:
+  - input: "kinhin video"
+    key: video-input
+    fields:
+      - { text: "Video in .kinhin/videos/ (for example launch)", key: project, required: true }
+      - { text: "Theme (empty: the video's own)", key: theme, required: false }
+      - { text: "16:9, 9:16, 4:5 or 1:1 (empty: the video's own)", key: format, required: false }
+      - { text: "on, off or all (empty: the video's own)", key: captions, required: false }
+      - { text: "Caption style (empty: the video's own)", key: caption_style, required: false }
+      - { text: "A catalog track, a file in the repository, or off", key: music, required: false }
+      - { text: "draft, standard or high (empty: standard)", key: quality, required: false }
+      - { text: "24, 30 or 60 (empty: 30)", key: fps, required: false }
+      - select: "A preview: quicker encode, no WebM"
+        key: fast
+        default: "false"
+        options: [{ label: "no", value: "false" }, { label: "yes", value: "true" }]
+  - label: "kinhin video"
+    depends_on: video-input
+    timeout_in_minutes: 60
+    # An agent with Docker. Change the tags with `--runs-on`.
+    agents: { @LABELS@ }
+    env:
+      VIDEO_IMAGE: "@IMAGE@"
+    command: |
+      export VIDEO_PROJECT="$$(buildkite-agent meta-data get project)"
+      export VIDEO_THEME="$$(buildkite-agent meta-data get theme --default '')"
+      export VIDEO_FORMAT="$$(buildkite-agent meta-data get format --default '')"
+      export VIDEO_CAPTIONS="$$(buildkite-agent meta-data get captions --default '')"
+      export VIDEO_CAPTION_STYLE="$$(buildkite-agent meta-data get caption_style --default '')"
+      export VIDEO_MUSIC="$$(buildkite-agent meta-data get music --default '')"
+      export VIDEO_QUALITY="$$(buildkite-agent meta-data get quality --default '')"
+      export VIDEO_FPS="$$(buildkite-agent meta-data get fps --default '')"
+      export VIDEO_FAST="$$(buildkite-agent meta-data get fast --default false)"
+      @BUILD@
+    artifact_paths: ".kinhin/videos/out/**/*"

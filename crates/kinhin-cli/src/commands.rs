@@ -23,6 +23,7 @@ mod task;
 mod telemetry;
 mod toolchains;
 mod update;
+mod video;
 mod workflow;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
@@ -81,6 +82,7 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
             output.print(&format!("kinhin {VERSION}"));
             Ok(0)
         }
+        Command::Video { command } => video::run(machine, command, output).await,
         Command::Workflow { command } => workflow::run(machine, command, output).await,
         Command::Setup { command } => setup::run(machine, command, output).await,
         Command::SetupStatus(format) => setup::run(machine, SetupCommand::Status(format), output).await,

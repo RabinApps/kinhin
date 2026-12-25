@@ -14,7 +14,7 @@ mod report;
 mod runner;
 mod script;
 mod source;
-mod yaml;
+pub(crate) mod yaml;
 
 pub use document::{JobGap, RunDefaults, RunsOn, WorkflowDocument, WorkflowJob, WorkflowStep};
 pub use error::{WorkflowError, WorkflowProblem};

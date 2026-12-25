@@ -13,7 +13,7 @@ const HEAVIEST: usize = 4 * 1024 * 1024;
 
 /// Why a text is no tree.
 #[derive(Debug, thiserror::Error)]
-pub(super) enum YamlError {
+pub(crate) enum YamlError {
     #[error(transparent)]
     Scan(#[from] ScanError),
     #[error("an alias refers to the node it is in")]
@@ -30,7 +30,7 @@ pub(super) enum YamlError {
 
 /// A node and everything in it.
 #[derive(Debug)]
-pub(super) struct Node {
+pub(crate) struct Node {
     kind: Kind,
     weight: usize,
     depth: usize,
@@ -45,7 +45,7 @@ enum Kind {
 
 impl Node {
     /// What a scalar says, as it is written.
-    pub(super) fn text(&self) -> Option<&str> {
+    pub(crate) fn text(&self) -> Option<&str> {
         match &self.kind {
             Kind::Scalar(text) => Some(text),
             Kind::Sequence(_) | Kind::Mapping(_) => None,
@@ -53,7 +53,7 @@ impl Node {
     }
 
     /// The items of a list, or nothing.
-    pub(super) fn items(&self) -> &[Rc<Self>] {
+    pub(crate) fn items(&self) -> &[Rc<Self>] {
         match &self.kind {
             Kind::Sequence(items) => items,
             Kind::Scalar(_) | Kind::Mapping(_) => &[],
@@ -61,32 +61,32 @@ impl Node {
     }
 
     /// The entries of a mapping, or nothing.
-    pub(super) fn entries(&self) -> &[(Rc<Self>, Rc<Self>)] {
+    pub(crate) fn entries(&self) -> &[(Rc<Self>, Rc<Self>)] {
         match &self.kind {
             Kind::Mapping(entries) => entries,
             Kind::Scalar(_) | Kind::Sequence(_) => &[],
         }
     }
 
-    pub(super) const fn is_mapping(&self) -> bool {
+    pub(crate) const fn is_mapping(&self) -> bool {
         matches!(self.kind, Kind::Mapping(_))
     }
 
     /// The value of `key` in a mapping.
-    pub(super) fn child(&self, key: &str) -> Option<&Self> {
+    pub(crate) fn child(&self, key: &str) -> Option<&Self> {
         let found = self.entries().iter().find(|(name, _)| name.text() == Some(key));
         found.map(|(_, value)| &**value)
     }
 
     /// The text of `key`, unless there is none.
-    pub(super) fn text_of(&self, key: &str) -> Option<&str> {
+    pub(crate) fn text_of(&self, key: &str) -> Option<&str> {
         let text = self.child(key).and_then(Self::text);
         text.filter(|text| !matches!(*text, "" | "~" | "null"))
     }
 }
 
 /// The document in `text`, or `None` when it holds none.
-pub(super) fn parse(text: &str) -> Result<Option<Rc<Node>>, YamlError> {
+pub(crate) fn parse(text: &str) -> Result<Option<Rc<Node>>, YamlError> {
     let mut builder = Builder::default();
     for event in Parser::new_from_str_with_options(text, options()) {
         builder.take(event?.0)?;

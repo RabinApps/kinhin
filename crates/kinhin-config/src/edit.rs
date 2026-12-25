@@ -74,6 +74,12 @@ pub enum Edit {
         /// The name of the entry.
         name: String,
     },
+    /// Gives a pool of `container.pools` a copy of `container.toolchains`, unless it has toolchains of its own. A pool
+    /// uses either its own or those of the section, so whoever adds to what it inherits has to bring that along.
+    OwnToolchains {
+        /// The name of the pool.
+        pool: String,
+    },
     /// Adds a task to `tasks:`, or changes one.
     SaveTask {
         /// The task as the config has it now, or `None` for a new one.
@@ -134,6 +140,7 @@ pub fn edit(text: &str, edits: &[Edit]) -> Result<String, EditError> {
                 values,
             } => update(&mut document, *list, name, new_name.as_deref(), values)?,
             Edit::Remove { list, name } => entries::remove(&mut document, *list, name)?,
+            Edit::OwnToolchains { pool } => entries::own_toolchains(&mut document, pool)?,
             Edit::SaveTask { old, new } => tasks::save(&mut document, old.as_deref(), new)?,
         }
     }

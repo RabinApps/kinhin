@@ -9,7 +9,7 @@ use std::time::Duration;
 use kinhin_bootstrap::toolchains::{ToolchainsInstall, vm_cache_prefix};
 use kinhin_bootstrap::vm_image::{VmSystem, prepare_script, toolchain_helper_script, user_script};
 use kinhin_core::log::Log;
-use kinhin_domain::{ForgeId, InstanceId, Runtime as _, Secret};
+use kinhin_domain::{ForgeId, InstanceId, Runtime as _, Secret, ToolchainsConfig};
 use kinhin_runtimes::ImageWork;
 use tokio_util::sync::CancellationToken;
 
@@ -32,6 +32,15 @@ pub(super) struct Scripts {
     pub(super) linux: Option<UserScript>,
 }
 
+impl Scripts {
+    const fn of(&self, system: VmSystem) -> Option<&UserScript> {
+        match system {
+            VmSystem::MacOs => self.macos.as_ref(),
+            VmSystem::Linux => self.linux.as_ref(),
+        }
+    }
+}
+
 /// A script that can be a part of another one.
 pub(super) struct UserScript {
     path: PathBuf,
@@ -52,15 +61,25 @@ impl TryFrom<ProvisionScript> for UserScript {
     }
 }
 
+/// What goes into the scratch VM besides the toolchains.
+pub(super) enum Rest<'a> {
+    /// All that an image needs, over its base: the runner agents and the user's script.
+    All {
+        scripts: &'a Scripts,
+        forges: &'a BTreeSet<ForgeId>,
+    },
+    /// Nothing: the VM is a clone of the image itself.
+    Nothing,
+}
+
 /// Everything one bake needs.
 pub(super) struct Bake<'a> {
     pub(super) images: &'a TartImages,
     pub(super) work: &'a ImageWork<'a>,
     pub(super) order: &'a TartBake,
-    /// What Tart calls the base.
+    /// What Tart calls the image that the VM is a clone of.
     pub(super) source: &'a str,
-    pub(super) scripts: &'a Scripts,
-    pub(super) forges: &'a BTreeSet<ForgeId>,
+    pub(super) rest: Rest<'a>,
     pub(super) scratch: InstanceId,
 }
 
@@ -88,7 +107,9 @@ impl Bake<'_> {
     }
 
     async fn make(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
-        self.get_base(cancel).await?;
+        if matches!(self.rest, Rest::All { .. }) {
+            self.get_base(cancel).await?;
+        }
         self.log().info(COMPONENT, "booting scratch VM");
         let cache = self.order.cache.as_deref();
         self.work.start(self.source, &self.scratch, cache, cancel).await?;
@@ -96,42 +117,17 @@ impl Bake<'_> {
         let vm = Vm { bake: self, address };
         let system = vm.system(key_problem.as_deref(), cancel).await?;
 
-        self.log().info(COMPONENT, "installing runner agents");
-        for script in self.agents(system).await {
-            vm.run("", &script, cancel).await?;
+        if let Rest::All { forges, .. } = self.rest {
+            self.log().info(COMPONENT, "installing runner agents");
+            for script in self.agents(system, forges).await {
+                vm.run("", &script, cancel).await?;
+            }
         }
         if let Some(toolchains) = &self.order.toolchains {
-            let (install, note) = match system {
-                VmSystem::MacOs => (ToolchainsInstall::in_mac(toolchains), String::new()),
-                VmSystem::Linux => {
-                    let install = ToolchainsInstall::in_vm(toolchains);
-                    let note = format!(" ({} macOS-only entries skipped)", install.skipped.len());
-                    (install, note)
-                }
-            };
-            let prefix = self.order.cache.as_ref().map(|_| vm_cache_prefix(toolchains));
-            let prefix = prefix.unwrap_or_default();
-            self.log()
-                .info(COMPONENT, &format!("installing managed toolchains{note}"));
-            let output = vm
-                .run(
-                    "managed toolchain install failed: ",
-                    &format!("{prefix}{}", install.script),
-                    cancel,
-                )
-                .await?;
-            log_output(&self.images.services, COMPONENT, "managed toolchain output", &output);
+            self.install(&vm, system, toolchains, cancel).await?;
         }
-        let script = match system {
-            VmSystem::MacOs => &self.scripts.macos,
-            VmSystem::Linux => &self.scripts.linux,
-        };
-        if let Some(script) = script {
-            let text = format!("running user provision script: {}", script.path.display());
-            self.log().info(COMPONENT, &text);
-            let what = "user provision script failed: ";
-            let output = vm.run(what, &user_script(&script.text), cancel).await?;
-            log_output(&self.images.services, COMPONENT, "provision script output", &output);
+        if let Rest::All { scripts, .. } = self.rest {
+            self.provision(&vm, scripts.of(system), cancel).await?;
         }
         // A VM is stopped like a machine that loses its power.
         vm.exec("could not write the image to its disk: ", "sync", SYNC, cancel)
@@ -139,6 +135,51 @@ impl Bake<'_> {
         self.log()
             .info(COMPONENT, &format!("committing target image {}", self.order.target));
         Ok(self.work.keep_as(&self.scratch, &self.order.target).await?)
+    }
+
+    async fn install(
+        &self,
+        vm: &Vm<'_>,
+        system: VmSystem,
+        toolchains: &ToolchainsConfig,
+        cancel: &CancellationToken,
+    ) -> Result<(), ImageError> {
+        let (install, note) = match system {
+            VmSystem::MacOs => (ToolchainsInstall::in_mac(toolchains), String::new()),
+            VmSystem::Linux => {
+                let install = ToolchainsInstall::in_vm(toolchains);
+                let note = format!(" ({} macOS-only entries skipped)", install.skipped.len());
+                (install, note)
+            }
+        };
+        let prefix = self.order.cache.as_ref().map(|_| vm_cache_prefix(toolchains));
+        let prefix = prefix.unwrap_or_default();
+        self.log()
+            .info(COMPONENT, &format!("installing managed toolchains{note}"));
+        let output = vm
+            .run(
+                "managed toolchain install failed: ",
+                &format!("{prefix}{}", install.script),
+                cancel,
+            )
+            .await?;
+        log_output(&self.images.services, COMPONENT, "managed toolchain output", &output);
+        Ok(())
+    }
+
+    async fn provision(
+        &self,
+        vm: &Vm<'_>,
+        script: Option<&UserScript>,
+        cancel: &CancellationToken,
+    ) -> Result<(), ImageError> {
+        let Some(script) = script else { return Ok(()) };
+        let text = format!("running user provision script: {}", script.path.display());
+        self.log().info(COMPONENT, &text);
+        let what = "user provision script failed: ";
+        let output = vm.run(what, &user_script(&script.text), cancel).await?;
+        log_output(&self.images.services, COMPONENT, "provision script output", &output);
+        Ok(())
     }
 
     async fn get_base(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
@@ -154,10 +195,10 @@ impl Bake<'_> {
     }
 
     /// What every image gets, one script after the other.
-    async fn agents(&self, system: VmSystem) -> Vec<String> {
+    async fn agents(&self, system: VmSystem, forges: &BTreeSet<ForgeId>) -> Vec<String> {
         let feeds = &self.images.bench.feeds;
         let mut scripts = vec![prepare_script(system)];
-        scripts.extend(install_scripts(self.forges, Guest::Vm(system), COMPONENT, feeds, self.log()).await);
+        scripts.extend(install_scripts(forges, Guest::Vm(system), COMPONENT, feeds, self.log()).await);
         if system == VmSystem::Linux {
             scripts.push(toolchain_helper_script());
         }

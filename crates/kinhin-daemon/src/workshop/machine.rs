@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Config, Container, Docker};
+use kinhin_config::{Account, Config, Docker};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::executable::TRUSTED_DIRECTORIES;
@@ -26,7 +26,7 @@ use kinhin_runtimes::{
     HostSettings, Launcher, SwapGate, system_interfaces,
 };
 
-use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, repositories};
+use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, WantedContainers, repositories};
 use crate::installed::stable_path;
 use crate::{BoundedCache, JobOutput, Programs, ToolInstaller};
 
@@ -150,12 +150,12 @@ impl Outside for ThisMachine {
         Arc::new(self.with_outside(self.docker_runtime(docker), docker, reserve_disk_gb))
     }
 
-    fn apple_runtime(&self, container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
-        self.containers_on(self.facts.os, container)
+    fn apple_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
+        self.containers_on(self.facts.os, Some(config))
     }
 
-    async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
-        self.container_findings(&self.facts, container).await
+    async fn examine_container(&self, config: Option<&Config>, wanted: WantedContainers) -> Option<ContainerFindings> {
+        self.container_findings(&self.facts, config, wanted).await
     }
 
     fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
@@ -202,8 +202,8 @@ impl Outside for ThisMachine {
         self.vm_images(config, baked)
     }
 
-    fn apple_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages> {
-        self.container_images(container, baked)
+    fn apple_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<AppleImages> {
+        self.container_images(config, baked)
     }
 
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {

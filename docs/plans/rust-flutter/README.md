@@ -180,7 +180,7 @@ shim ([10](10-flutter-app.md)).
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.
 6. Run `scripts/docs-lint.sh` after editing anything here.
 
-Supporting docs: [Rust core design](rust-core.md), [open work on the Rust core](rust-open-work.md), [Flutter app design](flutter-design.md), [Flutter app architecture](flutter-architecture.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [test plan for macOS and Windows](macos-windows-test-plan.md), [research index](research/README.md).
+Supporting docs: [Rust core design](rust-core.md), [open work on the Rust core](rust-open-work.md), [bugs found in the Swift product](swift-bugs.md), [Flutter app design](flutter-design.md), [Flutter app architecture](flutter-architecture.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [test plan for macOS and Windows](macos-windows-test-plan.md), [research index](research/README.md).
 
 Sub-plans: [01](01-contracts.md), [02](02-workspace-harness.md), [03](03-core-config-state.md), [04](04-forges.md), [05](05-runtimes-images.md),
 [06](06-fleet-engine.md), [07](07-features.md), [08](08-cli.md), [09](09-macos-helper.md), [10](10-flutter-app.md), [11](11-packaging-release.md),

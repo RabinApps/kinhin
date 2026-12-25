@@ -19,6 +19,22 @@ fn paths_are_kept_without_needless_slashes() {
         toolchain_cache_path: path("/Volumes/Storage/kinhin/toolchain-cache"),
     };
     assert_eq!(config.storage, expected);
+    let named = config
+        .storage
+        .configured()
+        .map(|(place, path)| (place.key(), path.to_owned()));
+    let named: Vec<_> = named.collect();
+    let of = |key, path: &str| (key, std::path::PathBuf::from(path));
+    assert_eq!(
+        named,
+        [
+            of("tart_home", "/Volumes/Storage/tart"),
+            of("container_app_root", "/Volumes/Storage/container"),
+            of("registry_cache_path", "/Volumes/Storage/kinhin/registry-cache"),
+            of("toolchain_cache_path", "/Volumes/Storage/kinhin/toolchain-cache"),
+        ]
+    );
+    assert_eq!(Storage::default().configured().count(), 0);
 }
 
 // Swift: StorageConfigTests' rejections.

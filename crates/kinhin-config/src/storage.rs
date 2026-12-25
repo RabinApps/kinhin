@@ -1,5 +1,9 @@
 //! `tart_home` and the other keys that move large folders to another disk.
 
+use std::path::Path;
+
+use kinhin_core::storage::StoragePlace;
+
 use crate::error::Result;
 use crate::text::trim_spaces;
 use crate::written;
@@ -15,6 +19,20 @@ pub struct Storage {
     pub registry_cache_path: Option<String>,
     /// `toolchain_cache_path`: the downloads of toolchains.
     pub toolchain_cache_path: Option<String>,
+}
+
+impl Storage {
+    /// The folders that the config names.
+    pub fn configured(&self) -> impl Iterator<Item = (StoragePlace, &Path)> {
+        let places = [
+            (StoragePlace::TartHome, &self.tart_home),
+            (StoragePlace::ContainerAppRoot, &self.container_app_root),
+            (StoragePlace::RegistryCache, &self.registry_cache_path),
+            (StoragePlace::ToolchainCache, &self.toolchain_cache_path),
+        ];
+        let named = places.into_iter();
+        named.filter_map(|(place, path)| Some((place, Path::new(path.as_deref()?))))
+    }
 }
 
 const TOOLCHAIN_CACHE: &str = "toolchain_cache_path";

@@ -4,8 +4,10 @@
 use kinhin_config::{Config, MACOS_VMS};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{HostOs, IsolationMode, IsolationPolicy, JobOrigin, RuntimeId};
-use kinhin_schema::rpc::{DoctorReplyCapacity, DoctorReplyDiskPressure};
+use kinhin_fleet::PoolWithoutRoom;
+use kinhin_schema::rpc::{DoctorReplyCapacity, DoctorReplyCheck, DoctorReplyDiskPressure};
 
+use super::check;
 use crate::healing::used_container;
 
 /// The disk one container is planned with when `disk_gb` does not say, as in the engine.
@@ -106,6 +108,20 @@ fn runners(config: &Config, runtime: RuntimeId) -> i64 {
     let strictest = modes.min().unwrap_or(IsolationMode::Strict);
     let policy = IsolationPolicy::new(strictest, false, JobOrigin::Unknown);
     policy.effective_runners_per_vm(config.fleet.runners_per_vm.max(1))
+}
+
+/// A row for each pool that can never start an instance here. The engine says it too, but only once a job waits. Swift says
+/// it of Apple's containers alone.
+pub(super) fn checks(stuck: &[PoolWithoutRoom]) -> Vec<DoctorReplyCheck> {
+    let mut rows: Vec<DoctorReplyCheck> = Vec::new();
+    for pool in stuck {
+        // All VMs have one size, whatever their image is.
+        if rows.iter().all(|row| row.detail != pool.reason) {
+            let id = format!("room-{}", pool.key);
+            rows.push(check(&id, "Room for a runner", false, pool.reason.as_str(), None));
+        }
+    }
+    rows
 }
 
 /// Set when the engine would wait for disk space before the next container.

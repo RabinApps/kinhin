@@ -4,6 +4,7 @@
 mod config_edit;
 mod job;
 mod task;
+mod video;
 
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ use crate::wire::describe;
 pub use config_edit::ConfigChange;
 pub use job::MachineJob;
 pub use task::TaskChange;
+pub use video::VideoCall;
 
 /// How long a drain asked for over the RPC lasts unless it is asked for again: whoever waits for it may be killed and
 /// never lift it. Far longer than the time between two requests and than the restart they are for (`DrainHold.lease`).
@@ -100,6 +102,8 @@ pub enum Call {
         /// Its absolute path.
         path: String,
     },
+    /// Something about videos and their music.
+    Video(VideoCall),
     /// Runs a task once, saved or not, to see whether it can run here. Answers a `TaskCheckReply` once that has started.
     TaskCheck(Box<TaskChange>),
     /// Says what a check found. Answers a `TaskCheckReportReply`, which is empty while the check goes on.
@@ -337,7 +341,7 @@ const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
 const NEEDS_WORK: Undecodable = Undecodable::Payload(
-    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."} or {"kind": "test_workflow", "path": "...", "job"?: "..."}"#,
+    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."}, {"kind": "test_workflow", "path": "...", "job"?: "..."} or {"kind": "make_video", "repository": "...", "video": "...", "fast"?: false}"#,
 );
 const NEEDS_PLACE: Undecodable = Undecodable::Payload(r#"expected {"id"?: "...", "afterLine"?: 0}"#);
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
@@ -373,6 +377,9 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         | RpcMethod::TaskCheck
         | RpcMethod::TaskCheckReport
         | RpcMethod::WorkflowRead => payload.about_tasks(),
+        RpcMethod::VideoProjects | RpcMethod::VideoCreate | RpcMethod::VideoMusicSearch | RpcMethod::VideoMusicAdd => {
+            payload.about_videos().map(Call::Video)
+        }
         RpcMethod::DeleteVm => payload.instance().map(|id| Call::DeleteVm { id }),
         RpcMethod::PipelineDetail => payload.instance().map(|id| Call::PipelineDetail { id }),
         RpcMethod::PipelineLog => payload.read().map(Call::PipelineLog).ok_or(NEEDS_JOB),
@@ -436,12 +443,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
             .map(Call::ForgeProbe)
             .ok_or(NEEDS_TARGET),
         RpcMethod::ConfigGet => Ok(Call::ConfigGet),
-        // Wrong parameters are no reason to check another text than the client meant.
-        RpcMethod::ConfigValidate if request.payload.is_some() => payload
-            .read()
-            .map(|asked: ConfigValidateRequest| Call::ConfigValidate { text: asked.text })
-            .ok_or(NEEDS_TEXT),
-        RpcMethod::ConfigValidate => Ok(Call::ConfigValidate { text: None }),
+        RpcMethod::ConfigValidate => payload.text_to_check(),
         RpcMethod::ConfigEdit => payload.read().and_then(config_edit::change).ok_or(NEEDS_CHANGE),
         RpcMethod::Doctor => Ok(Call::Doctor {
             check_tokens: payload.read::<DoctorRequest>().and_then(|asked| asked.check_tokens) == Some(true),
@@ -476,6 +478,16 @@ impl Payload<'_> {
         let asked = self.request.payload.as_ref();
         let asked = asked.map_or_else(every, |_| self.read().ok_or(NEEDS_REPOSITORY));
         asked.map(Call::ToolchainsInspect)
+    }
+
+    /// Wrong parameters are no reason to check another text than the client meant.
+    fn text_to_check(&self) -> Result<Call, Undecodable> {
+        if self.request.payload.is_none() {
+            return Ok(Call::ConfigValidate { text: None });
+        }
+        self.read()
+            .map(|asked: ConfigValidateRequest| Call::ConfigValidate { text: asked.text })
+            .ok_or(NEEDS_TEXT)
     }
 
     fn instance(&self) -> Result<String, Undecodable> {

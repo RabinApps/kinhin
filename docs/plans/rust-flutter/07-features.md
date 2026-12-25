@@ -31,12 +31,13 @@ RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `con
 4. Telemetry and alerting. Exit: emitted metric and span names equal Swift. Test: OTel capture test.
 5. Cache and workflow test. Exit: parity on fixtures. Test: ported suites. The workflow test is done, in Docker and not on the machine itself ([what differs](../../workflow-testing.md#kinhin-in-rust)).
 6. Healing advisors. Exit: decisions equal Swift on recorded prompts (Ollama); Foundation Models decision implemented. Test: advisor tests.
-7. Benchmarks, mobile, video. Exit: each CLI entry produces the same artifacts. Test: `mobile-e2e.sh`, `video-check.sh`.
+7. Benchmarks, mobile, video. Exit: each CLI entry produces the same artifacts. Test: `mobile-e2e.sh`, `video-check.sh`. Video is done but for `record` ([what differs](../../videos-for-your-project.md#kinhin-in-rust)), and was not run with the real image yet.
 
 ### What exists
 
 The Rust daemon answers `doctor` over the RPC, see [rpc-protocol.md](../../rpc-protocol.md#4-methods). It checks the machine, the config, the
-tokens, Docker with its image, the capacity and the free disk, and names in `notChecked` what it does not check. The code is in `kinhin-daemon`,
+tokens, Docker, Tart and Apple's `container` with their images, the folders of the config, the capacity, the free disk and what the images take. It also says when a pool can never have room for one
+instance, which Swift says of Apple containers only. It names in `notChecked` what it does not check. The code is in `kinhin-daemon`,
 because this crate may not know the types of the wire. The text of a token's first characters, which Swift shows, is left out. `kinhin doctor`
 prints the same without a daemon.
 

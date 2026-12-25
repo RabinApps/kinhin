@@ -72,6 +72,10 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.toolchainsOverview, gated: false, response: PayloadSpec('ToolchainsOverviewReply', optional: false)),
   MethodSpec(RpcMethod.undrain, gated: true),
   MethodSpec(RpcMethod.unpinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
+  MethodSpec(RpcMethod.videoCreate, gated: false, request: PayloadSpec('VideoCreateRequest', optional: false), response: PayloadSpec('VideoProjectsReply', optional: false)),
+  MethodSpec(RpcMethod.videoMusicAdd, gated: false, request: PayloadSpec('VideoMusicAddRequest', optional: false), response: PayloadSpec('VideoMusicAddReply', optional: false)),
+  MethodSpec(RpcMethod.videoMusicSearch, gated: false, request: PayloadSpec('VideoMusicSearchRequest', optional: false), response: PayloadSpec('VideoMusicSearchReply', optional: false)),
+  MethodSpec(RpcMethod.videoProjects, gated: false, request: PayloadSpec('VideoProjectsRequest', optional: false), response: PayloadSpec('VideoProjectsReply', optional: false)),
   MethodSpec(RpcMethod.workflowRead, gated: false, request: PayloadSpec('WorkflowReadRequest', optional: false), response: PayloadSpec('WorkflowReadReply', optional: false)),
 ];
 
@@ -1630,17 +1634,23 @@ final class DoctorReply {
     required this.blockedTasks,
     this.capacity,
     required this.checks,
+    this.container,
     this.diskPressure,
     this.docker,
     required this.dockerAvailability,
     required this.host,
     this.hostRuntime,
+    this.imagePrune,
+    this.imageTotalGb,
     required this.notChecked,
     required this.ready,
     this.sandbox,
     this.sandboxUser,
     this.security,
     this.setupProblem,
+    this.storage,
+    this.tart,
+    this.tartBaseImage,
     this.tokenChecks,
     this.toolchainCache,
   });
@@ -1655,17 +1665,23 @@ final class DoctorReply {
       blockedTasks: readField(object, 'blockedTasks', listOf(DoctorReplyBlockedTask.fromJson)),
       capacity: readOptional(object, 'capacity', DoctorReplyCapacity.fromJson),
       checks: readField(object, 'checks', listOf(DoctorReplyCheck.fromJson)),
+      container: readOptional(object, 'container', DoctorReplyContainer.fromJson),
       diskPressure: readOptional(object, 'diskPressure', DoctorReplyDiskPressure.fromJson),
       docker: readOptional(object, 'docker', DoctorReplyDocker.fromJson),
       dockerAvailability: readField(object, 'dockerAvailability', DoctorReplyDockerAvailability.fromJson),
       host: readField(object, 'host', DoctorReplyHost.fromJson),
       hostRuntime: readOptional(object, 'hostRuntime', DoctorReplyHostRuntime.fromJson),
+      imagePrune: readOptional(object, 'imagePrune', DoctorReplyImagePrune.fromJson),
+      imageTotalGb: readOptional(object, 'imageTotalGB', mapOf(readInt)),
       notChecked: readField(object, 'notChecked', listOf(readString)),
       ready: readField(object, 'ready', readBool),
       sandbox: readOptional(object, 'sandbox', DoctorReplySandbox.fromJson),
       sandboxUser: readOptional(object, 'sandboxUser', DoctorReplySandboxUser.fromJson),
       security: readOptional(object, 'security', DoctorReplySecurity.fromJson),
       setupProblem: readOptional(object, 'setupProblem', SetupProblem.fromJson),
+      storage: readOptional(object, 'storage', DoctorReplyStorage.fromJson),
+      tart: readOptional(object, 'tart', DoctorReplyTart.fromJson),
+      tartBaseImage: readOptional(object, 'tartBaseImage', DoctorReplyTartBaseImage.fromJson),
       tokenChecks: readOptional(object, 'tokenChecks', listOf(DoctorReplyTokenCheck.fromJson)),
       toolchainCache: readOptional(object, 'toolchainCache', DoctorReplyToolchainCache.fromJson),
     );
@@ -1686,6 +1702,9 @@ final class DoctorReply {
   /// `checks`.
   final List<DoctorReplyCheck> checks;
 
+  /// `container`.
+  final DoctorReplyContainer? container;
+
   /// `diskPressure`.
   final DoctorReplyDiskPressure? diskPressure;
 
@@ -1700,6 +1719,12 @@ final class DoctorReply {
 
   /// `hostRuntime`.
   final DoctorReplyHostRuntime? hostRuntime;
+
+  /// `imagePrune`.
+  final DoctorReplyImagePrune? imagePrune;
+
+  /// `imageTotalGB`.
+  final Map<String, int>? imageTotalGb;
 
   /// `notChecked`.
   final List<String> notChecked;
@@ -1719,6 +1744,15 @@ final class DoctorReply {
   /// `setupProblem`.
   final SetupProblem? setupProblem;
 
+  /// `storage`.
+  final DoctorReplyStorage? storage;
+
+  /// `tart`.
+  final DoctorReplyTart? tart;
+
+  /// `tartBaseImage`.
+  final DoctorReplyTartBaseImage? tartBaseImage;
+
   /// `tokenChecks`.
   final List<DoctorReplyTokenCheck>? tokenChecks;
 
@@ -1732,17 +1766,23 @@ final class DoctorReply {
     'blockedTasks': blockedTasks,
     'capacity': ?capacity,
     'checks': checks,
+    'container': ?container,
     'diskPressure': ?diskPressure,
     'docker': ?docker,
     'dockerAvailability': dockerAvailability,
     'host': host,
     'hostRuntime': ?hostRuntime,
+    'imagePrune': ?imagePrune,
+    'imageTotalGB': ?imageTotalGb,
     'notChecked': notChecked,
     'ready': ready,
     'sandbox': ?sandbox,
     'sandboxUser': ?sandboxUser,
     'security': ?security,
     'setupProblem': ?setupProblem,
+    'storage': ?storage,
+    'tart': ?tart,
+    'tartBaseImage': ?tartBaseImage,
     'tokenChecks': ?tokenChecks,
     'toolchainCache': ?toolchainCache,
   };
@@ -2128,6 +2168,146 @@ final class DoctorReplyCheck {
   };
 }
 
+/// `DoctorReplyContainer`.
+final class DoctorReplyContainer {
+  /// Creates the value from its fields.
+  const DoctorReplyContainer({
+    this.fix,
+    required this.image,
+    required this.imageFound,
+    required this.ok,
+    this.pools,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyContainer.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyContainer(
+      fix: readOptional(object, 'fix', readString),
+      image: readField(object, 'image', readString),
+      imageFound: readField(object, 'imageFound', readBool),
+      ok: readField(object, 'ok', readBool),
+      pools: readOptional(object, 'pools', listOf(DoctorReplyContainerPool.fromJson)),
+      state: readField(object, 'state', readString),
+    );
+  }
+
+  /// `fix`.
+  final String? fix;
+
+  /// `image`.
+  final String image;
+
+  /// `imageFound`.
+  final bool imageFound;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `pools`.
+  final List<DoctorReplyContainerPool>? pools;
+
+  /// `state`.
+  final String state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fix': ?fix,
+    'image': image,
+    'imageFound': imageFound,
+    'ok': ok,
+    'pools': ?pools,
+    'state': state,
+  };
+}
+
+/// `DoctorReplyContainerPool`.
+final class DoctorReplyContainerPool {
+  /// Creates the value from its fields.
+  const DoctorReplyContainerPool({
+    required this.budgetCpu,
+    required this.budgetMemoryGb,
+    required this.cpus,
+    required this.docker,
+    required this.fits,
+    required this.image,
+    required this.imageFound,
+    this.max,
+    required this.memoryGb,
+    required this.name,
+    required this.platform,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyContainerPool.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyContainerPool(
+      budgetCpu: readField(object, 'budgetCPU', readInt),
+      budgetMemoryGb: readField(object, 'budgetMemoryGB', readInt),
+      cpus: readField(object, 'cpus', readInt),
+      docker: readField(object, 'docker', readBool),
+      fits: readField(object, 'fits', readBool),
+      image: readField(object, 'image', readString),
+      imageFound: readField(object, 'imageFound', readBool),
+      max: readOptional(object, 'max', readInt),
+      memoryGb: readField(object, 'memoryGB', readInt),
+      name: readField(object, 'name', readString),
+      platform: readField(object, 'platform', readString),
+    );
+  }
+
+  /// `budgetCPU`.
+  final int budgetCpu;
+
+  /// `budgetMemoryGB`.
+  final int budgetMemoryGb;
+
+  /// `cpus`.
+  final int cpus;
+
+  /// `docker`.
+  final bool docker;
+
+  /// `fits`.
+  final bool fits;
+
+  /// `image`.
+  final String image;
+
+  /// `imageFound`.
+  final bool imageFound;
+
+  /// `max`.
+  final int? max;
+
+  /// `memoryGB`.
+  final int memoryGb;
+
+  /// `name`.
+  final String name;
+
+  /// `platform`.
+  final String platform;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'budgetCPU': budgetCpu,
+    'budgetMemoryGB': budgetMemoryGb,
+    'cpus': cpus,
+    'docker': docker,
+    'fits': fits,
+    'image': image,
+    'imageFound': imageFound,
+    'max': ?max,
+    'memoryGB': memoryGb,
+    'name': name,
+    'platform': platform,
+  };
+}
+
 /// `DoctorReplyDiskPressure`.
 final class DoctorReplyDiskPressure {
   /// Creates the value from its fields.
@@ -2416,6 +2596,43 @@ final class DoctorReplyHostRuntime {
   };
 }
 
+/// `DoctorReplyImagePrune`.
+final class DoctorReplyImagePrune {
+  /// Creates the value from its fields.
+  const DoctorReplyImagePrune({
+    required this.command,
+    required this.count,
+    this.reclaimGb,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyImagePrune.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyImagePrune(
+      command: readField(object, 'command', readString),
+      count: readField(object, 'count', readInt),
+      reclaimGb: readOptional(object, 'reclaimGB', readInt),
+    );
+  }
+
+  /// `command`.
+  final String command;
+
+  /// `count`.
+  final int count;
+
+  /// `reclaimGB`.
+  final int? reclaimGb;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'command': command,
+    'count': count,
+    'reclaimGB': ?reclaimGb,
+  };
+}
+
 /// `DoctorReplySandbox`.
 final class DoctorReplySandbox {
   /// Creates the value from its fields.
@@ -2504,6 +2721,9 @@ final class DoctorReplySecurity {
     required this.isolation,
     required this.ok,
     required this.refusedAccounts,
+    this.softnetEnabled,
+    this.softnetInstalled,
+    this.softnetRequired,
     required this.warnings,
   });
 
@@ -2516,6 +2736,9 @@ final class DoctorReplySecurity {
       isolation: readField(object, 'isolation', DoctorReplySecurityIsolation.fromJson),
       ok: readField(object, 'ok', readBool),
       refusedAccounts: readField(object, 'refusedAccounts', listOf(readString)),
+      softnetEnabled: readOptional(object, 'softnetEnabled', readBool),
+      softnetInstalled: readOptional(object, 'softnetInstalled', readBool),
+      softnetRequired: readOptional(object, 'softnetRequired', readBool),
       warnings: readField(object, 'warnings', listOf(readString)),
     );
   }
@@ -2532,6 +2755,15 @@ final class DoctorReplySecurity {
   /// `refusedAccounts`.
   final List<String> refusedAccounts;
 
+  /// `softnetEnabled`.
+  final bool? softnetEnabled;
+
+  /// `softnetInstalled`.
+  final bool? softnetInstalled;
+
+  /// `softnetRequired`.
+  final bool? softnetRequired;
+
   /// `warnings`.
   final List<String> warnings;
 
@@ -2541,6 +2773,9 @@ final class DoctorReplySecurity {
     'isolation': isolation,
     'ok': ok,
     'refusedAccounts': refusedAccounts,
+    'softnetEnabled': ?softnetEnabled,
+    'softnetInstalled': ?softnetInstalled,
+    'softnetRequired': ?softnetRequired,
     'warnings': warnings,
   };
 }
@@ -2591,6 +2826,190 @@ final class DoctorReplySecurityIsolation {
     'runnerSandbox': runnerSandbox,
     'unisolated': unisolated,
     'untrustedDefault': untrustedDefault,
+  };
+}
+
+/// `DoctorReplyStorage`.
+final class DoctorReplyStorage {
+  /// Creates the value from its fields.
+  const DoctorReplyStorage({
+    required this.ok,
+    required this.paths,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyStorage.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyStorage(
+      ok: readField(object, 'ok', readBool),
+      paths: readField(object, 'paths', listOf(DoctorReplyStoragePath.fromJson)),
+    );
+  }
+
+  /// `ok`.
+  final bool ok;
+
+  /// `paths`.
+  final List<DoctorReplyStoragePath> paths;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'ok': ok,
+    'paths': paths,
+  };
+}
+
+/// `DoctorReplyStoragePath`.
+final class DoctorReplyStoragePath {
+  /// Creates the value from its fields.
+  const DoctorReplyStoragePath({
+    this.fix,
+    required this.key,
+    this.mountPoint,
+    required this.ok,
+    required this.path,
+    this.problem,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyStoragePath.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyStoragePath(
+      fix: readOptional(object, 'fix', readString),
+      key: readField(object, 'key', readString),
+      mountPoint: readOptional(object, 'mountPoint', readString),
+      ok: readField(object, 'ok', readBool),
+      path: readField(object, 'path', readString),
+      problem: readOptional(object, 'problem', readString),
+    );
+  }
+
+  /// `fix`.
+  final String? fix;
+
+  /// `key`.
+  final String key;
+
+  /// `mountPoint`.
+  final String? mountPoint;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `path`.
+  final String path;
+
+  /// `problem`.
+  final String? problem;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fix': ?fix,
+    'key': key,
+    'mountPoint': ?mountPoint,
+    'ok': ok,
+    'path': path,
+    'problem': ?problem,
+  };
+}
+
+/// `DoctorReplyTart`.
+final class DoctorReplyTart {
+  /// Creates the value from its fields.
+  const DoctorReplyTart({
+    required this.ok,
+    this.reason,
+    required this.repairCommands,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyTart.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyTart(
+      ok: readField(object, 'ok', readBool),
+      reason: readOptional(object, 'reason', readString),
+      repairCommands: readField(object, 'repairCommands', listOf(readString)),
+      state: readField(object, 'state', readString),
+    );
+  }
+
+  /// `ok`.
+  final bool ok;
+
+  /// `reason`.
+  final String? reason;
+
+  /// `repairCommands`.
+  final List<String> repairCommands;
+
+  /// `state`.
+  final String state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'ok': ok,
+    'reason': ?reason,
+    'repairCommands': repairCommands,
+    'state': state,
+  };
+}
+
+/// `DoctorReplyTartBaseImage`.
+final class DoctorReplyTartBaseImage {
+  /// Creates the value from its fields.
+  const DoctorReplyTartBaseImage({
+    this.fix,
+    required this.ok,
+    required this.pinned,
+    required this.reference,
+    required this.state,
+    this.warning,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyTartBaseImage.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyTartBaseImage(
+      fix: readOptional(object, 'fix', readString),
+      ok: readField(object, 'ok', readBool),
+      pinned: readField(object, 'pinned', readBool),
+      reference: readField(object, 'reference', readString),
+      state: readField(object, 'state', readString),
+      warning: readOptional(object, 'warning', readString),
+    );
+  }
+
+  /// `fix`.
+  final String? fix;
+
+  /// `ok`.
+  final bool ok;
+
+  /// `pinned`.
+  final bool pinned;
+
+  /// `reference`.
+  final String reference;
+
+  /// `state`.
+  final String state;
+
+  /// `warning`.
+  final String? warning;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'fix': ?fix,
+    'ok': ok,
+    'pinned': pinned,
+    'reference': reference,
+    'state': state,
+    'warning': ?warning,
   };
 }
 
@@ -4331,15 +4750,18 @@ final class JobStartRequest {
   const JobStartRequest({
     this.arguments,
     this.confirmation,
+    this.fast,
     this.image,
     this.job,
     required this.kind,
     this.method,
     this.part,
     this.path,
+    this.repository,
     this.runtime,
     this.scope,
     this.timeoutSeconds,
+    this.video,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -4349,15 +4771,18 @@ final class JobStartRequest {
     return JobStartRequest(
       arguments: readOptional(object, 'arguments', listOf(readString)),
       confirmation: readOptional(object, 'confirmation', readString),
+      fast: readOptional(object, 'fast', readBool),
       image: readOptional(object, 'image', readString),
       job: readOptional(object, 'job', readString),
       kind: readField(object, 'kind', MachineJobKind.fromJson),
       method: readOptional(object, 'method', readString),
       part: readOptional(object, 'part', SandboxPart.fromJson),
       path: readOptional(object, 'path', readString),
+      repository: readOptional(object, 'repository', readString),
       runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
       scope: readOptional(object, 'scope', readString),
       timeoutSeconds: readOptional(object, 'timeoutSeconds', readInt),
+      video: readOptional(object, 'video', readString),
     );
   }
 
@@ -4366,6 +4791,9 @@ final class JobStartRequest {
 
   /// `confirmation`.
   final String? confirmation;
+
+  /// `fast`.
+  final bool? fast;
 
   /// `image`.
   final String? image;
@@ -4385,6 +4813,9 @@ final class JobStartRequest {
   /// `path`.
   final String? path;
 
+  /// `repository`.
+  final String? repository;
+
   /// `runtime`.
   final RuntimeId? runtime;
 
@@ -4394,19 +4825,25 @@ final class JobStartRequest {
   /// `timeoutSeconds`.
   final int? timeoutSeconds;
 
+  /// `video`.
+  final String? video;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'arguments': ?arguments,
     'confirmation': ?confirmation,
+    'fast': ?fast,
     'image': ?image,
     'job': ?job,
     'kind': kind,
     'method': ?method,
     'part': ?part,
     'path': ?path,
+    'repository': ?repository,
     'runtime': ?runtime,
     'scope': ?scope,
     'timeoutSeconds': ?timeoutSeconds,
+    'video': ?video,
   };
 }
 
@@ -4611,9 +5048,11 @@ extension type const MachineJobKind(String raw) {
   static const reset = MachineJobKind('reset');
   /// `test_workflow`.
   static const testWorkflow = MachineJobKind('test_workflow');
+  /// `make_video`.
+  static const makeVideo = MachineJobKind('make_video');
 
   /// Every value this version knows.
-  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow];
+  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow, makeVideo];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -5371,11 +5810,19 @@ extension type const RpcMethod(String raw) {
   static const toolchainsInspect = RpcMethod('toolchains_inspect');
   /// `toolchains_overview`.
   static const toolchainsOverview = RpcMethod('toolchains_overview');
+  /// `video_create`.
+  static const videoCreate = RpcMethod('video_create');
+  /// `video_music_add`.
+  static const videoMusicAdd = RpcMethod('video_music_add');
+  /// `video_music_search`.
+  static const videoMusicSearch = RpcMethod('video_music_search');
+  /// `video_projects`.
+  static const videoProjects = RpcMethod('video_projects');
   /// `workflow_read`.
   static const workflowRead = RpcMethod('workflow_read');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, workflowRead];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, workflowRead];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -8172,6 +8619,424 @@ final class VmRecord {
     'unattributedReason': ?unattributedReason,
     'updatedAt': updatedAt,
     'usage': ?usage,
+  };
+}
+
+/// `VideoCreateRequest`.
+final class VideoCreateRequest {
+  /// Creates the value from its fields.
+  const VideoCreateRequest({
+    required this.repository,
+    required this.video,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoCreateRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoCreateRequest(
+      repository: readField(object, 'repository', readString),
+      video: readField(object, 'video', readString),
+    );
+  }
+
+  /// `repository`.
+  final String repository;
+
+  /// `video`.
+  final String video;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'repository': repository,
+    'video': video,
+  };
+}
+
+/// `VideoMusicAddReply`.
+final class VideoMusicAddReply {
+  /// Creates the value from its fields.
+  const VideoMusicAddReply({
+    this.credit,
+    this.file,
+    this.lines,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoMusicAddReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoMusicAddReply(
+      credit: readOptional(object, 'credit', readString),
+      file: readOptional(object, 'file', readString),
+      lines: readOptional(object, 'lines', readString),
+    );
+  }
+
+  /// `credit`.
+  final String? credit;
+
+  /// `file`.
+  final String? file;
+
+  /// `lines`.
+  final String? lines;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'credit': ?credit,
+    'file': ?file,
+    'lines': ?lines,
+  };
+}
+
+/// `VideoMusicAddRequest`.
+final class VideoMusicAddRequest {
+  /// Creates the value from its fields.
+  const VideoMusicAddRequest({
+    this.allowAttribution,
+    required this.repository,
+    required this.track,
+    required this.video,
+    this.volume,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoMusicAddRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoMusicAddRequest(
+      allowAttribution: readOptional(object, 'allowAttribution', readBool),
+      repository: readField(object, 'repository', readString),
+      track: readField(object, 'track', readString),
+      video: readField(object, 'video', readString),
+      volume: readOptional(object, 'volume', readDouble),
+    );
+  }
+
+  /// `allowAttribution`.
+  final bool? allowAttribution;
+
+  /// `repository`.
+  final String repository;
+
+  /// `track`.
+  final String track;
+
+  /// `video`.
+  final String video;
+
+  /// `volume`.
+  final double? volume;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'allowAttribution': ?allowAttribution,
+    'repository': repository,
+    'track': track,
+    'video': video,
+    'volume': ?volume,
+  };
+}
+
+/// `VideoMusicSearchReply`.
+final class VideoMusicSearchReply {
+  /// Creates the value from its fields.
+  const VideoMusicSearchReply({
+    required this.tracks,
+    this.warning,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoMusicSearchReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoMusicSearchReply(
+      tracks: readField(object, 'tracks', listOf(VideoMusicTrack.fromJson)),
+      warning: readOptional(object, 'warning', readString),
+    );
+  }
+
+  /// `tracks`.
+  final List<VideoMusicTrack> tracks;
+
+  /// `warning`.
+  final String? warning;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'tracks': tracks,
+    'warning': ?warning,
+  };
+}
+
+/// `VideoMusicSearchRequest`.
+final class VideoMusicSearchRequest {
+  /// Creates the value from its fields.
+  const VideoMusicSearchRequest({
+    this.allowAttribution,
+    required this.query,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoMusicSearchRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoMusicSearchRequest(
+      allowAttribution: readOptional(object, 'allowAttribution', readBool),
+      query: readField(object, 'query', readString),
+    );
+  }
+
+  /// `allowAttribution`.
+  final bool? allowAttribution;
+
+  /// `query`.
+  final String query;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'allowAttribution': ?allowAttribution,
+    'query': query,
+  };
+}
+
+/// `VideoMusicTrack`.
+final class VideoMusicTrack {
+  /// Creates the value from its fields.
+  const VideoMusicTrack({
+    required this.builtIn,
+    this.creator,
+    this.durationSeconds,
+    required this.id,
+    required this.license,
+    this.page,
+    required this.source,
+    required this.title,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoMusicTrack.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoMusicTrack(
+      builtIn: readField(object, 'builtIn', readBool),
+      creator: readOptional(object, 'creator', readString),
+      durationSeconds: readOptional(object, 'durationSeconds', readDouble),
+      id: readField(object, 'id', readString),
+      license: readField(object, 'license', readString),
+      page: readOptional(object, 'page', readString),
+      source: readField(object, 'source', readString),
+      title: readField(object, 'title', readString),
+    );
+  }
+
+  /// `builtIn`.
+  final bool builtIn;
+
+  /// `creator`.
+  final String? creator;
+
+  /// `durationSeconds`.
+  final double? durationSeconds;
+
+  /// `id`.
+  final String id;
+
+  /// `license`.
+  final String license;
+
+  /// `page`.
+  final String? page;
+
+  /// `source`.
+  final String source;
+
+  /// `title`.
+  final String title;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'builtIn': builtIn,
+    'creator': ?creator,
+    'durationSeconds': ?durationSeconds,
+    'id': id,
+    'license': license,
+    'page': ?page,
+    'source': source,
+    'title': title,
+  };
+}
+
+/// `VideoMusicUse`.
+final class VideoMusicUse {
+  /// Creates the value from its fields.
+  const VideoMusicUse({
+    required this.track,
+    required this.video,
+    this.volume,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoMusicUse.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoMusicUse(
+      track: readField(object, 'track', readString),
+      video: readField(object, 'video', readString),
+      volume: readOptional(object, 'volume', readDouble),
+    );
+  }
+
+  /// `track`.
+  final String track;
+
+  /// `video`.
+  final String video;
+
+  /// `volume`.
+  final double? volume;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'track': track,
+    'video': video,
+    'volume': ?volume,
+  };
+}
+
+/// `VideoProjectsReply`.
+final class VideoProjectsReply {
+  /// Creates the value from its fields.
+  const VideoProjectsReply({
+    required this.music,
+    required this.outputPath,
+    required this.repository,
+    required this.savedTracks,
+    required this.videos,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoProjectsReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoProjectsReply(
+      music: readField(object, 'music', listOf(VideoMusicUse.fromJson)),
+      outputPath: readField(object, 'outputPath', readString),
+      repository: readField(object, 'repository', readString),
+      savedTracks: readField(object, 'savedTracks', listOf(VideoSavedTrack.fromJson)),
+      videos: readField(object, 'videos', listOf(readString)),
+    );
+  }
+
+  /// `music`.
+  final List<VideoMusicUse> music;
+
+  /// `outputPath`.
+  final String outputPath;
+
+  /// `repository`.
+  final String repository;
+
+  /// `savedTracks`.
+  final List<VideoSavedTrack> savedTracks;
+
+  /// `videos`.
+  final List<String> videos;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'music': music,
+    'outputPath': outputPath,
+    'repository': repository,
+    'savedTracks': savedTracks,
+    'videos': videos,
+  };
+}
+
+/// `VideoProjectsRequest`.
+final class VideoProjectsRequest {
+  /// Creates the value from its fields.
+  const VideoProjectsRequest({
+    required this.repository,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoProjectsRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoProjectsRequest(
+      repository: readField(object, 'repository', readString),
+    );
+  }
+
+  /// `repository`.
+  final String repository;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'repository': repository,
+  };
+}
+
+/// `VideoSavedTrack`.
+final class VideoSavedTrack {
+  /// Creates the value from its fields.
+  const VideoSavedTrack({
+    this.creator,
+    required this.file,
+    required this.license,
+    this.page,
+    required this.source,
+    required this.title,
+    required this.usedBy,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VideoSavedTrack.fromJson(Object? json) {
+    final object = readObject(json);
+    return VideoSavedTrack(
+      creator: readOptional(object, 'creator', readString),
+      file: readField(object, 'file', readString),
+      license: readField(object, 'license', readString),
+      page: readOptional(object, 'page', readString),
+      source: readField(object, 'source', readString),
+      title: readField(object, 'title', readString),
+      usedBy: readField(object, 'usedBy', listOf(readString)),
+    );
+  }
+
+  /// `creator`.
+  final String? creator;
+
+  /// `file`.
+  final String file;
+
+  /// `license`.
+  final String license;
+
+  /// `page`.
+  final String? page;
+
+  /// `source`.
+  final String source;
+
+  /// `title`.
+  final String title;
+
+  /// `usedBy`.
+  final List<String> usedBy;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'creator': ?creator,
+    'file': file,
+    'license': license,
+    'page': ?page,
+    'source': source,
+    'title': title,
+    'usedBy': usedBy,
   };
 }
 

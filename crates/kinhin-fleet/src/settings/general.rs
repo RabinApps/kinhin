@@ -32,7 +32,9 @@ impl General {
             os: if pool.is_macos { GuestOs::MacOs } else { GuestOs::Linux },
             cpus: pool.shape.cpu,
             memory_gb: pool.shape.memory_gb,
-            // `vm.disk_gb` is in it already. A container has no disk of its own.
+            // `vm.disk_gb` is in it already, and each VM has at least that much: its disk grows to it when it is cloned. An
+            // image with a larger one counts as if it had not, so no job lands where its size does not fit. A container has no
+            // disk of its own.
             disk_gb: config.guest.disk_gb.filter(|_| is_vm(pool)),
             labels: pool.labels.clone(),
         };
@@ -71,7 +73,7 @@ const fn section(runtime: RuntimeId) -> &'static str {
 
 /// Whether a job with the labels of `pool` lands in it. A placed job finds its image by them, so one without labels of its
 /// own takes no general job.
-fn leads_back(pools: &Pools, pool: &Pool) -> bool {
+pub(super) fn leads_back(pools: &Pools, pool: &Pool) -> bool {
     !is_vm(pool) || pools.image_for(&pool.labels).is_some_and(|found| ptr::eq(found, pool))
 }
 

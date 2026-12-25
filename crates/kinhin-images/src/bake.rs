@@ -3,6 +3,8 @@
 //! The scripts go over standard input. The one with the `kinhin-toolchain` command alone has 256 KB, twice what Linux
 //! takes as one argument, and the user's may hold a token, which an argument would show to everyone.
 
+mod add;
+
 use std::time::Duration;
 
 use kinhin_core::command::{Command, TIMED_OUT};
@@ -15,7 +17,7 @@ use tokio_util::sync::CancellationToken;
 use crate::linux::{LinuxScripts, PROVISION_FAILED, TOOLCHAINS_FAILED, toolchains_notice};
 use crate::registry::{Reference, is_digest};
 use crate::step::{failure, log_output};
-use crate::{DockerBake, ImageError};
+use crate::{BaseImage, DockerBake, ImageError};
 
 pub(crate) const COMPONENT: &str = "docker-image";
 /// How long a command may take that only asks or changes something small.
@@ -66,26 +68,17 @@ impl Bake<'_> {
 
     async fn make(&self, cancel: &CancellationToken) -> Result<Option<String>, ImageError> {
         let log = &self.tool.services().log;
-        self.start(cancel).await?;
+        self.start(&self.order.base, cancel).await?;
         self.await_ready(cancel).await?;
         let digest = self.base_digest(cancel).await?;
         self.require_apt(cancel).await?;
 
         log.info(COMPONENT, "installing runner agents");
-        let LinuxScripts {
-            install,
-            toolchains,
-            provision,
-        } = &self.scripts;
+        let LinuxScripts { install, provision, .. } = &self.scripts;
         self.script("", RUN_SCRIPT, install.clone().into_bytes(), cancel)
             .await?;
 
-        if let Some(toolchains) = toolchains {
-            log.info(COMPONENT, &toolchains_notice(toolchains));
-            let script = toolchains.script.clone().into_bytes();
-            let output = self.script(TOOLCHAINS_FAILED, RUN_SCRIPT, script, cancel).await?;
-            log_output(self.tool.services(), COMPONENT, "managed toolchain output", &output);
-        }
+        self.install_toolchains(cancel).await?;
         if let Some(script) = provision {
             log.info(
                 COMPONENT,
@@ -95,15 +88,27 @@ impl Bake<'_> {
             let output = self.script(PROVISION_FAILED, RUN_USER_SCRIPT, text, cancel).await?;
             log_output(self.tool.services(), COMPONENT, "provision script output", &output);
         }
-        self.commit(cancel).await?;
+        self.commit(&[format!("CMD {IDLE_COMMAND}")], cancel).await?;
         Ok(digest)
     }
 
-    /// Starts the container. It ends by itself when kinhin is killed and cannot remove it.
-    async fn start(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
+    async fn install_toolchains(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
+        let Some(toolchains) = &self.scripts.toolchains else {
+            return Ok(());
+        };
+        let log = &self.tool.services().log;
+        log.info(COMPONENT, &toolchains_notice(toolchains));
+        let script = toolchains.script.clone().into_bytes();
+        let output = self.script(TOOLCHAINS_FAILED, RUN_SCRIPT, script, cancel).await?;
+        log_output(self.tool.services(), COMPONENT, "managed toolchain output", &output);
+        Ok(())
+    }
+
+    /// Starts the container from `base`. It ends by itself when kinhin is killed and cannot remove it.
+    async fn start(&self, base: &BaseImage, cancel: &CancellationToken) -> Result<(), ImageError> {
         let DockerBake { platform, .. } = self.order;
         let log = &self.tool.services().log;
-        let base = self.order.base.argument();
+        let base = base.argument();
         log.info(COMPONENT, &format!("starting scratch container from {base}"));
         if *platform != LinuxPlatform::native(ARCH) {
             log.warn(COMPONENT, LinuxPlatform::EMULATION_NOTICE);
@@ -207,14 +212,14 @@ impl Bake<'_> {
         )))
     }
 
-    /// Gives the image its name, and removes the one that had it before.
-    async fn commit(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
+    /// Makes the image with these `changes` to its settings and gives it its name. The one that had it before is removed.
+    async fn commit(&self, changes: &[String], cancel: &CancellationToken) -> Result<(), ImageError> {
         let target = self.order.target.as_str();
         let log = &self.tool.services().log;
         log.info(COMPONENT, &format!("committing target image {target}"));
         let before = self.image_id(target, cancel).await?;
-        let idle = format!("CMD {IDLE_COMMAND}");
-        let arguments = ["commit", "--change", &idle, &self.scratch, target];
+        let changes = changes.iter().flat_map(|change| ["--change", change]);
+        let arguments = ["commit"].into_iter().chain(changes).chain([&*self.scratch, target]);
         let result = self.docker(arguments, self.order.step_timeout, cancel).await?;
         if !result.succeeded() {
             return Err(provisioning(format!(

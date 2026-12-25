@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[cfg_attr(unix, path = "os/unix.rs")]
 #[cfg_attr(windows, path = "os/windows.rs")]
@@ -103,6 +103,15 @@ pub struct DiskSpace {
     pub total: u64,
 }
 
+/// The volume that holds a path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Volume {
+    /// Where it is mounted, such as `/` or `/Volumes/Storage`.
+    pub mount_point: PathBuf,
+    /// It does not keep who owns a file, as macOS sets up an external disk. Always false on other systems.
+    pub ignores_ownership: bool,
+}
+
 /// The machine. [`SystemOs`] is the real one.
 ///
 /// Every method is one system call and none retries: a caller handles [`io::ErrorKind::Interrupted`] itself.
@@ -158,6 +167,8 @@ pub trait Os: Send + Sync {
     /// Whether nothing can be written to the volume that holds `path`, such as a disk image. Always false on Windows, where
     /// nothing asks yet.
     fn is_read_only_volume(&self, path: &Path) -> io::Result<bool>;
+    /// The volume that holds `path`, which must exist.
+    fn volume(&self, path: &Path) -> io::Result<Volume>;
     /// Fills `buffer` with unpredictable bytes.
     fn random(&self, buffer: &mut [u8]) -> io::Result<()>;
     /// The user id this process acts as; always 0 on Windows, which has none.
@@ -255,6 +266,10 @@ impl Os for SystemOs {
 
     fn is_read_only_volume(&self, path: &Path) -> io::Result<bool> {
         platform::is_read_only_volume(path)
+    }
+
+    fn volume(&self, path: &Path) -> io::Result<Volume> {
+        platform::volume(path)
     }
 
     fn random(&self, buffer: &mut [u8]) -> io::Result<()> {

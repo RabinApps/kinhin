@@ -13,7 +13,9 @@ use kinhin_core::command::{Command, CommandError};
 use kinhin_core::host;
 #[cfg(unix)]
 use kinhin_daemon::JobOutput;
-use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine, Workshop};
+use kinhin_daemon::{
+    HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine, WantedContainers, Workshop,
+};
 use kinhin_domain::{
     AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RepoRoute,
     RuntimeHealth, RuntimeId, Secret, StepPairings, Timestamp,
@@ -234,6 +236,9 @@ async fn the_doctor_asks_apples_container() {
         ..container.section.clone()
     };
     container.named_pools = vec![named("a", "runner"), named("b", "other"), named("c", "runner")];
+    world.configure(CONFIG);
+    let mut config = workshop.config().unwrap();
+    config.container = Some(container);
     let mac = HostFacts {
         os: HostOs::MacOs,
         arch: HostArch::X86_64,
@@ -243,11 +248,15 @@ async fn the_doctor_asks_apples_container() {
         os: HostOs::Linux,
         ..mac
     };
-    assert_eq!(machine.container_findings(&linux, Some(&container)).await, None);
-    assert_eq!(machine.container_findings(&mac, None).await, None);
+    let any = WantedContainers::Any;
+    assert_eq!(
+        machine.container_findings(&mac, None, WantedContainers::Used).await,
+        None
+    );
+    assert_eq!(machine.container_findings(&linux, Some(&config), any).await, None);
     assert_eq!(runner.calls().len(), 0);
 
-    let found = machine.container_findings(&mac, Some(&container)).await.unwrap();
+    let found = machine.container_findings(&mac, Some(&config), any).await.unwrap();
     assert_eq!(found.health, RuntimeHealth::Ready);
     assert_eq!(found.missing_images, Some(Ok(vec!["other".to_owned()])));
     assert!(found.program.is_some() && found.blocked.is_some() && !found.has_kernel);
@@ -256,22 +265,35 @@ async fn the_doctor_asks_apples_container() {
         .join("Library/Application Support/com.apple.container/kernels");
     std::fs::create_dir_all(&kernels).unwrap();
     std::fs::write(kernels.join("default.kernel-arm64"), "").unwrap();
-    let found = machine.container_findings(&mac, Some(&container)).await.unwrap();
+    let found = machine.container_findings(&mac, Some(&config), any).await.unwrap();
     assert!(found.has_kernel);
     assert!(found.missing_images.unwrap().unwrap_err().contains("denied"));
     // One that does not work is not asked about images.
-    let found = machine.container_findings(&mac, Some(&container)).await.unwrap();
+    let found = machine.container_findings(&mac, Some(&config), any).await.unwrap();
     assert!(!found.health.is_ready() && found.missing_images.is_none());
 
+    // The disk that the config names is away, so nothing is asked.
+    let asked = runner.calls().len();
+    config.storage.container_app_root = Some("/Volumes/kinhin-test-away/container".to_owned());
+    let found = machine.container_findings(&mac, Some(&config), any).await.unwrap();
+    let RuntimeHealth::Broken(why) = found.health else {
+        panic!("its disk is away");
+    };
+    assert!(
+        why.contains("container_app_root") && why.contains("is not mounted"),
+        "{why}"
+    );
+    assert_eq!((found.has_kernel, runner.calls().len()), (false, asked));
+
     // Another system has none, and there is one also for what an earlier config left.
-    assert!(machine.containers_on(HostOs::Linux, Some(&container)).is_none());
+    assert!(machine.containers_on(HostOs::Linux, Some(&config)).is_none());
     let runtime = machine.containers_on(HostOs::MacOs, None).unwrap();
     assert_eq!(runtime.id(), RuntimeId::AppleContainer);
     let is_mac = cfg!(target_os = "macos");
-    assert_eq!(machine.apple_runtime(Some(&container)).is_some(), is_mac);
+    assert_eq!(machine.apple_runtime(&config).is_some(), is_mac);
     machine.path = None;
     machine.home = folder.join("nobody");
-    assert_eq!(machine.examine_container(Some(&container)).await.is_some(), is_mac);
+    assert_eq!(machine.examine_container(Some(&config), any).await.is_some(), is_mac);
 }
 
 /// The Tart parts of `SetupStatusComputerTests`, and what an engine gets.
@@ -350,9 +372,12 @@ async fn the_doctor_asks_tart() {
         ..kinhin_config::Image::default()
     };
     config.images = vec![named("base"), named("other")];
-    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap().named;
-    let expected = [("base", TartImage::Local), ("other", TartImage::Missing)];
-    assert_eq!(found, expected.map(|(name, place)| (name.to_owned(), place)).into());
+    config.image.base_image = Some("ghcr.io/a/b".to_owned());
+    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+    assert_eq!(found.base, Some(TartImage::Registry));
+    config.image.base_image = None;
+    let expected = [("base", TartImage::Local), ("other", TartImage::Missing)].map(|(name, at)| (name.to_owned(), at));
+    assert_eq!(found.named, expected.into());
     config.images.clear();
     // Where the config says that it is.
     config.guest.tart_path = Some(tart.to_string_lossy().into_owned());
@@ -375,7 +400,7 @@ async fn the_doctor_asks_tart() {
         )
         .await;
     let away = started.unwrap_err().to_string();
-    assert!(away.contains("big is not there, so no VM was made"), "{away}");
+    assert!(away.contains("the volume /Volumes/big is not mounted"), "{away}");
     let is_mac = cfg!(target_os = "macos");
     assert_eq!(machine.tart_runtime(&config).is_some(), is_mac);
     machine.path = None;

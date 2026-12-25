@@ -5,6 +5,8 @@ use serde_json::{Map, Value, json};
 
 use super::*;
 
+mod runtimes;
+
 fn facts(os: HostOs) -> HostFacts {
     HostFacts {
         os,

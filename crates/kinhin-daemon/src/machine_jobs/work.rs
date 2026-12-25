@@ -1,28 +1,29 @@
 //! What each job does, with the parts that `kinhin setup repair` and `kinhin image prepare` use too.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use kinhin_config::Config;
 use kinhin_core::host;
+use kinhin_core::storage::{StoragePlace, require_storage};
 use kinhin_domain::RuntimeId;
 use kinhin_features::sandbox::Sandbox;
 use kinhin_features::tasks::{OneCommand, TaskRunner};
+use kinhin_runtimes::ContainerStart;
 use kinhin_schema::rpc::MachineJobKind;
 use tokio_util::sync::CancellationToken;
 
 use super::output::OutputWriter;
 use super::reset::Erasure;
+use super::video::VideoBuild;
 use super::workflow::WorkflowTest;
 use super::{Halt, JobOutput, SandboxPart, Subject, command, sandbox};
 use crate::tools::{ContainerSurvey, Installation};
-use crate::workshop::usual_container;
+use crate::workshop::{WantedContainers, container_of, usual_container};
 use crate::{
     AppleBake, Client, ImageError, Images, InstallableTool, MachineJob, Refusal, TartBake, ToolInstallError,
     ToolInstaller, Workshop,
 };
-
-/// Starts the service of Apple's `container`. It asks for no kernel, but gets the one that its makers recommend.
-const START_CONTAINER: &str = "container system start --enable-kernel-install";
 
 /// Work that can start: everything that can be known to be wrong was looked at.
 pub(crate) struct Work {
@@ -33,13 +34,21 @@ pub(crate) struct Work {
 
 enum Task {
     Install(ToolInstaller, Installation),
-    StartContainer(ToolInstaller, Box<Workshop>),
+    StartContainer(ToolInstaller, Box<ServiceStart>),
     Image(Box<Images>, ImageOrder),
     Sandbox(Box<Sandbox>, ToolInstaller),
     SandboxUsers,
     Command(Box<TaskRunner>, OneCommand),
     Reset(Box<Erasure>),
     Workflow(Box<WorkflowTest>),
+    Video(Box<VideoBuild>),
+}
+
+/// The start of the service of Apple's `container`.
+struct ServiceStart {
+    workshop: Workshop,
+    /// What says where it keeps everything.
+    config: Option<Config>,
 }
 
 /// What makes an image.
@@ -74,6 +83,10 @@ impl Workshop {
             MachineJob::TestWorkflow { path, job } => {
                 let task = Task::Workflow(Box::new(WorkflowTest::plan(self, path, job).await?));
                 Ok(Work::of(MachineJobKind::TestWorkflow, output, task))
+            }
+            MachineJob::MakeVideo { repository, options } => {
+                let task = Task::Video(Box::new(VideoBuild::plan(self, repository, *options).await?));
+                Ok(Work::of(MachineJobKind::MakeVideo, output, task))
             }
             MachineJob::Unknown(kind) => Err(Refusal::new(not_there(&kind))),
         }
@@ -121,12 +134,6 @@ impl Workshop {
     async fn start_container(&self, output: Arc<JobOutput>) -> Result<Work, Refusal> {
         let (installer, config) = self.installer(&output).await?;
         installer.require(InstallableTool::Container)?;
-        if config.is_some_and(|config| config.storage.container_app_root.is_some()) {
-            // It would put everything into another place than the config says.
-            let text = "this version of kinhin does not have `container_app_root:` — take it out of the config, or start the \
-                        service in a terminal with: container system start --app-root FOLDER";
-            return Err(Refusal::new(text));
-        }
         Ok(Work {
             subject: Subject {
                 kind: MachineJobKind::StartContainerService,
@@ -134,7 +141,13 @@ impl Workshop {
                 image: None,
             },
             output,
-            task: Task::StartContainer(installer, Box::new(self.clone())),
+            task: Task::StartContainer(
+                installer,
+                Box::new(ServiceStart {
+                    workshop: self.clone(),
+                    config,
+                }),
+            ),
         })
     }
 
@@ -200,11 +213,7 @@ fn order(images: &Images, runtime: RuntimeId, name: Option<&str>) -> Result<(Ima
 
 /// Why this version does no work of this `kind`.
 fn not_there(kind: &str) -> String {
-    let why = match kind {
-        "make_video" => "it makes no videos",
-        _ => "it does not know such work",
-    };
-    format!("this version of kinhin has no job '{kind}': {why}")
+    format!("this version of kinhin has no job '{kind}': it does not know such work")
 }
 
 impl Work {
@@ -227,14 +236,7 @@ impl Work {
                 let done = installer.carry_out(&installation, &cancel, &mut say).await;
                 done.map_err(|error| halt(&error, installation.command))
             }
-            Task::StartContainer(installer, workshop) => {
-                output.say(START_CONTAINER);
-                let started = installer.run(START_CONTAINER, &cancel).await;
-                started.map_err(|error| halt(&error, Some(START_CONTAINER.to_owned())))?;
-                workshop.check_container().await?;
-                output.say("the container service runs");
-                Ok(())
-            }
+            Task::StartContainer(installer, start) => start.carry_out(&installer, &output, &cancel).await,
             Task::Image(images, order) => {
                 let made = match &order {
                     ImageOrder::Docker => Box::pin(images.prepare(&images.bake, &cancel)).await,
@@ -263,16 +265,55 @@ impl Work {
             }
             Task::Reset(erasure) => Box::pin(erasure.carry_out(&output, &cancel)).await,
             Task::Workflow(test) => Box::pin(test.carry_out(&output, &cancel)).await,
+            Task::Video(build) => Box::pin(build.carry_out(&output, &cancel)).await,
         }
     }
 }
 
-impl Workshop {
+impl ServiceStart {
+    async fn carry_out(
+        &self,
+        installer: &ToolInstaller,
+        output: &JobOutput,
+        cancel: &CancellationToken,
+    ) -> Result<(), Halt> {
+        let root = self.require_root().await?;
+        let ContainerStart { words, line } = ContainerStart::new(root.as_deref());
+        output.say(&line);
+        let started = installer.run_words(&words, cancel).await;
+        started.map_err(|error| halt(&error, Some(line)))?;
+        self.check().await?;
+        output.say("the container service runs");
+        Ok(())
+    }
+
+    /// The folder of the config, whose disk has to be there: the service would make the folder on the start disk.
+    async fn require_root(&self) -> Result<Option<PathBuf>, Halt> {
+        let root = self
+            .config
+            .as_ref()
+            .and_then(|config| config.storage.container_app_root.as_ref());
+        let Some(root) = root.map(PathBuf::from) else {
+            return Ok(None);
+        };
+        let looked = self
+            .workshop
+            .away(move |workshop| require_storage(&*workshop.os, StoragePlace::ContainerAppRoot, &root).map(|()| root));
+        let problem = |problem: String| Halt::Failed { problem, command: None };
+        let checked = looked.await.map_err(|error| problem(error.reason().to_owned()))?;
+        checked.map(Some).map_err(|error| problem(error.to_string()))
+    }
+
     /// Its command can succeed although nothing starts.
-    async fn check_container(&self) -> Result<(), Halt> {
-        let container = usual_container();
-        let found = self.outside.examine_container(Some(&container)).await;
-        let problem = found.and_then(|found| ContainerSurvey::new(&container, Vec::new(), found).problem());
+    async fn check(&self) -> Result<(), Halt> {
+        let config = self.config.as_ref();
+        let found = self
+            .workshop
+            .outside
+            .examine_container(config, WantedContainers::Any)
+            .await;
+        let survey = found.map(|found| ContainerSurvey::new(&container_of(config), Vec::new(), found));
+        let problem = survey.and_then(|survey| survey.problem());
         problem.map_or(Ok(()), |problem| Err(Halt::Failed { problem, command: None }))
     }
 }

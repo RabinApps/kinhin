@@ -3,9 +3,10 @@
 use std::env::{join_paths, split_paths};
 use std::ffi::OsString;
 use std::net::Ipv4Addr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
+use kinhin_core::storage::{StoragePlace, require_storage};
 use kinhin_domain::{InstanceId, IsolationMode, RepoRoute, RuntimeError};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
@@ -67,16 +68,11 @@ impl TartRuntime {
 
     /// Tart makes its folder where there is none. On a disk that is away that would fill the start disk.
     pub(super) fn require_home(&self) -> Result<(), RuntimeError> {
-        let external = self
-            .settings
-            .tart_home
-            .as_ref()
-            .filter(|home| home.starts_with("/Volumes"));
-        let volume = external.map(|home| home.components().take(3).collect::<PathBuf>());
-        match volume {
-            Some(volume) if self.host.files.metadata(&volume).is_err() => Err(Error::TartHomeAway(volume).into()),
-            Some(_) | None => Ok(()),
-        }
+        let Some(home) = &self.settings.tart_home else {
+            return Ok(());
+        };
+        let checked = require_storage(&*self.host.files, StoragePlace::TartHome, home);
+        Ok(checked.map_err(Error::Storage)?)
     }
 
     pub(super) async fn resize(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {

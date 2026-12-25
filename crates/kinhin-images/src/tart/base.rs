@@ -40,6 +40,23 @@ impl TartBase {
         }
     }
 
+    /// Whether Cirrus Labs publishes it: `isKnownSource` in Swift. Any version of their macOS images counts, also one whose
+    /// tag is gone.
+    #[must_use]
+    pub fn is_known(&self) -> bool {
+        self.reference.strip_prefix(REPOSITORY).is_some_and(|name| {
+            let is_pinned = self.digest.is_some() && name.starts_with("macos-");
+            is_pinned || name.strip_suffix(":latest").is_some_and(is_published)
+        })
+    }
+
+    /// Whether the same name can be another image tomorrow: `isMutableTag` in Swift.
+    #[must_use]
+    pub fn drifts(&self) -> bool {
+        let has_tag = untagged(&self.reference) != self.reference;
+        self.digest.is_none() && !self.is_local() && (!has_tag || self.reference.ends_with(":latest"))
+    }
+
     /// Whether it is another VM on this Mac.
     pub(crate) fn is_local(&self) -> bool {
         !self.reference.contains('/')
@@ -96,6 +113,25 @@ mod tests {
         }
         assert!(TartBase::new("ubuntu").is_local());
         assert!(!TartBase::configured(Some("ubuntu")).is_local());
+    }
+
+    // TartBaseImageTests on isKnownSource and isMutableTag
+    #[test]
+    fn a_published_image_is_known_and_a_latest_one_drifts() {
+        for (name, is_known, drifts) in [
+            ("macos-tahoe-base", true, true),
+            ("ghcr.io/cirruslabs/ubuntu:latest", true, true),
+            ("ghcr.io/cirruslabs/ubuntu:latest@sha256:aa", true, false),
+            ("ghcr.io/cirruslabs/macos-tahoe-xcode:26@sha256:aa", true, false),
+            ("ghcr.io/cirruslabs/macos-tahoe-xcode:26", false, false),
+            ("ghcr.io/cirruslabs/arch:latest", false, true),
+            ("localhost:5000/base", false, true),
+            ("me/base:1", false, false),
+            ("my-vm", false, false),
+        ] {
+            let base = TartBase::configured(Some(name));
+            assert_eq!((base.is_known(), base.drifts()), (is_known, drifts), "{name}");
+        }
     }
 
     #[test]

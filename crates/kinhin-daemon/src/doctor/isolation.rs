@@ -2,7 +2,7 @@
 //! `security` and `blockedTasks` of the report. `DoctorReportBuilder+Sections.swift` and
 //! `DoctorReportBuilder+RuntimeSections.swift`.
 //!
-//! Tart, Apple containers and the shared toolchain cache have advice of their own in Swift. This engine has none of them.
+//! What Softnet adds to `security` is in `doctor/tart.rs`.
 
 use std::collections::BTreeMap;
 
@@ -123,6 +123,12 @@ pub(super) fn security(config: &Config, found: &IsolationFindings, docker: &Dock
     warnings.extend(insecure.iter().map(|name| {
         format!("account '{name}' sends its access token over plain http (allow_insecure_http): use https if you can")
     }));
+    let modes = config.accounts.iter().map(|account| config.required_isolation(account));
+    if !config.vm.ephemeral && modes.into_iter().any(|mode| mode != IsolationMode::Strict) {
+        let text = "vm.ephemeral is false: a VM or container that is not `isolation: strict` serves one job after \
+                    another, and each job finds what the last one left";
+        warnings.push(text.to_owned());
+    }
     let isolation = isolation(config);
     warnings.extend(isolation.unisolated.iter().map(|scope| {
         format!("isolation: none for {scope}: jobs there get no isolation from this machine or each other")
@@ -142,6 +148,10 @@ pub(super) fn security(config: &Config, found: &IsolationFindings, docker: &Dock
             && entries
                 .iter()
                 .all(|(key, _)| !["docker", "container"].contains(&key.as_str())),
+        // The report adds what it knows of Tart.
+        softnet_enabled: None,
+        softnet_installed: None,
+        softnet_required: None,
         refused_accounts: accounts.iter().map(|account| account.name.clone()).collect(),
         warnings,
     }

@@ -325,18 +325,24 @@ impl ToolInstaller {
     /// When one fails or is cancelled.
     pub(crate) async fn run(&self, line: &str, cancel: &CancellationToken) -> Result<(), ToolInstallError> {
         for command in line.split(" && ") {
-            self.run_one(command, cancel).await?;
+            let words: Vec<_> = command.split_whitespace().map(str::to_owned).collect();
+            self.run_words(&words, cancel).await?;
         }
         Ok(())
     }
 
-    async fn run_one(&self, line: &str, cancel: &CancellationToken) -> Result<(), ToolInstallError> {
+    /// Runs the program that the first of `words` names with the others as its arguments.
+    ///
+    /// # Errors
+    /// When it fails or is cancelled.
+    pub(crate) async fn run_words(&self, words: &[String], cancel: &CancellationToken) -> Result<(), ToolInstallError> {
         let failed = |why: String| ToolInstallError::Failed {
-            command: line.to_owned(),
+            command: words.join(" "),
             why,
         };
-        let mut words = line.split_whitespace();
-        let name = words.next().unwrap_or_default();
+        let (name, arguments) = words
+            .split_first()
+            .map_or(("", &[][..]), |(name, rest)| (name.as_str(), rest));
         // The runner does not search the PATH, where a job could have put something else.
         let program = (self.find)(name).ok_or_else(|| match name {
             "brew" => ToolInstallError::NoHomebrew,
@@ -346,7 +352,7 @@ impl ToolInstaller {
         let command = Command {
             timeout: COMMAND_TIME,
             environment: path.map(|path| ("PATH".to_owned(), path)).collect(),
-            ..Command::new(program, words)
+            ..Command::new(program, arguments.iter().cloned())
         };
         match self.runner.run(&command, cancel).await {
             Ok(result) if result.succeeded() => Ok(()),

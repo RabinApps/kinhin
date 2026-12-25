@@ -1,6 +1,9 @@
 //! The jobs that come over a session.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use kinhin_domain::{Forge as _, ForgeRegistration, ListenerForge as _, RuntimeId};
+use kinhin_forges::github::ScaleSetTarget;
 use serde_json::json;
 
 use super::{Fake, LONG, event, target};
@@ -201,4 +204,25 @@ async fn each_scale_set_has_its_runtime() {
             .await
             .starts_with("kinhin: scale-set session is not active")
     );
+}
+
+#[tokio::test]
+async fn a_scale_set_without_its_image_is_offered_nothing() {
+    let of_image = ScaleSetTarget {
+        image: Some("ci-a".to_owned()),
+        ..target("kinhin", RuntimeId::Docker, &["linux"])
+    };
+    let fake = Fake::with(&[of_image], LONG).await;
+    let offers = [event("JobAvailable", 11, &json!({}))];
+    fake.message(0, 0, &offers);
+    let slots = BTreeMap::from([(RuntimeId::Docker, 1)]);
+    fake.forge.offer(&slots, &BTreeSet::from(["ci-a".to_owned()]));
+    fake.forge.start_listeners().await;
+    fake.until_seen("lastMessageId=0").await;
+    assert_eq!(fake.seen("acquirejobs"), [""; 0]);
+
+    // Another image that is missing is no reason to wait.
+    fake.forge.offer(&slots, &BTreeSet::from(["ci-b".to_owned()]));
+    fake.until_seen("acquirejobs").await;
+    fake.forge.stop_listeners().await;
 }

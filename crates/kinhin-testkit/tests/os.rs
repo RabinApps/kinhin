@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
 
-use kinhin_core::os::{FileKind, OpenHow, Os, SystemOs};
+use kinhin_core::os::{FileKind, OpenHow, Os, SystemOs, Volume};
 use kinhin_testkit::os::{Call, FaultyOs, Recorded};
 use tempfile::tempdir;
 
@@ -84,6 +84,13 @@ fn conforms(os: &dyn Os) {
 
     // The tests just wrote to it.
     assert!(!os.is_read_only_volume(root.path()).unwrap());
+
+    // Nobody knows which one it is, but it holds the folder.
+    let volume = os.volume(root.path()).unwrap();
+    assert!(volume.mount_point.is_dir() && !volume.ignores_ownership, "{volume:?}");
+    assert_eq!(os.volume(&volume.mount_point).unwrap(), volume);
+    let missing = os.volume(&root.path().join("none")).unwrap_err();
+    assert_eq!(missing.kind(), ErrorKind::NotFound);
 
     on_this_system(os, root.path());
 }
@@ -190,6 +197,7 @@ fn each_call_fails_when_planned_and_only_then() {
         TryLockExclusive => os.try_lock_exclusive(&lock_files[1]);
         TryLockShared => os.try_lock_shared(&lock_files[2]);
         IsReadOnlyVolume => os.is_read_only_volume(root.path());
+        Volume => os.volume(root.path());
         Random => os.random(&mut buffer);
         Rename => os.rename(&path, &root.path().join("moved"));
         RemoveFile => os.remove_file(&root.path().join("moved"));
@@ -262,6 +270,12 @@ fn users_owners_and_transfer_sizes_can_be_set() {
     os.report_owner(502);
     os.limit_transfers(2);
     os.report_read_only_volumes();
+    let volume = Volume {
+        mount_point: "/Volumes/Storage".into(),
+        ignores_ownership: true,
+    };
+    os.report_volume(volume.clone());
+    assert_eq!(os.volume(root.path()).unwrap(), volume);
 
     assert!(os.is_read_only_volume(root.path()).unwrap());
     assert_eq!(os.effective_user(), 501);
@@ -283,4 +297,26 @@ fn a_folder_can_stand_for_the_whole_disk() {
     os.create_dir(Path::new("/private"), 0o700).unwrap();
     assert!(root.path().join("private").is_dir());
     assert!(os.metadata(&root.path().join("private")).is_ok());
+}
+
+#[test]
+fn a_fault_can_be_for_one_file() {
+    let root = tempdir().unwrap();
+    let at = |name: &str| root.path().join(name);
+    let os = FaultyOs::new();
+    os.fail_for(&at("file"), Call::Open, 2, ErrorKind::StorageFull);
+    let made = at("made");
+    let note = made.clone();
+    os.before_for(&at("file"), Call::Open, 1, move || fs::write(note, "").unwrap());
+    os.open(&at("other"), SHARED).unwrap();
+    os.open(&at(".other.1.tmp"), SHARED).unwrap();
+    os.open(&at(".file.1"), SHARED).unwrap();
+    assert!(!made.exists());
+    os.open(&at(".file.1.tmp"), SHARED).unwrap();
+    assert!(made.exists());
+    assert_eq!(os.open(&at("file"), SHARED).unwrap_err().kind(), ErrorKind::StorageFull);
+
+    // A path without a name is no file.
+    os.fail_for(&at("file"), Call::Metadata, 1, ErrorKind::StorageFull);
+    os.metadata(Path::new("/")).unwrap();
 }

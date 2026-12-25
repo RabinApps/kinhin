@@ -1,15 +1,18 @@
 //! `baked-images.json`: what each image was made from. Ported from `BakedImageStore.swift`; both engines and the command
 //! write it, so it is read again before every use.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
+use kinhin_config::split_spec;
 use kinhin_core::clock::Clock;
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
-use kinhin_domain::Iso8601Date;
+use kinhin_domain::{Iso8601Date, ToolchainsConfig};
 use serde::{Deserialize, Serialize};
 
+use crate::docker::entries;
 use crate::project::ProjectImages;
 use crate::records::Records;
 
@@ -92,6 +95,40 @@ impl BakedImages {
             (history(Some(digest), known), toolchains.flatten())
         })
         .await;
+    }
+
+    /// Those of `toolchains` that the image with the key `image` does not have yet, or in another version.
+    pub async fn missing(&self, image: &str, toolchains: &ToolchainsConfig) -> Vec<String> {
+        let record = self.of(image).await;
+        let baked = record.and_then(|record| record.toolchains).unwrap_or_default();
+        // A record can list several versions of one tool. The last one is what the image runs.
+        let latest: BTreeMap<&str, &String> = baked.iter().map(|entry| (split_spec(entry).0, entry)).collect();
+        let is_missing = |entry: &String| latest.get(split_spec(entry).0) != Some(&entry);
+        entries(toolchains).into_iter().filter(is_missing).collect()
+    }
+
+    /// Remembers that `image` got the toolchains `added` on top. What it was made from and when stays: that says how old
+    /// the rest of it is. `source` is for an image without a record.
+    pub(crate) async fn added(&self, image: &str, source: &str, added: Vec<String>) {
+        let (image, source) = (image.to_owned(), source.to_owned());
+        let add = move |records: &mut Vec<BakedImage>, now| {
+            let is_replaced = |entry: &String| added.iter().any(|new| split_spec(new).0 == split_spec(entry).0);
+            if let Some(record) = records.iter_mut().find(|record| record.image == image) {
+                let mut toolchains = record.toolchains.take().unwrap_or_default();
+                toolchains.retain(|entry| !is_replaced(entry));
+                toolchains.extend(added);
+                record.toolchains = Some(toolchains);
+            } else {
+                records.push(BakedImage {
+                    image,
+                    source,
+                    digests: Vec::new(),
+                    baked_at: now,
+                    toolchains: Some(added),
+                });
+            }
+        };
+        self.records.change(add).await;
     }
 
     /// Forgets `image`, which is gone.

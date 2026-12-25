@@ -9,13 +9,15 @@ use kinhin_config::{Edit, EntryList, ScheduleDraft, Setting, TaskDraft, TaskSecr
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_daemon::{
     Answer, Call, ConfigChange, DRAIN_LEASE, Handler, InstallableTool, MachineJob, ProbeTarget, Refusal, ResetScope,
-    SandboxPart, TaskChange, TokenOwner,
+    SandboxPart, TaskChange, TokenOwner, VideoCall,
 };
 use kinhin_domain::AccountName;
+use kinhin_features::video::BuildOptions;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ForgeId, PipelineLogRequest, QueuedJobRequest,
-    RpcMethod, RpcResponse, RuntimeId, ToolchainsInspectRequest,
+    RpcMethod, RpcResponse, RuntimeId, ToolchainsInspectRequest, VideoCreateRequest, VideoMusicAddRequest,
+    VideoMusicSearchRequest, VideoProjectsRequest,
 };
 use serde::ser::{Error as _, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -23,7 +25,9 @@ use serde_json::{Value, json};
 use crate::support::{Daemon, Engine, Setup, done, lines, log_with, refused, shown};
 
 const NEEDS_ID: &str = r#"expected {"id": "..."}"#;
-const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."} or {"kind": "test_workflow", "path": "...", "job"?: "..."}"#;
+const NEEDS_TRACK: &str =
+    r#"expected {"repository": "...", "video": "...", "track": "...", "volume"?: 0.35, "allowAttribution"?: false}"#;
+const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."}, {"kind": "test_workflow", "path": "...", "job"?: "..."} or {"kind": "make_video", "repository": "...", "video": "...", "fast"?: false}"#;
 
 fn id(text: &str) -> String {
     text.to_owned()
@@ -136,6 +140,29 @@ fn calls_about_toolchains() -> [(RpcMethod, Option<Value>, Call); 3] {
     ]
 }
 
+/// The jobs that make a video.
+fn video_jobs() -> [(Value, MachineJob); 2] {
+    [
+        (
+            json!({"kind": "make_video", "repository": "/work", "video": "launch"}),
+            MachineJob::MakeVideo {
+                repository: id("/work"),
+                options: Box::new(BuildOptions::of("launch")),
+            },
+        ),
+        (
+            json!({"kind": "make_video", "repository": "/work", "video": "launch", "fast": true}),
+            MachineJob::MakeVideo {
+                repository: id("/work"),
+                options: Box::new(BuildOptions {
+                    fast: true,
+                    ..BuildOptions::of("launch")
+                }),
+            },
+        ),
+    ]
+}
+
 /// The ones about long work on the machine.
 fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
     let install = |tool, method: Option<&str>| MachineJob::Install {
@@ -212,15 +239,15 @@ fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
             },
         ),
         // The refusal names it.
-        (json!({"kind": "make_video"}), MachineJob::Unknown(id("make_video"))),
+        (json!({"kind": "dance"}), MachineJob::Unknown(id("dance"))),
     ];
+    let starts = starts.into_iter().chain(video_jobs());
     let starts = starts.map(|(asked, job)| (RpcMethod::JobStart, Some(asked), Call::JobStart(job)));
     let status = |asked, id: Option<&str>, after_line| {
         let id = id.map(self::id);
         (RpcMethod::JobStatus, Some(asked), Call::JobStatus { id, after_line })
     };
     starts
-        .into_iter()
         .chain([
             status(json!({"id": "a", "afterLine": 7}), Some("a"), 7),
             status(json!({"afterLine": -7}), None, 0),
@@ -288,7 +315,7 @@ fn calls_about_tokens() -> [(RpcMethod, Option<Value>, Call); 5] {
 }
 
 /// The ones about tasks and their runs.
-fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 11] {
+fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 15] {
     let named = Some(json!({"id": "vm"}));
     let nightly = Some(json!({"name": "nightly"}));
     [
@@ -310,6 +337,40 @@ fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 11] {
             Call::WorkflowRead {
                 path: id("/work/ci.yml"),
             },
+        ),
+        (
+            RpcMethod::VideoProjects,
+            Some(json!({"repository": "/work"})),
+            Call::Video(VideoCall::Projects(VideoProjectsRequest {
+                repository: id("/work"),
+            })),
+        ),
+        (
+            RpcMethod::VideoCreate,
+            Some(json!({"repository": "/work", "video": "launch"})),
+            Call::Video(VideoCall::Create(VideoCreateRequest {
+                repository: id("/work"),
+                video: id("launch"),
+            })),
+        ),
+        (
+            RpcMethod::VideoMusicSearch,
+            Some(json!({"query": "calm"})),
+            Call::Video(VideoCall::SearchMusic(VideoMusicSearchRequest {
+                allow_attribution: None,
+                query: id("calm"),
+            })),
+        ),
+        (
+            RpcMethod::VideoMusicAdd,
+            Some(json!({"repository": "/work", "video": "launch", "track": "t", "volume": 1.5})),
+            Call::Video(VideoCall::AddMusic(VideoMusicAddRequest {
+                allow_attribution: None,
+                repository: id("/work"),
+                track: id("t"),
+                video: id("launch"),
+                volume: Some(1.5),
+            })),
         ),
         (
             RpcMethod::TaskCheck,
@@ -552,6 +613,16 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
         (RpcMethod::TaskCheckReport, NEEDS_ID),
         (RpcMethod::TaskAnalyze, r#"expected {"path": "..."}"#),
         (RpcMethod::WorkflowRead, r#"expected {"path": "..."}"#),
+        (RpcMethod::VideoProjects, r#"expected {"repository": "..."}"#),
+        (
+            RpcMethod::VideoCreate,
+            r#"expected {"repository": "...", "video": "..."}"#,
+        ),
+        (
+            RpcMethod::VideoMusicSearch,
+            r#"expected {"query": "...", "allowAttribution"?: false}"#,
+        ),
+        (RpcMethod::VideoMusicAdd, NEEDS_TRACK),
         (
             RpcMethod::TaskCheck,
             r#"expected {"task": {"name": "...", "run": "...", ...}}"#,
@@ -579,7 +650,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        28,
+        32,
         "one line per wrong payload, none for a missing one"
     );
 }
@@ -611,10 +682,15 @@ async fn a_value_this_version_does_not_know_is_a_wrong_parameter() {
         json!({"kind": "reset"}),
         json!({"kind": "reset", "scope": "disk"}),
         json!({"kind": "test_workflow", "job": "unit"}),
+        json!({"kind": "make_video", "video": "launch"}),
+        json!({"kind": "make_video", "repository": "/work"}),
     ] {
         let response = daemon.call(RpcMethod::JobStart, Some(wrong.clone())).await.unwrap();
         assert_eq!(shown(&response), refused(NEEDS_WORK), "{wrong}");
     }
+    let loud = json!({"repository": "/work", "video": "launch", "track": "t", "volume": 2});
+    let response = daemon.call(RpcMethod::VideoMusicAdd, Some(loud)).await.unwrap();
+    assert_eq!(shown(&response), refused(NEEDS_TRACK));
     // It could be another job than the client means.
     let response = daemon.call(RpcMethod::JobStatus, Some(json!({"id": 1}))).await.unwrap();
     assert_eq!(shown(&response), refused(r#"expected {"id"?: "...", "afterLine"?: 0}"#));

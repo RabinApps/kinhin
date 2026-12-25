@@ -3,6 +3,7 @@
 //! It cannot make an image from a container, so there is no scratch one, as Docker has it. Each step is a layer of
 //! `container build`. What takes its place is the folder that the build reads the scripts from (see [`context`]).
 
+mod add;
 mod context;
 mod inventory;
 
@@ -16,6 +17,7 @@ use kinhin_config::{Container, Pool};
 use kinhin_core::command::TIMED_OUT;
 use kinhin_domain::{ForgeId, LinuxPlatform, Runtime as _, RuntimeError, RuntimeHealth, ShellResult};
 use kinhin_runtimes::{AppleContainerRuntime, Services, Tool, build_failure};
+use tempfile::TempDir;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
@@ -208,9 +210,7 @@ impl AppleImages {
         let steps = steps.into_iter().map(u32::from).sum::<u32>().saturating_add(1);
         let limit = linux.step_timeout.saturating_mul(steps);
         let built = self.build(&tool, linux, folder.path(), limit, cancel).await;
-        if let Err(error) = folder.close() {
-            log.warn(COMPONENT, &format!("removing the build context failed: {error}"));
-        }
+        self.close(folder);
         built?;
         let toolchains = linux.toolchains.as_ref().map(entries);
         let (key, source) = (container_image_key(&linux.target), &linux.base.reference);
@@ -245,6 +245,14 @@ impl AppleImages {
         let (files, state) = (Arc::clone(&self.bench.files), self.state.clone());
         let log = self.services.log.clone();
         blocking(move || Turn::take(files, &state, &log)).await
+    }
+
+    /// Removes the folder of a bake that is over.
+    fn close(&self, folder: TempDir) {
+        if let Err(error) = folder.close() {
+            let text = format!("removing the build context failed: {error}");
+            self.services.log.warn(COMPONENT, &text);
+        }
     }
 
     /// What no other bake has.

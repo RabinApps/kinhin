@@ -1,5 +1,6 @@
 //! `toolchains`. `ToolchainsCommand.swift`.
 
+mod add;
 mod detect;
 mod evidence;
 mod images;
@@ -16,27 +17,26 @@ use crate::process::Machine;
 
 pub(super) use images::prepare_project;
 
-/// Runs `toolchains`, which without a command shows what there is. None of it needs a daemon.
+/// Runs `toolchains`, which without a command shows what there is. None of it needs a daemon. Only `add` has a log: elsewhere
+/// what goes wrong is the answer, and nobody writes it.
 pub(super) async fn run(machine: Machine, asked: Toolchains, output: &mut Output) -> Result<u8, Failure> {
     let git_ref = asked.git_ref.as_deref();
-    let directory = machine.working_directory.clone();
-    // Nobody writes the log: what goes wrong is the answer.
-    let (workshop, _writer) = machine.workshop()?;
     match asked.command {
-        Some(ToolchainsCommand::Detect(asked)) => detect::run(&directory, &asked, output),
+        Some(ToolchainsCommand::Add { ids, pool }) => add::run(machine, ids, pool, output).await,
+        Some(ToolchainsCommand::Detect(asked)) => detect::run(&machine.working_directory, &asked, output),
         Some(ToolchainsCommand::Inspect { project, git_ref, json }) => {
-            inspect::run(&workshop, project, git_ref, json, output).await
+            inspect::run(&machine.workshop()?.0, project, git_ref, json, output).await
         }
-        Some(ToolchainsCommand::ListImages) => images::list(&workshop, output).await,
+        Some(ToolchainsCommand::ListImages) => images::list(&machine.workshop()?.0, output).await,
         Some(ToolchainsCommand::Helper { .. }) => {
             let helper = toolchain_helper();
             output.print(helper.strip_suffix('\n').unwrap_or(&helper));
             Ok(0)
         }
-        Some(ToolchainsCommand::Prune { dry_run }) => prune::run(&workshop, dry_run, output).await,
+        Some(ToolchainsCommand::Prune { dry_run }) => prune::run(&machine.workshop()?.0, dry_run, output).await,
         None => match asked.project {
-            Some(project) => images::describe(&workshop, &project, git_ref, output).await,
-            None => overview::run(&workshop, asked.json, output).await,
+            Some(project) => images::describe(&machine.workshop()?.0, &project, git_ref, output).await,
+            None => overview::run(&machine.workshop()?.0, asked.json, output).await,
         },
     }
 }

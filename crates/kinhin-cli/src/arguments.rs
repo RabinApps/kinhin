@@ -6,6 +6,7 @@ mod sandbox;
 mod task;
 mod toolchains;
 mod update;
+mod video;
 mod workflow;
 
 use std::ffi::OsString;
@@ -22,6 +23,10 @@ pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
 pub(crate) use toolchains::{Detect, Toolchains, ToolchainsCommand};
 pub(crate) use update::Update;
+pub(crate) use video::{
+    AddMusic, Amount, BuildVideo, CheckVideo, ChosenCi, Ci, Look, MusicCommand, Project, RecordWindow, SearchMusic,
+    ShowProject, StartVideo, ThemeCommand, VideoCommand,
+};
 pub(crate) use workflow::{TestWorkflow, WorkflowCommand};
 
 /// Run and control kinhin's fleet of CI runners.
@@ -188,6 +193,14 @@ pub(crate) enum Command {
     },
     /// Show which toolchains the jobs of each project find, and all that can be installed
     Toolchains(Toolchains),
+    /// Make a narrated video of your product from a config
+    ///
+    /// A video is one YAML or JSON file in .kinhin/videos/: scenes, a voice-over, music, captions, a theme. Without a command
+    /// it builds the only one that is there.
+    Video {
+        #[command(subcommand)]
+        command: Option<VideoCommand>,
+    },
     /// Run the jobs of a GitHub Actions workflow file on this machine
     Workflow {
         #[command(subcommand)]
@@ -449,6 +462,7 @@ impl Command {
             Self::Image { command } => command.is_json(),
             Self::Sandbox { command } => command.is_json(),
             Self::Task { command } => command.is_json(),
+            Self::Video { command } => command.as_ref().is_some_and(VideoCommand::is_json),
             Self::Workflow {
                 command: WorkflowCommand::Test(test),
             } => test.json,

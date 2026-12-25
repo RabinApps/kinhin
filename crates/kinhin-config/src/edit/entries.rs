@@ -194,6 +194,23 @@ pub(super) fn remove(document: &mut Document, list: EntryList, name: &str) -> Re
     removed
 }
 
+/// Copies the toolchains of the `container:` section into the pool `name`, if that has none.
+pub(super) fn own_toolchains(document: &mut Document, name: &str) -> Result<(), EditError> {
+    let list = EntryList::ContainerPools;
+    let mut place = list.find(document, name).ok_or_else(|| list.missing(name))?;
+    if !is_missing(document, &["container", "pools", name, "toolchains"]) {
+        return Ok(());
+    }
+    let Some(shared) = document
+        .get(&["container", "toolchains"])
+        .filter(|shared| !shared.is_null())
+    else {
+        return Ok(());
+    };
+    place.push(Step::Key("toolchains"));
+    document.set(&place, &copy(&shared))
+}
+
 /// Without named pools the `container:` section is the only pool, which needs an image: that of the last named one if
 /// it has none of its own.
 fn keep_image(document: &mut Document, pool: &str) -> Result<(), EditError> {
@@ -232,8 +249,14 @@ fn move_old_webhook(document: &mut Document) -> Result<(), EditError> {
     document.remove_without_comments(&steps(&OLD_WEBHOOK_KEYS))
 }
 
-/// The value of a webhook's key, to write it elsewhere.
+/// What `node` says, to write it elsewhere.
 fn copy(node: &Node) -> Value {
+    if let Some(entries) = node.entries() {
+        // A config that loads has no other keys.
+        let named = entries.iter().map(|(key, value)| (key.text(), value));
+        let entries = named.filter_map(|(key, value)| key.map(|key| (key.to_owned(), copy(value))));
+        return Value::Map(entries.collect());
+    }
     match node {
         Node::Scalar(scalar) if scalar.form == Form::Plain => Value::Plain(scalar.text.clone()),
         Node::Scalar(scalar) => Value::Text(scalar.text.clone()),

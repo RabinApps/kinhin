@@ -645,6 +645,39 @@ fn a_pool_changes_alone() {
 }
 
 #[test]
+fn a_pool_takes_the_toolchains_of_its_section_along() {
+    let digest = "a".repeat(64);
+    let own = |pool: &str| Edit::OwnToolchains { pool: pool.to_owned() };
+    let shared = format!(
+        "container:\n  image: i\n  toolchains: # all\n    specs: [node@22, trimtest@v1.2.3]\n    releases:\n      trimtest:\n        \
+         checksum: \"sha256:{digest}\"\n  pools:\n"
+    );
+    let shared =
+        format!("{MINIMAL}{shared}    big:\n      labels: [big]\n    own: {{image: o, toolchains: {{specs: [go]}}}}\n");
+    let specs = list(&["node@22", "trimtest@v1.2.3", "go"]);
+    let more = update(EntryList::ContainerPools, "big", &[("toolchains.specs", specs)]);
+    let result = edited(&shared, &[own("big"), more]);
+    let pools = config(&result).container.unwrap().named_pools;
+    let [big, other] = pools.as_slice() else {
+        panic!("two pools")
+    };
+    let big = big.toolchains.as_ref().unwrap();
+    assert_eq!(big.specs, Some(texts(&["node@22", "trimtest@v1.2.3", "go"])));
+    let checksum = big.releases.as_ref().unwrap()["trimtest"].checksum.clone();
+    assert_eq!(checksum, Some(format!("sha256:{digest}")));
+    assert_eq!(other.toolchains.as_ref().unwrap().specs, Some(texts(&["go"])));
+    // The section still says the same, with its comment.
+    assert!(
+        result.contains("  toolchains: # all\n    specs: [node@22, trimtest@v1.2.3]\n"),
+        "{result}"
+    );
+
+    assert_eq!(edited(&shared, &[own("own")]), shared);
+    assert_eq!(edited(POOLS, &[own("gpu")]), POOLS);
+    assert_eq!(error(POOLS, own("no")), "no container pool named 'no' in config.yaml");
+}
+
+#[test]
 fn the_name_of_a_pool_fits_in_a_label() {
     let long = "a".repeat(33);
     for name in ["Big", "-big", "big pool", "", &long] {

@@ -172,11 +172,15 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `task_preview` | `{"task", "replaces"?}` | `TaskPreviewReply`: `{"problem"?, "nextRuns", "storedSecrets", "secretsProblem"?, "placeProblem"?}` | What saving it would come to. Changes nothing |
 | `task_analyze` | `{"path"}` | `TaskAnalyzeReply`: `{"task", "languages", "tools", "warnings"}` | Proposes a task for the project in a folder of this machine. Reads files only and runs nothing, not even git. Saves nothing |
 | `workflow_read` | `{"path"}` | `WorkflowReadReply`: `{"path", "name", "folder", "jobs"}` | Reads a workflow file of this machine and runs nothing of it ([below](#a-workflow-file)). Each of `jobs`, in the order of the file: `id`, `name`, `steps` (how many), `runsOn`, and `unsupported?`: why a test skips it |
+| `video_projects` | `{"repository"}` | `VideoProjectsReply`: `{"repository", "videos", "outputPath", "music", "savedTracks"}` | The videos of a project on this machine ([below](#videos-and-their-music)) |
+| `video_create` | `{"repository", "video"}` | `VideoProjectsReply` | Writes a first version of a video, as `kinhin video init` does, and lists the videos with it. Overwrites nothing |
+| `video_music_search` | `{"query", "allowAttribution"?}` | `VideoMusicSearchReply`: `{"tracks", "warning"?}` | Looks for free music in Openverse and in the video image. The words go to Openverse |
+| `video_music_add` | `{"repository", "video", "track", "volume"?, "allowAttribution"?}` | `VideoMusicAddReply`: `{"file"?, "lines"?, "credit"?}` | Saves a track in the project and has the video play it |
 | `task_check` | `{"task", "replaces"?, "secretValues"?}` | `TaskCheckReply`: `{"id"}` | Tries a task that is not saved, isolated as a run of it would be. `task_cancel` stops it |
 | `task_check_report` | `{"id"}` | `TaskCheckReportReply`: `{"report"?}` | How a check went. No `report` while it goes on. This daemon keeps the last 32 |
 | `toolchains_overview` | none | `ToolchainsOverviewReply`: `{"problem"?, "projectImages", "repos", "repoFileImages", "baseImages", "catalog"}` | What the jobs of each entry of `projects:` find installed, the images with it, and all that can be installed ([below](#toolchains)) |
 | `toolchains_inspect` | optional `{"project"?, "ref"?}` (absent = every repository that `projects:` names, at its default branch) | `ToolchainsInspectReply`: `{"repos"}` | Reads the files of these repositories on their forges, and says which tools they need and the config lacks |
-| `job_start` | `{"kind", "runtime"?, "method"?, "image"?, "part"?, "arguments"?, "timeoutSeconds"?, "scope"?, "confirmation"?, "path"?, "job"?}` | `JobStartReply`: `{"id"}` | Starts long work on the machine and answers at once ([below](#long-work-on-the-machine)) |
+| `job_start` | `{"kind", "runtime"?, "method"?, "image"?, "part"?, "arguments"?, "timeoutSeconds"?, "scope"?, "confirmation"?, "path"?, "job"?, "repository"?, "video"?, "fast"?}` | `JobStartReply`: `{"id"}` | Starts long work on the machine and answers at once ([below](#long-work-on-the-machine)) |
 | `job_status` | optional `{"id"?, "afterLine"?}` (absent = the newest, from its first line) | `JobStatusReply` or none | How far it is, and its output after a line; no payload when there was no job yet. Any other id is an error |
 | `job_cancel` | `{"id"}` | none | Asks it to end and does not wait. One that has ended stays as it is. Any other id is an error |
 
@@ -199,11 +203,16 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   file is YAML with a value of the right kind under each key, so that a setup or a repair can go on from it. Otherwise it is absent, and in one rare case without a `problem`: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
-  On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, `image`, and `image-NAME` for each of `images:`.
+  On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, `image`, `base-image` when `base_image` is set, and `image-NAME` for each of `images:`.
+  A check `room-POOL` fails when not one instance of that pool can ever fit on this machine, and `storage-KEY` when a folder that the config names cannot be used.
   `setupProblem` is the same reason as in `host_info`.
   `security.warnings` also says when a network of VMs shares addresses with another one of the Mac, seen only while a VM runs.
 - **`hostRuntime`, `sandbox` and `security` in `doctor`:** the routes to the machine itself, the task sandbox, and what weakens isolation: a runtime or kernel with a known escape, plain http, and
   accounts that `strict` refuses. `hostRuntime` is absent when no route needs it.
+- **More sections of `doctor`, as in Swift's document:** `storage` (`ok`, and `paths` with `key`, `path`, `mountPoint`, `ok`, `problem` and `fix`) when the config puts a folder elsewhere. On a Mac `tart` (`state`: `healthy`, `missing`,
+  `killedOnLaunch` or `broken`), `tartBaseImage` (`state`: `known`, `local` or `unknown`) and `container` (`state`: `ready`, `missing` or `broken`; `pools` when the config names some, each with `fits`), each only when the config
+  uses it. `imageTotalGB` has the GB of the images for `tart`, `container` and `docker`, and `imagePrune` what `kinhin image prune` could remove. When a runtime could not list its images, both are named in `notChecked`, and what the others said is
+  there. `security` has `softnetEnabled`, `softnetRequired` and `softnetInstalled` where jobs run in Tart VMs.
 - **`blockedTasks` in `doctor`:** the tasks that cannot run on this machine, and why. `ready` is false while there is one, or while an account can get no runner.
 - **`toolchainCache` in `doctor`:** the folder with the downloads of `projects` that have `share_cache` (`root`), its size (`totalBytes`), and whether any project uses it
   (`sharedWithRunners`). Only on a Mac whose jobs run in Tart VMs; elsewhere it is absent.
@@ -288,9 +297,10 @@ A request may take 120 seconds and an image build takes up to an hour, so `job_s
 | `run_command` | `arguments`: the program and its arguments, one string each. `timeoutSeconds?`: 1 to 21600; absent = 1800 | Runs one command in a sandbox of its own ([below](#one-command-in-the-sandbox)) |
 | `reset` | `scope`: `config`. `confirmation?`: the word `reset` | Deletes the config, the tokens, the logs and the state ([below](#a-reset-over-rpc)) |
 | `test_workflow` | `path`: the full path of a workflow file. `job?`: the id or name of one job, which then runs without those that it needs; absent = all | Runs the jobs of the file in Docker, as `kinhin workflow test` does ([below](#a-workflow-file)) |
+| `make_video` | `repository`: the full path of the folder of a project. `video`: a name from `video_projects`. `fast?`: `true` for a quick preview | Builds the video in a container, as `kinhin video build` does ([below](#videos-and-their-music)) |
 
-- **What a client can choose** is in this table. It never sends an address, a command only to `run_command`, and a path only to `test_workflow`.
-- **A `kind` that this daemon does not have** is an error that names it: `this version of kinhin has no job 'make_video': it makes no videos`.
+- **What a client can choose** is in this table. It never sends an address, a command only to `run_command`, and a path only to `test_workflow` and `make_video`.
+- **A `kind` that this daemon does not have** is an error that names it: `this version of kinhin has no job 'dance': it does not know such work`.
 - **One at a time.** A second `job_start` is an error that names the work that goes on. So is one that cannot work here: no Homebrew, a way to install that asks for a password, an image that the
   config does not have. What goes wrong later is a job with `state: failed`.
 - **`state`:** `running`, then `succeeded`, `failed` or `cancelled`. Ask again until it is not `running`; treat a value you do not know as ended. `endedAt` is there from then on.
@@ -342,6 +352,32 @@ A request may take 120 seconds and an image build takes up to an hour, so `job_s
 - **The output** of the steps is in `lines`, masked, as `kinhin workflow test` shows it.
 - **After `job_cancel`** the container with all that runs in it is gone before the state changes.
 - What a test runs and what it skips: [workflow-testing.md](workflow-testing.md#kinhin-in-rust).
+
+### Videos and their music
+`video_projects`, `video_create`, `video_music_add` and `make_video` take the full path of a project's folder on the machine of the daemon. The rules are the same for all of them, and a folder that breaks
+one is an error at once:
+
+- **Whose folder:** it and what is used in it have to belong to the user of the daemon, and a link must not lead out of it. Windows does not tell kinhin the owner, so there only what the user can read counts.
+- **How large:** the root of a disk, the home folder and whatever holds it are refused. A file of a video has at most 1 MiB, and at most 20,000 entries of `.kinhin/videos/` are looked at.
+
+| Member of `VideoProjectsReply` | Meaning |
+|---|---|
+| `videos` | The names in order, such as `launch` and `social/vertical` |
+| `outputPath` | The folder that finished videos go to. It may not be there yet |
+| `music` | For each video `video`, `track` (a file, a name, `off`, or `none` when its file does not say) and `volume?` |
+| `savedTracks` | Each track that the project keeps: `file`, `title`, `creator?`, `license`, `source`, `page?` and `usedBy` (names of videos) |
+
+- **Searching:** each of `tracks` has `id`, `title`, `creator?`, `license` as people write it, `source`, `builtIn` (it is in the image, and nothing is downloaded), `durationSeconds?` and `page?`, where a
+  person can hear it. Only CC0 and public domain are found, and CC BY with `allowAttribution: true`. When Openverse does not answer, `warning` says why and only the built-in tracks are there.
+- **Adding:** `track` is an `id` from the search, never an address: the daemon asks Openverse for the track again, and looks at its licence again. `volume` is 0 to 1.5. The file comes over HTTPS from a
+  server on the public internet, has at most 50 MB and is saved with a `.json` that says where it is from. `file` names it, from the folder of the project.
+- **`lines`** is there when kinhin did not change the file of the video, because it is JSON or not laid out in a way that it understands. Show them: the user adds them by hand. `credit` has to be shown
+  with the video.
+- **What a build mounts:** the folder of the project at `/project`, only to read, and two folders of it to write to, `.kinhin/videos/out` and `.kinhin/videos/.cache`. **Tell the user:** the container
+  sees the whole folder, also `.env` and `.git`, runs the adapters of the project and can reach the internet. It gets no tokens. In Docker it has seven capabilities instead of the usual ones and cannot
+  get more, and at most 4 processors, 6 GB and 4,096 processes. It shares the kernel, also when the fleet is `strict`.
+- **The image** is that of this version of kinhin, or `KINHIN_VIDEO_IMAGE` of the daemon. It is pulled when it is missing. A client cannot choose it.
+- **The end:** `lines` have the output of the tool, and the last one says where the video is. After `job_cancel` the container is gone before the state changes.
 
 ### A reset over RPC
 - **First the plan:** without `confirmation` the job changes nothing. Its `lines` are what `kinhin reset` shows before it asks, and it ends `succeeded`. Show them, and have the user type the word.
@@ -446,7 +482,7 @@ Special cases:
   `error: "no engine (rebuild failed) — fix the config and edit again"`.
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
   `configChanged`, `startRetryAt` and `machineJob` (Rust daemon only), `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
-  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue; `image` is the image of the VM that a job gets, and `unservable` says why nothing starts for a job: in Swift only for a pinned one that no VM can run, in the Rust daemon for any whose labels are not on the runners of one pool),
+  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue; `image` is the image of the VM that a job gets, and `unservable` says why nothing starts for a job: in Swift only for a pinned one that no VM can run, in the Rust daemon also for any other one whose labels are not all on the runners of one pool),
   `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `lastError`, `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
   `host`, `capacityByRuntime`, `healing`, `forges` (array of `{account, forge, attributesByRepo}`, sorted by account: the
   forge accounts the engine serves; `attributesByRepo` is true when requeue and skip cover the whole forge rather than one repository). `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.

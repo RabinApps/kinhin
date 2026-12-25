@@ -81,6 +81,28 @@ impl Selection {
             .collect()
     }
 
+    /// What a user of Linux has of its own.
+    pub(super) fn of_user(mise: Vec<String>, npm: Vec<String>) -> Self {
+        Self {
+            mise,
+            npm,
+            ..Self::default()
+        }
+    }
+
+    /// The part that each runner user has of its own. Homebrew is only for the user that it belongs to.
+    pub(super) fn for_runner_user(self) -> Self {
+        Self {
+            gems: self.gems,
+            ..Self::of_user(self.mise, self.npm)
+        }
+    }
+
+    /// Whether a runner user has nothing of this of its own.
+    pub(super) fn is_empty(&self) -> bool {
+        self.mise.is_empty() && self.npm.is_empty() && self.gems.is_empty()
+    }
+
     fn add_tool(&mut self, tool: &'static Tool, version: Option<&str>, settings: ReleaseSettings) {
         match tool.installer {
             Installer::Mise(newest) => add(&mut self.mise, pinned(tool.id, newest, version)),

@@ -98,7 +98,7 @@ use kinhin_core::paths::Paths;
 
 pub use alerting::{AlertTestError, Tested};
 pub use cache_sweep::BoundedCache;
-pub use call::{Call, ConfigChange, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner};
+pub use call::{Call, ConfigChange, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner, VideoCall};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
@@ -110,7 +110,9 @@ pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use service::{AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TokenKey, TransferError};
 pub use signals::EndRequests;
-pub use toolchains::{ProjectError, ProjectToolchains, ToolchainsOrigin};
+pub use toolchains::{
+    AddError, AddedTools, ImageOutcome, NotUpdated, ProjectError, ProjectToolchains, ToolchainsOrigin,
+};
 pub use tools::{
     FindProgram, InstallableTool, Installation, LinuxDockerPlan, LinuxDockerSteps, LinuxHost, Programs,
     ToolInstallError, ToolInstaller,
@@ -142,7 +144,8 @@ pub use kinhin_runtimes::{
 };
 pub use workshop::{
     ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, NoRollback, Outside,
-    Repositories, RepositoryFile, Rollback, SetupError, TartFindings, TartImage, ThisMachine, Workshop, megabytes,
+    Repositories, RepositoryFile, Rollback, SetupError, TartFindings, TartImage, ThisMachine, WantedContainers,
+    Workshop, megabytes,
 };
 
 /// The daemon's socket.

@@ -55,6 +55,8 @@ pub(super) struct Verdict {
     leaves: bool,
     /// How long idle runners wait for another job; `None` on a forge that removes them after one.
     idle_grace: Option<Duration>,
+    /// Its runners take one job after another, so being idle is no end.
+    is_kept_when_idle: bool,
     /// When every runner has to be online.
     deadline: Instant,
     /// The runners the instance still answers for. One that misses the deadline is dropped, and taken back when it comes
@@ -89,11 +91,20 @@ impl Verdict {
             names,
             leaves: deregisters || is_one_job,
             idle_grace: (!deregisters).then_some(idle),
+            is_kept_when_idle: false,
             deadline,
             reported: BTreeSet::new(),
             online: BTreeSet::new(),
             serving: BTreeSet::new(),
             idle_since: None,
+        }
+    }
+
+    /// With `is_kept` the runners take one job after another, and only their end is that of the instance.
+    pub(super) fn kept_when_idle(self, is_kept: bool) -> Self {
+        Self {
+            is_kept_when_idle: is_kept,
+            ..self
         }
     }
 
@@ -148,7 +159,9 @@ impl Verdict {
         } else if !self.is_complete() {
             (now > self.deadline).then_some(Question::Missing)
         } else {
-            let grace = self.idle_grace.filter(|_| is_present && !is_busy);
+            let grace = self
+                .idle_grace
+                .filter(|_| is_present && !is_busy && !self.is_kept_when_idle);
             let is_over = grace.is_some_and(|grace| now - *self.idle_since.get_or_insert(now) >= grace);
             is_over.then_some(Question::Idle)
         };

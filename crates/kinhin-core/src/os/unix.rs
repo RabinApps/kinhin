@@ -1,8 +1,12 @@
 //! The calls that differ on macOS and Linux. Locks are `flock`, never `fcntl` record locks, because the Swift engine takes
 //! `flock` on the same files.
 
+#[cfg(target_os = "macos")]
+use std::ffi::OsString;
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
 use std::io;
+#[cfg(target_os = "macos")]
+use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::{DirBuilderExt, FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
@@ -12,7 +16,7 @@ use objc2::rc::autoreleasepool;
 use objc2_foundation::{NSArray, NSNumber, NSString, NSURL};
 use rustix::fs::{Access, FlockOperation, OFlags, StatVfsMountFlags, access, flock, statvfs};
 
-use super::{DiskSpace, FileKind};
+use super::{DiskSpace, FileKind, Volume};
 
 pub(super) fn without_blocking(options: &mut OpenOptions) -> &mut OpenOptions {
     options.custom_flags(OFlags::NONBLOCK.bits().cast_signed())
@@ -90,6 +94,32 @@ pub(super) fn is_read_only_volume(path: &Path) -> io::Result<bool> {
     statvfs(path)
         .map_err(io::Error::from)
         .map(|stat| stat.f_flag.contains(StatVfsMountFlags::RDONLY))
+}
+
+/// The highest folder above `path` that is on the same device.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn volume(path: &Path) -> io::Result<Volume> {
+    let real = fs::canonicalize(path)?;
+    let device = |folder: &Path| fs::metadata(folder).ok().map(|found| found.dev());
+    let own = device(&real);
+    let top = real.ancestors().take_while(|folder| device(folder) == own).last();
+    Ok(Volume {
+        mount_point: top.unwrap_or(&real).to_path_buf(),
+        ignores_ownership: false,
+    })
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn volume(path: &Path) -> io::Result<Volume> {
+    /// `MNT_IGNORE_OWNERSHIP` of `<sys/mount.h>`.
+    const IGNORE_OWNERSHIP: u32 = 0x0020_0000;
+    let stat = rustix::fs::statfs(path).map_err(io::Error::from)?;
+    let name = stat.f_mntonname.iter().take_while(|byte| **byte != 0);
+    let name: Vec<u8> = name.map(|byte| byte.cast_unsigned()).collect();
+    Ok(Volume {
+        mount_point: OsString::from_vec(name).into(),
+        ignores_ownership: stat.f_flags & IGNORE_OWNERSHIP != 0,
+    })
 }
 
 #[cfg(not(target_os = "macos"))]

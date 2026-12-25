@@ -194,7 +194,7 @@ impl Workshop {
 }
 
 /// The daemon and other commands can write the file too.
-pub(super) fn saved(outcome: &ConfigEditReplyOutcome) -> Result<(), Refusal> {
+pub(crate) fn saved(outcome: &ConfigEditReplyOutcome) -> Result<(), Refusal> {
     match outcome {
         ConfigEditReplyOutcome::Conflict => Err(conflict()),
         ConfigEditReplyOutcome::Saved | ConfigEditReplyOutcome::Unchanged | ConfigEditReplyOutcome::Unknown(_) => {

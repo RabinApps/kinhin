@@ -20,7 +20,7 @@ mod tart;
 mod tool;
 mod toolchain_cache;
 
-pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, strict_refusal};
+pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, ContainerStart, strict_refusal};
 pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
 pub use firewall::{build_failure, firewall_image, firewall_init_image};
@@ -40,8 +40,8 @@ pub use networks::{ContainerNetworks, OrphanSweep};
 pub use outside::{OutsidePlan, OutsideRunning, OutsideSteps, ends_step};
 pub use sandbox::ContainerSandbox;
 pub use tart::{
-    ImageWork, Launch, Launched, Launcher, NetworkOverlap, Outcome, SwapGate, SystemLauncher, TART_INSTALL_COMMAND,
-    TartImage, TartRuntime, TartServices, TartSettings, VmSource,
+    ImageWork, Launch, Launched, Launcher, NetworkOverlap, Outcome, OwnerExecError, SwapGate, SystemLauncher,
+    TART_INSTALL_COMMAND, TartImage, TartRuntime, TartServices, TartSettings, VmSource,
 };
 pub use tool::{Services, Tool};
 pub use toolchain_cache::{CacheBounds, CachePrune, ToolchainCache};

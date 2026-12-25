@@ -1,6 +1,6 @@
 //! What only some forges can do. [`Forge`](crate::Forge) has an accessor for each trait.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -57,8 +57,9 @@ pub trait ListenerForge: Send + Sync {
     fn listeners(&self) -> Vec<Arc<dyn ForgeListener>>;
 
     /// Says how many jobs each runtime can have at once, running ones included. The forge gets no more than that; until the
-    /// first call, and for a runtime that is missing, none.
-    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>);
+    /// first call, and for a runtime that is missing, none. Nor for the VM images in `closed`, from which nothing can start
+    /// now: what the forge gives out for one waits for this fleet alone.
+    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>, closed: &BTreeSet<String>);
 
     /// Has `wake` called when the jobs change. It must not wait.
     fn notify(&self, wake: Arc<dyn Fn() + Send + Sync>);

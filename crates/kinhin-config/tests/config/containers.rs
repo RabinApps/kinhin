@@ -38,6 +38,21 @@ fn plain(name: Option<&str>, image: &str) -> Pool {
     }
 }
 
+#[test]
+fn pools_are_found_by_their_image_and_by_what_a_record_says() {
+    let config = "container: {pools: {a: {image: ci, labels: [a]}, b: {image: 'ci:latest', labels: [b]}, c: {image: \
+                  other, labels: [c], default: true}}}";
+    let container = container(config);
+    let names: Vec<_> = container
+        .pools_with("ci")
+        .filter_map(|pool| pool.name.as_deref())
+        .collect();
+    assert_eq!(names, ["a", "b"]);
+    for (recorded, expected) in [(Some("b"), "b"), (Some("gone"), "c"), (None, "c")] {
+        assert_eq!(container.pool_or_default(recorded).name.as_deref(), Some(expected));
+    }
+}
+
 const DOCKER: InnerDocker = InnerDocker {
     cache: true,
     build_cache: false,

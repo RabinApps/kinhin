@@ -55,6 +55,6 @@ pub use project_images::ProjectBuild;
 pub use refusals::{RefusalCode, RefusedAccount, StrictRefusals, is_one_job_unenforced};
 pub use run_stamp::RunStamp;
 pub use settings::labels::{of_container as container_labels, of_docker as docker_labels, of_tart as tart_labels};
-pub use settings::{AccountSettings, Settings, Unsupported};
+pub use settings::{AccountSettings, PoolWithoutRoom, Settings, Unsupported};
 pub use status::{Alert, AttachedForge, FleetStatus, QueuedJob};
 pub use usage::Usage;

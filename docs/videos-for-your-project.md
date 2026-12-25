@@ -159,6 +159,16 @@ a video in its `.kinhin/videos/`, build it (with a fast-preview option and live 
 music and add a track to the selected video. It runs the same code as `kinhin video`, so the runtime, the image and every file are
 the same.
 
+## kinhin in Rust
+
+The [early version in Rust](plans/rust-flutter/README.md) has the same commands and writes the same files. What differs:
+
+- **`kinhin video record` is not there yet.** It needs ScreenCaptureKit of macOS. Record the window with the Screenshot app.
+- **In Docker the container is more closed:** it has only the capabilities that the tool needs, cannot get more, and a check has no network. A build that is cancelled removes its container.
+- **`music add` leaves a file alone** that it cannot change safely, and prints the lines to add. For a JSON file it prints JSON.
+- **`music preview`** plays on macOS. Elsewhere it prints the page of the track and exits with 4.
+- **`--on-fleet` with `--dir`** uses the repository in that folder.
+
 ## Examples
 
 The kinhin repository's [`video/script/examples/`](https://github.com/RabinApps/kinhin/tree/main/video/script/examples) has a dozen

@@ -5,9 +5,7 @@ use std::sync::Arc;
 
 use kinhin_config::MACOS_VMS;
 use kinhin_domain::{Forge, ForgeRunner, HostOs, InstanceId, RuntimeId, Timestamp, VmPhase, VmRecord};
-use kinhin_plan::scale::{
-    ContainerPool, Disk, IdleKey, Input, MacosVms, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk,
-};
+use kinhin_plan::scale::{Disk, IdleKey, Input, MacosVms, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk};
 
 use super::demand::Demand;
 use crate::fleet::Fleet;
@@ -55,7 +53,7 @@ impl Fleet {
         let refusals = self.refusals();
         let is_served = |account: &String| settings.account(account).is_some() && !refusals.refuse_all_of(account);
         let now = self.now.get();
-        let mut input = Input::new(now, default);
+        let mut input = settings.plan_frame(now);
         input.records = self.store.all();
         input.attached = self.forges().into_keys().filter(is_served).collect();
         // Such a forge lists a job until it is done, so an instance with a job covers its own.
@@ -67,11 +65,6 @@ impl Fleet {
         input.runners_per_vm = settings.density.most();
         input.single_runner = self.single_runners();
         input.bounds = settings.bounds;
-        input.runtimes = settings.runtimes().collect();
-        // An instance on the machine itself has no size, so only the limits of the fleet count for it.
-        input.runtime_caps.clone_from(&settings.shares.caps);
-        input.shapes.clone_from(&settings.shares.shapes);
-        input.borrow.clone_from(&settings.shares.borrow);
         let floors = settings.pools.iter().filter(|pool| pool.is_enabled);
         input.min_idle = floors.map(|pool| (pool.key(), pool.min_idle)).collect();
         input.held_runtimes = self.held_runtimes(now);
@@ -112,9 +105,9 @@ impl Fleet {
     /// Tells the plan about the named container pools, if there are any.
     fn plan_pools(&self, input: &mut Input, demand: &Demand) {
         let settings = &self.parts.settings;
-        let Some((default, _)) = settings.pools.named().next() else {
+        if settings.pools.named().next().is_none() {
             return;
-        };
+        }
         for (account, by_pool) in &demand.by_pool {
             let mut counts = BTreeMap::new();
             let all_dates = input.per_account.dates.entry(account.clone()).or_default();
@@ -129,14 +122,6 @@ impl Fleet {
             }
             input.per_account.container_pools.insert(account.clone(), counts);
         }
-        let shape = |pool: &Pool| ContainerPool {
-            shape: pool.shape,
-            max: pool.max,
-        };
-        let pools = settings.pools.named();
-        input.containers.pools = pools.map(|(name, pool)| (name.to_owned(), shape(pool))).collect();
-        default.clone_into(&mut input.containers.default_pool);
-        input.containers.budget = settings.shares.containers;
         // Nothing starts in a pool that is switched off or has no image. What runs there goes on.
         let off = settings.pools.named().filter(|(_, pool)| !pool.is_enabled);
         let mut excluded: BTreeSet<_> = off.map(|(name, _)| name.to_owned()).collect();

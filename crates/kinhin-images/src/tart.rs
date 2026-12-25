@@ -1,6 +1,7 @@
 //! Making the images of Tart VMs. Ported from `ImagePreparer.swift`; what it takes from Tart itself is
 //! [`ImageWork`](kinhin_runtimes::ImageWork).
 
+mod add;
 mod bake;
 mod base;
 mod inventory;
@@ -11,14 +12,14 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use kinhin_config::{Guest, Image};
-use kinhin_domain::{ForgeId, InstanceNaming, RuntimeError, Timestamp, ToolchainsConfig};
+use kinhin_domain::{ForgeId, InstanceId, InstanceNaming, RuntimeError, Timestamp, ToolchainsConfig};
 use kinhin_runtimes::{Error, Services, TartRuntime, VmSource};
 use tokio_util::sync::CancellationToken;
 
 use crate::agents::has_agent;
 use crate::docker::{entries, step_timeout};
 use crate::{ImageError, Registry, Workbench};
-use bake::{Bake, Scripts, UserScript};
+use bake::{Bake, Rest, Scripts, UserScript};
 pub use base::TartBase;
 
 /// The component in the log.
@@ -59,6 +60,18 @@ impl TartBake {
             cache: None,
             step_timeout: step_timeout(guest.image_bake_timeout),
         }
+    }
+}
+
+impl TartBake {
+    fn check_name(&self) -> Result<(), ImageError> {
+        if !self.target.contains('/') {
+            return Ok(());
+        }
+        Err(ImageError::VmProvisioning(format!(
+            "'{}' is the name of an image in a registry. An image that is made here needs a name without a '/'",
+            self.target
+        )))
     }
 }
 
@@ -184,32 +197,34 @@ impl TartImages {
         }
         // First, so that a wrong path does not come up after half an hour.
         let scripts = self.scripts(order).await?;
-        if order.target.contains('/') {
-            return Err(ImageError::VmProvisioning(format!(
-                "'{}' is the name of an image in a registry. An image that is made here needs a name without a '/'",
-                order.target
-            )));
-        }
+        order.check_name()?;
         let work = self.tart.image_work()?;
         work.sweep().await?;
         self.check_vms(order, cancel).await?;
         let digest = version().await?;
-        let now = self.bench.clock.wall().duration_since(UNIX_EPOCH).unwrap_or_default();
         let bake = Bake {
             images: self,
             work: &work,
             order,
             source: &order.base.argument(digest.as_deref()),
-            scripts: &scripts,
-            forges,
-            // Nobody else makes one now, so its name need not be a secret or a surprise.
-            scratch: InstanceNaming::bakes().mint(Timestamp::from_unix_seconds(now.as_secs_f64())?, now.subsec_nanos()),
+            rest: Rest::All {
+                scripts: &scripts,
+                forges,
+            },
+            scratch: self.scratch()?,
         };
         bake.run(cancel).await?;
         let toolchains = order.toolchains.as_ref().map(entries);
         let source = &order.base.reference;
         self.bench.baked.baked(&order.target, source, digest, toolchains).await;
         Ok(())
+    }
+
+    /// The name of a new scratch VM. Nobody else makes one now, so it need not be a secret or a surprise.
+    fn scratch(&self) -> Result<InstanceId, ImageError> {
+        let now = self.bench.clock.wall().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let time = Timestamp::from_unix_seconds(now.as_secs_f64())?;
+        Ok(InstanceNaming::bakes().mint(time, now.subsec_nanos()))
     }
 
     /// Finds out now, not after a long download, that the image runs as a VM or that its base is not here.

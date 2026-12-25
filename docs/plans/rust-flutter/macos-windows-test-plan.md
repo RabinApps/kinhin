@@ -126,7 +126,7 @@ Preparation for all of them:
 | M24 | − | Stop the forge for five minutes, start it again | An alert, waits that get longer, then normal work without a click | CI, stand-in; Hand | Ready, debug build |
 | M25 | − | Stop Docker while a job runs; start the fleet without Docker | The reason is on Health and in Diagnostics; it goes on when Docker is back | CI, stand-in; Hand | Ready, debug build |
 | M26 | − | Close the lid for ten minutes during a job; change the network; fill the disk | No double runner, no lost instance; the full disk is reported | Hand | Ready, debug build |
-| M27 | + | `kinhin doctor` on a good machine, then with one thing missing | Exit code 0, then 1 with the missing thing. Tart and Apple container are listed as not checked | CI, stand-in; Hand | Ready |
+| M27 | + | `kinhin doctor` on a good machine, then with one thing missing | Exit code 0, then 1 with the missing thing. Tart and Apple container have their rows | CI, stand-in; Hand | Ready |
 
 ### 5.4 Updates (Sparkle)
 

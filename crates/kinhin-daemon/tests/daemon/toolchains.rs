@@ -1,5 +1,7 @@
 //! `toolchains_overview` and `toolchains_inspect`. `ProjectToolchainsOverviewTests` and `RepoInspectorTests`.
 
+mod add;
+
 use std::collections::BTreeMap;
 
 use kinhin_daemon::ToolchainsOrigin;

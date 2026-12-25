@@ -1,6 +1,8 @@
 //! `ContainerCommitTests`, `ContainerKernelRecoveryTests`, `ContainerPoolImagesTests` and the Apple parts of
 //! `LinuxProvisionScriptTests`, `LinuxToolchainsTests`, `ImageInventoryTests` and `AppleContainerRuntimeTests` in Swift.
 
+mod add;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};

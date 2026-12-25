@@ -30,6 +30,7 @@ mod placement;
 mod project_files;
 mod project_images;
 mod reclaim;
+mod reuse;
 mod runtime;
 mod scale_sets;
 mod scaling;

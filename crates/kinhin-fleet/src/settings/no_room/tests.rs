@@ -47,3 +47,32 @@ fn the_key_that_gives_a_pool_room_is_named() {
         assert_eq!(why(&more, runtime, name), expected, "{more}");
     }
 }
+
+/// Only what the config and the machine say counts, not what runs or waits.
+#[test]
+fn a_pool_that_never_fits_is_known_before_a_job_waits() {
+    let stuck = |more: &str| {
+        let fleet = Settings::on(HostOs::MacOs, &config(&gitea(more), HostOs::MacOs), &host()).unwrap();
+        let now = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+        let pools = fleet.pools_without_room(now).into_iter();
+        let pools = pools.map(|pool| (pool.key, pool.container_pool)).collect::<Vec<_>>();
+        (pools, fleet.container_budget())
+    };
+    let pools = |cpus: u32, more: &str| {
+        format!(
+            "container: {{pools: {{small: {{image: a, cpus: 1, memory_gb: 2}}, big: {{image: b, labels: [b], cpus: {cpus}, \
+             memory_gb: 2{more}}}}}}}\nruntimes: {{default: appleContainer, tart: {{enabled: false}}}}"
+        )
+    };
+    let (none, budget) = stuck(&pools(1, ""));
+    let budget = budget.unwrap();
+    assert_eq!(none, []);
+    let too_many = u32::try_from(budget.cpu).unwrap() + 1;
+    let big = ("appleContainer/big".to_owned(), Some("big".to_owned()));
+    assert_eq!(stuck(&pools(too_many, "")).0, [big]);
+    // It takes no jobs.
+    assert_eq!(stuck(&pools(too_many, ", enabled: false")).0, []);
+
+    let (docker, budget) = stuck("docker: {image: b, cpus: 1, memory_gb: 900}");
+    assert_eq!((docker, budget), (vec![("docker".to_owned(), None)], None));
+}

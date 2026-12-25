@@ -3,11 +3,18 @@
 
 use kinhin_config::Config;
 use kinhin_domain::{IsolationMode, RuntimeHealth};
+use kinhin_images::TartBase;
 use kinhin_runtimes::NetworkOverlap;
-use kinhin_schema::rpc::DoctorReplyCheck;
+use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyTart, DoctorReplyTartBaseImage};
 
 use super::check;
 use crate::{TartFindings, TartImage};
+
+/// Why macOS ends an old Tart at once.
+const KILLED: &str = "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27)";
+const NOT_KNOWN: &str = "not a pre-configured image and no local VM named";
+const SET_BASE: &str = "set base_image to a pre-configured image (macos-tahoe-base, ubuntu, …), a VM you created, or the \
+                        full name of an image in a registry";
 
 /// The rows for the VMs of `config`.
 pub(crate) fn checks(config: &Config, found: &TartFindings) -> Vec<DoctorReplyCheck> {
@@ -22,6 +29,7 @@ pub(crate) fn checks(config: &Config, found: &TartFindings) -> Vec<DoctorReplyCh
         ));
     }
     checks.push(image(&config.image.name, found));
+    checks.extend(base_image(config, found).map(base_check));
     checks.extend(found.named.iter().map(|(name, place)| named_image(name, *place)));
     checks
 }
@@ -52,6 +60,95 @@ fn program(config: &Config, found: &TartFindings) -> DoctorReplyCheck {
             let detail = format!("{why} — reinstall from the OpenAI tap");
             check("tart", "Tart is not working", false, detail, Some("reinstall_tart"))
         }
+    }
+}
+
+/// The section `tart`: `tartSection` in `DoctorReportBuilder+Sections.swift`.
+pub(super) fn section(found: &TartFindings) -> DoctorReplyTart {
+    let (state, reason) = match (&found.health, &found.blocked) {
+        (RuntimeHealth::Ready, _) => ("healthy", None),
+        (RuntimeHealth::Missing { .. }, Some(why)) => ("missing", Some(why.clone())),
+        (RuntimeHealth::Missing { tool, .. }, None) if tool != "tart" => ("killedOnLaunch", Some(KILLED.to_owned())),
+        (RuntimeHealth::Missing { .. }, None) => ("missing", None),
+        (RuntimeHealth::Broken(why), _) => ("broken", Some(why.clone())),
+    };
+    let is_ready = found.health.is_ready();
+    // Swift has the commands of Homebrew here, which this one runs.
+    let repair = (!is_ready && found.blocked.is_none()).then(|| "kinhin setup repair tart".to_owned());
+    DoctorReplyTart {
+        ok: is_ready,
+        reason,
+        repair_commands: repair.into_iter().collect(),
+        state: state.to_owned(),
+    }
+}
+
+/// `base_image`, when the config names one and somebody could look: `tartBaseImageSection` in Swift.
+pub(super) fn base_image(config: &Config, found: &TartFindings) -> Option<DoctorReplyTartBaseImage> {
+    let name = config.image.base_image.as_ref()?;
+    let place = found.base?;
+    let base = TartBase::configured(Some(name));
+    let (state, fix) = match place {
+        _ if base.is_known() => ("known", None),
+        TartImage::Local => ("local", None),
+        TartImage::Registry => ("unknown", None),
+        TartImage::Missing => ("unknown", Some(format!("{NOT_KNOWN} '{name}' — {SET_BASE}"))),
+    };
+    // Swift counts it as wrong, but anybody can publish an image.
+    let is_foreign = state == "unknown" && fix.is_none();
+    let foreign =
+        is_foreign.then(|| "kinhin does not know this image: the next prepare shows if it is there".to_owned());
+    let drift = base.drifts().then(|| {
+        let reference = &base.reference;
+        format!("tag is mutable ({reference}) — bakes may drift; pin a digest with `kinhin image digest {reference}`")
+    });
+    let warnings: Vec<_> = foreign.into_iter().chain(drift).collect();
+    Some(DoctorReplyTartBaseImage {
+        ok: fix.is_none(),
+        fix,
+        pinned: base.digest.is_some(),
+        reference: name.clone(),
+        state: state.to_owned(),
+        warning: (!warnings.is_empty()).then(|| warnings.join(" · ")),
+    })
+}
+
+/// The row about it: `baseImageCheck` in `SetupStatusComputer+Checks.swift`.
+fn base_check(base: DoctorReplyTartBaseImage) -> DoctorReplyCheck {
+    let reference = &base.reference;
+    let detail = match (base.fix, base.state.as_str()) {
+        (Some(fix), _) => format!("{reference} — {fix}"),
+        (None, "local") => format!("starts from local VM {reference}"),
+        (None, _) => format!("starts from the image {reference}"),
+    };
+    let detail = base
+        .warning
+        .map_or(detail.clone(), |warning| format!("{detail} · {warning}"));
+    check(
+        "base-image",
+        "Base image",
+        base.ok,
+        detail,
+        (!base.ok).then_some("fix_base_image"),
+    )
+}
+
+/// Softnet, which keeps VMs off the network of the Mac.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Softnet {
+    /// Every VM boots behind it.
+    pub(super) is_everywhere: bool,
+    /// Some VM has to.
+    pub(super) is_needed: bool,
+    pub(super) is_installed: bool,
+}
+
+pub(super) fn softnet(config: &Config, found: &TartFindings) -> Softnet {
+    let mut modes = config.accounts.iter().map(|account| config.required_isolation(account));
+    Softnet {
+        is_everywhere: config.guest.softnet || modes.all(|mode| mode == IsolationMode::Strict),
+        is_needed: needs_softnet(config),
+        is_installed: found.has_softnet,
     }
 }
 

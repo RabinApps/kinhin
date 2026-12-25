@@ -97,6 +97,12 @@ impl AppleImages {
         Ok(installed.collect())
     }
 
+    /// Whether there is an image with this name.
+    pub(super) async fn has(&self, tool: &Tool, name: &str, cancel: &CancellationToken) -> Result<bool, ImageError> {
+        let names = output(tool, ["image", "list", "--quiet"], "container: listing images", cancel).await?;
+        Ok(names.lines().any(|line| is_same(line.trim(), name)))
+    }
+
     /// Removes the images with these names, and says at the end which are still there. What they took of the disk is free
     /// after `container image prune`.
     ///

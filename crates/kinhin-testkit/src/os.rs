@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use kinhin_core::os::{DiskSpace, FileInfo, FileKind, OpenHow, Os, SystemOs};
+use kinhin_core::os::{DiskSpace, FileInfo, FileKind, OpenHow, Os, SystemOs, Volume};
 
 /// A method of [`Os`] that can fail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +35,7 @@ pub enum Call {
     TryLockShared,
     DiskSpace,
     IsReadOnlyVolume,
+    Volume,
     Random,
 }
 
@@ -54,6 +55,8 @@ enum Action {
 
 struct Plan {
     call: Call,
+    /// The only file whose calls count.
+    file: Option<PathBuf>,
     /// How many calls are left until this one, which is due at 1.
     countdown: usize,
     action: Action,
@@ -68,6 +71,7 @@ struct State {
     kind: Option<FileKind>,
     transfer_limit: Option<usize>,
     is_read_only: bool,
+    volume: Option<Volume>,
     root: Option<PathBuf>,
 }
 
@@ -95,12 +99,23 @@ impl FaultyOs {
 
     /// Makes the `nth` `call` from now fail with `error`, without reaching the machine. 1 is the next one.
     pub fn fail(&self, call: Call, nth: usize, error: io::ErrorKind) {
-        self.plan(call, nth, Action::Fail(error));
+        self.plan(call, None, nth, Action::Fail(error));
+    }
+
+    /// Like [`fail`](Self::fail), but only calls for `file` count, or for the temporary file next to it that is to take its
+    /// place. For a program that does other things with the disk at the same time.
+    pub fn fail_for(&self, file: &Path, call: Call, nth: usize, error: io::ErrorKind) {
+        self.plan(call, Some(file), nth, Action::Fail(error));
     }
 
     /// Runs `action` just before the `nth` `call` from now, to change the disk between two steps. 1 is the next one.
     pub fn before(&self, call: Call, nth: usize, action: impl FnOnce() + Send + 'static) {
-        self.plan(call, nth, Action::Run(Box::new(action)));
+        self.plan(call, None, nth, Action::Run(Box::new(action)));
+    }
+
+    /// Like [`before`](Self::before), with the calls that count for [`fail_for`](Self::fail_for).
+    pub fn before_for(&self, file: &Path, call: Call, nth: usize, action: impl FnOnce() + Send + 'static) {
+        self.plan(call, Some(file), nth, Action::Run(Box::new(action)));
     }
 
     /// Reports `uid` as the user this process acts as.
@@ -121,6 +136,11 @@ impl FaultyOs {
     /// Reports every volume as read-only, as a disk image is.
     pub fn report_read_only_volumes(&self) {
         self.state().is_read_only = true;
+    }
+
+    /// Reports `volume` as the one that holds every path, for disks that no test can plug in.
+    pub fn report_volume(&self, volume: Volume) {
+        self.state().volume = Some(volume);
     }
 
     /// Lets one read or write move at most `bytes`, as a pipe or a nearly full disk does.
@@ -165,9 +185,10 @@ impl FaultyOs {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn plan(&self, call: Call, countdown: usize, action: Action) {
+    fn plan(&self, call: Call, file: Option<&Path>, countdown: usize, action: Action) {
         self.state().plans.push(Plan {
             call,
+            file: file.map(Path::to_path_buf),
             countdown,
             action,
         });
@@ -191,7 +212,16 @@ impl FaultyOs {
             call,
             path: path.map(Path::to_path_buf),
         });
-        for plan in state.plans.iter_mut().filter(|plan| plan.call == call) {
+        let is_about = |plan: &Plan| {
+            plan.file
+                .as_deref()
+                .is_none_or(|file| path.is_some_and(|path| is_for(file, path)))
+        };
+        for plan in state
+            .plans
+            .iter_mut()
+            .filter(|plan| plan.call == call && is_about(plan))
+        {
             plan.countdown = plan.countdown.saturating_sub(1);
         }
         state
@@ -218,6 +248,17 @@ impl FaultyOs {
     fn transfer(&self, length: usize) -> usize {
         self.state().transfer_limit.map_or(length, |limit| limit.min(length))
     }
+}
+
+/// Whether `path` is `file` or the temporary file `.<name>.<something>.tmp` for it.
+fn is_for(file: &Path, path: &Path) -> bool {
+    let name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
+    let (Some(wanted), Some(found)) = (name(file), name(path)) else {
+        return false;
+    };
+    let middle = found.strip_prefix(&format!(".{wanted}."));
+    let is_temporary = middle.is_some_and(|rest| rest.strip_suffix(".tmp").is_some());
+    path == file || (is_temporary && path.parent() == file.parent())
 }
 
 impl Os for FaultyOs {
@@ -335,6 +376,12 @@ impl Os for FaultyOs {
         self.enter(Call::IsReadOnlyVolume, Some(path))
             .and_then(|()| self.real.is_read_only_volume(&self.place(path)))
             .map(|is_read_only| is_read_only || self.state().is_read_only)
+    }
+
+    fn volume(&self, path: &Path) -> io::Result<Volume> {
+        self.enter(Call::Volume, Some(path))?;
+        let reported = self.state().volume.clone();
+        reported.map_or_else(|| self.real.volume(&self.place(path)), Ok)
     }
 
     fn random(&self, buffer: &mut [u8]) -> io::Result<()> {

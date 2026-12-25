@@ -1,5 +1,6 @@
 //! The images of the containers and VMs, for the engine and for `kinhin image`. `ImageBuildService.swift`.
 
+mod add;
 mod rollback;
 
 use std::collections::BTreeSet;
@@ -256,7 +257,7 @@ impl Images {
 
     fn apple(&self) -> Result<AppleImages, ImageError> {
         let outside = &self.workshop.outside;
-        let apple = outside.apple_images(self.container.as_ref(), self.baked.clone());
+        let apple = outside.apple_images(self.config.as_ref(), self.baked.clone());
         apple.ok_or_else(|| RuntimeError::from(kinhin_runtimes::Error::ContainerNeedsMac).into())
     }
 

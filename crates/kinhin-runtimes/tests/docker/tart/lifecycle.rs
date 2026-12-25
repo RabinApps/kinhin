@@ -421,8 +421,10 @@ async fn vms_can_be_on_another_disk() {
         .await
         .unwrap_err()
         .to_string();
-    let end = "is not there, so no VM was made. Connect that disk, or change tart_home";
-    assert!(error.starts_with("tart_home: ") && error.ends_with(end), "{error}");
+    let why = "tart_home (Tart home, /Volumes/no-such-disk/tart) is not ready: the volume /Volumes/no-such-disk is not \
+               mounted — mount /Volumes/no-such-disk (diskutil mount no-such-disk), then retry; kinhin will not use the \
+               internal disk instead";
+    assert_eq!(error, why);
     assert_eq!(away.lines(), [LIST]);
 }
 

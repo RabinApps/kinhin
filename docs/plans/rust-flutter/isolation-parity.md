@@ -161,7 +161,7 @@ makes their images with `kinhin image prepare --container`, which a Mac has run 
 | Doctor: sandbox, security, host mode | `kinhin doctor` | Same, `daemon/doctor/isolation.rs` | all | no |
 | Doctor: tasks that cannot run | None | Stronger: `blockedTasks` | all | no |
 | A wizard learns that `strict` refuses | `StrictRefusal` | Same, `strictRefusal` of `forge_probe` | all | no |
-| Doctor: Apple container | `kinhin doctor` | The rows of the check list, `daemon/doctor/container.rs`. Its section stays in `notChecked` | M | try |
+| Doctor: Apple container | `kinhin doctor` | Same, `daemon/doctor/container.rs`. Not its Docker Hub cache, which is not there, nor its kernel and how it was installed | M | try |
 | Doctor: sandbox user | `kinhin doctor` | Same, `sandboxUser` | M | try |
 | Doctor: command line tools (`clt`) | `kinhin doctor` | Only named in `notChecked` | M | try |
 

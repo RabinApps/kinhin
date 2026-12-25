@@ -244,14 +244,28 @@ Refused by name, or held to less than in Swift:
 
 - Bitbucket under `strict`, whose runner has to stay outside the VM.
 - Strict Gitea and Forgejo on a server that does not hold a runner to one job: a job in a VM can be root.
-- `scale_set` together with `images`: a set is for one runtime, and its jobs do not say which image they need.
-- `vm.ephemeral: false`: in Swift nothing watches such a VM once it is ready, and here every VM ends with its runner.
-- `placement.sizes` with a `disk_gb`, next to `images`: a named image counts with the disk that `tart list` shows, which `Runtime` does not
-  tell the engine yet. Without `images`, `disk_gb` and `vm.disk_gb` decide.
-- The keys of `storage` but for `tart_home`, so `toolchain_cache_path` too.
 
-Without Tart, `images`, `tart_cache`, `warm_pool`, `warm_max_age_minutes`, `max_project_images`, `toolchain_cache`, and `toolchains`, `repo_file` and
-`share_cache` of `projects` are refused by name too.
+Without Tart, `tart_home`, `toolchain_cache_path`, `images`, `tart_cache`, `warm_pool`, `warm_max_age_minutes`, `max_project_images`, `toolchain_cache`, and `toolchains`, `repo_file` and
+`share_cache` of `projects` are refused by name too. So are `container_app_root` and `registry_cache_path` without Apple containers.
+
+### Folders on another disk
+
+`tart_home`, `toolchain_cache_path` and `container_app_root` work as in Swift, and nothing is ever written below `/Volumes/NAME` while that disk is
+not mounted: the folder would end up on the start disk. `kinhin-core` (`storage.rs`) has the check, which also refuses a disk that ignores
+ownership and a path with a file in it. In these points Rust differs:
+
+- Swift's daemon does not start while a folder is not ready. Here only what needs the folder fails: no VM is cloned, no image is made, no download is
+  shared, no container starts. It all goes on by itself once the disk is back. `kinhin doctor` has a row and the section `storage`, and is not `ready` until then.
+- `container_app_root` is given to `container system start`. While the service runs with another folder, no container starts, and the message says how to
+  start it anew. kinhin does not stop it: that would end every container.
+- `registry_cache_path` is accepted and does nothing yet: there is no Docker Hub cache here, and `docker:` with one is still refused.
+
+### Instances that take more than one job
+
+`vm.ephemeral: false` weakens isolation: a job finds the files and processes that the last one left. As in Swift it is for GitHub, Buildkite and Azure DevOps
+runners that are not `strict`. A Gitea or Forgejo runner still takes one job wherever its server can hold it to that. A `strict` instance, a runner on the machine itself and one of a scale set still take one job, and GitLab is refused when the
+config loads. The config note and the doctor warn about it. In Swift nothing watches such an instance once it is ready. Here it is watched: it stays while it is idle and needed,
+without a limit of time, and goes when its runner or the instance is gone, or when the fleet is too large. After a change back to `true`, an idle one is replaced.
 
 What it does otherwise than Swift:
 
@@ -263,14 +277,14 @@ What it does otherwise than Swift:
   VM runs, and cannot tell a network of Tart from one of Apple's `container`.
 - `ssh` is tried again only when `ssh` itself failed. There is no look at port 22 before.
 - The folder of the Softnet that was found comes first on the `PATH` of `tart run`.
-- `tart_home` on a disk that is not connected is an error. Tart would make the folder on the start disk.
 - VMs lend their places to other runtimes with `borrow_idle`, and never borrow.
 - The plan knows the limit of two macOS VMs. In Swift it starts more, and those wait.
 - A strict warm VM is for strict accounts. Swift gives it to others too, although it reaches the internet only.
 - Warm VMs do not outlive the engine that made them. Swift takes them over.
 - An image was made again when `config.json` of its VM is another one. One from a registry, or whose file cannot be read, only ages. A change inside the
   same VM is not noticed.
-- The disk that a VM of `images:` needs counts as the size in the config. Swift asks `tart list`.
+- The disk that a VM of `images:` needs counts as the size in the config, also with a `disk_gb` in `placement.sizes`: every clone is made at least that large. Swift asks `tart list`, so an image
+  with a larger disk than that counts for more there.
 
 - What parts strict runners in a VM fails in more cases: in a Linux VM, without an address on `en0`, without a tool it needs, and
   when a listener it tries ends too early. Swift warns, or does not notice.

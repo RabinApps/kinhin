@@ -41,6 +41,7 @@ as Swift's, so installing one replaces the other. What differs from Swift:
   server ([11](11-packaging-release.md#linux-and-windows)).
 - `doctor` has the document of the RPC, so it leaves out the same parts and names them in "not checked". It asks no daemon. `--bundle [FILE]` writes the file for a bug report,
   which no other user can read at any moment, and which names the system it is on.
+- `video` has all but `record`, which is refused by name ([what differs](../../videos-for-your-project.md#kinhin-in-rust)).
 - `issue` opens the page also on Windows, and on Linux when there is a desktop. It sends nothing.
 - `image` has `prepare`, `digest`, `update`, `list`, `delete`, `prune` and `rollback`, for Docker and, on a Mac, for Tart and Apple's `container`. `prepare` without `--docker` or `--container` makes the image
   of the VMs, with Swift's `--image`, `--all`, `--source`, `--target`, `--linux` and `--project`
@@ -87,7 +88,7 @@ as Swift's, so installing one replaces the other. What differs from Swift:
   stand-ins for Homebrew, `apt-get` and `sudo`.
 - `setup status`, also as `setup-status`, shows the checks of `kinhin doctor` as Swift's list, with the same marks, words and commands. It creates no starter config, and has one more row, `daemon`: whether a
   fleet can start. `ready` is that of `doctor`, so an isolation that this machine cannot give counts too; when every row is good, the last line names `kinhin doctor`. Rows that Swift has and nobody can fill in
-  yet are named, as `not checked:` and in `notChecked`: `host-agent` and `docker-provision-script`, and on a Mac also `clt`, `base-image` and `image-provision-script`.
+  yet are named, as `not checked:` and in `notChecked`: `host-agent` and `docker-provision-script`, and on a Mac also `clt` and `image-provision-script`.
 - `toolchains` works without a daemon: alone, with `--json`, and with `--project OWNER/NAME [--ref REF]`; `detect`, `inspect`, `list-images`, `helper` and
   `prune` ([what it does](05-runtimes-images.md#images-for-single-projects-in-rust)); and so does `image prepare --project OWNER/NAME [--ref REF]`. The documents are Swift's. The
   exit codes are 0, 2 for a wrong command line, 3 when the config or the project is the problem, 4 for a forge or Tart. What differs:
@@ -97,7 +98,10 @@ as Swift's, so installing one replaces the other. What differs from Swift:
   - `helper` needs `--linux`: the images of macOS VMs do not have that command yet.
   - `detect --write` follows no link inside the project, and the new file is only for its owner to read. `--json` and `--write` exclude each other.
   - `inspect` has a line `ignored:` for a repository whose own file is wrong.
-- Still missing: `toolchains add`. It has to install on running instances of three runtimes and put a layer on their images, which the Rust runtimes have no way to do yet.
+- `toolchains add` does all of its work in the process of the command, also while a daemon runs, as `image prepare` does. The same file locks keep the two from working on one image
+  of Tart or Apple's `container`; Docker has none, so the command compares the number of the image before it commits. Afterwards it asks the daemon to reload the config. Exit codes:
+  0, 1 when an instance or the image lacks the tools, 2 for an unknown id or pool, 3 for the config, 4 when the list of instances cannot be read, 130 after Ctrl-C. What differs from
+  Swift is in [toolchains.md](../../toolchains.md#add-a-tool-to-running-runners). It has not run on a Mac: Tart and `container` were only tried with stand-ins.
 
 ### The daemon on Windows
 

@@ -105,6 +105,12 @@ impl RunnerUser {
         render(CREATE, &[user, index, ("id", &id), ("sudoers", &sudoers)])
     }
 
+    /// Gives the user a copy of those toolchains of the script's user that it has none of. Follows [`PRELUDE`], and
+    /// `runner_group` is the user's group.
+    pub(crate) fn copy_toolchains_script(&self) -> String {
+        render(TOOLCHAINS, &[("user", self.name())])
+    }
+
     /// Creates the user, gives it a copy of the baked toolchains and its own cache directories, then makes
     /// `directories` and hands them over. `sudo` is as for [`create_script`](Self::create_script).
     pub(crate) fn set_up_script(&self, directories: &Directories<'_>, sudo: bool) -> String {
@@ -114,7 +120,7 @@ impl RunnerUser {
             &[
                 user,
                 ("create_user", &self.create_script(sudo)),
-                ("copy_toolchains", &render(TOOLCHAINS, &[user])),
+                ("copy_toolchains", &self.copy_toolchains_script()),
             ],
         )];
         let copy = |Template {

@@ -38,9 +38,10 @@ impl Worker {
         let names = self.fleet.runner_names(&self.record);
         let deadline = started + timings.registration.max(boot_timeout);
         let semantics = self.forge().exit_semantics();
+        let reuses = self.takes_more_jobs();
         let mut watched = Watched {
             leavers: Leavers::of(&self.record, &names, started + timings.unlisted),
-            verdict: Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline),
+            verdict: Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline).kept_when_idle(reuses),
             is_holding: true,
             worked: None,
         };
@@ -49,7 +50,8 @@ impl Worker {
             asked: started,
             misses: 0,
         };
-        while Instant::now() < end {
+        // One that takes job after job has no end of its own: `vm.ephemeral: false`.
+        while reuses || Instant::now() < end {
             self.check()?;
             let reason = self.look(&mut watched).await?;
             // A runner that came online proves that the start worked. A script that ended well does not.
@@ -67,6 +69,13 @@ impl Worker {
         }
         self.warn("watched for too long");
         Ok("timeout".to_owned())
+    }
+
+    /// Whether its runners take one job after another. The record knows how they were registered, whatever the config says
+    /// by now.
+    fn takes_more_jobs(&self) -> bool {
+        let record = self.fleet.store.get(self.id.as_str());
+        record.is_some_and(|record| record.reused == Some(true))
     }
 
     /// Looks at the runners once. A list that cannot be read changes nothing.

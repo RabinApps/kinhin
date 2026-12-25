@@ -135,6 +135,14 @@ pub struct VmRecord {
     /// Its runner users were given sudo. `None` counts as given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runner_sudo: Option<bool>,
+    /// Whether its runners take one job after another: `vm.ephemeral: false` when they were registered. Swift has no such
+    /// field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reused: Option<bool>,
+    /// The labels its runners were registered with. A forge keeps those, whatever the config says later. Swift has no such
+    /// field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub registered_labels: Option<Vec<String>>,
     /// Repositories with a job executing on it. `None` when nothing runs or the scope is a single repo.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repos: Option<Vec<String>>,
@@ -179,6 +187,8 @@ impl VmRecord {
             softnet: None,
             sandbox: None,
             runner_sudo: None,
+            reused: None,
+            registered_labels: None,
             repos: None,
             running_jobs: None,
             unattributed_reason: None,

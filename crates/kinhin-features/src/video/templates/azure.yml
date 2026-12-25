@@ -1,0 +1,49 @@
+# Builds a video from .kinhin/videos/ on a kinhin runner, with kinhin's published video image (no copy of the suite
+# needed). The runner needs Docker and a network that can pull the image. The video is kept as the kinhin-video
+# artifact.
+# Create a pipeline from this file (Pipelines > New pipeline > Existing Azure Pipelines YAML file). It has no
+# trigger, so it runs only when started by hand.
+trigger: none
+pr: none
+
+parameters:
+  - name: project
+    displayName: Video in .kinhin/videos/ (for example launch)
+    type: string
+  - { name: theme, displayName: "Theme (empty: the video's own)", type: string, default: "" }
+  - { name: format, displayName: "16:9, 9:16, 4:5 or 1:1 (empty: the video's own)", type: string, default: "" }
+  - { name: captions, displayName: "on, off or all (empty: the video's own)", type: string, default: "" }
+  - { name: captionStyle, displayName: "Caption style (empty: the video's own)", type: string, default: "" }
+  - { name: music, displayName: "A catalog track, a file in the repository, or off", type: string, default: "" }
+  - { name: quality, displayName: "draft, standard or high (empty: standard)", type: string, default: "" }
+  - { name: fps, displayName: "24, 30 or 60 (empty: 30)", type: string, default: "" }
+  - { name: fast, displayName: "A preview: quicker encode, no WebM", type: boolean, default: false }
+  # The agent pool your kinhin Azure DevOps account serves (its scope in kinhin's config).
+  - { name: pool, displayName: kinhin agent pool, type: string, default: kinhin }
+
+jobs:
+  - job: video
+    displayName: kinhin video
+    timeoutInMinutes: 60
+    pool:
+      name: ${{ parameters.pool }}
+      # An agent with Docker. Change the demands with `--runs-on`.
+      demands: [@LABELS@]
+    steps:
+      - checkout: self
+      - script: |
+          @BUILD@
+        displayName: Build the video
+        env:
+          VIDEO_IMAGE: "@IMAGE@"
+          VIDEO_PROJECT: ${{ parameters.project }}
+          VIDEO_THEME: ${{ parameters.theme }}
+          VIDEO_FORMAT: ${{ parameters.format }}
+          VIDEO_CAPTIONS: ${{ parameters.captions }}
+          VIDEO_CAPTION_STYLE: ${{ parameters.captionStyle }}
+          VIDEO_MUSIC: ${{ parameters.music }}
+          VIDEO_QUALITY: ${{ parameters.quality }}
+          VIDEO_FPS: ${{ parameters.fps }}
+          VIDEO_FAST: ${{ lower(parameters.fast) }}
+      - publish: .kinhin/videos/out
+        artifact: kinhin-video

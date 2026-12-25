@@ -222,7 +222,7 @@ impl ListenerForge for TwoListeners {
         ]
     }
 
-    fn offer(&self, _slots: &BTreeMap<RuntimeId, usize>) {}
+    fn offer(&self, _slots: &BTreeMap<RuntimeId, usize>, _closed: &BTreeSet<String>) {}
 
     fn notify(&self, _wake: Arc<dyn Fn() + Send + Sync>) {}
 }

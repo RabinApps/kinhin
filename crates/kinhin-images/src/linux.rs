@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use kinhin_bootstrap::container::{image_docker_script, image_prerequisites_script};
 use kinhin_bootstrap::toolchains::{ToolchainsInstall, helper_install_script};
 use kinhin_core::log::Log;
-use kinhin_domain::ForgeId;
+use kinhin_domain::{ForgeId, ToolchainsConfig};
 
 use crate::agents::{Guest, has_agent, install_scripts};
 use crate::script::ProvisionScript;
@@ -35,6 +35,15 @@ pub(crate) struct LinuxScripts {
 }
 
 impl LinuxScripts {
+    /// Only `toolchains`, for an image that has the rest.
+    pub(crate) fn only(toolchains: &ToolchainsConfig) -> Self {
+        Self {
+            install: String::new(),
+            toolchains: Some(ToolchainsInstall::new(toolchains)),
+            provision: None,
+        }
+    }
+
     /// The scripts for `order`, with the runner agents of `forges`. A wrong path comes up here, and not after half an hour.
     pub(crate) async fn gather(
         order: &DockerBake,

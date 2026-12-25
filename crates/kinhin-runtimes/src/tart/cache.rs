@@ -15,6 +15,7 @@ use std::time::Duration;
 use kinhin_bootstrap::toolchains::VM_CACHE_SHARE;
 use kinhin_core::os::{FileKind, Os};
 use kinhin_core::private_file::create_private_directory;
+use kinhin_core::storage::{StoragePlace, require_storage};
 use kinhin_domain::{CacheAccess, InstanceId, RepoRoute, RuntimeError};
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
@@ -50,14 +51,18 @@ impl TartRuntime {
     /// The folder of the cache that the image with the key `scope` has.
     ///
     /// # Errors
-    /// When it cannot be made.
+    /// When it cannot be made, or the disk that it is on is away.
     pub(super) fn cache_folder(&self, scope: &str) -> Result<PathBuf, RuntimeError> {
         let is_name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
         if scope.is_empty() || scope.len() > MAX_SCOPE || !scope.bytes().all(is_name) {
             return Err(Error::CacheScope.into());
         }
-        let folder = self.settings.toolchain_cache.join(scope);
-        create_private_directory(&*self.host.files, &folder).map_err(Error::CacheFolder)?;
+        let files = &*self.host.files;
+        if let Some(root) = &self.settings.toolchain_cache {
+            require_storage(files, StoragePlace::ToolchainCache, root).map_err(Error::Storage)?;
+        }
+        let folder = self.settings.cache_root().join(scope);
+        create_private_directory(files, &folder).map_err(Error::CacheFolder)?;
         Ok(folder)
     }
 
@@ -125,7 +130,7 @@ impl TartRuntime {
     }
 
     fn copies(&self) -> PathBuf {
-        self.settings.toolchain_cache.with_file_name(COPIES)
+        self.settings.cache_root().with_file_name(COPIES)
     }
 
     /// Removes the copy of the VM `id`, which is gone. A job can have put any number of files into it.

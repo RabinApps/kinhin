@@ -121,7 +121,7 @@ impl Pins {
     }
 
     /// Whether the key of the VM is known, also from an earlier kinhin.
-    fn is_pinned(&self, id: &InstanceId) -> Result<bool, kinhin_core::Error> {
+    pub(super) fn is_pinned(&self, id: &InstanceId) -> Result<bool, kinhin_core::Error> {
         let file = self.file(id);
         let info = match self.files.symlink_metadata(&file) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),

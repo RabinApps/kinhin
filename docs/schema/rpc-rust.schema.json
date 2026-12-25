@@ -353,6 +353,9 @@
             "$ref": "#/$defs/DoctorReplyCheck"
           }
         },
+        "container": {
+          "$ref": "#/$defs/DoctorReplyContainer"
+        },
         "diskPressure": {
           "$ref": "#/$defs/DoctorReplyDiskPressure"
         },
@@ -367,6 +370,15 @@
         },
         "hostRuntime": {
           "$ref": "#/$defs/DoctorReplyHostRuntime"
+        },
+        "imagePrune": {
+          "$ref": "#/$defs/DoctorReplyImagePrune"
+        },
+        "imageTotalGB": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
         },
         "notChecked": {
           "type": "array",
@@ -388,6 +400,15 @@
         },
         "setupProblem": {
           "$ref": "#/$defs/SetupProblem"
+        },
+        "storage": {
+          "$ref": "#/$defs/DoctorReplyStorage"
+        },
+        "tart": {
+          "$ref": "#/$defs/DoctorReplyTart"
+        },
+        "tartBaseImage": {
+          "$ref": "#/$defs/DoctorReplyTartBaseImage"
         },
         "tokenChecks": {
           "type": "array",
@@ -837,6 +858,15 @@
             "type": "string"
           }
         },
+        "softnetEnabled": {
+          "type": "boolean"
+        },
+        "softnetInstalled": {
+          "type": "boolean"
+        },
+        "softnetRequired": {
+          "type": "boolean"
+        },
         "warnings": {
           "type": "array",
           "items": {
@@ -882,6 +912,206 @@
         "runnerSandbox",
         "unisolated",
         "untrustedDefault"
+      ]
+    },
+    "DoctorReplyStorage": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DoctorReplyStoragePath"
+          }
+        }
+      },
+      "required": [
+        "ok",
+        "paths"
+      ]
+    },
+    "DoctorReplyStoragePath": {
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "mountPoint": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "ok",
+        "path"
+      ]
+    },
+    "DoctorReplyTart": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "repairCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "repairCommands",
+        "state"
+      ]
+    },
+    "DoctorReplyTartBaseImage": {
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "pinned",
+        "reference",
+        "state"
+      ]
+    },
+    "DoctorReplyContainer": {
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "imageFound": {
+          "type": "boolean"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "pools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DoctorReplyContainerPool"
+          }
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "image",
+        "imageFound",
+        "ok",
+        "state"
+      ]
+    },
+    "DoctorReplyContainerPool": {
+      "type": "object",
+      "properties": {
+        "budgetCPU": {
+          "type": "integer"
+        },
+        "budgetMemoryGB": {
+          "type": "integer"
+        },
+        "cpus": {
+          "type": "integer"
+        },
+        "docker": {
+          "type": "boolean"
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "string"
+        },
+        "imageFound": {
+          "type": "boolean"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "memoryGB": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "budgetCPU",
+        "budgetMemoryGB",
+        "cpus",
+        "docker",
+        "fits",
+        "image",
+        "imageFound",
+        "memoryGB",
+        "name",
+        "platform"
+      ]
+    },
+    "DoctorReplyImagePrune": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "reclaimGB": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command",
+        "count"
       ]
     },
     "DoctorReplyTokenCheck": {
@@ -1449,6 +1679,9 @@
         "confirmation": {
           "type": "string"
         },
+        "fast": {
+          "type": "boolean"
+        },
         "image": {
           "type": "string"
         },
@@ -1467,6 +1700,9 @@
         "path": {
           "type": "string"
         },
+        "repository": {
+          "type": "string"
+        },
         "runtime": {
           "$ref": "rpc.schema.json#/$defs/RuntimeID"
         },
@@ -1475,6 +1711,9 @@
         },
         "timeoutSeconds": {
           "type": "integer"
+        },
+        "video": {
+          "type": "string"
         }
       },
       "required": [
@@ -1556,7 +1795,8 @@
         "install_sandbox",
         "run_command",
         "reset",
-        "test_workflow"
+        "test_workflow",
+        "make_video"
       ],
       "type": "string"
     },
@@ -2926,6 +3166,228 @@
         "name",
         "path"
       ]
+    },
+    "VideoProjectsRequest": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository"
+      ]
+    },
+    "VideoCreateRequest": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "video": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "video"
+      ]
+    },
+    "VideoMusicUse": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string"
+        },
+        "video": {
+          "type": "string"
+        },
+        "volume": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "track",
+        "video"
+      ]
+    },
+    "VideoSavedTrack": {
+      "type": "object",
+      "properties": {
+        "creator": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "usedBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "file",
+        "license",
+        "source",
+        "title",
+        "usedBy"
+      ]
+    },
+    "VideoProjectsReply": {
+      "type": "object",
+      "properties": {
+        "music": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VideoMusicUse"
+          }
+        },
+        "outputPath": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "savedTracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VideoSavedTrack"
+          }
+        },
+        "videos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "music",
+        "outputPath",
+        "repository",
+        "savedTracks",
+        "videos"
+      ]
+    },
+    "VideoMusicSearchRequest": {
+      "type": "object",
+      "properties": {
+        "allowAttribution": {
+          "type": "boolean"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "VideoMusicTrack": {
+      "type": "object",
+      "properties": {
+        "builtIn": {
+          "type": "boolean"
+        },
+        "creator": {
+          "type": "string"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "builtIn",
+        "id",
+        "license",
+        "source",
+        "title"
+      ]
+    },
+    "VideoMusicSearchReply": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VideoMusicTrack"
+          }
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tracks"
+      ]
+    },
+    "VideoMusicAddRequest": {
+      "type": "object",
+      "properties": {
+        "allowAttribution": {
+          "type": "boolean"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "track": {
+          "type": "string"
+        },
+        "video": {
+          "type": "string"
+        },
+        "volume": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "repository",
+        "track",
+        "video"
+      ]
+    },
+    "VideoMusicAddReply": {
+      "type": "object",
+      "properties": {
+        "credit": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "string"
+        }
+      }
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -3114,6 +3576,26 @@
     "toolchains_overview": {
       "gated": false,
       "response": "ToolchainsOverviewReply"
+    },
+    "video_create": {
+      "gated": false,
+      "request": "VideoCreateRequest",
+      "response": "VideoProjectsReply"
+    },
+    "video_music_add": {
+      "gated": false,
+      "request": "VideoMusicAddRequest",
+      "response": "VideoMusicAddReply"
+    },
+    "video_music_search": {
+      "gated": false,
+      "request": "VideoMusicSearchRequest",
+      "response": "VideoMusicSearchReply"
+    },
+    "video_projects": {
+      "gated": false,
+      "request": "VideoProjectsRequest",
+      "response": "VideoProjectsReply"
     },
     "workflow_read": {
       "gated": false,

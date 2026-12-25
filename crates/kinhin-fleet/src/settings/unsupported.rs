@@ -1,6 +1,7 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{Account, Config, Container, Fleet, Storage, Tart, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Account, Config, Container, Fleet, Tart, TartCache, ToolchainCache, Vm};
+use kinhin_core::storage::StoragePlace;
 use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
 
 use super::pools::Pools;
@@ -28,7 +29,6 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
     // Without `runtimes:` there is one runtime, and Apple's comes first.
     let docker = docker.filter(|_| container.is_none() || config.runtimes.is_some());
     let mut found = forges(os, config);
-    let has_scale_set = config.accounts.iter().any(|account| account.scale_set.is_some());
     found.extend(
         container
             .into_iter()
@@ -39,19 +39,13 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
         apple: container.is_some(),
         tart: wants_tart && os == HostOs::MacOs,
     };
-    found.extend(in_use([
-        (
-            wants_tart && !served.tart,
-            "Tart VMs (runtimes.tart.enabled), which only run on a Mac",
-        ),
-        // A set is for one runtime, and its jobs do not say which image they need.
-        (
-            has_scale_set && served.tart && !config.images.is_empty(),
-            "scale_set with images",
-        ),
-    ]));
+    found.extend(in_use([(
+        wants_tart && !served.tart,
+        "Tart VMs (runtimes.tart.enabled), which only run on a Mac",
+    )]));
     found.extend(sections(config, served));
     found.extend(vms(config, served.tart));
+    found.extend(storage(config, served));
     found.extend(limits(&config.fleet, served.tart));
     match Pools::new(config, docker, container, served.tart) {
         Some(pools) if found.is_empty() => Ok(pools),
@@ -141,7 +135,6 @@ fn containers(config: &Config, container: &Container) -> Vec<String> {
 
 fn sections(config: &Config, served: Served) -> Vec<String> {
     let runtimes = config.runtimes.as_ref();
-    let has_disks = config.placement.sizes.values().any(|size| size.disk_gb.is_some());
     in_use([
         (config.container.is_some() && !served.apple, "container"),
         (
@@ -160,7 +153,6 @@ fn sections(config: &Config, served: Served) -> Vec<String> {
             !served.apple && !served.tart && runtimes.is_some_and(|runtimes| runtimes.borrow_idle),
             "runtimes.borrow_idle",
         ),
-        (!config.vm.ephemeral, "vm.ephemeral: false"),
         (!config.images.is_empty() && !served.tart, "images"),
         // Images of single projects, and the cache that comes with them, are only for VMs. Docker's runners do follow the
         // `isolation` of a project, which is all that is left.
@@ -185,11 +177,6 @@ fn sections(config: &Config, served: Served) -> Vec<String> {
             "toolchain_cache",
         ),
         (config.tart_cache != TartCache::default() && !served.tart, "tart_cache"),
-        (
-            // A clone has the disk of its image, which this engine does not look up.
-            config.placement.enabled && has_disks && served.tart && !config.images.is_empty(),
-            "placement.sizes with disk_gb, next to images",
-        ),
     ])
 }
 
@@ -207,18 +194,24 @@ fn vms(config: &Config, has_tart: bool) -> Vec<String> {
         || image.min_idle > 0;
     // `isolation: strict` turns it on by itself.
     let is_strict = config.fleet.isolation == Some(IsolationMode::Strict);
-    let mut storage = config.storage.clone();
-    if has_tart {
-        storage.tart_home = None;
-    }
     in_use([
         (is_sized && !has_tart, "the size in vm"),
         (is_described && !has_tart, "the settings of the Tart image"),
-        (storage != Storage::default(), "storage"),
         (guest.tart_path.is_some() && !has_tart, "tart_path"),
         (guest.softnet && !is_strict && !has_tart, "tart_softnet"),
         (guest.tart != Tart::default() && !has_tart, "tart"),
     ])
+}
+
+/// The folders that the config moves although nothing here writes to them. The Docker Hub cache belongs to Apple's
+/// containers: this engine does not run it, and refuses the setting that asks for it.
+fn storage(config: &Config, served: Served) -> Vec<String> {
+    let is_unused = |place: &StoragePlace| match place {
+        StoragePlace::TartHome | StoragePlace::ToolchainCache => !served.tart,
+        StoragePlace::ContainerAppRoot | StoragePlace::RegistryCache => !served.apple,
+    };
+    let places = config.storage.configured().map(|(place, _)| place);
+    places.filter(is_unused).map(|place| place.key().to_owned()).collect()
 }
 
 fn limits(fleet: &Fleet, has_tart: bool) -> Vec<String> {

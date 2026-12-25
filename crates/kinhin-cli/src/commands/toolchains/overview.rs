@@ -34,6 +34,7 @@ Check them:      kinhin toolchains inspect [--project acme/api]
 Preview a repo:  kinhin toolchains --project acme/api [--ref main]
 Bake it now:     kinhin image prepare --project acme/api [--ref main]
 
+Running runners: kinhin toolchains add <id>... [--pool NAME] installs without a rebake.
 Per job: every prepared Linux image also carries `kinhin-toolchain`, so a workflow step can install
 only what it needs (`run: kinhin-toolchain install node@22 pnpm`). Inspect: kinhin toolchains helper --linux"#;
 
@@ -185,7 +186,7 @@ async fn cache(workshop: &Workshop, config: Option<&Config>) -> Cache {
         guest_path_macos: CACHE_ON_MACOS,
         max_age_days,
         max_gb,
-        path: workshop.paths.default_toolchain_cache().display().to_string(),
+        path: workshop.toolchain_cache(config).display().to_string(),
     }
 }
 

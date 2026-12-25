@@ -28,5 +28,6 @@ mod terminal;
 mod toolchains;
 mod tools;
 mod transfer;
+mod video;
 mod workflow;
 mod world;

@@ -9,6 +9,7 @@ mod command;
 mod output;
 mod reset;
 mod sandbox;
+mod video;
 mod watched;
 mod work;
 mod workflow;
@@ -279,6 +280,7 @@ pub(crate) const fn name(kind: &MachineJobKind) -> &'static str {
         MachineJobKind::RunCommand => "running a command",
         MachineJobKind::Reset => "a reset",
         MachineJobKind::TestWorkflow => "testing a workflow",
+        MachineJobKind::MakeVideo => "making a video",
         MachineJobKind::Unknown(_) => "long work",
     }
 }

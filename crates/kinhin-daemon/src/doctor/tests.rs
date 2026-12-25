@@ -11,6 +11,8 @@ use super::*;
 use crate::ImageFound;
 use crate::TartImage;
 
+mod sections;
+
 const ACCOUNT: &str = "{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
 const DOCKER: &str = "docker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 20, platform: linux/amd64}";
 const PREPARE: &str = "kinhin image prepare --docker --target runner";
@@ -76,6 +78,13 @@ pub(super) fn healthy() -> Exam {
         tart: None,
         toolchain_cache: None,
         toolchain_cache_path: "/cache".to_owned(),
+        storage: Vec::new(),
+        images: Some(ImageFindings {
+            installed: BTreeMap::new(),
+            is_complete: true,
+        }),
+        stuck: Vec::new(),
+        container_budget: None,
         isolation: IsolationFindings::default(),
         tokens: tokens(TokenState::Stored),
         token_checks: None,
@@ -106,6 +115,7 @@ pub(crate) fn tart_found() -> TartFindings {
         blocked: None,
         has_softnet: true,
         image: Some(Ok(TartImage::Local)),
+        base: None,
         named: BTreeMap::new(),
         overlaps: Vec::new(),
     }
@@ -193,6 +203,41 @@ fn what_is_not_checked_is_named() {
     assert_eq!(names(HostOs::Windows), [NOT_CHECKED, cache].concat());
     let on_a_mac = [NOT_CHECKED, NOT_CHECKED_ON_A_MAC, cache].concat();
     assert_eq!(names(HostOs::MacOs), on_a_mac);
+
+    // Without a config nobody knows which runtimes to ask, nor what a Mac should have.
+    let blind = |os| {
+        let exam = Exam {
+            os,
+            config: ConfigFound::Missing,
+            images: None,
+            ..healthy()
+        };
+        report(exam).not_checked
+    };
+    let usual = [
+        "imagePrune",
+        "imageTotalGB",
+        "storage",
+        "security",
+        "hostRuntime",
+        "toolchainCache",
+    ];
+    let all_there = [
+        "imagePrune",
+        "imageTotalGB",
+        "storage",
+        "container",
+        "softnet",
+        "tartBaseImage",
+        "security",
+        "hostRuntime",
+        "toolchainCache",
+    ];
+    assert_eq!(blind(HostOs::Linux), [NOT_CHECKED, &usual].concat());
+    assert_eq!(
+        blind(HostOs::MacOs),
+        [NOT_CHECKED, NOT_CHECKED_ON_A_MAC, &all_there].concat()
+    );
 }
 
 #[test]
@@ -241,7 +286,7 @@ fn without_a_config_nothing_else_is_asked_of_it() {
         assert_eq!(row(&reply, "daemon"), (false, "no config", None));
         assert_eq!(reply.checks.len(), 3);
         assert_eq!((reply.security, reply.host_runtime), (None, None));
-        let unknown = ["hostRuntime", "security"].map(str::to_owned);
+        let unknown = ["hostRuntime", "security", "storage"].map(str::to_owned);
         assert!(unknown.iter().all(|name| reply.not_checked.contains(name)));
         assert_eq!(
             (reply.docker, reply.capacity, reply.auth.accounts),
@@ -713,12 +758,9 @@ fn vms_are_looked_at_on_a_mac() {
     };
     let reply = report(exam(HostOs::MacOs, "vm: {cpu: 1, memory_gb: 2}"));
     assert!(row(&reply, "tart").0 && row(&reply, "image").0 && reply.ready);
-    let left_out = ["softnet", "tart", "tartBaseImage"];
-    assert!(
-        left_out
-            .iter()
-            .all(|part| reply.not_checked.iter().any(|name| name == part))
-    );
+    let looked_at = ["softnet", "tart", "tartBaseImage"];
+    let is_named = |part: &&str| reply.not_checked.iter().any(|name| name == part);
+    assert!(!looked_at.iter().any(is_named));
     assert_eq!(reply.capacity.unwrap().max_concurrent, 2);
     let linux = "vm: {cpu: 2, memory_gb: 4}\nbase_image: 'ghcr.io/cirruslabs/ubuntu:latest'";
     assert_eq!(report(exam(HostOs::MacOs, linux)).capacity.unwrap().max_concurrent, 7);

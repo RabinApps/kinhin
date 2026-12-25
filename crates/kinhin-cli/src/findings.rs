@@ -1,5 +1,7 @@
 //! What the doctor found, for a person. `DoctorReport+Text.swift`, for what this version looks at.
 
+mod runtimes;
+
 use kinhin_daemon::megabytes;
 use kinhin_domain::{HostFacts, HostOs, LinuxPlatform, counted};
 use kinhin_schema::rpc::{
@@ -33,10 +35,18 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
             text.row(name, &format!("{} {}", check.detail, if check.ok { "✓" } else { "✗" }));
         }
     }
+    if let Some(found) = &found.tart {
+        runtimes::tart(found, &mut text);
+    }
+    if let Some(found) = &found.container {
+        runtimes::container(found, &mut text);
+    }
     if let Some(found) = &found.docker {
         docker(found, &mut text);
     }
+    runtimes::room(found, &mut text);
     here(found, &mut text);
+    runtimes::images(found, &mut text);
     tokens(found, &mut text);
     if let Some(room) = &found.capacity {
         capacity(room, &mut text);
@@ -61,6 +71,12 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
     }
     for hook in found.alerts.iter().flat_map(|alerts| &alerts.webhooks) {
         webhook(hook, &mut text);
+    }
+    if let Some(found) = &found.storage {
+        runtimes::storage(found, &mut text);
+    }
+    if let Some(found) = &found.tart_base_image {
+        runtimes::base_image(found, &mut text);
     }
     // Swift looks at all of it. A gap must not look like good news.
     text.row("not checked", &found.not_checked.join(", "));
@@ -176,6 +192,7 @@ fn here(found: &DoctorReply, text: &mut Text) {
 }
 
 fn security(found: &DoctorReplySecurity, text: &mut Text) {
+    runtimes::softnet(found, text);
     let isolation = &found.isolation;
     let unset = format!("unset, so {} for every container", isolation.untrusted_default);
     let fleet = isolation.fleet_mode.as_ref().map(|mode| format!("{mode} fleet-wide"));

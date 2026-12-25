@@ -5,11 +5,11 @@ use std::future::pending;
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Config, Container, Docker, Webhook};
+use kinhin_config::{Account, Config, Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
@@ -20,7 +20,7 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     BoundedCache, Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram,
     HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Repositories, RepositoryFile, Stream,
-    TartFindings, Terminal, ThisMachine, ToolInstaller, Workshop,
+    TartFindings, Terminal, ThisMachine, ToolInstaller, WantedContainers, Workshop,
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
@@ -42,6 +42,8 @@ use tokio::io::duplex;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
+
+use crate::machine::this_machine;
 
 /// A config this engine can serve on every system.
 pub const CONFIG: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}]
@@ -89,6 +91,8 @@ pub struct TestOutside {
     pub files: Mutex<BTreeMap<String, Result<FakeRepositories, String>>>,
     /// Has the images of Docker, for a test that is about them.
     pub images: Mutex<Option<ThisMachine>>,
+    /// Has those that a test is not about, for the doctor.
+    pub spare: OnceLock<ThisMachine>,
     /// Runs the containers of tasks.
     pub task_runtime: Arc<FakeRuntime>,
     /// The image and the size of each, and whether it may share its kernel.
@@ -204,12 +208,16 @@ impl Outside for TestOutside {
         self.runtime.clone()
     }
 
-    fn apple_runtime(&self, _container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
+    fn apple_runtime(&self, _config: &Config) -> Option<Arc<dyn Runtime>> {
         None
     }
 
-    async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
-        container.and(self.container.lock().unwrap().clone())
+    async fn examine_container(
+        &self,
+        _config: Option<&Config>,
+        _wanted: WantedContainers,
+    ) -> Option<ContainerFindings> {
+        self.container.lock().unwrap().clone()
     }
 
     fn tart_runtime(&self, _config: &Config) -> Option<Arc<dyn Runtime>> {
@@ -247,7 +255,8 @@ impl Outside for TestOutside {
     }
 
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
-        self.images.lock().unwrap().as_ref().unwrap().images(docker, baked)
+        let images = self.images.lock().unwrap();
+        images.as_ref().or(self.spare.get()).unwrap().images(docker, baked)
     }
 
     fn tart_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages> {
@@ -255,11 +264,9 @@ impl Outside for TestOutside {
         images.as_ref().and_then(|machine| machine.tart_images(config, baked))
     }
 
-    fn apple_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages> {
+    fn apple_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<AppleImages> {
         let images = self.images.lock().unwrap();
-        images
-            .as_ref()
-            .and_then(|machine| machine.apple_images(container, baked))
+        images.as_ref().and_then(|machine| machine.apple_images(config, baked))
     }
 
     fn host_runtime(&self, _sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
@@ -494,7 +501,7 @@ impl World {
     /// A folder without a config.
     pub fn empty() -> Self {
         let redactor = Arc::new(LogRedactor::new().unwrap());
-        Self {
+        let world = Self {
             folder: tempfile::tempdir().unwrap(),
             os: Arc::new(FaultyOs::new()),
             outside: Arc::new(TestOutside {
@@ -524,6 +531,7 @@ impl World {
                 repositories: Mutex::new(Ok(Some(vec!["acme/api".to_owned()]))),
                 files: Mutex::default(),
                 images: Mutex::default(),
+                spare: OnceLock::new(),
                 asked: Mutex::default(),
                 tools: Mutex::new((mac(), Arc::new(|_| None))),
                 redactor: redactor.clone(),
@@ -543,7 +551,10 @@ impl World {
             platform: Platform::CURRENT,
             machine: Mutex::new(host::facts()),
             retry: Timings::default().retry,
-        }
+        };
+        let machine = this_machine(&world, &world.workshop().0, Arc::new(FakeRunner::new()));
+        assert!(world.outside.spare.set(machine).is_ok());
+        world
     }
 
     pub fn paths(&self) -> Paths {

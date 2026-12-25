@@ -5225,6 +5225,28 @@
           "title": "text / \"quoted\" 🦀"
         }
       ],
+      "container": {
+        "fix": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "imageFound": true,
+        "ok": true,
+        "pools": [
+          {
+            "budgetCPU": -3,
+            "budgetMemoryGB": -3,
+            "cpus": -3,
+            "docker": true,
+            "fits": true,
+            "image": "text / \"quoted\" 🦀",
+            "imageFound": true,
+            "max": -3,
+            "memoryGB": -3,
+            "name": "text / \"quoted\" 🦀",
+            "platform": "text / \"quoted\" 🦀"
+          }
+        ],
+        "state": "text / \"quoted\" 🦀"
+      },
       "diskPressure": {
         "freeGB": -3,
         "instanceDiskGB": -3,
@@ -5266,6 +5288,14 @@
         ],
         "state": "text / \"quoted\" 🦀",
         "warning": "text / \"quoted\" 🦀"
+      },
+      "imagePrune": {
+        "command": "text / \"quoted\" 🦀",
+        "count": -3,
+        "reclaimGB": -3
+      },
+      "imageTotalGB": {
+        "some/key": -3
       },
       "notChecked": [
         "text / \"quoted\" 🦀"
@@ -5328,11 +5358,43 @@
         "refusedAccounts": [
           "text / \"quoted\" 🦀"
         ],
+        "softnetEnabled": true,
+        "softnetInstalled": true,
+        "softnetRequired": true,
         "warnings": [
           "text / \"quoted\" 🦀"
         ]
       },
       "setupProblem": "config_missing",
+      "storage": {
+        "ok": true,
+        "paths": [
+          {
+            "fix": "text / \"quoted\" 🦀",
+            "key": "text / \"quoted\" 🦀",
+            "mountPoint": "text / \"quoted\" 🦀",
+            "ok": true,
+            "path": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀"
+          }
+        ]
+      },
+      "tart": {
+        "ok": true,
+        "reason": "text / \"quoted\" 🦀",
+        "repairCommands": [
+          "text / \"quoted\" 🦀"
+        ],
+        "state": "text / \"quoted\" 🦀"
+      },
+      "tartBaseImage": {
+        "fix": "text / \"quoted\" 🦀",
+        "ok": true,
+        "pinned": true,
+        "reference": "text / \"quoted\" 🦀",
+        "state": "text / \"quoted\" 🦀",
+        "warning": "text / \"quoted\" 🦀"
+      },
       "tokenChecks": [
         {
           "account": "text / \"quoted\" 🦀",
@@ -5460,6 +5522,40 @@
           "title": "text / \"quoted\" 🦀"
         }
       ],
+      "container": {
+        "fix": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "imageFound": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "pools": [
+          {
+            "budgetCPU": -3,
+            "budgetMemoryGB": -3,
+            "cpus": -3,
+            "docker": true,
+            "fits": true,
+            "image": "text / \"quoted\" 🦀",
+            "imageFound": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "max": -3,
+            "memoryGB": -3,
+            "name": "text / \"quoted\" 🦀",
+            "platform": "text / \"quoted\" 🦀"
+          }
+        ],
+        "state": "text / \"quoted\" 🦀"
+      },
       "diskPressure": {
         "freeGB": -3,
         "instanceDiskGB": -3,
@@ -5537,6 +5633,20 @@
         ],
         "state": "text / \"quoted\" 🦀",
         "warning": "text / \"quoted\" 🦀"
+      },
+      "imagePrune": {
+        "command": "text / \"quoted\" 🦀",
+        "count": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "reclaimGB": -3
+      },
+      "imageTotalGB": {
+        "some/key": -3
       },
       "keyFromTheFuture": {
         "nested": [
@@ -5647,11 +5757,67 @@
         "refusedAccounts": [
           "text / \"quoted\" 🦀"
         ],
+        "softnetEnabled": true,
+        "softnetInstalled": true,
+        "softnetRequired": true,
         "warnings": [
           "text / \"quoted\" 🦀"
         ]
       },
       "setupProblem": "value-from-the-future",
+      "storage": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "paths": [
+          {
+            "fix": "text / \"quoted\" 🦀",
+            "key": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "mountPoint": "text / \"quoted\" 🦀",
+            "ok": true,
+            "path": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀"
+          }
+        ]
+      },
+      "tart": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "reason": "text / \"quoted\" 🦀",
+        "repairCommands": [
+          "text / \"quoted\" 🦀"
+        ],
+        "state": "text / \"quoted\" 🦀"
+      },
+      "tartBaseImage": {
+        "fix": "text / \"quoted\" 🦀",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "ok": true,
+        "pinned": true,
+        "reference": "text / \"quoted\" 🦀",
+        "state": "text / \"quoted\" 🦀",
+        "warning": "text / \"quoted\" 🦀"
+      },
       "tokenChecks": [
         {
           "account": "text / \"quoted\" 🦀",
@@ -5743,6 +5909,28 @@
           "title": "text / \"quoted\" 🦀"
         }
       ],
+      "container": {
+        "fix": "text / \"quoted\" 🦀",
+        "image": "text / \"quoted\" 🦀",
+        "imageFound": true,
+        "ok": true,
+        "pools": [
+          {
+            "budgetCPU": -3,
+            "budgetMemoryGB": -3,
+            "cpus": -3,
+            "docker": true,
+            "fits": true,
+            "image": "text / \"quoted\" 🦀",
+            "imageFound": true,
+            "max": -3,
+            "memoryGB": -3,
+            "name": "text / \"quoted\" 🦀",
+            "platform": "text / \"quoted\" 🦀"
+          }
+        ],
+        "state": "text / \"quoted\" 🦀"
+      },
       "diskPressure": {
         "freeGB": -3,
         "instanceDiskGB": -3,
@@ -5784,6 +5972,14 @@
         ],
         "state": "text / \"quoted\" 🦀",
         "warning": "text / \"quoted\" 🦀"
+      },
+      "imagePrune": {
+        "command": "text / \"quoted\" 🦀",
+        "count": -3,
+        "reclaimGB": -3
+      },
+      "imageTotalGB": {
+        "some/key": -3
       },
       "notChecked": [
         "text / \"quoted\" 🦀"
@@ -5846,11 +6042,43 @@
         "refusedAccounts": [
           "text / \"quoted\" 🦀"
         ],
+        "softnetEnabled": true,
+        "softnetInstalled": true,
+        "softnetRequired": true,
         "warnings": [
           "text / \"quoted\" 🦀"
         ]
       },
       "setupProblem": "value-from-the-future",
+      "storage": {
+        "ok": true,
+        "paths": [
+          {
+            "fix": "text / \"quoted\" 🦀",
+            "key": "text / \"quoted\" 🦀",
+            "mountPoint": "text / \"quoted\" 🦀",
+            "ok": true,
+            "path": "text / \"quoted\" 🦀",
+            "problem": "text / \"quoted\" 🦀"
+          }
+        ]
+      },
+      "tart": {
+        "ok": true,
+        "reason": "text / \"quoted\" 🦀",
+        "repairCommands": [
+          "text / \"quoted\" 🦀"
+        ],
+        "state": "text / \"quoted\" 🦀"
+      },
+      "tartBaseImage": {
+        "fix": "text / \"quoted\" 🦀",
+        "ok": true,
+        "pinned": true,
+        "reference": "text / \"quoted\" 🦀",
+        "state": "text / \"quoted\" 🦀",
+        "warning": "text / \"quoted\" 🦀"
+      },
       "tokenChecks": [
         {
           "account": "text / \"quoted\" 🦀",
@@ -6276,6 +6504,151 @@
       "title": "text / \"quoted\" 🦀"
     }
   },
+  "DoctorReplyContainer": {
+    "filled": {
+      "fix": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "ok": true,
+      "pools": [
+        {
+          "budgetCPU": -3,
+          "budgetMemoryGB": -3,
+          "cpus": -3,
+          "docker": true,
+          "fits": true,
+          "image": "text / \"quoted\" 🦀",
+          "imageFound": true,
+          "max": -3,
+          "memoryGB": -3,
+          "name": "text / \"quoted\" 🦀",
+          "platform": "text / \"quoted\" 🦀"
+        }
+      ],
+      "state": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "fix": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "pools": [
+        {
+          "budgetCPU": -3,
+          "budgetMemoryGB": -3,
+          "cpus": -3,
+          "docker": true,
+          "fits": true,
+          "image": "text / \"quoted\" 🦀",
+          "imageFound": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "max": -3,
+          "memoryGB": -3,
+          "name": "text / \"quoted\" 🦀",
+          "platform": "text / \"quoted\" 🦀"
+        }
+      ],
+      "state": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "fix": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "ok": true,
+      "pools": [
+        {
+          "budgetCPU": -3,
+          "budgetMemoryGB": -3,
+          "cpus": -3,
+          "docker": true,
+          "fits": true,
+          "image": "text / \"quoted\" 🦀",
+          "imageFound": true,
+          "max": -3,
+          "memoryGB": -3,
+          "name": "text / \"quoted\" 🦀",
+          "platform": "text / \"quoted\" 🦀"
+        }
+      ],
+      "state": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "ok": true,
+      "state": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyContainerPool": {
+    "filled": {
+      "budgetCPU": -3,
+      "budgetMemoryGB": -3,
+      "cpus": -3,
+      "docker": true,
+      "fits": true,
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "max": -3,
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "budgetCPU": -3,
+      "budgetMemoryGB": -3,
+      "cpus": -3,
+      "docker": true,
+      "fits": true,
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "max": -3,
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "budgetCPU": -3,
+      "budgetMemoryGB": -3,
+      "cpus": -3,
+      "docker": true,
+      "fits": true,
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "max": -3,
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "budgetCPU": -3,
+      "budgetMemoryGB": -3,
+      "cpus": -3,
+      "docker": true,
+      "fits": true,
+      "image": "text / \"quoted\" 🦀",
+      "imageFound": true,
+      "memoryGB": -3,
+      "name": "text / \"quoted\" 🦀",
+      "platform": "text / \"quoted\" 🦀"
+    }
+  },
   "DoctorReplyDiskPressure": {
     "filled": {
       "freeGB": -3,
@@ -6498,6 +6871,33 @@
       "warning": "text / \"quoted\" 🦀"
     }
   },
+  "DoctorReplyImagePrune": {
+    "filled": {
+      "command": "text / \"quoted\" 🦀",
+      "count": -3,
+      "reclaimGB": -3
+    },
+    "future": {
+      "command": "text / \"quoted\" 🦀",
+      "count": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "reclaimGB": -3
+    },
+    "futureRead": {
+      "command": "text / \"quoted\" 🦀",
+      "count": -3,
+      "reclaimGB": -3
+    },
+    "minimal": {
+      "command": "text / \"quoted\" 🦀",
+      "count": -3
+    }
+  },
   "DoctorReplySandbox": {
     "filled": {
       "checks": [
@@ -6682,6 +7082,9 @@
       "refusedAccounts": [
         "text / \"quoted\" 🦀"
       ],
+      "softnetEnabled": true,
+      "softnetInstalled": true,
+      "softnetRequired": true,
       "warnings": [
         "text / \"quoted\" 🦀"
       ]
@@ -6717,6 +7120,9 @@
       "refusedAccounts": [
         "text / \"quoted\" 🦀"
       ],
+      "softnetEnabled": true,
+      "softnetInstalled": true,
+      "softnetRequired": true,
       "warnings": [
         "text / \"quoted\" 🦀"
       ]
@@ -6740,6 +7146,9 @@
       "refusedAccounts": [
         "text / \"quoted\" 🦀"
       ],
+      "softnetEnabled": true,
+      "softnetInstalled": true,
+      "softnetRequired": true,
       "warnings": [
         "text / \"quoted\" 🦀"
       ]
@@ -6802,6 +7211,175 @@
       "runnerSandbox": true,
       "unisolated": [],
       "untrustedDefault": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyStorage": {
+    "filled": {
+      "ok": true,
+      "paths": [
+        {
+          "fix": "text / \"quoted\" 🦀",
+          "key": "text / \"quoted\" 🦀",
+          "mountPoint": "text / \"quoted\" 🦀",
+          "ok": true,
+          "path": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "paths": [
+        {
+          "fix": "text / \"quoted\" 🦀",
+          "key": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "mountPoint": "text / \"quoted\" 🦀",
+          "ok": true,
+          "path": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "futureRead": {
+      "ok": true,
+      "paths": [
+        {
+          "fix": "text / \"quoted\" 🦀",
+          "key": "text / \"quoted\" 🦀",
+          "mountPoint": "text / \"quoted\" 🦀",
+          "ok": true,
+          "path": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "minimal": {
+      "ok": true,
+      "paths": []
+    }
+  },
+  "DoctorReplyStoragePath": {
+    "filled": {
+      "fix": "text / \"quoted\" 🦀",
+      "key": "text / \"quoted\" 🦀",
+      "mountPoint": "text / \"quoted\" 🦀",
+      "ok": true,
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "fix": "text / \"quoted\" 🦀",
+      "key": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "mountPoint": "text / \"quoted\" 🦀",
+      "ok": true,
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "fix": "text / \"quoted\" 🦀",
+      "key": "text / \"quoted\" 🦀",
+      "mountPoint": "text / \"quoted\" 🦀",
+      "ok": true,
+      "path": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "key": "text / \"quoted\" 🦀",
+      "ok": true,
+      "path": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyTart": {
+    "filled": {
+      "ok": true,
+      "reason": "text / \"quoted\" 🦀",
+      "repairCommands": [
+        "text / \"quoted\" 🦀"
+      ],
+      "state": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "reason": "text / \"quoted\" 🦀",
+      "repairCommands": [
+        "text / \"quoted\" 🦀"
+      ],
+      "state": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "ok": true,
+      "reason": "text / \"quoted\" 🦀",
+      "repairCommands": [
+        "text / \"quoted\" 🦀"
+      ],
+      "state": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "ok": true,
+      "repairCommands": [],
+      "state": "text / \"quoted\" 🦀"
+    }
+  },
+  "DoctorReplyTartBaseImage": {
+    "filled": {
+      "fix": "text / \"quoted\" 🦀",
+      "ok": true,
+      "pinned": true,
+      "reference": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "fix": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "ok": true,
+      "pinned": true,
+      "reference": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "fix": "text / \"quoted\" 🦀",
+      "ok": true,
+      "pinned": true,
+      "reference": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀",
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "ok": true,
+      "pinned": true,
+      "reference": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀"
     }
   },
   "DoctorReplyTokenCheck": {
@@ -8728,21 +9306,25 @@
         "text / \"quoted\" 🦀"
       ],
       "confirmation": "text / \"quoted\" 🦀",
+      "fast": true,
       "image": "text / \"quoted\" 🦀",
       "job": "text / \"quoted\" 🦀",
       "kind": "install",
       "method": "text / \"quoted\" 🦀",
       "part": "engine",
       "path": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
       "runtime": "tart",
       "scope": "text / \"quoted\" 🦀",
-      "timeoutSeconds": -3
+      "timeoutSeconds": -3,
+      "video": "text / \"quoted\" 🦀"
     },
     "future": {
       "arguments": [
         "text / \"quoted\" 🦀"
       ],
       "confirmation": "text / \"quoted\" 🦀",
+      "fast": true,
       "image": "text / \"quoted\" 🦀",
       "job": "text / \"quoted\" 🦀",
       "keyFromTheFuture": {
@@ -8755,24 +9337,29 @@
       "method": "text / \"quoted\" 🦀",
       "part": "value-from-the-future",
       "path": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
       "scope": "text / \"quoted\" 🦀",
-      "timeoutSeconds": -3
+      "timeoutSeconds": -3,
+      "video": "text / \"quoted\" 🦀"
     },
     "futureRead": {
       "arguments": [
         "text / \"quoted\" 🦀"
       ],
       "confirmation": "text / \"quoted\" 🦀",
+      "fast": true,
       "image": "text / \"quoted\" 🦀",
       "job": "text / \"quoted\" 🦀",
       "kind": "value-from-the-future",
       "method": "text / \"quoted\" 🦀",
       "part": "value-from-the-future",
       "path": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
       "scope": "text / \"quoted\" 🦀",
-      "timeoutSeconds": -3
+      "timeoutSeconds": -3,
+      "video": "text / \"quoted\" 🦀"
     },
     "minimal": {
       "kind": "install"
@@ -14098,6 +14685,421 @@
       "id": "text / \"quoted\" 🦀",
       "phase": "cloning",
       "updatedAt": 800000000.5
+    }
+  },
+  "VideoCreateRequest": {
+    "filled": {
+      "repository": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "repository": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "repository": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "repository": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀"
+    }
+  },
+  "VideoMusicAddReply": {
+    "filled": {
+      "credit": "text / \"quoted\" 🦀",
+      "file": "text / \"quoted\" 🦀",
+      "lines": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "credit": "text / \"quoted\" 🦀",
+      "file": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "lines": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "credit": "text / \"quoted\" 🦀",
+      "file": "text / \"quoted\" 🦀",
+      "lines": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "VideoMusicAddRequest": {
+    "filled": {
+      "allowAttribution": true,
+      "repository": "text / \"quoted\" 🦀",
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀",
+      "volume": 1.5
+    },
+    "future": {
+      "allowAttribution": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "repository": "text / \"quoted\" 🦀",
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀",
+      "volume": 1.5
+    },
+    "futureRead": {
+      "allowAttribution": true,
+      "repository": "text / \"quoted\" 🦀",
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀",
+      "volume": 1.5
+    },
+    "minimal": {
+      "repository": "text / \"quoted\" 🦀",
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀"
+    }
+  },
+  "VideoMusicSearchReply": {
+    "filled": {
+      "tracks": [
+        {
+          "builtIn": true,
+          "creator": "text / \"quoted\" 🦀",
+          "durationSeconds": 1.5,
+          "id": "text / \"quoted\" 🦀",
+          "license": "text / \"quoted\" 🦀",
+          "page": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "tracks": [
+        {
+          "builtIn": true,
+          "creator": "text / \"quoted\" 🦀",
+          "durationSeconds": 1.5,
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "license": "text / \"quoted\" 🦀",
+          "page": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "tracks": [
+        {
+          "builtIn": true,
+          "creator": "text / \"quoted\" 🦀",
+          "durationSeconds": 1.5,
+          "id": "text / \"quoted\" 🦀",
+          "license": "text / \"quoted\" 🦀",
+          "page": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "title": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "tracks": []
+    }
+  },
+  "VideoMusicSearchRequest": {
+    "filled": {
+      "allowAttribution": true,
+      "query": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "allowAttribution": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "query": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "allowAttribution": true,
+      "query": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "query": "text / \"quoted\" 🦀"
+    }
+  },
+  "VideoMusicTrack": {
+    "filled": {
+      "builtIn": true,
+      "creator": "text / \"quoted\" 🦀",
+      "durationSeconds": 1.5,
+      "id": "text / \"quoted\" 🦀",
+      "license": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "builtIn": true,
+      "creator": "text / \"quoted\" 🦀",
+      "durationSeconds": 1.5,
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "license": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "builtIn": true,
+      "creator": "text / \"quoted\" 🦀",
+      "durationSeconds": 1.5,
+      "id": "text / \"quoted\" 🦀",
+      "license": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "builtIn": true,
+      "id": "text / \"quoted\" 🦀",
+      "license": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀"
+    }
+  },
+  "VideoMusicUse": {
+    "filled": {
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀",
+      "volume": 1.5
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀",
+      "volume": 1.5
+    },
+    "futureRead": {
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀",
+      "volume": 1.5
+    },
+    "minimal": {
+      "track": "text / \"quoted\" 🦀",
+      "video": "text / \"quoted\" 🦀"
+    }
+  },
+  "VideoProjectsReply": {
+    "filled": {
+      "music": [
+        {
+          "track": "text / \"quoted\" 🦀",
+          "video": "text / \"quoted\" 🦀",
+          "volume": 1.5
+        }
+      ],
+      "outputPath": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "savedTracks": [
+        {
+          "creator": "text / \"quoted\" 🦀",
+          "file": "text / \"quoted\" 🦀",
+          "license": "text / \"quoted\" 🦀",
+          "page": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "title": "text / \"quoted\" 🦀",
+          "usedBy": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ],
+      "videos": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "music": [
+        {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "track": "text / \"quoted\" 🦀",
+          "video": "text / \"quoted\" 🦀",
+          "volume": 1.5
+        }
+      ],
+      "outputPath": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "savedTracks": [
+        {
+          "creator": "text / \"quoted\" 🦀",
+          "file": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "license": "text / \"quoted\" 🦀",
+          "page": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "title": "text / \"quoted\" 🦀",
+          "usedBy": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ],
+      "videos": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "music": [
+        {
+          "track": "text / \"quoted\" 🦀",
+          "video": "text / \"quoted\" 🦀",
+          "volume": 1.5
+        }
+      ],
+      "outputPath": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "savedTracks": [
+        {
+          "creator": "text / \"quoted\" 🦀",
+          "file": "text / \"quoted\" 🦀",
+          "license": "text / \"quoted\" 🦀",
+          "page": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "title": "text / \"quoted\" 🦀",
+          "usedBy": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ],
+      "videos": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "music": [],
+      "outputPath": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "savedTracks": [],
+      "videos": []
+    }
+  },
+  "VideoProjectsRequest": {
+    "filled": {
+      "repository": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "repository": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "repository": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "repository": "text / \"quoted\" 🦀"
+    }
+  },
+  "VideoSavedTrack": {
+    "filled": {
+      "creator": "text / \"quoted\" 🦀",
+      "file": "text / \"quoted\" 🦀",
+      "license": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀",
+      "usedBy": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "creator": "text / \"quoted\" 🦀",
+      "file": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "license": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀",
+      "usedBy": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "creator": "text / \"quoted\" 🦀",
+      "file": "text / \"quoted\" 🦀",
+      "license": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀",
+      "usedBy": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "file": "text / \"quoted\" 🦀",
+      "license": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "title": "text / \"quoted\" 🦀",
+      "usedBy": []
     }
   },
   "WorkflowReadJob": {

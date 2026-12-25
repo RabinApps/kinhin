@@ -38,7 +38,7 @@ base64.workspace = true
 kinhin-testkit.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["io-util", "net", "process"] }
+tokio = { workspace = true, features = ["io-util", "net", "process", "test-util"] }
 wiremock.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]

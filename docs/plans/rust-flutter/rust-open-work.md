@@ -72,7 +72,7 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 | E3 Tasks | Done: the schedule, the runs on the host and in Docker, secrets, alerts, and the RPC methods to look at tasks and run them ([what differs](07-features.md#tasks-in-rust)). Also done: `task_save`, `task_preview`, `task_analyze`, `task_check`, `task_check_report`, the `task` commands, and `isolation: none` on Windows. Still to do: the templates, and real runs on a Mac and on Windows (Linux with a real Docker works) | `kinhin-features`, `kinhin-daemon`, `kinhin-cli` |
 | E4 Telemetry and alerts | Same names as Swift. Done: the webhooks, `kinhin alerts` and [telemetry](07-features.md#telemetry-in-rust). Still to do: a run against a real collector | `kinhin-features`, `kinhin-cli` |
 | E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked` | `kinhin-features` |
-| E6 Config | The migrator, and the editors of tasks, videos and workflows. Editing `config.yaml` is done | `kinhin-config` |
+| E6 Config | The migrator, and the editors of tasks and workflows. Editing `config.yaml` and the music of a video is done | `kinhin-config` |
 | E7 Commands | Every command of `kinhin`, with the same output. `doctor`, `heal` and `reset` are done ([what differs](08-cli.md#what-exists)) | `kinhin-cli`, after the feature of each |
 
 These came from the [comparison with the Swift product](parity.md). X1 and X2 come first, because the Flutter app cannot be used on a clean machine without them.
@@ -85,7 +85,7 @@ These came from the [comparison with the Swift product](parity.md). X1 and X2 co
 | X4 Update | Done against a stand-in server: `kinhin update`, as [11](11-packaging-release.md#linux-and-windows) says. Still to do: a release that lists and signs the packages, the button in the app, and a run on Windows | `kinhin-core`, `kinhin-cli` |
 | X5 Support | Done: `issue`, the support bundle as `doctor --bundle`, `config export` and `import`, `keychain-verify`, and `setup repair` for Docker, Apple container and Tart ([what differs](08-cli.md#what-exists)). `setup status` shows what `doctor` checks. Still to do: its [last rows](08-cli.md#what-exists), and a run of `auth repair` and `setup repair` on a Mac | `kinhin-config`, `kinhin-cli` |
 | X6 Sandbox | The policy side of `Sandbox/`; the rest is in the helper ([09](09-macos-helper.md)) | `kinhin-features`, after R2 |
-| X7 Workflow, Mobile, Video | [07](07-features.md). Done: the test of a workflow file, as `kinhin workflow test`, `workflow_read` and the job `test_workflow` | `kinhin-features`, after E5 |
+| X7 Workflow, Mobile, Video | [07](07-features.md). Done: the test of a workflow file, as `kinhin workflow test`, `workflow_read` and the job `test_workflow`. And `kinhin video` but for `record`, the `video_*` methods and the job `make_video`. Still to do: `record`, which needs the helper on macOS, and a run with the real video image | `kinhin-features`, after E5 |
 
 ### The methods for long work
 
@@ -98,7 +98,7 @@ button and no way to run one again but to start it anew. The names stay `job_*`,
 - **`install_sandbox`, `run_command` and `reset`** are built too. The command runs through the executor of sandboxed tasks, because the CLI has no command for a single one, and a reset is only
   that of the config: the daemon cannot remove itself. The app lets the CLI beside it do all resets, which also works without a daemon.
 - **`test_workflow`** is built, with `workflow_read` for the sheet of the app. `app/lib` does not call them yet: `RpcPipelinesClient` and the kinds of `RpcJobsClient` lack them.
-- **`make_video`** is refused by name: nothing in Rust makes a video ([X7](#5-wave-3-features-config-and-commands)).
+- **`make_video`** is built, with `video_projects`, `video_create`, `video_music_search` and `video_music_add` for the sheet of the app. `app/lib` does not call them yet.
 - **Not tried yet:** a real Homebrew, a real `container` and a real Tart. The tests have stand-ins.
 - **For the app:** `app/lib` still has the types it expected. It has to take those of [rpc-rust.schema.json](../../schema/rpc-rust.schema.json).
 - Running a CI job again or cancelling it is the forge's work. Neither app offers it: `cancel_tasks`, `task_cancel` and `delete_vm` are what there is.

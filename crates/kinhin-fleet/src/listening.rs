@@ -46,9 +46,11 @@ impl Fleet {
 
     /// Tells the forges that hand out jobs how many the fleet can run for them at once.
     pub(crate) fn offer_room(&self) {
+        let closed = self.unbuilt_images().into_iter().map(|pool| pool.image.clone());
+        let closed = closed.collect();
         for (account, forge) in self.forges() {
             if let Some(listeners) = forge.listener() {
-                listeners.offer(&self.room_of(&account));
+                listeners.offer(&self.room_of(&account), &closed);
             }
         }
     }

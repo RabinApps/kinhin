@@ -19,6 +19,7 @@ mod image;
 mod launch;
 mod list;
 mod network;
+mod owner;
 mod pins;
 mod provision;
 mod prune;
@@ -31,6 +32,7 @@ pub use health::TART_INSTALL_COMMAND;
 pub use image::{ImageWork, TartImage, VmSource};
 pub use launch::{Launch, Launched, Launcher, Outcome, SystemLauncher};
 pub use network::NetworkOverlap;
+pub use owner::OwnerExecError;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -79,12 +81,12 @@ pub struct TartSettings {
     pub state: PathBuf,
     /// Where Tart keeps its VMs, when that is not the usual place (`tart_home`).
     pub tart_home: Option<PathBuf>,
-    /// Where the downloads of toolchains are kept.
-    pub toolchain_cache: PathBuf,
+    /// Where the downloads of toolchains are kept, when that is not beside `state` (`toolchain_cache_path`).
+    pub toolchain_cache: Option<PathBuf>,
 }
 
 impl TartSettings {
-    /// The defaults: 4 CPUs, 8 GB, the disk of the image, on the network of the Mac. The toolchain cache is beside `state`.
+    /// The defaults: 4 CPUs, 8 GB, the disk of the image, on the network of the Mac.
     #[must_use]
     pub fn new(state: PathBuf) -> Self {
         Self {
@@ -94,10 +96,17 @@ impl TartSettings {
             memory_gb: 8,
             disk_gb: None,
             boot_timeout: Duration::from_mins(5),
-            toolchain_cache: state.with_file_name("toolchain-cache"),
+            toolchain_cache: None,
             state,
             tart_home: None,
         }
+    }
+
+    /// The folder with the downloads of toolchains. The copies that the VMs have of it are beside it.
+    #[must_use]
+    pub fn cache_root(&self) -> PathBuf {
+        let own = self.toolchain_cache.clone();
+        own.unwrap_or_else(|| self.state.with_file_name("toolchain-cache"))
     }
 }
 

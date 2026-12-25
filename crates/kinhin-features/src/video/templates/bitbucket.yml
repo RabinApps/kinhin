@@ -1,0 +1,31 @@
+# Builds a video from .kinhin/videos/ on a kinhin runner, with kinhin's published video image (no copy of the suite
+# needed). The runner needs Docker and a network that can pull the image. The video is kept as the kinhin-video
+# artifact.
+# Bitbucket runs only bitbucket-pipelines.yml: copy the kinhin-video entry below under its pipelines: custom: section.
+# Then run it by hand (Pipelines > Run pipeline > custom: kinhin-video) and set VIDEO_PROJECT on that form.
+pipelines:
+  custom:
+    kinhin-video:
+      - variables:
+          - name: VIDEO_PROJECT
+          - name: VIDEO_THEME
+          - name: VIDEO_FORMAT
+          - name: VIDEO_CAPTIONS
+          - name: VIDEO_CAPTION_STYLE
+          - name: VIDEO_MUSIC
+          - name: VIDEO_QUALITY
+          - name: VIDEO_FPS
+          - name: VIDEO_FAST
+            default: "false"
+            allowed-values: ["false", "true"]
+      - step:
+          name: kinhin video
+          # A runner with Docker. Change the labels with `--runs-on`.
+          runs-on: [@LABELS@]
+          max-time: 60
+          script:
+            - export VIDEO_IMAGE="@IMAGE@"
+            - |
+              @BUILD@
+          artifacts:
+            - .kinhin/videos/out/**

@@ -76,7 +76,11 @@ impl Worker {
             // Its job can read the credential, so the runner registers for that job alone.
             route.isolation = IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown);
         }
+        // GitHub gives a runner that it made for a scale set one job.
+        let reused = !route.ephemeral && forge.registration() != ForgeRegistration::JitConfig;
         self.fleet.update(&self.id, |record| {
+            record.reused = Some(reused);
+            record.registered_labels = Some(labels.to_vec());
             record.sandbox = Some(route.runner_sandbox);
             record.runner_sudo = Some(route.runner_user_sudo);
         });

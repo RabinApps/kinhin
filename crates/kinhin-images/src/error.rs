@@ -42,6 +42,15 @@ pub enum ImageError {
         /// The registry.
         host: String,
     },
+    /// There is no image to add something to.
+    #[error("{0} is not built yet")]
+    NotBuilt(String),
+    /// Somebody made the image again while something was added to the one before. The new one stays.
+    #[error("{0} was made again in the meantime; run the same command again")]
+    Replaced(String),
+    /// A third one would never get an address.
+    #[error("two VMs are running, the most macOS allows; run the same command again when one is free")]
+    NoFreeVm,
     /// Two at once would take each other's files for ones that were left behind.
     #[error("another kinhin is making an image for Apple containers right now; try again when it is done")]
     ContainerWorkHeld,

@@ -39,6 +39,10 @@ async fn changes_run_one_after_another_and_nothing_else_waits_for_them() {
                 | RpcMethod::TaskCancel
                 | RpcMethod::TaskAnalyze
                 | RpcMethod::WorkflowRead
+                | RpcMethod::VideoProjects
+                | RpcMethod::VideoCreate
+                | RpcMethod::VideoMusicSearch
+                | RpcMethod::VideoMusicAdd
                 | RpcMethod::TaskCheck
                 | RpcMethod::TaskCheckReport
                 | RpcMethod::JobStart

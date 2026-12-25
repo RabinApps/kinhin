@@ -24,12 +24,13 @@ use kinhin_images::{AppleBake, Candidate, ProjectImageLimits};
 use kinhin_plan::scale::Bounds;
 
 use crate::image_updates::Followed;
-use crate::isolation::{policy, pool_name, runtime_of};
+use crate::isolation::{is_strict, policy, pool_name, runtime_of};
 
 pub(crate) use density::{Density, Systems};
 pub(crate) use fitting::no_runner;
 pub(crate) use general::General;
 pub(crate) use host::HostPool;
+pub use no_room::PoolWithoutRoom;
 pub(crate) use pools::{Pool, Pools, Shares};
 pub use unsupported::Unsupported;
 
@@ -53,6 +54,15 @@ struct Guests {
     runner_user_sudo: bool,
     /// Every VM reaches the internet only.
     softnet: bool,
+}
+
+/// What a runner that is not strict does after its job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum JobsPerRunner {
+    /// It goes, with its instance.
+    One,
+    /// It takes the next one, in the same instance.
+    Many,
 }
 
 /// Everything the engine takes from the config and the machine: the pools of containers that
@@ -79,6 +89,8 @@ pub struct Settings {
     /// A VM that waited in the warm pool for longer is replaced.
     pub(crate) warm_max_age: Duration,
     guests: Guests,
+    /// `vm.ephemeral`.
+    jobs: JobsPerRunner,
     /// How many runners an instance gets.
     pub(crate) density: Density,
     /// What the config says about the systems in the VMs.
@@ -145,6 +157,11 @@ impl Settings {
                 runner_user_sudo: config.guest.runner_user_sudo,
                 // Without VMs nobody asks.
                 softnet: config.guest.softnet && has_vms,
+            },
+            jobs: if config.vm.ephemeral {
+                JobsPerRunner::One
+            } else {
+                JobsPerRunner::Many
             },
             density: Density::new(config, &accounts, has_vms),
             systems: Systems::new(config),
@@ -213,7 +230,10 @@ impl Settings {
 
     /// What the runtime needs to know to build `record`'s instance and its runners.
     pub(crate) fn route_of(&self, record: &VmRecord) -> RepoRoute {
-        let route = self.route(policy(record), self.pool_of(record));
+        let route = RepoRoute {
+            ephemeral: !self.reuses(record),
+            ..self.route(policy(record), self.pool_of(record))
+        };
         match self.pools.project_image(pool_name(record)) {
             Some(image) => RepoRoute {
                 image: image.to_owned(),
@@ -234,6 +254,22 @@ impl Settings {
             // The runtime takes the repository from the forge; Swift passes the scope of the GitHub account here.
             ..RepoRoute::new("", &pool.image, true, self.boot_timeout)
         }
+    }
+
+    /// Whether the runners of `record`'s instance may take one job after another. Never where a job must not find what
+    /// another one left: a strict instance serves one job whatever `vm.ephemeral` says, as in Swift, and so does a runner on
+    /// the machine itself.
+    pub(crate) fn reuses(&self, record: &VmRecord) -> bool {
+        self.jobs == JobsPerRunner::Many && !is_strict(record) && runtime_of(record) != RuntimeId::Host
+    }
+
+    /// Whether `record`'s runners, if they are registered, have every label that they would get now. A job that asks for a
+    /// new one would wait for ever beside them. One that does not say which it has is from an earlier build.
+    pub(crate) fn has_labels(&self, record: &VmRecord) -> bool {
+        record.registered_labels.as_ref().is_none_or(|own| {
+            let has = |label: &String| own.iter().any(|own| own.eq_ignore_ascii_case(label));
+            self.labels_of(record).iter().all(has)
+        })
     }
 
     /// Whether an instance that is not strict has what `runner_sandbox` and `runner_user_sudo` ask for now.
@@ -301,6 +337,11 @@ fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec
         }),
         (image != DEFAULT_IMAGE && !has_tart)
             .then(|| format!("image: {image} is not used: it is for macOS VMs. Containers run docker.image")),
+        (!config.vm.ephemeral).then(|| {
+            "vm.ephemeral is false: a VM or container that is not `isolation: strict` serves one job after another, and \
+             each job finds the files and processes that the last one left. Use it only for code you trust"
+                .to_owned()
+        }),
         (config.uses_host() && config.guest.runner_sandbox).then(|| {
             "runner_sandbox is on, but it is for containers: runners on this machine itself have none".to_owned()
         }),

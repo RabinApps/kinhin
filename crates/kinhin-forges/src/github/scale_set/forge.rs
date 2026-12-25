@@ -32,6 +32,8 @@ pub struct ScaleSetTarget {
     pub name: String,
     /// Where its jobs run.
     pub runtime: RuntimeId,
+    /// The image of its VMs, when it is for VMs.
+    pub image: Option<String>,
     /// The labels the runners there have.
     pub labels: Vec<String>,
 }
@@ -262,9 +264,11 @@ impl ListenerForge for ScaleSetForge {
         self.targets.iter().map(listener).collect()
     }
 
-    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>) {
+    fn offer(&self, slots: &BTreeMap<RuntimeId, usize>, closed: &BTreeSet<String>) {
         for Target { about, listener } in self.targets.iter() {
-            listener.offer(slots.get(&about.runtime).copied().unwrap_or(0));
+            let is_open = about.image.as_ref().is_none_or(|image| !closed.contains(image));
+            let slots = slots.get(&about.runtime).filter(|_| is_open);
+            listener.offer(slots.copied().unwrap_or(0));
         }
     }
 

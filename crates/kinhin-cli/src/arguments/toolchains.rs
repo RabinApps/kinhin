@@ -24,6 +24,18 @@ pub(crate) struct Toolchains {
 /// What to do with toolchains.
 #[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum ToolchainsCommand {
+    /// Add tools to an image and its running instances, no rebake
+    ///
+    /// Writes `toolchains:` in config.yaml and installs on the running instances as the guest's own user. Then adds them on
+    /// top of the prepared image, so that new instances have them without a rebake.
+    Add {
+        /// Tools or stacks that `kinhin toolchains` lists
+        #[arg(value_name = "ID[@VERSION]", required = true)]
+        ids: Vec<String>,
+        /// An `images:` entry, a `container.pools:` entry, `container` or `docker`
+        #[arg(long, value_name = "NAME")]
+        pool: Option<String>,
+    },
     /// Propose the toolchains of the project in a folder, from its files
     ///
     /// Nothing of it is run. The proposal goes to stdout and the reasons to stderr, so that the output can go into a file.
@@ -82,7 +94,10 @@ impl Toolchains {
         let of_command = |command: &ToolchainsCommand| match command {
             ToolchainsCommand::Detect(detect) => detect.json,
             ToolchainsCommand::Inspect { json, .. } => *json,
-            ToolchainsCommand::ListImages | ToolchainsCommand::Helper { .. } | ToolchainsCommand::Prune { .. } => false,
+            ToolchainsCommand::Add { .. }
+            | ToolchainsCommand::ListImages
+            | ToolchainsCommand::Helper { .. }
+            | ToolchainsCommand::Prune { .. } => false,
         };
         self.json || self.command.as_ref().is_some_and(of_command)
     }

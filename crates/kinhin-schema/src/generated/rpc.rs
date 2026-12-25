@@ -928,6 +928,9 @@ pub struct DoctorReply {
     pub capacity: Option<DoctorReplyCapacity>,
     /// `checks`.
     pub checks: Vec<DoctorReplyCheck>,
+    /// `container`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub container: Option<DoctorReplyContainer>,
     /// `diskPressure`.
     #[serde(rename = "diskPressure", skip_serializing_if = "Option::is_none")]
     pub disk_pressure: Option<DoctorReplyDiskPressure>,
@@ -942,6 +945,12 @@ pub struct DoctorReply {
     /// `hostRuntime`.
     #[serde(rename = "hostRuntime", skip_serializing_if = "Option::is_none")]
     pub host_runtime: Option<DoctorReplyHostRuntime>,
+    /// `imagePrune`.
+    #[serde(rename = "imagePrune", skip_serializing_if = "Option::is_none")]
+    pub image_prune: Option<DoctorReplyImagePrune>,
+    /// `imageTotalGB`.
+    #[serde(rename = "imageTotalGB", skip_serializing_if = "Option::is_none")]
+    pub image_total_gb: Option<BTreeMap<String, i64>>,
     /// `notChecked`.
     #[serde(rename = "notChecked")]
     pub not_checked: Vec<String>,
@@ -959,6 +968,15 @@ pub struct DoctorReply {
     /// `setupProblem`.
     #[serde(rename = "setupProblem", skip_serializing_if = "Option::is_none")]
     pub setup_problem: Option<SetupProblem>,
+    /// `storage`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage: Option<DoctorReplyStorage>,
+    /// `tart`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tart: Option<DoctorReplyTart>,
+    /// `tartBaseImage`.
+    #[serde(rename = "tartBaseImage", skip_serializing_if = "Option::is_none")]
+    pub tart_base_image: Option<DoctorReplyTartBaseImage>,
     /// `tokenChecks`.
     #[serde(rename = "tokenChecks", skip_serializing_if = "Option::is_none")]
     pub token_checks: Option<Vec<DoctorReplyTokenCheck>>,
@@ -1097,6 +1115,58 @@ pub struct DoctorReplyCheck {
     pub title: String,
 }
 
+/// `DoctorReplyContainer`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyContainer {
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `image`.
+    pub image: String,
+    /// `imageFound`.
+    #[serde(rename = "imageFound")]
+    pub image_found: bool,
+    /// `ok`.
+    pub ok: bool,
+    /// `pools`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pools: Option<Vec<DoctorReplyContainerPool>>,
+    /// `state`.
+    pub state: String,
+}
+
+/// `DoctorReplyContainerPool`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyContainerPool {
+    /// `budgetCPU`.
+    #[serde(rename = "budgetCPU")]
+    pub budget_cpu: i64,
+    /// `budgetMemoryGB`.
+    #[serde(rename = "budgetMemoryGB")]
+    pub budget_memory_gb: i64,
+    /// `cpus`.
+    pub cpus: i64,
+    /// `docker`.
+    pub docker: bool,
+    /// `fits`.
+    pub fits: bool,
+    /// `image`.
+    pub image: String,
+    /// `imageFound`.
+    #[serde(rename = "imageFound")]
+    pub image_found: bool,
+    /// `max`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<i64>,
+    /// `memoryGB`.
+    #[serde(rename = "memoryGB")]
+    pub memory_gb: i64,
+    /// `name`.
+    pub name: String,
+    /// `platform`.
+    pub platform: String,
+}
+
 /// `DoctorReplyDiskPressure`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DoctorReplyDiskPressure {
@@ -1202,6 +1272,18 @@ pub struct DoctorReplyHostRuntime {
     pub warning: String,
 }
 
+/// `DoctorReplyImagePrune`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyImagePrune {
+    /// `command`.
+    pub command: String,
+    /// `count`.
+    pub count: i64,
+    /// `reclaimGB`.
+    #[serde(rename = "reclaimGB", skip_serializing_if = "Option::is_none")]
+    pub reclaim_gb: Option<i64>,
+}
+
 /// `DoctorReplySandbox`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DoctorReplySandbox {
@@ -1241,6 +1323,15 @@ pub struct DoctorReplySecurity {
     /// `refusedAccounts`.
     #[serde(rename = "refusedAccounts")]
     pub refused_accounts: Vec<String>,
+    /// `softnetEnabled`.
+    #[serde(rename = "softnetEnabled", skip_serializing_if = "Option::is_none")]
+    pub softnet_enabled: Option<bool>,
+    /// `softnetInstalled`.
+    #[serde(rename = "softnetInstalled", skip_serializing_if = "Option::is_none")]
+    pub softnet_installed: Option<bool>,
+    /// `softnetRequired`.
+    #[serde(rename = "softnetRequired", skip_serializing_if = "Option::is_none")]
+    pub softnet_required: Option<bool>,
     /// `warnings`.
     pub warnings: Vec<String>,
 }
@@ -1261,6 +1352,69 @@ pub struct DoctorReplySecurityIsolation {
     /// `untrustedDefault`.
     #[serde(rename = "untrustedDefault")]
     pub untrusted_default: String,
+}
+
+/// `DoctorReplyStorage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyStorage {
+    /// `ok`.
+    pub ok: bool,
+    /// `paths`.
+    pub paths: Vec<DoctorReplyStoragePath>,
+}
+
+/// `DoctorReplyStoragePath`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyStoragePath {
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `key`.
+    pub key: String,
+    /// `mountPoint`.
+    #[serde(rename = "mountPoint", skip_serializing_if = "Option::is_none")]
+    pub mount_point: Option<String>,
+    /// `ok`.
+    pub ok: bool,
+    /// `path`.
+    pub path: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+/// `DoctorReplyTart`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyTart {
+    /// `ok`.
+    pub ok: bool,
+    /// `reason`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// `repairCommands`.
+    #[serde(rename = "repairCommands")]
+    pub repair_commands: Vec<String>,
+    /// `state`.
+    pub state: String,
+}
+
+/// `DoctorReplyTartBaseImage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyTartBaseImage {
+    /// `fix`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// `ok`.
+    pub ok: bool,
+    /// `pinned`.
+    pub pinned: bool,
+    /// `reference`.
+    pub reference: String,
+    /// `state`.
+    pub state: String,
+    /// `warning`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
 }
 
 /// `DoctorReplyTokenCheck`.
@@ -2411,6 +2565,9 @@ pub struct JobStartRequest {
     /// `confirmation`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub confirmation: Option<String>,
+    /// `fast`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fast: Option<bool>,
     /// `image`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
@@ -2428,6 +2585,9 @@ pub struct JobStartRequest {
     /// `path`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
+    /// `repository`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
     /// `runtime`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeId>,
@@ -2437,6 +2597,9 @@ pub struct JobStartRequest {
     /// `timeoutSeconds`.
     #[serde(rename = "timeoutSeconds", skip_serializing_if = "Option::is_none")]
     pub timeout_seconds: Option<i64>,
+    /// `video`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video: Option<String>,
 }
 
 /// `JobStatusReply`.
@@ -2526,6 +2689,8 @@ pub enum MachineJobKind {
     Reset,
     /// `test_workflow`.
     TestWorkflow,
+    /// `make_video`.
+    MakeVideo,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -2540,6 +2705,7 @@ impl MachineJobKind {
         Self::RunCommand,
         Self::Reset,
         Self::TestWorkflow,
+        Self::MakeVideo,
     ];
 
     /// The value as it is written.
@@ -2553,6 +2719,7 @@ impl MachineJobKind {
             Self::RunCommand => "run_command",
             Self::Reset => "reset",
             Self::TestWorkflow => "test_workflow",
+            Self::MakeVideo => "make_video",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2568,6 +2735,7 @@ impl From<String> for MachineJobKind {
             "run_command" => Self::RunCommand,
             "reset" => Self::Reset,
             "test_workflow" => Self::TestWorkflow,
+            "make_video" => Self::MakeVideo,
             _ => Self::Unknown(raw),
         }
     }
@@ -3106,6 +3274,14 @@ pub enum RpcMethod {
     ToolchainsInspect,
     /// `toolchains_overview`.
     ToolchainsOverview,
+    /// `video_create`.
+    VideoCreate,
+    /// `video_music_add`.
+    VideoMusicAdd,
+    /// `video_music_search`.
+    VideoMusicSearch,
+    /// `video_projects`.
+    VideoProjects,
     /// `workflow_read`.
     WorkflowRead,
     /// A value this version does not know, as it was read.
@@ -3177,6 +3353,10 @@ impl RpcMethod {
         Self::TaskSetEnabled,
         Self::ToolchainsInspect,
         Self::ToolchainsOverview,
+        Self::VideoCreate,
+        Self::VideoMusicAdd,
+        Self::VideoMusicSearch,
+        Self::VideoProjects,
         Self::WorkflowRead,
     ];
 
@@ -3246,6 +3426,10 @@ impl RpcMethod {
             Self::TaskSetEnabled => "task_set_enabled",
             Self::ToolchainsInspect => "toolchains_inspect",
             Self::ToolchainsOverview => "toolchains_overview",
+            Self::VideoCreate => "video_create",
+            Self::VideoMusicAdd => "video_music_add",
+            Self::VideoMusicSearch => "video_music_search",
+            Self::VideoProjects => "video_projects",
             Self::WorkflowRead => "workflow_read",
             Self::Unknown(raw) => raw,
         }
@@ -3317,6 +3501,10 @@ impl From<String> for RpcMethod {
             "task_set_enabled" => Self::TaskSetEnabled,
             "toolchains_inspect" => Self::ToolchainsInspect,
             "toolchains_overview" => Self::ToolchainsOverview,
+            "video_create" => Self::VideoCreate,
+            "video_music_add" => Self::VideoMusicAdd,
+            "video_music_search" => Self::VideoMusicSearch,
+            "video_projects" => Self::VideoProjects,
             "workflow_read" => Self::WorkflowRead,
             _ => Self::Unknown(raw),
         }
@@ -5093,6 +5281,149 @@ pub struct VmRecord {
     pub usage: Option<ResourceUsage>,
 }
 
+/// `VideoCreateRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoCreateRequest {
+    /// `repository`.
+    pub repository: String,
+    /// `video`.
+    pub video: String,
+}
+
+/// `VideoMusicAddReply`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct VideoMusicAddReply {
+    /// `credit`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credit: Option<String>,
+    /// `file`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// `lines`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lines: Option<String>,
+}
+
+/// `VideoMusicAddRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoMusicAddRequest {
+    /// `allowAttribution`.
+    #[serde(rename = "allowAttribution", skip_serializing_if = "Option::is_none")]
+    pub allow_attribution: Option<bool>,
+    /// `repository`.
+    pub repository: String,
+    /// `track`.
+    pub track: String,
+    /// `video`.
+    pub video: String,
+    /// `volume`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
+}
+
+/// `VideoMusicSearchReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoMusicSearchReply {
+    /// `tracks`.
+    pub tracks: Vec<VideoMusicTrack>,
+    /// `warning`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
+}
+
+/// `VideoMusicSearchRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoMusicSearchRequest {
+    /// `allowAttribution`.
+    #[serde(rename = "allowAttribution", skip_serializing_if = "Option::is_none")]
+    pub allow_attribution: Option<bool>,
+    /// `query`.
+    pub query: String,
+}
+
+/// `VideoMusicTrack`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoMusicTrack {
+    /// `builtIn`.
+    #[serde(rename = "builtIn")]
+    pub built_in: bool,
+    /// `creator`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator: Option<String>,
+    /// `durationSeconds`.
+    #[serde(rename = "durationSeconds", skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<f64>,
+    /// `id`.
+    pub id: String,
+    /// `license`.
+    pub license: String,
+    /// `page`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    /// `source`.
+    pub source: String,
+    /// `title`.
+    pub title: String,
+}
+
+/// `VideoMusicUse`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoMusicUse {
+    /// `track`.
+    pub track: String,
+    /// `video`.
+    pub video: String,
+    /// `volume`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
+}
+
+/// `VideoProjectsReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoProjectsReply {
+    /// `music`.
+    pub music: Vec<VideoMusicUse>,
+    /// `outputPath`.
+    #[serde(rename = "outputPath")]
+    pub output_path: String,
+    /// `repository`.
+    pub repository: String,
+    /// `savedTracks`.
+    #[serde(rename = "savedTracks")]
+    pub saved_tracks: Vec<VideoSavedTrack>,
+    /// `videos`.
+    pub videos: Vec<String>,
+}
+
+/// `VideoProjectsRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoProjectsRequest {
+    /// `repository`.
+    pub repository: String,
+}
+
+/// `VideoSavedTrack`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VideoSavedTrack {
+    /// `creator`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator: Option<String>,
+    /// `file`.
+    pub file: String,
+    /// `license`.
+    pub license: String,
+    /// `page`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    /// `source`.
+    pub source: String,
+    /// `title`.
+    pub title: String,
+    /// `usedBy`.
+    #[serde(rename = "usedBy")]
+    pub used_by: Vec<String>,
+}
+
 /// `WorkflowReadJob`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct WorkflowReadJob {
@@ -5588,6 +5919,30 @@ pub const METHODS: &[MethodSpec] = &[
         gated: true,
         request: Some(PayloadSpec::required("QueuedJobRequest")),
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::VideoCreate,
+        gated: false,
+        request: Some(PayloadSpec::required("VideoCreateRequest")),
+        response: Some(PayloadSpec::required("VideoProjectsReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::VideoMusicAdd,
+        gated: false,
+        request: Some(PayloadSpec::required("VideoMusicAddRequest")),
+        response: Some(PayloadSpec::required("VideoMusicAddReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::VideoMusicSearch,
+        gated: false,
+        request: Some(PayloadSpec::required("VideoMusicSearchRequest")),
+        response: Some(PayloadSpec::required("VideoMusicSearchReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::VideoProjects,
+        gated: false,
+        request: Some(PayloadSpec::required("VideoProjectsRequest")),
+        response: Some(PayloadSpec::required("VideoProjectsReply")),
     },
     MethodSpec {
         method: RpcMethod::WorkflowRead,

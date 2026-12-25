@@ -77,6 +77,7 @@ async fn vms_are_shown_where_they_are() {
         blocked: None,
         has_softnet: true,
         image: Some(Ok(TartImage::Missing)),
+        base: None,
         named: BTreeMap::new(),
         overlaps: Vec::new(),
     });

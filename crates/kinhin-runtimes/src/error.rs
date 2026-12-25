@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use kinhin_core::command::CommandError;
+use kinhin_core::storage::StorageProblem;
 use kinhin_domain::{CategorizedError, ErrorCategory, InstanceId};
 
 use crate::ContainerSandbox;
@@ -161,9 +162,9 @@ pub enum Error {
     /// Nothing could get into the VMs of the image.
     #[error("the SSH key for VMs in ~/.tart/ssh cannot be used: {0}")]
     GuestKey(String),
-    /// The disk that `tart_home` names is not connected.
-    #[error("tart_home: {} is not there, so no VM was made. Connect that disk, or change tart_home", .0.display())]
-    TartHomeAway(PathBuf),
+    /// A folder that the config puts on another disk cannot be used, most often because that disk is away.
+    #[error(transparent)]
+    Storage(#[from] StorageProblem),
     /// A runner that may become root could switch off what keeps the strict runners of one VM apart.
     #[error(
         "{0}: strict runners that share a VM cannot have sudo. Turn runner_user_sudo off, or set runners_per_vm: 1"

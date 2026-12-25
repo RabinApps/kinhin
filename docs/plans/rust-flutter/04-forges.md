@@ -42,7 +42,7 @@ The connection is in `kinhin_forges::github::scale_set`, the engine's part in `k
 - A session that another machine holds is an alert, and is tried again with growing pauses.
 - While the connection is down the queue is unknown, not empty and not what it was last.
 - A job that was acquired stays with this fleet: GitHub has no way to give it back. It waits through a pause.
-- With a route to the machine itself there are two scale sets, `<name>-docker` and `<name>-host`. The log names them.
+- The names are Swift's: `<name>` for the VMs of `image`, `<name>-<image>` for each of `images:` with labels, `<name>-container`, `<name>-docker` and `<name>-host`. The log names them. An image that is missing gets no jobs: its set asks for none. Before, with several runtimes, the set of the VMs was called `<name>-tart`; that one stays on GitHub until somebody deletes it.
 
 Only a real GitHub can show: whether it offers a job again whose message was acknowledged but that nobody acquired, whether it lets a new process refresh the session of one that crashed, and what it does with a capacity of 0 while jobs run.
 

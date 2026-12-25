@@ -113,6 +113,19 @@ impl Container {
         }
     }
 
+    /// The pools whose containers run `image`, which all have the same toolchains.
+    pub fn pools_with<'a>(&'a self, image: &'a str) -> impl Iterator<Item = &'a Pool> {
+        let is_same = move |pool: &&Pool| oci::runnable(&pool.image) == oci::runnable(image);
+        self.pools().iter().filter(is_same)
+    }
+
+    /// The pool that the container of a record is in: the one that the record names, or else the default one.
+    #[must_use]
+    pub fn pool_or_default(&self, name: Option<&str>) -> &Pool {
+        let named = self.pools().iter().find(|pool| pool.name.as_deref() == name);
+        named.unwrap_or_else(|| self.default_pool())
+    }
+
     /// The pools that take jobs.
     pub fn enabled_pools(&self) -> impl Iterator<Item = &Pool> {
         self.pools().iter().filter(|pool| pool.enabled)

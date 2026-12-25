@@ -18,9 +18,18 @@ const SSH: &str = "/usr/bin/ssh";
 /// The user of every image. A script is read from standard input: it holds a credential, and every user of the Mac can read
 /// the arguments.
 pub(super) const USER: &str = "admin";
-const SHELL: &str = "bash -s";
+/// What reads the script in the VM, and more options for `ssh`.
+pub(super) struct Session<'a> {
+    pub(super) shell: &'a str,
+    pub(super) options: &'a [&'a str],
+}
+
+const PLAIN: Session<'static> = Session {
+    shell: "bash -s",
+    options: &[],
+};
 /// `ssh` itself failed. Any other status is that of the script.
-const SSH_FAILED: i32 = 255;
+pub(super) const SSH_FAILED: i32 = 255;
 /// What it says while the VM has an address and its `sshd` does not listen yet. "Host is down" is common right after a
 /// start behind Softnet.
 const NOT_YET: &[&str] = &[
@@ -60,7 +69,7 @@ impl TartRuntime {
         let until = Instant::now() + self.settings.boot_timeout.max(READY_WINDOW);
         let mut is_noted = false;
         loop {
-            let (ssh, command) = self.ssh(id, ip, script, timeout)?;
+            let (ssh, command) = self.ssh(id, ip, &PLAIN, script, timeout)?;
             let result = ssh.run(&command, cancel).await?;
             let is_early = result.exit_code == SSH_FAILED && says(&result, NOT_YET);
             if !is_early || Instant::now() >= until {
@@ -85,7 +94,7 @@ impl TartRuntime {
         cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
-        let (ssh, command) = self.ssh(id, ip, script, timeout)?;
+        let (ssh, command) = self.ssh(id, ip, &PLAIN, script, timeout)?;
         let command = Command {
             // It was all handed over already.
             retained_output: Some(0),
@@ -96,23 +105,26 @@ impl TartRuntime {
     }
 
     /// `ssh`, and the command that runs `script`. It is made for every connection: the pin can be gone by the next one.
-    fn ssh(
+    pub(super) fn ssh(
         &self,
         id: &InstanceId,
         ip: Option<&str>,
+        session: &Session<'_>,
         script: &str,
         timeout: Duration,
     ) -> Result<(Tool, Command), RuntimeError> {
         let address = ip.filter(|ip| !ip.is_empty());
         let address = address.ok_or_else(|| Error::NoAddress(id.clone()))?;
         let options = self.pins.options(id)?;
-        let options = options.into_iter().chain(OPTIONS.map(str::to_owned));
+        let options = options
+            .into_iter()
+            .chain(OPTIONS.iter().chain(session.options).map(|option| (*option).to_owned()));
         let mut arguments = vec!["-F".to_owned(), "/dev/null".to_owned()];
         arguments.extend(options.flat_map(|option| ["-o".to_owned(), option]));
         if let Some(key) = self.guest_key() {
             arguments.extend(["-i".to_owned(), key.display().to_string()]);
         }
-        arguments.extend([format!("{USER}@{address}"), SHELL.to_owned()]);
+        arguments.extend([format!("{USER}@{address}"), session.shell.to_owned()]);
         let ssh = Tool::new(PathBuf::from(SSH), self.services.clone());
         let command = Command {
             input: Some(Secret::new(script.as_bytes().to_vec())),

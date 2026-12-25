@@ -1,5 +1,6 @@
 //! The downloads of toolchains that the VMs of single projects share, kept within `toolchain_cache:`.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -76,7 +77,7 @@ impl ThisMachine {
         is_wanted.then(|| -> Arc<dyn BoundedCache> {
             let settings = self.tart_settings(config);
             Arc::new(Downloads {
-                cache: ToolchainCache::new(settings.toolchain_cache.clone()),
+                cache: ToolchainCache::new(settings.cache_root()),
                 tart: self.tart(os, settings),
                 bounds: cache_bounds(&config.toolchain_cache),
             })
@@ -93,21 +94,33 @@ impl Workshop {
     pub async fn prune_downloads(&self, is_dry: bool) -> Result<CachePrune, SetupError> {
         let workshop = self.clone();
         let work = spawn_blocking(move || {
-            let wanted = match workshop.config() {
-                Err(SetupError::NoConfig(_)) => config::ToolchainCache::default(),
-                config => config?.toolchain_cache,
+            let config = match workshop.config() {
+                Err(SetupError::NoConfig(_)) => None,
+                config => Some(config?),
             };
-            let cache = ToolchainCache::new(workshop.paths.default_toolchain_cache());
+            let cache = ToolchainCache::new(workshop.toolchain_cache(config.as_ref()));
+            let wanted = config.map(|config| config.toolchain_cache).unwrap_or_default();
             Ok(cache.prune(cache_bounds(&wanted), workshop.clock.wall(), is_dry))
         });
         // It fails only when the process ends.
         work.await.unwrap_or(Ok(CachePrune::default()))
     }
 
+    /// Where these downloads are with `config`.
+    #[must_use]
+    pub fn toolchain_cache(&self, config: Option<&Config>) -> PathBuf {
+        let own = config.and_then(|config| config.storage.toolchain_cache_path.as_ref());
+        own.map_or_else(|| self.paths.default_toolchain_cache(), PathBuf::from)
+    }
+
     /// The bytes of these downloads.
     pub async fn downloads_size(&self) -> u64 {
-        let cache = ToolchainCache::new(self.paths.default_toolchain_cache());
-        let size = spawn_blocking(move || cache.size()).await;
+        let workshop = self.clone();
+        let size = spawn_blocking(move || {
+            let folder = workshop.toolchain_cache(workshop.outline().as_ref());
+            ToolchainCache::new(folder).size()
+        });
+        let size = size.await;
         // It fails only when the process ends.
         size.ok().flatten().unwrap_or_default()
     }

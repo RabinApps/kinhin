@@ -14,7 +14,8 @@ use crate::{CONFIG_MIGRATE, written};
 const LATEST: &str = "latest";
 
 /// The id and version of an entry: `go@1.27` is `go` and `1.27`. An empty version is none.
-pub(crate) fn split_spec(spec: &str) -> (&str, Option<&str>) {
+#[must_use]
+pub fn split_spec(spec: &str) -> (&str, Option<&str>) {
     let (id, version) = spec.split_once('@').unwrap_or((spec, ""));
     (id, Some(version).filter(|version| !version.is_empty()))
 }

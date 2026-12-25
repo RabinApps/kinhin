@@ -13,6 +13,12 @@ pub(crate) const UNFIT: &str = "isolation: built with less than its jobs need";
 /// Why a VM is removed whose image is not in the config any more: its labels are nobody's.
 const NO_IMAGE: &str = "its image is no longer configured";
 
+/// Why an instance is removed whose runners cannot take every job that is counted for them.
+const OLD_LABELS: &str = "its runners lack a label that the config gives them now";
+
+/// Why an instance is removed that would take more than one job.
+const REUSED: &str = "its runners take more than one job, and vm.ephemeral does not allow that any more";
+
 /// The mode `record`'s instance was built with. One from before the stamp was built as `shared`; one with a stamp that
 /// this build does not know counts as not isolated.
 pub(crate) fn built_mode(record: &VmRecord) -> IsolationMode {
@@ -89,7 +95,13 @@ impl Settings {
         if runtime_of(record) == RuntimeId::Tart && !self.pools.has_image(record.image.as_deref()) {
             return Some(NO_IMAGE);
         }
-        (!self.accepts(record, refusals, systems)).then_some(UNFIT)
+        if !self.accepts(record, refusals, systems) {
+            return Some(UNFIT);
+        }
+        if record.reused == Some(true) && !self.reuses(record) {
+            return Some(REUSED);
+        }
+        (!self.has_labels(record)).then_some(OLD_LABELS)
     }
 
     /// Whether `record`'s instance is isolated enough for the jobs of its account. Without a configured account that is

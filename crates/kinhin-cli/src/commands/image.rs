@@ -38,9 +38,29 @@ impl From<ImageError> for Halt {
     }
 }
 
-/// Runs `command`. A request to end the process ends what Docker, Tart or `container` does for it, so that no container or
-/// VM is left behind.
+/// Runs `command`.
 pub(super) async fn run(machine: Machine, command: ImageCommand, output: &mut Output) -> Result<u8, Failure> {
+    let work = async |workshop: &Workshop, cancel: &CancellationToken| {
+        // Making an image is a large future.
+        Box::pin(carry_out(workshop, command, cancel, output)).await
+    };
+    let result = until_ended(machine, work).await?;
+    match result {
+        Ok(code) => Ok(code),
+        Err(Halt::Failed(failure)) => Err(failure),
+        Err(Halt::Cancelled) => {
+            output.note("cancelled — the images are as they were");
+            Ok(CANCELLED)
+        }
+    }
+}
+
+/// Does `work` with the log going to its file. A request to end the process cancels the token, which ends what Docker, Tart or
+/// `container` does for it, so that no container or VM is left behind.
+pub(super) async fn until_ended<T>(
+    machine: Machine,
+    work: impl AsyncFnOnce(&Workshop, &CancellationToken) -> T,
+) -> Result<T, Failure> {
     let ended = machine.listen_in_terminal()?;
     let (workshop, writer) = machine.workshop()?;
     let log = workshop.log.clone();
@@ -51,20 +71,12 @@ pub(super) async fn run(machine: Machine, command: ImageCommand, output: &mut Ou
         ended.await;
         request.cancel();
     });
-    // Making an image is a large future.
-    let result = Box::pin(carry_out(&workshop, command, &cancel, output)).await;
+    let result = work(&workshop, &cancel).await;
     listening.abort();
     log.close();
     // The log is where one would say that writing it failed.
     drop(writing.await);
-    match result {
-        Ok(code) => Ok(code),
-        Err(Halt::Failed(failure)) => Err(failure),
-        Err(Halt::Cancelled) => {
-            output.note("cancelled — the images are as they were");
-            Ok(CANCELLED)
-        }
-    }
+    Ok(result)
 }
 
 async fn carry_out(

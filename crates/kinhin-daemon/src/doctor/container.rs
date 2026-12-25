@@ -2,7 +2,9 @@
 
 use kinhin_config::Container;
 use kinhin_domain::RuntimeHealth;
-use kinhin_schema::rpc::DoctorReplyCheck;
+use kinhin_fleet::PoolWithoutRoom;
+use kinhin_plan::scale::Budget;
+use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyContainer, DoctorReplyContainerPool};
 
 use super::check;
 use crate::ContainerFindings;
@@ -48,6 +50,56 @@ pub(crate) fn checks(container: &Container, found: &ContainerFindings) -> Vec<Do
         action,
     ));
     checks
+}
+
+/// The section `container`: `containerSection` in `DoctorReportBuilder+RuntimeSections.swift`. `stuck` are the pools without
+/// room for one instance, and `budget` is what all of them share.
+pub(super) fn section(
+    container: &Container,
+    found: &ContainerFindings,
+    stuck: &[PoolWithoutRoom],
+    budget: Option<Budget>,
+) -> DoctorReplyContainer {
+    let missing = found.missing_images.as_ref().and_then(|missing| missing.as_ref().ok());
+    let has = |image: &String| missing.is_some_and(|missing| !missing.contains(image));
+    let (state, problem) = match (&found.health, &found.blocked) {
+        (RuntimeHealth::Ready, _) => ("ready", None),
+        (RuntimeHealth::Missing { .. }, Some(why)) => ("missing", Some(why.clone())),
+        (RuntimeHealth::Missing { fix, .. }, None) => ("missing", Some(fix.clone())),
+        (RuntimeHealth::Broken(why), _) => ("broken", Some(why.clone())),
+    };
+    let unbuilt = container.enabled_pools().find(|pool| !has(&pool.image));
+    let prepare = unbuilt.map(|pool| match &pool.name {
+        Some(name) => format!("kinhin image prepare --container --pool {name}"),
+        None => format!("kinhin image prepare --container --target {}", pool.image),
+    });
+    let fits = |name: &str| !stuck.iter().any(|pool| pool.container_pool.as_deref() == Some(name));
+    let budget = budget.unwrap_or_default();
+    let pools = container.enabled_pools().filter_map(|pool| {
+        let name = pool.name.as_ref()?;
+        Some(DoctorReplyContainerPool {
+            budget_cpu: budget.cpu,
+            budget_memory_gb: budget.memory_gb,
+            cpus: pool.cpus,
+            docker: pool.docker.is_some(),
+            fits: fits(name),
+            image: pool.image.clone(),
+            image_found: has(&pool.image),
+            max: pool.max,
+            memory_gb: pool.memory_gb,
+            name: name.clone(),
+            platform: pool.platform.as_str().to_owned(),
+        })
+    });
+    let pools: Vec<_> = pools.collect();
+    DoctorReplyContainer {
+        fix: problem.or(prepare),
+        image: unbuilt.unwrap_or_else(|| container.default_pool()).image.clone(),
+        image_found: unbuilt.is_none(),
+        ok: found.health.is_ready(),
+        pools: (!pools.is_empty()).then_some(pools),
+        state: state.to_owned(),
+    }
 }
 
 /// Why nobody knows whether the images `names` are there. One that is only missing has no problem.

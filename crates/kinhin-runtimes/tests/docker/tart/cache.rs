@@ -53,6 +53,38 @@ fn shared(folder: &Path) -> String {
     format!("kinhin-cache:{}", folder.display())
 }
 
+/// `StorageLocations` for `toolchain_cache_path`: the copies are beside it, where they can share its blocks.
+#[tokio::test(start_paused = true)]
+async fn the_cache_can_be_on_another_disk() {
+    let mut mac = Mac::new();
+    let disk = mac.bench.disk.path().join("big");
+    let folder = disk.join("cache").join(KEY);
+    fs::create_dir_all(&folder).unwrap();
+    mac.settings.toolchain_cache = Some(disk.join("cache"));
+    provision(&mac.runtime(), "kinhin-a", &cached(IsolationMode::Shared))
+        .await
+        .unwrap();
+    assert_eq!(
+        shares(&mac),
+        [Some(shared(&disk.join("toolchain-layers").join("kinhin-a")))]
+    );
+    assert!(!place(&mac, "toolchain-layers").exists());
+
+    // Without its disk nothing is written, also not in the usual place.
+    let mut away = Mac::new();
+    away.settings.toolchain_cache = Some("/Volumes/kinhin-test-away/cache".into());
+    let result = provision(&away.runtime(), "kinhin-a", &cached(IsolationMode::Shared)).await;
+    let said = match result {
+        Err(error) => error.to_string(),
+        Ok(()) => warnings(&away).join(" "),
+    };
+    assert!(
+        said.contains("the volume /Volumes/kinhin-test-away is not mounted"),
+        "{said}"
+    );
+    assert!(!place(&away, "toolchain-cache").exists() && !Path::new("/Volumes/kinhin-test-away").exists());
+}
+
 fn warnings(mac: &Mac) -> Vec<String> {
     let lines = mac.bench.log.recent(50).into_iter().map(|line| line.message.clone());
     lines.filter(|line| line.contains("toolchain cache")).collect()
