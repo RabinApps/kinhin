@@ -297,6 +297,33 @@ final class FleetControllerConfigPushTests: XCTestCase {
         await old.stop()
     }
 
+    /// A saved edit that would end a job is refused before anything of it applies, and the user is told why.
+    func testAnEditThatWouldEndAnInstanceIsRefusedWithItsReason() async throws {
+        let store = makeTestStore()
+        var record = VMRecord(id: "kinhin-live", phase: .busy)
+        record.platform = "github"
+        store.upsert(record)
+        let old = FleetEngine(
+            config: try ConfigLoader.parse(yaml(), host: .macOS()), github: FakeGitHub(), tart: FakeTart(),
+            store: store, ssh: FakeSSH(), host: host, dependencies: .init(tokenLoader: { _, _ in "test-token" }))
+        fleet.service = FleetBackend.inProcess(old)
+        fleet.environment.makeEngine = { [builds] config, _ in
+            builds?.record(config)
+            return self.makeEngine(config)
+        }
+        fleet.configPush.delay = .milliseconds(10)
+        try write(yaml().replacingOccurrences(of: "acme/widgets", with: "acme/other"))
+
+        fleet.pushConfigToEngine()  // the window's save path
+        await waitUntil("alerted") { alerts.count == 1 }
+
+        XCTAssertTrue(currentEngine === old)
+        XCTAssertEqual(buildCount, 0)
+        assertNotApplied(mentioning: "github (1 instance)")
+        XCTAssertEqual(alerts.first?.body, pushProblem)
+        XCTAssertEqual(store.all.map(\.id), ["kinhin-live"])
+    }
+
     // MARK: - Daemon backend
 
     func testDeadDaemonReloadFailureIsShownNotThrown() async {

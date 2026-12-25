@@ -115,6 +115,8 @@ extension FleetEngine {
         /// The replacement could not start (bad PAT, transient network). The
         /// old engine is untouched and still owns the fleet.
         case rejected(String)
+        /// The new config would end running instances. The old engine still owns the fleet.
+        case refused(String)
     }
 
     /// Replace this engine with `replacement` (built from a new config)
@@ -125,25 +127,43 @@ extension FleetEngine {
     ///      fleet (nothing is adopted yet; a failure leaves this one serving),
     ///   2. detach and drain this engine,
     ///   3. only then let the replacement recover and start reconciling.
+    /// A new config that would end an instance is refused, before this engine is detached whenever that shows by then.
     /// A stopped fleet stays stopped, and a paused one stays paused.
     /// Callers must serialize hand-overs (the daemon's `EngineRef` gate).
     public func handOver(to replacement: FleetEngine) async -> HandOverResult {
+        if let reason = reloadRefusal(for: replacement.config) { return .refused(reason) }
         let previous = await status()
         let wasRunning = previous.running
         let wasPaused = previous.paused
-        let drainHold = runState.withLock { $0.drainHold }
+        let (drainHold, stopped) = runState.withLock { ($0.drainHold, $0.stopped) }
         if wasRunning {
             replacement.markRunning()
             guard await replacement.prepareStart() else {
                 let error = await replacement.status().lastError ?? "startup verification failed"
                 return .rejected(error)
             }
+            // This engine kept scaling meanwhile, so what it runs is looked at again.
+            var reason = reloadRefusal(for: replacement.config)
+            if reason == nil { reason = await lostForgeRefusal(for: replacement) }
+            if let reason {
+                await replacement.abandonStart()
+                return .refused(reason)
+            }
         }
         await detachKeepingInstances()
+        // A pass that was still spawning while this engine detached can have added one more.
+        if wasRunning, let reason = reloadRefusal(for: replacement.config) {
+            await replacement.abandonStart()
+            markRunning()
+            await launch()
+            return .refused(reason)
+        }
         if wasRunning {
             replacement.runState.withLock { $0.drainHold = drainHold }
             await replacement.launch()
             if wasPaused { await replacement.setPaused(true) }
+        } else {
+            replacement.runState.withLock { $0.stopped = stopped }
         }
         return .handedOver(wasRunning: wasRunning, wasPaused: wasPaused)
     }
