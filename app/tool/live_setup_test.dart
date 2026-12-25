@@ -51,7 +51,7 @@ final class _Gitea {
   Future<void> push(String repository) => call('POST', 'repos/$repository/contents/.gitea/workflows/ci.yml', {
     'message': 'ci',
     'content': base64Encode(
-      utf8.encode('on: push\njobs:\n  hello:\n    runs-on: linux\n    steps:\n      - run: echo hello; sleep 15\n'),
+      utf8.encode('on: push\njobs:\n  hello:\n    runs-on: kinhin-docker\n    steps:\n      - run: echo hello; sleep 15\n'),
     ),
   });
 
@@ -210,7 +210,7 @@ void main() {
     await daemon.stop();
     final ownImage = _need('KINHIN_LIVE_IMAGE');
     daemon.config.writeAsStringSync(
-      '${daemon.config.readAsStringSync().replaceFirst(RegExp(r'image: "?kinhin-ci-linux"?'), 'image: "$ownImage"')}\n'
+      '${daemon.config.readAsStringSync().replaceFirst(RegExp(r'^  image: "?kinhin-ci-linux"?', multiLine: true), '  image: "$ownImage"')}\n'
       'isolation: shared\n'
       'accounts:\n'
       '  - name: gitea\n    forge: gitea\n    instance: ${gitea.url}\n    scope: $repository\n    allow_insecure_http: true\n',
