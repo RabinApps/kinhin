@@ -20,7 +20,8 @@
     "requeue": "Requeue",
     "skip": "Skip",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "stopTrying": "Stop trying"
   },
   "actionNamed": {
     "start": "Start the fleet",
@@ -35,7 +36,8 @@
     "viewJob": "View job {name}",
     "requeue": "Requeue queued jobs on {account}",
     "skip": "Skip queued jobs on {account}",
-    "dismissDisk": "Dismiss the disk pressure warning"
+    "dismissDisk": "Dismiss the disk pressure warning",
+    "stopTrying": "Stop trying to start the fleet"
   },
   "actionFailed": {
     "start": "Couldn't start the fleet",
@@ -46,7 +48,8 @@
     "pinJob": "Couldn't pin {name}",
     "unpinJob": "Couldn't clear {name}",
     "requeue": "Couldn't requeue the queued jobs",
-    "skip": "Couldn't skip the queued jobs"
+    "skip": "Couldn't skip the queued jobs",
+    "useConfig": "Couldn't use the new settings"
   },
   "notes": {
     "checking": "Checking the fleet…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "This build of kinhin can't install the background daemon. Run `kinhin daemon` in a terminal to start it.",
     "configProblem": "Your config change was saved but couldn't be applied: {reason}. The fleet is still using the previous config.",
     "updateDaemon": "Run `kinhin daemon install` in Terminal to run this app's version.",
-    "updateDaemonMachine": "Run `kinhin daemon install` in a terminal to run this app's version."
+    "updateDaemonMachine": "Run `kinhin daemon install` in a terminal to run this app's version.",
+    "retry": "kinhin tries to start again by itself at {time}. You don't need to do anything.",
+    "configChanged": "config.yaml was changed outside the app and is not in use yet. The fleet still uses the previous settings.",
+    "useConfig": "Use the new settings"
   },
   "deleteInstance": {
     "title": "Delete {id}?",

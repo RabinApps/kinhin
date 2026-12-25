@@ -102,7 +102,8 @@
     },
     "places": "サンドボックス {sandboxed} · VM {vm} · 分離なし {unisolated}",
     "placesMachine": "サンドボックス {sandboxed} · 分離なし {unisolated}",
-    "docker": "Docker {n}"
+    "docker": "Docker {n}",
+    "waiting": "{n} 件待機中"
   },
   "list": {
     "title": "すべてのタスク",
@@ -129,7 +130,9 @@
   "running": {
     "since": "実行中 · {time} に開始",
     "retries": "再試行 {all} 回中 {used} 回使用",
-    "note": "出力には最新の 500 行が表示されます。完全なログは実行の終了時に保存されます。"
+    "note": "出力には最新の 500 行が表示されます。完全なログは実行の終了時に保存されます。",
+    "waiting": "空きスロットを待っています · {time} から",
+    "slot": "スロットが空くと、実行は自動で始まります: {reason}"
   },
   "places": {
     "vm": "VM",
@@ -148,7 +151,8 @@
     "timedOut": "タイムアウト",
     "cancelled": "キャンセル",
     "skipped": "スキップ",
-    "missed": "逃した"
+    "missed": "逃した",
+    "waiting": "待機中"
   },
   "triggers": {
     "schedule": "スケジュール",

@@ -55,7 +55,30 @@
     "check": "Rechercher des mises à jour…",
     "install": "Installer la mise à jour…",
     "badge": "Mise à jour disponible",
-    "badgeHint": "Mise à jour disponible — kinhin {version}"
+    "badgeHint": "Mise à jour disponible — kinhin {version}",
+    "automatic": "Rechercher automatiquement les mises à jour",
+    "byPackage": "Téléchargez le paquet depuis la page de la version. Lancez ensuite ceci dans un terminal, dans le dossier du téléchargement.",
+    "byCommand": "Lancez ceci dans un terminal pour l’installer.",
+    "releasePage": "Page de la version",
+    "downloading": "Téléchargement de kinhin {version}…",
+    "installing": "Installation de kinhin {version}…",
+    "cannotStop": "Impossible de l’arrêter désormais. Le système peut vous demander votre autorisation.",
+    "installed": "kinhin {version} est installé. Redémarrez kinhin pour l’utiliser.",
+    "daemonOld": "Le daemon est encore à l’ancienne version, car il n’a pas été redémarré : {reason}",
+    "notInstalled": "La mise à jour n’a pas été installée : {reason}",
+    "cancelled": "La mise à jour a été annulée. Rien n’a été modifié.",
+    "confirmTitle": "Installer kinhin {version} ?",
+    "confirmMessage": "Le daemon redémarre avec la nouvelle version. Les jobs de la flotte continuent.",
+    "waits": {
+      "one": "{n} exécution de tâche est en cours. Le daemon attend sa fin avant de redémarrer.",
+      "many": "{n} exécutions de tâches sont en cours. Le daemon attend leur fin avant de redémarrer.",
+      "other": "{n} exécutions de tâches sont en cours. Le daemon attend leur fin avant de redémarrer."
+    },
+    "restart": "Redémarrer kinhin",
+    "restartTitle": "Redémarrer kinhin ?",
+    "restartMessage": "Un travail que l’app effectue elle-même est encore en cours, comme l’installation d’un outil. Il s’arrêterait.",
+    "restartFailed": "Impossible de redémarrer kinhin",
+    "restartByHand": "Quittez kinhin et ouvrez-le à nouveau. {reason}"
   },
   "commandLine": {
     "title": "Outil en ligne de commande",

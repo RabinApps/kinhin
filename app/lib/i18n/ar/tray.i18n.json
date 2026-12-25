@@ -28,7 +28,8 @@
     "queueAge": "عمر الطابور: {n} ث",
     "queueAgeStale": "عمر الطابور: {n} ث (قديم — فشل فحص للمنصّة أو أن المحرّك متوقف)",
     "slowed": "يفحص كل {seconds} ث ({reason})",
-    "apiBudget": "حصة API لدى المنصّة على وشك النفاد؛ أُبطئ الفحص إلى أن تتجدد عند {time}"
+    "apiBudget": "حصة API لدى المنصّة على وشك النفاد؛ أُبطئ الفحص إلى أن تتجدد عند {time}",
+    "retry": "سيحاول مجددًا من تلقاء نفسه في {time}"
   },
   "instances": "VMs",
   "instancesMachine": "النسخ",
@@ -55,5 +56,7 @@
   "upToDate": "  kinhin {version} (محدّث)",
   "logs": "فتح السجلات",
   "support": "ادعم kinhin…",
-  "quit": "إنهاء"
+  "quit": "إنهاء",
+  "taskWaiting": "  في الانتظار: {name} · {place}",
+  "restart": "إعادة تشغيل kinhin لاستخدام {version}…"
 }

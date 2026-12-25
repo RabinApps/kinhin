@@ -8,5 +8,7 @@
   "failure": {
     "title": "kinhin a rencontré un problème",
     "message": "kinhin a planté de façon inattendue :\n\n{reason}\n\nJournaux : ~/Library/Application Support/Kinhin/logs/"
-  }
+  },
+  "updateFound": "kinhin {version} est disponible",
+  "updateHint": "Ouvrez Réglages pour l’installer."
 }

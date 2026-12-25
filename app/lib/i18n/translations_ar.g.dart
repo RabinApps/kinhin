@@ -776,6 +776,10 @@ class _Translations$system$ar extends Translations$system$en {
   String get servingJobs => 'kinhin يخدم مهام CI';
   @override
   late final _Translations$system$failure$ar failure = _Translations$system$failure$ar._(_root);
+  @override
+  String updateFound({required Object version}) => 'يتوفر kinhin ${version}';
+  @override
+  String get updateHint => 'افتح الإعدادات لتثبيته.';
 }
 
 // Path: tasks
@@ -975,6 +979,10 @@ class _Translations$tray$ar extends Translations$tray$en {
   String get support => 'ادعم kinhin…';
   @override
   String get quit => 'إنهاء';
+  @override
+  String taskWaiting({required Object name, required Object place}) => '  في الانتظار: ${name} · ${place}';
+  @override
+  String restart({required Object version}) => 'إعادة تشغيل kinhin لاستخدام ${version}…';
 }
 
 // Path: accounts.subtitle
@@ -1053,6 +1061,8 @@ class _Translations$accounts$status$ar extends Translations$accounts$status$en {
   String notSaved({required Object reason}) => 'لم يُحفظ — ${reason}';
   @override
   String notRemoved({required Object reason}) => 'تعذّرت الإزالة — ${reason}';
+  @override
+  late final _Translations$accounts$status$probe$ar probe = _Translations$accounts$status$probe$ar._(_root);
 }
 
 // Path: accounts.card
@@ -1931,6 +1941,8 @@ class _Translations$fleet$actions$ar extends Translations$fleet$actions$en {
   String get moveUp => 'نقل لأعلى';
   @override
   String get moveDown => 'نقل لأسفل';
+  @override
+  String get stopTrying => 'إيقاف المحاولات';
 }
 
 // Path: fleet.actionNamed
@@ -1966,6 +1978,8 @@ class _Translations$fleet$actionNamed$ar extends Translations$fleet$actionNamed$
   String skip({required Object account}) => 'تخطي المهام المنتظرة على ${account}';
   @override
   String get dismissDisk => 'تجاهل تحذير ضغط القرص';
+  @override
+  String get stopTrying => 'إيقاف محاولات تشغيل الأسطول';
 }
 
 // Path: fleet.actionFailed
@@ -1993,6 +2007,8 @@ class _Translations$fleet$actionFailed$ar extends Translations$fleet$actionFaile
   String get requeue => 'تعذّرت إعادة المهام المنتظرة إلى الطابور';
   @override
   String get skip => 'تعذّر تخطي المهام المنتظرة';
+  @override
+  String get useConfig => 'تعذّر استخدام الإعدادات الجديدة';
 }
 
 // Path: fleet.notes
@@ -2028,6 +2044,13 @@ class _Translations$fleet$notes$ar extends Translations$fleet$notes$en {
   String get updateDaemon => 'شغّل `kinhin daemon install` في الطرفية لاستخدام إصدار هذا التطبيق.';
   @override
   String get updateDaemonMachine => 'شغّل `kinhin daemon install` في نافذة طرفية لاستخدام إصدار هذا التطبيق.';
+  @override
+  String retry({required Object time}) => 'سيحاول kinhin التشغيل مجددًا من تلقاء نفسه في ${time}. لا يلزمك فعل أي شيء.';
+  @override
+  String get configChanged =>
+      'جرى تغيير config.yaml خارج التطبيق ولم يُستخدم بعد. لا يزال الأسطول يستخدم الإعدادات السابقة.';
+  @override
+  String get useConfig => 'استخدام الإعدادات الجديدة';
 }
 
 // Path: fleet.deleteInstance
@@ -3237,6 +3260,9 @@ class _Translations$runtimesPage$image$ar extends Translations$runtimesPage$imag
   String get startFailed => 'تعذّر بناء الصورة';
   @override
   String get costTime => 'من 20 إلى 60 دقيقة';
+  @override
+  String get noTartImages =>
+      'لا يستطيع هذا الإصدار من kinhin إنشاء صور Tart. يمكنه استخدام صورة موجودة على جهاز Mac هذا: اكتب اسمها في config.yaml. يعرضها هذا الأمر.';
 }
 
 // Path: runtimesPage.rebuild
@@ -3738,6 +3764,52 @@ class _Translations$settings$updates$ar extends Translations$settings$updates$en
   String get badge => 'يتوفر تحديث';
   @override
   String badgeHint({required Object version}) => 'يتوفر تحديث — kinhin ${version}';
+  @override
+  String get automatic => 'التحقق من وجود تحديثات تلقائيًا';
+  @override
+  String get byPackage => 'نزّل الحزمة من صفحة الإصدار. ثم شغّل هذا في نافذة طرفية، في مجلد التنزيل.';
+  @override
+  String get byCommand => 'شغّل هذا في نافذة طرفية لتثبيته.';
+  @override
+  String get releasePage => 'صفحة الإصدار';
+  @override
+  String downloading({required Object version}) => 'جارٍ تنزيل kinhin ${version}…';
+  @override
+  String installing({required Object version}) => 'جارٍ تثبيت kinhin ${version}…';
+  @override
+  String get cannotStop => 'لم يعد بالإمكان إيقاف هذا. قد يطلب النظام إذنك.';
+  @override
+  String installed({required Object version}) => 'ثُبّت kinhin ${version}. أعد تشغيل kinhin لاستخدامه.';
+  @override
+  String daemonOld({required Object reason}) => 'لا يزال الـ daemon بالإصدار القديم لأنه لم يُعَد تشغيله: ${reason}';
+  @override
+  String notInstalled({required Object reason}) => 'لم يُثبَّت التحديث: ${reason}';
+  @override
+  String get cancelled => 'أُلغي التحديث. لم يتغيّر شيء.';
+  @override
+  String confirmTitle({required Object version}) => 'تثبيت kinhin ${version}؟';
+  @override
+  String get confirmMessage => 'يُعاد تشغيل الـ daemon بالإصدار الجديد. تستمر مهام الأسطول.';
+  @override
+  String waits({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ar'))(
+    n,
+    zero: '${n} من عمليات تشغيل المهام جارية. ينتظر الـ daemon انتهاءها قبل إعادة تشغيله.',
+    one: 'تشغيل مهمة واحد جارٍ. ينتظر الـ daemon انتهاءه قبل إعادة تشغيله.',
+    two: 'عمليتا تشغيل مهام جاريتان. ينتظر الـ daemon انتهاءهما قبل إعادة تشغيله.',
+    few: '${n} من عمليات تشغيل المهام جارية. ينتظر الـ daemon انتهاءها قبل إعادة تشغيله.',
+    many: '${n} من عمليات تشغيل المهام جارية. ينتظر الـ daemon انتهاءها قبل إعادة تشغيله.',
+    other: '${n} من عمليات تشغيل المهام جارية. ينتظر الـ daemon انتهاءها قبل إعادة تشغيله.',
+  );
+  @override
+  String get restart => 'إعادة تشغيل kinhin';
+  @override
+  String get restartTitle => 'إعادة تشغيل kinhin؟';
+  @override
+  String get restartMessage => 'لا يزال عمل ينفذه التطبيق نفسه جاريًا، مثل تثبيت أداة. سيتوقف.';
+  @override
+  String get restartFailed => 'تعذّرت إعادة تشغيل kinhin';
+  @override
+  String restartByHand({required Object reason}) => 'أنهِ kinhin وافتحه مجددًا. ${reason}';
 }
 
 // Path: settings.commandLine
@@ -4590,6 +4662,8 @@ class _Translations$tasks$tiles$ar extends Translations$tasks$tiles$en {
       '${sandboxed} في بيئة معزولة · ${unisolated} بلا عزل';
   @override
   String docker({required Object n}) => '${n} في Docker‏';
+  @override
+  String waiting({required Object n}) => '${n} في الانتظار';
 }
 
 // Path: tasks.list
@@ -4643,6 +4717,10 @@ class _Translations$tasks$running$ar extends Translations$tasks$running$en {
   String retries({required Object used, required Object all}) => 'استُخدمت ${used} من ${all} من إعادات المحاولة';
   @override
   String get note => 'يعرض الخرج أحدث 500 سطر. يُحفظ السجل الكامل عند انتهاء التشغيل.';
+  @override
+  String waiting({required Object time}) => 'في انتظار مكان شاغر · منذ ${time}';
+  @override
+  String slot({required Object reason}) => 'يبدأ التشغيل من تلقاء نفسه فور توفر مكان شاغر: ${reason}';
 }
 
 // Path: tasks.places
@@ -4691,6 +4769,8 @@ class _Translations$tasks$states$ar extends Translations$tasks$states$en {
   String get skipped => 'تم التخطي';
   @override
   String get missed => 'فائتة';
+  @override
+  String get waiting => 'في الانتظار';
 }
 
 // Path: tasks.triggers
@@ -5699,6 +5779,8 @@ class _Translations$tray$status$ar extends Translations$tray$status$en {
   @override
   String apiBudget({required Object time}) =>
       'حصة API لدى المنصّة على وشك النفاد؛ أُبطئ الفحص إلى أن تتجدد عند ${time}';
+  @override
+  String retry({required Object time}) => 'سيحاول مجددًا من تلقاء نفسه في ${time}';
 }
 
 // Path: accounts.status.stored
@@ -5725,6 +5807,34 @@ class _Translations$accounts$status$locked$ar extends Translations$accounts$stat
   String mac({required Object reason}) => 'خطأ Keychain — ${reason}';
   @override
   String computer({required Object reason}) => 'خطأ في مخزن بيانات الاعتماد — ${reason}';
+}
+
+// Path: accounts.status.probe
+class _Translations$accounts$status$probe$ar extends Translations$accounts$status$probe$en {
+  _Translations$accounts$status$probe$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String unreachable({required Object forge}) =>
+      'يتعذّر الوصول إلى ${forge} على هذا العنوان، لذا لم يُتحقق من الرمز. تحقق من عنوان الخادم ومن اتصال هذا الجهاز.';
+  @override
+  String tokenRefused({required Object forge}) => 'يستجيب ${forge} لكنه يرفض هذا الرمز. أنشئ رمزًا جديدًا والصقه.';
+  @override
+  String missingPermission({required Object forge}) =>
+      'يتعرّف ${forge} على هذا الرمز، لكن تنقصه صلاحية. أضف الصلاحية أو أنشئ رمزًا جديدًا.';
+  @override
+  String notFound({required Object forge}) =>
+      'لا يجد ${forge} بهذا الاسم شيئًا يمكن للرمز رؤيته. تحقق من الاسم أو من وصول الرمز إليه.';
+  @override
+  String rateLimited({required Object forge}) =>
+      'لا يسمح ${forge} بمزيد من الطلبات حاليًا. انتظر قليلًا ثم حاول مجددًا؛ قد يكون الرمز سليمًا.';
+  @override
+  String serverError({required Object forge}) =>
+      'يواجه ${forge} مشكلة من جهته حاليًا. حاول مجددًا لاحقًا؛ قد يكون الرمز سليمًا.';
+  @override
+  String get insecureAddress => 'لم يُرسَل الرمز لأن هذا العنوان غير مشفّر. استخدم عنوانًا يبدأ بـ ‎https://‎.';
 }
 
 // Path: accounts.card.gitHubHint

@@ -779,6 +779,10 @@ class _Translations$system$de extends Translations$system$en {
   String get servingJobs => 'kinhin bearbeitet CI-Jobs';
   @override
   late final _Translations$system$failure$de failure = _Translations$system$failure$de._(_root);
+  @override
+  String updateFound({required Object version}) => 'kinhin ${version} ist verfügbar';
+  @override
+  String get updateHint => 'Öffne „Einstellungen“, um es zu installieren.';
 }
 
 // Path: tasks
@@ -978,6 +982,10 @@ class _Translations$tray$de extends Translations$tray$en {
   String get support => 'kinhin unterstützen…';
   @override
   String get quit => 'Beenden';
+  @override
+  String taskWaiting({required Object name, required Object place}) => '  Wartet: ${name} · ${place}';
+  @override
+  String restart({required Object version}) => 'kinhin neu starten, um ${version} zu verwenden…';
 }
 
 // Path: accounts.subtitle
@@ -1055,6 +1063,8 @@ class _Translations$accounts$status$de extends Translations$accounts$status$en {
   String notSaved({required Object reason}) => 'Nicht gespeichert – ${reason}';
   @override
   String notRemoved({required Object reason}) => 'Entfernen nicht möglich – ${reason}';
+  @override
+  late final _Translations$accounts$status$probe$de probe = _Translations$accounts$status$probe$de._(_root);
 }
 
 // Path: accounts.card
@@ -1912,6 +1922,8 @@ class _Translations$fleet$actions$de extends Translations$fleet$actions$en {
   String get moveUp => 'Nach oben';
   @override
   String get moveDown => 'Nach unten';
+  @override
+  String get stopTrying => 'Nicht mehr versuchen';
 }
 
 // Path: fleet.actionNamed
@@ -1947,6 +1959,8 @@ class _Translations$fleet$actionNamed$de extends Translations$fleet$actionNamed$
   String skip({required Object account}) => 'Wartende Jobs auf ${account} überspringen';
   @override
   String get dismissDisk => 'Warnung zu Speicherdruck verwerfen';
+  @override
+  String get stopTrying => 'Nicht mehr versuchen, die Flotte zu starten';
 }
 
 // Path: fleet.actionFailed
@@ -1974,6 +1988,8 @@ class _Translations$fleet$actionFailed$de extends Translations$fleet$actionFaile
   String get requeue => 'Wartende Jobs konnten nicht erneut eingereiht werden';
   @override
   String get skip => 'Wartende Jobs konnten nicht übersprungen werden';
+  @override
+  String get useConfig => 'Die neuen Einstellungen konnten nicht verwendet werden';
 }
 
 // Path: fleet.notes
@@ -2010,6 +2026,14 @@ class _Translations$fleet$notes$de extends Translations$fleet$notes$en {
   @override
   String get updateDaemonMachine =>
       'Führe `kinhin daemon install` in einem Terminal aus, um die Version dieser App zu verwenden.';
+  @override
+  String retry({required Object time}) =>
+      'kinhin versucht um ${time} von selbst, erneut zu starten. Du musst nichts tun.';
+  @override
+  String get configChanged =>
+      'config.yaml wurde außerhalb der App geändert und ist noch nicht in Verwendung. Die Flotte verwendet weiterhin die vorherigen Einstellungen.';
+  @override
+  String get useConfig => 'Neue Einstellungen verwenden';
 }
 
 // Path: fleet.deleteInstance
@@ -3209,6 +3233,9 @@ class _Translations$runtimesPage$image$de extends Translations$runtimesPage$imag
   String get startFailed => 'Image konnte nicht gebaut werden';
   @override
   String get costTime => '20 bis 60 Minuten';
+  @override
+  String get noTartImages =>
+      'Diese Version von kinhin kann keine Tart-Images bauen. Sie kann eines verwenden, das schon auf diesem Mac ist: Trage seinen Namen in config.yaml ein. Dieser Befehl listet sie auf.';
 }
 
 // Path: runtimesPage.rebuild
@@ -3720,6 +3747,52 @@ class _Translations$settings$updates$de extends Translations$settings$updates$en
   String get badge => 'Update verfügbar';
   @override
   String badgeHint({required Object version}) => 'Update verfügbar – kinhin ${version}';
+  @override
+  String get automatic => 'Automatisch nach Updates suchen';
+  @override
+  String get byPackage =>
+      'Lade das Paket von der Release-Seite herunter. Führe dann dies in einem Terminal aus, im Ordner mit dem Download.';
+  @override
+  String get byCommand => 'Führe dies in einem Terminal aus, um es zu installieren.';
+  @override
+  String get releasePage => 'Release-Seite';
+  @override
+  String downloading({required Object version}) => 'kinhin ${version} wird heruntergeladen…';
+  @override
+  String installing({required Object version}) => 'kinhin ${version} wird installiert…';
+  @override
+  String get cannotStop => 'Das lässt sich nicht mehr stoppen. Das System fragt möglicherweise nach deiner Erlaubnis.';
+  @override
+  String installed({required Object version}) =>
+      'kinhin ${version} ist installiert. Starte kinhin neu, um es zu verwenden.';
+  @override
+  String daemonOld({required Object reason}) =>
+      'Der Daemon ist noch die alte Version, weil er nicht neu gestartet wurde: ${reason}';
+  @override
+  String notInstalled({required Object reason}) => 'Das Update wurde nicht installiert: ${reason}';
+  @override
+  String get cancelled => 'Das Update wurde abgebrochen. Es wurde nichts geändert.';
+  @override
+  String confirmTitle({required Object version}) => 'kinhin ${version} installieren?';
+  @override
+  String get confirmMessage => 'Der Daemon startet mit der neuen Version neu. Jobs der Flotte laufen weiter.';
+  @override
+  String waits({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('de'))(
+    n,
+    one: '${n} Aufgabenlauf ist im Gange. Der Daemon wartet auf sein Ende, bevor er neu startet.',
+    other: '${n} Aufgabenläufe sind im Gange. Der Daemon wartet auf ihr Ende, bevor er neu startet.',
+  );
+  @override
+  String get restart => 'kinhin neu starten';
+  @override
+  String get restartTitle => 'kinhin neu starten?';
+  @override
+  String get restartMessage =>
+      'Eine Arbeit, die die App selbst erledigt, läuft noch, etwa die Installation eines Werkzeugs. Sie würde abgebrochen.';
+  @override
+  String get restartFailed => 'kinhin konnte nicht neu gestartet werden';
+  @override
+  String restartByHand({required Object reason}) => 'Beende kinhin und öffne es wieder. ${reason}';
 }
 
 // Path: settings.commandLine
@@ -4578,6 +4651,8 @@ class _Translations$tasks$tiles$de extends Translations$tasks$tiles$en {
       '${sandboxed} in der Sandbox · ${unisolated} nicht isoliert';
   @override
   String docker({required Object n}) => '${n} in Docker';
+  @override
+  String waiting({required Object n}) => '${n} wartend';
 }
 
 // Path: tasks.list
@@ -4632,6 +4707,10 @@ class _Translations$tasks$running$de extends Translations$tasks$running$en {
   @override
   String get note =>
       'Die Ausgabe zeigt die neuesten 500 Zeilen. Das vollständige Protokoll wird gespeichert, wenn der Lauf endet.';
+  @override
+  String waiting({required Object time}) => 'Wartet auf einen freien Platz · seit ${time}';
+  @override
+  String slot({required Object reason}) => 'Der Lauf startet von selbst, sobald ein Platz frei ist: ${reason}';
 }
 
 // Path: tasks.places
@@ -4680,6 +4759,8 @@ class _Translations$tasks$states$de extends Translations$tasks$states$en {
   String get skipped => 'übersprungen';
   @override
   String get missed => 'verpasst';
+  @override
+  String get waiting => 'wartet';
 }
 
 // Path: tasks.triggers
@@ -5650,6 +5731,8 @@ class _Translations$tray$status$de extends Translations$tray$status$en {
   @override
   String apiBudget({required Object time}) =>
       'API-Budget des Forge wird knapp; bis es um ${time} zurückgesetzt wird, wird seltener abgefragt';
+  @override
+  String retry({required Object time}) => 'versucht es um ${time} von selbst erneut';
 }
 
 // Path: accounts.status.stored
@@ -5676,6 +5759,36 @@ class _Translations$accounts$status$locked$de extends Translations$accounts$stat
   String mac({required Object reason}) => 'Schlüsselbundfehler – ${reason}';
   @override
   String computer({required Object reason}) => 'Fehler im Anmeldedatenspeicher – ${reason}';
+}
+
+// Path: accounts.status.probe
+class _Translations$accounts$status$probe$de extends Translations$accounts$status$probe$en {
+  _Translations$accounts$status$probe$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String unreachable({required Object forge}) =>
+      '${forge} ist unter dieser Adresse nicht erreichbar, daher wurde das Token nicht geprüft. Prüfe die Serveradresse und die Verbindung dieses Rechners.';
+  @override
+  String tokenRefused({required Object forge}) =>
+      '${forge} antwortet, lehnt dieses Token aber ab. Erstelle ein neues und füge es ein.';
+  @override
+  String missingPermission({required Object forge}) =>
+      '${forge} kennt dieses Token, aber ihm fehlt eine Berechtigung. Ergänze die Berechtigung oder erstelle ein neues.';
+  @override
+  String notFound({required Object forge}) =>
+      '${forge} findet unter diesem Namen nichts, was das Token sehen darf. Prüfe den Namen oder den Zugriff des Tokens darauf.';
+  @override
+  String rateLimited({required Object forge}) =>
+      '${forge} lässt im Moment keine weiteren Anfragen zu. Warte eine Weile und versuche es erneut; das Token kann in Ordnung sein.';
+  @override
+  String serverError({required Object forge}) =>
+      '${forge} hat gerade selbst ein Problem. Versuche es später erneut; das Token kann in Ordnung sein.';
+  @override
+  String get insecureAddress =>
+      'Das Token wurde nicht gesendet, weil diese Adresse nicht verschlüsselt ist. Verwende eine, die mit https:// beginnt.';
 }
 
 // Path: accounts.card.gitHubHint

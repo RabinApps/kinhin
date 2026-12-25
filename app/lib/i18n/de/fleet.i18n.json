@@ -20,7 +20,8 @@
     "requeue": "Neu einreihen",
     "skip": "Überspringen",
     "moveUp": "Nach oben",
-    "moveDown": "Nach unten"
+    "moveDown": "Nach unten",
+    "stopTrying": "Nicht mehr versuchen"
   },
   "actionNamed": {
     "start": "Flotte starten",
@@ -35,7 +36,8 @@
     "viewJob": "Job {name} ansehen",
     "requeue": "Wartende Jobs auf {account} neu einreihen",
     "skip": "Wartende Jobs auf {account} überspringen",
-    "dismissDisk": "Warnung zu Speicherdruck verwerfen"
+    "dismissDisk": "Warnung zu Speicherdruck verwerfen",
+    "stopTrying": "Nicht mehr versuchen, die Flotte zu starten"
   },
   "actionFailed": {
     "start": "Flotte konnte nicht gestartet werden",
@@ -46,7 +48,8 @@
     "pinJob": "{name} konnte nicht vorgemerkt werden",
     "unpinJob": "„Als Nächstes“ für {name} konnte nicht aufgehoben werden",
     "requeue": "Wartende Jobs konnten nicht erneut eingereiht werden",
-    "skip": "Wartende Jobs konnten nicht übersprungen werden"
+    "skip": "Wartende Jobs konnten nicht übersprungen werden",
+    "useConfig": "Die neuen Einstellungen konnten nicht verwendet werden"
   },
   "notes": {
     "checking": "Flotte wird geprüft…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` in einem Terminal.",
     "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.",
     "updateDaemon": "Führe `kinhin daemon install` im Terminal aus, um die Version dieser App zu verwenden.",
-    "updateDaemonMachine": "Führe `kinhin daemon install` in einem Terminal aus, um die Version dieser App zu verwenden."
+    "updateDaemonMachine": "Führe `kinhin daemon install` in einem Terminal aus, um die Version dieser App zu verwenden.",
+    "retry": "kinhin versucht um {time} von selbst, erneut zu starten. Du musst nichts tun.",
+    "configChanged": "config.yaml wurde außerhalb der App geändert und ist noch nicht in Verwendung. Die Flotte verwendet weiterhin die vorherigen Einstellungen.",
+    "useConfig": "Neue Einstellungen verwenden"
   },
   "deleteInstance": {
     "title": "{id} löschen?",

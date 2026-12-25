@@ -22,7 +22,8 @@
     "queueAge": "antigüedad de la cola: {n} s",
     "queueAgeStale": "antigüedad de la cola: {n} s (desactualizada: falló una consulta a la forja o el motor está detenido)",
     "slowed": "comprobación cada {seconds} s ({reason})",
-    "apiBudget": "el presupuesto de API de la forja se está agotando; se consulta con menos frecuencia hasta que se restablezca a las {time}"
+    "apiBudget": "el presupuesto de API de la forja se está agotando; se consulta con menos frecuencia hasta que se restablezca a las {time}",
+    "retry": "lo intentará de nuevo por sí solo a las {time}"
   },
   "instances": "VMs",
   "instancesMachine": "Instancias",
@@ -49,5 +50,7 @@
   "upToDate": "  kinhin {version} (actualizado)",
   "logs": "Abrir registros",
   "support": "Apoyar a kinhin…",
-  "quit": "Salir"
+  "quit": "Salir",
+  "taskWaiting": "  En espera: {name} · {place}",
+  "restart": "Reiniciar kinhin para usar {version}…"
 }

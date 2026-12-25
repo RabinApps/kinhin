@@ -20,7 +20,8 @@
     "queueAge": "Alter der Warteschlange: {n} s",
     "queueAgeStale": "Alter der Warteschlange: {n} s (veraltet – eine Abfrage des Forge ist fehlgeschlagen oder die Engine ist gestoppt)",
     "slowed": "prüft alle {seconds} s ({reason})",
-    "apiBudget": "API-Budget des Forge wird knapp; bis es um {time} zurückgesetzt wird, wird seltener abgefragt"
+    "apiBudget": "API-Budget des Forge wird knapp; bis es um {time} zurückgesetzt wird, wird seltener abgefragt",
+    "retry": "versucht es um {time} von selbst erneut"
   },
   "instances": "VMs",
   "instancesMachine": "Instanzen",
@@ -47,5 +48,7 @@
   "upToDate": "  kinhin {version} (aktuell)",
   "logs": "Logs öffnen",
   "support": "kinhin unterstützen…",
-  "quit": "Beenden"
+  "quit": "Beenden",
+  "taskWaiting": "  Wartet: {name} · {place}",
+  "restart": "kinhin neu starten, um {version} zu verwenden…"
 }

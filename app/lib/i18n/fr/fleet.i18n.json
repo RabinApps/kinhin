@@ -20,7 +20,8 @@
     "requeue": "Remettre en file",
     "skip": "Ignorer",
     "moveUp": "Monter",
-    "moveDown": "Descendre"
+    "moveDown": "Descendre",
+    "stopTrying": "Ne plus réessayer"
   },
   "actionNamed": {
     "start": "Démarrer la flotte",
@@ -35,7 +36,8 @@
     "viewJob": "Voir le job {name}",
     "requeue": "Remettre en file les jobs en attente sur {account}",
     "skip": "Ignorer les jobs en attente sur {account}",
-    "dismissDisk": "Ignorer l’avertissement de pression sur le disque"
+    "dismissDisk": "Ignorer l’avertissement de pression sur le disque",
+    "stopTrying": "Ne plus réessayer de démarrer la flotte"
   },
   "actionFailed": {
     "start": "Impossible de démarrer la flotte",
@@ -46,7 +48,8 @@
     "pinJob": "Impossible d’épingler {name}",
     "unpinJob": "Impossible de retirer « Lancer ensuite » de {name}",
     "requeue": "Impossible de remettre en file les jobs en attente",
-    "skip": "Impossible d’ignorer les jobs en attente"
+    "skip": "Impossible d’ignorer les jobs en attente",
+    "useConfig": "Impossible d’utiliser les nouveaux réglages"
   },
   "notes": {
     "checking": "Vérification de la flotte…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans un terminal pour le démarrer.",
     "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente.",
     "updateDaemon": "Lancez `kinhin daemon install` dans Terminal pour utiliser la version de cette app.",
-    "updateDaemonMachine": "Lancez `kinhin daemon install` dans un terminal pour utiliser la version de cette app."
+    "updateDaemonMachine": "Lancez `kinhin daemon install` dans un terminal pour utiliser la version de cette app.",
+    "retry": "kinhin réessaiera de démarrer de lui-même à {time}. Vous n’avez rien à faire.",
+    "configChanged": "config.yaml a été modifié en dehors de l’app et n’est pas encore utilisé. La flotte utilise toujours les réglages précédents.",
+    "useConfig": "Utiliser les nouveaux réglages"
   },
   "deleteInstance": {
     "title": "Supprimer {id} ?",

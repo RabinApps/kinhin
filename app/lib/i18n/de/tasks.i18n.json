@@ -104,7 +104,8 @@
     },
     "places": "{sandboxed} in der Sandbox · {vm} in einer VM · {unisolated} nicht isoliert",
     "placesMachine": "{sandboxed} in der Sandbox · {unisolated} nicht isoliert",
-    "docker": "{n} in Docker"
+    "docker": "{n} in Docker",
+    "waiting": "{n} wartend"
   },
   "list": {
     "title": "Alle Aufgaben",
@@ -131,7 +132,9 @@
   "running": {
     "since": "Läuft · gestartet {time}",
     "retries": "{used} von {all} Wiederholungen verbraucht",
-    "note": "Die Ausgabe zeigt die neuesten 500 Zeilen. Das vollständige Protokoll wird gespeichert, wenn der Lauf endet."
+    "note": "Die Ausgabe zeigt die neuesten 500 Zeilen. Das vollständige Protokoll wird gespeichert, wenn der Lauf endet.",
+    "waiting": "Wartet auf einen freien Platz · seit {time}",
+    "slot": "Der Lauf startet von selbst, sobald ein Platz frei ist: {reason}"
   },
   "places": {
     "vm": "VM",
@@ -150,7 +153,8 @@
     "timedOut": "Zeitlimit überschritten",
     "cancelled": "abgebrochen",
     "skipped": "übersprungen",
-    "missed": "verpasst"
+    "missed": "verpasst",
+    "waiting": "wartet"
   },
   "triggers": {
     "schedule": "Zeitplan",

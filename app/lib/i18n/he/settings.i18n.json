@@ -55,7 +55,31 @@
     "check": "בדיקת עדכונים…",
     "install": "התקנת עדכון…",
     "badge": "קיים עדכון",
-    "badgeHint": "קיים עדכון — kinhin {version}"
+    "badgeHint": "קיים עדכון — kinhin {version}",
+    "automatic": "בדיקת עדכונים אוטומטית",
+    "byPackage": "הורידו את החבילה מדף הגרסה. אחר כך הריצו את זה בחלון טרמינל, בתיקייה של ההורדה.",
+    "byCommand": "הריצו את זה בחלון טרמינל כדי להתקין אותו.",
+    "releasePage": "דף הגרסה",
+    "downloading": "מוריד את kinhin {version}…",
+    "installing": "מתקין את kinhin {version}…",
+    "cannotStop": "כבר אי אפשר לעצור את זה. ייתכן שהמערכת תבקש את אישורכם.",
+    "installed": "‎kinhin {version} מותקן. הפעילו מחדש את kinhin כדי להשתמש בו.",
+    "daemonOld": "ה-daemon עדיין בגרסה הישנה, כי הוא לא הופעל מחדש: {reason}",
+    "notInstalled": "העדכון לא הותקן: {reason}",
+    "cancelled": "העדכון בוטל. דבר לא השתנה.",
+    "confirmTitle": "להתקין את kinhin {version}?",
+    "confirmMessage": "ה-daemon יופעל מחדש עם הגרסה החדשה. המשימות של הצי ימשיכו.",
+    "waits": {
+      "one": "ריצת משימה אחת פעילה. ה-daemon ממתין לסיומה לפני שהוא מופעל מחדש.",
+      "two": "{n} ריצות של משימות פעילות. ה-daemon ממתין לסיומן לפני שהוא מופעל מחדש.",
+      "many": "{n} ריצות של משימות פעילות. ה-daemon ממתין לסיומן לפני שהוא מופעל מחדש.",
+      "other": "{n} ריצות של משימות פעילות. ה-daemon ממתין לסיומן לפני שהוא מופעל מחדש."
+    },
+    "restart": "הפעלה מחדש של kinhin",
+    "restartTitle": "להפעיל מחדש את kinhin?",
+    "restartMessage": "עבודה שהאפליקציה עצמה מבצעת עדיין פעילה, למשל התקנה של כלי. היא תיעצר.",
+    "restartFailed": "לא ניתן להפעיל מחדש את kinhin",
+    "restartByHand": "צאו מ-kinhin ופתחו אותו שוב. {reason}"
   },
   "commandLine": {
     "title": "כלי שורת פקודה",

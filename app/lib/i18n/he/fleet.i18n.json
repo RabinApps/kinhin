@@ -20,7 +20,8 @@
     "requeue": "החזרה לתור",
     "skip": "דילוג",
     "moveUp": "העלאה",
-    "moveDown": "הורדה"
+    "moveDown": "הורדה",
+    "stopTrying": "הפסקת הניסיונות"
   },
   "actionNamed": {
     "start": "הפעלת הצי",
@@ -35,7 +36,8 @@
     "viewJob": "הצג משימה {name}",
     "requeue": "החזרת המשימות שבתור ב-{account} לתור",
     "skip": "דילוג על המשימות שבתור ב-{account}",
-    "dismissDisk": "סגירת אזהרת עומס הדיסק"
+    "dismissDisk": "סגירת אזהרת עומס הדיסק",
+    "stopTrying": "הפסקת הניסיונות להפעיל את הצי"
   },
   "actionFailed": {
     "start": "לא ניתן להפעיל את הצי",
@@ -46,7 +48,8 @@
     "pinJob": "לא ניתן להצמיד את {name}",
     "unpinJob": "לא ניתן לבטל את ״הרץ הבא״ עבור {name}",
     "requeue": "לא ניתן להחזיר את המשימות לתור",
-    "skip": "לא ניתן לדלג על המשימות בתור"
+    "skip": "לא ניתן לדלג על המשימות בתור",
+    "useConfig": "לא ניתן להשתמש בהגדרות החדשות"
   },
   "notes": {
     "checking": "בודק את הצי…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "גרסה זו של kinhin לא יכולה להתקין את ה-daemon ברקע. הריצו `kinhin daemon` בחלון טרמינל כדי להפעיל אותו.",
     "configProblem": "שינוי התצורה שלכם נשמר אך לא ניתן היה להחיל אותו: {reason}. הצי עדיין משתמש בתצורה הקודמת.",
     "updateDaemon": "הריצו `kinhin daemon install` בטרמינל כדי להשתמש בגרסה של האפליקציה הזו.",
-    "updateDaemonMachine": "הריצו `kinhin daemon install` בחלון טרמינל כדי להשתמש בגרסה של האפליקציה הזו."
+    "updateDaemonMachine": "הריצו `kinhin daemon install` בחלון טרמינל כדי להשתמש בגרסה של האפליקציה הזו.",
+    "retry": "kinhin ינסה להפעיל שוב מעצמו בשעה {time}. אין צורך לעשות דבר.",
+    "configChanged": "‎config.yaml השתנה מחוץ לאפליקציה ועדיין אינו בשימוש. הצי עדיין משתמש בהגדרות הקודמות.",
+    "useConfig": "שימוש בהגדרות החדשות"
   },
   "deleteInstance": {
     "title": "למחוק את {id}?",

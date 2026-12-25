@@ -20,7 +20,8 @@
     "requeue": "Riaccoda",
     "skip": "Salta",
     "moveUp": "Sposta su",
-    "moveDown": "Sposta giù"
+    "moveDown": "Sposta giù",
+    "stopTrying": "Non riprovare"
   },
   "actionNamed": {
     "start": "Avvia la flotta",
@@ -35,7 +36,8 @@
     "viewJob": "Mostra job {name}",
     "requeue": "Riaccoda i job in coda su {account}",
     "skip": "Salta i job in coda su {account}",
-    "dismissDisk": "Ignora l'avviso di pressione sul disco"
+    "dismissDisk": "Ignora l'avviso di pressione sul disco",
+    "stopTrying": "Non riprovare ad avviare la flotta"
   },
   "actionFailed": {
     "start": "Impossibile avviare la flotta",
@@ -46,7 +48,8 @@
     "pinJob": "Impossibile fissare {name}",
     "unpinJob": "Impossibile rimuovere «Esegui prossimo» da {name}",
     "requeue": "Impossibile riaccodare i job in coda",
-    "skip": "Impossibile saltare i job in coda"
+    "skip": "Impossibile saltare i job in coda",
+    "useConfig": "Impossibile usare le nuove impostazioni"
   },
   "notes": {
     "checking": "Verifica della flotta…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` in un terminale per avviarlo.",
     "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
     "updateDaemon": "Esegui `kinhin daemon install` nel Terminale per usare la versione di questa app.",
-    "updateDaemonMachine": "Esegui `kinhin daemon install` in un terminale per usare la versione di questa app."
+    "updateDaemonMachine": "Esegui `kinhin daemon install` in un terminale per usare la versione di questa app.",
+    "retry": "kinhin riproverà ad avviarsi da solo alle {time}. Non devi fare nulla.",
+    "configChanged": "config.yaml è stato modificato fuori dall’app e non è ancora in uso. La flotta usa ancora le impostazioni precedenti.",
+    "useConfig": "Usa le nuove impostazioni"
   },
   "deleteInstance": {
     "title": "Eliminare {id}?",

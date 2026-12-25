@@ -139,7 +139,8 @@
     "byHand": "La app aún no puede compilar imágenes en este sistema. Este comando compila la imagen en un terminal.",
     "missingByHand": "La imagen del runner aún no existe, así que los trabajos no pueden iniciarse. Este comando la compila en un terminal; la app la detecta cuando está lista.",
     "startFailed": "No se pudo compilar la imagen",
-    "costTime": "De 20 a 60 minutos"
+    "costTime": "De 20 a 60 minutos",
+    "noTartImages": "Esta versión de kinhin no puede crear imágenes de Tart. Puede usar una que ya esté en este Mac: escribe su nombre en config.yaml. Este comando las muestra."
   },
   "rebuild": {
     "tartTitle": "¿Recompilar la imagen del runner?",

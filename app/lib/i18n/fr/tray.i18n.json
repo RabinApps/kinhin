@@ -22,7 +22,8 @@
     "queueAge": "âge de la file : {n} s",
     "queueAgeStale": "âge de la file : {n} s (périmé — une interrogation de la forge a échoué ou le moteur est arrêté)",
     "slowed": "vérification toutes les {seconds} s ({reason})",
-    "apiBudget": "le budget d’API de la forge s’épuise ; les interrogations sont ralenties jusqu’à sa réinitialisation à {time}"
+    "apiBudget": "le budget d’API de la forge s’épuise ; les interrogations sont ralenties jusqu’à sa réinitialisation à {time}",
+    "retry": "réessaiera de lui-même à {time}"
   },
   "instances": "VM",
   "instancesMachine": "Instances",
@@ -49,5 +50,7 @@
   "upToDate": "  kinhin {version} (à jour)",
   "logs": "Ouvrir les journaux",
   "support": "Soutenir kinhin…",
-  "quit": "Quitter"
+  "quit": "Quitter",
+  "taskWaiting": "  En attente : {name} · {place}",
+  "restart": "Redémarrer kinhin pour utiliser {version}…"
 }

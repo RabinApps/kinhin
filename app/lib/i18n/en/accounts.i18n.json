@@ -35,7 +35,16 @@
     "notInUse": "Token stored ✓, but the fleet doesn't use it yet — {reason}",
     "tokenNotSaved": "Couldn't save the token — {reason}",
     "notSaved": "Not saved — {reason}",
-    "notRemoved": "Couldn't remove — {reason}"
+    "notRemoved": "Couldn't remove — {reason}",
+    "probe": {
+      "unreachable": "{forge} can't be reached at this address, so the token was not checked. Check the server address and this machine's connection.",
+      "tokenRefused": "{forge} answers, but refuses this token. Create a new one and paste it.",
+      "missingPermission": "{forge} knows this token, but it lacks a permission. Add the permission, or create a new one.",
+      "notFound": "{forge} finds nothing by this name that the token may see. Check the name, or the token's access to it.",
+      "rateLimited": "{forge} allows no more requests for now. Wait a while and try again; the token may be fine.",
+      "serverError": "{forge} has a problem of its own at the moment. Try again later; the token may be fine.",
+      "insecureAddress": "The token was not sent, because this address is not encrypted. Use one that begins with https://."
+    }
   },
   "card": {
     "server": "Server address",

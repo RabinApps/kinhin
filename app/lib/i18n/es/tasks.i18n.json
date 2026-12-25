@@ -106,7 +106,8 @@
     },
     "places": "{sandboxed} en sandbox · {vm} en una VM · {unisolated} sin aislamiento",
     "placesMachine": "{sandboxed} en sandbox · {unisolated} sin aislamiento",
-    "docker": "{n} en Docker"
+    "docker": "{n} en Docker",
+    "waiting": "{n} en espera"
   },
   "list": {
     "title": "Todas las tareas",
@@ -133,7 +134,9 @@
   "running": {
     "since": "En ejecución · iniciada {time}",
     "retries": "{used} de {all} reintentos usados",
-    "note": "La salida muestra las 500 líneas más recientes. El registro completo se guarda cuando termina la ejecución."
+    "note": "La salida muestra las 500 líneas más recientes. El registro completo se guarda cuando termina la ejecución.",
+    "waiting": "Esperando un hueco libre · desde las {time}",
+    "slot": "La ejecución se inicia sola en cuanto haya un hueco libre: {reason}"
   },
   "places": {
     "vm": "VM",
@@ -152,7 +155,8 @@
     "timedOut": "tiempo agotado",
     "cancelled": "cancelada",
     "skipped": "omitido",
-    "missed": "omitida"
+    "missed": "omitida",
+    "waiting": "en espera"
   },
   "triggers": {
     "schedule": "programación",

@@ -139,7 +139,8 @@
     "byHand": "L’app ne peut pas encore construire d’images sur ce système. Cette commande construit l’image dans un terminal.",
     "missingByHand": "L’image du runner n’existe pas encore, donc les jobs ne peuvent pas démarrer. Cette commande la construit dans un terminal ; l’app la détecte dès qu’elle est prête.",
     "startFailed": "Impossible de construire l’image",
-    "costTime": "20 à 60 minutes"
+    "costTime": "20 à 60 minutes",
+    "noTartImages": "Cette version de kinhin ne peut pas créer d’images Tart. Elle peut en utiliser une déjà présente sur ce Mac : inscrivez son nom dans config.yaml. Cette commande les liste."
   },
   "rebuild": {
     "tartTitle": "Reconstruire l’image du runner ?",

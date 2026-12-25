@@ -108,7 +108,8 @@
     },
     "places": "{sandboxed} בארגז חול · {vm} ב-VM‏ · {unisolated} ללא בידוד",
     "placesMachine": "{sandboxed} בארגז חול · {unisolated} ללא בידוד",
-    "docker": "{n} ב-Docker‏"
+    "docker": "{n} ב-Docker‏",
+    "waiting": "{n} בהמתנה"
   },
   "list": {
     "title": "כל המשימות",
@@ -135,7 +136,9 @@
   "running": {
     "since": "רצה · התחילה {time}",
     "retries": "נוצלו {used} מתוך {all} ניסיונות חוזרים",
-    "note": "הפלט מציג את 500 השורות האחרונות. היומן המלא נשמר בסיום הריצה."
+    "note": "הפלט מציג את 500 השורות האחרונות. היומן המלא נשמר בסיום הריצה.",
+    "waiting": "ממתינה למקום פנוי · מאז {time}",
+    "slot": "הריצה תתחיל מעצמה ברגע שיתפנה מקום: {reason}"
   },
   "places": {
     "vm": "VM",
@@ -154,7 +157,8 @@
     "timedOut": "פסק הזמן",
     "cancelled": "בוטלה",
     "skipped": "דולג",
-    "missed": "הוחמצה"
+    "missed": "הוחמצה",
+    "waiting": "ממתינה"
   },
   "triggers": {
     "schedule": "תזמון",

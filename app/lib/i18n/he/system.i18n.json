@@ -8,5 +8,7 @@
   "failure": {
     "title": "kinhin נתקל בבעיה",
     "message": "kinhin קרס באופן בלתי צפוי:\n\n{reason}\n\nיומנים: ~/Library/Application Support/Kinhin/logs/"
-  }
+  },
+  "updateFound": "‎kinhin {version} זמין",
+  "updateHint": "פתחו את ההגדרות כדי להתקין אותו."
 }

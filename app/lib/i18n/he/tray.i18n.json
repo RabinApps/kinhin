@@ -24,7 +24,8 @@
     "queueAge": "גיל התור: {n} שנ׳",
     "queueAgeStale": "גיל התור: {n} שנ׳ (לא עדכני — בדיקה של ה-forge נכשלה או שהמנוע עצור)",
     "slowed": "בודק כל {seconds} שנ׳ ({reason})",
-    "apiBudget": "מכסת ה-API של ה-forge עומדת להיגמר; הבדיקות מואטות עד שתתאפס בשעה {time}"
+    "apiBudget": "מכסת ה-API של ה-forge עומדת להיגמר; הבדיקות מואטות עד שתתאפס בשעה {time}",
+    "retry": "ינסה שוב מעצמו בשעה {time}"
   },
   "instances": "VM",
   "instancesMachine": "מופעים",
@@ -51,5 +52,7 @@
   "upToDate": "  kinhin {version} (מעודכן)",
   "logs": "פתיחת יומנים",
   "support": "תמיכה ב-kinhin…",
-  "quit": "יציאה"
+  "quit": "יציאה",
+  "taskWaiting": "  ממתינה: {name} · {place}",
+  "restart": "הפעלה מחדש של kinhin כדי להשתמש ב-{version}…"
 }

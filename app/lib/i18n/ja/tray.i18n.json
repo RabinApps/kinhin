@@ -18,7 +18,8 @@
     "queueAge": "キューの経過時間: {n} 秒",
     "queueAgeStale": "キューの経過時間: {n} 秒 (古い情報です — フォージの確認に失敗したか、エンジンが停止しています)",
     "slowed": "{seconds} 秒ごとに確認 ({reason})",
-    "apiBudget": "フォージの API の残り回数が少なくなっています。{time} にリセットされるまで、確認の頻度を下げています"
+    "apiBudget": "フォージの API の残り回数が少なくなっています。{time} にリセットされるまで、確認の頻度を下げています",
+    "retry": "{time} に自動で再試行します"
   },
   "instances": "VM",
   "instancesMachine": "インスタンス",
@@ -45,5 +46,7 @@
   "upToDate": "  kinhin {version} (最新です)",
   "logs": "ログを開く",
   "support": "kinhin を支援…",
-  "quit": "終了"
+  "quit": "終了",
+  "taskWaiting": "  待機中: {name} · {place}",
+  "restart": "kinhin を再起動して {version} を使う…"
 }

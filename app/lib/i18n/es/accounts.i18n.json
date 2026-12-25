@@ -36,7 +36,16 @@
     "notInUse": "Token guardado ✓, pero la flota aún no lo usa: {reason}",
     "tokenNotSaved": "No se pudo guardar el token: {reason}",
     "notSaved": "No se guardó: {reason}",
-    "notRemoved": "No se pudo eliminar: {reason}"
+    "notRemoved": "No se pudo eliminar: {reason}",
+    "probe": {
+      "unreachable": "No se puede acceder a {forge} en esta dirección, así que no se comprobó el token. Revisa la dirección del servidor y la conexión de este equipo.",
+      "tokenRefused": "{forge} responde, pero rechaza este token. Crea uno nuevo y pégalo.",
+      "missingPermission": "{forge} reconoce este token, pero le falta un permiso. Añade el permiso o crea uno nuevo.",
+      "notFound": "{forge} no encuentra nada con este nombre que el token pueda ver. Revisa el nombre o el acceso del token.",
+      "rateLimited": "{forge} no admite más peticiones por ahora. Espera un rato y vuelve a intentarlo; puede que el token esté bien.",
+      "serverError": "{forge} tiene un problema propio en este momento. Inténtalo más tarde; puede que el token esté bien.",
+      "insecureAddress": "El token no se envió porque esta dirección no está cifrada. Usa una que empiece por https://."
+    }
   },
   "card": {
     "server": "Dirección del servidor",

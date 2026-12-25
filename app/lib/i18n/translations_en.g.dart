@@ -806,6 +806,12 @@ class Translations$system$en {
   String get servingJobs => 'kinhin is serving CI jobs';
 
   late final Translations$system$failure$en failure = Translations$system$failure$en.internal(_root);
+
+  /// en: 'kinhin {version} is available'
+  String updateFound({required Object version}) => 'kinhin ${version} is available';
+
+  /// en: 'Open Settings to install it.'
+  String get updateHint => 'Open Settings to install it.';
 }
 
 // Path: tasks
@@ -1026,6 +1032,12 @@ class Translations$tray$en {
 
   /// en: 'Quit'
   String get quit => 'Quit';
+
+  /// en: ' Waiting: {name} · {place}'
+  String taskWaiting({required Object name, required Object place}) => '  Waiting: ${name} · ${place}';
+
+  /// en: 'Restart kinhin to use {version}…'
+  String restart({required Object version}) => 'Restart kinhin to use ${version}…';
 }
 
 // Path: accounts.subtitle
@@ -1120,6 +1132,8 @@ class Translations$accounts$status$en {
 
   /// en: 'Couldn't remove — {reason}'
   String notRemoved({required Object reason}) => 'Couldn\'t remove — ${reason}';
+
+  late final Translations$accounts$status$probe$en probe = Translations$accounts$status$probe$en.internal(_root);
 }
 
 // Path: accounts.card
@@ -2262,6 +2276,9 @@ class Translations$fleet$actions$en {
 
   /// en: 'Move down'
   String get moveDown => 'Move down';
+
+  /// en: 'Stop trying'
+  String get stopTrying => 'Stop trying';
 }
 
 // Path: fleet.actionNamed
@@ -2310,6 +2327,9 @@ class Translations$fleet$actionNamed$en {
 
   /// en: 'Dismiss the disk pressure warning'
   String get dismissDisk => 'Dismiss the disk pressure warning';
+
+  /// en: 'Stop trying to start the fleet'
+  String get stopTrying => 'Stop trying to start the fleet';
 }
 
 // Path: fleet.actionFailed
@@ -2346,6 +2366,9 @@ class Translations$fleet$actionFailed$en {
 
   /// en: 'Couldn't skip the queued jobs'
   String get skip => 'Couldn\'t skip the queued jobs';
+
+  /// en: 'Couldn't use the new settings'
+  String get useConfig => 'Couldn\'t use the new settings';
 }
 
 // Path: fleet.notes
@@ -2392,6 +2415,17 @@ class Translations$fleet$notes$en {
 
   /// en: 'Run `kinhin daemon install` in a terminal to run this app's version.'
   String get updateDaemonMachine => 'Run `kinhin daemon install` in a terminal to run this app\'s version.';
+
+  /// en: 'kinhin tries to start again by itself at {time}. You don't need to do anything.'
+  String retry({required Object time}) =>
+      'kinhin tries to start again by itself at ${time}. You don\'t need to do anything.';
+
+  /// en: 'config.yaml was changed outside the app and is not in use yet. The fleet still uses the previous settings.'
+  String get configChanged =>
+      'config.yaml was changed outside the app and is not in use yet. The fleet still uses the previous settings.';
+
+  /// en: 'Use the new settings'
+  String get useConfig => 'Use the new settings';
 }
 
 // Path: fleet.deleteInstance
@@ -3926,6 +3960,10 @@ class Translations$runtimesPage$image$en {
 
   /// en: '20 to 60 minutes'
   String get costTime => '20 to 60 minutes';
+
+  /// en: 'This version of kinhin can't make Tart images. It can use one that is already on this Mac: write its name into config.yaml. This command lists them.'
+  String get noTartImages =>
+      'This version of kinhin can\'t make Tart images. It can use one that is already on this Mac: write its name into config.yaml. This command lists them.';
 }
 
 // Path: runtimesPage.rebuild
@@ -4587,6 +4625,70 @@ class Translations$settings$updates$en {
 
   /// en: 'Update available — kinhin {version}'
   String badgeHint({required Object version}) => 'Update available — kinhin ${version}';
+
+  /// en: 'Check for updates automatically'
+  String get automatic => 'Check for updates automatically';
+
+  /// en: 'Download the package from the release page. Then run this in a terminal, in the folder with the download.'
+  String get byPackage =>
+      'Download the package from the release page. Then run this in a terminal, in the folder with the download.';
+
+  /// en: 'Run this in a terminal to install it.'
+  String get byCommand => 'Run this in a terminal to install it.';
+
+  /// en: 'Release page'
+  String get releasePage => 'Release page';
+
+  /// en: 'Downloading kinhin {version}…'
+  String downloading({required Object version}) => 'Downloading kinhin ${version}…';
+
+  /// en: 'Installing kinhin {version}…'
+  String installing({required Object version}) => 'Installing kinhin ${version}…';
+
+  /// en: 'This can't be stopped any more. The system may ask for your permission.'
+  String get cannotStop => 'This can\'t be stopped any more. The system may ask for your permission.';
+
+  /// en: 'kinhin {version} is installed. Restart kinhin to use it.'
+  String installed({required Object version}) => 'kinhin ${version} is installed. Restart kinhin to use it.';
+
+  /// en: 'The daemon is still the old version, because it was not restarted: {reason}'
+  String daemonOld({required Object reason}) =>
+      'The daemon is still the old version, because it was not restarted: ${reason}';
+
+  /// en: 'The update was not installed: {reason}'
+  String notInstalled({required Object reason}) => 'The update was not installed: ${reason}';
+
+  /// en: 'The update was cancelled. Nothing was changed.'
+  String get cancelled => 'The update was cancelled. Nothing was changed.';
+
+  /// en: 'Install kinhin {version}?'
+  String confirmTitle({required Object version}) => 'Install kinhin ${version}?';
+
+  /// en: 'The daemon restarts with the new version. Jobs of the fleet go on.'
+  String get confirmMessage => 'The daemon restarts with the new version. Jobs of the fleet go on.';
+
+  /// en: '(one) {{n} task run is going. The daemon waits for it to end before it restarts.} (other) {{n} task runs are going. The daemon waits for them to end before it restarts.}'
+  String waits({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    n,
+    one: '${n} task run is going. The daemon waits for it to end before it restarts.',
+    other: '${n} task runs are going. The daemon waits for them to end before it restarts.',
+  );
+
+  /// en: 'Restart kinhin'
+  String get restart => 'Restart kinhin';
+
+  /// en: 'Restart kinhin?'
+  String get restartTitle => 'Restart kinhin?';
+
+  /// en: 'Work that the app does itself is still going, such as installing a tool. It would stop.'
+  String get restartMessage =>
+      'Work that the app does itself is still going, such as installing a tool. It would stop.';
+
+  /// en: 'Couldn't restart kinhin'
+  String get restartFailed => 'Couldn\'t restart kinhin';
+
+  /// en: 'Quit kinhin and open it again. {reason}'
+  String restartByHand({required Object reason}) => 'Quit kinhin and open it again. ${reason}';
 }
 
 // Path: settings.commandLine
@@ -5683,6 +5785,9 @@ class Translations$tasks$tiles$en {
 
   /// en: '{n} in Docker'
   String docker({required Object n}) => '${n} in Docker';
+
+  /// en: '{n} waiting'
+  String waiting({required Object n}) => '${n} waiting';
 }
 
 // Path: tasks.list
@@ -5752,6 +5857,12 @@ class Translations$tasks$running$en {
 
   /// en: 'Output shows the newest 500 lines. The full log is saved when the run ends.'
   String get note => 'Output shows the newest 500 lines. The full log is saved when the run ends.';
+
+  /// en: 'Waiting for a free slot · since {time}'
+  String waiting({required Object time}) => 'Waiting for a free slot · since ${time}';
+
+  /// en: 'The run starts by itself as soon as a slot is free: {reason}'
+  String slot({required Object reason}) => 'The run starts by itself as soon as a slot is free: ${reason}';
 }
 
 // Path: tasks.places
@@ -5815,6 +5926,9 @@ class Translations$tasks$states$en {
 
   /// en: 'missed'
   String get missed => 'missed';
+
+  /// en: 'waiting'
+  String get waiting => 'waiting';
 }
 
 // Path: tasks.triggers
@@ -7091,6 +7205,9 @@ class Translations$tray$status$en {
   /// en: 'forge API budget is running low; polling is slowed until it resets at {time}'
   String apiBudget({required Object time}) =>
       'forge API budget is running low; polling is slowed until it resets at ${time}';
+
+  /// en: 'tries again by itself at {time}'
+  String retry({required Object time}) => 'tries again by itself at ${time}';
 }
 
 // Path: accounts.status.stored
@@ -7121,6 +7238,43 @@ class Translations$accounts$status$locked$en {
 
   /// en: 'Credential store error — {reason}'
   String computer({required Object reason}) => 'Credential store error — ${reason}';
+}
+
+// Path: accounts.status.probe
+class Translations$accounts$status$probe$en {
+  Translations$accounts$status$probe$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: '{forge} can't be reached at this address, so the token was not checked. Check the server address and this machine's connection.'
+  String unreachable({required Object forge}) =>
+      '${forge} can\'t be reached at this address, so the token was not checked. Check the server address and this machine\'s connection.';
+
+  /// en: '{forge} answers, but refuses this token. Create a new one and paste it.'
+  String tokenRefused({required Object forge}) =>
+      '${forge} answers, but refuses this token. Create a new one and paste it.';
+
+  /// en: '{forge} knows this token, but it lacks a permission. Add the permission, or create a new one.'
+  String missingPermission({required Object forge}) =>
+      '${forge} knows this token, but it lacks a permission. Add the permission, or create a new one.';
+
+  /// en: '{forge} finds nothing by this name that the token may see. Check the name, or the token's access to it.'
+  String notFound({required Object forge}) =>
+      '${forge} finds nothing by this name that the token may see. Check the name, or the token\'s access to it.';
+
+  /// en: '{forge} allows no more requests for now. Wait a while and try again; the token may be fine.'
+  String rateLimited({required Object forge}) =>
+      '${forge} allows no more requests for now. Wait a while and try again; the token may be fine.';
+
+  /// en: '{forge} has a problem of its own at the moment. Try again later; the token may be fine.'
+  String serverError({required Object forge}) =>
+      '${forge} has a problem of its own at the moment. Try again later; the token may be fine.';
+
+  /// en: 'The token was not sent, because this address is not encrypted. Use one that begins with https://.'
+  String get insecureAddress =>
+      'The token was not sent, because this address is not encrypted. Use one that begins with https://.';
 }
 
 // Path: accounts.card.gitHubHint

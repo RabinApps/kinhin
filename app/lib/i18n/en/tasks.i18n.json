@@ -104,7 +104,8 @@
     },
     "places": "{sandboxed} sandboxed · {vm} in a VM · {unisolated} unisolated",
     "placesMachine": "{sandboxed} sandboxed · {unisolated} unisolated",
-    "docker": "{n} in Docker"
+    "docker": "{n} in Docker",
+    "waiting": "{n} waiting"
   },
   "list": {
     "title": "All tasks",
@@ -131,7 +132,9 @@
   "running": {
     "since": "Running · started {time}",
     "retries": "{used} of {all} retries used",
-    "note": "Output shows the newest 500 lines. The full log is saved when the run ends."
+    "note": "Output shows the newest 500 lines. The full log is saved when the run ends.",
+    "waiting": "Waiting for a free slot · since {time}",
+    "slot": "The run starts by itself as soon as a slot is free: {reason}"
   },
   "places": {
     "vm": "VM",
@@ -150,7 +153,8 @@
     "timedOut": "timed out",
     "cancelled": "cancelled",
     "skipped": "skipped",
-    "missed": "missed"
+    "missed": "missed",
+    "waiting": "waiting"
   },
   "triggers": {
     "schedule": "schedule",
