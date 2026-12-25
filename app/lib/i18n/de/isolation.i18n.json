@@ -122,6 +122,8 @@
     "subtitle": "kinhin baut die Sandbox mit Anthropics quelloffener sandbox-runtime (srt), einer Beta.",
     "missing": "Aufgaben in der Sandbox können erst starten, wenn alles Folgende installiert ist.",
     "notReady": "Aufgaben in der Sandbox können erst starten, wenn alles Folgende bereit ist.",
+    "install": "Installieren",
+    "installFailed": "Die Installation konnte nicht gestartet werden",
     "copyCommand": "Befehl kopieren",
     "minimum": "Benötigt {version} oder neuer",
     "seatbelt": "Sandboxen nutzen Seatbelt von Apple, das Apple als veraltet eingestuft hat, aber weiterhin ausliefert."

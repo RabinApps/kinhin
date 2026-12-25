@@ -419,7 +419,9 @@ ${_start}tasks:
       expect(sandbox.users, isNull);
     }
     final isReady = engine.every((check) => check.ok);
-    expect(sandbox.engineInstallCommand, isReady ? anything : isNotNull);
+    // No command helps against a daemon that runs as root.
+    final lacksProgram = engine.any((check) => !check.ok && check.name != 'user');
+    expect(sandbox.engineInstallCommand, lacksProgram ? isNotNull : anything);
     expect(sandbox.profiles!.map((profile) => profile.name), containsAll(['generic', 'node']));
 
     final reply = (await it.client.diagnostics.doctor()).reply;
@@ -521,6 +523,50 @@ ${_start}tasks:
     expect(status.state, isIn([JobState.cancelled, JobState.failed]));
     expect((await jobs.status(id, fromLine: 0)).lines, lines, reason: 'none came twice, and none was lost');
     expect(await jobs.current(), isNull);
+  });
+
+  test('one command in the sandbox, what the sandbox lacks, and an image that cannot be pinned', () async {
+    final it = await _World.start(_start);
+    final jobs = it.client.jobs;
+    Future<(JobStatus, List<String>)> run(JobRequest request) async {
+      final id = await jobs.start(request);
+      final lines = <String>[];
+      var status = await jobs.status(id, fromLine: 0);
+      for (var tries = 0; status.state == JobState.running && tries < 200; tries++) {
+        lines.addAll(status.lines);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        status = await jobs.status(id, fromLine: status.nextLine);
+      }
+      return (status, lines..addAll(status.lines));
+    }
+
+    JobRequest command(String text) => JobRequest(
+      JobKind.runCommand,
+      arguments: {
+        'arguments': ['/bin/sh', '-c', text],
+        'timeoutSeconds': 60,
+      },
+    );
+    final (ended, output) = await run(command('echo one; echo two >&2; ls -A | wc -l'));
+    final sandbox = await it.client.isolation.sandbox();
+    final engine = sandbox.engine ?? const [];
+    if (engine.isNotEmpty && engine.every((check) => check.ok)) {
+      expect((ended.state, ended.error), (JobState.succeeded, null));
+      expect(output, containsAll(['one', 'two']));
+      final (failed, _) = await run(command('exit 3'));
+      expect((failed.state, failed.error), (JobState.failed, 'the command ended with exit code 3'));
+    } else {
+      expect(ended.state, JobState.failed, reason: 'it never runs without the sandbox');
+      expect(output, isNot(contains('one')));
+      expect(ended.error, isNotEmpty);
+      if (Platform.isLinux) {
+        final (install, _) = await run(const JobRequest(JobKind.installSandbox));
+        expect(install.state, JobState.failed);
+        expect(install.command, sandbox.engineInstallCommand);
+      }
+    }
+    // No registry is there.
+    await expectLater(it.client.runtimes.pinImage('localhost:1/a/b:latest'), throwsA(isA<DaemonRefused>()));
   });
 
   test('the choices of the wizard', () async {

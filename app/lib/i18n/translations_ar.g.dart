@@ -2744,6 +2744,10 @@ class _Translations$isolation$engine$ar extends Translations$isolation$engine$en
   @override
   String get notReady => 'لا يمكن بدء المهام المعزولة إلى أن يصبح كل ما يلي جاهزًا.';
   @override
+  String get install => 'تثبيت';
+  @override
+  String get installFailed => 'تعذّر بدء التثبيت';
+  @override
   String get copyCommand => 'نسخ الأمر';
   @override
   String minimum({required Object version}) => 'يحتاج إلى ${version} أو أحدث';
@@ -5300,11 +5304,9 @@ class _Translations$tasks$command$ar extends Translations$tasks$command$en {
   @override
   String get title => 'تشغيل أمر';
   @override
-  String get subtitle => 'يعمل مرة واحدة، في صندوق حماية جديد. لا يُجدول شيء.';
+  String get subtitle => 'يعمل مرة واحدة في صندوق حماية: في مجلد فارغ، دون شبكة ودون الوصول إلى ملفاتك. لا يُجدول شيء.';
   @override
   String get command => 'الأمر';
-  @override
-  String get isolation => 'العزل';
   @override
   String get timeout => 'المهلة';
   @override

@@ -94,7 +94,7 @@ void main() {
       expect(jobs[found!]!.lines, ['one']);
       look();
       async.flushMicrotasks();
-      expect(found, isNull, reason: 'it is followed');
+      expect(found, JobKind.buildImage, reason: 'it is followed already, and goes on');
       async.elapse(const Duration(seconds: 2));
       expect((jobs[JobKind.buildImage]!.state, jobs[JobKind.buildImage]!.lines.length), (JobState.succeeded, 3));
       client.connection.failOnce = const DaemonTooOld();

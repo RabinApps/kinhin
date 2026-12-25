@@ -8,6 +8,7 @@ import '../../../models/runtimes/runtime_edits.dart';
 import '../../../models/runtimes/runtime_settings.dart';
 import '../../../schema/host_info.dart';
 import '../../../schema/runtimes_status.dart';
+import '../../../state/job_places.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
@@ -234,7 +235,7 @@ class _ToolRow extends StatelessWidget {
           ],
         ),
         JobPanel(
-          RuntimesController.installPlace(runtime),
+          JobPlaces.install(runtime),
           commandOf: (request) => tool.status.installOptions
               .where((option) => option.method == request.arguments['method'])
               .firstOrNull

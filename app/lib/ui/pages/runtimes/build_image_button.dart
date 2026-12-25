@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../state/job_places.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/app_dialog.dart';
 import '../../components/basics.dart';
 import '../../components/run_action.dart';
 
 /// Builds an image. When it is there already, it asks first, because that replaces it. The build is a job; a `JobPanel`
-/// with [RuntimesController.imagePlace] shows it.
+/// with [JobPlaces.image] shows it.
 class BuildImageButton extends StatelessWidget {
   /// Creates the button for [runtime]'s [image].
   const BuildImageButton(

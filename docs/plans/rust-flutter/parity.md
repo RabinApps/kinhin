@@ -37,7 +37,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | Swift feature | Package |
 |---|---|
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
-| The rest of the app's methods over RPC: the other kinds of `job_start`, `toolchains_overview`, `toolchains_inspect` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
+| The rest of the app's methods over RPC: a workflow test and a video as kinds of `job_start`, `toolchains_overview`, `toolchains_inspect` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | Done, not tried with a real release |
 | `issue`, and the support bundle (`doctor --bundle`) | Done |
@@ -71,7 +71,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Network of a strict container | `docs/isolation.md` | The same | Firewall for strict Docker, probed from inside. Linux only | Softnet for Tart ([05](05-runtimes-images.md)) |
 | Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Swift's text, for Tart VMs. Refuses `toolchain_cache` without Tart | [05](05-runtimes-images.md) |
 | Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux also in the sandbox, once its programs are there. A VM is `unavailable`: a run of it fails, and nothing starts | VMs (R2); the sandbox on a Mac (X6) |
-| Sandbox engine, profiles, read rules, hosts | Isolation: srt, Node.js, ripgrep | The same, on Linux with bubblewrap and socat. An older daemon: "Not checked". Works on Linux | `isolation_status`, with the command that installs what is missing | A Mac (X6) |
+| Sandbox engine, profiles, read rules, hosts | Isolation: srt, Node.js, ripgrep | The same, on Linux with bubblewrap and socat. An older daemon: "Not checked". Works on Linux | `isolation_status`, with the command that installs what is missing. On a Mac the app runs it (`install_sandbox`); on Linux it takes root, so the app shows it | A Mac (X6) |
 | Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. It waits up to six minutes and says that macOS asks; "cancelled" is no error. Not on Linux, where these tasks always run as the own user. Tried with a fake only | Has it (X6, [09](09-macos-helper.md)). Linux needs no consent | Try it on a Mac |
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked". Tried with a fake only | `kinhin sandbox setup`, `status`, `uninstall` (X6, [09](09-macos-helper.md)) | Try it on a Mac |
 | Remove the sandbox users | Settings, and a reset of everything after a question of its own | Settings, Isolation and the reset show the command for Terminal, with a button to copy it: `sudo "$(command -v kinhin)" sandbox uninstall` | `kinhin sandbox uninstall`, in a terminal. `reset` leaves them and says so | Try it on a Mac |

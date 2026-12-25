@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../desktop/desktop.dart';
 import '../../i18n/translations.g.dart';
 import '../../schema/runtimes_status.dart';
+import '../../state/job_places.dart';
 import '../../state/runtimes_controller.dart';
 import '../components/app_sheet.dart';
 import '../components/basics.dart';
@@ -16,7 +17,7 @@ import '../theme/theme.dart';
 import '../words/runtimes_text.dart';
 
 /// Offers to install the tool of [runtime], or Homebrew first when nothing works without it. The install itself is a
-/// job; a `JobPanel` with [RuntimesController.installPlace] shows it. [tartImage] is the image that can follow Tart.
+/// job; a `JobPanel` with [JobPlaces.install] shows it. [tartImage] is the image that can follow Tart.
 Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus status, {required String tartImage}) {
   final all = status.tools[runtime]?.status.installOptions ?? const <InstallChoice>[];
   final works = [

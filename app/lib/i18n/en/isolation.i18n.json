@@ -122,6 +122,8 @@
     "subtitle": "kinhin uses Anthropic's open-source sandbox-runtime (srt), a beta, to build the sandbox.",
     "missing": "Sandboxed tasks can't start until everything below is installed.",
     "notReady": "Sandboxed tasks can't start until everything below is ready.",
+    "install": "Install",
+    "installFailed": "Couldn't start the install",
     "copyCommand": "Copy command",
     "minimum": "Needs {version} or newer",
     "seatbelt": "Sandboxes use Apple's Seatbelt, which Apple has deprecated but still ships."

@@ -6,7 +6,7 @@ import '../schema/background_job.dart';
 import 'jobs_client.dart';
 import 'rpc_ask.dart';
 
-/// The long work of a daemon: installs, the service of Apple container, and images.
+/// The long work of a daemon: installs, the service of Apple container, images, and one command in the sandbox.
 final class RpcJobsClient implements JobsClient {
   /// Creates a client that calls over [_channel].
   RpcJobsClient(this._channel);
@@ -15,6 +15,8 @@ final class RpcJobsClient implements JobsClient {
     JobKind.installTool: MachineJobKind.install,
     JobKind.startContainerService: MachineJobKind.startContainerService,
     JobKind.buildImage: MachineJobKind.prepareImage,
+    JobKind.installSandbox: MachineJobKind.installSandbox,
+    JobKind.runCommand: MachineJobKind.runCommand,
   };
 
   final RpcChannel _channel;
@@ -39,6 +41,8 @@ final class RpcJobsClient implements JobsClient {
       },
       method: arguments['method'] as String?,
       image: arguments['image'] as String?,
+      arguments: arguments['arguments'] as List<String>?,
+      timeoutSeconds: arguments['timeoutSeconds'] as int?,
     );
     return (await _ask(RpcMethod.jobStart, JobStartReply.fromJson, asked.toJson())).id;
   }

@@ -423,9 +423,8 @@
   },
   "command": {
     "title": "Esegui un comando",
-    "subtitle": "Viene eseguito una volta, in una nuova sandbox. Non viene pianificato nulla.",
+    "subtitle": "Viene eseguito una volta in una sandbox: in una cartella vuota, senza rete né accesso ai tuoi file. Non viene pianificato nulla.",
     "command": "Comando",
-    "isolation": "Isolamento",
     "timeout": "Timeout",
     "run": "Esegui"
   }

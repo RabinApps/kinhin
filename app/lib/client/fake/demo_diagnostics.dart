@@ -30,7 +30,6 @@ const demoReport = DoctorReport(
     sharedCacheWritable: false,
     sharedGuests: ['bitbucket'],
   ),
-  toolchainCache: ToolchainCacheCheck(usable: true, bytes: 2400000000),
   storage: [
     StorageCheck(
       key: 'container_app_root',
@@ -52,6 +51,11 @@ const demoReport = DoctorReport(
 
 /// The part of [demoReport] that daemons have in their answer.
 const demoReply = DoctorReply(
+  toolchainCache: DoctorReplyToolchainCache(
+    root: '/Users/me/Library/Application Support/kinhin/toolchain-cache',
+    sharedWithRunners: true,
+    totalBytes: 2400000000,
+  ),
   auth: DoctorReplyAuth(accounts: [], allGood: true, forges: []),
   blockedTasks: [],
   capacity: DoctorReplyCapacity(

@@ -14,7 +14,6 @@ final class DoctorReport {
     this.images,
     this.unusedImages,
     this.network,
-    this.toolchainCache,
     this.storage = const [],
     this.registryCache,
   });
@@ -60,9 +59,6 @@ final class DoctorReport {
 
   /// The network of the runner VMs, and what jobs share. The rest of what weakens isolation is in [reply].
   final NetworkCheck? network;
-
-  /// The cache of toolchains.
-  final ToolchainCacheCheck? toolchainCache;
 
   /// The folders that the config places somewhere else.
   final List<StorageCheck> storage;
@@ -209,21 +205,6 @@ final class NetworkCheck {
 
   /// The command that installs Softnet.
   final String? fix;
-}
-
-/// The cache of toolchains.
-final class ToolchainCacheCheck {
-  /// Creates the check.
-  const ToolchainCacheCheck({required this.usable, required this.bytes, this.sharedButEmpty = false});
-
-  /// Whether it can be used.
-  final bool usable;
-
-  /// Its size.
-  final int bytes;
-
-  /// Whether the runners get it although nothing is in it.
-  final bool sharedButEmpty;
 }
 
 /// One folder that the config places somewhere else.

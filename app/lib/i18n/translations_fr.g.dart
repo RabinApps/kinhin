@@ -2740,6 +2740,10 @@ class _Translations$isolation$engine$fr extends Translations$isolation$engine$en
   @override
   String get notReady => 'Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas prêt.';
   @override
+  String get install => 'Installer';
+  @override
+  String get installFailed => 'Impossible de lancer l’installation';
+  @override
   String get copyCommand => 'Copier la commande';
   @override
   String minimum({required Object version}) => 'Nécessite ${version} ou ultérieur';
@@ -5336,11 +5340,10 @@ class _Translations$tasks$command$fr extends Translations$tasks$command$en {
   @override
   String get title => 'Exécuter une commande';
   @override
-  String get subtitle => 'S’exécute une fois, dans un nouveau bac à sable. Rien n’est planifié.';
+  String get subtitle =>
+      'S’exécute une fois dans un bac à sable : dans un dossier vide, sans réseau ni accès à vos fichiers. Rien n’est planifié.';
   @override
   String get command => 'Commande';
-  @override
-  String get isolation => 'Isolation';
   @override
   String get timeout => 'Délai d’expiration';
   @override

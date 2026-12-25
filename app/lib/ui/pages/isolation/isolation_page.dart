@@ -18,6 +18,7 @@ import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/open_target.dart';
 import '../../components/page_layout.dart';
+import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import 'account_level.dart';
@@ -143,6 +144,7 @@ class _IsolationPageState extends State<IsolationPage> {
       CacheCard(widthClass: widthClass),
     ];
     final t = context.t.isolation;
+    final isolation = context.read<IsolationController>();
     final unchecked = [
       if (sandboxed && sandbox?.engine == null) t.engine.title,
       // Only a Mac asks whether tasks may run as the user, and only a Mac has other users for them.
@@ -150,7 +152,18 @@ class _IsolationPageState extends State<IsolationPage> {
     ];
     final engine = [
       if (sandbox?.engine case final checks? when sandboxed)
-        found(EngineCard(checks, installCommand: sandbox!.engineInstallCommand, widthClass: widthClass, onMac: onMac)),
+        found(
+          EngineCard(
+            checks,
+            installCommand: sandbox!.engineInstallCommand,
+            // Elsewhere it takes root, which only a terminal has.
+            onInstall: onMac && isolation.canInstallEngine && !isolation.isInstallingEngine
+                ? () => runAction(context, isolation.installEngine, failureTitle: t.engine.installFailed)
+                : null,
+            widthClass: widthClass,
+            onMac: onMac,
+          ),
+        ),
       if (sandbox?.ownUserAllowed case final isAllowed? when onMac)
         found(OwnUserCard(isAllowed: isAllowed, canChange: sandbox!.canAllowOwnUser, widthClass: widthClass)),
       if (sandbox?.users case final users?) found(SandboxUsersCard(users, widthClass: widthClass)),

@@ -167,7 +167,7 @@ class KinhinApp extends StatelessWidget {
       ),
       ChangeNotifierProvider(create: (_) => JobsController(local?.jobs ?? client.jobs)),
       ChangeNotifierProvider(create: (_) => ToolchainsController(client.toolchains)),
-      ChangeNotifierProvider(create: (_) => IsolationController(client.isolation)),
+      ChangeNotifierProvider(create: (context) => IsolationController(client.isolation, context.read())),
       ChangeNotifierProvider(create: (_) => EtaController(client.pipelines)),
       Provider(create: (context) => SheetControllers(client.pipelines, context.read<JobsController>())),
       ChangeNotifierProvider(create: (_) => TelemetryController(client.settings)),

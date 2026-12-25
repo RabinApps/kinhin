@@ -8,6 +8,7 @@ import '../../../models/runtimes/runtime_edits.dart';
 import '../../../models/runtimes/runtime_settings.dart';
 import '../../../schema/config_file.dart';
 import '../../../schema/runtimes_status.dart';
+import '../../../state/job_places.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/basics.dart';
 import '../../components/fields.dart';
@@ -218,7 +219,7 @@ class _ImageBox extends StatelessWidget {
           ],
         ),
         FieldGrid(minWidth: 120, children: counts),
-        JobPanel(RuntimesController.imagePlace(RuntimeId.tart, image.name)),
+        JobPanel(JobPlaces.image(RuntimeId.tart, image.name)),
       ],
     );
   }

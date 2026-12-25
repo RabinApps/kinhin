@@ -122,6 +122,8 @@
     "subtitle": "kinhin usa sandbox-runtime (srt), un progetto open source di Anthropic in versione beta, per creare la sandbox.",
     "missing": "Le attività in sandbox non possono avviarsi finché non è installato tutto quanto segue.",
     "notReady": "Le attività in sandbox non possono avviarsi finché non è pronto tutto quanto segue.",
+    "install": "Installa",
+    "installFailed": "Impossibile avviare l'installazione",
     "copyCommand": "Copia comando",
     "minimum": "Richiede {version} o successivo",
     "seatbelt": "Le sandbox usano Seatbelt di Apple, che Apple ha deprecato ma continua a distribuire."

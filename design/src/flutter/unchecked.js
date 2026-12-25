@@ -16,7 +16,9 @@ function sRow(k, y, title, o = {}) {
   r.resize(w, h); return y + h + 8;
 }
 function sBanner(b, y, kind, msg, action, o = {}) {
-  const col = { warn: K.warn, err: K.err, acc: K.accT }[kind], x = o.x ?? NP, w = o.w || FW, side = w >= 440, f = frame(b, "Banner/" + kind, x, y, w, 1000, { r: 10, fill: P(col, 0.12), stroke: P(col, 0.35) }), a = action && button(f, action, 0, 0, { h: 28 });
+  const col = { warn: K.warn, err: K.err, acc: K.accT }[kind], x = o.x ?? NP, w = o.w || FW, side = w >= 440, f = frame(b, "Banner/" + kind, x, y, w, 1000, { r: 10, fill: P(col, 0.12), stroke: P(col, 0.35) }), a = action && frame(f, "Actions", 0, 0, 1000, 28, {});
+  // The first of several is the one to choose.
+  if (a) { let ax = 0; for (const [i, s] of [].concat(action).entries()) ax += button(a, s, ax, 0, { h: 28, primary: i === 0 && Array.isArray(action) }).width + 8; a.resize(ax - 8, 28); }
   let h = para(f, msg, 42, 12, w - 54 - (a && side ? a.width + 10 : 0), { size: 13, color: K.tx }) + 12; if (a && side) { h = Math.max(h, 48); a.x = w - 12 - a.width; a.y = (h - 28) / 2; f.children[0].y = (h - f.children[0].height) / 2; } else if (a) { a.x = 42; a.y = h - 4; h += 36; }
   icon(f, kind === "acc" ? "info" : "alert", 12, side ? (h - 20) / 2 : 11, col); f.resize(w, h); return y + h + 8;
 }

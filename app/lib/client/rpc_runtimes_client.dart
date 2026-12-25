@@ -1,7 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_channel.dart';
-import '../rpc/rpc_failure.dart';
 import '../schema/runtimes_status.dart';
 import 'rpc_ask.dart';
 import 'runtimes_client.dart';
@@ -17,7 +16,13 @@ final class RpcRuntimesClient implements RuntimesClient {
   Future<RuntimesStatus> runtimesStatus() async =>
       RuntimesStatus.of(await _channel.ask(RpcMethod.runtimesStatus, RuntimesStatusReply.fromJson));
 
-  /// No daemon can do this yet.
   @override
-  Future<PinnedImage> pinImage(String reference) async => throw const DaemonTooOld();
+  Future<PinnedImage> pinImage(String reference) async {
+    final reply = await _channel.ask(
+      RpcMethod.pinImage,
+      PinImageReply.fromJson,
+      payload: PinImageRequest(reference: reference).toJson(),
+    );
+    return PinnedImage(reference: reply.reference, message: reply.message);
+  }
 }

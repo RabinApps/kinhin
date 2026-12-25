@@ -2612,6 +2612,10 @@ class _Translations$isolation$engine$ja extends Translations$isolation$engine$en
   @override
   String get notReady => '以下のすべての準備が整うまで、サンドボックス内のタスクは開始できません。';
   @override
+  String get install => 'インストール';
+  @override
+  String get installFailed => 'インストールを開始できませんでした';
+  @override
   String get copyCommand => 'コマンドをコピー';
   @override
   String minimum({required Object version}) => '${version} 以降が必要です';
@@ -5085,11 +5089,9 @@ class _Translations$tasks$command$ja extends Translations$tasks$command$en {
   @override
   String get title => 'コマンドを実行';
   @override
-  String get subtitle => '新しいサンドボックス内で 1 回だけ実行します。スケジュールは登録されません。';
+  String get subtitle => 'サンドボックス内の空のフォルダで 1 回だけ実行します。ネットワークとあなたのファイルは使えません。スケジュールは登録されません。';
   @override
   String get command => 'コマンド';
-  @override
-  String get isolation => '分離';
   @override
   String get timeout => 'タイムアウト';
   @override

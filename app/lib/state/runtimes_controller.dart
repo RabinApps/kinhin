@@ -4,6 +4,7 @@ import '../client/runtimes_client.dart';
 import '../rpc/rpc_failure.dart';
 import '../schema/background_job.dart';
 import '../schema/runtimes_status.dart';
+import 'job_places.dart';
 import 'jobs_controller.dart';
 import 'live_controller.dart';
 
@@ -22,12 +23,6 @@ final class RuntimesController extends LiveController<RuntimesStatus> {
   /// The image to build after the install of a place.
   final Map<Object, (RuntimeId, String)> _following = {};
 
-  /// The place of the install of [runtime]'s tool in the [JobsController].
-  static Object installPlace(RuntimeId runtime) => ('install', runtime);
-
-  /// The place of a build of [runtime]'s [image].
-  static Object imagePlace(RuntimeId runtime, String image) => ('image', runtime, image);
-
   /// Whether the app can install tools here. Otherwise the user does it in a terminal.
   bool get canInstall => _jobs.canStart(JobKind.installTool);
 
@@ -44,35 +39,28 @@ final class RuntimesController extends LiveController<RuntimesStatus> {
   @override
   Future<RuntimesStatus> fetch() async {
     // Work can go on that the app started before it was opened again.
-    final place = await _jobs.look(_placeOf);
+    final place = await _jobs.look(JobPlaces.of);
     if (place != null) _running.add(place);
     return _client.runtimesStatus();
-  }
-
-  static Object _placeOf(JobRequest request) {
-    final runtime = RuntimeId('${request.arguments['runtime']}');
-    return request.kind == JobKind.buildImage
-        ? imagePlace(runtime, '${request.arguments['image']}')
-        : installPlace(runtime);
   }
 
   /// Installs [runtime]'s tool with [option]. The image called [thenImage] follows.
   Future<void> install(RuntimeId runtime, InstallChoice option, {String? thenImage}) async {
     if (busy) return;
-    final place = installPlace(runtime);
+    final place = JobPlaces.install(runtime);
     if (thenImage != null) _following[place] = (runtime, thenImage);
     await _start(place, JobRequest(JobKind.installTool, arguments: {'runtime': runtime.raw, 'method': option.method}));
   }
 
   /// Builds [image] for [runtime], or builds it again.
   Future<void> buildImage(RuntimeId runtime, String image) => _start(
-    imagePlace(runtime, image),
+    JobPlaces.image(runtime, image),
     JobRequest(JobKind.buildImage, arguments: {'runtime': runtime.raw, 'image': image}),
   );
 
   /// Starts the service of Apple container.
   Future<void> startContainerService() => _start(
-    installPlace(RuntimeId.appleContainer),
+    JobPlaces.install(RuntimeId.appleContainer),
     JobRequest(JobKind.startContainerService, arguments: {'runtime': RuntimeId.appleContainer.raw}),
   );
 

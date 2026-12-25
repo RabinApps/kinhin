@@ -50,8 +50,8 @@ final class JobsController extends ChangeNotifier {
   }
 
   /// Finds the work that goes on in the daemon and that nobody here follows, such as that of the app before it was
-  /// opened again, and follows it for the place that [placeOf] gives. Returns the place; null when there is none.
-  /// It also finds out what the daemon can start.
+  /// opened again, and follows it for the place that [placeOf] gives. Returns the place of what goes on, also when it is
+  /// followed already; null when there is none. It also finds out what the daemon can start.
   Future<Object?> look(Object Function(JobRequest request) placeOf) async {
     final CurrentJob? current;
     try {
@@ -61,7 +61,11 @@ final class JobsController extends ChangeNotifier {
       _notify();
       return null;
     }
-    if (_disposed || current == null || isAtWork || _jobs.values.any((job) => job._id == current!.id)) return null;
+    if (_disposed || current == null) return null;
+    for (final MapEntry(key: place, value: job) in _jobs.entries) {
+      if (job._id == current.id) return job.isRunning ? place : null;
+    }
+    if (isAtWork) return null;
     final place = placeOf(current.request);
     final job = _jobs[place] = FollowedJob._(current.request, current.id);
     unawaited(_follow(job));

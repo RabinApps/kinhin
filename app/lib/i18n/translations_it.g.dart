@@ -2729,6 +2729,10 @@ class _Translations$isolation$engine$it extends Translations$isolation$engine$en
   @override
   String get notReady => 'Le attività in sandbox non possono avviarsi finché non è pronto tutto quanto segue.';
   @override
+  String get install => 'Installa';
+  @override
+  String get installFailed => 'Impossibile avviare l\'installazione';
+  @override
   String get copyCommand => 'Copia comando';
   @override
   String minimum({required Object version}) => 'Richiede ${version} o successivo';
@@ -5309,11 +5313,10 @@ class _Translations$tasks$command$it extends Translations$tasks$command$en {
   @override
   String get title => 'Esegui un comando';
   @override
-  String get subtitle => 'Viene eseguito una volta, in una nuova sandbox. Non viene pianificato nulla.';
+  String get subtitle =>
+      'Viene eseguito una volta in una sandbox: in una cartella vuota, senza rete né accesso ai tuoi file. Non viene pianificato nulla.';
   @override
   String get command => 'Comando';
-  @override
-  String get isolation => 'Isolamento';
   @override
   String get timeout => 'Timeout';
   @override
