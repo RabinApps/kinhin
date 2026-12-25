@@ -24,14 +24,14 @@ final class RPCDaemonDispatchTests: XCTestCase {
     func testDaemonStartRunsAndStopHaltsTheEngine() async throws {
         let engine = makeEngine()
 
-        let start = await Daemon.handle(RPCRequest(id: 10, method: .start), engine: engine)
+        let start = await Daemon.handle(RPCRequest(id: 10, method: .start), engine: engine, host: .macOS())
         XCTAssertTrue(start.ok)
         try await waitUntil(timeout: 5) {
             let status = await engine.status()
             return status.running
         }
 
-        let stop = await Daemon.handle(RPCRequest(id: 11, method: .stop), engine: engine)
+        let stop = await Daemon.handle(RPCRequest(id: 11, method: .stop), engine: engine, host: .macOS())
         XCTAssertTrue(stop.ok)
         try await waitUntil(timeout: 5) {
             let status = await engine.status()
@@ -47,10 +47,10 @@ final class RPCDaemonDispatchTests: XCTestCase {
         github.permissionDenied = true
         let engine = makeEngine(github: github)
 
-        let start = await Daemon.handle(RPCRequest(id: 12, method: .start), engine: engine)
+        let start = await Daemon.handle(RPCRequest(id: 12, method: .start), engine: engine, host: .macOS())
         XCTAssertTrue(start.ok)
 
-        let statusResponse = await Daemon.handle(RPCRequest(id: 13, method: .status), engine: engine)
+        let statusResponse = await Daemon.handle(RPCRequest(id: 13, method: .status), engine: engine, host: .macOS())
         let fleet = try? JSONDecoder().decode(FleetStatus.self, from: statusResponse.payload ?? Data())
         XCTAssertNotNil(fleet)
         XCTAssertFalse(fleet!.running)
@@ -65,7 +65,7 @@ final class RPCDaemonDispatchTests: XCTestCase {
         Log.info("rpc-test", marker)
 
         let engine = makeEngine()
-        let response = await Daemon.handle(RPCRequest(id: 14, method: .logs), engine: engine)
+        let response = await Daemon.handle(RPCRequest(id: 14, method: .logs), engine: engine, host: .macOS())
         XCTAssertTrue(response.ok)
 
         let entries = try? JSONDecoder().decode([Log.Entry].self, from: response.payload ?? Data())
@@ -83,7 +83,7 @@ final class RPCDaemonDispatchTests: XCTestCase {
 
         let bad = await Daemon.handle(
             RPCRequest(id: 15, method: .replaceGiteaToken, payload: try! JSONEncoder().encode(["nope": 1])),
-            engine: engine
+            engine: engine, host: .macOS()
         )
         XCTAssertFalse(bad.ok)
         XCTAssertEqual(bad.id, 15)
@@ -93,7 +93,7 @@ final class RPCDaemonDispatchTests: XCTestCase {
             RPCRequest(
                 id: 16, method: .replaceGiteaToken,
                 payload: try! JSONEncoder().encode(GiteaTokenReplaceRequest(token: "gt-new"))),
-            engine: engine
+            engine: engine, host: .macOS()
         )
         XCTAssertTrue(good.ok, "a well-formed swap must be accepted: \(good.error ?? "")")
     }
@@ -102,13 +102,13 @@ final class RPCDaemonDispatchTests: XCTestCase {
         // Responses carry the caller's id so the one-request-per-connection
         // client can match them — including rejections.
         for id in [1, 999_999] {
-            let pong = await Daemon.handle(RPCRequest(id: id, method: .ping), engine: makeEngine())
+            let pong = await Daemon.handle(RPCRequest(id: id, method: .ping), engine: makeEngine(), host: .macOS())
             XCTAssertEqual(pong.id, id)
             XCTAssertTrue(pong.ok)
         }
         let rejected = await Daemon.handle(
             RPCRequest(id: 42, method: .deleteVM, payload: Data("{}".utf8)),
-            engine: makeEngine()
+            engine: makeEngine(), host: .macOS()
         )
         XCTAssertEqual(rejected.id, 42)
         XCTAssertFalse(rejected.ok)

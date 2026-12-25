@@ -47,7 +47,7 @@ final class DoctorReportTests: XCTestCase {
         containerImages: ImageInventory.RuntimeImages? = nil
     ) -> DoctorReportBuilder {
         DoctorReportBuilder(
-            host: host,
+            host: host, hostOS: .macOS,
             clt: clt,
             tartHealth: tartHealth,
             tartList: [
@@ -125,7 +125,7 @@ final class DoctorReportTests: XCTestCase {
         let macOS26 = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
         func build(installed: Bool) async -> DoctorReport {
             await DoctorReportBuilder(
-                host: host, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
+                host: host, hostOS: .macOS, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
                 config: .loaded(Self.config()), authLoad: { _ in nil }, dockerInstalled: installed, osVersion: macOS26
             ).build()
         }
@@ -178,12 +178,17 @@ final class DoctorReportTests: XCTestCase {
         let strict = await builder(config: cfg).build()
         let vms = strict.capacity?.maxConcurrent ?? 0
         XCTAssertGreaterThan(vms, 0)
-        XCTAssertEqual(
-            strict.capacity?.jobSlots, vms, "strict allows one runner per VM, so runners_per_vm: 2 adds nothing")
-        XCTAssertEqual(strict.capacity?.runnersPerVMIgnored, true)
-        let text = strict.plainText
-        XCTAssertTrue(text.contains("up to \(vms) concurrent jobs"), text)
-        XCTAssertTrue(text.contains("runners_per_vm has no effect under strict isolation"), text)
+        XCTAssertEqual(strict.capacity?.jobSlots, vms * 2, "strict runners share a macOS VM too")
+        XCTAssertEqual(strict.capacity?.runnersPerVMIgnored, false)
+        XCTAssertTrue(strict.plainText.contains("no VM boundary between those jobs"), strict.plainText)
+
+        var linux = cfg
+        linux.baseImage = TartBaseImage.defaultLinuxReference
+        let capped = await builder(config: linux).build()
+        let text = capped.plainText
+        XCTAssertEqual(capped.capacity?.jobSlots, capped.capacity?.maxConcurrent)
+        XCTAssertEqual(capped.capacity?.runnersPerVMIgnored, true)
+        XCTAssertTrue(text.contains("runners_per_vm has no effect here"), text)
 
         cfg.isolation = .shared
         let shared = await builder(config: cfg).build()
@@ -232,7 +237,7 @@ final class DoctorReportTests: XCTestCase {
         var local = Self.config()
         local.baseImage = "sequoia-scratch"
         let localBuilder = DoctorReportBuilder(
-            host: host, clt: .ok(version: "26.6"), tartHealth: .healthy,
+            host: host, hostOS: .macOS, clt: .ok(version: "26.6"), tartHealth: .healthy,
             tartList: [TartVM(name: "sequoia-scratch", source: "anywhere", status: "stopped")],
             config: .loaded(local), authLoad: { _ in "ghp_x" })
         let localReport = await localBuilder.build()
@@ -319,11 +324,12 @@ final class DoctorReportTests: XCTestCase {
         let killed = DoctorReportBuilder.tartSection(from: .killedOnLaunch)
         XCTAssertFalse(killed.ok)
         XCTAssertTrue(killed.reason?.contains("openai/homebrew-tools#27") ?? false)
-        XCTAssertEqual(killed.repairCommands.count, 2)
+        XCTAssertEqual(killed.repairCommands.count, 1)
         XCTAssertTrue(
-            killed.repairCommands[0].contains("openai/cli/tart"),
-            "a Gatekeeper kill rolls back to the notarized Cirrus build FIRST")
-        XCTAssertTrue(killed.repairCommands[1].contains("openai/tools/tart"))
+            killed.repairCommands[0].contains("openai/tools/tart"),
+            "reinstall from the live tap to pick up a fixed bottle")
+        XCTAssertFalse(
+            killed.repairCommands[0].contains("openai/cli"), "the dead openai/cli rollback tap is gone")
 
         let broken = DoctorReportBuilder.tartSection(from: .broken("exited with code 1"))
         XCTAssertEqual(broken.state, "broken")
@@ -331,7 +337,7 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertTrue(
             broken.repairCommands[0].contains("openai/tools/tart"),
             "an unknown breakage tries a reinstall first")
-        XCTAssertEqual(broken.repairCommands.count, 2)
+        XCTAssertEqual(broken.repairCommands.count, 1)
 
         let missingRepair = DoctorReportBuilder.tartSection(from: .missing)
         XCTAssertEqual(missingRepair.repairCommands.count, 1)
@@ -481,7 +487,7 @@ final class DoctorReportTests: XCTestCase {
     /// a missing account token and the capacity all come from the report.
     func testPlainTextRendersTheSharedReport() async {
         let report = await builder(config: Self.config(), tartHealth: .killedOnLaunch).build()
-        let text = report.plainText
+        let text = report.plainText(on: .macOS)
         XCTAssertTrue(text.hasPrefix("kinhin doctor"), text)
         XCTAssertTrue(text.contains("tart:       INSTALLED BUT KILLED ON LAUNCH ✗"), text)
         XCTAssertTrue(text.contains("tok github: no token stored — run: kinhin auth set --account github"), text)
@@ -511,7 +517,8 @@ final class DoctorReportTests: XCTestCase {
     func testUnparseableOrTemplateConfigStillGetsThePathLine() async {
         for scenario in [ConfigScenario.invalid, .template] {
             let text = await DoctorReportBuilder(
-                host: host, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [], config: scenario,
+                host: host, hostOS: .macOS, clt: .ok(version: "26.6"), tartHealth: .healthy, tartList: [],
+                config: scenario,
                 authLoad: { _ in nil }, accountLoad: { _, _ in nil }
             ).buildPlainText()
             XCTAssertTrue(text.contains("  config:     \(Paths.config.path)"), "\(scenario): \(text)")

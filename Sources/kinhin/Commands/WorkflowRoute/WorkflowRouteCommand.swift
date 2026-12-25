@@ -24,12 +24,14 @@ enum WorkflowRouteCommand {
         /// What the jobs are routed to, for the summaries: the runtime, and the named container pool if any.
         var target: String { runtime.rawValue + (pool.map { " (pool \($0))" } ?? "") }
     }
-    static func run(_ args: [String], configURL: URL = Paths.config, notifyDaemon: Bool = true) async throws {
+    static func run(
+        _ args: [String], configURL: URL = Paths.config, host: HostFacts = .current(), notifyDaemon: Bool = true
+    ) async throws {
         let options = try parse(args)
         guard FileManager.default.fileExists(atPath: configURL.path) else {
             throw CLIError("no kinhin config at \(configURL.path) — run: kinhin config init", exit: .config)
         }
-        let config = try ConfigLoader.load(from: configURL)
+        let config = try ConfigLoader.load(from: configURL, host: host)
         let file = try resolveFile(options)
         let document = try loadWorkflow(at: file)
         let runtime = options.runtime
@@ -94,7 +96,7 @@ enum WorkflowRouteCommand {
         //    this write failed.
         let routeAction = try reconcileRouteIfNeeded(
             document: document, targetRuntime: runtime, config: config,
-            scope: scope, jobs: selected, configURL: configURL, dryRun: options.dryRun)
+            scope: scope, jobs: selected, configURL: configURL, host: host, dryRun: options.dryRun)
 
         if options.dryRun {
             if options.json {

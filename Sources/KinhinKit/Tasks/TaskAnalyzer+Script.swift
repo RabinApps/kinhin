@@ -11,20 +11,20 @@ extension TaskAnalyzer {
         // A file whose size cannot be read is not refused here: the read below reports the real error.
         let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
         if let size, size > maxScriptBytes {
-            throw TaskError.unsupportedSource(url, "the file is larger than \(maxScriptBytes / 1_024) KiB")
+            throw TaskError.unsupportedSource(url, .tooLarge(kib: maxScriptBytes / 1_024))
         }
         let data: Data
         do {
             data = try Data(contentsOf: url)
         } catch {
-            throw TaskError.unreadableSource(url, error.localizedDescription)
+            throw TaskError.unreadableSource(url, .readFailed(detail: error.localizedDescription))
         }
-        guard !data.contains(0) else { throw TaskError.unsupportedSource(url, "the file is binary") }
+        guard !data.contains(0) else { throw TaskError.unsupportedSource(url, .binary) }
         guard let text = String(data: data, encoding: .utf8) else {
-            throw TaskError.unsupportedSource(url, "the file is not UTF-8 text")
+            throw TaskError.unsupportedSource(url, .notUTF8)
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw TaskError.unsupportedSource(url, "the file is empty")
+            throw TaskError.unsupportedSource(url, .empty)
         }
         return text
     }
@@ -62,7 +62,7 @@ extension TaskAnalyzer {
                     !functions.contains(name)
                 else { continue }
                 commands.append(name)
-                if let tool = catalogTool(command: name, source: "the script calls \(name)") {
+                if let tool = catalogTool(command: name, sourceKind: .script(command: name)) {
                     tools.append(tool)
                 }
             }

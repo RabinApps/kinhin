@@ -43,7 +43,7 @@ final class TaskRunnerTests: XCTestCase {
         let (runner, _) = harness(executor, secrets: ["item": "s3cr3t-value-123"])
         let seen = Locked<[String]>([])
         let record = await runner.run(
-            task { $0.secrets = ["TOKEN": "item"] }, trigger: .manual,
+            task { $0.secrets = ["TOKEN": TaskSecret(keychain: "item")] }, trigger: .manual,
             onOutput: { chunk in seen.withLock { $0.append(chunk) } })
         XCTAssertEqual(record.status, .succeeded)
         XCTAssertFalse(seen.withLock { $0 }.joined().contains("s3cr3t-value-123"))
@@ -59,7 +59,11 @@ final class TaskRunnerTests: XCTestCase {
         let (runner, _) = harness(FakeTaskExecutor(.init(output: output)), secrets: secrets)
         let seen = Locked<[String]>([])
         _ = await runner.run(
-            task { $0.secrets = ["A": "a", "B": "b", "C": "c"] }, trigger: .manual,
+            task {
+                $0.secrets = [
+                    "A": TaskSecret(keychain: "a"), "B": TaskSecret(keychain: "b"), "C": TaskSecret(keychain: "c"),
+                ]
+            }, trigger: .manual,
             onOutput: { chunk in seen.withLock { $0.append(chunk) } })
         let shown = seen.withLock { $0 }.joined()
         XCTAssertEqual(shown, "one [REDACTED] done\ntwo [REDACTED]\nthree [REDACTED]")
@@ -136,10 +140,10 @@ final class TaskRunnerTests: XCTestCase {
         let record = await runner.run(
             task {
                 $0.env = ["A": "1"]
-                $0.secrets = ["API_KEY": "key-item"]
+                $0.secrets = ["API_KEY": TaskSecret(keychain: "key-item")]
             }, trigger: .manual)
         XCTAssertEqual(record.status, .succeeded)
-        XCTAssertEqual(executor.requests.first?.environment, ["A": "1"], "a secret is never a variable")
+        XCTAssertEqual(executor.requests.first?.environment, ["A": "1"], "a file-only secret is never a variable")
         XCTAssertEqual(executor.requests.first?.secrets, ["API_KEY": "value-123456"])
         let log = await store.log(runID: record.id) ?? ""
         let stored = try JSONEncoder().encode(await store.history(of: "t"))
@@ -151,12 +155,77 @@ final class TaskRunnerTests: XCTestCase {
         let executor = FakeTaskExecutor()
         let record = await harness(executor).runner.run(
             task {
-                $0.secrets = ["API_KEY": "absent-item"]
+                $0.secrets = ["API_KEY": TaskSecret(keychain: "absent-item")]
                 $0.retries = 3
             }, trigger: .manual)
         XCTAssertEqual(record.status, .failed)
         XCTAssertTrue(try XCTUnwrap(record.message).contains("absent-item"))
         XCTAssertTrue(executor.requests.isEmpty)
+    }
+
+    func testEveryMissingSecretIsNamedInOneFailure() async throws {
+        let executor = FakeTaskExecutor()
+        let record = await harness(executor, secrets: ["present-item": "value-123456"]).runner.run(
+            task {
+                $0.secrets = [
+                    "ONE": TaskSecret(keychain: "absent-one"), "TWO": TaskSecret(keychain: "present-item"),
+                    "THREE": TaskSecret(keychain: "absent-three"),
+                ]
+                $0.retries = 3
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        let message = try XCTUnwrap(record.message)
+        XCTAssertTrue(message.contains("absent-one"), message)
+        XCTAssertTrue(message.contains("absent-three"), message)
+        XCTAssertFalse(message.contains("present-item"), message)
+        XCTAssertTrue(executor.requests.isEmpty)
+    }
+
+    func testASecretWithEnvIsAlsoExportedToTheEnvironment() async throws {
+        let executor = FakeTaskExecutor(.init(output: ["token=s3cr3t-value-123\n"]))
+        let (runner, store) = harness(executor, secrets: ["key-item": "s3cr3t-value-123"])
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.env = ["A": "1"]
+                $0.secrets = [
+                    "API_KEY": TaskSecret(keychain: "key-item", env: true),
+                    "FILE_ONLY": TaskSecret(keychain: "key-item"),
+                ]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(executor.requests.first?.environment, ["A": "1", "API_KEY": "s3cr3t-value-123"])
+        XCTAssertEqual(
+            executor.requests.first?.secrets, ["API_KEY": "s3cr3t-value-123", "FILE_ONLY": "s3cr3t-value-123"])
+        let log = await store.log(runID: record.id) ?? ""
+        XCTAssertFalse(log.contains("s3cr3t-value-123"), "an exported secret is still masked in the log")
+        XCTAssertTrue(log.contains("[REDACTED]"), log)
+    }
+
+    func testAnEnvSecretWithNulFailsWithoutStartingAndIsNotRetried() async throws {
+        let executor = FakeTaskExecutor()
+        let (runner, _) = harness(executor, secrets: ["key-item": "bad\0value"])
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.retries = 3
+                $0.secrets = ["API_KEY": TaskSecret(keychain: "key-item", env: true)]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("NUL"), record.message ?? "")
+        XCTAssertTrue(executor.requests.isEmpty)
+    }
+
+    func testAFileOnlySecretWithNulStillRuns() async throws {
+        let executor = FakeTaskExecutor()
+        let (runner, _) = harness(executor, secrets: ["key-item": "bad\0value"])
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.secrets = ["API_KEY": TaskSecret(keychain: "key-item")]
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .succeeded)
+        XCTAssertEqual(executor.requests.first?.secrets, ["API_KEY": "bad\0value"])
     }
 
     func testAnExecutorThatCannotStartFailsTheRunAndRetriesTransientOnes() async throws {
@@ -167,7 +236,7 @@ final class TaskRunnerTests: XCTestCase {
     }
 
     func testAnIsolationRefusalIsNotRetried() async throws {
-        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict)))
+        let executor = FakeTaskExecutor(.init(startError: TaskError.isolationUnavailable(.strict, isMacOSHost: true)))
         let record = await harness(executor).runner.run(task { $0.retries = 3 }, trigger: .manual)
         XCTAssertEqual(record.status, .failed)
         XCTAssertEqual(executor.requests.count, 1)
@@ -193,18 +262,17 @@ final class TaskRunnerTests: XCTestCase {
     func testTheDefaultExecutorFailsClosedForIsolatedTasks() async throws {
         let store = TaskStore(root: TaskTestDates.temporaryDirectory())
         let runner = TaskRunner(
-            executor: DefaultTaskExecutor(workRoot: TaskTestDates.temporaryDirectory()), store: store,
-            secrets: FakeTaskSecrets())
-        // Docker containers share a kernel. (Anything that would boot a VM is not tried here.)
-        for (isolation, runtime) in [(TaskIsolation.strict, TaskRuntimeKind.docker), (.shared, .docker)] {
-            let record = await runner.run(
-                task {
-                    $0.isolation = isolation
-                    $0.runtime = runtime
-                }, trigger: .manual)
-            XCTAssertEqual(record.status, .failed)
-            XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation '\(isolation.rawValue)'"))
-        }
+            executor: DefaultTaskExecutor(
+                host: FakeTaskExecutor(), sandbox: FakeTaskExecutor(), sandboxUser: FakeTaskExecutor(),
+                virtualMachine: FakeTaskExecutor(), isMacOSHost: true), store: store, secrets: FakeTaskSecrets())
+        // On a Mac, Docker containers share one VM.
+        let record = await runner.run(
+            task {
+                $0.isolation = .strict
+                $0.runtime = .docker
+            }, trigger: .manual)
+        XCTAssertEqual(record.status, .failed)
+        XCTAssertTrue(try XCTUnwrap(record.message).contains("isolation 'strict'"))
     }
 
     /// Two runners on one store stand for the daemon and a `kinhin task run` beside it.

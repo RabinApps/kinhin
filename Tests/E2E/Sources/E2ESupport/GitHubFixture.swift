@@ -7,7 +7,7 @@ import Foundation
 ///
 /// Not verified live in the session that wrote it (no throwaway repository was available); the first run on a
 /// machine with credentials is its acceptance test.
-public actor GitHubFixture: ForgeFixture {
+public actor GitHubFixture: RemoteFixture {
     public nonisolated let kind = ForgeKind.github
     public nonisolated let needsRunnerFloor = false
 
@@ -18,6 +18,7 @@ public actor GitHubFixture: ForgeFixture {
     private let repo: String
     private let pat: String
     private var pushedPaths: [String] = []
+    private var runners: Set<String> = []
 
     public init() throws {
         guard let token = E2E.flag("KINHIN_E2E_GITHUB_TOKEN"), let repo = E2E.flag("KINHIN_E2E_GITHUB_REPO") else {
@@ -38,15 +39,60 @@ public actor GitHubFixture: ForgeFixture {
         guard probe.ok else { throw E2EError.failed("cannot read \(repo) with the given token: \(probe.status)") }
     }
 
-    public func stop() async {
-        for path in pushedPaths {
-            guard let existing = try? await call("GET", "/contents/\(path)"),
-                let object = existing.json as? [String: Any], let sha = object["sha"] as? String,
-                let body = try? Http.encode(["message": "e2e cleanup", "sha": sha])
-            else { continue }
-            _ = try? await call("DELETE", "/contents/\(path)", body: body)
+    public nonisolated var remoteForge: ForgeKind { .github }
+    public nonisolated var remoteScope: String { repo }
+
+    public func adopt(_ entry: RemoteLedger.Entry) {
+        switch entry.kind {
+        case "file": pushedPaths.append(entry.value)
+        case "runner":
+            runners.insert(entry.value)
+            remember("runner", entry.value)
+        default: break
         }
-        pushedPaths.removeAll()
+    }
+
+    public func stop() async throws {
+        var left: [String] = []
+        for path in pushedPaths {
+            do {
+                let existing = try await call("GET", "/contents/\(path)")
+                if existing.status != 404 {
+                    let sha = (existing.json as? [String: Any])?["sha"] as? String ?? ""
+                    let body = try Http.encode(["message": "e2e cleanup", "sha": sha])
+                    let removed = try await call("DELETE", "/contents/\(path)", body: body)
+                    guard removed.ok else { throw E2EError.failed("\(removed.status)") }
+                }
+                pushedPaths.removeAll { $0 == path }
+                forget("file", path)
+            } catch {
+                left.append("\(path): \(error)")
+            }
+        }
+        if !runners.isEmpty {
+            do {
+                let response = try await call("GET", "/actions/runners?per_page=100")
+                guard response.ok, let object = response.json as? [String: Any] else {
+                    throw E2EError.failed("listing the runners: \(response.status)")
+                }
+                let listed = object["runners"] as? [[String: Any]] ?? []
+                for runner in listed {
+                    guard let name = runner["name"] as? String, runners.contains(name), let id = runner["id"] as? Int
+                    else { continue }
+                    let removed = try await call("DELETE", "/actions/runners/\(id)")
+                    guard removed.ok || removed.status == 404 else {
+                        throw E2EError.failed("runner \(name): \(removed.status)")
+                    }
+                }
+                for name in runners { forget("runner", name) }
+                runners.removeAll()
+            } catch {
+                left.append("\(error)")
+            }
+        }
+        guard left.isEmpty else {
+            throw E2EError.failed("cleanup left GitHub state behind:\n" + left.joined(separator: "\n"))
+        }
     }
 
     public nonisolated func proofScript(extra: String) -> String {
@@ -87,6 +133,7 @@ public actor GitHubFixture: ForgeFixture {
         let body = try Http.encode([
             "message": "e2e workflow \(name)", "content": Data(yaml.utf8).base64EncodedString(),
         ])
+        remember("file", path)
         let response = try await call("PUT", "/contents/\(path)", body: body)
         guard response.ok else {
             throw E2EError.failed("pushing the workflow failed: \(response.status) \(response.text)")

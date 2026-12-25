@@ -3,9 +3,10 @@ import Foundation
 // FleetEngine — general `runs-on:` names (`placement:`): the targets this fleet offers and where queued jobs go.
 extension FleetEngine {
     /// Rewrites the jobs of each account that ask for a general name to one target with room. Jobs naming their
-    /// target claim their room first, so a general job never takes it from them.
+    /// target claim their room first, so a general job never takes it from them. `accounts` names the account of each
+    /// entry of `perAccount`.
     func placeGeneralJobs(
-        _ perAccount: [[ForgeJob]], routerState: Router.Snapshot
+        _ perAccount: [[ForgeJob]], accounts: [String], routerState: Router.Snapshot
     ) async -> (jobs: [[ForgeJob]], notices: Set<String>) {
         let placement = routerState.placement
         guard placement.enabled else { return (perAccount, []) }
@@ -28,8 +29,14 @@ extension FleetEngine {
                 .init(runtime: runtime, image: image == routerState.baseImage ? nil : image, pool: pool))
         }
         var notices: Set<String> = []
-        let placed = perAccount.map { jobs in
-            let result = Placement.resolve(jobs, targets: targets, sizes: placement.sizes) { target, job in
+        let placed = zip(accounts, perAccount).map { account, jobs in
+            // An account whose runners stay outside the guest is served on macOS Tart VMs alone.
+            let usable =
+                config.needsOutsideRunner(account: account)
+                ? targets.filter {
+                    strictRefusal(runtime: $0.runtime, pool: $0.pool, image: $0.image, account: account) == nil
+                } : targets
+            let result = Placement.resolve(jobs, targets: usable, sizes: placement.sizes) { target, job in
                 job.isAssigned || room.claim(.init(runtime: target.runtime, image: target.image, pool: target.pool))
             }
             for job in result.unplaceable {

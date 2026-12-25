@@ -32,6 +32,8 @@ if [ ! -d node_modules ] || [ "$(cat "$stamp" 2>/dev/null)" != "$want" ] || ! np
 fi
 npm run typecheck
 npm test
+# Posts not published yet are checked too, so a dead link in one is found now and not on the day it goes live.
+BLOG_DRAFTS=1 npm run content
 npm run build
 node scripts/check-bundle.mjs
 

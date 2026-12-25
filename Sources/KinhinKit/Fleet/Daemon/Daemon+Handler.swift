@@ -3,8 +3,10 @@ import Foundation
 extension Daemon {
     /// Legacy/compat entry: a fixed engine, wrapped in a throwaway ref.
     /// (Production serves through engineRef so a reload can swap it.)
-    static func handle(_ request: RPCRequest, engine: FleetEngine, configURL: URL = Paths.config) async -> RPCResponse {
-        await handle(request, engineRef: EngineRef(engine), configURL: configURL)
+    static func handle(
+        _ request: RPCRequest, engine: FleetEngine, configURL: URL = Paths.config, host: HostFacts = .current()
+    ) async -> RPCResponse {
+        await handle(request, engineRef: EngineRef(engine), configURL: configURL, host: host)
     }
 
     /// configURL is injectable so tests can exercise reload hermetically.
@@ -19,7 +21,8 @@ extension Daemon {
         engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)? = nil,
         benchmarks: BenchmarkRegistry = .shared,
         tasks: TaskScheduler? = nil,
-        holdsGate: Bool = false
+        holdsGate: Bool = false,
+        host: HostFacts = .current()
     ) async -> RPCResponse {
         // Everything that changes the fleet runs through the same FIFO gate
         // as a reload: a start/stop/pause/delete landing mid-rebuild would
@@ -29,7 +32,7 @@ extension Daemon {
             return await engineRef.serialized {
                 await handle(
                     request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory,
-                    benchmarks: benchmarks, tasks: tasks, holdsGate: true)
+                    benchmarks: benchmarks, tasks: tasks, holdsGate: true, host: host)
             }
         }
         let encoder = JSONEncoder()
@@ -157,7 +160,8 @@ extension Daemon {
                 // would each detach the same engine and launch a replacement,
                 // leaving an orphan engine driving the fleet. The engine was
                 // resolved after the gate was acquired, so it is current.
-                return await reload(request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory)
+                return await reload(
+                    request, engineRef: engineRef, configURL: configURL, engineFactory: engineFactory, host: host)
             case .benchStart:
                 guard let options = decodePayload(BenchmarkOptions.self) else {
                     return RPCResponse(id: request.id, ok: false, error: "expected benchmark options")
@@ -195,6 +199,21 @@ extension Daemon {
             case .telemetryStatus:
                 return RPCResponse(
                     id: request.id, ok: true, payload: try encoder.encode(await TelemetryService.shared.status()))
+            case .etaStatus:
+                let store = try await engine.etaStatus()
+                return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(store))
+            case .etaClear:
+                guard decodePayload(ETAStoreRequest.self) != nil else {
+                    return RPCResponse(id: request.id, ok: false, error: "expected {}")
+                }
+                engine.etaClear()
+                return RPCResponse(id: request.id, ok: true)
+            case .etaRebuild:
+                guard decodePayload(ETAStoreRequest.self) != nil else {
+                    return RPCResponse(id: request.id, ok: false, error: "expected {}")
+                }
+                engine.etaRebuild()
+                return RPCResponse(id: request.id, ok: true)
             case .logs:
                 let entries = Log.snapshot(limit: 300)
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(entries))
@@ -207,25 +226,32 @@ extension Daemon {
     /// Apply an edited config.yaml: routing-only edits apply live to the
     /// running engine; anything else (scope, bounds, VM shape, images,
     /// accounts) rebuilds the engine from the new file. Failure (bad YAML,
-    /// validation) leaves the running fleet untouched on its current config.
+    /// validation, or a config that would end running instances) leaves the
+    /// running fleet untouched on its current config.
     /// Callers hold `engineRef`'s serial gate.
     static func reload(
         _ request: RPCRequest,
         engineRef: EngineRef,
         configURL: URL,
-        engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)?
+        engineFactory: (@Sendable (KinhinConfig) throws -> FleetEngine)?,
+        host: HostFacts = .current()
     ) async -> RPCResponse {
         guard let engine = engineRef.engine else {
             return RPCResponse(
                 id: request.id, ok: false, error: "no engine (rebuild failed) — fix the config and edit again")
         }
         do {
-            let cfg = try ConfigLoader.load(from: configURL)
+            let cfg = try ConfigLoader.load(from: configURL, host: host)
+            let needsRebuild = FleetEngine.restartRequired(from: engine.activeConfig, to: cfg)
+            // First, so a refused config changes neither telemetry nor engine (loading applied its storage locations).
+            if needsRebuild { try engine.requireKeepsInstances(under: cfg) }
             // Telemetry settings apply in place (no engine rebuild): unchanged settings leave the exporters alone.
             await TelemetryService.shared.apply(cfg.telemetry)
-            if FleetEngine.restartRequired(from: engine.activeConfig, to: cfg) {
+            if needsRebuild {
                 let replacement = try (engineFactory ?? Self.buildEngine)(cfg)
                 switch await engine.handOver(to: replacement) {
+                case .refused(let reason):
+                    throw EngineError.reloadRefused(reason)
                 case .rejected(let error):
                     // Startup verification failed (bad PAT, transient
                     // network): the old engine keeps serving instead of
@@ -243,6 +269,9 @@ extension Daemon {
             }
             engine.applyReloaded(config: cfg, host: ResourceProbe().snapshot())
             return RPCResponse(id: request.id, ok: true)
+        } catch EngineError.reloadRefused(let reason) {
+            Log.warn("daemon", "config not reloaded: \(reason)")
+            return RPCResponse(id: request.id, ok: false, error: reason)
         } catch {
             return RPCResponse(id: request.id, ok: false, error: "reload failed: \(error.localizedDescription)")
         }

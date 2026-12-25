@@ -64,25 +64,25 @@ final class ToolchainAddTests: XCTestCase {
         let directory: URL = workDir
         return ToolchainAdd(
             configURL: url, records: { records }, bakedImages: { BakedImageStore(directory: directory) },
-            updateImage: updateImage, exec: exec)
+            updateImage: updateImage, exec: exec, host: .macOS())
     }
 
     // MARK: - Config
 
     func testAddsATopLevelBlockAndKeepsEverythingElse() throws {
-        let config = try ConfigLoader.parse(base)
+        let config = try ConfigLoader.parse(base, host: .macOS())
         let target = try ToolchainAdd.target(named: nil, in: config)
         let plan = try ToolchainAdd.plan(adding: ["go@1.23", "flutter"], to: target.existing, platform: .macOS)
         let yaml = try ToolchainAdd.updatedYAML(base, target: target, merged: plan.merged)
         XCTAssertTrue(yaml.hasPrefix(base.trimmingCharacters(in: .newlines)), yaml)
-        let written = try ConfigLoader.parse(yaml)
+        let written = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertEqual(written.toolchains?.specs, ["go@1.23"])
         XCTAssertEqual(written.toolchains?.stacks, ["flutter"])
     }
 
     func testRewritesOnlyThePoolsOwnBlock() throws {
         let yaml = base + pools
-        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(yaml))
+        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(yaml, host: .macOS()))
         let plan = try ToolchainAdd.plan(adding: ["go@1.23", "jq"], to: target.existing, platform: .linux)
         let updated = try ToolchainAdd.updatedYAML(yaml, target: target, merged: plan.merged)
         XCTAssertEqual(
@@ -94,10 +94,10 @@ final class ToolchainAddTests: XCTestCase {
     /// Pools sharing an image must agree, and an inheriting pool keeps what it inherited.
     func testPoolsSharingAnImageAllGetTheBlock() throws {
         let yaml = base + pools
-        let target = try ToolchainAdd.target(named: "small", in: try ConfigLoader.parse(yaml))
+        let target = try ToolchainAdd.target(named: "small", in: try ConfigLoader.parse(yaml, host: .macOS()))
         let plan = try ToolchainAdd.plan(adding: ["go"], to: target.existing, platform: .linux)
         let updated = try ToolchainAdd.updatedYAML(yaml, target: target, merged: plan.merged)
-        let container = try XCTUnwrap(try ConfigLoader.parse(updated).container)
+        let container = try XCTUnwrap(try ConfigLoader.parse(updated, host: .macOS()).container)
         XCTAssertEqual(container.pool(named: "small").toolchains?.specs, ["jq", "go"])
         XCTAssertEqual(container.pool(named: "twin").toolchains?.specs, ["jq", "go"])
         XCTAssertEqual(container.pool(named: "big").toolchains?.specs, ["go@1.22"])
@@ -116,17 +116,17 @@ final class ToolchainAddTests: XCTestCase {
                     labels: [other]
                 poll_interval: 20
                 """
-        let target = try ToolchainAdd.target(named: "xcode", in: try ConfigLoader.parse(yaml))
+        let target = try ToolchainAdd.target(named: "xcode", in: try ConfigLoader.parse(yaml, host: .macOS()))
         let plan = try ToolchainAdd.plan(adding: ["go"], to: target.existing, platform: .macOS)
         let updated = try ToolchainAdd.updatedYAML(yaml, target: target, merged: plan.merged)
-        let images = try ConfigLoader.parse(updated).images
+        let images = try ConfigLoader.parse(updated, host: .macOS()).images
         XCTAssertEqual(images.map(\.toolchains?.specs), [["go"], nil])
         XCTAssertTrue(updated.contains("- name: xcode  # big one"), updated)
     }
 
     func testAOneLineSectionIsRefused() throws {
         let yaml = base + "docker: {image: kinhin-ci-linux}\n"
-        let target = try ToolchainAdd.target(named: "docker", in: try ConfigLoader.parse(yaml))
+        let target = try ToolchainAdd.target(named: "docker", in: try ConfigLoader.parse(yaml, host: .macOS()))
         XCTAssertThrowsError(try ToolchainAdd.updatedYAML(yaml, target: target, merged: .init(specs: ["go"])))
     }
 
@@ -167,7 +167,7 @@ final class ToolchainAddTests: XCTestCase {
         XCTAssertEqual(report.skipped.map(\.id), ["kinhin-b", "kinhin-c", "kinhin-d"])
         XCTAssertTrue(report.skipped[0].reason.contains("disk full"), report.skipped[0].reason)
         XCTAssertFalse(report.isComplete)
-        XCTAssertEqual(try ConfigLoader.load(from: url).toolchains?.specs, ["go@1.23"])
+        XCTAssertEqual(try ConfigLoader.load(from: url, host: .macOS()).toolchains?.specs, ["go@1.23"])
     }
 
     func testARejectedSelectionWritesAndInstallsNothing() async throws {
@@ -259,7 +259,7 @@ final class ToolchainAddTests: XCTestCase {
     }
 
     func testAPinnedNpmGlobalIsCheckedAgainstItsVersion() throws {
-        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base))
+        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base, host: .macOS()))
         let mac = ToolchainAdd.installScript(requested: .init(specs: ["pnpm@10"]), target: target)
         XCTAssertTrue(mac.contains("npm ls -g --depth=0 'pnpm@10' >/dev/null 2>&1"), mac)
         XCTAssertFalse(mac.contains("npm ls -g --depth=0 'pnpm' >/dev/null"), mac)
@@ -293,9 +293,11 @@ final class ToolchainAddTests: XCTestCase {
 
     func testAContainerImageGetsOneLayerOnItself() async throws {
         let shell = FakeShell()
-        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools))
+        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools, host: .macOS()))
         try await ToolchainAdd.layerImage(
-            target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: .arm64, shell: shell)
+            target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: .arm64,
+            timeout: 5400, shell: shell)
+        XCTAssertEqual(shell.timeouts.last, 5400)
         XCTAssertEqual(shell.calls.first, ["/bin/container", "image", "inspect", "kinhin-ci-big"])
         XCTAssertEqual(shell.calls.last?.prefix(4), ["/bin/container", "build", "--tag", "kinhin-ci-big"])
     }
@@ -303,7 +305,7 @@ final class ToolchainAddTests: XCTestCase {
     func testAnUnbuiltContainerImageIsNotBuiltFromTheRegistry() async throws {
         let shell = FakeShell()
         shell.failOn = "inspect"
-        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools))
+        let target = try ToolchainAdd.target(named: "big", in: try ConfigLoader.parse(base + pools, host: .macOS()))
         do {
             try await ToolchainAdd.layerImage(
                 target, adding: .init(specs: ["go"]), binary: "/bin/container", platform: nil, shell: shell)
@@ -330,7 +332,7 @@ final class ToolchainAddTests: XCTestCase {
     /// Runs the macOS script under bash with stub installers: the guest user installs, then each runner user that
     /// exists does, in its own home.
     func testInstallScriptReachesTheGuestUserAndEveryRunnerUser() async throws {
-        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base))
+        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base, host: .macOS()))
         let script = ToolchainAdd.installScript(requested: .init(specs: ["go@1.23"]), target: target)
             .replacingOccurrences(of: #"eval "printf '%s' ~$1""#, with: #"printf '%s' "$KH_HOMES/$1""#)
         let fm = FileManager.default
@@ -379,7 +381,7 @@ final class ToolchainAddTests: XCTestCase {
     }
 
     func testBrewOnlyToolsAreNotInstalledPerRunnerUser() throws {
-        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base))
+        let target = try ToolchainAdd.target(named: nil, in: try ConfigLoader.parse(base, host: .macOS()))
         let script = ToolchainAdd.installScript(requested: .init(specs: ["yamllint"]), target: target)
         XCTAssertTrue(script.contains("brew install"), script)
         XCTAssertFalse(script.contains(ToolchainAdd.userScriptDelimiter), "Homebrew's tools are shared")

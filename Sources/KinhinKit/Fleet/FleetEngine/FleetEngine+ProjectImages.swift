@@ -57,7 +57,7 @@ extension FleetEngine {
             guard
                 // request throws only CancellationError: stop like a cancelled lookup above.
                 let availability = try? await projectImages.request(
-                    toolchains: toolchains, shareCache: resolution.shareCache)
+                    toolchains: toolchains, cacheRepository: resolution.cacheRepository)
             else { return result }
             switch availability {
             case .ready(let name):
@@ -87,12 +87,15 @@ extension FleetEngine {
         guard let stored = store.all.first(where: { $0.id == id }) else { return RepoRoute.from(config: config) }
         let isolation = Self.policy(of: stored)
         let ephemeral = isEphemeral(id)
+        let outside = stored.outsideRunner == true
         guard let image = stored.image, let record = projectStore.record(named: image) else {
-            return RepoRoute.from(config: config, image: stored.image, isolation: isolation, ephemeral: ephemeral)
+            return RepoRoute.from(
+                config: config, image: stored.image, isolation: isolation, ephemeral: ephemeral, outsideRunner: outside)
         }
+        let cacheScope = record.cacheScope(for: isolation.cache)
         return RepoRoute.from(
-            config: config, image: image, toolchains: record.toolchains.config, cacheMount: record.shareCache,
-            cacheScope: record.shareCache ? record.key : nil, isolation: isolation, ephemeral: ephemeral)
+            config: config, image: image, toolchains: record.toolchains.config, cacheMount: cacheScope != nil,
+            cacheScope: cacheScope, isolation: isolation, ephemeral: ephemeral, outsideRunner: outside)
     }
 
     /// Daily sweep of derived images beyond `max_project_images` / the age

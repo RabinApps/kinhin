@@ -1,10 +1,18 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `runner_sandbox` live: the script kinhin generates, in a real Linux guest, with a stub agent. Runner 1 leaves
 /// decoys; runner 2 is the hostile job. See `HostileGuest` for when it runs.
 final class RunnerSandboxHostileLiveTests: XCTestCase {
+    override func setUp() async throws {
+        TestSandbox.allowRealRuntimes(ifSet: ["KINHIN_HOSTILE_GUEST_IMAGE"])
+    }
+
+    override func tearDown() async throws {
+        TestSandbox.forbidRealRuntimes()
+    }
     /// Stands in for `buildkite-agent start --name <runner> …`; it logs to `agent.log` in the runner's directory.
     private static let agent = #"""
         #!/bin/bash

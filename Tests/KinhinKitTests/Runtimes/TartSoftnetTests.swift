@@ -1,26 +1,31 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class TartSoftnetTests: XCTestCase {
     func testSoftnetFlagIsAddedOnlyWhenRequested() {
         XCTAssertEqual(
-            TartController.runArguments(name: "vm", mounts: [], softnet: false), ["run", "--no-graphics", "vm"])
+            TartController.runArguments(name: "vm", mounts: [], softnet: false),
+            ["run", "--no-graphics", "--no-clipboard", "--no-audio", "vm"])
         XCTAssertEqual(
             TartController.runArguments(name: "vm", mounts: [], softnet: true),
-            ["run", "--no-graphics", "--net-softnet", "vm"])
+            ["run", "--no-graphics", "--no-clipboard", "--no-audio", "--net-softnet", "vm"])
     }
 
     func testMountsStillPrecedeTheVMName() {
         XCTAssertEqual(
             TartController.runArguments(name: "vm", mounts: ["kinhin-cache:/cache"], softnet: true),
-            ["run", "--no-graphics", "--net-softnet", "--dir", "kinhin-cache:/cache", "vm"])
+            [
+                "run", "--no-graphics", "--no-clipboard", "--no-audio", "--net-softnet", "--dir", "kinhin-cache:/cache",
+                "vm",
+            ])
     }
 
     func testConfigKeyParses() throws {
-        let on = try ConfigLoader.parse("tart_softnet: true\n")
+        let on = try ConfigLoader.parse("tart_softnet: true\n", host: .macOS())
         XCTAssertEqual(on.tartSoftnet, true)
-        XCTAssertNil(try ConfigLoader.parse("labels: [macos]\n").tartSoftnet, "off unless asked for")
+        XCTAssertNil(try ConfigLoader.parse("labels: [macos]\n", host: .macOS()).tartSoftnet, "off unless asked for")
     }
 }
 

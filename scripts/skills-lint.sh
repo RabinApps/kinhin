@@ -32,14 +32,16 @@ fi
 # MARK: - Command vocabulary (from the command catalog + the help screen)
 
 # The catalog declares each command as `name: "x"` (and `aliases: ["y"]`) at a
-# fixed indentation: 12 spaces for a top-level command, 20 for a subcommand.
+# fixed indentation: 12 spaces for a top-level command, 20 for a subcommand (16 and 24 once the
+# table sits inside all(on:)).
 # Heads are the top-level names and aliases; pairs are `<top> <sub>`.
 catalog_words=$(awk '
     /^ +(name|aliases): / {
         # Counted here, not with ` {12}`: some mawk builds panic on a regex interval.
         match($0, /^ +/)
         level = RLENGTH
-        if (level != 12 && level != 20) next
+        # 12/20 in the flat table; 16/24 once the table moved into all(on:).
+        if (level != 12 && level != 16 && level != 20 && level != 24) next
         key = ($0 ~ /^ +name:/) ? "name" : "aliases"
         line = $0
         n = 0
@@ -48,7 +50,7 @@ catalog_words=$(awk '
             line = substr(line, RSTART + RLENGTH)
         }
         for (i = 1; i <= n; i++) {
-            if (level == 12) {
+            if (level == 12 || level == 16) {
                 if (key == "name") top = tokens[i]
                 print "H " tokens[i]
             } else {

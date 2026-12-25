@@ -74,7 +74,7 @@ struct PipelineView: View {
                 .accessibilityLabel(
                     model.logTarget != nil ? Text("Back to the job's steps") : Text("Back to all jobs"))
             }
-            if let url = (model.selectedJob?.url ?? model.detail?.url).flatMap(URL.init(string:)) {
+            if let url = WebLink.openable(model.selectedJob?.url ?? model.detail?.url) {
                 Link("Open in browser", destination: url)
                     .typeStyle(.caption)
             }

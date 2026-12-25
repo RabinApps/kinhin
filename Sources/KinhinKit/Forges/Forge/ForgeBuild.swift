@@ -12,15 +12,33 @@ protocol ForgeAdmin: Sendable {
     func checkToken() async -> TokenHealthCheck.Report
     /// The scopes the token can see (repositories, clusters, pools, workspaces).
     func listScopes() async throws -> [RepoRef]
+    /// Every file path in `repository` at `ref` (nil: the default branch), read from the forge's
+    /// recursive tree. Nil when the forge has no tree API, or the tree was too large to list in full.
+    func repositoryPaths(repository: String, ref: String?) async throws -> [String]?
+    /// The bytes of `path` in `repository` at `ref`, or nil when the file is absent.
+    func repositoryFile(repository: String, ref: String?, path: String) async throws -> Data?
 }
 
-/// A `ForgeAdmin` assembled from two closures, which is all any forge needs.
+extension ForgeAdmin {
+    func repositoryPaths(repository: String, ref: String?) async throws -> [String]? { nil }
+    func repositoryFile(repository: String, ref: String?, path: String) async throws -> Data? { nil }
+}
+
+/// A `ForgeAdmin` assembled from closures; the tree and file reads are optional, for forges that have neither.
 struct ClosureForgeAdmin: ForgeAdmin {
     let check: @Sendable () async -> TokenHealthCheck.Report
     let scopes: @Sendable () async throws -> [RepoRef]
+    var paths: (@Sendable (_ repository: String, _ ref: String?) async throws -> [String]?)? = nil
+    var file: (@Sendable (_ repository: String, _ ref: String?, _ path: String) async throws -> Data?)? = nil
 
     func checkToken() async -> TokenHealthCheck.Report { await check() }
     func listScopes() async throws -> [RepoRef] { try await scopes() }
+    func repositoryPaths(repository: String, ref: String?) async throws -> [String]? {
+        try await paths?(repository, ref)
+    }
+    func repositoryFile(repository: String, ref: String?, path: String) async throws -> Data? {
+        try await file?(repository, ref, path)
+    }
 }
 
 // MARK: - Forge construction

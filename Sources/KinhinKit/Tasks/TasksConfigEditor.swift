@@ -7,13 +7,25 @@ public enum TasksConfigEditor {
     /// Appends `task`. Throws `TaskError.duplicateTask` when the name is taken, and `ConfigEditError.validation` when the
     /// result would not load (a bad cron expression, `isolation: none` with an `image:`…).
     @discardableResult
-    public static func add(_ task: TaskDefinition, to url: URL = Paths.config) throws -> String {
-        try ConfigFileEdit.apply(to: url) { yaml in
-            if try ConfigLoader.parse(yaml).tasks.contains(where: { $0.name == task.name }) {
-                throw TaskError.duplicateTask(task.name)
-            }
-            return try inserting(task, into: yaml)
+    public static func add(_ task: TaskDefinition, to url: URL = Paths.config, host: HostFacts = .current()) throws
+        -> String
+    {
+        try ConfigFileEdit.apply(to: url, host: host) { yaml in try inserted(task, into: yaml, host: host) }
+    }
+
+    /// Throws the same errors as `add` without writing the file: a duplicate name or a config that would not load.
+    public static func validate(_ task: TaskDefinition, to url: URL = Paths.config, host: HostFacts = .current()) throws
+    {
+        let yaml = try ConfigFileEdit.read(url)
+        let updated = try YAMLText.editing(yaml) { try inserted(task, into: $0, host: host) }
+        try ConfigFileEdit.validate(updated, host: host)
+    }
+
+    private static func inserted(_ task: TaskDefinition, into yaml: String, host: HostFacts) throws -> String {
+        if try ConfigLoader.parse(yaml, host: host).tasks.contains(where: { $0.name == task.name }) {
+            throw TaskError.duplicateTask(task.name)
         }
+        return try inserting(task, into: yaml)
     }
 
     static func inserting(_ task: TaskDefinition, into yaml: String) throws -> String {
@@ -78,14 +90,24 @@ public enum TasksConfigEditor {
         }
         if !task.secrets.isEmpty {
             lines.append("\(key)secrets:")
-            for (name, item) in task.secrets.sorted(by: { $0.key < $1.key }) {
-                lines.append("\(key)  \(name): \(item)")
+            for (name, secret) in task.secrets.sorted(by: { $0.key < $1.key }) {
+                let item = YAMLText.quoted(secret.keychain)
+                if secret.env {
+                    lines += [
+                        "\(key)  \(name):",
+                        "\(key)    keychain: \(item)",
+                        "\(key)    env: true",
+                    ]
+                } else {
+                    lines.append("\(key)  \(name): \(item)")
+                }
             }
         }
         if !task.network.isEmpty {
             lines.append("\(key)network:")
             lines += task.network.map { "\(key)  - \(YAMLText.quoted($0))" }
         }
+        if task.inspectTLS { lines.append("\(key)inspect_tls: true") }
         if !task.allowRead.isEmpty {
             lines.append("\(key)allow_read:")
             lines += task.allowRead.map { "\(key)  - \(YAMLText.quoted($0))" }

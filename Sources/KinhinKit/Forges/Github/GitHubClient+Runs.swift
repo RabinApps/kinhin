@@ -209,6 +209,28 @@ extension GitHubClient {
     }
 
     /// One job as GitHub reports it now: the conclusion, its times and its steps. A single read.
+    /// The names among `names` whose job completed in one of the newest in-progress or completed runs. Stops as
+    /// soon as every name is found, and scans at most `recentRunsScanned` runs.
+    public func runnersFinished(among names: [String]) async throws -> Set<String> {
+        let wanted = Set(names)
+        guard !wanted.isEmpty else { return [] }
+        let inProgress = try await runs(status: "in_progress")
+        let completed = try await runs(status: "completed")
+        let candidates = Array((inProgress + completed).prefix(Self.recentRunsScanned))
+        var found = Set<String>()
+        for run in candidates {
+            let repository = run.repository?.full_name ?? run.scopedRepository
+            let jobs = try await fetchJobs(runID: run.id, repository: repository)
+            for job in jobs where job.status == "completed" {
+                if let runner = job.runnerName, wanted.contains(runner) { found.insert(runner) }
+            }
+            if found == wanted { break }
+        }
+        return found
+    }
+
+    static var recentRunsScanned: Int { 20 }
+
     public func jobOutcome(repository: String?, jobID: Int) async throws -> JobOutcome? {
         guard let repository = repository ?? (credentials.isOrgScope ? nil : credentials.scope) else { return nil }
         let segments = repository.split(separator: "/")
@@ -271,7 +293,7 @@ extension GitHubClient {
             return String(decoding: body, as: UTF8.self)
         case 401: throw GitHubError.unauthorized
         case 404, 410: return nil  // not available yet, or expired
-        default: throw GitHubError.http(http.statusCode, String(decoding: data.prefix(300), as: UTF8.self))
+        default: throw GitHubError.http(http.statusCode, LogRedactor.excerpt(data, limit: 300))
         }
     }
 

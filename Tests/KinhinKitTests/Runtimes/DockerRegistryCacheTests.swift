@@ -114,6 +114,7 @@ final class DockerRegistryCacheTests: XCTestCase {
                 "--volume", "/Users/me/Library/Application Support/Kinhin/registry-cache:/var/lib/registry",
                 "--env", "REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io",
                 "--env", "REGISTRY_PROXY_TTL=336h",
+                "--env", "REGISTRY_HTTP_DEBUG_ADDR=127.0.0.1:5001",
                 "registry:3",
             ])
         XCTAssertFalse(

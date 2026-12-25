@@ -28,12 +28,16 @@ public struct Watchdog: Sendable {
     /// How long a recovered instance may wait for its account's forge to attach before it is torn down
     /// (see `FleetAdoption.swift`).
     public var adoptionHoldLimit: Duration
+    /// How long a watch waits before it takes a runner of a shared `strict` guest that no list has shown as finished:
+    /// time for a forge to list a runner that has only just registered.
+    public var unlistedGrace: Duration
 
     public init(
         livenessInterval: Duration = .seconds(15), livenessMisses: Int = 3,
         orphanSweepInterval: Duration = .seconds(120), orphanGrace: Duration = .seconds(600),
         registrationGrace: Duration = .seconds(120), idleGrace: Duration = .seconds(30),
-        unwatchedGrace: Duration = .seconds(30), adoptionHoldLimit: Duration = .seconds(3600)
+        unwatchedGrace: Duration = .seconds(30), adoptionHoldLimit: Duration = .seconds(3600),
+        unlistedGrace: Duration = .seconds(60)
     ) {
         self.livenessInterval = livenessInterval
         self.livenessMisses = livenessMisses
@@ -43,6 +47,7 @@ public struct Watchdog: Sendable {
         self.idleGrace = idleGrace
         self.unwatchedGrace = unwatchedGrace
         self.adoptionHoldLimit = adoptionHoldLimit
+        self.unlistedGrace = unlistedGrace
     }
 }
 

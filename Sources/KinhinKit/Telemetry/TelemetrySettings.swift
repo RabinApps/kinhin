@@ -275,7 +275,7 @@ enum TelemetryResolver {
             return .header("Bearer \(token)")
         } catch {
             return .warning(
-                "telemetry.headers_keychain: could not read '\(account)' from the Keychain; exporting without an Authorization header"
+                "telemetry.headers_keychain: could not read '\(account)' from \(KeychainTokenStore.place); exporting without an Authorization header"
             )
         }
     }

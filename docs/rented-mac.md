@@ -43,7 +43,7 @@ ssh admin@your-mac 'bash -s' < scripts/bootstrap-rented-mac.sh
 ```
 
 It checks the host (Apple Silicon, macOS 15+, Homebrew), installs Tart and kinhin if they are
-missing, creates a starter `config.yaml`, and prints the remaining steps. It is idempotent, and it
+missing, creates a starter `config.yaml`, and prints the remaining steps. Tart needs macOS 26 or later (see the [macOS requirements](install.md#macos-requirements)), so on an older Mac the script skips Tart with a warning and kinhin still installs. It is idempotent, and it
 never touches a token.
 
 ## Configure and authenticate

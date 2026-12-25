@@ -34,6 +34,20 @@ final class BuildkiteAcquisitionTests: XCTestCase {
         XCTAssertEqual(Set(api.requests.map(\.authorization)), ["Token bkct-cluster"])
     }
 
+    func testAReservedJobsIdentityIsReadWhileItIsStillListed() async throws {
+        let api = BuildkiteStacksStub()
+        api.jobs = [.init(id: id(1))]
+        let forge = api.forge(session: api.session())
+        _ = try await forge.acquireJob(runnerName: "kinhin-1", labels: nil)
+
+        let found = try await forge.correlation(ofJob: id(1))
+        XCTAssertEqual(found?.jobID, id(1))
+        XCTAssertEqual(found?.runID, "1")
+        XCTAssertEqual(found?.repository, "app")
+        let missing = try await forge.correlation(ofJob: id(9))
+        XCTAssertNil(missing)
+    }
+
     func testTwoRunnersNeverShareAJobAndTheThirdFindsNone() async throws {
         let api = BuildkiteStacksStub()
         api.jobs = [.init(id: id(1)), .init(id: id(2), priority: 5)]

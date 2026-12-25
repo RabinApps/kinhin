@@ -3,7 +3,7 @@ import Foundation
 /// Runs a task on this Mac, in a scratch working directory, through `ShellRunning`.
 ///
 /// The command and every environment value reach `/bin/sh` on stdin, not in argv, and secrets are files beside the
-/// working directory (`TaskSecretFiles`), never variables. The process starts from a clean environment (`env -i` plus `PATH`, `HOME`, `LANG` and the task's own variables), so
+/// working directory (`TaskSecretFiles`). A secret with `env: true` is in the run's `environment` too. The process starts from a clean environment (`env -i` plus `PATH`, `HOME`, `LANG` and the task's own variables), so
 /// the daemon's environment (tokens a dev run passes in) does not leak into a task. This is the executor for
 /// `isolation: none`; it provides no isolation.
 public struct HostTaskExecutor: TaskExecutor {
@@ -30,6 +30,8 @@ public struct HostTaskExecutor: TaskExecutor {
         let secrets = scratch.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true)
         var request = request
         let owner: FileLock
+        // What an earlier attempt of this run left is not handed to this one; one that cannot be removed stops it.
+        try RunDirectory.remove(scratch)
         do {
             try Paths.createPrivateDirectory(workDirectory)
             owner = try TaskSecretFiles.own(scratch)
@@ -115,13 +117,6 @@ struct HostTaskExecution: TaskExecution {
         process.cancel()
         // Before the run's directory goes: the markers that identify its processes are in it.
         reaper?.reap()
-        let directory = scratch
-        // First and on its own: whatever else cannot be removed, the secrets go.
-        TaskSecretFiles.remove(directory.appendingPathComponent(TaskSecretFiles.directoryName, isDirectory: true))
-        bestEffort("tasks", "removing \(directory.lastPathComponent)") {
-            if FileManager.default.fileExists(atPath: directory.path) {
-                try FileManager.default.removeItem(at: directory)
-            }
-        }
+        SandboxTaskDirectory(root: scratch).remove()
     }
 }

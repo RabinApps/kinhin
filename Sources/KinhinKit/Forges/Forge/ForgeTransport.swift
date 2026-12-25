@@ -242,10 +242,10 @@ struct ForgeTransport: Sendable {
         if let classify, let error = classify(http, data) {
             throw error
         }
-        // Error bodies are truncated: a full HTML error page is not a message.
-        let bodyText = { String(decoding: data.prefix(300), as: UTF8.self) }
         if (200...299).contains(http.statusCode) { return .done((data, http)) }
-        let failure = Self.error(for: http, body: bodyText(), url: url, forge: forge)
+        // Error bodies are truncated: a full HTML error page is not a message.
+        let failure = Self.error(
+            for: http, body: LogRedactor.excerpt(data, limit: 300), url: url, forge: forge)
         if case .retry(let after) = policy.verdict(for: http) { return .retry(failure, after: after) }
         throw failure
     }

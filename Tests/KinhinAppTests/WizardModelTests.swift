@@ -165,8 +165,8 @@ final class WizardModelTests: XCTestCase {
     func testUntestedBadgeFollowsTheMaturityTable() {
         for forge in ForgeID.allCases {
             XCTAssertEqual(
-                MaturityBadge(forge: forge).maturity.isExperimental,
-                [.azuredevops, .buildkite, .bitbucket, .kinhinRelay].contains(forge), forge.rawValue)
+                MaturityBadge(forge: forge).maturity, forge == .kinhinRelay ? .experimental : .liveTested,
+                forge.rawValue)
         }
         XCTAssertEqual(Maturity.experimental.pickerSuffix, " (experimental)")
         XCTAssertEqual(MaturityBadge(runtime: .appleContainer).maturity, .liveTested)

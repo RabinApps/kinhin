@@ -96,7 +96,7 @@ extension AppDelegate {
                 try await TaskStore().enqueueTrigger(task: name)
             } catch {
                 AlertKit.present(
-                    error: error,
+                    message: TaskErrorText.message(for: error),
                     title: String(
                         localized: "Couldn't ask for the run", bundle: .l10n,
                         comment: "Alert title when Run Task failed"))

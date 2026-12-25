@@ -19,6 +19,7 @@ public struct PartialConfig: Decodable {
     var warmMaxAgeMinutes: Int?
     var runnersPerVM: Int?
     var isolation: String?
+    /// Removed: decoded only so the loader can reject it with a pointer to `runners_per_vm`.
     var strictRunnersPerVM: Int?
     var pollInterval: Int?
     var autoResume: Bool?
@@ -32,6 +33,7 @@ public struct PartialConfig: Decodable {
     var imageLabels: [String]?
     var imageMinIdle: Int?
     var vmBootTimeout: Int?
+    var imageBakeTimeout: PartialDuration?
     var diskGB: Int?
     var tartPath: String?
     var tartSoftnet: Bool?
@@ -41,7 +43,10 @@ public struct PartialConfig: Decodable {
     var container: PartialContainer?
     var docker: PartialDocker?
     var runtimes: PartialRuntimes?
+    /// Removed: decoded only so the loader can reject it with a pointer to `tart:` and `images:`.
     var provisionScript: String?
+    /// `tart:` — the Tart VM images' provision scripts, per guest OS.
+    var tart: PartialTart?
     /// What `image prepare` installs into the default `image:`.
     var toolchains: PartialToolchains?
     var toolchainCache: PartialCachePolicy?
@@ -56,6 +61,7 @@ public struct PartialConfig: Decodable {
     var imageUpdates: PartialImageUpdates?
     var tasks: [PartialTask]?
     var placement: PartialPlacement?
+    var eta: PartialEta?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
@@ -202,12 +208,16 @@ public struct PartialConfig: Decodable {
         var platform: String?
         var fleetLabels: Bool?
         var minIdle: Int?
+        /// Disk (GB) the steps of a strict Bitbucket runner on this Linux host may write (`disk_gb`).
+        var diskGB: Int?
         /// `false` turns the Docker pool off without dropping the section (default true).
         var enabled: Bool?
         /// Host path of a script run as root in the Docker image after the agents install.
         var provisionScript: String?
         /// What the bake installs into the image.
         var toolchains: PartialToolchains?
+        /// `runtime_sandbox: gvisor`: run `strict` containers under gVisor's `runsc` (see `ContainerSandbox`).
+        var runtimeSandbox: String?
         enum CodingKeys: String, CodingKey, CaseIterable {
             case enabled
             case image
@@ -218,8 +228,10 @@ public struct PartialConfig: Decodable {
             case platform
             case fleetLabels = "fleet_labels"
             case minIdle = "min_idle"
+            case diskGB = "disk_gb"
             case provisionScript = "provision_script"
             case toolchains
+            case runtimeSandbox = "runtime_sandbox"
         }
     }
 
@@ -233,6 +245,23 @@ public struct PartialConfig: Decodable {
         enum CodingKeys: String, CodingKey, CaseIterable {
             case `default`, budget, routes, tart
             case borrowIdle = "borrow_idle"
+        }
+    }
+
+    /// `tart:` — one `provision_script` per guest OS.
+    struct PartialTart: Decodable {
+        var macos: PartialTartGuest?
+        var linux: PartialTartGuest?
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case macos, linux
+        }
+    }
+
+    /// `tart.macos:` / `tart.linux:`.
+    struct PartialTartGuest: Decodable {
+        var provisionScript: String?
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case provisionScript = "provision_script"
         }
     }
 
@@ -332,6 +361,7 @@ public struct PartialConfig: Decodable {
         case imageMinIdle = "image_min_idle"
         case baseImage = "base_image"
         case vmBootTimeout = "vm_boot_timeout"
+        case imageBakeTimeout = "image_bake_timeout"
         case diskGB = "disk_gb"
         case tartPath = "tart_path"
         case tartSoftnet = "tart_softnet"
@@ -344,6 +374,7 @@ public struct PartialConfig: Decodable {
         case docker
         case runtimes
         case provisionScript = "provision_script"
+        case tart
         case toolchains
         case toolchainCache = "toolchain_cache"
         case tartCache = "tart_cache"
@@ -356,6 +387,7 @@ public struct PartialConfig: Decodable {
         case imageUpdates = "image_updates"
         case tasks
         case placement
+        case eta
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"

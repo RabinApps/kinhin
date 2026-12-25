@@ -8,6 +8,11 @@ public enum TaskIsolation: String, Codable, Sendable, CaseIterable {
     case shared
     /// The host itself, no isolation.
     case none
+
+    /// Whether a task with this isolation can export a secret as an environment variable. Only `strict` keeps the
+    /// environment inside its own VM, container or sandbox user; `shared` and `none` run as your user, where another
+    /// job of your user can read the environment.
+    public var allowsEnvSecrets: Bool { self == .strict }
 }
 
 /// What a task does when a slot comes due while an earlier run of it is still going.
@@ -52,12 +57,15 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
     public var missed: TaskMissedPolicy
     /// Literal environment variables.
     public var env: [String: String]
-    /// Environment variable name -> Keychain item name. The values never appear in the config, argv or logs.
-    public var secrets: [String: String]
+    /// Variable and file name -> Keychain item and delivery. The values never appear in the config, argv or logs.
+    public var secrets: [String: TaskSecret]
     /// Hosts the task may reach (`example.com`, `*.example.com`); empty = no restriction stated.
     public var network: [String]
     /// Folders and files a sandboxed task may read besides its run directory and tools, absolute or `~/…`.
     public var allowRead: [String]
+    /// Whether a sandboxed task's HTTPS is decrypted by the sandbox's proxy, which then refuses a request that names
+    /// another host than the one it is sent to. Off unless the task asks: programs that pin certificates stop working.
+    public var inspectTLS: Bool
     /// Paths (globs) relative to the task's working directory, copied out of the instance after the run.
     public var artifacts: [String]
     /// Alert on a failed or missed run.
@@ -72,11 +80,13 @@ public struct TaskDefinition: Codable, Sendable, Equatable, Identifiable {
         name: String, run: String, schedule: TaskSchedule? = nil, runtime: TaskRuntimeKind? = nil,
         image: String? = nil, isolation: TaskIsolation = .strict, timeout: TimeInterval = defaultTimeout,
         retries: Int = 0, concurrency: TaskConcurrency = .forbid, missed: TaskMissedPolicy = .skip,
-        env: [String: String] = [:], secrets: [String: String] = [:], network: [String] = [],
-        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic, allowRead: [String] = []
+        env: [String: String] = [:], secrets: [String: TaskSecret] = [:], network: [String] = [],
+        artifacts: [String] = [], notify: Bool = true, profile: SandboxProfile = .generic, allowRead: [String] = [],
+        inspectTLS: Bool = false
     ) {
         self.profile = profile
         self.allowRead = allowRead
+        self.inspectTLS = inspectTLS
         self.name = name
         self.run = run
         self.schedule = schedule

@@ -38,12 +38,13 @@ final class TaskAnalyzerTests: XCTestCase {
     }
 
     private func analyzer(
-        container: TaskImageFacts? = nil, tart: TaskImageFacts? = nil, remote: String? = nil
+        container: TaskImageFacts? = nil, tart: TaskImageFacts? = nil, docker: TaskImageFacts? = nil,
+        remote: String? = nil
     ) -> TaskAnalyzer {
         TaskAnalyzer(
             context: TaskAnalyzer.Context(
                 container: container, tart: tart ?? facts(.tart, image: "local-macos", baked: nil),
-                gitRemote: { _ in remote }))
+                docker: docker, gitRemote: { _ in remote }))
     }
 
     // MARK: - Folders
@@ -106,6 +107,60 @@ final class TaskAnalyzerTests: XCTestCase {
         XCTAssertTrue(analysis.warnings.contains { $0.contains("Xcode") }, "\(analysis.warnings)")
     }
 
+    func testALinuxHostIsOfferedDocker() async throws {
+        let root = try folder(["package.json": "{}\n", ".nvmrc": "20\n"])
+        let linux = analyzer(
+            docker: facts(.docker, image: "my-ci", baked: []), remote: "https://github.com/acme/web.git")
+        let analysis = try await linux.analyze(TaskSource.inspect(root))
+        XCTAssertEqual(analysis.runtime, .docker)
+        XCTAssertEqual(analysis.image, "my-ci")
+        XCTAssertEqual(analysis.isolation, .strict)
+        XCTAssertTrue(analysis.run.hasPrefix("kinhin-toolchain install node@20 || exit 1\n"), analysis.run)
+        XCTAssertEqual(try analysis.definition().runMode(isMacOSHost: false), .dockerContainer)
+        XCTAssertTrue(analysis.yaml().contains("    runtime: docker\n    image: my-ci\n"), analysis.yaml())
+
+        let script = try await analyzer(docker: facts(.docker, image: nil, baked: []))
+            .analyze(TaskSource.inspect(try file("a.sh", "#!/bin/bash\nnpm ci\n")))
+        XCTAssertEqual(script.runtime, .docker)
+        XCTAssertNil(script.image, "no docker: section leaves the default image")
+    }
+
+    func testTheHostDecidesWhatIsSuggested() async throws {
+        let source = try TaskSource.inspect(try file("a.sh", "#!/bin/bash\nnpm ci\n"))
+        let config = try ConfigLoader.parse(
+            """
+            version: 1
+            accounts:
+              - {name: gitea, forge: gitea, scope: e2e/demo, instance: "https://git.example.com"}
+            docker: {image: my-ci}
+            """)
+        XCTAssertEqual(TaskAnalyzer.Context.from(config: config, on: .linux).docker?.image, "my-ci")
+        for (host, mode) in [(HostOS.linux, TaskRunMode.dockerContainer), (.macOS, .virtualMachine)] {
+            for context in [TaskAnalyzer.Context.from(config: config, on: host), .unknown(on: host)] {
+                let task = try await TaskAnalyzer(context: context).analyze(source).definition()
+                XCTAssertEqual(task.runMode(isMacOSHost: host == .macOS), mode)
+            }
+        }
+        let warnings: [TaskAnalysis.Warning] = [
+            .noRemoteFolder, .environmentVariables(["$A"]), .needsFullXcode(image: "i"),
+            .fullXcodeNeeded(image: "i", pinnedVersion: nil),
+        ]
+        for text in warnings.map({ $0.englishDescription(on: .linux) }) {
+            XCTAssertTrue(text.contains("this Linux host"), text)
+            XCTAssertFalse(text.contains("VM"), text)
+        }
+    }
+
+    func testAnXcodeProjectOnALinuxHostIsWarnedAboutOnce() async throws {
+        let root = try folder(["App.xcodeproj/project.pbxproj": "// project\n"])
+        let analysis = try await analyzer(
+            docker: facts(.docker, image: "linux", baked: []), remote: "https://github.com/acme/app.git"
+        ).analyze(TaskSource.inspect(root))
+        XCTAssertEqual(analysis.runtime, .docker)
+        XCTAssertNotEqual(analysis.profile, .xcode)
+        XCTAssertEqual(analysis.warnings.filter { $0.contains("Xcode") }.count, 1, "\(analysis.warnings)")
+    }
+
     func testAFolderWithNoKnownCommandIsFlagged() async throws {
         let root = try folder(["notes.txt": "hello\n"])
         let analysis = try await analyzer().analyze(TaskSource.inspect(root))
@@ -135,6 +190,29 @@ final class TaskAnalyzerTests: XCTestCase {
         XCTAssertEqual(analysis.tools.map(\.command), ["npm", "npx"])
         XCTAssertEqual(analysis.runtime, .container)
         XCTAssertEqual(analysis.profile, .node)
+    }
+
+    func testAScriptThatReadsVariablesIsToldTheVMDoesNotInheritThisMacsEnvironment() async throws {
+        let url = try file(
+            "upload.sh",
+            """
+            #!/bin/bash
+            curl -H "Authorization: Bearer $API_TOKEN" "https://example.com/${REPORT_URL}"
+            """)
+        let analysis = try await analyzer(container: facts(.container, image: "linux", baked: []))
+            .analyze(TaskSource.inspect(url))
+
+        let warning = try XCTUnwrap(analysis.warnings.first { $0.contains("environment variables") })
+        XCTAssertTrue(warning.contains("$API_TOKEN"), warning)
+        XCTAssertTrue(warning.contains("${REPORT_URL}"), warning)
+        XCTAssertTrue(warning.contains("secrets:"), warning)
+    }
+
+    func testAScriptWithoutVariablesGetsNoEnvironmentWarning() async throws {
+        let url = try file("plain.sh", "#!/bin/bash\nnpm ci\n")
+        let analysis = try await analyzer(container: facts(.container, image: "linux", baked: ["node"]))
+            .analyze(TaskSource.inspect(url))
+        XCTAssertFalse(analysis.warnings.contains { $0.contains("environment variables") }, "\(analysis.warnings)")
     }
 
     func testAToolTheCatalogCannotInstallAddsNoEmptyInstallLine() async throws {
@@ -168,10 +246,10 @@ final class TaskAnalyzerTests: XCTestCase {
         let url = scratch.appendingPathComponent("blob.bin")
         try Data([0x00, 0x01, 0x02]).write(to: url)
         XCTAssertThrowsError(try TaskAnalyzer.scriptText(at: url)) {
-            guard case TaskError.unsupportedSource(_, let why) = $0 else {
+            guard case TaskError.unsupportedSource(_, let problem) = $0 else {
                 return XCTFail("unexpected error: \($0)")
             }
-            XCTAssertTrue(why.contains("binary"))
+            XCTAssertEqual(problem, .binary)
         }
     }
 
@@ -180,10 +258,11 @@ final class TaskAnalyzerTests: XCTestCase {
         try String(repeating: "echo hi\n", count: TaskAnalyzer.maxScriptBytes).write(
             to: url, atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try TaskAnalyzer.scriptText(at: url)) { error in
-            guard case TaskError.unsupportedSource(_, let why) = error else {
+            guard case TaskError.unsupportedSource(_, let problem) = error else {
                 return XCTFail("unexpected error: \(error)")
             }
-            XCTAssertTrue(why.contains("larger than"), why)
+            guard case .tooLarge(let kib) = problem else { return XCTFail("unexpected problem: \(problem)") }
+            XCTAssertEqual(kib, TaskAnalyzer.maxScriptBytes / 1_024)
         }
     }
 

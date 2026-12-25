@@ -33,13 +33,17 @@ enum SandboxUserScripts {
     /// Removes what is in `directory`, leaving it. Links are removed, never followed: `-P` throughout, and `find`
     /// without `-L`. A run may have set flags, ACLs and modes to keep a file, so those are taken off first, the
     /// folders' before `find` goes into them.
-    static func emptyLines(_ directory: String) -> [String] {
-        let path = quoted(directory)
-        return [
+    static func emptyLines(_ directory: String) -> [String] { emptyLines(word: quoted(directory)) }
+
+    /// `path` is a shell word, already quoted.
+    private static func emptyLines(word path: String) -> [String] {
+        [
             "/usr/bin/find -P \(path) -type d -exec /usr/bin/chflags nouchg,nouappnd {} \\; "
                 + "-exec /bin/chmod -N {} \\; -exec /bin/chmod u+rwx {} \\;",
             "/usr/bin/chflags -R -P nouchg,nouappnd \(path) 2>/dev/null",
-            "/bin/chmod -R -P -N \(path) 2>/dev/null",
+            // `chmod -R -P -N` would follow a link to take its target's ACL off, and leave the link its own.
+            "/usr/bin/find -P \(path) -type l -exec /bin/chmod -h u+rwx {} + -exec /bin/chmod -h -N {} + 2>/dev/null",
+            "/usr/bin/find -P \(path) ! -type l -exec /bin/chmod -N {} + 2>/dev/null",
             "/bin/chmod -R -P u+rwX \(path) 2>/dev/null",
             "/usr/bin/find -P \(path) -mindepth 1 -delete",
         ]
@@ -52,33 +56,79 @@ enum SandboxUserScripts {
     }
 
     /// Run before and after every run, after `endProcesses`: ends what is left of the user's processes and removes
-    /// its files. Exits 95 when the home is
-    /// not empty afterwards, and the user is then not used. Prints the user's Darwin temp directory.
+    /// its files. Exits 95 when its home, its Darwin temp directory or a linker folder of its is still there
+    /// afterwards, and the user is then not used. Prints the user's Darwin temp directory.
     static func clean(_ account: SandboxUserAccount) -> String {
         var lines = guardLines(account)
         // Only when there is one: neither may be left to start something after this.
         lines.append("if [ -n \"$(/usr/bin/crontab -l 2>/dev/null)\" ]; then /usr/bin/crontab -r; fi")
         lines += killLines(account)
         lines += emptyLines(account.home)
-        // An `xcode` run may write here (`detachedLinkerScratch`), flags and modes that would keep a file included.
-        lines.append(
-            "/usr/bin/find -P /private/tmp -mindepth 1 -maxdepth 1 -name 'TemporaryDirectory.*' -user \(account.uid) "
-                + "-exec /usr/bin/chflags -R -P nouchg,nouappnd {} \\; -exec /bin/chmod -R -P -N {} \\; "
-                + "-exec /bin/chmod -R -P u+rwX {} \\; 2>/dev/null")
+        lines += linkerScratchLines()
         lines.append(
             "/usr/bin/find -P /private/tmp /private/var/tmp /Users/Shared -mindepth 1 "
                 + "-user \(account.uid) -delete 2>/dev/null")
-        lines += [
-            "for name in DARWIN_USER_TEMP_DIR DARWIN_USER_CACHE_DIR; do",
-            "  dir=\"$(/usr/bin/getconf \"$name\")\"",
-            "  case \"$dir\" in /var/folders/?*|/private/var/folders/?*) "
-                + "/usr/bin/find -P \"$dir\" -mindepth 1 -delete 2>/dev/null ;; esac",
-            "done",
-            "printf '\(darwinTempPrefix)%s\\n' \"$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)\"",
-            "[ -z \"$(/usr/bin/find -P \(quoted(account.home)) -mindepth 1 -print -quit)\" ] || exit 95",
-            "exit 0",
-        ]
+        lines += darwinLines()
+        lines += [requireEmptyLine(word: quoted(account.home), name: "the sandbox user's home"), "exit 0"]
         return program(lines)
+    }
+
+    /// Removes the folders an `xcode` run may make outside its own (`SandboxPolicy.detachedLinkerScratch`), locked or
+    /// not. Only this user's: others, you among them, have folders by that name too.
+    static func linkerScratchLines(in folder: String = "/private/tmp") -> [String] {
+        ["for dir in \(quoted(folder))/TemporaryDirectory.*; do"]
+            + [
+                // `-O` looks through a link, and there is nothing to empty in one.
+                "  if [ -L \"$dir\" ]; then \(removeLinkOrFile) 2>/dev/null; continue; fi",
+                "  [ -O \"$dir\" ] || continue",
+            ] + emptyLines(word: "\"$dir\"").map { "  { \($0); } 2>/dev/null" }
+            + [
+                "  /usr/bin/find -P \"$dir\" -delete 2>/dev/null",
+                "  if [ -e \"$dir\" ]; then echo \"kinhin: could not remove $dir\" >&2; exit 95; fi",
+                "done",
+            ]
+    }
+
+    /// Empties the user's Darwin temp and cache directories, where an `xcode` run can lock files too, and prints the
+    /// temp directory once it is empty. A path that does not look like one of them is left alone and not printed, so
+    /// no run is given it. Only the temp directory must end empty: no run can write in the other.
+    static func darwinLines(
+        getconf: String = "/usr/bin/getconf", roots: [String] = ["/var/folders", "/private/var/folders"]
+    ) -> [String] {
+        let expected = roots.map { "\(quoted($0))/?*/?*/[TC]" }.joined(separator: "|")
+        return [
+            "for name in DARWIN_USER_TEMP_DIR DARWIN_USER_CACHE_DIR; do",
+            "  dir=\"$(\(quoted(getconf)) \"$name\")\"",
+            "  dir=\"${dir%/}\"",
+            "  case \"$dir\" in *//*|*/./*|*/../*) continue ;; \(expected)) ;; *) continue ;; esac",
+            // The sandbox keeps a run from replacing the directory itself. Were one to, its link is not followed.
+            "  if [ -L \"$dir\" ] || [ ! -d \"$dir\" ]; then",
+            "    \(removeLinkOrFile) 2>/dev/null",
+            "    /bin/mkdir -m 700 \"$dir\" || exit 95",
+            "  fi",
+            // `/var` is a link, which the slash gets `find -P` through.
+            "  dir=\"$dir/\"",
+        ] + emptyLines(word: "\"$dir\"").map { "  { \($0); } 2>/dev/null" }
+            + [
+                "  /bin/chmod 700 \"$dir\"",
+                "  if [ \"$name\" = DARWIN_USER_TEMP_DIR ]; then",
+                "    \(requireEmptyLine(word: "\"$dir\"", name: "the Darwin temp directory"))",
+                "    printf '\(darwinTempPrefix)%s\\n' \"$dir\"",
+                "  fi",
+                "done",
+            ]
+    }
+
+    /// Removes `$dir` itself, a link or a file that may be locked.
+    private static let removeLinkOrFile =
+        "{ /usr/bin/chflags -h nouchg,nouappnd \"$dir\"; /bin/chmod -h u+rwx \"$dir\"; /bin/chmod -h -N \"$dir\"; "
+        + "/bin/rm -f \"$dir\"; }"
+
+    /// Exits 95 unless the directory `path`, a quoted shell word, is empty. One that `find` cannot read is not: its
+    /// complaint counts as something found.
+    static func requireEmptyLine(word path: String, name: String) -> String {
+        "[ -z \"$(/usr/bin/find -P \(path) -mindepth 1 -print -quit 2>&1)\" ] || "
+            + "{ echo \(quoted("kinhin: \(name) is not empty")) >&2; exit 95; }"
     }
 
     /// The Darwin temp directory `clean` printed, without a trailing slash, when it looks like one.
@@ -123,6 +173,7 @@ enum SandboxUserScripts {
         lines.append("/bin/mkdir -p \(folders.map { quoted($0.path) }.joined(separator: " ")) || exit 125")
         var files = [(directory.settingsFile, plan.settings), (directory.script, plan.script)]
         files.append((directory.supervisor, plan.supervisor))
+        if let launcher = plan.launcher { files.append((directory.launcher, launcher)) }
         files += plan.shims.map { (directory.shims.appendingPathComponent($0.name), $0.contents) }
         files += secrets.sorted { $0.key < $1.key }.map {
             (directory.secrets.appendingPathComponent($0.key), Data($0.value.utf8))

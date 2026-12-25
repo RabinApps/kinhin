@@ -37,6 +37,38 @@ public enum KeychainTokenStore {
             return "the token file"
         #endif
     }
+
+    /// `storeName` inside a sentence: "stored in the Keychain". Judged like the rest of the host's wording.
+    public static var place: String { place(on: .current()) }
+
+    /// `place` on a host with these facts, for messages about a host other than this one.
+    public static func place(on host: HostFacts) -> String { place(os: host.os) }
+
+    /// `place` on a host of this OS.
+    public static func place(os: HostOS) -> String { os == .macOS ? "the Keychain" : "the token file" }
+
+    /// One entry of the store: "no Keychain item 'x'".
+    public static var itemNoun: String { itemNoun(on: .current()) }
+
+    /// `itemNoun` on a host with these facts.
+    public static func itemNoun(on host: HostFacts) -> String { itemNoun(os: host.os) }
+
+    /// `itemNoun` on a host of this OS.
+    public static func itemNoun(os: HostOS) -> String { os == .macOS ? "Keychain item" : "stored item" }
+
+    /// `place` after a save, which on Linux also says whether the file is encrypted: it is only with a key.
+    public static var savedPlace: String {
+        guard !HostPlatform.hasMacRuntimes, mode == .keychain else { return place }
+        return savedPlace(in: TokenFile.forService(service))
+    }
+
+    static func savedPlace(in file: TokenFile) -> String {
+        file.hasEnvelope
+            ? "the token file (encrypted)"
+            : "the token file (only you can read it; it is not encrypted, set \(TokenFile.keyFileEnvironmentName) to "
+                + "encrypt it)"
+    }
+
     /// Account name for a forge's token ("github-pat", "gitea-pat", …).
     public static func account(for forge: ForgeID) -> String {
         "\(forge.rawValue)-pat"
@@ -67,10 +99,18 @@ public enum KeychainTokenStore {
 
     /// Belt and braces for `serviceOverride`: inside a test process the real
     /// services are never touched, even by a test that forgot the override.
-    static let isTestProcess =
-        NSClassFromString("XCTestCase") != nil
-        // Linux has no Objective-C class lookup; the test bundle is the executable there.
-        || ProcessInfo.processInfo.arguments.first?.hasSuffix(".xctest") == true
+    static let isTestProcess: Bool = {
+        #if canImport(Darwin)
+            return NSClassFromString("XCTestCase") != nil
+        #else
+            // Linux has no Objective-C class lookup, so ask the loader whether XCTest is in the process. Not the
+            // executable's name: `kinhinPackageTests.xctest` natively, `KinhinKitTests-test-runner` under
+            // `--build-system swiftbuild`.
+            guard let xctest = dlopen("libXCTest.so", RTLD_LAZY | RTLD_NOLOAD) else { return false }
+            dlclose(xctest)
+            return true
+        #endif
+    }()
     static let testFallbackService = "com.kinhin.runner.tests.unscoped"
 
     /// True only in a real kinhin process with no test override: the one case

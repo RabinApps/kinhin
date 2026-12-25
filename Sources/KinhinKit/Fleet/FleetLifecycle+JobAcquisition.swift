@@ -43,6 +43,7 @@ extension FleetEngine {
                             $0.phase = .registering
                             $0.awaitingJob = nil
                         }
+                        noteJobAssigned(id: id, jobID: acquisition.jobID, forge: forge)
                         return acquisition
                     }
                 } catch let error where !(error is CancellationError) && !Task.isCancelled {

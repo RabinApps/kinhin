@@ -27,7 +27,7 @@ final class ToolchainSelectionTests: XCTestCase {
               auto_prune: true
               max_age_days: 14
               max_gb: 20
-            """)
+            """, host: .macOS())
         let project = try XCTUnwrap(cfg.projects.first)
         let toolchains = try XCTUnwrap(project.toolchains)
         XCTAssertEqual(toolchains.specs, ["go@1.23.4", "node@22"])
@@ -40,13 +40,13 @@ final class ToolchainSelectionTests: XCTestCase {
     }
 
     func testTopLevelToolchainsBakeIntoTheDefaultImage() throws {
-        let cfg = try ConfigLoader.parse("toolchains: {specs: [\"node@22\"]}")
+        let cfg = try ConfigLoader.parse("toolchains: {specs: [\"node@22\"]}", host: .macOS())
         XCTAssertEqual(cfg.toolchains?.specs, ["node@22"])
         XCTAssertTrue(cfg.projects.isEmpty)
     }
 
     func testTemplateHasNoProjects() throws {
-        let cfg = try ConfigLoader.parse(ConfigLoader.template())
+        let cfg = try ConfigLoader.parse(ConfigLoader.template(host: .macOS()), host: .macOS())
         XCTAssertTrue(cfg.projects.isEmpty, "the starter config must not enable managed toolchains")
         XCTAssertFalse(cfg.sharesToolchainCache)
     }
@@ -63,7 +63,7 @@ final class ToolchainSelectionTests: XCTestCase {
                 projects:
                   - pattern: acme/widgets
                     toolchains: {specs: ["go@1", "go@1"]}
-                """))
+                """, host: .macOS()))
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -75,7 +75,7 @@ final class ToolchainSelectionTests: XCTestCase {
                 projects:
                   - pattern: acme/widgets
                     toolchains: {brew: [""]}
-                """))
+                """, host: .macOS()))
     }
 
     func testUnknownStackRejectedWithKnownList() {
@@ -123,7 +123,7 @@ final class ToolchainSelectionTests: XCTestCase {
             projects:
               - pattern: acme/widgets
                 toolchains: {specs: ["node@22"], stacks: ["vercel"]}
-            """)
+            """, host: .macOS())
         XCTAssertEqual(cfg.projects[0].toolchains?.specs, ["node@22"])
     }
 
@@ -153,7 +153,7 @@ final class ToolchainSelectionTests: XCTestCase {
                     scope: "acme/widgets"
                 labels: ["self-hosted"]
                 toolchain_cache: {max_age_days: -5}
-                """))
+                """, host: .macOS()))
         XCTAssertThrowsError(
             try ConfigLoader.parse(
                 """
@@ -163,12 +163,12 @@ final class ToolchainSelectionTests: XCTestCase {
                     scope: "acme/widgets"
                 labels: ["self-hosted"]
                 toolchain_cache: {max_gb: -1}
-                """))
+                """, host: .macOS()))
     }
 
     private func thrownConfigError(_ yaml: String) -> String {
         do {
-            _ = try ConfigLoader.parse(yaml)
+            _ = try ConfigLoader.parse(yaml, host: .macOS())
         } catch let error as ConfigError {
             return error.errorDescription ?? "\(error)"
         } catch {
@@ -181,7 +181,7 @@ final class ToolchainSelectionTests: XCTestCase {
     // MARK: - Selection resolution
 
     private func selection(_ yaml: String) throws -> ManagedToolchainSelection {
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         return ToolchainCatalog.selection(from: try XCTUnwrap(cfg.projects[0].toolchains), mountPath: "/mnt/cache")
     }
 

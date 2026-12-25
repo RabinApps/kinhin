@@ -36,6 +36,7 @@ enum CleanupCommand {
         var targets: Targets
         var vms: [String]
         var scratchVMs: [String]
+        var outsideRunners: [String]
         var images: [String]
         var cacheBytes: Int64?
         var summary: String
@@ -57,6 +58,7 @@ enum CleanupCommand {
             targets: .init(vms: targets.vms, image: targets.image, cache: targets.cache),
             vms: plan.vms,
             scratchVMs: plan.scratchVMs,
+            outsideRunners: plan.outsideRunners,
             images: plan.images,
             cacheBytes: plan.cacheBytes,
             summary: plan.describe(willDelete: false))
@@ -78,6 +80,13 @@ enum CleanupCommand {
         } catch {
             return (nil, "\(error.localizedDescription) — runner VMs and images are skipped")
         }
+    }
+
+    /// Bitbucket runners that outlived their daemon: they keep running on this Mac, and `tart list` does not show them.
+    static func outsideOrphans(_ ids: () -> [String] = { CleanupPlan.outsideRunnerIDs() }) -> [String] {
+        let ours = ids()
+        guard !ours.isEmpty else { return [] }
+        return ["Bitbucket runners on this Mac (daemon not managing them):"] + ours.map { "  \($0)" }
     }
 
     static func run(_ args: [String]) async throws {

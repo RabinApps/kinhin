@@ -62,7 +62,7 @@ enum AuthCommand {
         let supplied = try suppliedToken(args, environment: environment)
         let account = AccountConfig(name: name, forge: forge, scope: scope, instance: flag("--instance", in: args))
         do {
-            try AccountsConfigEditor.add(account, to: environment.configURL)
+            try AccountsConfigEditor.add(account, to: environment.configURL, host: environment.host)
         } catch {
             try environment.fail(error.localizedDescription)
         }
@@ -71,9 +71,10 @@ enum AuthCommand {
             warn(warning)
         }
         if let token = supplied {
+            offerTokenEncryption()
             try environment.saveAccount(token, forge, name)
             environment.notifyDaemonAccount(name, token)
-            print("token stored in \(KeychainTokenStore.storeName)")
+            print("token stored in \(KeychainTokenStore.savedPlace)")
         } else {
             print("next: kinhin auth set --account \(name)")
         }
@@ -160,7 +161,7 @@ enum AuthCommand {
             )
         }
         do {
-            try AccountsConfigEditor.remove(name: name, at: environment.configURL)
+            try AccountsConfigEditor.remove(name: name, at: environment.configURL, host: environment.host)
         } catch {
             try environment.fail(error.localizedDescription)
         }
@@ -319,6 +320,7 @@ enum AuthCommand {
             }
             token = entered
         }
+        offerTokenEncryption()
         if let named = target.named {
             try environment.saveAccount(token, named.forge, named.name)
             environment.notifyDaemonAccount(named.name, token)
@@ -326,7 +328,7 @@ enum AuthCommand {
             try environment.save(token, target.forge)
             environment.notifyDaemon(token, target.forge)
         }
-        print("\(target.label) stored in \(KeychainTokenStore.storeName)")
+        print("\(target.label) stored in \(KeychainTokenStore.savedPlace)")
     }
 
     /// `auth status`: check the stored token against its forge (or, with

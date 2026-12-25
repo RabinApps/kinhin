@@ -10,7 +10,8 @@ import XCTest
 final class RuntimeRoutingTests: XCTestCase {
     // MARK: - Fixtures
 
-    private let fleetLabels = ["self-hosted", "macos", "arm64"]
+    /// The fleet's architecture label is the host's own, as a runner self-labels (arm64 on Apple Silicon, x64 here).
+    private let fleetLabels = ["self-hosted", "macos", LinuxPlatform.native.runnerLabel]
 
     private func mixedRoutes() -> [KinhinConfig.RuntimeConfig.Route] {
         [
@@ -68,7 +69,7 @@ final class RuntimeRoutingTests: XCTestCase {
                 labels.contains { $0.lowercased() == "macos" },
                 "\(runtime) guests run Linux — a macos job would not run there")
             XCTAssertTrue(
-                labels.contains { $0.lowercased() == LinuxPlatform.arm64.runnerLabel },
+                labels.contains { $0.lowercased() == LinuxPlatform.native.runnerLabel },
                 "the architecture label stays")
         }
         XCTAssertTrue(
@@ -83,10 +84,11 @@ final class RuntimeRoutingTests: XCTestCase {
         XCTAssertEqual(
             RuntimePool.labelsFor(
                 .appleContainer, fleetLabels: fleetLabels, containerExtra: ["ce"],
-                inheritingFleetLabels: false),
+                containerPlatform: .arm64, inheritingFleetLabels: false),
             ["ce", "kinhin-container"], "replace-not-add: the pool's own labels plus the marker")
         XCTAssertEqual(
-            RuntimePool.labelsFor(.docker, fleetLabels: fleetLabels, inheritingFleetLabels: false),
+            RuntimePool.labelsFor(
+                .docker, fleetLabels: fleetLabels, dockerPlatform: .arm64, inheritingFleetLabels: false),
             ["arm64", "kinhin-docker"],
             "replace-not-add keeps the platform's architecture label alongside the marker")
         // Replace-not-add keeps the platform label as the pool's base label
@@ -103,9 +105,10 @@ final class RuntimeRoutingTests: XCTestCase {
             var cfg = makeTestConfig()
             // The apple-container pool must be configured to exist; a nil
             // fleetLabels is exactly the default (inherit) case under test.
-            cfg.container = .init(image: "kinhin-ci-linux", fleetLabels: containerFleetLabels)
+            // Pinned to arm64 so the literal expectations hold on any host.
+            cfg.container = .init(image: "kinhin-ci-linux", fleetLabels: containerFleetLabels, platform: .arm64)
             if let dockerFleetLabels {
-                cfg.docker = .init(image: "kinhin-ci-linux", fleetLabels: dockerFleetLabels)
+                cfg.docker = .init(image: "kinhin-ci-linux", platform: .arm64, fleetLabels: dockerFleetLabels)
             }
             cfg.runtimes = KinhinConfig.RuntimeConfig(
                 defaultRuntime: .tart, budget: ["tart": 0.6, "appleContainer": 0.4], routes: [])
@@ -175,6 +178,18 @@ final class RuntimeRoutingTests: XCTestCase {
         let decision = RuntimeRouter.assign(job: job, config: model, defaultPool: defaultPool, pools: pools)
         XCTAssertEqual(decision.pool.runtime, .appleContainer)
         XCTAssertEqual(decision.via, "repo:acme/api")
+    }
+
+    /// Forges treat repository names case-insensitively and report them as their owner spells them.
+    func testRoutesMatchARepositoryWhateverItsCase() {
+        let (model, defaultPool, pools) = router()
+        func via(_ repository: String, _ name: String) -> String {
+            let job = ForgeJob(name: name, runnerName: nil, repository: repository, labels: nil)
+            return RuntimeRouter.assign(job: job, config: model, defaultPool: defaultPool, pools: pools).via
+        }
+        XCTAssertEqual(via("Acme/API", "build"), "repo:acme/api")
+        XCTAssertTrue(via("Acme/Web", "Linux-only checks / lint").hasPrefix("workflow:"))
+        XCTAssertEqual(via("acme/api-2", "build"), "default")
     }
 
     func testWorkflowRouteOverridesRepoRoute() {
@@ -349,7 +364,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   runtime: appleContainer
                 - pattern: "acme/web@Nightly"
                   runtime: appleContainer
-            """)
+            """, host: .macOS())
         let runtimes = try XCTUnwrap(cfg.runtimes)
         XCTAssertEqual(runtimes.defaultRuntime, .tart)
         XCTAssertEqual(runtimes.routes.count, 2)
@@ -370,7 +385,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: kubernetes
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("unknown runtime"), "got: \(error)")
         }
@@ -389,7 +404,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: docker
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("no docker: section"), "got: \(error)")
         }
@@ -408,7 +423,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "acme/api"
                       runtime: appleContainer
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("no container: section"))
         }
@@ -427,7 +442,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   image: "img"
                 runtimes:
                   budget: {tart: 0.8, appleContainer: 0.8}
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("must be <= 1.0"))
         }
@@ -448,7 +463,7 @@ final class RuntimeRoutingTests: XCTestCase {
                   routes:
                     - pattern: "just-a-name"
                       runtime: tart
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("owner/name"))
         }
@@ -471,7 +486,7 @@ final class RuntimeRoutingTests: XCTestCase {
                       runtime: appleContainer
                     - pattern: "acme/api"
                       runtime: tart
-                """)
+                """, host: .macOS())
         ) { error in
             XCTAssertTrue("\(error)".contains("duplicate"))
         }

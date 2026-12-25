@@ -82,6 +82,9 @@ extension FleetEngine {
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())
             adopted.runtime = owner.rawValue
             adopted.isolation = Self.adoptedStamp(config: config)
+            if (runtimesByRuntime[owner] as? any OutsideRunnerHost)?.isOutsideInstance(name) == true {
+                adopted.outsideRunner = true
+            }
             kept.append(adopted)
         }
 
@@ -187,6 +190,8 @@ extension FleetEngine {
         startForgeRetryIfDue()
         // Held recovered instances get another look before the plan counts them.
         await settleAdoptions()
+        // Which images' VMs several `strict` runners may share decides what is retired, planned and built.
+        await refreshGuestKinds()
         // A forge hands jobs to idle runners whether or not the fleet is paused.
         await retireUnfitInstances()
         await syncInstanceRecords()
@@ -335,7 +340,8 @@ extension FleetEngine {
                 }
                 return []
             }
-            let placed = await placeGeneralJobs(queued, routerState: routerState)
+            let placed = await placeGeneralJobs(
+                queued, accounts: ordered.map(\.account), routerState: routerState)
             demand.imageNotices.formUnion(placed.notices)
             for (index, forge) in ordered.enumerated() where !refused.contains(forge.account) {
                 guard case .answered = answers[index] else { continue }
@@ -345,6 +351,15 @@ extension FleetEngine {
                     forge: forge, routerState: routerState)
                 resolved[index] = .answered(jobs: jobs, images: images)
             }
+        }
+        // A job two accounts both see (an org account and a repo account over the same repository) counts once.
+        let ranked = Self.repeatPrecedence(
+            ordered.map { (account: $0.account, refused: refused.contains($0.account), orgScope: $0.attributesByRepo) })
+        var seenJobs: Set<String> = []
+        for index in ranked {
+            guard case .answered(let forgeJobs, let projectDemand) = resolved[index] else { continue }
+            let kept = Self.droppingRepeats(forgeJobs, seen: &seenJobs)
+            if kept.count != forgeJobs.count { resolved[index] = .answered(jobs: kept, images: projectDemand) }
         }
         for (forge, answer) in zip(ordered, resolved) {
             switch answer {
@@ -495,6 +510,7 @@ extension FleetEngine {
             warmMaxAge: TimeInterval(config.warmMaxAgeMinutes) * 60,
             warmShape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB), imageDemand: demand.byImage,
             minIdle: minIdleTargets(snapshot: routerState, unprepared: unpreparedIdleImages))
+        input.singleRunner = singleRunnerTargets
         input.priorityPools = demand.pinnedPools
         input.priorityImages = demand.pinnedImages
         input.perAccount = .init(
@@ -531,9 +547,9 @@ extension FleetEngine {
 
     /// Publishes the desired count with the caps and records into the status snapshot.
     func publishDesired(_ desired: Int) async {
-        let runnersPerVM = effectiveRunnersPerVM
-        let jobCapacity = Autoscaler.jobCapacity(
-            maxRunners: config.maxRunners, capacityCap: capacity.maxConcurrent, runnersPerVM: runnersPerVM)
+        let jobCapacity = Self.jobSlots(
+            config: config, capacityCap: capacity.maxConcurrent, caps: router.snapshot.caps,
+            single: singleRunnerTargets)
         let records = store.all
         await statusBox.modify { [capacity] in
             $0.desired = desired
@@ -551,9 +567,13 @@ extension FleetEngine {
     func spawn(plan: ScalePlan, demand: Demand) async {
         defer { publishSpawnBackoff() }
         await publishStrictRefusals()
+        await publishHostScopeRefusals()
         // A `min_runners` or floor top-up can still name an account that pool may not serve.
         let allowed = plan.slots.filter {
-            strictRefusal(runtime: $0.runtime, pool: $0.pool, account: $0.account.isEmpty ? nil : $0.account) == nil
+            strictRefusal(
+                runtime: $0.runtime, pool: $0.pool, image: $0.image, account: $0.account.isEmpty ? nil : $0.account)
+                == nil
+                && !($0.runtime == .host && refusesHost(account: $0.account))
         }
         var slots = await admitIdleTopUps(allowed)
         // Under sustained host CPU or RAM pressure while a job is running, new instances wait until it clears.
@@ -566,11 +586,13 @@ extension FleetEngine {
         var diskPressureMessage: String?
         diskHold.withLock { $0 = false }
         if slots.contains(where: { $0.runtime != .host && $0.claim == nil }) {
-            let listed = slots.contains { $0.image != nil } ? await listedTartVMs() : []
+            let idleOutside = store.all.contains { $0.outsideRunner == true }
+            let listed = idleOutside || slots.contains { $0.image != nil } ? await listedTartVMs() : []
             // The listing above suspends: pressure that started during it must still hold the spawns.
             holdUnderPressure()
             let admission = ScalePlan.admitByDisk(
-                slots, freeDiskGB: hostProbe().freeDiskGB, reserveGB: config.reserve.diskGB,
+                slots, freeDiskGB: hostProbe().freeDiskGB - unclonedOutsideDiskGB(listed: listed),
+                reserveGB: config.reserve.diskGB,
                 diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) })
             slots = admission.admitted
             if let blocked = admission.blocked {
@@ -604,6 +626,7 @@ extension FleetEngine {
             record.image = slot.image
             record.pool = slot.pool
             record.stampShape(from: config)
+            await readGuestKindIfNeeded(of: record)
             stampIsolation(&record)
             guard await admitToSharedSlots(record, queueing: true, pass: &shared) else { continue }
             store.upsert(record)
@@ -725,6 +748,7 @@ extension FleetEngine {
             record.image = slot.image
             record.pooled = true
             record.stampShape(from: config)
+            await readGuestKindIfNeeded(of: record)
             stampIsolation(&record)
             // A warm instance is optional: it takes room only nobody waits for.
             guard await admitToSharedSlots(record, queueing: false, pass: &shared) else { continue }
@@ -774,9 +798,11 @@ extension FleetEngine {
             return
         }
         for id in plan.scaleDown {
-            guard await confirmIdleForScaleDown(id) else { continue }
+            guard await closeIdleForScaleDown(id) else { continue }
             Log.info("engine", "scaling down: deleting idle \(id)")
-            scheduleDelete(id: id, reason: "scale down")
+            scheduleDelete(id: id, reason: "scale down") { [weak self] id in
+                await self?.scaleDownReason(for: id) ?? "scale down"
+            }
         }
     }
 

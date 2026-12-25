@@ -100,4 +100,50 @@ final class DiagnosticsSettingsViewsTests: MainWindowTestCase {
         XCTAssertGreaterThan(fittingSize(AlertWebhookSheet(model: models.alertsModel), width: 480).height, 100)
         models.alertsModel.cancelDraft()
     }
+
+    /// Every event name fits on one line: a wrapped name makes its checkbox taller than "All event types" above it.
+    func testAlertWebhookSheetKeepsEachEventTypeOnOneLine() async throws {
+        models.alertsModel.beginAdd()
+        models.alertsModel.draft?.allEvents = false
+        let frames = try await accessibilityFrames(
+            in: AlertWebhookSheet(model: models.alertsModel), size: NSSize(width: 480, height: 700))
+        let line = try XCTUnwrap(frames["alerts-sheet-all-events"]).height
+        for kind in AlertsModel.selectableKinds {
+            let frame = try XCTUnwrap(frames["alerts-sheet-event-\(kind.rawValue)"], kind.rawValue)
+            XCTAssertEqual(frame.height, line, accuracy: 2, "\(kind.rawValue) wraps")
+        }
+    }
+
+    /// The frames of a view's identified elements, hosted offscreen. SwiftUI builds its accessibility tree only while
+    /// an assistive client asks for it, which `AXEnhancedUserInterface` stands in for.
+    private func accessibilityFrames(in view: some View, size: NSSize) async throws -> [String: NSRect] {
+        // By selector: the attribute has no replacement in the NSAccessibility protocol, and the call is deprecated.
+        func setEnhanced(_ on: Bool) {
+            _ = NSApplication.shared.perform(
+                NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: NSNumber(value: on),
+                with: "AXEnhancedUserInterface")
+        }
+        setEnhanced(true)
+        defer { setEnhanced(false) }
+        let host = NSHostingView(rootView: view)
+        let hostWindow = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        hostWindow.contentView = host
+        hostWindow.layoutIfNeeded()
+        let deadline = Date().addingTimeInterval(10)
+        while (host.accessibilityChildren() ?? []).isEmpty, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        var frames: [String: NSRect] = [:]
+        // A lazy grid or a scroll view nests its elements one level deeper, so the whole tree is walked.
+        var pending = host.accessibilityChildren() ?? []
+        while let next = pending.popLast() {
+            pending += (next as AnyObject).accessibilityChildren?() ?? []
+            guard let element = next as? any NSAccessibilityElementProtocol,
+                let identifier = element.accessibilityIdentifier?(), !identifier.isEmpty
+            else { continue }
+            frames[identifier] = element.accessibilityFrame()
+        }
+        return frames
+    }
 }

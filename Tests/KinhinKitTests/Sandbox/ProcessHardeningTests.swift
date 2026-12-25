@@ -2,6 +2,12 @@ import XCTest
 
 @testable import KinhinKit
 
+#if canImport(Darwin)
+    import Darwin
+#else
+    import Glibc
+#endif
+
 /// `kinhin` marks itself restricted, which hides its environment from other processes of the same user.
 final class ProcessHardeningTests: XCTestCase {
     func testMarkingSetsTheRestrictedFlag() throws {
@@ -37,6 +43,54 @@ final class ProcessHardeningTests: XCTestCase {
         #endif
     }
 
+    /// Another test (or anything) that calls `setenv` on a variable moves it out of the block the process started
+    /// with, and the kernel still reports the original. The full serial run failed on exactly this, because an
+    /// earlier test had changed `PATH`.
+    func testMarkingErasesAVariableThatWasChangedAfterStartup() throws {
+        #if !os(macOS)
+            throw XCTSkip("KERN_PROCARGS2 is macOS only")
+        #else
+            let path = try XCTUnwrap(ProcessInfo.processInfo.environment["PATH"])
+            setenv("PATH", path + ":/kinhin-test-extra", 1)
+            setenv("PATH", path, 1)
+            defer { setenv("PATH", path, 1) }
+            ProcessHardening.markRestricted()
+            XCTAssertFalse(procargs(of: getpid()).contains("PATH=\(path)"))
+            XCTAssertEqual(ProcessInfo.processInfo.environment["PATH"], path)
+        #endif
+    }
+
+    /// Erasing the environment others can read must leave kinhin's own copy: `PATH`, tokens and `KINHIN_*` settings.
+    /// It needs a fresh process, because this one's test setup has called `setenv`, which moves `environ` off the stack.
+    func testARunningKinhinStillReadsItsOwnEnvironment() throws {
+        #if !os(macOS)
+            throw XCTSkip("csops is macOS only")
+        #else
+            let binary = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appendingPathComponent("kinhin")
+            try XCTSkipUnless(
+                FileManager.default.isExecutableFile(atPath: binary.path), "kinhin is not built beside the tests")
+            let support = TaskTestDates.temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: support) }  // scratch directory
+            let logs = support.appendingPathComponent("logs")
+            try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+            try Data("line from the relocated log\n".utf8).write(to: logs.appendingPathComponent("kinhin.log"))
+            let process = Process()
+            process.executableURL = binary
+            process.arguments = ["logs"]
+            // Shells started from a Mac app have the second one. When it is missing, CoreFoundation adds it at launch
+            // with `setenv`, which hides the bug this is about.
+            process.environment = ["KINHIN_SUPPORT_DIR": support.path, "__CF_USER_TEXT_ENCODING": "0x1F5:0x0:0x0"]
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            let printed = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            // Not the output itself: without the variable it is this Mac's real log.
+            XCTAssertTrue(printed.contains("line from the relocated log"), "KINHIN_SUPPORT_DIR was not seen")
+        #endif
+    }
+
     /// The built `kinhin`, started with a decoy variable.
     func testTheEnvironmentOfARunningKinhinCannotBeRead() throws {
         #if !os(macOS)
@@ -65,7 +119,8 @@ final class ProcessHardeningTests: XCTestCase {
             // An answer shows it is past startup. The padding fills the server's 64 KiB read, so it answers while stdin
             // stays open.
             let ping = #"{"jsonrpc":"2.0","id":1,"method":"ping"}"# + "\n"
-            input.fileHandleForWriting.write(Data((ping + String(repeating: " ", count: 65_536)).utf8))
+            _ = signal(SIGPIPE, SIG_IGN)
+            try input.fileHandleForWriting.write(contentsOf: Data((ping + String(repeating: " ", count: 65_536)).utf8))
             XCTAssertFalse(output.fileHandleForReading.availableData.isEmpty)
             let seen = procargs(of: process.processIdentifier)
             XCTAssertTrue(seen.contains("mcp"), "positive control: the arguments are readable")

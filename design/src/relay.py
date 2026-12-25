@@ -319,13 +319,19 @@ def clear_alert():
 
 
 def back_on_step_one():
-    """Step 1 gains Back (to the first screen): copy step 2's Back button in front of Continue. Safe to rerun."""
+    """Step 1 gains Back (to the first screen), at both widths: copy step 2's Back button in front of Continue. Safe to
+    rerun."""
     code = """const p=figma.root.children.find(p=>p.name==="Setup & Menu");
-const s1=p.children.find(f=>f.name==="Setup · step 1"), s2=p.children.find(f=>f.name==="Setup · step 2");
-const cont=s1.findAll(n=>n.name==="Row: Continue")[0], row=cont.parent;
-if (row.children.some(n=>n.name==="Row: Back")) return "kept";
-const back=s2.findAll(n=>n.name==="Row: Back")[0].clone();
-row.insertChild(row.children.indexOf(cont), back); return "added";"""
+// The compact rows wrap their buttons in a row of the same name: the last match is the button.
+let added=0;
+for (const size of ["", " · Compact 650"]) {
+  const s1=p.children.find(f=>f.name==="Setup · step 1"+size), s2=p.children.find(f=>f.name==="Setup · step 2"+size);
+  const cont=s1.findAll(n=>n.name==="Row: Continue").at(-1), row=cont.parent;
+  if (row.children.some(n=>n.name==="Row: Back")) continue;
+  const back=s2.findAll(n=>n.name==="Row: Back").at(-1).clone();
+  row.insertChild(row.children.indexOf(cont), back); added++;
+}
+return added;"""
     r = subprocess.run(["openpencil", "eval", FIG, "-w", "-c", code], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr + r.stdout)

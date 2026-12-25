@@ -12,7 +12,7 @@ final class VMTaskExecutorTests: XCTestCase {
     private var slots: TaskInstanceSlots { TaskInstanceSlots(ledger: ledger) }
     private lazy var ledger = InstanceLedger(directory: ledgerDirectory)
 
-    private func executor(macOS: Bool = true) -> VMTaskExecutor {
+    private func executor(macOS: Bool = true, isMacOSHost: Bool = true) -> VMTaskExecutor {
         let tart = self.tart
         var config = makeTestConfig()
         config.image = "tahoe-base"
@@ -23,7 +23,7 @@ final class VMTaskExecutorTests: XCTestCase {
                 shell: shell, config: { fixed }, tart: { _ in tart }, ssh: ssh,
                 host: { HostResources(logicalCores: 64, memoryGB: 256, freeDiskGB: 2_000, arm64: true) },
                 isMacOS: { _, _ in macOS }, slots: slots, slotPollInterval: .milliseconds(5),
-                containerPath: "/fake/container"))
+                containerPath: "/fake/container", dockerPath: "/fake/docker", isMacOSHost: isMacOSHost))
     }
 
     private func request(
@@ -52,8 +52,8 @@ final class VMTaskExecutorTests: XCTestCase {
         let script = try XCTUnwrap(ssh.streamedScripts.first)
         XCTAssertTrue(script.contains(#"export TOKEN='s3cret'\''x'"#), script)
         XCTAssertTrue(script.contains("make report\n} </dev/null"), script)
-        await execution.destroy()
-        await execution.destroy()
+        try await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
         XCTAssertNil(tart.vms["kinhintask-r1-1"])
     }
@@ -67,7 +67,25 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertFalse(script.contains("export TOKEN"), script)
         XCTAssertTrue(script.contains(#"printf '%s' 'decoy'\''secret' > "$kinhin_secrets/TOKEN""#), script)
         XCTAssertTrue(script.contains(#"export KINHIN_SECRETS_DIR="$kinhin_secrets""#), script)
-        await execution.destroy()
+        try await execution.destroy()
+    }
+
+    func testAnEnvSecretReachesTheGuestAsAVariableAndAFile() async throws {
+        let task = TaskDefinition(name: "t", run: "npm test")
+        let request = TaskExecutionRequest(
+            task: task, runID: "r1", attempt: 1, environment: ["TOKEN": "s3cret-token"],
+            secrets: ["TOKEN": "s3cret-token"])
+        let execution = try await executor().start(request)
+        _ = await drain(execution)
+        _ = try await execution.wait()
+        let script = try XCTUnwrap(ssh.streamedScripts.first)
+        XCTAssertTrue(script.contains("export TOKEN='s3cret-token'"), script)
+        XCTAssertTrue(script.contains(#"printf '%s' 's3cret-token' > "$kinhin_secrets/TOKEN""#), script)
+        XCTAssertTrue(script.contains(#"export KINHIN_SECRETS_DIR="$kinhin_secrets""#), script)
+        for call in shell.calls {
+            XCTAssertFalse(call.contains { $0.contains("s3cret-token") }, "\(call)")
+        }
+        try await execution.destroy()
     }
 
     /// The same lines the guest reads, through a real shell.
@@ -90,8 +108,44 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: home.appendingPathComponent("kinhin-secrets").path))
     }
 
+    /// A task's script in a real shell, with a stand-in for the helper the image carries.
+    func testAToolInstalledByTheRunIsThereForTheRestOfIt() async throws {
+        let home = TaskTestDates.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }  // temp files
+        // The script searches this folder first, so the stand-in also wins on a kinhin image, which has the real helper.
+        for (path, text) in [
+            ".local/share/mise/shims/kinhin-toolchain": """
+            #!/bin/bash
+            [ "$2" = good ] || exit 3
+            echo "$HOME/tool dir" >> "$GITHUB_PATH"
+            echo "CACHE=a b" >> "$GITHUB_ENV"
+            """,
+            "tool dir/mytool": "#!/bin/bash\necho tool-runs",
+        ] {
+            let url = home.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        }
+        func output(_ run: String) async throws -> (String, Int32) {
+            let script = VMTaskExecution.script(for: request(TaskDefinition(name: "t", run: run)))
+            let result = try await Shell().run(
+                ["/usr/bin/env", "-i", "HOME=\(home.path)", "PATH=/usr/bin:/bin", "/bin/bash", "-s"],
+                input: Data((TaskGuest.prepareScript + script).utf8), cwd: nil, timeout: 30)
+            return (result.stdout, result.exitCode)
+        }
+        let good = try await output(
+            "set -eu\nkinhin-toolchain install good || exit 1\nmytool\necho \"$CACHE\"")
+        XCTAssertEqual(good.0, "tool-runs\na b\n")
+        XCTAssertEqual(good.1, 0)
+        let bad = try await output("kinhin-toolchain install bad || exit 7\necho no")
+        XCTAssertEqual(bad.0, "")
+        XCTAssertEqual(bad.1, 7, "a failed install still stops the run")
+    }
+
     func testANetworkAllowListIsRefusedBeforeAnythingStarts() async throws {
-        for runtime in [TaskRuntimeKind.tart, .container] {
+        for runtime in [TaskRuntimeKind.tart, .container, .docker] {
             let task = TaskDefinition(name: "t", run: "true", runtime: runtime, network: ["example.com"])
             do {
                 _ = try await executor().start(request(task))
@@ -140,7 +194,7 @@ final class VMTaskExecutorTests: XCTestCase {
         }
         XCTAssertTrue(tart.cloneCalls.isEmpty)
         let execution = try await executor(macOS: false).start(request(task))
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(tart.cloneCalls.count, 1)
     }
 
@@ -165,8 +219,113 @@ final class VMTaskExecutorTests: XCTestCase {
         for call in shell.calls {
             XCTAssertFalse(call.prefix { $0 != "<stdin>" }.contains { $0.contains("s3cret") }, "\(call)")
         }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(shell.calls.contains { $0.contains("delete") && $0.contains("kinhintask-r1-1") })
+    }
+
+    // MARK: - Docker
+
+    private func answerDocker(exitCode: Int32 = 0, running: String = "kinhintask-r1-1\n") {
+        shell.scriptedResponses =
+            ScriptedResponse.guestFirewall + [
+                ScriptedResponse(
+                    whenContainsAll: ["exec", "kinhin-secrets"],
+                    ShellResult(exitCode: exitCode, stdout: "boom\n", stderr: "")),
+                ScriptedResponse(whenContainsAll: ["ps", "--all"], ShellResult(exitCode: 0, stdout: "", stderr: "")),
+                ScriptedResponse(whenContains: "ps", ShellResult(exitCode: 0, stdout: running, stderr: "")),
+            ]
+    }
+
+    /// `shared` on a Mac and `strict` on a Linux host get the same container: there is no weaker one.
+    func testADockerTaskIsHardenedAndFirewalledInEveryIsolation() async throws {
+        for (isolation, isMacOSHost) in [(TaskIsolation.shared, true), (.strict, false), (.shared, false)] {
+            let before = shell.calls.count
+            answerDocker(exitCode: 3)
+            let task = TaskDefinition(name: "t", run: "false", runtime: .docker, image: "tools:1", isolation: isolation)
+            let execution = try await executor(isMacOSHost: isMacOSHost).start(
+                request(task, environment: ["PLAIN": "s3cret-env"], secrets: ["K": "s3cret"]))
+            _ = await drain(execution)
+            let code = try await execution.wait()
+            XCTAssertEqual(code, 3)
+            let started = shell.calls.dropFirst(before)
+            let run = try XCTUnwrap(started.first { $0.contains("--detach") })
+            XCTAssertEqual(run.first, "/fake/docker")
+            XCTAssertTrue(run.contains("tools:1"), "\(run)")
+            XCTAssertTrue(run.contains("no-new-privileges"), "\(run)")
+            let drop = try XCTUnwrap(run.firstIndex(of: "--cap-drop"))
+            XCTAssertEqual(run[drop + 1], "ALL")
+            for flag in ["--volume", "-v", "--mount", "--privileged", "SYS_ADMIN", "NET_ADMIN"] {
+                XCTAssertFalse(run.contains(flag), "\(flag) in \(run)")
+            }
+            XCTAssertTrue(
+                started.contains { $0.contains("container:kinhintask-r1-1") && $0.contains("apply") },
+                "the firewall is loaded")
+            for call in started {
+                XCTAssertFalse(call.prefix { $0 != "<stdin>" }.contains { $0.contains("s3cret") }, "\(call)")
+            }
+            try await execution.destroy()
+            let removed = shell.calls.dropFirst(before).contains { $0.contains("rm") && $0.contains("kinhintask-r1-1") }
+            XCTAssertTrue(removed)
+            XCTAssertEqual(records, [])
+        }
+    }
+
+    /// The scheduler's routing refuses this first; the executor must not depend on it.
+    func testAStrictDockerTaskOnAMacStartsNoContainer() async throws {
+        answerDocker()
+        do {
+            _ = try await executor().start(
+                request(TaskDefinition(name: "t", run: "true", runtime: .docker)))
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertTrue(error is StrictRefusal, "\(error)")
+        }
+        XCTAssertFalse(shell.calls.contains { $0.contains("--detach") })
+        XCTAssertEqual(records, [])
+    }
+
+    func testADockerTaskWhoseFirewallDoesNotHoldRunsNothing() async throws {
+        answerDocker()
+        shell.scriptedResponses.insert(
+            ScriptedResponse(
+                whenContains: "kinhin-firewall-holds",
+                ShellResult(exitCode: 1, stdout: "reached 192.168.1.2\n", stderr: "")), at: 0)
+        let task = TaskDefinition(name: "t", run: "echo ran", runtime: .docker, isolation: .shared)
+        do {
+            _ = try await executor().start(request(task))
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertTrue(error is GuestFirewall.Failure, "\(error)")
+        }
+        XCTAssertFalse(shell.calls.contains { $0.contains { $0.contains("echo ran") } })
+        XCTAssertTrue(shell.calls.contains { $0.contains("rm") && $0.contains("kinhintask-r1-1") })
+        XCTAssertEqual(records, [])
+    }
+
+    /// Docker also runs the user's own services; only kinhin's containers take a slot.
+    func testOtherDockerContainersTakeNoSlot() async throws {
+        let task = TaskDefinition(name: "t", run: "true", runtime: .docker, isolation: .shared, timeout: 0.05)
+        answerDocker(running: "postgres\nredis\nweb\nqueue\nkinhintask-r1-1\n")
+        let execution = try await executor().start(request(task))
+        try await execution.destroy()
+        answerDocker(running: (1...4).map { "kinhin-runner-\($0)\n" }.joined())
+        do {
+            _ = try await executor().start(request(task))
+            XCTFail("expected no slot")
+        } catch {
+            XCTAssertTrue(error is TaskSlotError, "\(error)")
+        }
+    }
+
+    func testASweepRemovesALeftoverDockerContainer() async throws {
+        shell.scriptedResponses = [
+            ScriptedResponse(whenContains: "ps", ShellResult(exitCode: 0, stdout: "kinhintask-d-1\nweb\n", stderr: ""))
+        ]
+        try leaveBehind("kinhintask-d-1", runtime: .docker)
+        await executor().sweepLeftovers()
+        XCTAssertEqual(
+            shell.calls.filter { $0.contains("rm") }, [["/fake/docker", "rm", "--force", "kinhintask-d-1"]])
+        XCTAssertEqual(records, [])
     }
 
     func testCancelMakesWaitThrow() async throws {
@@ -174,7 +333,7 @@ final class VMTaskExecutorTests: XCTestCase {
         await execution.cancel()
         // The fake's script may already be over; a cancelled wait must never report success after the fact.
         do { _ = try await execution.wait() } catch { XCTAssertTrue(error is CancellationError) }
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertTrue(tart.deleteCalls.contains("kinhintask-r1-1"))
     }
 
@@ -259,7 +418,7 @@ final class VMTaskExecutorTests: XCTestCase {
         XCTAssertEqual(records, ["kinhintask-r1-1.json"])
         await executor().sweepLeftovers()
         XCTAssertNotNil(tart.vms["kinhintask-r1-1"], "a live run is left alone")
-        await execution.destroy()
+        try await execution.destroy()
         XCTAssertEqual(records, [])
     }
 

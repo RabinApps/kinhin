@@ -33,10 +33,11 @@ extension PartialConfig {
         var concurrency: String?
         var missed: String?
         var env: [String: String]?
-        var secrets: [String: String]?
+        var secrets: [String: TaskSecret]?
         var network: [String]?
         var artifacts: [String]?
         var allowRead: [String]?
+        var inspectTLS: Bool?
         var notify: Bool?
 
         init() {}
@@ -45,6 +46,7 @@ extension PartialConfig {
             case name, run, schedule, runtime, image, isolation, profile, timeout, retries, concurrency, missed
             case env, secrets, network, artifacts, notify
             case allowRead = "allow_read"
+            case inspectTLS = "inspect_tls"
         }
     }
 
@@ -125,6 +127,7 @@ extension ConfigLoader {
         task.allowRead = try (partial.allowRead ?? []).map {
             try validateTaskReadPath($0, key: "\(key).allow_read")
         }
+        task.inspectTLS = partial.inspectTLS ?? false
         task.notify = partial.notify ?? true
         try checkTaskCombination(task, key: key)
         return task
@@ -137,14 +140,26 @@ extension ConfigLoader {
                 throw ConfigError.invalid("\(key): profile applies to the sandbox; remove it with isolation none")
             }
             if task.runtime != nil || task.image != nil {
-                throw ConfigError.invalid("\(key): isolation none runs on this Mac; remove runtime and image")
+                throw ConfigError.invalid(
+                    "\(key): isolation none runs on this \(HostPlatform.noun); remove runtime and image")
             }
             if !task.network.isEmpty {
                 throw ConfigError.invalid("\(key): network cannot be enforced with isolation none; remove it")
             }
         }
+        if let name = task.secrets.filter({ $0.value.env }).keys.sorted().first, !task.isolation.allowsEnvSecrets {
+            throw ConfigError.invalid(
+                "\(key).secrets.\(name): env: true needs isolation strict, because under isolation "
+                    + "\(task.isolation.rawValue) another job of your user can read the environment")
+        }
         if !task.allowRead.isEmpty, !task.runsSandboxed {
             throw ConfigError.invalid("\(key): allow_read applies to the sandbox; remove it")
+        }
+        if task.inspectTLS, !task.runsSandboxed {
+            throw ConfigError.invalid("\(key): inspect_tls applies to the sandbox; remove it")
+        }
+        if task.inspectTLS, task.network.isEmpty, task.profile != .node {
+            throw ConfigError.invalid("\(key): inspect_tls needs network hosts to inspect; add network or remove it")
         }
         if task.image != nil, task.runtime == nil || task.runtime == .sandboxed {
             throw ConfigError.invalid("\(key).image needs runtime tart, container or docker")
@@ -228,13 +243,14 @@ extension ConfigLoader {
         return raw
     }
 
-    /// `secrets:` maps a name (letters, digits, `_`: the name of the file the run reads) to a Keychain item; the value
-    /// is never in the config file.
-    private static func parseTaskSecrets(_ raw: [String: String], key: String) throws -> [String: String] {
-        var result: [String: String] = [:]
-        for (name, item) in raw {
+    /// `secrets:` maps a name (letters, digits, `_`: the name of the file, and of the environment variable when
+    /// `env: true`) to a Keychain item; the secret value is never in the config file.
+    private static func parseTaskSecrets(_ raw: [String: TaskSecret], key: String) throws -> [String: TaskSecret] {
+        var result: [String: TaskSecret] = [:]
+        for (name, secret) in raw {
             try validateEnvName(name, key: key)
-            result[name] = try validateKeychainName(item, key: "\(key).\(name)")
+            let item = try validateKeychainName(secret.keychain, key: "\(key).\(name)")
+            result[name] = TaskSecret(keychain: item, env: secret.env)
         }
         return result
     }

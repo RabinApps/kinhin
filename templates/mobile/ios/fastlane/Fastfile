@@ -79,23 +79,43 @@ def build_maui_ipa
   ipa
 end
 
-platform :ios do
-  before_all do
-    setup_ci if ENV["CI"] # temporary keychain on CI runners
-  end
+# On CI, runs the block with a temporary keychain for the certificates match installs, and deletes it afterwards, also when
+# the lane fails. setup_ci alone leaves it behind, unlocked by an empty password, where a later job of the same user could
+# sign with it. Each run has its own, and the user's default keychain stays as it is. Set MATCH_KEYCHAIN_NAME to use yours.
+def with_ci_keychain
+  return yield if presence(ENV["CI"]).nil? || presence(ENV["MATCH_KEYCHAIN_NAME"])
 
+  ENV.delete("MATCH_KEYCHAIN_NAME") # setup_ci takes an empty one for a name
+  name = presence(ENV["FL_SETUP_CI_KEYCHAIN_NAME"]) || "kinhin-mobile-#{Process.pid}-#{rand(1 << 32).to_s(16)}"
+  begin
+    setup_ci(keychain_name: name, set_default_keychain: false)
+    yield
+  ensure
+    begin
+      delete_keychain(name: name) if File.exist?(File.expand_path("~/Library/Keychains/#{name}-db"))
+    rescue StandardError => e
+      UI.error("Could not delete the temporary keychain #{name}: #{e.message}")
+    end
+    ENV.delete("MATCH_KEYCHAIN_NAME")
+    ENV.delete("MATCH_KEYCHAIN_PASSWORD")
+  end
+end
+
+platform :ios do
   desc "Build a signed IPA and upload it to TestFlight"
   lane :beta do
     api_key = app_store_api_key
     require_env!("MATCH_GIT_URL", "MATCH_PASSWORD")
-    match(api_key: api_key, readonly: true)
+    with_ci_keychain do
+      match(api_key: api_key, readonly: true)
 
-    ipa = prebuilt_ipa_path || (presence(ENV["MAUI_PROJECT"]) ? build_maui_ipa : nil)
-    build_app(build_options) unless ipa
+      ipa = prebuilt_ipa_path || (presence(ENV["MAUI_PROJECT"]) ? build_maui_ipa : nil)
+      build_app(build_options) unless ipa
 
-    upload = { api_key: api_key, skip_waiting_for_build_processing: true }
-    upload[:ipa] = ipa if ipa
-    upload_to_testflight(upload)
+      upload = { api_key: api_key, skip_waiting_for_build_processing: true }
+      upload[:ipa] = ipa if ipa
+      upload_to_testflight(upload)
+    end
   end
 
   desc "Upload the latest processed build to the App Store (metadata and screenshots skipped)"

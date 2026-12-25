@@ -16,15 +16,17 @@ public enum Maturity: String, Sendable, Equatable {
 }
 
 /// The one table of what is live-tested. The app's "untested" and "experimental" badges and the
-/// docs (`docs/app.md`, via `scripts/docs-sync.sh`) both read it, so promoting
-/// a forge or runtime means editing the two lists below and nothing else.
+/// docs (`docs/app.md`, via `scripts/docs-sync.sh`) both read it. Promoting a forge means moving it between the
+/// two lists below, and updating the first lines of `kinhin help` (`HelpRenderer`) and the hand-written docs, skills
+/// and site text by hand.
 ///
 /// Keep each list on a single line: the docs generator parses them.
 public enum MaturityTable {
-    /// Forges run against the real service.
-    public static let liveTestedForges: [ForgeID] = [.github, .gitea, .forgejo, .gitlab]
-    /// Forges on hold until there is more interest (docs/forges.md, Experimental forges).
-    public static let experimentalForges: [ForgeID] = [.azuredevops, .buildkite, .bitbucket, .kinhinRelay]
+    /// Forges run against the real service, though not all on every runtime (docs/forges.md, What has been tested).
+    // swift-format-ignore
+    public static let liveTestedForges: [ForgeID] = [.github, .gitea, .forgejo, .gitlab, .azuredevops, .buildkite, .bitbucket]
+    /// Forges that are implemented but not yet run against the real service.
+    public static let experimentalForges: [ForgeID] = [.kinhinRelay]
     /// Runtimes run for real. `tart` here means macOS VMs; Tart serving Linux VMs is `tartLinux`.
     public static let liveTestedRuntimes: [RuntimeID] = [.tart, .appleContainer, .docker, .host]
     /// Tart serving Linux VMs (a Linux base image), run for real by the end-to-end suite.

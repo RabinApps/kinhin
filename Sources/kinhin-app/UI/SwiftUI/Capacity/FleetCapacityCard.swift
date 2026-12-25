@@ -22,6 +22,10 @@ struct FleetCapacityCard: View {
                 capacityStepper("Jobs per VM", "runners-per-vm", \.runnersPerVM, 1...8, Field.runnersPerVM)
                 capacityStepper("Look for jobs every (s)", "poll", \.pollInterval, 5...300, Field.pollInterval)
             }
+            if let sharing = model.strictSharing {
+                StatusText(verbatim: Self.message(for: sharing), style: .warn)
+                    .accessibilityIdentifier("runners-per-vm-strict")
+            }
             HStack(alignment: .top, spacing: Spacing.xxl) {
                 Toggle(
                     "Resume on its own once the queue is empty",
@@ -48,6 +52,26 @@ struct FleetCapacityCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("fleet-capacity-card")
+    }
+
+    /// What "Jobs per VM" above 1 does under `strict`, shown below the steppers.
+    static func message(for sharing: StrictSharing) -> String {
+        switch sharing {
+        case .macOSVMs:
+            return String(
+                localized:
+                    "Jobs share each strict macOS VM as separate guest users without sudo, with no VM boundary between them. Linux VMs and containers take one job each.",
+                bundle: .l10n, comment: "Fleet capacity; shown when Jobs per VM is above 1 under strict isolation")
+        case .heldByAccounts(let accounts):
+            let names = accounts.map { "\($0.name) (\($0.forge.displayName))" }.formatted(.list(type: .and))
+            return String(
+                localized: "Held at 1: \(names) can't share a strict VM, so every VM and container takes one job.",
+                bundle: .l10n, comment: "Fleet capacity; %@ is a list of accounts, each as name (forge)")
+        case .noMacOSVM:
+            return String(
+                localized: "Held at 1: strict shares only macOS VMs. Linux VMs and containers take one job each.",
+                bundle: .l10n, comment: "Fleet capacity; Jobs per VM is above 1 but no VM here can be shared")
+        }
     }
 
     private func capacityGroup<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content)

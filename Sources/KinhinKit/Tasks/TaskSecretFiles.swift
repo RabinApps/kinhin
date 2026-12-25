@@ -1,8 +1,9 @@
 import Foundation
 
 /// A run's `secrets:`, as owner-only files in a directory of the run's own, one per secret and named after it. The
-/// task finds them through `KINHIN_SECRETS_DIR`. A value is never put in the task's environment or on a command line:
-/// a sandboxed task can read both of those for other processes, including another task's.
+/// task finds them through `KINHIN_SECRETS_DIR`. A value never goes on a command line. It enters the task's environment
+/// only when its `secrets:` entry sets `env: true` (`TaskRunner`), because a sandboxed task running as your own user
+/// can read the environment of other processes of that user, including another task's.
 enum TaskSecretFiles {
     /// Holds the directory, never a value.
     static let variable = "KINHIN_SECRETS_DIR"
@@ -25,8 +26,10 @@ enum TaskSecretFiles {
         for run in runs {
             let lock = run.appendingPathComponent(ownerLockName)
             let secrets = run.appendingPathComponent(directoryName, isDirectory: true)
-            guard fileManager.fileExists(atPath: lock.path), !FileLock.isHeld(lock) else { continue }
-            SandboxReaper(directory: SandboxTaskDirectory(root: run)).reap()
+            if fileManager.fileExists(atPath: lock.path), FileLock.isHeld(lock) { continue }
+            let directory = SandboxTaskDirectory(root: run)
+            SandboxReaper(directory: directory).reap()
+            directory.removeSockets()
             if fileManager.fileExists(atPath: secrets.path) { remove(secrets) }
         }
     }

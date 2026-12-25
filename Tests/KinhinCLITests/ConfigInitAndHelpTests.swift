@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 @testable import kinhin
 
 final class ConfigInitAndHelpTests: XCTestCase {
@@ -26,7 +27,7 @@ final class ConfigInitAndHelpTests: XCTestCase {
 
         // The written file must parse back as the template (no accounts yet).
         let yaml = try String(contentsOf: configURL, encoding: .utf8)
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertTrue(cfg.accounts.isEmpty, "the template starts with no accounts")
     }
 
@@ -59,7 +60,7 @@ final class ConfigInitAndHelpTests: XCTestCase {
         try ConfigCommands.configInit(["--force"], configURL: configURL)
 
         let yaml = try String(contentsOf: configURL, encoding: .utf8)
-        let cfg = try ConfigLoader.parse(yaml)
+        let cfg = try ConfigLoader.parse(yaml, host: .macOS())
         XCTAssertTrue(cfg.accounts.isEmpty, "--force must replace the file with the template")
     }
 

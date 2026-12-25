@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// `http://` instances need `allow_insecure_http: true` on the account.
 final class InsecureHTTPAccountConfigTests: XCTestCase {
@@ -10,7 +11,7 @@ final class InsecureHTTPAccountConfigTests: XCTestCase {
             labels: [macos]
             accounts:
             \(account)
-            """)
+            """, host: .macOS())
     }
 
     private func message(_ account: String) -> String {

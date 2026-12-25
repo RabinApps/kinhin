@@ -161,13 +161,13 @@ struct TelemetryTests {
             let pid = daemon.processID
 
             // Unchanged settings: the reload succeeds and the listener keeps answering.
-            let same = try await sandbox.kinhin(["config", "reload"], timeout: 60)
+            let same = try await sandbox.kinhin(["config", "reload", "--yes"], timeout: 60)
             #expect(same.ok, "reload: \(same.output)")
             #expect(await Self.scrape(first)?.ok == true)
 
             // Moved: the old port is released, the new one serves, and it is the same daemon process.
             try write(listener(second))
-            let moved = try await sandbox.kinhin(["config", "reload"], timeout: 60)
+            let moved = try await sandbox.kinhin(["config", "reload", "--yes"], timeout: 60)
             #expect(moved.ok, "reload: \(moved.output)")
             try await eventually("the new listener", timeout: 30, interval: 1) {
                 await Self.scrape(second)?.ok == true ? true : nil as Bool?
@@ -179,7 +179,7 @@ struct TelemetryTests {
 
             // Off: nothing is bound any more.
             try write("  enabled: false\n  prometheus_listen: 127.0.0.1:\(second)")
-            let off = try await sandbox.kinhin(["config", "reload"], timeout: 60)
+            let off = try await sandbox.kinhin(["config", "reload", "--yes"], timeout: 60)
             #expect(off.ok, "reload: \(off.output)")
             try await eventually("the listener to close", timeout: 30, interval: 1) {
                 E2E.isListening(port: second) ? nil : true as Bool?
@@ -187,7 +187,7 @@ struct TelemetryTests {
 
             // And back on, on the first port again (a released port can be reused at once).
             try write(listener(first))
-            #expect(try await sandbox.kinhin(["config", "reload"], timeout: 60).ok)
+            #expect(try await sandbox.kinhin(["config", "reload", "--yes"], timeout: 60).ok)
             try await eventually("the listener to come back", timeout: 30, interval: 1) {
                 await Self.scrape(first)?.ok == true ? true : nil as Bool?
             }
@@ -206,7 +206,7 @@ struct TelemetryTests {
                 await Self.scrape(port)?.ok == true ? true : nil as Bool?
             }
             try sandbox.writeConfig(Self.telemetry("  enabled: true\n  protocol: carrier-pigeon"))
-            let bad = try await sandbox.kinhin(["config", "reload"], timeout: 60)
+            let bad = try await sandbox.kinhin(["config", "reload", "--yes"], timeout: 60)
             #expect(bad.status == 3, "exit \(bad.status): \(bad.output)")
             #expect(bad.output.contains("telemetry.protocol"), "\(bad.output)")
             #expect(await Self.scrape(port)?.ok == true, "the running daemon keeps its telemetry")

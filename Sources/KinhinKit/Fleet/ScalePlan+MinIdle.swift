@@ -42,7 +42,8 @@ extension ScalePlan {
     /// and the image a new slot clones are worked out per image. Off, the plan is exactly what it was before
     /// `min_idle`.
     static func imageAware(_ input: Input) -> Bool {
-        input.perAccount.images.count > 1 || input.minIdle.contains { $0.key.runtime == .tart && $0.value > 0 }
+        input.perAccount.images.count > 1 || (input.runnersPerVM > 1 && input.singleRunner.dependsOnImage)
+            || input.minIdle.contains { $0.key.runtime == .tart && $0.value > 0 }
     }
 
     // MARK: - Demand per key
@@ -64,7 +65,7 @@ extension ScalePlan {
         } else {
             jobs = input.demand.values.reduce(0) { $0 + ($1[key.runtime] ?? 0) }
         }
-        return Int(ceil(Double(jobs) / Double(max(1, input.runnersPerVM))))
+        return Int(ceil(Double(jobs) / Double(input.jobsPerInstance(key))))
     }
 
     /// Instances of `key` among `records` that are, or will be, free for its jobs: starting or registered and idle
@@ -176,10 +177,7 @@ extension ScalePlan {
         let warm = all.filter { $0.phase == .warm }.sorted { $0.createdAt < $1.createdAt }
         // Counted like `make` counts them: pooled clones still in flight belong to the warm pool, not the fleet.
         let active = all.filter { $0.phase != .warm && $0.pooled != true }
-        let queueDepth = input.demand.values.reduce(0) { $0 + $1.values.reduce(0, +) }
-        let desired = Autoscaler.desiredCount(
-            queueDepth: queueDepth, minRunners: input.minRunners, maxRunners: input.maxRunners,
-            capacityCap: input.capacityCap, runnersPerVM: max(1, input.runnersPerVM))
+        let desired = desiredCount(input) + active.count { $0.retiring == true }
         let ready =
             active.count > desired ? scaleDown(active: active, surplus: active.count - desired, input: input) : []
         return warm.map(\.id) + ready

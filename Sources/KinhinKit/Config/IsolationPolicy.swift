@@ -83,7 +83,7 @@ public struct IsolationPolicy: Sendable, Equatable {
     }
 
     /// The policy for `mode`; `explicit` says whether the user chose it.
-    /// `strictRunnersPerVM` is how many runners a `strict` guest hosts (`strict_runners_per_vm` after
+    /// `strictRunnersPerVM` is how many runners a `strict` guest hosts (`runners_per_vm` after
     /// `KinhinConfig.strictRunnersPerVMInForce`): 1 keeps the VM boundary around every job, more share a VM as
     /// separate guest users. It plays no part in the other modes.
     public static func make(
@@ -116,10 +116,10 @@ public struct IsolationPolicy: Sendable, Equatable {
     /// What a route gets when nobody resolved a policy: trusted code, `shared` behaviour.
     public static let standard = make(.shared, explicit: false)
 
-    /// The runners one guest hosts: `strict` says so itself (`runners_per_vm` plays no part), the other modes take
-    /// the configured figure.
+    /// The runners one guest hosts: the configured figure, except that `strict` allows only as many as it was made
+    /// with (`strictRunnersPerVM`).
     public func effectiveRunnersPerVM(_ configured: Int) -> Int {
-        mode == .strict ? (maxRunnersPerVM ?? 1) : configured
+        mode == .strict ? max(1, min(configured, maxRunnersPerVM ?? 1)) : configured
     }
 
     /// Whether this policy puts several runners, each its own guest user, in one `strict` guest.
@@ -178,7 +178,7 @@ extension KinhinConfig {
 // MARK: - Forges
 
 extension AccountConfig {
-    /// Whether this account's runners may share a `strict` guest (`strict_runners_per_vm`): they must each run as their
+    /// Whether this account's runners may share a `strict` guest (`runners_per_vm` above 1): they must each run as their
     /// own guest user (`ForgeID.hasPerRunnerUsers`), take one job and be registered up front. GitHub scale sets are
     /// out (GitHub does not hand a second job to another idle runner of one VM), and so are GitLab (whose runner token
     /// is revoked and retired per single runner) and Buildkite (one job acquisition per instance).
@@ -192,15 +192,15 @@ extension AccountConfig {
 }
 
 extension KinhinConfig {
-    /// Accounts that keep `strict` at one runner per VM whatever `strict_runners_per_vm` says.
+    /// Accounts that keep `strict` at one runner per VM whatever `runners_per_vm` says.
     public var accountsHoldingStrictToOneRunner: [AccountConfig] {
         accounts.filter { !$0.supportsStrictSharedGuest }
     }
 
-    /// `strict_runners_per_vm` where it can apply: one figure serves the whole scale plan, so one account that cannot
+    /// `runners_per_vm` where `strict` can apply it: one figure serves the whole scale plan, so one account that cannot
     /// share a guest holds every `strict` guest to one runner.
     public var strictRunnersPerVMInForce: Int {
-        accountsHoldingStrictToOneRunner.isEmpty ? max(1, strictRunnersPerVM) : 1
+        accountsHoldingStrictToOneRunner.isEmpty ? max(1, runnersPerVM) : 1
     }
 }
 

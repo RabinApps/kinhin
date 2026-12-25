@@ -16,12 +16,21 @@ each job between them.
 | **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
+## Which runtimes each host has
+
+| Runtime             | Mac (Apple Silicon) | Linux (arm64 or x86_64) |
+| ------------------- | ------------------- | ----------------------- |
+| **Tart**            | Yes                 | No                      |
+| **apple/container** | Yes                 | No                      |
+| **Docker**          | Yes                 | Yes                     |
+| **Host**            | Yes                 | No                      |
+
 Each runner is bound to the image its job resolved to: the base image, or a derived image for the project's
 [toolchains](toolchains.md#per-project-toolchains). Neither Linux container runtime bakes toolchains; jobs install them
-with [`kinhin-toolchain install`](toolchains.md#per-job-toolchains). Every baked Linux image (Apple container, Docker and
-a [tart Linux VM](#tart-linux-vms)) carries `git` and `jq` next to the runner agents — what `actions/checkout`,
-`git ls-files` and JSON-piping workflow steps expect on any CI host; an image baked by an older build gains them only
-after a re-bake (`kinhin image prepare --container`, `--docker`, or `--source <name>` for a tart Linux VM).
+with [`kinhin-toolchain install`](toolchains.md#per-job-toolchains). Baked Linux container images (Apple container and
+Docker) include `git`, `jq`, `sudo`, `unzip`, `zsh` and `rsync` next to the runner agents. The last two let the default
+container image run Bitbucket Linux steps. Older container images need a re-bake (`kinhin image prepare --container`,
+`--container --pool NAME` or `--docker`). Tart Linux VM images do not include `zsh` or `rsync` by default.
 
 ## macOS (Tart)
 
@@ -144,7 +153,8 @@ Cancelling is safe by construction:
 What is kept, on purpose: the downloaded base image in tart's registry cache (the expensive part — the next bake starts
 from it), toolchain downloads written through the shared cache, and Docker's/container's own build cache (`container builder stop && container builder delete` empties the latter, and so does `kinhin image prepare --container --clean-builder` after a successful bake; the cache can reach about 100 GB for a 31 GB base). `kinhin
 image prepare` also sweeps up `kinhin-prepare-tmp-*` VMs left by an earlier crashed bake before it starts, and
-`kinhin cleanup --vms` lists and removes them as "image-build scratch VMs".
+`kinhin cleanup --vms` lists and removes them as "image-build scratch VMs". It also removes leftover
+[Bitbucket runners on this Mac](forges/bitbucket.md#how-strict-runs-a-step) with their VMs.
 
 ### Seeing and removing installed images
 
@@ -190,7 +200,7 @@ doctor never offers a sweep the command would refuse).
 
 By default Tart puts every VM on one shared network, so a job can reach other runner VMs and your LAN. If jobs can
 include code you don't fully trust (fork PRs, outside contributors), turn on Softnet. `isolation: strict`, the default
-when `isolation:` is unset (unreleased, see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
+when `isolation:` is unset (see [Isolation](isolation.md)), requires it for every Tart VM; with `shared` or
 `none`, you choose:
 
 ```yaml
@@ -206,6 +216,9 @@ VM, and `kinhin doctor` says to upgrade it. Softnet needs a one-time setup:
 brew install openai/tools/softnet
 sudo chown root "$(readlink -f "$(which softnet)")" && sudo chmod u+s "$(readlink -f "$(which softnet)")"
 ```
+
+The second line makes Softnet run as root when Tart starts it, because Softnet needs root to filter each VM's network
+traffic. It asks for your password once. [Installing Softnet](install.md#installing-softnet) explains the step in full.
 
 Repeat the `chown`/`chmod` after `brew upgrade softnet`. (A passwordless-sudo rule for the resolved binary path also
 works.) kinhin refuses to start with `tart_softnet: true` if `softnet` isn't installed, rather than silently using the
@@ -248,7 +261,7 @@ Linux jobs can run three ways:
 | Density               | High                                | Highest (bounded by `max_slots`)         | Lowest (bounded by VM shapes)                      |
 | Disk per instance     | 8 GB (`disk_gb` on `container:` or a pool) | 8 GB                                | 50 GB planning default (`disk_gb`); `vm.disk_gb` grows the real disk |
 | amd64                 | Yes, under Rosetta (`platform`)     | Yes, emulated                            | No                                                 |
-| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Only tart                                          |
+| Needs                 | The `container` CLI and its service | Docker Desktop, OrbStack or colima       | Tart, and Softnet under `strict`                   |
 | Mixes with macOS jobs | Yes                                 | Yes                                      | Yes — a tart fleet can serve macOS and Linux VMs together when using named images with distinct labels |
 | Best for              | The default for Linux CI            | Teams already running Docker             | Full control: your distro, system services, `sudo` |
 
@@ -336,7 +349,7 @@ limit. So with `docker: true`, kinhin runs a pull-through cache of Docker Hub an
 
 It can be on by default, unlike the shared toolchain cache (`share_cache`), because jobs cannot write to it: a
 pull-through cache only stores what Docker Hub serves, and Docker checks every layer against the digest it asked for,
-so one job cannot plant an image for the next. Only Docker Hub images go through it; other registries (`ghcr.io`,
+so one job cannot plant an image for the next. The registry's debug port answers only inside its own container. Only Docker Hub images go through it; other registries (`ghcr.io`,
 `quay.io`, …) are pulled directly. amd64 pools use it too (the cache stores every architecture an image has).
 
 To keep Docker but skip the cache, give `docker:` a mapping: `docker: { cache: false }`, on `container:` or on one
@@ -535,7 +548,14 @@ docker:
   max_slots: 8 # hard cap on concurrent container slots
   platform: "linux/arm64" # default; "linux/amd64" runs under emulation
   provision_script: "~/kinhin/provision-linux.sh" # optional: run as root in the image after the agents install
+  disk_gb: 50 # optional: the step folders' disk of a strict Bitbucket runner on a Linux host
 ```
+
+`disk_gb` sizes only the disk of a Bitbucket runner that `strict` keeps on a Linux host, outside its Docker steps
+([Docker steps on a Linux host](forges/bitbucket.md#docker-steps-on-a-linux-host)). It must be at least 1.
+
+On a Mac this runtime needs `isolation: shared` (or `none`): `strict`, the default, refuses it there, because every container
+shares your Docker provider's one Linux VM. On a Linux host `strict` accepts it.
 
 Install a provider with `kinhin setup repair docker` (Docker Desktop by default; `--method orbstack` or `--method colima`
 for the others), see [Installing a Linux runtime](install.md#installing-a-linux-runtime). kinhin never starts or configures
@@ -700,16 +720,15 @@ lowest-numbered free volume of its pool, which may be another one.
 ## How usage is measured
 
 The app and `kinhin status` show live CPU and RAM per instance (see
-[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)). Each runtime is read from the host side:
+[Live CPU and RAM usage](app.md#live-cpu-and-ram-usage)):
 
 | Runtime              | Source                                   | CPU                                        | RAM                             |
 | -------------------- | ---------------------------------------- | ------------------------------------------ | ------------------------------- |
-| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Resident memory of that process, against the configured `vm.memory_gb` |
+| **Tart** (macOS, Linux VMs) | `ps` on the VM's `tart run` process | Percent of one core, from the change in CPU time between samples (can exceed 100%) | Memory used inside the guest or, when that cannot be read, resident memory of that process. Against the configured `vm.memory_gb` |
 | **Docker**           | `docker stats --no-stream`               | Percent of one core                        | Used / limit                    |
 | **apple/container**  | `container stats`                        | Not shown (the CLI only exposes a cumulative counter) | Used / limit         |
 
-For tart these are the host's view of the VM process, not metrics from inside the guest. CPU appears from the second
-sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
+For tart, CPU is the host's view of the VM process. CPU appears from the second sample. Samples are cached for about 2 seconds, so several readers (the app, the CLI) share one stats command. Only
 active instances are measured.
 
 ## Per-repo and per-workflow routing
@@ -729,9 +748,32 @@ runtimes:
       runtime: appleContainer
 ```
 
+```mermaid
+flowchart TB
+    %% kinhin: view=flat title="How kinhin picks the pool for a job"
+    job["Queued job"] --> workflow{"Workflow route?"}
+    workflow -- no --> repo{"Repo route?"}
+    repo -- no --> label{"Pool label in runs-on?"}
+    label -- no --> fallback["The default pool"]
+    workflow -- yes --> match["The pool it names"]
+    repo -- yes --> match
+    label -- yes --> match
+    %% kinhin: job role=forge icon=queue
+    %% kinhin: workflow role=neutral
+    %% kinhin: repo role=neutral
+    %% kinhin: label role=neutral
+    %% kinhin: match role=kinhin icon=check
+    %% kinhin: fallback role=host icon=box
+```
+
+Two kinds of job differ. A GitHub scale-set job goes to the pool its scale set belongs to, whatever the routes say. A job
+that asks for `x64` and reaches the end goes to a pool with x64 runners if the default pool has none. With `placement:` on,
+[general names](scaling.md#general-names-run-a-job-wherever-there-is-room) such as `kinhin` are turned into one pool first.
+
 Precedence: **workflow route → repo route → `runs-on:` label → default**. Capacity is split by the `budget` weights —
-each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow — and
-`kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you
+each runtime gets its share of the host's CPU cores and of its RAM, and may only run what both allow, counted at that
+runtime's own slot shape (a small Docker slot is not charged as a Tart VM). The fleet's capacity cap is the sum of those
+counts, and `kinhin status` shows the result. If a split would leave a configured route with zero capacity, the app warns you
 before you can save it.
 
 Manage routes in **Advanced → Routing** (pools with a live health chip, the named
@@ -758,7 +800,8 @@ runtimes:
 - Nothing is stopped to give room back. A job that arrives after its room was borrowed waits for a runner to finish.
 - Every start, Tart included, must fit in what the Mac has left after the reserve. A warm VM no job claims is removed
   when its room is needed.
-- `max_runners`, the capacity cap, a container pool's `max:`, `docker.max_slots` and free disk still apply.
+- `max_runners`, the capacity cap (the sum of each runtime's own count at its own slot shape; see
+  [Capacity](scaling.md#capacity)), a container pool's `max:`, `docker.max_slots` and free disk still apply.
 - `kinhin status` keeps showing the shares, so more containers than the share is expected.
 - A fleet with one runtime has no shares, so the setting does nothing there.
 
@@ -818,7 +861,7 @@ It:
 Windows CI jobs cannot run locally on a Mac through kinhin's container runtimes, and **Windows containers are not an option on macOS at all**.
 
 - **`microsoft/windows` / `mcr.microsoft.com/windows` are Windows Server containers.** They share the Windows NT kernel with the host and need a Windows host kernel (and, for process isolation, a matching host build). Docker Desktop on macOS runs a Linux VM and has no Windows container mode, so it cannot pull or run these images. There is no way to switch Docker Desktop on a Mac into Windows-container mode.
-- **"Windows in a container" projects (e.g. `dockur/windows`) are not Windows containers.** They are full VMs (QEMU/KVM) packaged to run inside a Linux Docker container, using `/dev/kvm` from the Linux host. Docker Desktop on macOS does not expose `/dev/kvm` to containers, and Apple's `container` CLI is a microVM runtime — not a KVM host — so neither can run these. Macs also have no Linux KVM to pass down in the first place. Even where KVM is available, the result is a full Windows VM, not a lightweight Windows container.
+- **"Windows in a container" projects (e.g. `dockur/windows`) are not Windows containers.** They are full VMs (QEMU/KVM) packaged to run inside a Linux Docker container, using `/dev/kvm` from the Linux host. Docker Desktop on macOS does not expose `/dev/kvm` to containers. Apple's `container` CLI has no KVM with its stock kernel; `container run --virtualization --kernel <Image>` with a KVM-enabled arm64 kernel does expose `/dev/kvm`, but only for arm64 guests, strict isolation refuses both flags, and kinhin has not run a Windows guest that way (see [iOS on Linux](https://github.com/RabinApps/kinhin/blob/main/docs/plans/ios-on-linux.md) for the probe). An x86 Windows guest would still be fully emulated. Even where KVM is available, the result is a full Windows VM, not a lightweight Windows container.
 
 **If you need Windows CI on a Mac fleet, the realistic local path is a Windows VM on Apple Silicon**, driven by kinhin as a fleet runtime — see [Windows VMs on Apple Silicon](https://github.com/RabinApps/kinhin/blob/main/docs/plans/windows-vms-apple-silicon.md). That plan is substrate-probed and not yet implemented; the gating question is a bootable Windows ARM guest source (Parallels template/ISO, or a scripted hypervisor backend) and the per-forge Windows runner install/registration story.
 

@@ -65,6 +65,8 @@ public struct RepoRoute: Sendable, Equatable {
     /// How isolated this route's runners must be (`isolation:` resolved for the job's origin). `.standard` = the
     /// pre-isolation behaviour for trusted code.
     public let isolation: IsolationPolicy
+    /// Its runner stays on this Mac and gets a fresh VM per step (`OutsideRunner`).
+    let outsideRunner: Bool
 
     /// What the runner gets of the toolchain cache: nothing unless `cacheMount` asks and the policy allows.
     var cacheAccess: CacheAccess { cacheMount ? isolation.cache : .off }
@@ -72,8 +74,9 @@ public struct RepoRoute: Sendable, Equatable {
     public init(
         repo: String, image: String, ephemeral: Bool, bootTimeout: Int, cacheMount: Bool = false,
         toolchains: KinhinConfig.ToolchainsConfig? = nil, cacheScope: String? = nil, runnerUserSudo: Bool = false,
-        runnerSandbox: Bool = false, isolation: IsolationPolicy = .standard
+        runnerSandbox: Bool = false, isolation: IsolationPolicy = .standard, outsideRunner: Bool = false
     ) {
+        self.outsideRunner = outsideRunner
         self.isolation = isolation
         self.repo = repo
         self.image = image
@@ -91,7 +94,7 @@ public struct RepoRoute: Sendable, Equatable {
     public static func from(
         config: KinhinConfig, image: String? = nil, toolchains: KinhinConfig.ToolchainsConfig? = nil,
         cacheMount: Bool = false, cacheScope: String? = nil, isolation: IsolationPolicy = .standard,
-        ephemeral: Bool? = nil
+        ephemeral: Bool? = nil, outsideRunner: Bool = false
     ) -> RepoRoute {
         let sandbox = config.runnerSandbox == true && isolation.mode != .strict
         return RepoRoute(
@@ -104,7 +107,8 @@ public struct RepoRoute: Sendable, Equatable {
             cacheScope: cacheScope,
             runnerUserSudo: config.runnerUserSudo == true && isolation.runnerUserSudo && !sandbox,
             runnerSandbox: sandbox,
-            isolation: isolation
+            isolation: isolation,
+            outsideRunner: outsideRunner
         )
     }
 }
@@ -133,6 +137,10 @@ public protocol Runtime: Sendable {
     /// (apple container, docker, host) return nil — registration goes
     /// through `execRegistration` with no address.
     func awaitReady(id: String, timeout: TimeInterval) async throws -> String?
+
+    /// Never connect to `id` without verifying it (`isolation: strict`). Said again for an instance an earlier process
+    /// provisioned, before anything runs in it. The default does nothing: only Tart guests are reached over a network.
+    func requireVerifiedConnections(to id: String)
 
     /// Execute the registration script inside the instance. Runtimes whose
     /// `awaitReady` returned an address dial it (SSH); the rest exec locally
@@ -185,6 +193,8 @@ public protocol Runtime: Sendable {
 }
 
 extension Runtime {
+    public func requireVerifiedConnections(to id: String) {}
+
     func state(id: String) async throws -> InstanceState {
         try await existingInstanceIDs().contains(id) ? .running : .gone
     }

@@ -35,6 +35,8 @@ public enum MobileScaffoldError: Error, Equatable, LocalizedError {
     case noPlatformFolder(framework: MobileFramework, directory: String)
     case unreadableGemfile(path: String)
     case cannotWrite(path: String, reason: String)
+    /// The project folder's path cannot go into a pipeline file as it is.
+    case unsupportedPath(String)
 
     public var errorDescription: String? {
         switch self {
@@ -46,6 +48,9 @@ public enum MobileScaffoldError: Error, Equatable, LocalizedError {
             return "\(path) exists but cannot be read"
         case .cannotWrite(let path, let reason):
             return "cannot write \(path): \(reason)"
+        case .unsupportedPath(let path):
+            return "the pipeline has to name the project folder, and \(path.debugDescription) holds characters a CI "
+                + "system or its shell would read as something else; rename it to letters, digits and . _ - + @"
         }
     }
 }
@@ -73,6 +78,9 @@ public enum MobileScaffold {
             return report(framework, platforms, writer, ci: nil, pipeline: nil)
         }
         let ci = requestedCI ?? CISystem.detect(repositoryRoot: repository)
+        guard isPipelineSafe(writer.appPath, ci: ci) else {
+            throw MobileScaffoldError.unsupportedPath(writer.appPath)
+        }
 
         try writer.gemfile()
         for platform in platforms {
@@ -87,6 +95,34 @@ public enum MobileScaffold {
                 in: directory, folder: fastlaneFolder("ios", framework: framework, in: directory), writer: &writer)
         }
         return report(framework, platforms, writer, ci: ci, pipeline: pipeline)
+    }
+
+    /// Whether `path` (a folder of the repository, so named by whoever wrote it) can stand in the pipeline for `ci`. The
+    /// templates put it into YAML, and everywhere but on GitHub into a shell command, so `$(…)`, `${{ … }}` or a quote
+    /// would run or break out there. GitHub's only needs YAML, where a space is fine.
+    static func isPipelineSafe(_ path: String, ci: CISystem) -> Bool {
+        let letters = CharacterSet(
+            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-+@/"
+                + (ci == .github ? " " : ""))
+        return path.unicodeScalars.allSatisfy(letters.contains)
+            && path.split(separator: "/").allSatisfy { !"-@ ".contains($0.first ?? "-") && $0.last != " " }
+    }
+
+    /// Whether writing to `url` stays inside `root` once the links already on disk are followed. A checkout can carry a
+    /// `fastlane` folder that is a link to anywhere; links within the repository are fine.
+    static func staysInside(_ root: URL, _ url: URL) -> Bool {
+        var existing = url
+        // A dangling link does not "exist", so ask for the link itself too.
+        while !FileManager.default.fileExists(atPath: existing.path),
+            (try? FileManager.default.destinationOfSymbolicLink(atPath: existing.path)) == nil,  // nil: not a link
+            existing.pathComponents.count > 1
+        {
+            existing = existing.deletingLastPathComponent()
+        }
+        // A link to nowhere cannot be judged, and nothing can be written through it.
+        guard FileManager.default.fileExists(atPath: existing.path) else { return false }
+        let base = root.resolvingSymlinksInPath().pathComponents
+        return Array(existing.resolvingSymlinksInPath().pathComponents.prefix(base.count)) == base
     }
 
     /// The framework a folder looks like, checked in order: Flutter, Expo, React Native, then the platform folders.
@@ -382,6 +418,8 @@ public enum MobileScaffold {
                 lines.append("  keep    \(relativePath) (exists; use --force to overwrite)")
                 return
             }
+            // The file itself may be a link: the atomic write replaces it. Its folder is followed.
+            try requireInside(destination.deletingLastPathComponent(), named: relativePath)
             if dryRun {
                 lines.append("  would write \(relativePath)")
                 return
@@ -394,6 +432,13 @@ public enum MobileScaffold {
                 throw MobileScaffoldError.cannotWrite(path: relativePath, reason: error.localizedDescription)
             }
             lines.append("  wrote   \(relativePath)")
+        }
+
+        private func requireInside(_ url: URL, named path: String) throws {
+            guard MobileScaffold.staysInside(repositoryRoot, url) else {
+                throw MobileScaffoldError.cannotWrite(
+                    path: path, reason: "a symbolic link there leads outside the repository")
+            }
         }
 
         /// The root Gemfile: created from the template when missing, otherwise fastlane is appended.
@@ -411,6 +456,8 @@ public enum MobileScaffold {
                 lines.append("  keep    Gemfile (already has fastlane)")
                 return
             }
+            // Appending follows a link.
+            try requireInside(destination, named: "Gemfile")
             if dryRun {
                 lines.append("  would append fastlane to Gemfile")
                 return

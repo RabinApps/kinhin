@@ -444,7 +444,7 @@ final class MobileScaffoldTests: XCTestCase {
     func testEveryCISystemGetsAPipelineThatCallsTheReleaseScript() throws {
         let runner: [CISystem: String] = [
             .gitea: "runs-on: [kinhin-xcode]", .forgejo: "runs-on: [kinhin-xcode]", .gitlab: "tags: [kinhin-xcode]",
-            .bitbucket: "runs-on: [self.hosted, macos, kinhin-xcode]", .azure: "demands: [kinhin_xcode]",
+            .bitbucket: "runs-on: [self.hosted, macos, kinhin.xcode]", .azure: "demands: [kinhin_xcode]",
             .buildkite: "queue: kinhin",
         ]
         for ci in CISystem.allCases {

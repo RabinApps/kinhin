@@ -12,29 +12,41 @@ export interface SidebarItem {
   items?: SidebarItem[]
 }
 
-export const siteURL = 'https://kinhin.dev'
+/**
+ * The address the site is built for: canonical links, the sitemap, feed and version links. kinhin.dev, unless the build
+ * is run with KINHIN_SITE_URL set to another address.
+ */
+export const siteURL = process.env.KINHIN_SITE_URL || 'https://kinhin.dev'
 export const repoURL = 'https://github.com/RabinApps/kinhin'
 export const siteTitle = 'kinhin'
 export const siteDescription =
-  'Your Mac is your CI and your repo is your video studio. Autoscaling ephemeral runners for GitHub, GitLab, ' +
+  'Your machine is your CI and your repo is your video studio. Autoscaling ephemeral runners for GitHub, GitLab, ' +
   'Gitea and Forgejo, plus narrated launch videos built from a config.'
 
 export const nav = [
   { text: 'Guide', link: '/guide/quick-start' },
   { text: 'Blog', link: '/blog' },
   { text: 'Docs', link: '/guide/why-kinhin' },
+  { text: 'Calculator', link: '/calculator' },
+  { text: 'Community', link: '/community' },
+  { text: 'Contact', link: '/contact' },
 ]
+
+/** App routes outside the markdown manifest that should be in the sitemap (thread pages, /community/<number>, are added there too). */
+export const staticRoutes = ['calculator', 'community', 'contact']
+
 
 export const sidebar: SidebarItem[] = [
   {
     text: 'Get started',
     items: [
+      { text: 'What is CI?', link: '/guide/what-is-ci' },
       { text: 'Why kinhin', link: '/guide/why-kinhin' },
-      { text: 'Compare to other CI', link: '/guide/compare' },
-      { text: 'Quick start', link: '/guide/quick-start' },
       { text: 'Install & updates', link: '/guide/install' },
+      { text: 'Quick start', link: '/guide/quick-start' },
       { text: 'Forge support', link: '/guide/forges' },
       { text: 'Configuration', link: '/guide/config' },
+      { text: 'Compare to other CI', link: '/guide/compare' },
     ],
   },
   {
@@ -44,8 +56,10 @@ export const sidebar: SidebarItem[] = [
       { text: 'How scaling works', link: '/guide/scaling' },
       { text: 'Toolchains & shared cache', link: '/guide/toolchains' },
       { text: 'Runner image recipes', link: '/guide/runner-images' },
+      { text: 'iOS builds on Linux (experimental)', link: '/guide/ios-on-linux-builds' },
       { text: 'Upgrading Xcode or macOS images', link: '/guide/upgrading-xcode-macos-images' },
       { text: 'Requeue and skip queued jobs', link: '/guide/requeue-skip' },
+      { text: 'Queue-clear ETA', link: '/guide/eta' },
       { text: 'Kinhin Relay (opt-in)', link: '/guide/relay' },
       { text: 'The healing agent', link: '/guide/healing' },
       { text: 'Telemetry (OpenTelemetry)', link: '/guide/telemetry' },
@@ -78,6 +92,8 @@ export const sidebar: SidebarItem[] = [
       { text: 'Security', link: '/guide/security' },
       { text: 'Isolation', link: '/guide/isolation' },
       { text: 'Tasks', link: '/guide/tasks' },
+      { text: 'Task gallery', link: '/guide/task-gallery' },
+      { text: 'Architecture diagrams', link: '/guide/architecture-diagrams' },
       { text: 'Open-source projects', link: '/guide/open-source' },
     ],
   },
@@ -116,9 +132,9 @@ export const sidebar: SidebarItem[] = [
           { text: 'GitHub', link: '/guide/forges/github' },
           { text: 'Gitea & Forgejo', link: '/guide/forges/gitea' },
           { text: 'GitLab', link: '/guide/forges/gitlab' },
-          { text: 'Buildkite (experimental)', link: '/guide/forges/buildkite' },
-          { text: 'Azure DevOps (experimental)', link: '/guide/forges/azuredevops' },
-          { text: 'Bitbucket (experimental)', link: '/guide/forges/bitbucket' },
+          { text: 'Buildkite', link: '/guide/forges/buildkite' },
+          { text: 'Azure DevOps', link: '/guide/forges/azuredevops' },
+          { text: 'Bitbucket', link: '/guide/forges/bitbucket' },
           { text: 'Kinhin Relay (experimental)', link: '/guide/forges/kinhin-relay' },
         ],
       },
@@ -145,7 +161,10 @@ export const footer = {
   links: [
     { text: 'Support kinhin', href: '/guide/support' },
     { text: 'Who uses kinhin', href: '/guide/used-by' },
+    { text: 'Contact', href: '/contact' },
     { text: 'SupDesk', href: 'https://supdesk.app/en' },
+    { text: 'Privacy', href: '/privacy' },
+    { text: 'Terms', href: '/terms' },
   ],
 }
 

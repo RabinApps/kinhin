@@ -1,12 +1,12 @@
 import Foundation
 import KinhinKit
 
-/// `kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret`: scheduled and ad-hoc tasks. The
+/// `kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret|secrets`: scheduled and ad-hoc tasks. The
 /// daemon's scheduler runs them; these commands edit the config, read the history and logs the scheduler keeps, and ask
 /// it for a run. `check` (and `run` with no daemon) executes in this process.
 enum TaskCommand {
     static let usage =
-        "usage: kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret (see kinhin task --help)"
+        "usage: kinhin task add|analyze|check|list|run|logs|enable|disable|history|set-secret|secrets (see kinhin task --help)"
 
     static func run(_ rest: [String], subcommand: String?) async throws {
         switch subcommand {
@@ -20,6 +20,7 @@ enum TaskCommand {
         case "enable": try await setEnabled(rest, enabled: true)
         case "disable": try await setEnabled(rest, enabled: false)
         case "set-secret": try setSecret(rest)
+        case "secrets": try secrets(rest)
         default: fail(usage, exit: .usage)
         }
     }
@@ -30,7 +31,8 @@ enum TaskCommand {
     static let valueFlags: Set<String> = [
         "--run", "--cron", "--timezone", "--every", "--runtime", "--image", "--profile", "--isolation", "--timeout",
         "--retries",
-        "--concurrency", "--missed", "--env", "--secret", "--network", "--artifact", "--limit", "--tail",
+        "--concurrency", "--missed", "--env", "--secret", "--env-secret", "--network", "--artifact", "--limit",
+        "--tail", "--from-file",
     ]
 
     static func operands(_ rest: [String]) -> [String] {
@@ -71,7 +73,7 @@ enum TaskCommand {
 
     // MARK: - add
 
-    static func add(_ rest: [String], configURL: URL = Paths.config) throws {
+    static func add(_ rest: [String], configURL: URL = Paths.config, host: HostFacts = .current()) throws {
         let name = taskName(rest)
         guard let command = flag("--run", in: rest) else { fail("task add needs --run COMMAND", exit: .usage) }
         var draft = TaskDraft()
@@ -92,13 +94,16 @@ enum TaskCommand {
             draft.retries = retries
         }
         draft.env = pairs(values(of: "--env", in: rest), flag: "--env")
-        draft.secrets = pairs(values(of: "--secret", in: rest), flag: "--secret")
         draft.network = values(of: "--network", in: rest)
         draft.artifacts = values(of: "--artifact", in: rest)
+        if hasFlag("--inspect-tls", in: rest) { draft.inspectTLS = true }
         if hasFlag("--no-notify", in: rest) { draft.notify = false }
         do {
+            draft.secrets = try secretEntries(
+                file: pairs(values(of: "--secret", in: rest), flag: "--secret"),
+                env: pairs(values(of: "--env-secret", in: rest), flag: "--env-secret"))
             let task = try draft.definition()
-            try TasksConfigEditor.add(task, to: configURL)
+            try TasksConfigEditor.add(task, to: configURL, host: host)
             if hasFlag("--json", in: rest) {
                 try emitJSON(task)
             } else {
@@ -117,6 +122,17 @@ enum TaskCommand {
         } catch {
             fail(error)
         }
+    }
+
+    /// The `secrets:` map from `--secret` (file only) and `--env-secret` (also an environment variable). A name given
+    /// to both is refused; the strict isolation rule is checked by `TaskDraft.definition()`.
+    static func secretEntries(file: [String: String], env: [String: String]) throws -> [String: TaskSecret] {
+        if let clash = file.keys.sorted().first(where: { env[$0] != nil }) {
+            throw CLIError("'\(clash)' is given to both --secret and --env-secret; use one", exit: .usage)
+        }
+        var entries = file.mapValues { TaskSecret(keychain: $0) }
+        for (name, item) in env { entries[name] = TaskSecret(keychain: item, env: true) }
+        return entries
     }
 
     // MARK: - list, history, logs
@@ -263,22 +279,110 @@ enum TaskCommand {
 
     // MARK: - set-secret
 
-    /// Stores the value for a `secrets:` Keychain item from a hidden prompt or `--token-stdin`.
+    /// Stores the value for a `secrets:` Keychain item from a hidden prompt, `--token-stdin`, or `--from-file`.
     static func setSecret(
         _ rest: [String], read: () -> String? = { readSecretLine() },
         save: (String, String) throws -> Void = { try KeychainTaskSecrets.save($0, item: $1) }
     ) throws {
         guard let item = operands(rest).first else { fail(usage, exit: .usage) }
-        if !hasFlag("--token-stdin", in: rest) { print("Value for '\(item)' (input hidden), then press Enter:") }
-        guard let value = read()?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
-            fail("no value entered", exit: .general)
+        let value: String
+        if let path = flag("--from-file", in: rest) {
+            do {
+                value = try String(contentsOfFile: path, encoding: .utf8).trimmingCharacters(
+                    in: .whitespacesAndNewlines)
+            } catch { fail(error) }
+        } else {
+            if !hasFlag("--token-stdin", in: rest) { print("Value for '\(item)' (input hidden), then press Enter:") }
+            guard let entered = read()?.trimmingCharacters(in: .whitespacesAndNewlines), !entered.isEmpty else {
+                fail("no value entered", exit: .general)
+            }
+            value = entered
         }
+        offerTokenEncryption()
         do {
             try save(value, item)
         } catch {
             fail(error)
         }
-        print("secret '\(item)' stored in the Keychain; reference it from a task's secrets:")
+        print("secret '\(item)' stored in \(KeychainTokenStore.savedPlace); reference it from a task's secrets:")
+    }
+
+    // MARK: - secrets
+
+    /// Manage stored secret values. Only names and status are printed; values are never shown.
+    static func secrets(_ rest: [String]) throws {
+        guard let action = operands(rest).first else {
+            fail("usage: kinhin task secrets list|delete ITEM|check ITEM|rotate ITEM", exit: .usage)
+        }
+        switch action {
+        case "list": listSecrets(rest)
+        case "delete": deleteSecret(rest)
+        case "check": checkSecret(rest)
+        case "rotate": rotateSecret(rest)
+        default: fail("unknown secrets action '\(action)'", exit: .usage)
+        }
+    }
+
+    static func listSecrets(_ rest: [String]) {
+        let config = loadConfigOrExit()
+        let items = Set(config.tasks.flatMap { $0.secrets.values.map(\.keychain) })
+        if items.isEmpty { print("no secrets referenced by any task"); return }
+        print("item\ttasks")
+        for item in items.sorted() {
+            let tasks = config.tasks.filter { $0.secrets.values.contains { $0.keychain == item } }.map { $0.name }
+                .sorted()
+            let joined = tasks.joined(separator: ", ")
+            print("\(item)\t\(joined)")
+        }
+    }
+
+    static func deleteSecret(_ rest: [String]) {
+        let item: String
+        if let i = operands(rest).dropFirst().first {
+            item = i
+        } else if let i = operands(rest).first, i != "delete" {
+            item = i
+        } else {
+            fail("usage: kinhin task secrets delete ITEM", exit: .usage)
+        }
+        do { try KeychainTaskSecrets.delete(item: item) } catch { fail(error) }
+        print("secret '\(item)' deleted")
+    }
+
+    static func checkSecret(_ rest: [String]) {
+        let item: String
+        if let i = operands(rest).dropFirst().first {
+            item = i
+        } else if let i = operands(rest).first, i != "check" {
+            item = i
+        } else {
+            fail("usage: kinhin task secrets check ITEM", exit: .usage)
+        }
+        do {
+            if try KeychainTaskSecrets().secret(item: item) != nil {
+                print("secret '\(item)': stored")
+            } else {
+                print("secret '\(item)': missing")
+            }
+        } catch { fail(error) }
+    }
+
+    static func rotateSecret(_ rest: [String]) {
+        let item: String
+        if let i = operands(rest).dropFirst().first {
+            item = i
+        } else if let i = operands(rest).first, i != "rotate" {
+            item = i
+        } else {
+            fail("usage: kinhin task secrets rotate ITEM", exit: .usage)
+        }
+        print("New value for '\(item)' (input hidden), then press Enter:")
+        guard let entered = readSecretLine()?.trimmingCharacters(in: .whitespacesAndNewlines), !entered.isEmpty else {
+            fail("no value entered", exit: .general)
+        }
+        offerTokenEncryption()
+        do { try KeychainTaskSecrets.save(entered, item: item) } catch { fail(error) }
+        print("secret '\(item)' rotated")
     }
 
     // MARK: - Helpers

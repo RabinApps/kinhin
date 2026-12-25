@@ -15,6 +15,7 @@
 - [ ] `scripts/tsan.sh` run, if this touches shared state, actors, locks or `nonisolated(unsafe)`
 - [ ] `scripts/website-check.sh` run, if `docs/` or `website/` changed
 - [ ] Tests added or updated
+- [ ] Temporary files, VMs and containers cleaned up, by the code and by you
 - [ ] `CHANGELOG.md` bullet added under `## Unreleased` for user-visible changes
 - [ ] User-facing app strings go through the String Catalog (`scripts/l10n-lint.sh`)
 

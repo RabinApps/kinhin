@@ -18,7 +18,7 @@ final class HostAgentInstallerTests: XCTestCase {
 
     private func installer(
         _ shell: FakeShell, arm64: Bool = true, gitlab: Bool = false, buildkite: Bool = false, azure: Bool = false,
-        bitbucket: Bool = false
+        bitbucket: Bool = false, os: HostOS = .macOS
     ) -> HostAgentInstaller {
         let versions = self.versions
         var forges: Set<ForgeID> = []
@@ -27,7 +27,7 @@ final class HostAgentInstallerTests: XCTestCase {
         if azure { forges.insert(.azuredevops) }
         if bitbucket { forges.insert(.bitbucket) }
         return HostAgentInstaller(
-            shell: shell, agentDir: dir, arm64: arm64, latestVersions: { versions }, including: forges)
+            shell: shell, agentDir: dir, arm64: arm64, os: os, latestVersions: { versions }, including: forges)
     }
 
     private func plant(github: Bool = false, gitea: Bool = false) throws {
@@ -49,6 +49,39 @@ final class HostAgentInstallerTests: XCTestCase {
         let intel = installer(FakeShell(), arm64: false).installScript(versions)
         XCTAssertTrue(intel.contains("actions-runner-osx-x64-2.999.0.tar.gz"))
         XCTAssertTrue(intel.contains("gitea-runner-9.9.9-darwin-amd64.xz"))
+    }
+
+    func testALinuxHostGetsTheBitbucketRunnerWithALinuxJDKAndNothingElse() throws {
+        XCTAssertEqual(installer(FakeShell(), os: .linux).installScript(versions), "set -euo pipefail")
+        try plant()
+        XCTAssertTrue(installer(FakeShell(), os: .linux).isInstalled, "no Mac agent is needed on Linux")
+        let arm = installer(FakeShell(), gitlab: true, bitbucket: true, os: .linux).installScript(versions)
+        XCTAssertTrue(arm.contains("OpenJDK25U-jdk_aarch64_linux_hotspot"), arm)
+        XCTAssertTrue(arm.contains(#"-x "\#(dir.path)/bitbucket-runner/jdk/bin/java""#), arm)
+        XCTAssertTrue(arm.contains(".sha256.txt"), "the Linux JDK is verified against Temurin's digest too")
+        for mac in ["actions-runner-osx", "darwin", "_mac_", "Contents/Home/bin/java", "gitlab-runner"] {
+            XCTAssertFalse(arm.contains(mac), mac)
+        }
+        let intel = installer(FakeShell(), arm64: false, bitbucket: true, os: .linux).installScript(versions)
+        XCTAssertTrue(intel.contains("OpenJDK25U-jdk_x64_linux_hotspot"), intel)
+        XCTAssertFalse(installer(FakeShell(), bitbucket: true, os: .linux).isInstalled)
+    }
+
+    func testAStrictRunnerLooksForTheJDKOfItsHost() throws {
+        let program = LiveOutsideRunners.program(in: dir)
+        let linux = LiveOutsideRunners(agentDirectory: dir, host: .linux)
+        XCTAssertEqual(
+            linux.missingAgent(), "the Bitbucket runner is not installed on this host: kinhin setup repair host-agent")
+        try FileManager.default.createDirectory(
+            at: program.appendingPathComponent("jdk/bin"), withIntermediateDirectories: true)
+        for file in ["runner.sh", "jdk/bin/java"] {
+            FileManager.default.createFile(
+                atPath: program.appendingPathComponent(file).path, contents: Data(),
+                attributes: [.posixPermissions: 0o755])
+        }
+        XCTAssertNil(linux.missingAgent())
+        let mac = try XCTUnwrap(LiveOutsideRunners(agentDirectory: dir, host: .macOS).missingAgent())
+        XCTAssertTrue(mac.hasPrefix("the Bitbucket runner's JDK is missing"), mac)
     }
 
     func testGitLabAgentOnlyWhenAGitLabAccountIsConfigured() throws {

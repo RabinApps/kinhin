@@ -10,6 +10,27 @@ import Observation
 final class NewTaskForm: Identifiable {
     enum Repeat: String, CaseIterable { case cron, every, manual }
 
+    struct EnvRow: Identifiable, Equatable {
+        var id = UUID()
+        var name = ""
+        var value = ""
+    }
+
+    struct SecretRow: Identifiable, Equatable {
+        var id = UUID()
+        var name = ""
+        var item = ""
+        /// The value typed for the Keychain. It stays in this sheet and is never part of `TaskDraft` or the config.
+        var value = ""
+        /// Also export the value as `$NAME` in the run's environment (`env: true`), for programs that read it there.
+        var env = false
+    }
+
+    private struct InvalidInput: LocalizedError {
+        let reason: String
+        var errorDescription: String? { reason }
+    }
+
     var name = ""
     var command = ""
     var repeats = Repeat.cron
@@ -18,13 +39,40 @@ final class NewTaskForm: Identifiable {
     var every = "6h"
     var concurrency = TaskConcurrency.forbid
     var missed = TaskMissedPolicy.skip
-    /// The three modes an executor exists for. Defaults to what a task that names no runtime gets in config.yaml.
-    var mode = TaskRunMode.virtualMachine
-    /// The runtime a VM task uses. The sandbox and unisolated modes decide their own.
+    /// The modes the sheet offers. Defaults to what a task that names no runtime gets in config.yaml.
+    var mode = TaskRunMode.virtualMachine {
+        didSet {
+            // A row ticked under another mode would make the task invalid.
+            guard !allowsEnvSecrets else { return }
+            for index in secretRows.indices { secretRows[index].env = false }
+        }
+    }
+    /// Whether the chosen mode permits a secret as an environment variable.
+    var allowsEnvSecrets: Bool { isolation.allowsEnvSecrets }
+    /// What the chosen mode is saved as. A Mac runs Docker tasks only under `shared`, because all its containers share
+    /// one kernel.
+    private var isolation: TaskIsolation {
+        switch mode {
+        case .virtualMachine, .sandboxed, .unavailable: return .strict
+        case .dockerContainer: return .shared
+        case .unisolated: return .none
+        }
+    }
+    /// The runtime a VM task uses, `.tart` or `.container`. The other modes decide their own.
     var runtime = TaskRuntimeKind.tart
     var image = ""
     var profile = SandboxProfile.generic
     var network = ""
+    /// `inspect_tls:`; it needs a host to inspect, see `canInspectTLS`.
+    var inspectTLS = false
+    /// The node profile brings its registry, so it has a host without one typed.
+    var canInspectTLS: Bool { profile == .node || !Self.hosts(network).isEmpty }
+    /// Plain variables, one row per `NAME=VALUE` entry.
+    var envRows: [EnvRow] = [EnvRow()]
+    /// Secrets, one row per `NAME` -> Keychain item entry; `value` is saved to the Keychain, not the config.
+    var secretRows: [SecretRow] = [SecretRow()]
+    /// Bumped after the model saves a typed secret, so the row's stored/missing status refreshes.
+    var secretRevision = 0
     var consent = false
     var timeoutMinutes = 30
     var retries = 0
@@ -43,6 +91,16 @@ final class NewTaskForm: Identifiable {
             sandboxUser = nil
         }
     }
+
+    // MARK: - Rows
+
+    func addEnvRow() { envRows.append(EnvRow()) }
+
+    func removeEnvRow(_ id: UUID) { envRows.removeAll { $0.id == id } }
+
+    func addSecretRow() { secretRows.append(SecretRow()) }
+
+    func removeSecretRow(_ id: UUID) { secretRows.removeAll { $0.id == id } }
 
     // MARK: - Source and check
 
@@ -71,9 +129,14 @@ final class NewTaskForm: Identifiable {
         switch analysis.isolation {
         case .none: mode = .unisolated
         case .strict, .shared:
-            mode = analysis.runtime == .sandboxed ? .sandboxed : .virtualMachine
+            switch analysis.runtime {
+            case .sandboxed: mode = .sandboxed
+            case .docker: mode = .dockerContainer
+            case .tart, .container:
+                mode = .virtualMachine
+                runtime = analysis.runtime
+            }
         }
-        if analysis.runtime != .sandboxed { runtime = analysis.runtime }
         image = analysis.image ?? ""
         profile = analysis.profile
         network = analysis.network.joined(separator: ", ")
@@ -82,6 +145,58 @@ final class NewTaskForm: Identifiable {
         result = nil
         checkError = nil
         analysisError = nil
+    }
+
+    // MARK: - Gallery template
+
+    /// The gallery template this form was started from, and the values of its inputs. Editing an input rebuilds the
+    /// fields from the template; the fields stay editable in between.
+    var template: TaskTemplate?
+    var templateValues: [String: String] = [:]
+
+    /// Starts the form from a gallery template with its defaults, or with `values` where given.
+    func applyTemplate(_ template: TaskTemplate, values: [String: String] = [:], name: String? = nil) {
+        self.template = template
+        templateValues = template.values(overriding: values)
+        fillFromTemplate()
+        self.name = name ?? template.draft(templateValues).name
+    }
+
+    /// Rebuilds the fields from the template and its current values. The name is kept: the user may have changed it.
+    func fillFromTemplate() {
+        guard let template else { return }
+        let draft = template.draft(templateValues)
+        command = draft.run
+        if let cron = draft.cron {
+            repeats = .cron
+            self.cron = cron
+        } else if let every = draft.every {
+            repeats = .every
+            self.every = every
+        } else {
+            repeats = .manual
+        }
+        if draft.runtime == TaskRuntimeKind.sandboxed.rawValue {
+            mode = .sandboxed
+            profile = SandboxProfile(rawValue: draft.profile ?? "") ?? .generic
+        } else {
+            mode = .virtualMachine
+            runtime = TaskRuntimeKind(rawValue: draft.runtime ?? "") ?? .tart
+        }
+        network = draft.network.joined(separator: ", ")
+        inspectTLS = draft.inspectTLS ?? false
+        envRows = draft.env.sorted { $0.key < $1.key }.map { EnvRow(name: $0.key, value: $0.value) }
+        if envRows.isEmpty { envRows = [EnvRow()] }
+        secretRows = draft.secrets.sorted { $0.key < $1.key }.map {
+            SecretRow(name: $0.key, item: $0.value.keychain, env: $0.value.env)
+        }
+        if secretRows.isEmpty { secretRows = [SecretRow()] }
+        if let minutes = draft.timeout.flatMap({ Int($0.dropLast()) }), draft.timeout?.hasSuffix("m") == true {
+            timeoutMinutes = minutes
+        }
+        checkedDraft = nil
+        result = nil
+        checkError = nil
     }
 
     func analysisStarted(_ url: URL) {
@@ -120,19 +235,25 @@ final class NewTaskForm: Identifiable {
         case .manual: break
         }
         switch mode {
-        case .unisolated: draft.isolation = TaskIsolation.none.rawValue
+        case .unisolated: draft.isolation = isolation.rawValue
         // `strict` runs sandboxed only when the runtime says so; without a runtime it gets a fresh VM.
         case .sandboxed:
             draft.runtime = TaskRuntimeKind.sandboxed.rawValue
             if profile != .generic { draft.profile = profile.rawValue }
             draft.network = Self.hosts(network)
+            if inspectTLS && canInspectTLS { draft.inspectTLS = true }
         case .virtualMachine:
             draft.runtime = runtime.rawValue
-            let trimmed = image.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { draft.image = trimmed }
+            draft.image = trimmedImage
+        case .dockerContainer:
+            draft.runtime = TaskRuntimeKind.docker.rawValue
+            draft.isolation = isolation.rawValue
+            draft.image = trimmedImage
         case .unavailable:
-            break
+            break  // not offered by the sheet
         }
+        draft.env = Self.env(envRows)
+        draft.secrets = Self.secrets(secretRows)
         draft.timeout = "\(timeoutMinutes)m"
         draft.retries = retries
         draft.concurrency = concurrency.rawValue
@@ -140,12 +261,68 @@ final class NewTaskForm: Identifiable {
         return draft
     }
 
+    private var trimmedImage: String? {
+        let trimmed = image.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     /// Host names typed as `a, b` or `a b`.
     static func hosts(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init).filter { !$0.isEmpty }
     }
 
-    func definition() throws -> TaskDefinition { try draft().definition() }
+    /// Plain variables from their rows; an empty row is ignored.
+    static func env(_ rows: [EnvRow]) -> [String: String] {
+        var result: [String: String] = [:]
+        for row in rows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty else { continue }
+            result[key] = row.value
+        }
+        return result
+    }
+
+    /// Secret references from their rows: variable name -> Keychain item and delivery. The typed values never go in
+    /// here.
+    static func secrets(_ rows: [SecretRow]) -> [String: TaskSecret] {
+        var result: [String: TaskSecret] = [:]
+        for row in rows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            let item = row.item.trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty, !item.isEmpty else { continue }
+            result[key] = TaskSecret(keychain: item, env: row.env)
+        }
+        return result
+    }
+
+    /// Why a row cannot become an env or secret entry yet, nil when every started row is complete.
+    private var credentialsProblem: String? {
+        for row in envRows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            if key.isEmpty && row.value.isEmpty { continue }
+            if key.isEmpty {
+                return String(
+                    localized: "Each environment variable needs a name.", bundle: .l10n,
+                    comment: "New task form: a value was entered without a variable name")
+            }
+        }
+        for row in secretRows {
+            let key = row.name.trimmingCharacters(in: .whitespaces)
+            let item = row.item.trimmingCharacters(in: .whitespaces)
+            if key.isEmpty && item.isEmpty && row.value.isEmpty { continue }
+            if key.isEmpty || item.isEmpty {
+                return String(
+                    localized: "Each secret needs a name and a Keychain item.", bundle: .l10n,
+                    comment: "New task form: a secret row is missing its variable name or Keychain item")
+            }
+        }
+        return nil
+    }
+
+    func definition() throws -> TaskDefinition {
+        if let credentialsProblem { throw InvalidInput(reason: credentialsProblem) }
+        return try draft().definition()
+    }
 
     /// Why the task cannot be added yet, nil when it can. Empty fields say nothing until typed into.
     var problem: String? {
@@ -154,12 +331,13 @@ final class NewTaskForm: Identifiable {
             _ = try definition()
             return nil
         } catch {
-            return error.localizedDescription
+            return TaskErrorText.message(for: error)
         }
     }
 
     var canAdd: Bool {
         !name.isEmpty && !command.isEmpty && problem == nil && (mode != .unisolated || consent)
+            && template?.problem(templateValues) == nil
     }
 
     // MARK: - Schedule preview

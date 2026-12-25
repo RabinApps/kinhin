@@ -32,6 +32,14 @@ func kinhinPresentCrashAlert(reason: String) {
 @main
 struct kinhinApp {
     static func main() {
+        // A sandboxed task's run starts through this program (`SandboxDetach.helper`): nothing but giving up launchd
+        // and becoming the run, before anything here could read a config or open a window.
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.starts(with: SandboxDetach.arguments) {
+            let reason = SandboxDetach.exec(Array(arguments.dropFirst(SandboxDetach.arguments.count)))
+            FileHandle.standardError.write(Data("kinhin: \(reason)\n".utf8))
+            exit(98)
+        }
         ProcessHardening.markRestricted()
         if CommandLine.arguments.contains("--keychain-verify") {
             runKeychainVerify()

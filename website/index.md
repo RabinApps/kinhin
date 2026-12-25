@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "kinhin ○"
-  text: "Every job on your Mac, in its own clean room."
-  tagline: "Ephemeral runners that scale to your queue, with scheduled and ad-hoc tasks coming in the next release. Plus store screenshots in every locale and launch videos rebuilt from your repo. No cloud bill, no watermark."
+  text: "Every job in its own clean room, on your own machine."
+  tagline: "Run **GitHub Actions, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and Bitbucket** jobs on your own Apple Silicon Mac or Linux machine. By default, each gets a fresh VM or container. Free and open source."
   actions:
     - theme: brand
       text: Get started
@@ -13,8 +13,83 @@ hero:
       text: Why kinhin?
       link: /guide/why-kinhin
     - theme: alt
-      text: CLI reference
-      link: /cli/commands
+      text: What is CI?
+      link: /guide/what-is-ci
+
+isolationNote:
+  link: /guide/isolation/overview#sandbox-users-on-the-host-tasks
+  linkText: How sandboxed tasks run
+
+# The line under "Parallel jobs, not a queue."
+fleetNote:
+  text: "Apple allows two macOS VMs per Mac at a time."
+  link: /how-many-macos-vms-can-run-at-once
+  linkText: How to run more jobs
+
+# The tabs of the install terminal; the first one shows first. A line starts with its prompt ("$ ", "> "), "# " for a
+# comment or "✓ " for the result. The note goes under the terminal.
+# `lines` is what the first method shows. Under it, one tab per method: `methods` lists them in order, and each swaps
+# line number `at` (0 unless said) of `lines` for its own `line`. `open` names the one open to begin with; `lines` shows it.
+setups:
+  - name: macOS
+    methods:
+      - name: Homebrew
+        line: "$ brew install --cask rabinapps/tap/kinhin"
+      - name: npx
+        line: "$ npx kinhin"
+      - name: Script
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash"
+    open: Homebrew
+    lines:
+      - "$ brew install --cask rabinapps/tap/kinhin"
+      - "$ kinhin setup repair tart"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare && kinhin start"
+      - "✓ fleet online"
+    note:
+      text: "**First time?** Softnet needs a one-time setup."
+      link: /guide/quick-start
+      linkText: Quick start
+  - name: Linux
+    methods:
+      - name: Homebrew
+        line: "$ brew install rabinapps/tap/kinhin-cli"
+      - name: npx
+        line: "$ npx kinhin --cli-only"
+      - name: Script
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only"
+    open: npx
+    lines:
+      - "$ npx kinhin --cli-only"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare --docker"
+      - "$ kinhin start"
+      - "✓ fleet online"
+    note:
+      text: "**CLI only on Linux:** there is no app. It also needs Docker, Node.js and a few packages."
+      link: /guide/install#linux
+      linkText: Set it up on Linux
+  # Nobody has run this one yet, so it shows no result.
+  - name: WSL
+    methods:
+      - name: npx
+        line: "$ npx kinhin --cli-only"
+      - name: Script
+        line: "$ curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash -s -- --cli-only"
+    at: 3
+    open: npx
+    lines:
+      - "# PowerShell as administrator, then restart"
+      - "> wsl --install"
+      - "# In Ubuntu, with Docker running"
+      - "$ npx kinhin --cli-only"
+      - "$ kinhin config init && kinhin auth set"
+      - "$ kinhin image prepare --docker"
+      - "$ kinhin start"
+    note:
+      text: "**Not tested yet.** CLI only, with no app. WSL also needs a setting that keeps it running."
+      link: /guide/install#windows-through-wsl
+      linkText: Set it up in WSL
 
 features:
   - icon: { src: /icons/parallel.svg }
@@ -24,22 +99,22 @@ features:
     linkText: Why kinhin
   - icon: { src: /icons/clean.svg }
     title: Clean every time
-    details: By default, every job gets a fresh VM or container, deleted when the job ends.
+    details: By default, each job gets a fresh VM or container that is deleted when the job ends. Host mode has no isolation, and setting `vm.ephemeral` to false keeps a VM between jobs.
     link: /guide/security
     linkText: Security
-  - icon: { src: /icons/clean.svg }
-    title: Scheduled tasks (unreleased)
-    details: Cron jobs and one-off commands, by default each in its own fresh VM. Not in a release yet.
+  - icon: { src: /icons/clock.svg }
+    title: Scheduled tasks
+    details: Cron jobs and one-off commands on your machine. In a fresh VM, a sandbox or Docker on a Mac; in Docker or a sandbox on Linux.
     link: /guide/tasks
     linkText: Tasks
-  - icon: { src: /icons/clean.svg }
-    title: Isolation you can choose (unreleased)
-    details: A VM per job by default, a task sandbox or none, with the limits of each written down. Only partly tested against hostile jobs.
+  - icon: { src: /icons/shield.svg }
+    title: Isolation you can choose (new in beta-10)
+    details: A VM per job by default, a sandbox or Docker for tasks, or none, with the limits of each written down. Hostile test jobs were run live on a Mac and an Ubuntu VM, and some attacks succeed; real forges and physical Linux machines were not tested.
     link: /guide/isolation
     linkText: Isolation
   - icon: { src: /icons/forge.svg }
     title: Multi-forge, multi-runtime
-    details: GitHub, Gitea, Forgejo and GitLab served from one pool, on Tart, apple/container, Docker or host mode.
+    details: GitHub, GitLab, Gitea, Forgejo, Azure Pipelines, Buildkite and Bitbucket served from one fleet, on Tart, apple/container, Docker or host mode.
     link: /guide/runtimes
     linkText: Runtimes & routing
   - icon: { src: /icons/screenshot.svg }
@@ -61,13 +136,7 @@ features:
 
 <div class="home-section">
 
-## Up and running in three commands
-
-```bash
-curl -fsSL https://github.com/RabinApps/kinhin/releases/latest/download/install.sh | bash
-kinhin config init && kinhin auth set
-kinhin image prepare && kinhin start
-```
+## Up and running
 
 [Read the quick start](/guide/quick-start)
 
@@ -96,6 +165,15 @@ kinhin image prepare && kinhin start
 - [How to run GitLab CI jobs on a Mac](/how-to-run-gitlab-ci-jobs-on-a-mac)
 - [How to run Gitea or Forgejo Actions on a Mac](/how-to-run-gitea-or-forgejo-actions-on-a-mac)
 - [How many macOS VMs can run at once?](/how-many-macos-vms-can-run-at-once)
+
+**Isolation and security**
+
+- [Are self-hosted runners safe for public repositories?](/are-self-hosted-runners-safe-for-public-repositories)
+- [What is an ephemeral self-hosted runner?](/what-is-an-ephemeral-self-hosted-runner)
+- [Can you run multiple self-hosted runners on one machine?](/can-you-run-multiple-self-hosted-runners-on-one-machine)
+- [VM vs container isolation for CI jobs](/vm-vs-container-isolation-for-ci-jobs)
+- [How to isolate GitLab CI jobs on a Mac](/how-to-isolate-gitlab-ci-jobs-on-a-mac)
+- [How to sandbox an AI agent or script on a Mac](/how-to-sandbox-an-ai-agent-on-a-mac)
 
 **Store screenshots**
 

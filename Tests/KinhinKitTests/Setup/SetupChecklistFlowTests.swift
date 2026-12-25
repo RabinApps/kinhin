@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 /// The setup window's checklist flow, end to end: how SetupStatusComputer
 /// computes each check, how the rows order and gate readiness, and how every
@@ -60,7 +61,7 @@ final class SetupChecklistFlowTests: XCTestCase {
             accountTokensStored: ["github": githubTokenStored, "gitea": giteaTokenStored]
                 .filter { gitea ? $0.key == "github" || $0.key == "gitea" : $0.key == "github" },
             containerHealth: container ? .ready : nil,
-            containerImages: container ? ["kinhin-ci-linux"] : nil
+            containerImages: container ? ["kinhin-ci-linux"] : nil, hostOS: .macOS
         )
     }
 
@@ -80,7 +81,7 @@ final class SetupChecklistFlowTests: XCTestCase {
                 tartHealth: .missing,
                 tartList: [],
                 config: .missing,
-                accountTokensStored: ["github": false]
+                accountTokensStored: ["github": false], hostOS: .macOS
             )
             let status = await computer.compute()
             let row = status.checks.first { $0.id == "clt" }
@@ -100,7 +101,7 @@ final class SetupChecklistFlowTests: XCTestCase {
             tartHealth: .healthy,
             tartList: [vm(name: "tahoe-base")],
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         let row = status.checks.first { $0.id == "clt" }
@@ -160,7 +161,7 @@ final class SetupChecklistFlowTests: XCTestCase {
             tartHealth: .killedOnLaunch,
             tartList: [],
             config: .loaded(config()),
-            accountTokensStored: ["github": true]
+            accountTokensStored: ["github": true], hostOS: .macOS
         )
         let status = await computer.compute()
         XCTAssertEqual(
@@ -178,38 +179,39 @@ final class SetupChecklistFlowTests: XCTestCase {
                 "arch",
                 SetupStatusComputer(
                     host: host(arm64: false), clt: .ok(version: "27.0"), tartHealth: .healthy,
-                    tartList: [vm(name: "tahoe-base")], config: .loaded(config()), accountTokensStored: ["github": true]
+                    tartList: [vm(name: "tahoe-base")], config: .loaded(config()),
+                    accountTokensStored: ["github": true], hostOS: .macOS
                 )
             ),
             (
                 "clt",
                 SetupStatusComputer(
                     host: host(), clt: .missing, tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "tart",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .broken("crash"), tartList: [],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "config",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .missing, accountTokensStored: ["github": true])
+                    config: .missing, accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "account-token-github",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .loaded(config()), accountTokensStored: ["github": false])
+                    config: .loaded(config()), accountTokensStored: ["github": false], hostOS: .macOS)
             ),
             (
                 "image",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "unrelated")],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
         ]
         for (blockedBy, computer) in blockers {
@@ -234,13 +236,13 @@ final class SetupChecklistFlowTests: XCTestCase {
                 "fresh",
                 SetupStatusComputer(
                     host: host(), clt: .missing, tartHealth: .missing, tartList: [], config: .missing,
-                    accountTokensStored: ["github": false])
+                    accountTokensStored: ["github": false], hostOS: .macOS)
             ),
             (
                 "killed",
                 SetupStatusComputer(
                     host: host(), clt: .outdated(version: "26.6", macOSVersion: "27.0"), tartHealth: .killedOnLaunch,
-                    tartList: [], config: .template, accountTokensStored: ["github": false])
+                    tartList: [], config: .template, accountTokensStored: ["github": false], hostOS: .macOS)
             ),
             (
                 "mixed forges",
@@ -248,7 +250,7 @@ final class SetupChecklistFlowTests: XCTestCase {
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
                     config: .loaded(config(gitea: true, container: true)),
                     accountTokensStored: ["github": false, "gitea": false],
-                    containerHealth: .broken("service down"), containerImages: [])
+                    containerHealth: .broken("service down"), containerImages: [], hostOS: .macOS)
             ),
         ]
         for (name, computer) in states {
@@ -271,49 +273,49 @@ final class SetupChecklistFlowTests: XCTestCase {
                 "clt", "fix_clt",
                 SetupStatusComputer(
                     host: host(), clt: .missing, tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "tart", "install_tart",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .missing, tartList: [],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "tart-rollback", "rollback_tart",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .killedOnLaunch, tartList: [],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "tart", "reinstall_tart",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .broken("crash"), tartList: [],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "config", "create_config",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .missing, accountTokensStored: ["github": true])
+                    config: .missing, accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "config", "edit_config",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .template, accountTokensStored: ["github": true])
+                    config: .template, accountTokensStored: ["github": true], hostOS: .macOS)
             ),
             (
                 "account-token-github", "enter_account_token",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "tahoe-base")],
-                    config: .loaded(config()), accountTokensStored: ["github": false])
+                    config: .loaded(config()), accountTokensStored: ["github": false], hostOS: .macOS)
             ),
             (
                 "image", "prepare_image",
                 SetupStatusComputer(
                     host: host(), clt: .ok(version: "27.0"), tartHealth: .healthy, tartList: [vm(name: "unrelated")],
-                    config: .loaded(config()), accountTokensStored: ["github": true])
+                    config: .loaded(config()), accountTokensStored: ["github": true], hostOS: .macOS)
             ),
         ]
         for (id, expectedAction, computer) in cases {

@@ -12,6 +12,10 @@ public struct HealingHostActions: Sendable {
     var startContainerSystem: @Sendable () async throws -> String
     var repairRuntime: @Sendable (RuntimeID) async throws -> String
     var repairTart: @Sendable (KinhinConfig) async throws -> String
+    /// Whether this host meets what Tart's brew formula asks for; no repair is offered where it does not.
+    var canInstallTart: @Sendable () -> Bool
+    /// Whether Docker can be installed without the user's terminal: not on Linux, where it needs sudo.
+    var canInstallDocker: @Sendable () -> Bool
     var tartHealth: @Sendable (KinhinConfig) async -> TartHealth
     var setupChecks: @Sendable (KinhinConfig) async -> [SetupCheckResult]
     /// Rebuilds the named image from its registry source (the image name; the primary `image:` included).
@@ -26,6 +30,8 @@ public struct HealingHostActions: Sendable {
         startContainerSystem: @escaping @Sendable () async throws -> String,
         repairRuntime: @escaping @Sendable (RuntimeID) async throws -> String,
         repairTart: @escaping @Sendable (KinhinConfig) async throws -> String,
+        canInstallTart: @escaping @Sendable () -> Bool = { true },
+        canInstallDocker: @escaping @Sendable () -> Bool = { true },
         tartHealth: @escaping @Sendable (KinhinConfig) async -> TartHealth,
         setupChecks: @escaping @Sendable (KinhinConfig) async -> [SetupCheckResult],
         updateImage: @escaping @Sendable (KinhinConfig, String) async throws -> String = { _, _ in
@@ -38,6 +44,8 @@ public struct HealingHostActions: Sendable {
         self.startContainerSystem = startContainerSystem
         self.repairRuntime = repairRuntime
         self.repairTart = repairTart
+        self.canInstallTart = canInstallTart
+        self.canInstallDocker = canInstallDocker
         self.tartHealth = tartHealth
         self.setupChecks = setupChecks
         self.updateImage = updateImage
@@ -92,7 +100,8 @@ public struct HealingHostActions: Sendable {
         },
         repairRuntime: { runtime in
             if runtime == .host {
-                let installer = HostAgentInstaller()
+                // The host runtime is a Mac's: its agents are the macOS ones.
+                let installer = HostAgentInstaller(os: .macOS)
                 guard !installer.isInstalled else { return "host runner agent already installed" }
                 return "installed \(installer.installedSummary(try await installer.install()))"
             }
@@ -109,6 +118,11 @@ public struct HealingHostActions: Sendable {
             return "installed \(tool.title) (\(option.title))"
         },
         repairTart: { config in
+            do {
+                try HostRequirements.ensureSupported(.tart, on: .current())
+            } catch RuntimeInstallerError.unsupportedHost(let reason) {
+                throw EngineError.healingFailed(reason)
+            }
             let probe = TartHealthProbe(configuredPath: config.tartPath)
             guard let repair = TartHealthProbe.repairs(for: await probe.check()).first else {
                 return "tart is healthy"
@@ -127,6 +141,8 @@ public struct HealingHostActions: Sendable {
             }
             return repair.title
         },
+        canInstallTart: { HostRequirements.blockingReason(for: .tart, on: .current()) == nil },
+        canInstallDocker: { HostOS.current == .macOS },
         tartHealth: { config in await TartHealthProbe(configuredPath: config.tartPath).check() },
         setupChecks: { config in await SetupStatusComputer(config: .loaded(config)).compute().checks },
         updateImage: { config, image in

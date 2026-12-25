@@ -39,6 +39,8 @@ public struct SetupStatusComputer: Sendable {
     /// macOS version runtime install options are judged against (fixture).
     /// nil reads the real version.
     let osVersion: OperatingSystemVersion?
+    /// Operating system of the host (fixture). nil reads the real machine.
+    let hostOS: HostOS?
 
     public init(
         host: HostResources? = nil,
@@ -56,7 +58,8 @@ public struct SetupStatusComputer: Sendable {
         dockerImageArchitecture: String? = nil,
         hostHealth: RuntimeHealth? = nil,
         toolchainCacheState: (usable: Bool, shareCacheOn: Bool)? = nil,
-        osVersion: OperatingSystemVersion? = nil
+        osVersion: OperatingSystemVersion? = nil,
+        hostOS: HostOS? = nil
     ) {
         self.host = host
         self.clt = clt
@@ -74,6 +77,7 @@ public struct SetupStatusComputer: Sendable {
         self.hostHealth = hostHealth
         self.toolchainCacheState = toolchainCacheState
         self.osVersion = osVersion
+        self.hostOS = hostOS
     }
 
     // MARK: - Token rows
@@ -105,10 +109,10 @@ public struct SetupStatusComputer: Sendable {
     }
 
     /// Loads the parsed config, or nil when missing/invalid.
-    static func liveConfig() -> KinhinConfig? {
+    static func liveConfig(host: HostFacts) -> KinhinConfig? {
         guard FileManager.default.fileExists(atPath: Paths.config.path) else { return nil }
         do {
-            return try ConfigLoader.load()
+            return try ConfigLoader.load(host: host)
         } catch {
             // The checklist reports "invalid file"; the reason belongs in the log.
             Log.warn("setup", "config could not be loaded: \(error.localizedDescription)")
@@ -138,13 +142,15 @@ public struct SetupStatusComputer: Sendable {
     func computeDetailed() async -> Detailed {
         // Resolve the config scenario once. Every branch below reads the
         // evaluation — never the real filesystem — so tests stay hermetic.
-        let evaluation = Self.resolve(config)
+        let realHost = host ?? ResourceProbe().snapshot()
+        let facts = HostFacts(
+            resources: realHost, os: hostOS ?? HostOS.current,
+            osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+        let evaluation = Self.resolve(config, host: facts)
         var parsed: KinhinConfig?
         if case .parsed(let cfg) = evaluation { parsed = cfg }
 
-        let realHost = host ?? ResourceProbe().snapshot()
-        let facts = HostFacts(
-            resources: realHost, osVersion: osVersion ?? ProcessInfo.processInfo.operatingSystemVersion)
+        let tartAvailable = RuntimeID.tart.isAvailable(on: facts)
 
         // The probes that depend on nothing else start together: each is a
         // process spawn or a daemon round trip, so running them in sequence
@@ -182,8 +188,8 @@ public struct SetupStatusComputer: Sendable {
         checks.append(
             SetupCheckResult(
                 id: "arch",
-                title: RuntimeID.tart.runsOnThisHost ? "Apple Silicon Mac" : "Linux host",
-                ok: realHost.arm64 || !RuntimeID.tart.runsOnThisHost,
+                title: tartAvailable ? "Apple Silicon Mac" : "Linux host",
+                ok: realHost.arm64 || !tartAvailable,
                 detail:
                     "\(realHost.logicalCores) cores · \(realHost.memoryGB) GB RAM · \(realHost.freeDiskGB) GB free disk",
                 action: nil
@@ -221,14 +227,14 @@ public struct SetupStatusComputer: Sendable {
                     title: "Tart is killed on launch",
                     ok: false,
                     detail:
-                        "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — roll back to the notarized Cirrus Labs build",
+                        "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — reinstall from the OpenAI tap",
                     action: "rollback_tart"
                 ))
         case .broken(let reason):
             checks.append(
                 SetupCheckResult(
                     id: "tart", title: "Tart is not working", ok: false,
-                    detail: "\(reason) — reinstall, or roll back to the Cirrus build", action: "reinstall_tart"))
+                    detail: "\(reason) — reinstall from the OpenAI tap", action: "reinstall_tart"))
         }
 
         // 4. Config — four states: working config, untouched template (the
@@ -236,15 +242,13 @@ public struct SetupStatusComputer: Sendable {
         // or none.
         checks.append(Self.configCheck(evaluation, path: Paths.config.path))
 
-        // 4b. Provision script — only when the config declares one. A missing
-        // or empty script hard-fails `image prepare` after its multi-GB
+        // 4b. Provision scripts — one row per script the config declares. A
+        // missing or empty script hard-fails `image prepare` after its multi-GB
         // download, so the checklist catches it first, using the exact same
         // validation ImagePreparer applies (they cannot disagree).
-        if case .parsed(let cfg) = evaluation, cfg.provisionScript != nil {
-            checks.append(Self.provisionScriptCheck(cfg))
-        }
-        // The Linux runtimes' own keys get the same row, so a missing script is caught before a long bake.
         if case .parsed(let cfg) = evaluation {
+            checks += Self.tartProvisionScriptChecks(cfg)
+            // The Linux runtimes' own keys get the same row, so a missing script is caught before a long bake.
             if let script = cfg.activeDocker?.provisionScript {
                 checks.append(
                     Self.provisionScriptCheck(
@@ -357,7 +361,7 @@ public struct SetupStatusComputer: Sendable {
         // gate readiness — they only matter for macOS jobs.
         let linuxOnly = health == .missing && (parsed?.hasLinuxRuntime ?? false)
         // On a Linux host those rows do not exist at all, not even as optional ones.
-        if !RuntimeID.tart.runsOnThisHost {
+        if !tartAvailable {
             let macRows: Set<String> = ["clt", "tart", "tart-rollback", "image", "base-image"]
             checks.removeAll { macRows.contains($0.id) }
         }

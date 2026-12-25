@@ -69,7 +69,7 @@ struct TaskDetailView: View {
     @ViewBuilder
     private var failureBanner: some View {
         if let run = model.detail.runs.first, run.status == .failed || run.status == .timedOut {
-            let banner = Banner(verbatim: run.message ?? TaskText.status(run.status), kind: .error)
+            let banner = Banner(verbatim: TaskRunText.message(for: run) ?? TaskText.status(run.status), kind: .error)
             if canRun {
                 banner.action("Retry") { Task { await model.runNow(row.id) } }
             } else {
@@ -186,7 +186,7 @@ struct TaskDetailView: View {
             content: {
                 if model.detail.log.isEmpty {
                     StatusText(
-                        verbatim: run.message
+                        verbatim: TaskRunText.message(for: run)
                             ?? String(
                                 localized: "No output.", bundle: .l10n, comment: "A task run that printed nothing"))
                 } else {
@@ -233,6 +233,26 @@ struct TaskDetailView: View {
                     if !task.artifacts.isEmpty {
                         setting(Text("Keep artifacts"), task.artifacts.formatted(.list(type: .and)))
                     }
+                    if !task.env.isEmpty {
+                        setting(Text("Environment"), task.env.keys.sorted().joined(separator: ", "))
+                    }
+                    if !task.secrets.isEmpty {
+                        ForEach(task.secrets.keys.sorted(), id: \.self) { name in
+                            if let secret = task.secrets[name] {
+                                InsetRow(
+                                    content: { Text(verbatim: "Secret \(name)").typeStyle(.body).fontWeight(.medium) },
+                                    trailing: {
+                                        HStack(spacing: Spacing.sm) {
+                                            if secret.env {
+                                                Text("Also an env var")
+                                                    .typeStyle(.caption).foregroundStyle(.secondary)
+                                            }
+                                            SecretStoredStatus(item: secret.keychain)
+                                        }
+                                    })
+                            }
+                        }
+                    }
                 }
             })
     }
@@ -242,6 +262,10 @@ struct TaskDetailView: View {
             return task.runtime == .container
                 ? RowLabel("Isolation", detail: "A fresh Apple container per run, deleted afterwards")
                 : RowLabel("Isolation", detail: "A fresh Tart VM per run, deleted afterwards")
+        }
+        if task.runMode == .dockerContainer {
+            return RowLabel(
+                "Isolation", detail: "A fresh Docker container per run, deleted afterwards · shares its kernel")
         }
         switch task.sandboxAccount {
         case .separate:

@@ -77,11 +77,12 @@ public struct StoragePreflight: Sendable {
         if let expected, !Self.isMounted(expected, holding: volume) {
             return failure(
                 "the volume \(expected) is not mounted",
-                fix: "mount \(expected) (diskutil mount \((expected as NSString).lastPathComponent)), then retry; "
+                fix: "mount \(expected) (diskutil mount "
+                    + "\(ShellWord.quoted((expected as NSString).lastPathComponent))), then retry; "
                     + "kinhin will not use the internal disk instead")
         }
         if volume.ignoresOwnership {
-            var fix = "run `sudo diskutil enableOwnership \(volume.mountPoint)`"
+            var fix = "run `sudo diskutil enableOwnership \(ShellWord.quoted(volume.mountPoint))`"
             if location == .containerAppRoot {
                 fix +=
                     ", then recopy any container files that were copied there before ownership was enabled "

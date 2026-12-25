@@ -33,22 +33,47 @@ final class TaskCommandTests: XCTestCase {
                 "nightly", "--run", "./backup.sh", "--cron", "0 3 * * *", "--timezone", "UTC", "--retries", "2",
                 "--secret",
                 "API_KEY=backup-key", "--missed", "run-once", "--no-notify",
-            ], configURL: url)
-        let task = try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first)
+            ], configURL: url, host: .macOS())
+        let task = try XCTUnwrap(try ConfigLoader.load(from: url, host: .macOS()).tasks.first)
         XCTAssertEqual(task.name, "nightly")
         XCTAssertEqual(task.retries, 2)
         XCTAssertEqual(task.missed, .runOnce)
-        XCTAssertEqual(task.secrets, ["API_KEY": "backup-key"])
+        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(keychain: "backup-key")])
         XCTAssertFalse(task.notify)
         let written = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(written.contains("--run"), "flags never reach the file")
     }
 
+    func testAddWritesAnEnvSecretUnderTheDefaultStrictIsolation() throws {
+        let url = try configFile()
+        try TaskCommand.add(
+            ["nightly", "--run", "./deploy.sh", "--env-secret", "API_TOKEN=deploy-token"], configURL: url,
+            host: .macOS())
+        let task = try XCTUnwrap(try ConfigLoader.load(from: url, host: .macOS()).tasks.first)
+        XCTAssertEqual(task.isolation, .strict)
+        XCTAssertEqual(task.secrets, ["API_TOKEN": TaskSecret(keychain: "deploy-token", env: true)])
+        let written = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(written.contains("env: true"), written)
+    }
+
+    func testFileAndEnvSecretsCanShareATaskButNotAName() throws {
+        let entries = try TaskCommand.secretEntries(
+            file: ["FILE_ONLY": "item-a"], env: ["API_TOKEN": "item-b"])
+        XCTAssertEqual(entries["FILE_ONLY"], TaskSecret(keychain: "item-a"))
+        XCTAssertEqual(entries["API_TOKEN"], TaskSecret(keychain: "item-b", env: true))
+        XCTAssertThrowsError(try TaskCommand.secretEntries(file: ["API_TOKEN": "a"], env: ["API_TOKEN": "b"])) {
+            error in
+            XCTAssertEqual((error as? CLIError)?.exit, .usage)
+            XCTAssertTrue(error.localizedDescription.contains("both --secret and --env-secret"), "\(error)")
+        }
+        XCTAssertEqual(TaskCommand.operands(["t", "--env-secret", "A=1"]), ["t"])
+    }
+
     func testAddWritesTheSandboxProfile() throws {
         let url = try configFile()
         try TaskCommand.add(
-            ["web", "--run", "npm ci", "--runtime", "sandboxed", "--profile", "node"], configURL: url)
-        XCTAssertEqual(try XCTUnwrap(try ConfigLoader.load(from: url).tasks.first).profile, .node)
+            ["web", "--run", "npm ci", "--runtime", "sandboxed", "--profile", "node"], configURL: url, host: .macOS())
+        XCTAssertEqual(try XCTUnwrap(try ConfigLoader.load(from: url, host: .macOS()).tasks.first).profile, .node)
         XCTAssertEqual(TaskCommand.operands(["--profile", "node", "web"]), ["web"])
     }
 
@@ -62,13 +87,31 @@ final class TaskCommandTests: XCTestCase {
         XCTAssertEqual(value?.1, "backup-key")
     }
 
+    func testSetSecretFromFileTrimsTheFileAndNeverAsksTheReader() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("kinhin-secret-\(UUID().uuidString)")
+        try "  from-a-file \n".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let saved = Mutex<(String, String)?>(nil)
+        try TaskCommand.setSecret(
+            ["backup-key", "--from-file", file.path],
+            read: {
+                XCTFail("read the prompt"); return nil
+            },
+            save: { value, item in saved.withLock { $0 = (value, item) } })
+        let value = saved.withLock { $0 }
+        XCTAssertEqual(value?.0, "from-a-file")
+        XCTAssertEqual(value?.1, "backup-key")
+    }
+
     func testTableAlignsColumnsAndLeavesTheLastOneUnpadded() {
         let text = TaskCommand.table(["A", "BB"], [["xxx", "1"], ["y", "2"]])
         XCTAssertEqual(text, "A    BB\nxxx  1\ny    2")
     }
 
     func testTheCatalogRoutesEveryTaskSubcommand() throws {
-        for name in ["add", "analyze", "check", "list", "run", "logs", "history", "enable", "disable", "set-secret"] {
+        for name in [
+            "add", "analyze", "check", "list", "run", "logs", "history", "enable", "disable", "set-secret", "secrets",
+        ] {
             let invocation = try CommandResolver.resolve(["task", name])
             XCTAssertEqual(invocation.command, .task)
             XCTAssertEqual(invocation.subcommand, name)

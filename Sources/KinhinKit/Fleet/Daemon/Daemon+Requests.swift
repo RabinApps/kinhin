@@ -59,4 +59,9 @@ extension Daemon {
         public let runID: String?
         public init(runID: String?) { self.runID = runID }
     }
+
+    /// Request carried by `eta_clear` and `eta_rebuild` (no payload today).
+    public struct ETAStoreRequest: Codable, Sendable, Equatable {
+        public init() {}
+    }
 }

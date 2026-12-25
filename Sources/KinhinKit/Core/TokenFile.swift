@@ -12,7 +12,7 @@ import Foundation
 /// (`{"account": "token"}`), protected by file permissions alone, as with `gh` or `docker login`.
 ///
 /// When the operator supplies a key (`KINHIN_TOKEN_KEY`, a file named by `KINHIN_TOKEN_KEY_FILE`, or the systemd
-/// credential `kinhin-token-key` under `$CREDENTIALS_DIRECTORY`), the file is an AES-256-GCM envelope
+/// credential `kinhin-token-key` under `$CREDENTIALS_DIRECTORY`), or said yes when the CLI asked (`TokenEncryption`), the file is an AES-256-GCM envelope
 /// (`{"v":1,"alg":"AES-256-GCM","data":"<base64>"}`) holding that JSON. A plain file is read as is and becomes an
 /// envelope on the next write. A file that is already an envelope is never read without its key and never rewritten
 /// in plain form. This protects a copied file or a backup, not a reader who also holds the key.
@@ -39,6 +39,8 @@ struct TokenFile: Sendable {
         case keyFile
         case credential
         case sealed
+        /// `defaultKeyFile`, made when the user answered yes.
+        case defaultFile
     }
 
     private var keyFilePath: (source: KeySource, path: String)? {
@@ -50,6 +52,16 @@ struct TokenFile: Sendable {
         return nil
     }
 
+    /// The key file kinhin makes itself. It is not beside the token files, so a copy of that folder does not hold both.
+    var defaultKeyFile: URL? {
+        guard let home = environment["HOME"], home.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(".config/kinhin/token-key")
+    }
+
+    private var existingDefaultKeyFile: URL? {
+        defaultKeyFile.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+
     var seal: TokenKeySeal {
         TokenKeySeal(directory: url.deletingLastPathComponent(), environment: environment)
     }
@@ -58,15 +70,24 @@ struct TokenFile: Sendable {
     var keySource: KeySource {
         if let value = environment[Self.keyEnvironmentName], !value.isEmpty { return .environment }
         if let found = keyFilePath { return found.source }
-        return seal.exists ? .sealed : .none
+        if seal.exists { return .sealed }
+        return existingDefaultKeyFile == nil ? .none : .defaultFile
     }
 
     /// The key material the operator supplied or `systemd-creds` sealed, or nil. An unreadable or empty key file, or a
     /// sealed key that will not open, throws rather than quietly falling back to plain storage.
     func keyMaterial() throws -> Data? {
         if let value = environment[Self.keyEnvironmentName], !value.isEmpty { return Data(value.utf8) }
-        guard let found = keyFilePath else { return try seal.unseal() }
-        let path = found.path
+        let path: String
+        if let found = keyFilePath {
+            path = found.path
+        } else if let sealed = try seal.unseal() {
+            return sealed
+        } else if let file = existingDefaultKeyFile {
+            path = file.path
+        } else {
+            return nil
+        }
         var data = try Data(contentsOf: URL(fileURLWithPath: path))
         while let last = data.last, last == 0x0A || last == 0x0D { data.removeLast() }
         guard !data.isEmpty else {
@@ -94,7 +115,7 @@ struct TokenFile: Sendable {
                 userInfo: [
                     NSFilePathErrorKey: url.path,
                     NSLocalizedDescriptionKey:
-                        "\(url.lastPathComponent) is encrypted; set \(Self.keyEnvironmentName) or \(Self.keyFileEnvironmentName).",
+                        "\(url.lastPathComponent) is encrypted and its key is missing; set \(Self.keyEnvironmentName) or \(Self.keyFileEnvironmentName), or restore ~/.config/kinhin/token-key.",
                 ])
         }
         return try AES.GCM.open(
@@ -102,7 +123,7 @@ struct TokenFile: Sendable {
     }
 
     /// Whether the file on disk is already an encrypted envelope.
-    private var hasEnvelope: Bool {
+    var hasEnvelope: Bool {
         // An unreadable file is not an envelope we can act on; `entries()` reports the real read error.
         guard FileManager.default.fileExists(atPath: url.path), let data = try? Data(contentsOf: url) else {
             return false

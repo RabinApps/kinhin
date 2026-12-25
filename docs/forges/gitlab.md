@@ -24,10 +24,10 @@ GitLab's docs tie scopes to endpoints: `POST /user/runners` needs `create_runner
 
 | | We send | Documented (verified 2026-10-01) |
 |---|---|---|
-| Base | `{instance}/api/v4` (`GitLabClient.swift:299`) | `/api/v4` |
+| Base | `{instance}/api/v4` (`GitLabClient.swift:310`) | `/api/v4` |
 | Versioning | None | REST API v4 is semantically versioned. New features land in v4 without a minor version, and experimental or flag-gated elements can be removed without notice. |
 
-The server release decides what exists. The code requires **GitLab 16.0 or later** for runner creation (`GitLabModels.swift:173`) and reads `GET /version` to check (`GitLabClient.swift:227`). The docs page for `POST /user/runners` does not state which release introduced it, so the 16.0 floor comes from the code and was not re-verified here. The docs now reference GitLab 18.x and 19.x releases, so the API is moving on.
+The server release decides what exists. The code requires **GitLab 16.0 or later** for runner creation (`GitLabModels.swift:177`) and reads `GET /version` to check (`GitLabClient.swift:315`). The docs page for `POST /user/runners` does not state which release introduced it, so the 16.0 floor comes from the code and was not re-verified here. The docs now reference GitLab 18.x and 19.x releases, so the API is moving on.
 
 ## Endpoints used
 
@@ -41,7 +41,7 @@ The server release decides what exists. The code requires **GitLab 16.0 or later
 | GET | `/groups/{id}/projects?include_subgroups=true&archived=false&with_shared=false&simple=true&order_by=last_activity_at&last_activity_after=…` | Projects to poll for a group scope | `GitLabClient.swift:188` |
 | GET | `/projects?membership=true&min_access_level=40`, `/groups?min_access_level=50` | Pickers | `GitLabClient.swift:70,79` |
 | GET | `/personal_access_tokens/self` | Token scope check | `GitLabClient.swift:208` |
-| GET | `/version` | Minimum version check | `GitLabClient.swift:228` |
+| GET | `/version` | Minimum version check | `GitLabClient.swift:315` |
 
 The `POST /user/runners` body is `{description, tag_list, run_untagged: false, runner_type: project_type|group_type, project_id|group_id}`. GitLab's docs list the same fields and add `instance_type`.
 
@@ -55,7 +55,7 @@ Output is the job trace, `GET /projects/{id}/jobs/{job}/trace` (live while the j
 
 ## Registration flow
 
-- Registration mode `perRunner`: one runner is created per VM runner name (`GitLabForge.swift:80,101`). Exit semantics `deregisters`.
+- Registration mode `perRunner`: one runner is created per VM runner name (`GitLabForge.swift:80,104`). Exit semantics `deregisters`.
 - `tag_list` is the pool's labels (fleet labels plus the runtime marker, minus what the pool's platform cannot serve). When the engine names no pool it falls back to the account's labels. The two are not unioned, because that re-added labels routing had removed (`macos` on a Linux VM).
 - `vm.ephemeral: false` is rejected at config load for a GitLab account: the runner takes one job (`run-single --max-builds 1`) and deletes itself, so a persistent VM would sit idle after its first job.
 - Each runner runs `gitlab-runner run-single --description ... --executor shell` and removes itself afterwards (`RunnerBootstrap+GitLab.swift:83`).
@@ -90,13 +90,13 @@ Not checked: the guest firewall together with GitLab, restoring a cache in a lat
 
 ## Pagination, rate limits, retries
 
-- Offset pagination, following `X-Next-Page`, `per_page=100`, up to 50 pages (`GitLabClient.swift:269,296`). GitLab documents `per_page` max 100.
+- Offset pagination, following `X-Next-Page`, `per_page=100`, up to 50 pages (`GitLabClient.swift:280,307`). GitLab documents `per_page` max 100.
 - `withTransientRetry` on network errors, 429 and 5xx. `RateLimit-*` and `X-RateLimit-*` headers are parsed and kept as the account's rate-limit state; self-managed instances often send none.
 
 ## Self-hosted notes and minimum versions
 
 - Minimum GitLab 16.0 (enforced).
-- `instance` is the base URL; a path prefix is preserved (`GitLabClient.swift:297`).
+- `instance` is the base URL; a path prefix is preserved (`GitLabClient.swift:308`).
 - Self-managed instances can disable or rate-limit parts of the API; the client treats 403 and 404 on per-project reads as "skip and warn".
 
 ## Version sensitivity

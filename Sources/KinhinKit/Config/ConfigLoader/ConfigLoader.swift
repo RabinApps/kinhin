@@ -55,7 +55,7 @@ public struct ConfigLoader {
         }
     }
 
-    public static func load(from url: URL = Paths.config) throws -> KinhinConfig {
+    public static func load(from url: URL = Paths.config, host: HostFacts = .current()) throws -> KinhinConfig {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw ConfigError.notFound(url.path)
         }
@@ -65,7 +65,7 @@ public struct ConfigLoader {
         } catch {
             throw ConfigError.unreadable(url.path, reason: error.localizedDescription)
         }
-        let config = try Self.parse(yaml)
+        let config = try Self.parse(yaml, host: host)
         // The Mac's own config decides where Tart, Apple container and the caches live for this whole process
         // (daemon, app and CLI alike); a config read from anywhere else (an import, a `config validate FILE`) does not.
         if url.standardizedFileURL.path == Paths.config.standardizedFileURL.path {
@@ -75,12 +75,15 @@ public struct ConfigLoader {
         return config
     }
 
-    public static func parse(_ yaml: String) throws -> KinhinConfig {
+    /// Parses and validates a config as it would load on `host`. Pools the host cannot run are rejected or
+    /// defaulted from its facts, not from the machine the code runs on.
+    public static func parse(_ yaml: String, host: HostFacts = .current()) throws -> KinhinConfig {
         let partial = try Self.decode(yaml)
         try rejectRemovedKeys(partial)
         try checkSchema(partial, yaml: yaml)
 
         var cfg = KinhinConfig.default
+        cfg.hostRunsTart = RuntimeID.tart.isAvailable(on: host)
         // Every forge is an `accounts:` entry. A config with none is the
         // starter-template state: it parses (so editors and the checklist can
         // classify it) but `hasAnyForge` is false and the engine refuses to run.
@@ -109,9 +112,9 @@ public struct ConfigLoader {
         cfg.container = try partial.container.map(parseContainer)
         cfg.docker = try partial.docker.map(parseDocker)
         if let runtimes = partial.runtimes {
-            cfg.runtimes = try parseRuntimes(runtimes, container: cfg.container, docker: cfg.docker)
+            cfg.runtimes = try parseRuntimes(runtimes, container: cfg.container, docker: cfg.docker, host: host)
         }
-        try applyHostRuntimes(&cfg)
+        try applyHostRuntimes(&cfg, host: host)
         try parseReserve(partial.reserve, into: &cfg)
         if let healing = partial.healing { cfg.healing = try parseHealing(healing) }
         if let telemetry = partial.telemetry { cfg.telemetry = try parseTelemetry(telemetry) }
@@ -119,6 +122,7 @@ public struct ConfigLoader {
         if let imageUpdates = partial.imageUpdates { cfg.imageUpdates = try parseImageUpdates(imageUpdates) }
         if let tasks = partial.tasks { cfg.tasks = try parseTasks(tasks) }
         if let placement = partial.placement { cfg.placement = try parsePlacement(placement) }
+        if let eta = partial.eta { cfg.eta = try parseEta(eta) }
         cfg.storage = try parseStorage(partial)
         try validateHostScopes(cfg)
         try validateEphemeralForges(cfg)
@@ -143,7 +147,8 @@ public struct ConfigLoader {
     /// registered at the account's scope: any workflow in that scope can ask for
     /// it by label, whatever the routes say. So with a host route configured every
     /// account must be scoped to a single repository, never a whole org, group,
-    /// cluster or pool.
+    /// cluster or pool. A GitLab path that turns out to be a subgroup passes here and is refused by the engine
+    /// (`FleetEngine.refusesHost`).
     private static func validateHostScopes(_ cfg: KinhinConfig) throws {
         guard cfg.hostRoutesConfigured else { return }
         for account in cfg.accounts where !account.isSingleRepositoryScope {

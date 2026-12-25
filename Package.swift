@@ -17,7 +17,7 @@ let package = Package(
         .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.2"),
         // OpenTelemetry (opt-in metrics, traces and logs over OTLP, local Prometheus endpoint). The SDK and
         // the OTLP/Prometheus exporters are pinned exactly: metrics and logs are still maturing upstream.
-        .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", exact: "2.6.0"),
+        .package(url: "https://github.com/open-telemetry/opentelemetry-swift-core.git", exact: "2.6.1"),
         .package(url: "https://github.com/open-telemetry/opentelemetry-swift.git", exact: "2.6.0"),
         // The gRPC channel the OTLP gRPC exporters take (same pin as opentelemetry-swift's own).
         .package(url: "https://github.com/grpc/grpc-swift.git", exact: "1.27.6"),
@@ -60,7 +60,7 @@ let package = Package(
             // in step, and Dependabot's bumps of that module need nothing else.
             resources: ["Dockerfile", "go.mod", "go.sum", "main.go"].map {
                 .embedInCode("Runtimes/GuestFirewall/firewall/\($0)")
-            }
+            } + [.embedInCode("Images/RunnerBootstrap/Netgate.pl")]
         ),
         // Headless CLI.
         .executableTarget(
@@ -108,6 +108,13 @@ let package = Package(
 #if os(Linux)
 package.targets += [.systemLibrary(name: "CZlib", path: "Sources/CZlib")]
 package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CZlib")
+// macOS has a SQLite3 module; Linux builds need libsqlite3-dev. Its archive is linked in by name, so the released
+// binary does not need libsqlite3 on the user's machine.
+package.targets += [.systemLibrary(name: "CSQLite", path: "Sources/CSQLite")]
+package.targets.first { $0.name == "KinhinKit" }?.dependencies.append("CSQLite")
+package.targets.first { $0.name == "KinhinKit" }?.linkerSettings = [
+    .linkedLibrary(":libsqlite3.a"), .linkedLibrary("m"),
+]
 #endif
 
 // The menu bar app, its tests and Sparkle exist only on macOS; Linux builds the engine and CLI.

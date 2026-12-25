@@ -59,7 +59,7 @@ enum ResetCommand {
 
     // MARK: - Scope
 
-    /// The scope from `--scope config|daemon|all`, or the interactive menu.
+    /// The scope from `--scope config|daemon|sandbox|all`, or the interactive menu.
     /// A non-interactive run without `--scope` throws usage instead of
     /// hanging on a prompt it could never read. Throws (rather than exiting
     /// through `fail`) so tests can exercise it hermetically; the dispatcher
@@ -75,7 +75,7 @@ enum ResetCommand {
         }
         guard interactive else {
             throw CLIError(
-                "kinhin reset needs --scope config|daemon|all when stdin is not a terminal (add --yes to run without prompts)",
+                "kinhin reset needs --scope \(ResetScope.allCases.map(\.rawValue).joined(separator: "|")) when stdin is not a terminal (add --yes to run without prompts)",
                 exit: .usage)
         }
         return try pickScope()
@@ -127,6 +127,8 @@ enum ResetCommand {
                 "kinhin has been reset — the next command re-creates a starter config; store a token with `kinhin auth set`"
         case .daemon:
             return "daemon removed — `kinhin daemon install` reinstalls it"
+        case .sandbox:
+            return "sandbox users removed — `kinhin sandbox setup` recreates them"
         }
     }
 }

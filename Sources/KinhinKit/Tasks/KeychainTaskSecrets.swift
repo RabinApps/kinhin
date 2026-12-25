@@ -5,7 +5,8 @@ import Foundation
 #endif
 
 /// Task secrets in the login Keychain, under kinhin's service and the account `task:<item>`. The config names the
-/// item (`secrets: {API_KEY: my-api-key}`); the value is stored with `kinhin task set-secret my-api-key` and read only
+/// item (`secrets: {API_KEY: my-api-key}` or `{keychain: my-api-key, env: true}`); the value is stored with
+/// `kinhin task set-secret my-api-key` and read only
 /// when a run starts. In the debug environment mode (`KINHIN_TOKEN_STORE=env`) it comes from
 /// `KINHIN_TOKEN_TASK_<ITEM>`, like the other tokens, and the Keychain is not touched. Linux has no Keychain: the
 /// value is kept in the token file, and the same variable wins over it.
@@ -33,7 +34,7 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
             if status == errSecItemNotFound { return nil }
             guard status == errSecSuccess, let data = found as? Data else {
                 let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-                throw TaskError.store("could not read Keychain item '\(item)': \(reason)")
+                throw TaskError.store(.keychainReadFailed(item: item, detail: reason))
             }
             let value = String(decoding: data, as: UTF8.self)
             LogRedactor.registerSecret(value)
@@ -47,10 +48,32 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
             do {
                 value = try TokenFile.forService(KeychainTokenStore.service).entries()[Self.account(item)]
             } catch {
-                throw TaskError.store("could not read '\(item)' from the token file: \(error.localizedDescription)")
+                throw TaskError.store(.tokenFileReadFailed(item: item, detail: error.localizedDescription))
             }
             if let value { LogRedactor.registerSecret(value) }
             return value
+        #endif
+    }
+
+    /// Removes the stored value, if any. Silent when the item is absent.
+    public static func delete(item: String) throws {
+        if KeychainTokenStore.mode == .environment {
+            KeychainTokenStore.forgetSessionToken(name: "task-\(item)")
+            return
+        }
+        #if canImport(Security)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: Paths.keychainService,
+                kSecAttrAccount as String: account(item),
+            ]
+            let status = SecItemDelete(query as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+                throw TaskError.store(.keychainDeleteFailed(item: item, detail: reason))
+            }
+        #else
+            try TokenFile.forService(KeychainTokenStore.service).set(nil, account: account(item))
         #endif
     }
 
@@ -77,7 +100,7 @@ public struct KeychainTaskSecrets: TaskSecretResolving {
             }
             guard status == errSecSuccess else {
                 let reason = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-                throw TaskError.store("could not store Keychain item '\(item)': \(reason)")
+                throw TaskError.store(.keychainStoreFailed(item: item, detail: reason))
             }
         #else
             try TokenFile.forService(KeychainTokenStore.service).set(value, account: account(item))

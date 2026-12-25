@@ -32,6 +32,24 @@ final class LogRedactorTests: XCTestCase {
         assertRedacts("authorization: Bearer abc.def.ghi", secret: "abc.def.ghi")
     }
 
+    /// As HTTP clients, query strings and dumped headers write them.
+    func testRedactsOtherSpellingsOfCredentialHeaders() {
+        for line in [
+            "x-api-key: kQ7hostile9zT", "X-Api-Key=kQ7hostile9zT", #"{"x-api-key":"kQ7hostile9zT"}"#,
+            "Authorization=Basic kQ7hostile9zT", #"{"Authorization": "Bearer kQ7hostile9zT"}"#,
+            "?authorization=Bearer%20kQ7hostile9zT", "header=Bearer%20kQ7hostile9zT0000",
+            "header=Bearer+kQ7hostile9zT0000",
+        ] {
+            let masked = LogRedactor.redact(line)
+            XCTAssertFalse(masked.contains("kQ7hostile9zT"), masked)
+            XCTAssertEqual(
+                LogRedactor.applyRules(to: line, gated: true), LogRedactor.applyRules(to: line, gated: false), line)
+        }
+        for line in ["the api-keys page lists two", "authorization is basic", "bearer tokens are not supported"] {
+            XCTAssertEqual(LogRedactor.redact(line), line)
+        }
+    }
+
     func testRedactsRegistrationFlagsInAllQuotingStyles() {
         assertRedacts("./config.sh --token 'AAAA1111BBBB' --labels x", secret: "AAAA1111BBBB")
         assertRedacts("./config.sh --token AAAA1111BBBB --labels x", secret: "AAAA1111BBBB")

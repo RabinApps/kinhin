@@ -51,6 +51,7 @@ final class RuntimesBudgetTests: XCTestCase {
     private func makeModel() -> RuntimesModel {
         let model = RuntimesModel()
         model.configURL = configURL
+        model.host = .macOS()
         model.hostSnapshot = { [host] in host }
         return model
     }

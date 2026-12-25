@@ -24,7 +24,11 @@ Linux) are unit-tested against fakes only. Run `kinhin help image` or `kinhin he
   account for a forge whose runner agent is not yet baked in (agents are baked in only if a token for that forge exists).
 - `base_image` takes a Tart ref (optionally `@sha256:` pinned) or a local VM name. `kinhin doctor` warns on mutable tags,
   so pin with `image digest`.
-- `provision_script` is a host script baked into the image. It is the version pin. A failed run keeps the previous image.
+- A provision script is a host script baked into the image. It is the version pin. A failed run keeps the previous image.
+  Tart takes `tart.macos.provision_script` or `tart.linux.provision_script` by the guest's OS, or an `images:` entry's
+  own `provision_script`; Docker and container use `docker.provision_script` / `container.provision_script`. The old
+  top-level `provision_script` is refused (`kinhin config migrate` moves it).
+- A bake step that "timed out" on a slow machine: `image prepare --timeout 1h`, or `image_bake_timeout: 1h` in the config.
 - Extra images go under `images:` (`name`, `base_image`). Names must not start with `kinhin-` or `orchard-`.
 - **Xcode is never a toolchain.** Use a Cirrus `-xcode` base image, for example
   `ghcr.io/cirruslabs/macos-tahoe-xcode:latest`:
@@ -49,6 +53,7 @@ projects:
 ```
 
 - Generate a repo file: `kinhin toolchains detect [path] [--json] [--write] [--force]` in a checkout.
+- See what every selected repo needs and what is missing: `kinhin toolchains inspect [--project owner/name] [--ref REF] [--json]`.
 - A repo `.kinhin/config.yml` (or `.kinhin.yml`, read when the new one is absent) accepts only catalog `toolchains.specs` and `stacks`, capped at 16 KB. It is honored only on
   GitHub, Gitea/Forgejo and GitLab. Other forges use `projects[].toolchains`.
 - Per-job install, and the only option on container and Docker runtimes: `run: kinhin-toolchain install node@22 pnpm`.

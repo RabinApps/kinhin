@@ -35,6 +35,7 @@ enum CLICommand: Equatable, Hashable {
     case reset
     case requeue
     case skip
+    case eta
     case heal
     case telemetry
     case alerts
@@ -68,7 +69,7 @@ enum CLICommand: Equatable, Hashable {
         // `toolchains detect` and `workflow test` only read a repo; `video` and `mobile init` only write files into one.
         // None of them needs a config. `workflow route` needs an *existing* config (it refuses with the setup
         // command rather than auto-creating a starter the route couldn't use).
-        if command == .toolchains, args.dropFirst().first == "detect" { return false }
+        if command == .toolchains, ["detect", "inspect"].contains(args.dropFirst().first) { return false }
         if command == .workflow || command == .video || command == .mobile { return false }
         // Run with sudo: it must not leave a root-owned config in the caller's folders.
         if command == .sandbox { return false }

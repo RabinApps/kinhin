@@ -7,14 +7,22 @@
  *
  * Workers have no runtime filesystem, so all of this happens before `next build`.
  */
+import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MiniSearch from 'minisearch'
-import { sidebar, siteDescription, siteURL, searchNextSteps, type SidebarItem } from '../../site.config.ts'
+import { community } from '../../community.config.ts'
+import { sidebar, siteDescription, siteURL, searchNextSteps, staticRoutes, type SidebarItem } from '../../site.config.ts'
+import { platforms, type Platform } from '../../platforms.ts'
+import { imagesToLinks, recentDiscussions, type DiscussionSummary } from './discussions.ts'
 import { outsideFences, stripVue } from './fences.ts'
+import { includeDiagrams } from './include-diagrams.ts'
 import { cleanSitePath, internalLinks, mapLinks, rawGithub, resolveDocsLink, rewriteHref, splitLink, type LinkContext } from './links.ts'
 import { collect } from './routes.ts'
+import { BLOG_BYLINE_MARKER, BLOG_LIST_MARKER, blogDay, blogList, byline, publication, releaseDays, unpublishedNotice, type BlogPost, type GitHubRelease } from './blog.ts'
+import { drawDiagram } from './diagrams/index.ts'
+import { markMarkdown, markSections, platformsFor, unknownPlatformKeys } from './platforms.ts'
 import { hastJSON, shikiCss, toHast } from './render.ts'
 import { extractHeadings, firstParagraph, parseFrontmatter, plainText, type Heading2 } from './text.ts'
 
@@ -33,17 +41,72 @@ export interface PageMeta {
   title: string
   description: string
   headings: Heading2[]
-  /** ISO date of a blog post, read from the blog index's list ("October 24, 2026: [Title](/blog/beta-3)"). */
+  /** The machine kinhin must run on for this page to apply (platforms.ts). */
+  platform?: Platform
+  /** ISO date of a blog post: its `date`, or the day its `release` was published (blog.ts). */
   date?: string
 }
 
-const sources = collect(root)
+/**
+ * The day each GitHub release was published. CI must not guess (a failed lookup would take live posts off the site),
+ * so it fails there; elsewhere, offline say, the local tags stand in for the releases.
+ */
+async function releaseDates(): Promise<Map<string, string>> {
+  try {
+    const res = await fetch('https://api.github.com/repos/RabinApps/kinhin/releases?per_page=100', {
+      headers: githubHeaders(),
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return releaseDays((await res.json()) as GitHubRelease[])
+  } catch (e) {
+    if (process.env.CI) throw new Error(`blog: cannot read the GitHub releases that date the posts: ${(e as Error).message}`)
+    console.warn(`blog: cannot read the GitHub releases (${(e as Error).message}); dating posts from the local tags instead`)
+    const refs = execFileSync('git', ['-C', root, 'for-each-ref', 'refs/tags', '--format=%(refname:short) %(creatordate:iso-strict)'], { encoding: 'utf8' })
+    return new Map(refs.split('\n').filter(Boolean).map((l) => l.split(' ')).map(([tag, at]) => [tag, blogDay(new Date(at))]))
+  }
+}
+
+function githubHeaders(): Record<string, string> {
+  return { accept: 'application/vnd.github+json', 'user-agent': 'kinhin-site-build', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) }
+}
+
+// A blog post that is not published yet (blog.ts) is neither built nor listed, so it is dropped before any route is made.
+// BLOG_DRAFTS=1 keeps those posts, to preview them and to check their links before they go live.
+const showDrafts = process.env.BLOG_DRAFTS === '1'
+const collected = collect(root)
+const frontmatter = new Map(
+  collected.filter((s) => s.route.startsWith('blog/')).map((s) => [s.route, parseFrontmatter(readFileSync(path.join(root, s.src), 'utf8')).data]),
+)
+const releases = [...frontmatter.values()].some((d) => d.release !== undefined) ? await releaseDates() : new Map<string, string>()
+const today = blogDay(new Date())
+const errors: string[] = []
+const postDate = new Map<string, string>()
+/** Route → why the post is not published. A preview build keeps it and says so on the page. */
+const waiting = new Map<string, string>()
+for (const { src, route } of collected) {
+  const data = frontmatter.get(route)
+  if (!data) continue
+  const p = publication(data, today, releases)
+  if (p.error !== undefined) {
+    errors.push(`${src}: a blog post ${p.error}`)
+    continue
+  }
+  if (p.date) postDate.set(route, p.date)
+  if (p.waiting) {
+    waiting.set(route, p.waiting)
+    if (!showDrafts) console.log(`blog: ${route} is not published: ${p.waiting}`)
+  }
+}
+const sources = collected.filter((s) => showDrafts || !waiting.has(s.route))
 const routes = new Map(sources.map((s) => [s.src, s.route]))
 const routeSet = new Set(sources.map((s) => '/' + s.route))
 const ctx: LinkContext = { root, routes, ref, origin: siteURL }
 
 // Files served from website/public (assets, appcast, llms files) that links may point at.
 const publicDir = path.join(siteDir, 'public')
+// Pages that are Next.js routes in src/app rather than Markdown: links to them are not dead.
+const appPages = new Set(staticRoutes.map((r) => `/${r}`))
 const generatedPaths = new Set(['/llms.txt', '/llms-full.txt', '/appcast.xml', '/sitemap.xml', '/robots.txt', '/search-index.json'])
 const assetsCopied = new Map<string, string>()
 
@@ -85,7 +148,7 @@ function htmlBody(src: string, body: string, errors: string[]): string {
       if (!h.startsWith('/') || h.startsWith('//')) return h
       const [p, ...rest] = h.split(/(?=[#?])/)
       const clean = cleanSitePath(p)
-      const known = routeSet.has(clean) || generatedPaths.has(clean) || existsSync(path.join(publicDir, clean)) || /\.md$/.test(clean)
+      const known = routeSet.has(clean) || appPages.has(clean) || generatedPaths.has(clean) || existsSync(path.join(publicDir, clean)) || /\.md$/.test(clean)
       if (!known) errors.push(`${src}: dead link ${href} → ${clean}`)
       const hash = rest.find((r) => r.startsWith('#'))
       if (hash && hash.length > 1 && routeSet.has(clean)) anchorLinks.push({ from: src, route: clean.slice(1), id: safeDecode(hash.slice(1)) })
@@ -135,6 +198,8 @@ function agentBody(src: string, body: string): string {
       .replace(/^:{3,}audience-tabs\s*\n/gm, '')
       .replace(/^:{3,}human\s*$/gm, '**If you are doing this yourself**\n')
       .replace(/^:{3,}agent\s*$/gm, '**If you are an AI agent**\n')
+      .replace(/^:{3,}platform-tabs\s*$\n?/gm, '')
+      .replace(/^:{3,}platform\{[^}]*label="([^"]*)"[^}]*\}\s*$/gm, (_m, l: string) => `**${l}**\n`)
       .replace(/^:{3,}\s*$\n?/gm, '')
       .replace(/^::search-next-steps\s*$/gm, `## Next steps\n\n${searchNextSteps.map((l) => `- [${l.text}](${origins}${l.href}.md): ${l.note}`).join('\n')}`)
       .replace(/\n{3,}/g, '\n\n'),
@@ -148,7 +213,21 @@ mkdirSync(path.join(out, 'pages'), { recursive: true })
 mkdirSync(path.join(out, 'md'), { recursive: true })
 rmSync(path.join(publicDir, '_docs'), { recursive: true, force: true })
 
-const errors: string[] = []
+// The blog index lists its posts from their own frontmatter (title and description) and their date, newest first.
+const blogPosts: BlogPost[] = []
+for (const { src, route } of sources) {
+  const data = frontmatter.get(route)
+  if (!data) continue
+  const post: BlogPost = {
+    slug: route.slice('blog/'.length),
+    title: String(data.title ?? ''),
+    description: String(data.description ?? ''),
+    date: postDate.get(route) ?? today,
+    unpublished: waiting.has(route),
+  }
+  if (!post.title || !post.description) errors.push(`${src}: a blog post needs a title and a description`)
+  blogPosts.push(post)
+}
 /** `[text](/page#anchor)` links, checked against the rendered headings once every page is built. */
 const anchorLinks: { from: string; route: string; id: string }[] = []
 const idsByRoute = new Map<string, Set<string>>()
@@ -160,9 +239,19 @@ const fileName = (route: string) => (route === '' ? 'index' : route.replace(/\//
 let home: Record<string, unknown> | undefined
 for (const { src, route } of sources) {
   const raw = readFileSync(path.join(root, src), 'utf8')
-  const { data, content } = parseFrontmatter(raw)
+  const { data, content: written } = parseFrontmatter(raw)
+  let content = includeDiagrams(written, src, path.join(root, 'website', 'diagrams'), errors)
+  if (route === 'blog') {
+    if (!content.includes(BLOG_LIST_MARKER)) errors.push(`${src}: no ${BLOG_LIST_MARKER} marker where the list of posts goes`)
+    content = content.replace(BLOG_LIST_MARKER, blogList(blogPosts))
+  }
+  if (frontmatter.has(route)) {
+    const why = waiting.get(route)
+    const line = byline(postDate.get(route))
+    content = content.replace(BLOG_BYLINE_MARKER, why ? `${line}\n\n${unpublishedNotice(why)}` : line)
+  }
   if (route === '') {
-    home = { ...data, ...parseHome(content) }
+    home = { ...data, ...parseHome(content, data) }
     // The home page is composed in React; its markdown copy is built from the same data below.
   }
   let body = htmlBody(src, content, errors)
@@ -171,14 +260,17 @@ for (const { src, route } of sources) {
   const description = (data.description as string | undefined) ?? firstParagraph(body)
   // The page header shows the title, so a leading H1 is dropped from the body.
   if (h1) body = body.replace(/^#[ \t]+.+\n+/m, '')
-  const meta: PageMeta = { route, src, title, description, headings }
+  // A release snapshot shows no platform badges: the facts are about the current kinhin, and older ones had no Linux build.
+  const platform = platformsFor(route, snapshot ? {} : platforms)
+  const meta: PageMeta = { route, src, title, description, headings, platform: platform.page, ...(postDate.has(route) ? { date: postDate.get(route) } : {}) }
   pages.push(meta)
-  const tree = await toHast(body.trim() + '\n')
+  const tree = await toHast(body.trim() + '\n', { where: src, onDiagramError: (m) => errors.push(m) })
   idsByRoute.set(route, collectIds(tree))
+  markSections(tree, platform)
   writeFileSync(path.join(out, 'pages', fileName(route) + '.json'), hastJSON(tree))
   let md = agentBody(src, content).trim()
   if (!/^#\s/m.test(md)) md = `# ${route === '' ? 'kinhin' : title}\n\n${route === '' ? `> ${siteDescription}\n\n` : ''}${md}`
-  agentPages.set(route, { meta, md })
+  agentPages.set(route, { meta, md: markMarkdown(md, platform) })
   const text = plainText(body)
   if (route !== '') searchDocs.push({ id: '/' + route, title, description, headings: headings.map((h) => h.text).join(' · '), text: text.slice(0, 8000) })
 }
@@ -190,7 +282,7 @@ function collectIds(node: any, ids = new Set<string>()): Set<string> {
   return ids
 }
 
-function parseHome(content: string): Record<string, unknown> {
+function parseHome(content: string, data: Record<string, unknown>): Record<string, unknown> {
   const section = (name: string): string => {
     const m = new RegExp(`^## ${name}[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(content)
     return m ? m[1] : ''
@@ -203,7 +295,9 @@ function parseHome(content: string): Record<string, unknown> {
     if (g) questions.push({ group: g[1], links: [] })
     else if (l && questions.length) questions[questions.length - 1].links.push({ text: l[1], href: cleanSitePath(l[2]) })
   }
-  return { install, questions }
+  // Releases from before the tabs have one set of commands in the page's text.
+  const setups = data.setups ?? (install.length ? [{ name: 'macOS', lines: [...install.map((l) => `$ ${l}`), '✓ fleet online'], note: data.setupNote }] : [])
+  return { setups, questions }
 }
 
 if (!home) errors.push('website/index.md not found')
@@ -214,16 +308,8 @@ for (const a of anchorLinks) {
   if (ids && !ids.has(a.id)) errors.push(`${a.from}: dead anchor /${a.route}#${a.id}`)
 }
 
-// Blog post dates live in the hand-written blog index; the manifest carries them for structured data.
-const blogIndex = sources.find((x) => x.route === 'blog')
-if (blogIndex) {
-  const text = readFileSync(path.join(root, blogIndex.src), 'utf8')
-  for (const [, when, route] of text.matchAll(/^- \*\*([A-Z][a-z]+ \d{1,2}, \d{4}):\s*\[[^\]]*\]\(\/(blog\/[^)#]+)\)/gm)) {
-    const d = new Date(`${when} 12:00:00 UTC`)
-    const page = pages.find((x) => x.route === route)
-    if (page && !Number.isNaN(d.getTime())) page.date = d.toISOString().slice(0, 10)
-  }
-}
+// Every platform fact must name a page, or a heading on it, that exists.
+errors.push(...unknownPlatformKeys(platforms, new Map(pages.map((p) => [p.route, new Set(p.headings.map((h) => h.id).filter((id) => idsByRoute.get(p.route)?.has(id)))]))))
 
 const flat: { text: string; link: string }[] = []
 const walk = (items: SidebarItem[]): void => {
@@ -239,9 +325,17 @@ for (const l of flat) if (!routeSet.has(l.link) && !snapshot) errors.push(`sideb
 const mdName = (route: string) => (route === '' ? 'index' : route)
 function homeMarkdown(): string {
   const h = home as Record<string, any>
+  const note = (n?: { text?: string; link: string; linkText: string }) => (n ? [`${n.text ? n.text + ' ' : ''}[${n.linkText}](${origin}${n.link.replace(/#|$/, '.md$&')})`, ''] : [])
   const lines = ['# kinhin', '', `> ${h.hero?.tagline ?? siteDescription}`, '', `**${h.hero?.text ?? ''}**`, '']
   for (const f of h.features ?? []) lines.push(`- **${f.title}**: ${f.details} [${f.linkText}](${origin}${f.link}.md)`)
-  lines.push('', '## Up and running in three commands', '', '```bash', ...(h.install ?? []), '```', '', '## Common questions', '')
+  lines.push('', '## Up and running', '')
+  for (const s of h.setups) {
+    lines.push(`### ${s.name}`, '', '```console', ...s.lines, '```', '')
+    // Each other way to install, with the same steps around it.
+    for (const m of (s.methods ?? []).filter((x: any) => x.name !== (s.open ?? s.methods?.[0]?.name))) lines.push(`${s.name} with ${m.name}:`, '', '```console', ...s.lines.map((l: string, i: number) => (i === (s.at ?? 0) ? m.line : l)), '```', '')
+    lines.push(...note(s.note))
+  }
+  lines.push(...note(h.installNote), ...note(h.fleetNote), ...note(h.isolationNote), '## Common questions', '')
   for (const q of h.questions ?? []) lines.push(`**${q.group}**`, '', ...q.links.map((l: any) => `- [${l.text}](${origin}${l.href}.md)`), '')
   return lines.join('\n')
 }
@@ -288,6 +382,13 @@ writeFileSync(path.join(out, 'llms-full.txt'), full.join('\n').trimEnd() + '\n')
 
 writeFileSync(path.join(out, 'shiki.css'), shikiCss())
 
+// The homepage's diagrams: the same fences and drawings as the docs. They belong to the site,
+// so a release snapshot gets the current ones.
+for (const name of ['isolation', 'fleet', 'fleet-linux', 'fleet-windows']) {
+  const file = `diagrams/${name}.mmd`
+  writeFileSync(path.join(out, `${name}-diagram.json`), JSON.stringify(await drawDiagram(readFileSync(path.join(siteDir, file), 'utf8'), `website/${file}`)))
+}
+
 // --- search index --------------------------------------------------------------------------------
 const mini = new MiniSearch({ fields: ['title', 'headings', 'description', 'text'], storeFields: ['title', 'description'], searchOptions: { boost: { title: 4, headings: 2 }, prefix: true, fuzzy: 0.15 } })
 mini.addAll(searchDocs)
@@ -302,7 +403,7 @@ async function stargazers(): Promise<number | null> {
   if (snapshot) return null
   try {
     const res = await fetch('https://api.github.com/repos/RabinApps/kinhin', {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'kinhin-site-build', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) },
+      headers: githubHeaders(),
       signal: AbortSignal.timeout(8000),
     })
     const n = res.ok ? ((await res.json()) as { stargazers_count?: number }).stargazers_count : undefined
@@ -312,7 +413,25 @@ async function stargazers(): Promise<number | null> {
   }
 }
 const stars = await stargazers()
-writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home }, null, 1))
+// GitHub Discussions threads for /community's cards and their own pages, /community/<number> (a snapshot is old docs: none).
+// Each opening post goes through the same sanitizing renderer as the docs; its images become links (same-origin images only).
+const fetched = snapshot ? null : await recentDiscussions(community.repo, community.categories)
+rmSync(path.join(out, 'discussions'), { recursive: true, force: true })
+let threads: Record<string, DiscussionSummary[]> | null = null
+if (fetched) {
+  threads = {}
+  mkdirSync(path.join(out, 'discussions'), { recursive: true })
+  for (const [category, list] of Object.entries(fetched)) {
+    threads[category] = list.map(({ body: _body, ...summary }) => summary)
+    for (const { body, ...summary } of list) {
+      const md = imagesToLinks(body)
+      const description = plainText(firstParagraph(md)).replace(/\s+/g, ' ').trim().slice(0, 300)
+      const tree = await toHast(md)
+      writeFileSync(path.join(out, 'discussions', `${summary.number}.json`), JSON.stringify({ meta: { ...summary, category, description }, tree: JSON.parse(hastJSON(tree)) }))
+    }
+  }
+}
+writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version, snapshot, versions, stars, pages, home, community: { threads } }, null, 1))
 
 for (const [from, to] of assetsCopied) {
   mkdirSync(path.dirname(to), { recursive: true })

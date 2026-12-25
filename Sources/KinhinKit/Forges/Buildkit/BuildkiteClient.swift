@@ -71,7 +71,7 @@ public struct BuildkiteClient: Sendable {
 
     /// A cluster's queues (agents must join one that exists).
     func queues(cluster: BuildkiteCluster) async throws -> [BuildkiteQueue] {
-        try await paged("\(organizationPath)/clusters/\(cluster.id)/queues", [], what: "queues")
+        try await paged("\(try path(of: cluster))/queues", [], what: "queues")
     }
 
     /// Every organization/cluster pair the token can see, as `org/cluster`,
@@ -95,14 +95,14 @@ public struct BuildkiteClient: Sendable {
 
     /// The cluster's agent tokens (values are not included).
     func agentTokens(cluster: BuildkiteCluster) async throws -> [BuildkiteAgentToken] {
-        try await paged("\(organizationPath)/clusters/\(cluster.id)/tokens", [], what: "agent tokens")
+        try await paged("\(try path(of: cluster))/tokens", [], what: "agent tokens")
     }
 
     /// Creates an agent token and returns it with its value (the only time
     /// Buildkite reveals it).
     func createAgentToken(cluster: BuildkiteCluster, description: String) async throws -> BuildkiteAgentToken {
         let json = try JSONSerialization.data(withJSONObject: ["description": description], options: [.sortedKeys])
-        let (data, _) = try await send("POST", "\(organizationPath)/clusters/\(cluster.id)/tokens", body: json)
+        let (data, _) = try await send("POST", "\(try path(of: cluster))/tokens", body: json)
         let token: BuildkiteAgentToken = try decode(data, "agent token")
         guard let value = token.token, !value.isEmpty else {
             throw ForgeAPIError.decoding(forge: .buildkite, what: "agent token: the response carried no token value")
@@ -111,7 +111,7 @@ public struct BuildkiteClient: Sendable {
     }
 
     func deleteAgentToken(cluster: BuildkiteCluster, id: String) async throws {
-        _ = try await send("DELETE", "\(organizationPath)/clusters/\(cluster.id)/tokens/\(id)")
+        _ = try await send("DELETE", "\(try path(of: cluster))/tokens/\(try Self.checked(id, "agent token"))")
     }
 
     // MARK: - Agents
@@ -126,7 +126,7 @@ public struct BuildkiteClient: Sendable {
     func stopAgent(id: String) async throws {
         let json = try JSONSerialization.data(withJSONObject: ["force": true], options: [.sortedKeys])
         do {
-            _ = try await send("PUT", "\(organizationPath)/agents/\(id)/stop", body: json)
+            _ = try await send("PUT", "\(organizationPath)/agents/\(try Self.checked(id, "agent"))/stop", body: json)
         } catch ForgeAPIError.http(_, 400, _) {
             Log.info("buildkite", "agent \(id) is not connected; nothing to stop")
         }
@@ -181,7 +181,15 @@ public struct BuildkiteClient: Sendable {
 
     // MARK: - Plumbing
 
-    /// `a b` → `a%20b`, safe as one URL path segment.
+    private static func checked(_ id: String, _ what: String) throws -> String {
+        try ForgePathID.checked(id, what, forge: .buildkite)
+    }
+
+    private func path(of cluster: BuildkiteCluster) throws -> String {
+        "\(organizationPath)/clusters/\(try Self.checked(cluster.id, "cluster"))"
+    }
+
+    /// `a b` → `a%20b`, safe as one URL path segment (`url(_:_:)` refuses `.` and `..`).
     static func encodePathSegment(_ segment: String) -> String {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
@@ -240,7 +248,10 @@ public struct BuildkiteClient: Sendable {
         guard var components = URLComponents(string: BuildkiteCredentials.apiBase) else {
             throw BuildkiteError.invalidScope(credentials.scope)
         }
-        // `path` is already percent-encoded (org and cluster segments).
+        guard !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) else {
+            throw ForgeAPIError.decoding(forge: .buildkite, what: "a name in the answer is not usable in an address")
+        }
+        // `path` is already percent-encoded (names) or checked (ids).
         components.percentEncodedPath = path
         components.queryItems = query.isEmpty ? nil : query
         guard let url = components.url else { throw BuildkiteError.invalidScope(credentials.scope) }

@@ -16,7 +16,7 @@ Scripts can branch on them: `0` success, `1` general, `2` usage (bad command lin
 
 | Command | Use |
 | --- | --- |
-| `kinhin start` | Run in the foreground |
+| `kinhin start` | Start a running daemon's fleet and return; with no daemon, run in the foreground |
 | `kinhin daemon` | Headless, foreground |
 | `kinhin daemon install` / `uninstall` | LaunchAgent (`com.kinhin.daemon`), survives reboots |
 | `kinhin pause` / `resume` / `stop` | Control a running fleet |
@@ -39,7 +39,8 @@ carries only command output, so JSON stays parseable.
   needs `--pool`.
 - Tune `max_runners`, `runners_per_vm` and `reserve` in the config, then `kinhin config validate` and `kinhin doctor`. Doctor prints the capacity cap, the binding constraint and each runtime's image disk usage
   (`imageTotalGB`; `imagePrune` names the reclaimable space and the command when unused images are wasting disk).
-- macOS allows two concurrent macOS VMs per Mac. Beyond that, raise `runners_per_vm` (1 to 8) or add Macs.
+- macOS allows two concurrent macOS VMs per Mac. Beyond that, raise `runners_per_vm` (1 to 8; those jobs share a VM as separate users, with no `sudo`
+  under `strict`) or add Macs.
 - For several Macs, give each its own label (for example `mac-a`, `mac-b`). Nothing coordinates between Macs.
 - Rough sizing: 16 GB gives 1 to 2 VMs of 3 to 4 CPUs and 6 GB; 24 GB gives 2 x (4 CPU / 8 GB); 32 GB gives
   2 x (4 to 6 CPU / 10 to 12 GB). See the hardware guide.
@@ -51,27 +52,35 @@ carries only command output, so JSON stays parseable.
 - Without `--yes` it only reports what it would remove. Show the report, then ask before re-running with `--yes`.
 - `--json` is that report as a machine document (empty, targets, would-remove lists, summary); it refuses `--yes`.
 - Stop the fleet first (`kinhin stop`), or it may delete things in use.
+- `--vms` includes Bitbucket runners that `strict` keeps on the Mac (`outsideRunners` in `--json`); `tart list` may not show them.
 - `--all` removes VMs, images and caches. Uninstall order: stop, `cleanup --all --yes`, `daemon uninstall`, then
   `bash install.sh --uninstall`.
 
 ## Reset
 
-`kinhin reset [--scope config|daemon|all] [--yes]`
+`kinhin reset [--scope config|daemon|sandbox|all] [--yes]`
 
 - Wipes local state irreversibly: `config` = config file + tokens + logs + state + app preferences;
-  `daemon` = stops the fleet and removes the LaunchAgent; `all` = everything, including VMs, images
-  and the toolchain cache. There is no undo and no backup.
+  `daemon` = stops the fleet and removes the LaunchAgent; `sandbox` = removes the macOS sandbox users
+  (`_kinhinsb*`), their home directories and their sudoers rule (asks for admin rights); `all` = everything,
+  including VMs, images, the toolchain cache and the sandbox users. There is no undo and no backup.
 - Never run `kinhin reset` without the user explicitly asking for it, and never add `--yes` yourself:
   interactive runs confirm twice (plan + typed `reset`), and scripts must opt in deliberately.
 
 ## Tasks
 
 `kinhin task add|list|run|logs|history|enable|disable|set-secret` manages cron jobs and one-off commands (builds newer
-than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files, not environment variables: the script reads
-`"$KINHIN_SECRETS_DIR/NAME"`. When you write or port a script, do not `export` the value or pass it as a program
-argument, which a concurrent sandboxed task could read. Never ask the user to paste a secret value into the chat:
+than `v0.0.1-beta-9`; see `docs/tasks.md`). A task's `secrets:` are files by default: the script reads
+`"$KINHIN_SECRETS_DIR/NAME"`. Add `env: true` to an entry (`NAME: {keychain: ITEM, env: true}`) when the program reads
+`process.env.NAME`, as most projects do; the value is then also an environment variable and the file is still written.
+`kinhin task add --env-secret NAME=ITEM` writes that form for you; `--secret NAME=ITEM` stays file only.
+`env: true` is refused under `isolation: shared` and `isolation: none`: another job of your user can read that
+environment. Use a `strict` task for an env secret. Never ask the user to paste a secret value into the chat:
 `kinhin task set-secret ITEM` prompts for it.
-A `runtime: sandboxed` task under `isolation: strict` (the default) needs the sandbox users: check with
+A `runtime: docker` task needs `isolation: shared` on a Mac (`strict` refuses it there); a Linux host
+allows it under `strict`. It shares its kernel, so prefer `tart` or `container` for code the user does not trust.
+On a Linux host, `runtime: sandboxed` needs `isolation: shared`, bubblewrap and `socat` (`kinhin doctor` names what is missing).
+On a Mac, a `runtime: sandboxed` task under `isolation: strict` (the default) needs the sandbox users: check with
 `kinhin sandbox status`. Installing them, or installing again when it says they are from an older build, takes `sudo`,
 so give the user the command and let them run it.
 
@@ -82,7 +91,7 @@ so give the user the command and let them run it.
   waiting for approval can prune images or reinstall a runtime.
 - Untrusted pull requests: leave `isolation:` unset or `strict`, keep `tart_softnet: true`, leave `share_cache` off (it
   is always off for fork PRs), and avoid host mode (host jobs are not sandboxed). `kinhin doctor` reports the posture.
-- Unset `isolation:` means `strict` (unreleased builds): one runner per VM, Softnet required, no shared cache. Do not set
+- Unset `isolation:` means `strict` (unreleased builds): one runner per VM by default, Softnet required, no shared cache. Do not set
   `shared` or `none` to make a failure go away without asking the user; it weakens isolation for every job.
 
 ## More

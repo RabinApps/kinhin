@@ -10,12 +10,17 @@ import { Logo } from './Logo'
 function Stars({ stars }: { stars: number | null }) {
   const label = stars === null ? 'GitHub' : stars >= 1000 ? `${(stars / 1000).toFixed(1)}k` : String(stars)
   return (
-    <a className="chip-btn" href={repoURL}>
+    <a className="chip-btn stars" href={repoURL}>
       <span aria-hidden="true">★</span>&nbsp;{label}
       <span className="sr-only-text"> stars on GitHub</span>
     </a>
   )
 }
+
+/** Donations and sponsors, not a help desk: the heart says so. */
+const Heart = () => (
+  <svg className="heart" width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M8 13.7 2.6 8.4a3.5 3.5 0 0 1 4.9-5l.5.5.5-.5a3.5 3.5 0 0 1 4.9 5z" fill="currentColor" /></svg>
+)
 
 function ThemeToggle() {
   const flip = () => {
@@ -71,12 +76,20 @@ export function Header({ versions, stars }: { versions: string[]; stars: number 
               {n.text}
             </Link>
           ))}
+          <Link href="/guide/support" className="nav-support">
+            Support kinhin
+            <Heart />
+          </Link>
           <Link href="/guide/install" className="nav-download">
             Download
           </Link>
         </nav>
         <div className="site-actions">
           <Stars stars={stars} />
+          <Link href="/guide/support" className="chip-btn support">
+            Support
+            <Heart />
+          </Link>
           <button type="button" className="chip-btn" onClick={openSearch}>
             <span aria-hidden="true">⌘ K</span>
             <span className="sr-only-text">Search</span>

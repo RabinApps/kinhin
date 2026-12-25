@@ -144,6 +144,30 @@ public struct RPCClient: Sendable {
         }
     }
 
+    /// The daemon's ETA store status: enabled, whether the store has history, and
+    /// the queue-clear ETA estimate. A daemon that predates ETA answers with a
+    /// decode error that reads as "not supported".
+    public func etaStatus() throws -> ETAStatus {
+        do {
+            let response = try command(.etaStatus)
+            guard let payload = response.payload else { throw RPCError.rejected("daemon returned no eta status") }
+            return try JSONDecoder().decode(ETAStatus.self, from: payload)
+        } catch RPCError.rejected("undecodable request") {
+            throw RPCError.rejected("this daemon predates ETA — restart it after updating kinhin")
+        }
+    }
+
+    /// Ask the daemon to clear the ETA store's history.
+    public func etaClear() throws {
+        try etaCommand(.etaClear)
+    }
+
+    /// Ask the daemon to rebuild the ETA store's history from finished-job
+    /// timings.
+    public func etaRebuild() throws {
+        try etaCommand(.etaRebuild)
+    }
+
     /// Approves (`approve: true`) or dismisses a healing event.
     public func healingDecide(id: String, approve: Bool) throws {
         do {
@@ -171,6 +195,11 @@ public struct RPCClient: Sendable {
     /// truth — it was already validated before being written.
     public func reloadConfig() throws {
         try command(.reloadConfig)
+    }
+
+    /// Ask the daemon to swap its ETA store's history (clear or rebuild).
+    private func etaCommand(_ method: RPCMethod) throws {
+        try command(method, payload: JSONEncoder().encode(ETAStoreRequest()))
     }
 
     /// Like `send`, but a response the daemon rejected (`ok == false`) throws

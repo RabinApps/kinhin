@@ -51,6 +51,12 @@ public enum RPCMethod: String, Codable, Sendable {
     case healingDismiss = "healing_dismiss"
     /// What the daemon's telemetry pipeline is doing (never any credentials).
     case telemetryStatus = "telemetry_status"
+    /// The shared ETA store status (enabled, built, queue-clear estimate).
+    case etaStatus = "eta_status"
+    /// Clear the ETA store's history (mutating).
+    case etaClear = "eta_clear"
+    /// Rebuild the ETA store's history from finished-job timings (mutating).
+    case etaRebuild = "eta_rebuild"
 
     /// Methods that change fleet state; the daemon runs them one at a time.
     var mutatesFleet: Bool {
@@ -59,11 +65,12 @@ public enum RPCMethod: String, Codable, Sendable {
             .pinQueuedJob,
             .unpinQueuedJob,
             .replaceToken, .replaceGiteaToken, .replaceForgejoToken, .replaceAccountToken, .reloadConfig,
-            .benchStart, .healingApprove, .healingDismiss:
+            .benchStart, .healingApprove, .healingDismiss, .etaClear, .etaRebuild:
             return true
         case .cancelTasks, .status, .pipelineDetail, .pipelineLog, .logs, .ping, .benchStatus, .benchCancel,
             .healingStatus,
-            .telemetryStatus:
+            .telemetryStatus,
+            .etaStatus:
             return false
         }
     }
@@ -179,6 +186,61 @@ public enum RPCError: LocalizedError {
         case .unsafeSocketPath(let path): return "\(path) is not a socket directory or socket owned by this user"
         }
     }
+}
+
+// MARK: - ETA
+
+/// The daemon's ETA store status: whether it is enabled, whether the store
+/// has been built (history available), and the queue-clear ETA estimate.
+public struct ETAStatus: Codable, Sendable, Equatable {
+    public let enabled: Bool
+    public let storeBuilt: Bool
+    public let queueClear: QueueClearETA?
+
+    public init(enabled: Bool, storeBuilt: Bool, queueClear: QueueClearETA?) {
+        self.enabled = enabled
+        self.storeBuilt = storeBuilt
+        self.queueClear = queueClear
+    }
+}
+
+/// The queue-clear ETA estimate: effective job capacity, current queue depth,
+/// and the estimated wall-clock seconds to drain the queue when it is
+/// bounded by instance capacity and job throughput.
+public struct QueueClearETA: Codable, Sendable, Equatable {
+    /// Finished-job samples backing the estimate, or nil when the store is not
+    /// usable yet (not enough samples).
+    public let samples: Int
+    public let typicalDurationSeconds: Double?
+    public let medianDurationSeconds: Double?
+    public let queueDepth: Int
+    public let effectiveJobCapacity: Int
+    /// Estimated seconds to clear the current queue at the current capacity,
+    /// nil when the store has too few samples for a usable estimate.
+    public let estimatedClearSeconds: Double?
+
+    public init(
+        samples: Int,
+        typicalDurationSeconds: Double?,
+        medianDurationSeconds: Double?,
+        queueDepth: Int,
+        effectiveJobCapacity: Int,
+        estimatedClearSeconds: Double?
+    ) {
+        self.samples = samples
+        self.typicalDurationSeconds = typicalDurationSeconds
+        self.medianDurationSeconds = medianDurationSeconds
+        self.queueDepth = queueDepth
+        self.effectiveJobCapacity = effectiveJobCapacity
+        self.estimatedClearSeconds = estimatedClearSeconds
+    }
+}
+
+/// Request carried by `eta_clear` and `eta_rebuild` (no payload today; kept
+/// as a typed container so callers encode a real body and the daemon decodes a
+/// real type).
+public struct ETAStoreRequest: Codable, Sendable, Equatable {
+    public init() {}
 }
 
 // MARK: - Paths

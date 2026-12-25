@@ -42,7 +42,7 @@ public struct GitHubCredentials: Sendable {
         if host.hasSuffix(".ghe.com") {
             return "https://api.\(host)"
         }
-        return "https://\(host)/api/v3"
+        return "\(Self.origin(of: url, host: host, allowInsecureHTTP: allowInsecureHTTP))/api/v3"
     }
 
     /// The web base for this instance: where token-creation and settings links
@@ -52,7 +52,16 @@ public struct GitHubCredentials: Sendable {
         guard let instance, let url = URL(string: instance), let host = url.host else {
             return "https://github.com"
         }
-        return "https://\(host)"
+        return Self.origin(of: url, host: host, allowInsecureHTTP: allowInsecureHTTP)
+    }
+
+    /// The instance's scheme, host and port. Plain http is kept only where `validate` accepts it; anything else is
+    /// https, so a token can never go out in cleartext through an instance that skipped validation.
+    static func origin(of url: URL, host: String, allowInsecureHTTP: Bool = false) -> String {
+        let insecure =
+            url.scheme?.lowercased() == "http" && ForgeHTTP.permitsScheme(of: url, allowInsecureHTTP: allowInsecureHTTP)
+        let authority = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+        return "\(insecure ? "http" : "https")://\(authority)\(url.port.map { ":\($0)" } ?? "")"
     }
 
     /// URL passed to the runner's `config.sh --url`: GitHub's documented form

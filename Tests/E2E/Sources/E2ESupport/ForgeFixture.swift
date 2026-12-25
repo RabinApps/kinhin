@@ -22,6 +22,9 @@ public enum ForgeKind: String, CaseIterable, Sendable, CustomStringConvertible {
             || self == .azuredevops
     }
 
+    /// Its account serves a whole cluster or agent pool, never one repository.
+    public var coversManyRepositories: Bool { self == .buildkite || self == .azuredevops }
+
     /// False for a hosted forge whose credentials are not set; self-hosted forges are always available.
     public var isConfigured: Bool {
         switch self {

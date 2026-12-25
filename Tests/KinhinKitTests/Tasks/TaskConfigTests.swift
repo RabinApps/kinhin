@@ -1,16 +1,17 @@
 import XCTest
 
 @testable import KinhinKit
+@testable import KinhinTestSupport
 
 final class TaskConfigTests: XCTestCase {
     private func tasks(_ yaml: String) throws -> [TaskDefinition] {
-        try ConfigLoader.parse(yaml).tasks
+        try ConfigLoader.parse(yaml, host: .macOS()).tasks
     }
 
     private func assertRejects(
         _ yaml: String, containing fragment: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertThrowsError(try ConfigLoader.parse(yaml), file: file, line: line) { error in
+        XCTAssertThrowsError(try ConfigLoader.parse(yaml, host: .macOS()), file: file, line: line) { error in
             XCTAssertTrue(
                 error.localizedDescription.contains(fragment), "'\(error.localizedDescription)' lacks '\(fragment)'",
                 file: file, line: line)
@@ -68,7 +69,7 @@ final class TaskConfigTests: XCTestCase {
         XCTAssertEqual(task.concurrency, .queue)
         XCTAssertEqual(task.missed, .runOnce)
         XCTAssertEqual(task.env, ["REGION": "eu"])
-        XCTAssertEqual(task.secrets, ["API_KEY": "backup-api-key"])
+        XCTAssertEqual(task.secrets, ["API_KEY": TaskSecret(keychain: "backup-api-key")])
         XCTAssertEqual(task.network, ["api.example.com", "*.s3.amazonaws.com"])
         XCTAssertEqual(task.artifacts, ["out/*.tar.gz"])
         XCTAssertFalse(task.notify)
@@ -110,6 +111,19 @@ final class TaskConfigTests: XCTestCase {
         assertRejects(
             base + "    secrets:\n      TOKEN: \"not a keychain name!\"\n", containing: "Keychain account name")
         assertRejects(
+            base + "    secrets:\n      TOKEN:\n        keychain: \"not a keychain name!\"\n",
+            containing: "Keychain account name")
+        assertRejects(
+            base + "    secrets:\n      TOKEN:\n        keychain: item\n        env: maybe\n",
+            containing: "TOKEN.env must be Bool")
+        assertRejects(
+            base + "    secrets:\n      TOKEN:\n        keychain: item\n        extra: 1\n",
+            containing: "unknown key 'extra'")
+        assertRejects(
+            base + "    secrets:\n      TOKEN:\n        value: item\n        env: true\n",
+            containing: "unknown key 'value': use keychain and env")
+        assertRejects(base + "    secrets:\n      TOKEN:\n        env: true\n", containing: "is missing keychain")
+        assertRejects(
             base + "    env:\n      TOKEN: a\n    secrets:\n      TOKEN: item\n", containing: "both env and secrets")
         assertRejects(base + "    network:\n      - \"https://example.com/path\"\n", containing: "host name")
         assertRejects(base + "    artifacts:\n      - /etc/passwd\n", containing: "relative")
@@ -135,8 +149,62 @@ final class TaskConfigTests: XCTestCase {
         // `secrets:` maps a variable to a Keychain item name; a literal secret value there is just a (valid) item name,
         // and the definition never carries a value. The environment the executor gets is built at run time.
         let task = try XCTUnwrap(try tasks("tasks:\n  - name: t\n    run: x\n    secrets:\n      K: my-item\n").first)
-        XCTAssertEqual(task.secrets["K"], "my-item")
+        XCTAssertEqual(task.secrets["K"], TaskSecret(keychain: "my-item"))
         XCTAssertTrue(task.env.isEmpty)
+    }
+
+    func testASecretCanAlsoBeAnEnvironmentVariable() throws {
+        let yaml = """
+            tasks:
+              - name: deploy
+                run: npm test
+                secrets:
+                  API_TOKEN: report-token
+                  DATABASE_URL:
+                    keychain: db-url
+                    env: true
+            """
+        let task = try XCTUnwrap(try tasks(yaml).first)
+        XCTAssertEqual(task.secrets["API_TOKEN"], TaskSecret(keychain: "report-token"))
+        XCTAssertEqual(task.secrets["API_TOKEN"]?.env, false, "a plain name stays file only")
+        XCTAssertEqual(task.secrets["DATABASE_URL"], TaskSecret(keychain: "db-url", env: true))
+    }
+
+    func testAnEnvSecretNeedsStrictIsolation() throws {
+        for isolation in ["shared", "none"] {
+            let envSecret =
+                "tasks:\n  - name: t\n    run: x\n    isolation: \(isolation)\n"
+                + "    secrets:\n      API_TOKEN:\n        keychain: item\n        env: true\n"
+            assertRejects(
+                envSecret,
+                containing: "env: true needs isolation strict, because under isolation \(isolation) another job")
+            let fileOnly =
+                "tasks:\n  - name: t\n    run: x\n    isolation: \(isolation)\n"
+                + "    secrets:\n      API_TOKEN: item\n"
+            XCTAssertEqual(
+                try tasks(fileOnly).first?.secrets["API_TOKEN"], TaskSecret(keychain: "item"),
+                "a file-only secret is still allowed under isolation \(isolation)")
+        }
+    }
+
+    func testADraftEnvSecretNeedsStrictIsolation() throws {
+        for isolation in ["shared", "none"] {
+            var draft = TaskDraft()
+            draft.name = "d"
+            draft.run = "echo hi"
+            draft.isolation = isolation
+            draft.secrets = ["API_TOKEN": TaskSecret(keychain: "item", env: true)]
+            XCTAssertThrowsError(try draft.definition()) { error in
+                XCTAssertTrue(error.localizedDescription.contains("env: true needs isolation strict"), "\(error)")
+            }
+            draft.secrets = ["API_TOKEN": TaskSecret(keychain: "item")]
+            XCTAssertEqual(try draft.definition().secrets["API_TOKEN"], TaskSecret(keychain: "item"))
+        }
+        var strict = TaskDraft()
+        strict.name = "d"
+        strict.run = "echo hi"
+        strict.secrets = ["API_TOKEN": TaskSecret(keychain: "item", env: true)]
+        XCTAssertEqual(try strict.definition().secrets["API_TOKEN"], TaskSecret(keychain: "item", env: true))
     }
 
     func testDraftValidatesLikeTheConfig() throws {
@@ -157,13 +225,16 @@ final class TaskProfileConfigTests: XCTestCase {
 
     func testProfileParsesAndDefaultsToGeneric() throws {
         let config = try ConfigLoader.parse(
-            base + "tasks:\n  - name: a\n    run: x\n  - name: b\n    run: x\n    profile: xcode\n")
+            base + "tasks:\n  - name: a\n    run: x\n  - name: b\n    run: x\n    profile: xcode\n", host: .macOS())
         XCTAssertEqual(config.tasks.map(\.profile), [.generic, .xcode])
     }
 
     func testUnknownProfilesAndProfilesWithoutASandboxAreRejected() {
         for entry in ["profile: rust\n", "profile: node\n    isolation: none\n"] {
-            XCTAssertThrowsError(try ConfigLoader.parse(base + "tasks:\n  - name: a\n    run: x\n    \(entry)"))
+            XCTAssertThrowsError(
+                try ConfigLoader.parse(
+                    base + "tasks:\n  - name: a\n    run: x\n    \(entry)",
+                    host: .macOS()))
         }
     }
 }

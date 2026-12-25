@@ -20,18 +20,6 @@ enum ConfigCommands {
         }
     }
 
-    /// `kinhin config reload`: validates the config, then asks the running daemon to re-read it. The daemon applies
-    /// telemetry and routing edits in place and rebuilds its engine (keeping instances) for anything else; a daemon
-    /// that rejects the file keeps serving on its current config.
-    static func reload(configURL: URL = Paths.config) throws {
-        _ = try validated(configURL: configURL)
-        guard RPCClient.isDaemonAlive() else {
-            fail("no daemon is running: the config is read when it starts (kinhin daemon install)", exit: .general)
-        }
-        try RPCClient().reloadConfig()
-        print("daemon reloaded the config")
-    }
-
     /// `kinhin config migrate`: translates removed legacy keys to the current
     /// schema. Prints the result (notes and warnings on stderr so stdout stays
     /// pipeable); `--write` keeps the original as `<config>.bak` and replaces it.
@@ -59,8 +47,8 @@ enum ConfigCommands {
     /// starting anything or writing to disk, so a hand edit can be checked before
     /// the fleet (or daemon) reloads it. Throws the loader's `ConfigError` (exit 3).
     /// Returns the one-line summary the command prints.
-    static func validate(configURL: URL = Paths.config) throws -> String {
-        let document = try validated(configURL: configURL)
+    static func validate(configURL: URL = Paths.config, host: HostFacts = .current()) throws -> String {
+        let document = try validated(configURL: configURL, host: host)
         let accounts = document.accounts.map { "\($0.name) (\($0.forge), \($0.scope))" }.joined(separator: ", ")
         return "config OK: \(document.path): \(document.accounts.count) account(s) — \(accounts); "
             + "labels \(document.labels.joined(separator: ",")); \(document.runtimeRoutes) runtime route(s)"
@@ -90,9 +78,9 @@ enum ConfigCommands {
     /// Parses and validates without printing, reporting failure *in* the
     /// document instead of throwing, so `--json` still emits output before
     /// the exit code.
-    static func validationDocument(configURL: URL = Paths.config) -> ValidationDocument {
+    static func validationDocument(configURL: URL = Paths.config, host: HostFacts = .current()) -> ValidationDocument {
         do {
-            return try validated(configURL: configURL)
+            return try validated(configURL: configURL, host: host)
         } catch {
             return ValidationDocument(
                 valid: false, path: configURL.path, error: error.localizedDescription,
@@ -102,8 +90,8 @@ enum ConfigCommands {
 
     /// The shared throwing core: the loader's error for an unusable file,
     /// `ConfigError` when it parses but has no accounts yet.
-    private static func validated(configURL: URL) throws -> ValidationDocument {
-        let config = try ConfigLoader.load(from: configURL)
+    static func validated(configURL: URL, host: HostFacts) throws -> ValidationDocument {
+        let config = try ConfigLoader.load(from: configURL, host: host)
         // A storage path that names a file is never usable. An unmounted volume is not a config error (the daemon's
         // preflight and `kinhin doctor` report it), so only what is at the path is checked here.
         for (location, path) in config.storage.configured where StoragePreflight.liveEntry(path) == .notDirectory {
@@ -114,7 +102,7 @@ enum ConfigCommands {
                 "\(configURL.path) has no accounts yet; add one (accounts: [{name: github, forge: github, scope: owner/name}]) or run `kinhin auth add`"
             )
         }
-        let notes = ConfigLoader.notes(at: configURL)
+        let notes = ConfigLoader.notes(at: configURL, host: host)
         let accounts = config.accounts.map {
             ValidationDocument.Account(name: $0.name, forge: $0.forge.rawValue, scope: $0.scope)
         }
@@ -133,7 +121,7 @@ enum ConfigCommands {
     /// `--json` — the document on stdout either way, then exit 3 when invalid
     /// (the same classification the prose path gets by throwing). `FILE`
     /// validates that config instead of this Mac's default one.
-    static func runValidate(_ args: [String]) throws {
+    static func runValidate(_ args: [String], host: HostFacts = .current()) throws {
         let files = operands(in: args)
         guard files.count <= 1 else {
             throw CLIError(
@@ -142,11 +130,11 @@ enum ConfigCommands {
         }
         let configURL = files.first.map { URL(fileURLWithPath: $0) } ?? Paths.config
         guard args.contains("--json") else {
-            print(try validate(configURL: configURL))
-            for note in ConfigLoader.notes(at: configURL) { printError("note: \(note)") }
+            print(try validate(configURL: configURL, host: host))
+            for note in ConfigLoader.notes(at: configURL, host: host) { printError("note: \(note)") }
             return
         }
-        let document = validationDocument(configURL: configURL)
+        let document = validationDocument(configURL: configURL, host: host)
         try emitJSON(document)
         guard document.valid else { exit(CLIExit.config.rawValue) }
     }
@@ -168,7 +156,7 @@ enum ConfigCommands {
         }
         try Paths.writePrivateFile(Data(text.utf8), to: url)
         print("wrote \(url.path) — tokens are not included")
-        print("next: on the other Mac run `kinhin config import \(url.lastPathComponent)`")
+        print("next: on the other machine run `kinhin config import \(url.lastPathComponent)`")
     }
 
     /// `kinhin config import FILE|- [--yes]`: validates the file, then writes it
@@ -176,7 +164,7 @@ enum ConfigCommands {
     /// config.yaml.bak) with --yes. Without --yes an existing config is only
     /// compared, never touched.
     static func importConfig(
-        _ args: [String], configURL: URL = Paths.config,
+        _ args: [String], configURL: URL = Paths.config, host: HostFacts = .current(),
         readStdin: () -> Data = { ConfigTransfer.readCapped(FileHandle.standardInput) },
         daemonRunning: () -> Bool = { RPCClient.isDaemonAlive() }
     ) throws {
@@ -195,7 +183,8 @@ enum ConfigCommands {
             defer { try? handle.close() }  // read-only handle
             data = ConfigTransfer.readCapped(handle)
         }
-        let plan = try ConfigTransfer.plan(incoming: try ConfigTransfer.importText(from: data), configURL: configURL)
+        let plan = try ConfigTransfer.plan(
+            incoming: try ConfigTransfer.importText(from: data), configURL: configURL, host: host)
         let apply = !plan.unchanged && (!plan.replacesExisting || args.contains("--yes"))
         if apply { try ConfigTransfer.apply(plan) }
         for line in importReport(plan, applied: apply, daemonRunning: apply && daemonRunning()) { print(line) }
@@ -216,18 +205,20 @@ enum ConfigCommands {
         }
         for warning in plan.warnings { lines.append("warning: \(warning)") }
         if !plan.codeCapable.isEmpty {
-            lines.append("review: this config sets keys that run code or choose what runs on this Mac:")
+            lines.append(
+                "review: this config sets keys that run code, name a server or choose what runs on this \(HostPlatform.noun) and how:"
+            )
             for setting in plan.codeCapable { lines.append("  \(setting)") }
         }
         let missing = plan.accounts.filter { !$0.tokenStored }
         if !missing.isEmpty {
-            lines.append("tokens to store on this Mac:")
+            lines.append("tokens to store on this \(HostPlatform.noun):")
             for account in missing {
                 lines.append("  kinhin auth set --account \(account.name)   (\(account.forge.rawValue))")
             }
         }
         if applied || plan.unchanged {
-            lines.append("next: `kinhin setup status` shows the images to prepare on this Mac")
+            lines.append("next: `kinhin setup status` shows the images to prepare on this \(HostPlatform.noun)")
         }
         if daemonRunning {
             lines.append("the running fleet uses the new config after you restart the app or the daemon")

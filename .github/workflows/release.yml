@@ -79,6 +79,7 @@ jobs:
           name: kinhin-linux-${{ matrix.arch }}
           path: dist/kinhin-cli-*-linux-*.tar.gz
           if-no-files-found: error
+          # The `cleanup` job deletes them once the release holds them; the retention is for a release that failed.
           retention-days: 7
 
   release:
@@ -93,6 +94,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The build never pushes; do not leave the job token in .git/config of a runner with the signing identity.
+          persist-credentials: false
 
       - name: Check toolchain
         # `swift test` needs XCTest, which ships with full Xcode (not the
@@ -226,19 +230,18 @@ jobs:
           KINHIN_SPARKLE_PUBLIC_KEY: ${{ vars.KINHIN_SPARKLE_PUBLIC_KEY }}
         run: ./scripts/release-artifacts.sh "$VERSION"
 
-      # The notes are the version's CHANGELOG section, as in a local publish.
+      # The notes are the version's CHANGELOG section plus GitHub's generated "What's changed" list, as in a local publish.
       - name: Release notes
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          awk -v h="## v$VERSION" '$0 == h {f=1; next} /^## /{f=0} f' CHANGELOG.md > dist/release-notes.md
-          [ -s dist/release-notes.md ] || { echo "::error::CHANGELOG.md has no '## v$VERSION' section"; exit 1; }
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release-notes.sh "$VERSION" > dist/release-notes.md
 
       # Not a prerelease, even for -beta-N: GitHub's releases/latest, which the
       # install URL and install.sh resolve, never returns a prerelease. Revisit
       # once a stable line exists.
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: |
             dist/kinhin-*.dmg
@@ -253,8 +256,48 @@ jobs:
           prerelease: false
           make_latest: true
 
+      # The same notes as an entry of kinhin's SupDesk changelog (published, which emails its subscribers once).
+      # Does nothing until the `release` environment has SUPDESK_API_KEY. A failure warns and leaves the release
+      # as it is: run scripts/supdesk-changelog.sh by hand to retry (same Idempotency-Key, so never twice).
+      - name: Publish the SupDesk changelog entry
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          SUPDESK_API_KEY: ${{ secrets.SUPDESK_API_KEY }}
+        run: scripts/supdesk-changelog.sh "$VERSION" dist/release-notes.md
+
       - name: Remove signing material
         if: always()
         run: |
           security delete-keychain "$KEYCHAIN_PATH" || true
           rm -f "$NOTARY_KEY_PATH" "$RUNNER_TEMP/cert.p12"
+
+  # The Linux archives are on the GitHub Release now, so the copies that carried them from `linux` to `release` go.
+  # Only after a release that succeeded: a failed one is run again from them. A job of its own, so the job that signs
+  # needs no `actions: write`.
+  cleanup:
+    needs: release
+    runs-on: kinhin
+    permissions:
+      actions: write # delete this run's artifacts
+      contents: read
+    steps:
+      # No checkout: the script alone is fetched. A sparse checkout here left the runner's work folder sparse, and the
+      # next job on that runner then checked out a tree with files missing. A work folder still in that state is emptied,
+      # so the next checkout starts from a full clone.
+      - name: Fetch the clean-up script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git -C "$GITHUB_WORKSPACE" config --local core.sparseCheckout 2>/dev/null)" = true ]; then
+            echo "::notice::emptying a work folder that an earlier sparse checkout left incomplete"
+            find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+          fi
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+            -o "$RUNNER_TEMP/ci-delete-artifacts.sh" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/scripts/ci-delete-artifacts.sh?ref=$GITHUB_SHA"
+
+      - name: Delete the Linux archives' artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$RUNNER_TEMP/ci-delete-artifacts.sh" kinhin-linux-arm64 kinhin-linux-x86_64

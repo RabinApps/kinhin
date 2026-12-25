@@ -1,7 +1,9 @@
 #!/usr/bin/env swift
 // Regenerates every raster/vector brand asset from the geometry in assets/brand/icon.svg:
 //   assets/brand/AppIcon.iconset, assets/brand/AppIcon.icns,
-//   website/public/{favicon.svg,mark.svg,favicon-32.png,apple-touch-icon.png,og.png}
+//   website/public/{favicon.svg,mark.svg,favicon-32.png,apple-touch-icon.png}
+// The social image, website/public/og.png, is not made here: it is a frame of design/kinhin-site.fig, exported by
+// `node design/src/site/build.mjs "Open Graph"`.
 // Run from anywhere: swift scripts/make-icons.swift
 
 import AppKit
@@ -65,14 +67,6 @@ guard icns.terminationStatus == 0 else { fatalError("iconutil failed") }
 
 try write(render(width: 32, height: 32, body: drawIcon), publicDir.appendingPathComponent("favicon-32.png"))
 try write(render(width: 180, height: 180, body: drawIcon), publicDir.appendingPathComponent("apple-touch-icon.png"))
-try write(
-    render(width: 1200, height: 630) { c, w, h in
-        c.setFillColor(CGColor(gray: 1, alpha: 1))
-        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        c.setStrokeColor(CGColor(gray: 0, alpha: 1))
-        c.setLineWidth(19)
-        c.strokeEllipse(in: CGRect(x: w / 2 - 140.5, y: h / 2 - 140.5, width: 281, height: 281))
-    }, publicDir.appendingPathComponent("og.png"))
 try? fm.removeItem(at: publicDir.appendingPathComponent("favicon.svg"))
 try fm.copyItem(at: brand.appendingPathComponent("icon.svg"), to: publicDir.appendingPathComponent("favicon.svg"))
 try? fm.removeItem(at: publicDir.appendingPathComponent("mark.svg"))

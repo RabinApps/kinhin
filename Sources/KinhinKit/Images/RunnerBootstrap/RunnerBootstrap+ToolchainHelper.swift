@@ -241,7 +241,7 @@ extension RunnerBootstrap {
                 vars="$(kt_cache_vars "$id")"
               fi
               state="$(mktemp -d)"
-              echo "==> kinhin-toolchain: installing $spec"
+              echo "==> kinhin-toolchain: installing $spec" >&2
               if ! KT_STATE="$state" KT_VARS="$vars" KT_SPEC="$spec" bash -c "$body
             $KT_EPILOGUE"; then
                 rm -rf "$state"

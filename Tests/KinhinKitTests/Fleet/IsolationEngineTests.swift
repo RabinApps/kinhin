@@ -13,11 +13,14 @@ final class IsolationEngineTests: XCTestCase {
 
     private func makeEngine(
         _ config: KinhinConfig, tart: FakeTart = FakeTart(), github: FakeGitHub = FakeGitHub(),
-        store: FleetStore = makeTestStore()
+        store: FleetStore = makeTestStore(), macOS: Bool = true
     ) -> FleetEngine {
-        FleetEngine(
+        var dependencies = FleetEngine.Dependencies(
+            tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20))
+        dependencies.isMacOSGuest = { _ in macOS }
+        return FleetEngine(
             config: config, github: github, tart: tart, store: store, ssh: FakeSSH(), host: testHost,
-            dependencies: .init(tokenLoader: { _, _ in "test-token" }, exitWatchInterval: .milliseconds(20)))
+            dependencies: dependencies)
     }
 
     private func routes(_ entries: [(String, IsolationMode)]) -> KinhinConfig.RuntimeConfig {
@@ -82,7 +85,7 @@ final class IsolationEngineTests: XCTestCase {
         let records = await engine.status().records
         let record = try XCTUnwrap(records.first)
         XCTAssertEqual(record.isolation, "strict")
-        XCTAssertEqual(record.runners, 1)
+        XCTAssertEqual(record.runners, 4, "runners_per_vm applies to a strict macOS VM")
         XCTAssertEqual(tart.runSoftnetRequired, [true])
         let route = engine.route(forRecord: record.id)
         XCTAssertEqual(route.isolation.origin, .unknown)

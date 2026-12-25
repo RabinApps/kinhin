@@ -133,7 +133,7 @@ extension FleetEngine {
                 guard await isMacOS(record, cache: &cache) else { continue }
             }
             if record.phase == .ready {
-                guard await confirmIdleForScaleDown(record.id) else { continue }
+                guard await closeIdleForScaleDown(record.id) else { continue }
             }
             Log.info("engine", "deleting idle \(record.id): a task is waiting for its slot")
             scheduleDelete(id: record.id, reason: "making room for a task")

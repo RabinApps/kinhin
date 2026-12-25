@@ -138,8 +138,12 @@ enum AlertKit {
     /// error's own description says why. Also logged, so the reason survives
     /// the dialog being dismissed.
     static func present(error: Error, title: String) {
-        let reason = error.localizedDescription
-        Log.error("app", "\(title): \(reason)")
-        notice(title, reason, style: .warning)
+        present(message: error.localizedDescription, title: title)
+    }
+
+    /// Shows a failed user action with a message that the caller already localized.
+    static func present(message: String, title: String) {
+        Log.error("app", "\(title): \(message)")
+        notice(title, message, style: .warning)
     }
 }

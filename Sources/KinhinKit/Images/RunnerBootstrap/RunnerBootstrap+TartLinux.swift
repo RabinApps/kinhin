@@ -221,11 +221,12 @@ extension RunnerBootstrap {
     /// universal archive) and the Temurin 25 JDK for aarch64 Linux into a
     /// tart Linux base image, same `$HOME/bitbucket-runner` layout as the
     /// macOS bake — wrapper, package and JDK land exactly where the macOS
-    /// registration script expects them.
+    /// registration script expects them. zsh and rsync are for a `strict` step in such a VM, which Atlassian's runner
+    /// drives from this Mac with both (`OutsideRunnerLinuxGuest`).
     static func tartLinuxBitbucketRunnerInstallScript(version: String, jdkVersion: String) -> String {
         """
         set -euo pipefail
-        \(tartLinuxPrerequisitesScript(tools: [("curl", "curl"), ("git", "git")]))
+        \(tartLinuxPrerequisitesScript(tools: [("curl", "curl"), ("git", "git"), ("zsh", "zsh"), ("rsync", "rsync")]))
 
         # Bitbucket Pipelines runner (Java-based shell runner; needs a JDK 25).
         if [ ! -x "$HOME/bitbucket-runner/bin/start.sh" ]; then

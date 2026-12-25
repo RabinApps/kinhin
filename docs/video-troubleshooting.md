@@ -25,7 +25,6 @@ usually says why. `kinhin doctor` checks your container runtimes.
 | `add` says `which video?` or `there is no video` | Name the video with `--video <name>` when the folder has several, or run `kinhin video init` first. `--no-config` only downloads the track. |
 | `did not download the track` | The file is over 50 MB, is not mp3, m4a, wav, flac or ogg, is not served over https, or its source link is gone. Try another result. `preview` shows the source page. |
 | `--on-fleet`: `kinhin-video.yml is not on <branch>` | Run `kinhin video init --workflow`, commit and push the file, then try again. `--on-fleet` also needs `gh` signed in (`gh auth login`) and a runner with Docker that matches `--runs-on`. |
-
 | A rebuild shows an old picture or voice | Framed recordings, drawn scenes and the voice of each sentence are reused while nothing that shapes them has changed. If one is stale, delete `.kinhin/videos/.cache/` (or just its `frames/`, `scenes/` or `voice-cache/` folder) and build again. With `video/scripts/build.sh`, `RENDER_FORCE=1` (pictures) and `VOICE_FORCE=1` (voice) do the same for one build. |
 | `no scene "x" in this video (its scenes: ...)` | `--scene` takes scene ids from the video's file, comma-separated. The message lists them. |
 
