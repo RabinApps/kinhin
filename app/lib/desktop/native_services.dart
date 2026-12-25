@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'app_restart.dart';
 import 'channel_app_intents.dart';
 import 'channel_app_menu.dart';
 import 'channel_old_preferences.dart';
@@ -23,6 +24,7 @@ SystemServices nativeServices() => SystemServices(
   keepAwake: _keepAwake(),
   loginItem: nativeLoginItem(),
   updater: Platform.isMacOS ? const ChannelUpdater() : null,
+  restart: Platform.isMacOS ? null : ProcessAppRestart(Platform.resolvedExecutable, pid),
   oldPreferences: Platform.isMacOS ? const ChannelOldPreferences() : null,
 );
 

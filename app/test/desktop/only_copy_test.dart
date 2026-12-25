@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/desktop/only_copy.dart';
+
+import '../support/test_program.dart';
 
 void main() {
   late Directory folder;
@@ -32,6 +35,110 @@ void main() {
       expect(await second().claim(onOpen: () {}), isFalse);
       await copy.release();
     }
+  });
+
+  test('the first one says which process it is, also when the caller is gone', () async {
+    var opened = 0;
+    final first = OnlyCopy(folder);
+    await first.claim(onOpen: () => opened++);
+    final address = InternetAddress('${folder.path}/app.sock', type: InternetAddressType.unix);
+    expect(await utf8.decodeStream(await Socket.connect(address, 0)), '$pid');
+    (await Socket.connect(address, 0)).destroy();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(opened, 2);
+    await first.release();
+  });
+
+  test('a first one that hangs does not keep the next from starting', () async {
+    // The system takes the call, and nobody answers.
+    final silent = await ServerSocket.bind(
+      InternetAddress('${folder.path}/app.sock', type: InternetAddressType.unix),
+      0,
+    );
+    final calls = <Socket>[];
+    silent.listen(calls.add);
+    expect(await second().claim(onOpen: () {}), isTrue);
+    for (final call in calls) {
+      call.destroy();
+    }
+    await silent.close();
+  });
+
+  test('the command line names the copy whose place it takes', () {
+    expect(OnlyCopy.afterIn(['--after', '42']), 42);
+    expect(OnlyCopy.afterIn(['x', '--after', '7', 'y']), 7);
+    for (final arguments in [
+      <String>[],
+      ['--after'],
+      ['--after', 'x'],
+      ['--after', '0'],
+      ['--after', '-1'],
+      ['--after', '$pid'],
+      ['42'],
+    ]) {
+      expect(OnlyCopy.afterIn(arguments), isNull, reason: '$arguments');
+    }
+  });
+
+  group('after an update', () {
+    late TestProgram program;
+    setUpAll(() => program = TestProgram.build(_holder));
+    tearDownAll(() => program.delete());
+
+    /// A copy of the app in a process of its own that holds the lock. It ends after [seconds].
+    Future<Process> old({required int seconds}) async {
+      final process = await Process.start(program.path, ['${folder.path}/app.lock', '$seconds']);
+      await process.stdout.first;
+      return process;
+    }
+
+    test('waits until the old copy has ended, and does not open its window', () async {
+      final holder = await old(seconds: 1);
+      final copy = OnlyCopy(folder, after: holder.pid, end: (_) => fail('it ends by itself'));
+      expect(await copy.claim(onOpen: () {}), isTrue);
+      expect(await holder.exitCode, 0);
+      expect(FileSystemEntity.typeSync('${folder.path}/app.sock'), isNot(FileSystemEntityType.notFound));
+      expect(await second().claim(onOpen: () {}), isFalse, reason: 'it is the first one now');
+      await copy.release();
+    });
+
+    test('ends an old copy that hangs', () async {
+      final holder = await old(seconds: 50);
+      final copy = OnlyCopy(folder, after: holder.pid, patience: const Duration(milliseconds: 500));
+      expect(await copy.claim(onOpen: () {}), isTrue);
+      expect(await holder.exitCode, isNot(0));
+      expect(FileSystemEntity.typeSync('${folder.path}/app.sock'), isNot(FileSystemEntityType.notFound));
+      await copy.release();
+    });
+
+    test('starts all the same when the old copy cannot be ended', () async {
+      final ended = <int>[];
+      final copy = OnlyCopy(
+        folder,
+        lock: (_) async => null,
+        after: 42,
+        patience: const Duration(milliseconds: 150),
+        end: ended.add,
+      );
+      expect(await copy.claim(onOpen: () {}), isTrue);
+      expect(ended, [42]);
+    });
+
+    test('leaves a third copy alone, which the user opened meanwhile, and ends', () async {
+      var opened = 0;
+      final third = OnlyCopy(folder);
+      await third.claim(onOpen: () => opened++);
+      final copy = OnlyCopy(
+        folder,
+        lock: (_) async => null,
+        after: 42,
+        patience: const Duration(milliseconds: 150),
+        end: (_) => fail('nothing hangs'),
+      );
+      expect(await copy.claim(onOpen: () {}), isFalse);
+      expect(opened, 1);
+      await third.release();
+    });
   });
 
   test('starts all the same when the first one does not answer', () async {
@@ -69,3 +176,15 @@ void main() {
     await holder.close();
   }, testOn: 'windows');
 }
+
+const _holder = '''
+import 'dart:io';
+
+Future<void> main(List<String> arguments) async {
+  final file = File(arguments.first).openSync(mode: FileMode.append)..lockSync();
+  stdout.write('held');
+  await stdout.flush();
+  await Future<void>.delayed(Duration(seconds: int.parse(arguments.last)));
+  file.closeSync();
+}
+''';

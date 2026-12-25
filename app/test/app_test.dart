@@ -85,8 +85,12 @@ void main() {
     await first.claim(onOpen: () {});
     int? code;
     await program.main(
+      const ['--after', '42'],
       makeServices: SystemServices.new,
-      copy: OnlyCopy(folder, lock: (_) async => null),
+      makeCopy: (_, {after}) {
+        expect(after, 42);
+        return OnlyCopy(folder, lock: (_) async => null);
+      },
       leave: (it) => code = it,
     );
     expect(code, 0);
@@ -105,8 +109,9 @@ void main() {
         folder.deleteSync(recursive: true);
       });
       await program.main(
+        const [],
         makeServices: () => SystemServices(window: FakeAppWindow(), oldPreferences: _OldPreferences()),
-        copy: copy,
+        makeCopy: (_, {after}) => copy,
         environment: {'KINHIN_SUPPORT_DIR': folder.path},
       );
       await Future<void>.delayed(const Duration(milliseconds: 100));
