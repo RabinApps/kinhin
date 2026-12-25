@@ -294,6 +294,8 @@ async fn nothing_starts_during_a_drain() {
         })
         .await;
         newest(&daemon, "report", TaskRunRecordStatus::Succeeded).await;
+        // The result is there a moment before the task can run again.
+        until("it has ended", async || daemon.status().await.running_tasks == Some(0)).await;
     }
     daemon.end().await.unwrap();
 }
