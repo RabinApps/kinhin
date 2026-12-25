@@ -137,6 +137,8 @@ struct GitHubForge: Forge {
         (try? await client.runnersFinished(among: names)) ?? []
     }
 
+    var finishedLookupCostsRequests: Bool { true }
+
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? {
         guard let jobID = correlation.jobID.flatMap(Int.init) else { return nil }
         return try await client.jobOutcome(repository: correlation.repository, jobID: jobID)

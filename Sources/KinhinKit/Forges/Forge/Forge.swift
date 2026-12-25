@@ -183,6 +183,9 @@ public protocol Forge: Sendable {
     /// listener's `JobCompleted`). A short job can start and end between two runner-list reads, so
     /// the list alone never shows the runner; this is the evidence it ran. Empty by default.
     func runnersReportedFinished(_ names: [String]) async -> Set<String>
+    /// Whether `runnersReportedFinished` sends requests that count toward an API budget. The engine then asks rarely
+    /// (`FinishedLookupPace`) instead of on every look at the runners. False by default.
+    var finishedLookupCostsRequests: Bool { get }
     /// For an instance that serves exactly one job (`isolation: strict`): closes `runners`, which are its own, to
     /// further jobs and removes the ones whose job is done, returning the removed ids. For forges whose runner stays
     /// registered after its job when the job can read its credential. Empty by default.
@@ -250,6 +253,8 @@ extension Forge {
     func unlistedRunnerActivity(fresh: Bool) async throws -> Int? { nil }
 
     func runnersReportedFinished(_ names: [String]) async -> Set<String> { [] }
+
+    var finishedLookupCostsRequests: Bool { false }
 
     func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> { [] }
 

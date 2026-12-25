@@ -55121,49 +55121,49 @@
         }
       }
     },
-    "Stops the runner fleet. Running jobs finish before the VMs go down." : {
+    "Stops the runner fleet and cancels any running jobs. To let them finish, pause the fleet instead." : {
       "comment" : "IntentDescription in StartStopFleetIntent",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يوقف أسطول المشغّلات. تنتهي المهام الجارية قبل إيقاف VMs."
+            "value" : "يوقف أسطول المشغّلات ويلغي أي مهام جارية. للسماح لها بالانتهاء، أوقف الأسطول مؤقتًا بدلًا من ذلك."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stoppt die Runner-Flotte. Laufende Jobs werden beendet, bevor die VMs heruntergefahren werden."
+            "value" : "Stoppt die Runner-Flotte und bricht alle laufenden Jobs ab. Sollen sie noch fertig werden, stattdessen die Flotte pausieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detiene la flota de runners. Los trabajos en ejecución terminan antes de que las VMs se apaguen."
+            "value" : "Detiene la flota de runners y cancela los trabajos en ejecución. Para dejar que terminen, pausa la flota en su lugar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrête la flotte de runners. Les jobs en cours se terminent avant l’arrêt des VM."
+            "value" : "Arrête la flotte de runners et annule les jobs en cours. Pour les laisser se terminer, mettez plutôt la flotte en pause."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "עוצר את צי ה-runners. משימות רצות מסתיימות לפני כיבוי ה-VM."
+            "value" : "עוצר את צי ה-runners ומבטל את כל המשימות שרצות. כדי לאפשר להן להסתיים, השהו את הצי במקום זאת."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arresta la flotta runner. I job in esecuzione terminano prima che le VM si spengano."
+            "value" : "Arresta la flotta runner e annulla i job in esecuzione. Per lasciarli terminare, mettere invece in pausa la flotta."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ランナーフリートを停止します。実行中のジョブが完了してから VM が停止します。"
+            "value" : "ランナーフリートを停止し、実行中のジョブをキャンセルします。ジョブを完了させるには、代わりにフリートを一時停止してください。"
           }
         }
       }
