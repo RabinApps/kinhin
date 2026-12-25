@@ -26,14 +26,18 @@ final class FinishedLookupPaceTests: XCTestCase {
         XCTAssertEqual(asked(isCostly: false, seconds: 5), [0, 1, 2, 3, 4])
     }
 
-    /// Lists no runner, and counts how often it is asked for finished ones.
+    /// Lists no runner, or one with a short job, and counts how often it is asked for finished ones.
     private final class SilentForge: Forge {
         let finishedLookupCostsRequests: Bool
         /// The answer from the given lookup on.
         let finishedFrom: Int
+        /// The looks at the runners, counted from 1, that show the runner with its job. A lookup outlasts the job.
+        let listedIn: ClosedRange<Int>?
         let lookups = Mutex(0)
+        private let looks = Mutex(0)
 
-        init(isCostly: Bool, finishedFrom: Int = .max) {
+        init(isCostly: Bool, finishedFrom: Int = .max, listedIn: ClosedRange<Int>? = nil) {
+            self.listedIn = listedIn
             finishedLookupCostsRequests = isCostly
             self.finishedFrom = finishedFrom
         }
@@ -48,7 +52,14 @@ final class FinishedLookupPaceTests: XCTestCase {
         var exitSemantics: ForgeExitSemantics { .deregisters }
         func registrationURL() -> String { "https://git.example.com" }
         func mintRegistrationToken() async throws -> String { "rt" }
-        func runners() async throws -> [ForgeRunner] { [] }
+        func runners() async throws -> [ForgeRunner] {
+            let look = looks.withLock {
+                $0 += 1
+                return $0
+            }
+            guard let listedIn, listedIn.contains(look), lookups.withLock({ $0 }) == 0 else { return [] }
+            return [ForgeRunner(id: "1", name: "kinhin-fl1", busy: true, online: true)]
+        }
         func runnersReportedFinished(_ names: [String]) async -> Set<String> {
             let count = lookups.withLock {
                 $0 += 1
@@ -95,6 +106,13 @@ final class FinishedLookupPaceTests: XCTestCase {
     func testAShortJobThatNoListShowedStillCounts() async throws {
         let forge = SilentForge(isCostly: true, finishedFrom: 2)
         let errors = try await watch(forge)
+        XCTAssertFalse(errors.contains(TelemetryErrorType.runnerNotRegistered.rawValue))
+    }
+
+    /// The watch looks at no runner during a lookup, and on a large organization one takes longer than a short job. Asked
+    /// for as soon as the new runner was not listed yet, it hid the runner whose job had run.
+    func testALookupDoesNotHideAShortJob() async throws {
+        let errors = try await watch(SilentForge(isCostly: true, listedIn: 2...3))
         XCTAssertFalse(errors.contains(TelemetryErrorType.runnerNotRegistered.rawValue))
     }
 }
