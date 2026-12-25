@@ -6,7 +6,7 @@ use serde_json::json;
 use super::*;
 
 /// The config of a computer with `os`.
-pub(in crate::commands::runtimes) fn config(os: HostOs, text: &str) -> Config {
+pub(in crate::commands) fn config(os: HostOs, text: &str) -> Config {
     let facts = Facts {
         host: HostFacts { os, ..host::facts() },
         naming: &InstanceNaming::default(),
@@ -167,4 +167,16 @@ fn a_share_is_a_bar_and_a_runtime_has_a_title() {
     let titles: std::collections::BTreeSet<_> = RuntimeId::ALL.iter().copied().map(title).collect();
     assert_eq!(titles.len(), RuntimeId::ALL.len());
     assert!(title(RuntimeId::Host).contains(host::OS.noun()));
+}
+
+#[test]
+fn a_runtime_that_is_not_ready_says_what_to_do() {
+    let missing = RuntimeHealth::Missing {
+        tool: "docker".to_owned(),
+        fix: "install it".to_owned(),
+    };
+    assert_eq!(note(&missing).as_deref(), Some("docker: not installed — install it"));
+    assert_eq!(state(&missing), "missing:docker");
+    assert_eq!(note(&RuntimeHealth::Broken("why".to_owned())).as_deref(), Some("why"));
+    assert_eq!(note(&RuntimeHealth::Ready), None);
 }

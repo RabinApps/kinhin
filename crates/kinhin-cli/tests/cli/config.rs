@@ -335,3 +335,190 @@ async fn a_refused_reload_says_why() {
         assert_eq!((outcome.code, outcome.stderr.as_str()), (4, "kinhin: broken\n"));
     }
 }
+
+const CONFIG_WITHOUT_ACCOUNTS: &str = "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}\n";
+
+const TWO: &str = "accounts:
+  - {name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}
+  - {name: github, forge: github, scope: acme}
+labels: [a, b]
+docker: {image: runner}
+runtimes: {default: docker, tart: {enabled: false}, routes: [{pattern: acme/api, runtime: docker}]}
+";
+
+/// `ConfigValidateTests`
+#[tokio::test]
+async fn a_config_is_checked_and_nothing_written() {
+    let world = World::new();
+    world.write("config.yaml", TWO);
+    let path = world.support().join("config.yaml").display().to_string();
+    let shown = world.run(&["config", "validate"]).await;
+    let start = format!("config OK: {path}: 2 account(s) — gitea (gitea, acme/api), github (github, acme); labels ");
+    assert_eq!((shown.code, shown.stderr.as_str()), (0, ""));
+    assert!(shown.stdout.starts_with(&start), "{shown:?}");
+    assert!(shown.stdout.ends_with("; 1 runtime route(s)\n"), "{shown:?}");
+    let found = world.run(&["config", "validate", "--json"]).await;
+    let document = found.json();
+    assert_eq!((found.code, &document["valid"]), (0, &json!(true)));
+    assert_eq!(
+        (&document["path"], &document["runtimeRoutes"]),
+        (&json!(path), &json!(1))
+    );
+    assert_eq!(
+        document["accounts"][1],
+        json!({"name": "github", "forge": "github", "scope": "acme"})
+    );
+    assert_eq!(document.get("error"), None);
+    assert_eq!(fs::read_to_string(&path).unwrap(), TWO);
+
+    let noted = format!("{CONFIG}runners_per_vm: 2\n");
+    fs::write(world.folder.path().join("-1"), noted).unwrap();
+    for arguments in [&["config", "validate", "-1"][..], &["config", "validate", "--", "-1"]] {
+        let shown = world.run(arguments).await;
+        assert_eq!(shown.code, 0, "{shown:?}");
+        let file = world.folder.path().join("-1");
+        assert!(
+            shown.stdout.starts_with(&format!("config OK: {}: 1", file.display())),
+            "{shown:?}"
+        );
+        assert!(
+            shown.stderr.contains("note: runners_per_vm is 2 but strict keeps one"),
+            "{shown:?}"
+        );
+    }
+    assert_eq!(world.run(&["config", "validate", "a", "b"]).await.code, 2);
+}
+
+/// `scripts/golden/expected/config.txt`, `config-invalid.txt`
+#[tokio::test]
+async fn a_config_that_is_wrong_says_why() {
+    let world = World::new();
+    let at = |name: &str| world.folder.path().join(name).display().to_string();
+    let missing = |path: &str| format!("config not found at {path} — run `kinhin config init` to create one");
+    fs::write(at("bad.yaml"), "max_runners: lots\n").unwrap();
+    fs::write(at("empty.yaml"), CONFIG_WITHOUT_ACCOUNTS).unwrap();
+    fs::write(at("odd.yaml"), b"\xff").unwrap();
+    let own = world.support().join("config.yaml").display().to_string();
+    for (file, path, why) in [
+        (None, own.clone(), missing(&own)),
+        (Some("nosuch.yaml"), at("nosuch.yaml"), missing(&at("nosuch.yaml"))),
+        (
+            Some("./bad.yaml"),
+            at("bad.yaml"),
+            "config: max_runners must be Int".to_owned(),
+        ),
+        (
+            Some("empty.yaml"),
+            at("empty.yaml"),
+            format!(
+                "config: {} has no accounts yet; add one (accounts: [{{name: github, forge: github, scope: owner/name}}]) \
+                 or run `kinhin auth add`",
+                at("empty.yaml")
+            ),
+        ),
+    ] {
+        let arguments: Vec<_> = ["config", "validate"].into_iter().chain(file).collect();
+        let refused = world.run(&arguments).await;
+        assert_eq!((refused.code, refused.stdout.as_str()), (3, ""));
+        assert_eq!(refused.stderr, failure(&why));
+        let refused = world.run(&[&arguments[..], &["--json"]].concat()).await;
+        assert_eq!(refused.code, 3);
+        let expected = json!({
+            "accounts": [], "error": why, "labels": [], "path": path, "runtimeRoutes": 0, "valid": false,
+        });
+        assert_eq!(refused.json(), expected);
+    }
+    let odd = world.run(&["config", "validate", "odd.yaml"]).await;
+    assert!(odd.stderr.contains("config could not be read at"), "{odd:?}");
+}
+
+const OLD: &str = "repo: owner/name\ntoolchains:\n  cache:\n    max_gb: 20 # small\ndocker: {image: runner}\nruntimes: {default: docker, tart: {enabled: \
+                   false}}\n";
+const NEW: &str = "# Migrated from the old repo:/gitea:/forgejo: keys.\naccounts:\n  - name: \"github\"\n    forge: \
+                   github\n    scope: \"owner/name\"\n# small\ntoolchain_cache:\n  max_gb: 20\ndocker: {image: runner}\nruntimes: \
+                   {default: docker, tart: {enabled: false}}\n";
+const MIGRATED: &str = "migrated: repo: owner/name -> accounts: {name: github, forge: github, scope: \
+                        owner/name}\nmigrated: toolchains.cache -> toolchain_cache:\n";
+
+/// `scripts/golden/expected/config-migrate.txt`
+#[tokio::test]
+async fn a_migration_writes_only_when_told_to() {
+    let world = World::new();
+    world.write("config.yaml", OLD);
+    let file = world.support().join("config.yaml");
+    let backup = world.support().join("config.yaml.bak");
+    let shown = world.run(&["config", "migrate"]).await;
+    assert_eq!(
+        (shown.code, shown.stdout.as_str(), shown.stderr.as_str()),
+        (0, NEW, MIGRATED)
+    );
+    assert_eq!(fs::read_to_string(&file).unwrap(), OLD);
+    assert!(!backup.exists());
+
+    world.write("config.yaml.bak", "older");
+    let wrote = world.run(&["config", "migrate", "--write"]).await;
+    let text = format!("wrote {} (original kept at {})\n", file.display(), backup.display());
+    assert_eq!((wrote.code, wrote.stdout, wrote.stderr.as_str()), (0, text, MIGRATED));
+    assert_eq!(fs::read_to_string(&file).unwrap(), NEW);
+    assert_eq!(fs::read_to_string(&backup).unwrap(), OLD);
+    #[cfg(unix)]
+    for file in [&file, &backup] {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(file).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    assert_eq!(world.run(&["config", "validate"]).await.code, 0);
+
+    // The second time leaves the copy of the first alone.
+    let again = world.run(&["config", "migrate", "--write"]).await;
+    let nothing = "config already uses the current schema; nothing to migrate\n";
+    assert_eq!(
+        (again.code, again.stdout.as_str(), again.stderr.as_str()),
+        (0, "", nothing)
+    );
+    assert_eq!(fs::read_to_string(&backup).unwrap(), OLD);
+}
+
+#[tokio::test]
+async fn a_migration_that_cannot_be_made_changes_nothing() {
+    let world = World::new();
+    assert_eq!(world.run(&["config", "migrate"]).await.code, 3);
+    let file = world.support().join("config.yaml");
+    for (text, code, stderr) in [
+        ("a: [", 3, "kinhin: config is not valid YAML — "),
+        (
+            "repo: [a]\n",
+            0,
+            "warning: repo: is not a string; left in place for you to convert\nnothing was migrated\n",
+        ),
+    ] {
+        world.write("config.yaml", text);
+        let left = world.run(&["config", "migrate", "--write"]).await;
+        assert_eq!((left.code, left.stdout.as_str()), (code, ""));
+        assert!(left.stderr.starts_with(stderr), "{left:?}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    }
+    // One that still does not load says why.
+    world.write("config.yaml", &format!("{OLD}max_runners: lots\n"));
+    let shown = world.run(&["config", "migrate"]).await;
+    let why = "warning: the migrated config does not validate yet: config: max_runners must be Int\n";
+    assert_eq!((shown.code, shown.stderr), (0, format!("{MIGRATED}{why}")));
+
+    world.write("config.yaml", OLD);
+    fs::create_dir_all(world.support().join("config.yaml.bak/x")).unwrap();
+    let stopped = world.run(&["config", "migrate", "--write"]).await;
+    assert_eq!((stopped.code, stopped.stdout.as_str()), (1, ""));
+    assert!(stopped.stderr.contains("kinhin: nothing was migrated: "), "{stopped:?}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), OLD);
+}
+
+/// Without the patterns nobody could mask a secret in what is shown.
+#[tokio::test]
+async fn nothing_is_shown_that_cannot_be_masked() {
+    let mut world = World::new();
+    world.redactor = || Err(regex::Error::Syntax("no".to_owned()));
+    for command in ["validate", "migrate"] {
+        let outcome = world.run(&["config", command]).await;
+        assert_ne!(outcome.code, 0);
+        assert_eq!(outcome.stdout, "");
+    }
+}

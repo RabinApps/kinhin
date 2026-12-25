@@ -354,7 +354,7 @@ fn a_test_can_move_the_agents() {
             launch_agents: Some(folder.into()),
             ..world.host()
         };
-        InstalledDaemon::new(host).unwrap().is_installed()
+        InstalledDaemon::new(host).is_installed()
     };
     assert!(is_installed(&moved));
     // An empty one counts as none.
@@ -377,6 +377,12 @@ fn only_a_program_that_stays_can_be_a_service() {
             "/root/.npm/_npx/1/kinhin",
             "refusing to install a daemon from the npx cache (/root/.npm/_npx/1/kinhin), which npm may delete; install \
              kinhin first (npx kinhin, or npm i -g @kinhin/cli)",
+        ),
+        (
+            Platform::Windows,
+            BuildKind::Release,
+            r"C:\npm\_npx\1\kinhin.exe",
+            r"refusing to install a daemon from the npx cache (C:\npm\_npx\1\kinhin.exe), which npm may delete; install kinhin first (npx kinhin, or npm i -g @kinhin/cli)",
         ),
         (
             linux,

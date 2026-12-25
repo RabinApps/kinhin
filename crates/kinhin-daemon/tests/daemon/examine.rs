@@ -225,6 +225,26 @@ async fn a_config_can_be_checked_before_it_is_saved() {
     daemon.end().await.unwrap();
 }
 
+/// `kinhin config validate FILE`
+#[test]
+fn another_file_can_be_checked() {
+    let world = World::new();
+    let (workshop, _) = world.workshop();
+    let file = world.file("other.yaml");
+    std::fs::write(&file, CONFIG).unwrap();
+    let good = workshop.validate_file(&file);
+    assert!(good.valid);
+    std::fs::write(&file, without_accounts()).unwrap();
+    let refused = workshop.validate_file(&file).error.unwrap();
+    assert!(refused.contains("other.yaml has no accounts yet"), "{refused}");
+    std::fs::write(&file, [0xff]).unwrap();
+    let refused = workshop.validate_file(&file).error.unwrap();
+    assert!(refused.contains("other.yaml: "), "{refused}");
+    std::fs::remove_file(&file).unwrap();
+    let missing = workshop.validate_file(&file).error.unwrap();
+    assert!(missing.starts_with("config not found at"), "{missing}");
+}
+
 /// `ConfigCommandsTests`: a folder may be missing, but must not be a file.
 #[tokio::test]
 async fn a_storage_folder_must_not_be_a_file() {

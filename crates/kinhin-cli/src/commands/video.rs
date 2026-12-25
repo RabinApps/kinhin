@@ -203,7 +203,7 @@ fn failure(error: VideoError) -> Failure {
 
 /// `value` as one word of a command that somebody runs because we printed it. The name of a file comes from the repository, so
 /// `a$(b)` as it is would run `b`. `ShellWord.swift`
-fn shell_word(value: &str) -> String {
+pub(super) fn shell_word(value: &str) -> String {
     let is_plain = |letter: char| letter.is_ascii_alphanumeric() || "_-./@:+,".contains(letter);
     if !value.is_empty() && value.chars().all(is_plain) {
         value.to_owned()

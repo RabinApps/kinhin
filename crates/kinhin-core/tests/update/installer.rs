@@ -185,6 +185,23 @@ async fn a_disk_that_refuses_stops_the_update() {
     assert!(done.is_err());
 }
 
+/// Someone ends the update between the two steps, such as for a daemon that does not end.
+#[tokio::test]
+async fn a_package_that_is_not_installed_goes() {
+    let world = world().await;
+    let updater = world.updater(Origin::Msi);
+    let (release, cancel) = (newest(&updater).await, CancellationToken::new());
+    let package = updater.download(&release, &cancel, &mut |_| {}).await.unwrap();
+    assert!(world.root().join("downloads/update").join(MSI).exists());
+    // Another one has to wait.
+    let second = updater.download(&release, &cancel, &mut |_| {}).await;
+    assert!(second.is_err_and(|error| matches!(error, UpdateError::Busy)));
+    cancel.cancel();
+    let done = updater.install(package, &cancel, &mut |_| {}).await;
+    assert!(done.is_err_and(|error| matches!(error, UpdateError::Cancelled)));
+    assert!(!world.root().join("downloads/update").exists() && world.runner.calls().is_empty());
+}
+
 /// What an update that was killed left there is not used, and goes.
 #[tokio::test]
 async fn an_update_begins_anew() {

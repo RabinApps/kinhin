@@ -177,12 +177,13 @@ async fn a_teardown_that_is_tried_again_ends_no_job(mode: Mode) {
     world.until_one(VmPhase::Deleting).await;
     world.until_so("a failure", |_| world.logged("teardown failed;")).await;
 
-    // Docker is back, and with it the runner.
+    // The runner is back before Docker answers again. Docker stays away until the engine has seen the job: a teardown that
+    // was tried just before would otherwise still end it.
     world.forge().start_job(&name);
-    control.fail_after(RuntimeOperation::Teardown, usize::MAX, || failure().into());
-    control.fail_after(RuntimeOperation::List, usize::MAX, || failure().into());
     let is_seen = |_: &FleetStatus| world.logged("not deleted yet: a job may have started in it");
     world.until_so("its job", is_seen).await;
+    control.fail_after(RuntimeOperation::Teardown, usize::MAX, || failure().into());
+    control.fail_after(RuntimeOperation::List, usize::MAX, || failure().into());
     world.passes(3).await;
     assert_eq!(world.containers().await, [name.as_str()], "its job runs");
 

@@ -1,17 +1,18 @@
 //! What a Tart image can be made from.
 
-/// The Linux images among those Cirrus Labs publishes for Tart.
-const LINUX: [&str; 3] = [
-    "ghcr.io/cirruslabs/ubuntu:latest",
-    "ghcr.io/cirruslabs/debian:latest",
-    "ghcr.io/cirruslabs/fedora:latest",
+/// The Linux images among those Cirrus Labs publishes for Tart, each with what the user calls it.
+pub const LINUX_VM_IMAGES: [(&str, &str); 3] = [
+    ("Ubuntu (latest)", "ghcr.io/cirruslabs/ubuntu:latest"),
+    ("Debian (latest)", "ghcr.io/cirruslabs/debian:latest"),
+    ("Fedora (latest)", "ghcr.io/cirruslabs/fedora:latest"),
 ];
 
 /// Whether `reference`, which may pin a digest, is one of the Linux images known to kinhin. It cannot tell what is in
 /// another image, so that counts as macOS.
 #[must_use]
 pub fn is_linux(reference: &str) -> bool {
-    LINUX.contains(&split_digest(reference).0)
+    let image = split_digest(reference).0;
+    LINUX_VM_IMAGES.iter().any(|(_, known)| *known == image)
 }
 
 /// Why a Tart image cannot be made from `reference`, or `None` when it can as far as its text tells. It becomes an

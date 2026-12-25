@@ -74,6 +74,7 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::Resume, Call::Resume),
         (RpcMethod::Drain, Call::Drain { lease: DRAIN_LEASE }),
         (RpcMethod::Undrain, Call::Undrain),
+        (RpcMethod::Shutdown, Call::Shutdown),
         (RpcMethod::CancelTasks, Call::CancelTasks),
         (RpcMethod::TaskList, Call::TaskList),
         (RpcMethod::ReloadConfig, Call::ReloadConfig),

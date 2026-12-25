@@ -6,6 +6,7 @@
 
 mod entries;
 mod keys;
+mod migrate;
 mod resize;
 mod spot;
 mod surgery;
@@ -13,6 +14,7 @@ mod tasks;
 mod value;
 
 pub use entries::LINUX_IMAGE;
+pub use migrate::{Migration, migrate};
 use std::collections::BTreeMap;
 
 use crate::tasks::Task;

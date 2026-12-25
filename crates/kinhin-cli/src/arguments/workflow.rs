@@ -18,6 +18,48 @@ pub(crate) enum WorkflowCommand {
     /// Exits 0 when all passed, 1 when a job failed or the result is partial, 3 when something is wrong with the file, and 4
     /// when there is no container.
     Test(TestWorkflow),
+    /// Route a workflow's jobs to a runtime
+    ///
+    /// RUNTIME is tart, appleContainer, docker or host. It edits the workflow's runs-on: labels and nothing else of the file;
+    /// ${{ }} and mapping forms are refused. When precedence needs it, it also adds an owner/repo@Workflow route to the config.
+    ///
+    /// With container.pools:, --pool NAME adds that pool's kinhin-container-NAME label; without it the job lands in the pool
+    /// that its labels select.
+    Route(RouteWorkflow),
+}
+
+impl WorkflowCommand {
+    pub(crate) const fn is_json(&self) -> bool {
+        match self {
+            Self::Test(test) => test.json,
+            Self::Route(route) => route.json,
+        }
+    }
+}
+
+/// Which workflow is routed, and where.
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
+#[command(override_usage = "kinhin workflow route [OPTIONS] <FILE|NAME> <RUNTIME>")]
+pub(crate) struct RouteWorkflow {
+    /// The file or the name of the workflow, and the runtime
+    // One list, because Swift takes them in either order.
+    #[arg(value_name = "FILE|NAME> <RUNTIME", hide = true)]
+    pub(crate) words: Vec<String>,
+    /// Route one job instead of every job
+    #[arg(long, value_name = "NAME")]
+    pub(crate) job: Option<String>,
+    /// With appleContainer: route to one container.pools: entry
+    #[arg(long, value_name = "NAME")]
+    pub(crate) pool: Option<String>,
+    /// Print what would change; write nothing
+    #[arg(long)]
+    pub(crate) dry_run: bool,
+    /// Machine-readable output on stdout
+    #[arg(long)]
+    pub(crate) json: bool,
+    /// Required for host (jobs run unisolated on this machine)
+    #[arg(long)]
+    pub(crate) consent: bool,
 }
 
 /// Which workflow is tested, and how.

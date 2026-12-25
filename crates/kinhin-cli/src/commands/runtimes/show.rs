@@ -194,4 +194,4 @@ fn bar(share: f64) -> String {
 }
 
 #[cfg(test)]
-pub(super) mod tests;
+pub(in crate::commands) mod tests;

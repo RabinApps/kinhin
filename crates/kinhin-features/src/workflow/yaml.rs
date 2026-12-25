@@ -95,7 +95,7 @@ pub(crate) fn parse(text: &str) -> Result<Option<Rc<Node>>, YamlError> {
 }
 
 /// Where YAML libraries differ, it reads what libyaml reads, as for the config.
-fn options() -> Options {
+pub(super) fn options() -> Options {
     granit_parser::options! {
         emit_comments: false,
         bom_inside_document_as_content: true,

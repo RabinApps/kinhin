@@ -43,6 +43,7 @@ pub(crate) enum ImageCommand {
         image: Option<String>,
     },
     /// Show the images on this machine and who uses them
+    #[command(visible_alias = "ls")]
     List {
         /// Machine-readable output on stdout
         #[arg(long)]
@@ -52,6 +53,7 @@ pub(crate) enum ImageCommand {
         runtime: Vec<String>,
     },
     /// Remove images by name
+    #[command(visible_alias = "rm")]
     Delete {
         /// The images
         #[arg(value_name = "NAME", required = true)]
@@ -139,9 +141,9 @@ pub(crate) struct LinuxVm {
         conflicts_with_all = ["image", "source", "provision_script", "timeout"]
     )]
     pub(crate) linux: bool,
-    /// Make that VM from this image
-    #[arg(long, value_name = "IMAGE", requires = "linux", group = "made_of")]
-    pub(crate) from: Option<String>,
+    /// Make that VM from this image. Without IMAGE you choose one from a list
+    #[arg(long, value_name = "IMAGE", num_args = 0..=1, requires = "linux", group = "made_of")]
+    pub(crate) from: Option<Vec<String>>,
     /// Install that VM in its window, from this installer for arm64
     #[arg(long, value_name = "PATH", requires = "linux", group = "made_of")]
     pub(crate) iso: Option<PathBuf>,

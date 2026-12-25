@@ -10,8 +10,8 @@ use super::yaml::{Node, parse};
 
 /// The most jobs of a file. Real ones have a few dozen.
 const MOST_JOBS: usize = 500;
-/// How much of a name is kept, in characters.
-const LONGEST_NAME: usize = 200;
+/// How much of a name is kept, in characters. One of this length may have been longer.
+pub const LONGEST_NAME: usize = 200;
 const YES: [&str; 3] = ["true", "yes", "on"];
 
 /// A workflow.

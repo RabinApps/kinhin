@@ -385,7 +385,7 @@
     }
   },
   "bench_status": {
-    "error": "kinhin's Rust daemon does not have benchmarks yet: use the Swift daemon (`kinhin daemon`) for that"
+    "error": "no benchmark run '(none started)'"
   },
   "eta_status": {
     "payload": {

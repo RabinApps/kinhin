@@ -199,6 +199,18 @@ enum Way {
     Installer { asset: String },
 }
 
+/// A package that was downloaded and is what its release says. It is removed when this goes.
+pub struct Package {
+    /// Open, so that nobody can change it on Windows. It has to be closed before the folder goes.
+    file: File,
+    staging: Staging,
+    way: Way,
+    #[cfg(unix)]
+    version: ReleaseVersion,
+    /// Keeps a second update out.
+    _lock: FileLock,
+}
+
 /// This copy of kinhin, and what an update of it works with.
 pub struct Updater {
     /// Where releases come from.
@@ -297,34 +309,68 @@ impl Updater {
         Ok(Way::Installer { asset })
     }
 
-    /// Downloads `release`, checks it, and puts it in the place of this one. A daemon that runs is left alone.
+    /// Downloads the package of `release` and checks it. Nothing is replaced yet, and no other update can begin while the
+    /// package is there.
+    ///
+    /// # Errors
+    /// Any [`UpdateError`].
+    pub async fn download(
+        &self,
+        release: &Release,
+        cancel: &CancellationToken,
+        on_progress: &mut OnProgress<'_>,
+    ) -> Result<Package, UpdateError> {
+        let way = self.way(release)?;
+        let lock = self.lock()?;
+        let (asset, staging) = match &way {
+            #[cfg(unix)]
+            Way::Folder { asset, folder } => (asset, folder::staging(folder)),
+            Way::Installer { asset } => {
+                create_private_directory(&*self.os, &self.downloads).map_err(disk)?;
+                (asset, self.downloads.join("update"))
+            }
+        };
+        let staging = Staging::new(&self.os, staging)?;
+        let file = self.fetch(release, asset, &staging, cancel, on_progress).await?;
+        Ok(Package {
+            file,
+            staging,
+            way,
+            #[cfg(unix)]
+            version: release.version().clone(),
+            _lock: lock,
+        })
+    }
+
+    /// Puts `package` in the place of this version. A daemon that runs is left alone.
     ///
     /// # Errors
     /// Any [`UpdateError`]. The old version stays.
     pub async fn install(
         &self,
-        release: &Release,
+        package: Package,
         cancel: &CancellationToken,
         on_progress: &mut OnProgress<'_>,
     ) -> Result<(), UpdateError> {
-        let way = self.way(release)?;
-        let _lock = self.lock()?;
+        let Package {
+            file,
+            staging,
+            way,
+            #[cfg(unix)]
+            version,
+            _lock,
+        } = package;
+        if cancel.is_cancelled() {
+            return Err(UpdateError::Cancelled);
+        }
         match way {
             #[cfg(unix)]
-            Way::Folder { asset, folder } => {
-                let staging = Staging::new(&self.os, folder::staging(&folder))?;
-                let package = self.fetch(release, &asset, &staging, cancel, on_progress).await?;
-                self.replace(release.version(), package, staging, folder, cancel, on_progress)
-                    .await
-            }
+            Way::Folder { folder, .. } => self.replace(&version, file, staging, folder, cancel, on_progress).await,
             Way::Installer { asset } => {
-                create_private_directory(&*self.os, &self.downloads).map_err(disk)?;
-                let staging = Staging::new(&self.os, self.downloads.join("update"))?;
-                let package = self.fetch(release, &asset, &staging, cancel, on_progress).await?;
                 on_progress(Progress::Install);
                 // Nobody can change the file while it is open here.
                 let result = self.run_installer(&staging.path.join(&asset)).await;
-                drop(package);
+                drop(file);
                 result
             }
         }

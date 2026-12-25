@@ -55,6 +55,28 @@ The paths are below `Sources/KinhinKit/`, unless they begin with `Sources/`.
 | `Workflow/LocalWorkflowRunner.swift:317` | The file of `GITHUB_PATH` is not emptied between the steps, so its entries are added again after each | Reads the whole file each time and replaces what it had | Verified by reading |
 | `Workflow/WorkflowDocument.swift:109` | With `runs-on: {group: X, labels: Y}` the group is shown as `group`, not as `X` | Shows `X` | Verified by reading |
 | `Sources/kinhin/Commands/PipelineCommand.swift:234` | `pipeline --job NAME --json`, and so the `pipeline` tool of `kinhin mcp` with `job`, prints every job, although its help says "Only this job's steps" | Prints only that job | Verified by reading |
+| `Config/ConfigMigrator.swift:213`, `:239` | An old key in quotes, in braces or merged is reported as moved, although nothing was changed | Leaves it with a warning | Verified by reading |
+| `Config/ConfigMigrator.swift:142` | Comments inside a replaced block, and keys there that kinhin does not know, are lost without a word | Keeps the comments, and names those keys | Verified by reading |
+| `Config/ConfigMigrator.swift:157-159` | An empty `toolchains.cache:` is "dropped: toolchain_cache: already exists", also when there is none | Removes it without that warning | Verified by reading |
+| `Sources/kinhin/Commands/ConfigCommands.swift:42` | `config migrate` says that the config "already uses the current schema" right after a warning that an old key was left in place | Says "nothing was migrated" | Verified by reading |
+| `Sources/kinhin/Commands/ConfigCommands.swift:53` | `config migrate --write` writes with `String.write(to:atomically:)`, and first removes the backup of the last time | Writes both as private files, each in one step | Verified by reading |
+| `Sources/kinhin/Commands/ImageCommand.swift:344`, `Images/ImagePreparer.swift:39` | `image prepare --runner-version` does nothing: nobody reads the option. [runtimes.md](../../runtimes.md) says that it pins the runner agents | Does not have it | Verified by reading |
 | `Sources/kinhin/Commands/BenchCommand.swift:63` | A relative `--project` goes to the daemon as it is, which looks for it in its own working directory | Makes it a full path first | Verified by reading |
 | `Benchmarks/BenchmarkRunner.swift:128-151` | The sweep before a run removes every `*-bench-*` guest. Two processes that measure at the same time, such as `kinhin bench` and the app's daemon, remove each other's | Lets one benchmark run at a time on the machine, by a lock on a file | Verified by reading |
 | `Benchmarks/BenchmarkRunner.swift:199-206` | A plain `kinhin bench` wants room for a VM, 50 GB, also when Tart cannot run here | Counts VMs only when they can run | Verified by reading |
+
+## `workflow route` and `mobile init`
+
+| Place | What goes wrong | What Rust does | How sure |
+|---|---|---|---|
+| `Workflow/WorkflowRouteEditor.swift:166-187` | `workflow route` looks for `jobs:` and for jobs at exactly two spaces. A file with the line ends of Windows, other indentation, braces or a comment after `jobs:` ends in "could not locate job" | Looks at the YAML | Verified by reading |
+| `Workflow/WorkflowRouteEditor.swift:107` | For `tart` it removes every label that begins with `kinhin-`, also one of the user, and can write `runs-on: []` | Removes only the markers of kinhin, and never leaves an empty list | Verified by reading |
+| `Runtimes/RuntimeRouting.swift:345` | Only the labels of the default image or pool count, so `workflow route` drops those that lead to another one, such as `gpu` | Keeps the labels of the pool that has most of them | Verified by reading |
+| `Sources/kinhin/Commands/WorkflowRoute/WorkflowRouteCommand+Routes.swift:84-91` | With a `runtimes:` section, `workflow route FILE host --consent` writes only the label `kinhin-host`. The machine itself takes jobs only with a route, so they wait for ever | Adds the route | Verified by reading |
+| `Sources/kinhin/Commands/WorkflowRoute/WorkflowRouteCommand+Routes.swift:28,80` | Routes are compared by their case, but the router does not look at it, so one can be written twice with different runtimes | Compares as the router does | Verified by reading |
+| `Sources/kinhin/Commands/WorkflowRoute/WorkflowRouteCommand+Routes.swift:28-63` | `--job` with a route moves every job of the workflow, also to the machine itself, without a word | Does the same and says so | Verified by reading |
+| `Sources/kinhin/Commands/WorkflowRoute/WorkflowRouteCommand.swift:150` | With `--json` a line follows the document on standard output, so it is no JSON | Has only the document there | Verified by reading |
+| `Sources/kinhin/Commands/WorkflowRoute/WorkflowRouteCommand.swift:52` | The route is always for the scope of the first account, whatever repository the file is in | The same | Verified by reading |
+| `Mobile/MobileScaffold.swift:455` | A Gemfile with the line ends of Windows counts as one line, so fastlane is not seen there and is added again | Sees it | Verified by reading |
+| `Mobile/MobileScaffold.swift:85-91` | A link out of the repository is only found when its file is written, so a part of the files is there already | Looks at all paths first | Verified by reading |
+| `Workflow/WorkflowDocument.swift` | A workflow without `name:` gets a route with the name of its file. GitHub may call it by its path, and then the route never fits | The same | Unverified: needs a job of such a workflow |

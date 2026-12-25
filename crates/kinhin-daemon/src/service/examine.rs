@@ -10,7 +10,9 @@ use kinhin_core::storage::{StorageState, examine_storage};
 use kinhin_domain::{AccountName, HostOs, Redactor, RuntimeHealth, RuntimeId, Timestamp};
 use kinhin_fleet::{ForgeConnector, Settings};
 use kinhin_runtimes::ToolchainCache;
-use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
+use kinhin_schema::rpc::{
+    self, DoctorReply, DoctorReplyCheck, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem,
+};
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
@@ -19,6 +21,7 @@ use super::isolation::{self, used_docker};
 use super::{Fleet, Service};
 use crate::doctor::{
     ConfigFound, Exam, FORGES, ImageFindings, IsolationFindings, TokenFindings, TokenState, probed, report,
+    script_checks,
 };
 use crate::workshop::{Gap, WantedContainers};
 use crate::{Answer, Refusal, SetupError, Workshop};
@@ -32,6 +35,7 @@ struct OnDisk {
     toolchain_cache: Option<u64>,
     /// The folders that the config names, in its order.
     storage: Vec<StorageState>,
+    scripts: Vec<DoctorReplyCheck>,
 }
 
 /// Whether each runtime that the config uses works. `None` for one that it does not use.
@@ -153,8 +157,11 @@ impl Workshop {
             isolation,
             toolchain_cache,
             storage,
+            scripts,
         } = found;
         let toolchain_cache_path = self.toolchain_cache(config.config()).display().to_string();
+        let command_line_tools = self.outside.examine_command_line_tools().await;
+        let daemon_task = self.outside.examine_daemon_task().await;
         let docker = self
             .outside
             .examine_docker(config.config().and_then(used_docker).as_ref())
@@ -194,6 +201,9 @@ impl Workshop {
             config,
             no_fleet,
             file_problem,
+            command_line_tools,
+            scripts,
+            daemon_task,
             docker,
             container,
             tart,
@@ -258,8 +268,14 @@ impl Workshop {
             tokens: self.examine_tokens(config.config()),
             toolchain_cache: ToolchainCache::new(self.toolchain_cache(ours)).size(),
             storage: ours.map(|config| self.storage_states(config)).unwrap_or_default(),
+            scripts: ours.map(|config| self.scripts(config)).unwrap_or_default(),
             config,
         }
+    }
+
+    /// Whether images can be made with the scripts that `config` names.
+    fn scripts(&self, config: &Config) -> Vec<DoctorReplyCheck> {
+        script_checks(host::OS, config, &*self.os, &self.home)
     }
 
     /// Whether the folders that `config` names can be used.

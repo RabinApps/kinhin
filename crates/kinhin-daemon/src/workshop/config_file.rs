@@ -1,6 +1,7 @@
 //! `config.yaml` for a client: its text without secrets, and whether it loads. `ConfigCommands.validationDocument`.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
 
 use kinhin_config::{
     Config, ConfigError, Edit, EditError, Loaded, RestoreError, Restored, Setting, Shown, Values, edit, template,
@@ -13,7 +14,7 @@ use kinhin_domain::HostOs;
 use kinhin_fleet::{Unsupported, docker_labels};
 use kinhin_schema::rpc::{ConfigEditReplyOutcome, ConfigReply, ConfigValidation, ConfigValidationAccount};
 
-use super::{SetupError, Workshop};
+use super::{SetupError, Workshop, text_of};
 use crate::ConfigChange;
 
 /// Why a change of the config file is not made. Nothing was written then.
@@ -218,9 +219,23 @@ impl Workshop {
 
     /// Whether `text` would load as the config file, or without it the file as it is now.
     pub(crate) fn validate(&self, text: Option<String>) -> ConfigValidation {
-        let path = self.paths.config().display().to_string();
-        let text = text.map_or_else(|| self.config_bytes().and_then(|bytes| self.config_text(bytes)), Ok);
-        match text.and_then(|text| self.checked(&text).map_err(SetupError::from)) {
+        match text {
+            Some(text) => self.judge(&self.paths.config(), Ok(text)),
+            None => self.validate_file(&self.paths.config()),
+        }
+    }
+
+    /// Whether `file` would load as the config file, wherever it is. It waits for the disk and changes nothing.
+    #[must_use]
+    pub fn validate_file(&self, file: &Path) -> ConfigValidation {
+        let bytes = self.bytes_of(file.to_owned());
+        self.judge(file, bytes.and_then(|bytes| text_of(file.to_owned(), bytes)))
+    }
+
+    /// Says whether `text`, which `file` holds, loads.
+    fn judge(&self, file: &Path, text: Result<String, SetupError>) -> ConfigValidation {
+        let path = file.display().to_string();
+        match text.and_then(|text| self.checked(file, &text).map_err(SetupError::from)) {
             Ok(Loaded { config, mut notes, .. }) => {
                 let engine = self.fleet_settings(&config, &self.outside.resources());
                 let unsupported = engine.err();
@@ -260,7 +275,7 @@ impl Workshop {
     }
 
     /// Loads `text` and checks what only counts for someone who asks about a config.
-    fn checked(&self, text: &str) -> Result<Loaded, ConfigError> {
+    fn checked(&self, file: &Path, text: &str) -> Result<Loaded, ConfigError> {
         let loaded = self.load(text)?;
         let storage = &loaded.config.storage;
         let folders = [
@@ -284,7 +299,7 @@ impl Workshop {
             return Err(ConfigError::Invalid(format!(
                 "{} has no accounts yet; add one (accounts: [{{name: github, forge: github, scope: owner/name}}]) or \
                  run `kinhin auth add`",
-                self.paths.config().display()
+                file.display()
             )));
         }
         Ok(loaded)

@@ -6,11 +6,13 @@
 
 mod accounts;
 mod alerts;
+mod clt;
 mod container;
 mod docker;
 mod images;
 mod isolation;
 mod room;
+mod scripts;
 mod storage;
 mod tart;
 
@@ -26,12 +28,14 @@ use kinhin_schema::rpc::{
 };
 
 pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
+pub use clt::CommandLineTools;
 pub(crate) use container::{checks as container_checks, image_problem as container_image_problem};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
 pub(crate) use images::ImageFindings;
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
 pub use room::Room;
 pub(crate) use room::room;
+pub(crate) use scripts::checks as script_checks;
 pub(crate) use tart::{checks as tart_checks, missing_image as missing_tart_image};
 
 use crate::workshop::{Gap, labels};
@@ -40,8 +44,6 @@ use crate::{ContainerFindings, DockerFindings, TartFindings};
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
 /// How kinhin itself was installed is for its command to say, which also asks for a newer release.
 const NOT_CHECKED: &[&str] = &["install"];
-/// Those that only a Mac has. Nothing in this engine needs Apple's Command Line Tools.
-const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt"];
 
 /// The config file.
 pub(crate) enum ConfigFound {
@@ -75,6 +77,12 @@ pub(crate) struct Exam {
     pub(crate) no_fleet: Option<Gap>,
     /// Why the fleet that runs does not use the config file as it is now, if something is wrong with it. No secrets.
     pub(crate) file_problem: Option<String>,
+    /// Apple's Command Line Tools, on a Mac.
+    pub(crate) command_line_tools: Option<CommandLineTools>,
+    /// The rows about the scripts that the config names for images.
+    pub(crate) scripts: Vec<DoctorReplyCheck>,
+    /// The row about the task that starts the daemon, on Windows.
+    pub(crate) daemon_task: Option<DoctorReplyCheck>,
     pub(crate) docker: DockerFindings,
     /// Apple's `container`, on a Mac whose config uses it.
     pub(crate) container: Option<ContainerFindings>,
@@ -102,7 +110,13 @@ pub(crate) struct Exam {
 pub(crate) fn report(exam: Exam) -> DoctorReply {
     let config = exam.config.config();
     let auth = auth(config, &exam.tokens);
-    let mut checks = vec![host(exam.os, &exam.host), config_file(&exam), fleet(&exam)];
+    let mut checks = vec![host(exam.os, &exam.host)];
+    let tools = exam.command_line_tools.as_ref();
+    let lacks_tart = exam.tart.as_ref().is_some_and(|found| !found.health.is_ready());
+    checks.extend(tools.map(|found| clt::row(found, lacks_tart)));
+    checks.extend([config_file(&exam), fleet(&exam)]);
+    checks.extend(exam.scripts.iter().cloned());
+    checks.extend(exam.daemon_task.clone());
     checks.extend(accounts::checks(config, &exam.tokens));
     let vms = config.zip(exam.tart.as_ref());
     checks.extend(vms.into_iter().flat_map(|(config, found)| tart_checks(config, found)));
@@ -120,6 +134,10 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     checks.extend(used.into_iter().flat_map(|(docker, health)| {
         docker::checks(exam.os, exam.host.arch, docker, health, exam.docker.image.as_ref())
     }));
+    let findings = &exam.isolation;
+    let host = config.zip(findings.host.as_ref());
+    let host_runtime = host.map(|(config, host)| isolation::host_runtime(exam.os, config, host));
+    checks.extend(host_runtime.as_ref().map(isolation::host_agent));
     checks.extend(room::checks(&exam.stuck));
     checks.extend(storage::checks(&exam.storage));
     let toolchain_cache = config.and_then(|config| toolchain_cache(&exam, config));
@@ -127,11 +145,8 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     let not_checked = not_checked(&exam, toolchain_cache.is_some());
     let alerts = config.and_then(|config| alerts::section(&config.alerts, &exam.tokens));
     let alerts_work = alerts.as_ref().is_none_or(|alerts| alerts.ok);
-    let findings = &exam.isolation;
     let security = config.map(|config| security(config, &exam));
     let is_secure = security.as_ref().is_none_or(|security| security.ok);
-    let host = config.zip(findings.host.as_ref());
-    let host_runtime = host.map(|(config, host)| isolation::host_runtime(exam.os, config, host));
     let host_works = host_runtime.as_ref().is_none_or(|host| host.ok);
     let sandbox = config.zip(findings.sandbox.as_ref());
     let sandbox = sandbox.map(|(config, checks)| isolation::sandbox(exam.os, config, checks, findings.host.as_ref()));
@@ -178,10 +193,6 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
 /// The names of the parts of the answer that this daemon does not look at, or could not this time.
 fn not_checked(exam: &Exam, has_toolchain_cache: bool) -> Vec<String> {
     let config = exam.config.config();
-    let not_checked = NOT_CHECKED.iter().chain(match exam.os {
-        HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
-        HostOs::Linux | HostOs::Windows => &[],
-    });
     // Nobody can look at the settings of a config that is not there, nor at a host mode whose settings are refused.
     let lacks_host = config.is_none_or(|config| config.uses_host() && exam.isolation.host.is_none());
     let is_mac = exam.os == HostOs::MacOs;
@@ -201,7 +212,11 @@ fn not_checked(exam: &Exam, has_toolchain_cache: bool) -> Vec<String> {
         .iter()
         .filter(|(is_unknown, _)| *is_unknown)
         .map(|(_, name)| name);
-    not_checked.chain(unknown).map(|name| (*name).to_owned()).collect()
+    NOT_CHECKED
+        .iter()
+        .chain(unknown)
+        .map(|name| (*name).to_owned())
+        .collect()
 }
 
 /// How closed the instances are, with what Tart adds to it.

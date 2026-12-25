@@ -23,8 +23,8 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_core::update::{Origin, ReleaseSource, Updater};
 use kinhin_daemon::{
     ALERT_INTERVAL, Client, EndRequests, FindProgram, HealingTimings, HostAgentSource, InstalledDaemon, Launcher,
-    Reset, RunnerFeeds, ServiceError, ServiceHost, SwapGate, SystemLauncher, ThisMachine, Timings, UsersUninstall,
-    Workshop, service_binary, socket_path,
+    Reset, RunnerFeeds, ServiceHost, SwapGate, SystemLauncher, ThisMachine, Timings, UsersUninstall, Workshop,
+    service_binary, socket_path,
 };
 use kinhin_domain::{BuildKind, HostFacts, InstanceNaming, StepPairings};
 #[cfg(unix)]
@@ -390,7 +390,7 @@ impl Machine {
         let binary = self.service_binary();
         let (daemon, workshop, writer) = self.installed()?;
         Ok(Service {
-            daemon: daemon?,
+            daemon,
             binary,
             workshop,
             writer,
@@ -425,11 +425,6 @@ impl Machine {
         })
     }
 
-    /// Whether the daemon is installed as a service of this user's.
-    pub(crate) fn has_service(self) -> bool {
-        self.service().is_ok_and(|service| service.daemon.is_installed())
-    }
-
     /// What a reset works with, and the writer of its log.
     pub(crate) fn reset(self) -> Result<(Reset, LogWriter), Failure> {
         let (daemon, platform, path) = (self.client(), self.platform, self.variable("PATH"));
@@ -444,7 +439,7 @@ impl Machine {
         let reset = Reset {
             workshop,
             daemon,
-            service: service.ok(),
+            service: Some(service),
             platform,
             path,
             sandbox,
@@ -452,11 +447,12 @@ impl Machine {
         Ok((reset, writer))
     }
 
-    /// The daemon as a service, where there can be one, and what else a [`Service`] is made of.
-    pub(crate) fn installed(self) -> Result<(Result<InstalledDaemon, ServiceError>, Workshop, LogWriter), Failure> {
-        let (platform, runner) = (self.platform, Arc::clone(&self.runner));
-        let [xdg_config_home, launch_agents, path] =
-            ["XDG_CONFIG_HOME", "KINHIN_LAUNCH_AGENTS_DIR", "PATH"].map(|name| self.variable(name));
+    /// The daemon as a service, and what else a [`Service`] is made of.
+    pub(crate) fn installed(self) -> Result<(InstalledDaemon, Workshop, LogWriter), Failure> {
+        let (platform, runner, daemon) = (self.platform, Arc::clone(&self.runner), self.client());
+        let [xdg_config_home, launch_agents, path, system_root] =
+            ["XDG_CONFIG_HOME", "KINHIN_LAUNCH_AGENTS_DIR", "PATH", "SystemRoot"].map(|name| self.variable(name));
+        let environment = self.text_environment();
         let (workshop, writer) = self.workshop()?;
         let daemon = InstalledDaemon::new(ServiceHost {
             platform,
@@ -465,6 +461,10 @@ impl Machine {
             xdg_config_home,
             launch_agents,
             path,
+            system_root,
+            environment,
+            task: None,
+            daemon,
             os: Arc::clone(&workshop.os),
             clock: Arc::clone(&workshop.clock),
             runner,
@@ -472,6 +472,13 @@ impl Machine {
             redactor: Arc::clone(&workshop.redactor),
         });
         Ok((daemon, workshop, writer))
+    }
+
+    /// The variables that are text. No other is one that anything of ours reads.
+    fn text_environment(&self) -> BTreeMap<String, String> {
+        let texts = self.environment.iter();
+        let texts = texts.filter_map(|(name, value)| name.to_str().zip(value.to_str()));
+        texts.map(|(name, value)| (name.to_owned(), value.to_owned())).collect()
     }
 
     /// What the user types. Only the first one who asks gets it.
@@ -585,13 +592,8 @@ impl Machine {
         let path = self.variable("PATH");
         let docker = own_docker(self.variable("KINHIN_DOCKER_PATH"), BuildKind::CURRENT);
         let timings = timings(self.variable("KINHIN_HEALING_TIMINGS").as_deref(), BuildKind::CURRENT);
+        let environment = self.text_environment();
         let (log, writer) = Log::new(options, Arc::clone(&redactor), Arc::clone(&self.clock), self.log);
-        let environment = self.environment.iter().filter_map(|(name, value)| {
-            // One that is no text is none that anything of ours reads.
-            name.to_str().zip(value.to_str())
-        });
-        let environment = environment.map(|(name, value)| (name.to_owned(), value.to_owned()));
-        let environment = environment.collect();
         let machine = ThisMachine {
             facts: self.tools.facts,
             support: paths.support().to_owned(),

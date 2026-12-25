@@ -62,32 +62,76 @@ impl InstalledDaemon {
         if !self.is_installed() {
             return Err(ServiceError::NotInstalled);
         }
-        let restart = Restart {
+        let restart = self.restarting(daemon, patience, cancel);
+        restart.after_hand_over(restart.replace_daemon()).await?;
+        restart.wait_for_new_daemon().await
+    }
+
+    /// The service, when its program cannot be replaced while it runs: when it is installed, on Windows.
+    #[must_use]
+    pub fn program_in_use(&self) -> Option<ProgramInUse<'_>> {
+        (self.manager == Manager::TaskScheduler && self.is_installed()).then_some(ProgramInUse(self))
+    }
+
+    const fn restarting<'a>(
+        &'a self,
+        daemon: &'a Client,
+        patience: Patience,
+        cancel: &'a CancellationToken,
+    ) -> Restart<'a> {
+        Restart {
             service: self,
             daemon,
             patience,
             cancel,
-        };
-        let mut release = None;
-        if let Err(error) = restart.replace_daemon(&mut release).await {
-            // The old daemon still runs: put its fleet back to work.
-            Handoff::remove(&*self.host.os, self.host.paths.support(), self.log());
-            if let Some(release) = release {
-                restart.try_to("release the drain", release).await;
-            }
-            return Err(error);
         }
-        restart.wait_for_new_daemon().await
     }
 
     /// The message of the newest error in the daemon's log, without its date.
-    fn last_logged_error(&self) -> Option<String> {
+    pub(super) fn last_logged_error(&self) -> Option<String> {
         // A log that is missing or cannot be read only means that there is nothing to quote.
         let log = std::fs::read(self.host.paths.logs().join("kinhin.log")).unwrap_or_default();
         let end = log.get(log.len().saturating_sub(LOG_BYTES)..).unwrap_or_default();
         let end = String::from_utf8_lossy(end);
         let error = end.lines().rev().find_map(|line| line.split_once(" [error] "));
         error.map(|(_, message)| self.host.redactor.redact(message))
+    }
+}
+
+/// A service that has to stop while its program is replaced.
+pub struct ProgramInUse<'a>(&'a InstalledDaemon);
+
+impl ProgramInUse<'_> {
+    /// Ends the daemon as a restart does. [`start`](Self::start) has to follow, also when the program was not replaced.
+    ///
+    /// # Errors
+    /// Those of [`InstalledDaemon::restart`]. A daemon that still runs then goes on as it was.
+    pub async fn stop(
+        &self,
+        daemon: &Client,
+        patience: Patience,
+        cancel: &CancellationToken,
+    ) -> Result<(), ServiceError> {
+        let restart = self.0.restarting(daemon, patience, cancel);
+        // As in a restart, what ends the daemon is not cut short.
+        restart
+            .after_hand_over(self.0.stop_task(&CancellationToken::new()))
+            .await
+    }
+
+    /// Starts the daemon that [`stop`](Self::stop) ended, and returns its version if it says one.
+    ///
+    /// # Errors
+    /// [`ServiceError::NotAnswering`] when it does not come up, and others with the step that failed.
+    pub async fn start(&self, daemon: &Client, patience: Patience) -> Result<Option<String>, ServiceError> {
+        let cancel = &CancellationToken::new();
+        let host = &self.0.host;
+        let now = date(host.clock.wall()).map_err(super::HandoffError::from)?;
+        // The question of Windows can wait for an answer for longer than a handoff lasts.
+        let renewed = Handoff::renew(&*host.os, host.paths.support(), now, self.0.log());
+        renewed.map_err(super::HandoffError::from)?;
+        self.0.start_task(cancel).await?;
+        self.0.restarting(daemon, patience, cancel).wait_for_new_daemon().await
     }
 }
 
@@ -100,9 +144,30 @@ struct Restart<'a> {
 }
 
 impl Restart<'_> {
-    /// Everything up to the moment when the old daemon is gone. `release` is the call that lets the fleet go on, from when
-    /// something is held back.
-    async fn replace_daemon(&self, release: &mut Option<RpcMethod>) -> Result<(), ServiceError> {
+    /// Does `replace`, which ends the old daemon, once nothing would be lost by it. When one of them fails, the old daemon
+    /// still runs, and its fleet goes back to work.
+    async fn after_hand_over(
+        &self,
+        replace: impl Future<Output = Result<(), ServiceError>>,
+    ) -> Result<(), ServiceError> {
+        let mut release = None;
+        let done = match self.let_go(&mut release).await {
+            Ok(()) => replace.await,
+            error => error,
+        };
+        if done.is_err() {
+            let service = self.service;
+            Handoff::remove(&*service.host.os, service.host.paths.support(), service.log());
+            if let Some(release) = release {
+                self.try_to("release the drain", release).await;
+            }
+        }
+        done
+    }
+
+    /// Everything before the old daemon goes. `release` is the call that lets the fleet go on, from when something is held
+    /// back.
+    async fn let_go(&self, release: &mut Option<RpcMethod>) -> Result<(), ServiceError> {
         match self.or_cancelled(self.daemon.status(true)).await? {
             Ok(before) => self.hand_over(&before, release).await?,
             Err(error) => {
@@ -113,12 +178,21 @@ impl Restart<'_> {
         if self.cancel.is_cancelled() {
             return Err(ServiceError::Cancelled);
         }
+        Ok(())
+    }
+
+    /// Has the system end the old daemon and start a new one.
+    async fn replace_daemon(&self) -> Result<(), ServiceError> {
         // From here on the old daemon goes, whoever waits for it. So this is not cut short: a new daemon that comes up
         // without the handoff could start a fleet that the user stopped.
         let to_its_end = CancellationToken::new();
         let (step, result) = match self.service.manager {
             Manager::Launchd => ("launchctl kickstart", self.service.restart_agent(&to_its_end).await?),
             Manager::Systemd => ("systemctl restart", self.service.restart_unit(&to_its_end).await?),
+            Manager::TaskScheduler => {
+                self.service.stop_task(&to_its_end).await?;
+                return self.service.start_task(&to_its_end).await;
+            }
         };
         if result.succeeded() {
             Ok(())

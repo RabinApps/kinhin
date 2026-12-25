@@ -20,7 +20,7 @@ pub fn service_binary(
     executable: &Path,
 ) -> Result<String, ServiceError> {
     let binary = stable_path(&executable.to_string_lossy());
-    let refusal = if binary.contains("/_npx/") {
+    let refusal = if binary.replace('\\', "/").contains("/_npx/") {
         format!(
             "refusing to install a daemon from the npx cache ({binary}), which npm may delete; install kinhin first (npx \
              kinhin, or npm i -g @kinhin/cli)"
@@ -45,7 +45,6 @@ const fn service_name(platform: Platform) -> &'static str {
     match platform {
         Platform::MacOs => "a LaunchAgent",
         Platform::Linux => "a systemd user unit",
-        // Nothing installs one yet, and `InstalledDaemon` says so first.
         Platform::Windows => "a scheduled task",
     }
 }

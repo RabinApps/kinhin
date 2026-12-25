@@ -3376,6 +3376,8 @@ pub enum RpcMethod {
     RuntimesStatus,
     /// `setup_status`.
     SetupStatus,
+    /// `shutdown`.
+    Shutdown,
     /// `task_analyze`.
     TaskAnalyze,
     /// `task_cancel`.
@@ -3479,6 +3481,7 @@ impl RpcMethod {
         Self::PinImage,
         Self::RuntimesStatus,
         Self::SetupStatus,
+        Self::Shutdown,
         Self::TaskAnalyze,
         Self::TaskCancel,
         Self::TaskCheck,
@@ -3562,6 +3565,7 @@ impl RpcMethod {
             Self::PinImage => "pin_image",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
+            Self::Shutdown => "shutdown",
             Self::TaskAnalyze => "task_analyze",
             Self::TaskCancel => "task_cancel",
             Self::TaskCheck => "task_check",
@@ -3647,6 +3651,7 @@ impl From<String> for RpcMethod {
             "pin_image" => Self::PinImage,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
+            "shutdown" => Self::Shutdown,
             "task_analyze" => Self::TaskAnalyze,
             "task_cancel" => Self::TaskCancel,
             "task_check" => Self::TaskCheck,
@@ -6022,6 +6027,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: None,
         response: Some(PayloadSpec::required("SetupStatusReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::Shutdown,
+        gated: true,
+        request: None,
+        response: None,
     },
     MethodSpec {
         method: RpcMethod::SkipQueuedJobs,

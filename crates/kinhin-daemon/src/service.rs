@@ -11,6 +11,7 @@ mod credentials;
 mod examine;
 mod isolation;
 mod jobs;
+mod migration;
 mod pin;
 mod probe;
 mod reload;
@@ -55,6 +56,7 @@ use crate::{
 
 pub(crate) use accounts::saved;
 pub use accounts::{AccountToken, TokenKey};
+pub use migration::ConfigMigration;
 pub use runtimes::{Room, RuntimesOverview};
 pub use transfer::{ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TransferError};
 
@@ -429,6 +431,11 @@ impl Handler for Service {
             Call::Undrain => {
                 self.tasks.scheduler.undrain();
                 self.if_present(Engine::undrain);
+            }
+            Call::Shutdown => {
+                self.log().info("daemon", "a client asked the daemon to end");
+                // The server still sends the answers of the calls that run.
+                self.stop.cancel();
             }
             Call::CancelTasks => self.tasks.cancel_all().await,
             Call::TaskList => return self.tasks.list().await,

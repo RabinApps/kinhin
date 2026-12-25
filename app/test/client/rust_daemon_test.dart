@@ -181,10 +181,10 @@ void main() {
     expect(report.reply.toolchainCache, isNull);
   });
 
-  test('a method that it does not know means that the daemon is too old', () {
-    // The recordings are older than the last methods, and refuse those in words that no daemon uses any more.
-    final client = RpcKinhinClient(RecordedDaemon('ready')..answers.remove('bench_status'));
-    expect(client.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
+  test('no benchmark yet is no error, but a daemon that does not know the method is too old', () async {
+    expect(await RpcKinhinClient(RecordedDaemon('ready')).diagnostics.benchmark(), isNull);
+    final old = RpcKinhinClient(RecordedDaemon.of({}));
+    expect(old.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
   });
 
   test('healing says what waits, or that there is no fleet to look after', () async {

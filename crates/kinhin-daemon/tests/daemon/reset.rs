@@ -1,5 +1,6 @@
 //! `ResetEverythingTests`. Everything here is in the folder of the test.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -33,6 +34,10 @@ fn fresh(world: &World, platform: Platform) -> Reset {
         xdg_config_home: Some(world.folder.path().join("cfg").into()),
         launch_agents: Some(world.folder.path().join("agents").into()),
         path: None,
+        system_root: None,
+        environment: BTreeMap::new(),
+        task: None,
+        daemon: Door(world.door.clone()).client(),
         os: world.os.clone(),
         clock: world.clock.clone(),
         runner: Arc::new(FakeRunner::new()),
@@ -42,7 +47,7 @@ fn fresh(world: &World, platform: Platform) -> Reset {
     Reset {
         workshop,
         daemon: Door(world.door.clone()).client(),
-        service: InstalledDaemon::new(host).ok(),
+        service: Some(InstalledDaemon::new(host)),
         platform,
         path: None,
         sandbox: UsersUninstall {
@@ -195,12 +200,20 @@ async fn what_this_version_cannot_do_is_refused() {
     let error = linux.plan(ResetScope::Sandbox).await.unwrap_err();
     assert_eq!(error.to_string(), "only a Mac has sandbox users");
     let windows = fresh(&world, Platform::Windows);
-    let error = windows.plan(ResetScope::Daemon).await.unwrap_err();
+    let plan = windows.plan(ResetScope::Daemon).await.unwrap();
+    let line = "remove the daemon scheduled task (kinhin-daemon)";
+    assert!(plan.describe().contains(line), "{}", plan.describe());
+    // This Windows does not say who the user is, so nothing can be removed, and the files stay.
+    let error = windows.execute(plan).await.unwrap_err();
     assert_eq!(error.category(), ErrorCategory::Runtime);
-    // Everything else goes there, too.
-    let plan = windows.plan(ResetScope::All).await.unwrap();
+    // One that leaves the daemon alone does without it.
+    let without = Reset {
+        service: None,
+        ..fresh(&world, Platform::Windows)
+    };
+    let plan = without.plan(ResetScope::All).await.unwrap();
     assert!(!plan.describe().contains("remove the daemon"), "{}", plan.describe());
-    assert_eq!(windows.execute(plan).await.unwrap().left_behind, [""; 0]);
+    assert_eq!(without.execute(plan).await.unwrap().left_behind, [""; 0]);
     assert_eq!(left(&world), ["logs", "state"]);
 }
 

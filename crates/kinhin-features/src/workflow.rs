@@ -11,13 +11,14 @@ mod error;
 mod expression;
 mod plan;
 mod report;
+pub mod route;
 mod runner;
 mod script;
 mod source;
 pub(crate) mod yaml;
 
-pub use document::{JobGap, RunDefaults, RunsOn, WorkflowDocument, WorkflowJob, WorkflowStep};
+pub use document::{JobGap, LONGEST_NAME, RunDefaults, RunsOn, WorkflowDocument, WorkflowJob, WorkflowStep};
 pub use error::{WorkflowError, WorkflowProblem};
 pub use report::{JobReport, Outcome, StepReport, WorkflowReport};
 pub use runner::{OnWorkflowEvent, WorkflowEvent, WorkflowTester};
-pub use source::{Reader, WorkflowSource, locate};
+pub use source::{Reader, WorkflowSource, is_workflow, locate};

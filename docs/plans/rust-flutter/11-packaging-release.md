@@ -49,10 +49,18 @@ Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another vers
 - **The oldest system** is the one that builds the package: a program needs at least the C library it was built with. The workflow builds on Ubuntu 22.04, for Debian 12 and newer.
 - **MSI, with WiX 3.14**, which GitHub's Windows runners have. Windows Installer itself adds and removes the `PATH` entry, takes back a failed upgrade, and is what winget and administrators expect; Inno Setup, which is there too, needs a script for the first two. WiX 3 is under the MS-RL, which binds
   WiX's own files only, and none is in our MSI. The maintenance fee starts with WiX 6. Community support for WiX 3 has ended: if the runners drop it, version 3.14.1 is on nuget.org.
-- **For the whole machine**, not per user: users cannot change the files there, the path is the same for a later service, and Windows asks for permission, as the table of updates below says. No service or task is set up, because the CLI has none on Windows yet.
+- **For the whole machine**, not per user: users cannot change the files there, the path is the same for a later service, and Windows asks for permission, as the table of updates below says. No task for the daemon is set up: each user does that with `kinhin daemon install`.
 - **The C++ runtime** lies beside the programs on Windows, so no second installer runs.
 - **The macOS app stays `com.RabinApps.kinhinApp` and `kinhin_app.app`**, beside the Swift app. `KINHIN_APP_REPLACES_SWIFT=1` gives it the id and the name of the Swift app and keeps the module name. Both are the names of the file: Finder and System Settings show "Kinhin" from `InfoPlist.xcstrings`. A build with a Developer ID and without `KINHIN_SPARKLE_PUBLIC_KEY` fails.
 - **`make-dmg.sh` is not reused**, because it builds the Swift app. `notarize.sh` and `bundle-version.sh` are.
+
+### What the MSI still needs
+`kinhin daemon install` works on Windows only when the MSI brings its launcher:
+
+- Build it: `cargo build --release -p kinhin-cli --bin kinhin-background`, with the same settings as `kinhin`.
+- Ship `kinhin-background.exe` in the same folder as `kinhin.exe`: copy it in `scripts/app-package/windows.sh`, and add it to the program files of our own in `scripts/app-package/wix-files.mjs`. Sign it like `kinhin.exe`.
+- Say in the text about removal that each user runs `kinhin daemon uninstall` first. The MSI cannot see the tasks of other users, and a task without its program fails at every logon.
+- The other systems do not need the launcher, and their packages leave it out.
 
 **Missing**
 - Certificates for Windows, signed repositories for apt and dnf, arm64 packages for Linux and Windows, and winget.
@@ -109,7 +117,7 @@ There is no Sparkle, and the app gets no updater of its own: it runs `kinhin upd
 2. `kinhin update --yes --json` installs without a terminal: no question, no `sudo` prompt, no pager. It prints one JSON object a line for its progress (`{"step":"download","fraction":0.4}`), and last
    `{"installed":"0.9.3","restartApp":true}`. It verifies `checksums.txt` and its signature first, and leaves the old version in place when anything fails. The steps are `download`, `verify`, `install` and,
    with `--restart-daemon`, `restart`. Without a newer version it prints `{"installed":null,"restartApp":false}`. Exit codes: 0 done, 1 somebody else must install it, 4 failed, 130 cancelled.
-3. The daemon stays the old version until it is restarted. With `--restart-daemon` the new program runs `daemon restart`, which waits for what would be lost. The last line then also has `daemonRestarted`,
+3. The daemon stays the old version until it is restarted. With `--restart-daemon` the new program runs `daemon restart`, which waits for what would be lost. On Windows the daemon ends before `install`, and nothing is installed when it does not ([how](08-cli.md#the-daemon-on-windows)). The last line then also has `daemonRestarted`,
    and `daemonError` when it is false. That also ends with 4, although the new version is installed.
 4. **Restart of the app:** the command replaces files but never starts or ends the app. The app asks the user, starts the new executable detached and quits. The new copy can meet `app.lock` still held, and would then
    ask the old one to open its window and end. So the app starts it with `--after <process id>`, with which it waits for the old one to end.

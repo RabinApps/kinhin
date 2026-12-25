@@ -46,6 +46,22 @@ async fn the_machine_itself_is_looked_at_when_a_route_leads_there() {
 }
 
 #[tokio::test]
+async fn a_job_can_ask_for_the_labels_of_a_runtime() {
+    let world = World::new();
+    let (workshop, _) = world.workshop();
+    let config = workshop.config().unwrap();
+    let (default, docker) = workshop.offers(&config, RuntimeId::Docker).unwrap();
+    assert_eq!((default, docker.len()), (RuntimeId::Docker, 1));
+    assert!(docker[0].labels.contains(&"kinhin-docker".to_owned()), "{docker:?}");
+    assert_eq!(docker[0].labels, docker[0].registered);
+    let (_, vms) = workshop.offers(&config, RuntimeId::Tart).unwrap();
+    assert!(vms.is_empty());
+    world.configure(&format!("{CONFIG}warm_pool: 2\n"));
+    let config = workshop.config().unwrap();
+    workshop.offers(&config, RuntimeId::Docker).unwrap_err();
+}
+
+#[tokio::test]
 async fn a_config_that_cannot_be_used_is_an_error() {
     let world = World::empty();
     let (workshop, _) = world.workshop();

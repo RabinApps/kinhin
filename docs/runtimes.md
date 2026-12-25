@@ -860,6 +860,21 @@ It:
 `--consent` is required for `host`, and `kinhin runtimes --json` reports the per-runtime `availability` sweep
 (`ready` / `missing:<tool>` / `broken:<reason>`), so scripts can pick a runtime this Mac can actually run.
 
+### Route a workflow with kinhin in Rust
+
+The [early version in Rust](plans/rust-flutter/README.md) has the same command, options, texts and exit codes. What differs:
+
+- It finds a job however the file is written: with other indentation, in braces, with a comment after `jobs:` or with the line ends of Windows. It changes the value of `runs-on:` and nothing
+  else, and keeps the line ends. A job whose `runs-on:` comes from an alias or has an anchor is skipped.
+- It writes only when the new file says the same as the old one except for those labels. A file that a link leads out of the repository to is refused, and so is one that changed meanwhile.
+- `host` gets a route whenever there is none, because its runners are only there with one.
+- Labels that lead to a named image or container pool are kept, not only those of the default one.
+- For `tart` it removes only the markers of kinhin, not every label that begins with `kinhin-`, and never leaves an empty list.
+- Routes are compared without a look at the case, as when a job is routed. With `--job` it says that a route is about every job of the workflow.
+- A workflow name of 200 characters or more gets no route.
+- With `--json` nothing follows the document on standard output. A daemon that does not take the new route is a warning on standard error.
+- On Linux and Windows `tart` and `appleContainer` are refused: they need a Mac.
+
 ## Windows (not available as a local runtime on Mac)
 
 Windows CI jobs cannot run locally on a Mac through kinhin's container runtimes, and **Windows containers are not an option on macOS at all**.

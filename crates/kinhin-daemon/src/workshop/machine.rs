@@ -16,7 +16,7 @@ use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{HostFacts, HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings, VmPhases};
+use kinhin_domain::{HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings, VmPhases};
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
@@ -25,10 +25,11 @@ use kinhin_runtimes::{
     ContainerSandbox, ContainerTool, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller,
     HostAgentSource, HostRuntime, HostSettings, Launcher, SwapGate, system_interfaces,
 };
+use kinhin_schema::rpc::DoctorReplyCheck;
 
 use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, WantedContainers, repositories};
-use crate::installed::stable_path;
-use crate::{BoundedCache, JobOutput, Programs, ToolInstaller};
+use crate::installed::{TaskPlace, stable_path, task_check};
+use crate::{BoundedCache, CommandLineTools, JobOutput, Programs, ToolInstaller};
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
 const ALERT_RETRY: Duration = Duration::from_secs(1);
@@ -101,6 +102,11 @@ impl ThisMachine {
             files: Arc::clone(&self.os),
             interfaces: system_interfaces,
         }
+    }
+
+    /// Apple's Command Line Tools on a machine that `facts` describes. `None` when that is no Mac.
+    pub async fn command_line_tools(&self, facts: &HostFacts) -> Option<CommandLineTools> {
+        CommandLineTools::find(facts, &*self.runner).await
     }
 
     fn installer(&self, agents: &[HostAgent]) -> HostAgentInstaller {
@@ -218,6 +224,23 @@ impl Outside for ThisMachine {
 
     fn container_tools(&self) -> Vec<ContainerTool> {
         self.container_tools_on(self.facts.os)
+    }
+
+    async fn examine_command_line_tools(&self) -> Option<CommandLineTools> {
+        self.command_line_tools(&self.facts).await
+    }
+
+    async fn examine_daemon_task(&self) -> Option<DoctorReplyCheck> {
+        if self.facts.os != HostOs::Windows {
+            return None;
+        }
+        let place = TaskPlace {
+            support: &self.support,
+            system_root: self.environment.get("SystemRoot").map(String::as_str),
+            os: &*self.os,
+            runner: &*self.runner,
+        };
+        Some(task_check(place).await)
     }
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {

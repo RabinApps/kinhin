@@ -71,7 +71,7 @@ pub struct Reset {
     pub workshop: Workshop,
     /// Reaches the daemon.
     pub daemon: Client,
-    /// The daemon as a service, on a system that has them.
+    /// The daemon as a service. Only a reset that leaves the daemon alone does without it.
     pub service: Option<InstalledDaemon>,
     /// The system.
     pub platform: Platform,
@@ -89,9 +89,6 @@ impl Reset {
     pub async fn plan(&self, scope: ResetScope) -> Result<ResetPlan, ResetError> {
         if scope == ResetScope::Sandbox && self.platform != Platform::MacOs {
             return Err(ResetError::NoSandbox);
-        }
-        if scope == ResetScope::Daemon && self.service.is_none() {
-            return Err(ServiceError::NoServiceOnWindows.into());
         }
         let paths = &self.workshop.paths;
         let mut plan = ResetPlan::new(scope, self.platform, paths.support().to_owned());

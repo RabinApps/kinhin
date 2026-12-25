@@ -42,7 +42,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | `kinhin update`, with the check of the signature | Done, not tried with a real release |
 | `issue`, and the support bundle (`doctor --bundle`) | Done |
 | Sandbox: users for a job, the sudoers rule, running as your own user ([details](#4-isolation-and-sandboxes)) | X6 |
-| Mobile, `kinhin video record` | X7 |
+| `kinhin video record` | X7 |
 
 - `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
 - **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"

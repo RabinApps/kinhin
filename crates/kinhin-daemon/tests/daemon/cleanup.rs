@@ -184,7 +184,11 @@ async fn an_instance_that_nobody_can_look_for_is_named() {
     let plan = cleanup.plan(INSTANCES).await.unwrap();
     assert_eq!(names(&plan), [RUNNER]);
     let unseen = format!("{OTHER} may still be there: the config does not say how to look for it");
-    assert_eq!(plan.notes, [unseen]);
+    assert_eq!(plan.notes, [unseen.as_str()]);
+    let orphans = cleanup.orphans().await.unwrap();
+    assert_eq!(orphans.instances, plan.instances);
+    assert_eq!(orphans.unseen, [unseen.as_str()]);
+    assert_eq!((orphans.scratch_vms.len(), orphans.strays.len()), (0, 0));
 
     let broken = || FakeError::new("no daemon").into();
     world
@@ -195,6 +199,14 @@ async fn an_instance_that_nobody_can_look_for_is_named() {
     let left = cleanup.execute(&plan).await.unwrap();
     assert_eq!(left, [format!("{RUNNER} may still be there: no daemon")]);
     assert_eq!(torn_down(&world.outside.runtime), [""; 0]);
+
+    // `kinhin status` says the same.
+    let orphans = cleanup.orphans().await.unwrap();
+    assert_eq!(orphans.instances, []);
+    assert_eq!(
+        orphans.unseen,
+        [format!("{RUNNER} may still be there: no daemon"), unseen]
+    );
 
     // Without the records nobody knows whose they are.
     world.write("state/fleet.json", "{");
@@ -274,7 +286,9 @@ async fn the_cache_is_emptied_and_its_folders_stay() {
     assert!(folder.exists() && !folder.join("a").exists());
 }
 
-/// Swift empties whatever folder the config names.
+/// Swift empties whatever folder the config names. On Windows it can name none: these keys are for a Mac and take a path
+/// that begins with `/`.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_folder_of_the_user_keeps_what_is_not_of_the_cache() {
     let world = World::new();

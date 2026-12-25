@@ -142,11 +142,12 @@ gives each method's request and response type. Types marked * are defined in the
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
-`eta_*` also work when the daemon has no engine. `config_edit`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild`, `task_save` and `task_set_enabled` change something and take the gate; the others do not.
+`eta_*` also work when the daemon has no engine. `config_edit`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild`, `task_save`, `task_set_enabled` and `shutdown` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
 | `host_info` | none | `HostInfoReply` | The machine, the version of the daemon, the runtimes it can use, and `setupComplete`: whether it has an engine. Without one, `setupProblem` says what is missing ([below](#why-there-is-no-engine)) |
+| `shutdown` | none | none | Ends the daemon in order, as SIGTERM does. It answers first. The instances and their jobs stay for the next daemon. launchd and systemd start the daemon again at once; the task on Windows does not, which is what `kinhin daemon restart`, `uninstall` and `update` use there |
 | `setup_status` | none | `SetupStatusReply`: `{"homebrew", "tools"}` | For the setup wizard: how far each tool that runs jobs is (`missing`, `stopped`, `installed`, `unsupported`), its image, and the ways to install it ([below](#tools-and-images)) |
 | `runtimes_status` | none | `RuntimesStatusReply`: `{"homebrew", "tools"}` | The same for the page about the runtimes, with paths, labels and health |
 | `pin_image` | `{"reference"}` | `PinImageReply`: `{"reference", "message"}` | Asks the registry which version a base image has now, and answers the reference with that digest. Saves nothing |
@@ -211,6 +212,10 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
   On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, `image`, `base-image` when `base_image` is set, and `image-NAME` for each of `images:`.
+  On Windows there is `daemon-task` for the task that starts the daemon at logon. It fails when that is registered but does not run, is switched off or is gone.
+  On every Mac there is `clt` for Apple's Command Line Tools. It fails only while Tart is used and does not work, and `detail` also says otherwise what is wrong with them.
+  Each script that the config names for images has a check with the `action` `repair_provision_script`: `docker-provision-script`, `container-provision-script`, `container-provision-script-POOL`,
+  `tart-macos-provision-script`, `tart-linux-provision-script` and `image-provision-script-NAME`. `host-agent` is there when a route needs host mode, with the `action` `install_host_agent` while an agent is missing.
   A check `room-POOL` fails when not one instance of that pool can ever fit on this machine, and `storage-KEY` when a folder that the config names cannot be used.
   `setupProblem` is the same reason as in `host_info`.
   `security.warnings` also says when a network of VMs shares addresses with another one of the Mac, seen only while a VM runs.

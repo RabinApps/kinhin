@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use kinhin_core::paths::Platform;
 use kinhin_domain::BuildKind;
-use kinhin_testkit::command::Reply;
-use serde_json::json;
+use kinhin_testkit::command::Reply as Ran;
+use serde_json::{Value, json};
 use tokio::sync::mpsc::unbounded_channel;
 
 use crate::start::{ACCOUNT, DOCKER, status};
-use crate::world::{Outcome, Script, World};
+use crate::world::{Outcome, Reply, Script, World, give_task_scheduler, task};
 
 /// A user with a release build.
 fn user(platform: Platform) -> World {
@@ -82,7 +82,7 @@ async fn linux_gets_a_unit() {
 #[tokio::test]
 async fn a_mac_gets_an_agent_with_the_tart_home_of_the_config() {
     let world = user(Platform::MacOs);
-    world.runner.on("print", [Reply::says("state = running")]);
+    world.runner.on("print", [Ran::says("state = running")]);
     world.write(
         "config.yaml",
         &format!("{ACCOUNT}{DOCKER}tart_home: /Volumes/Storage/tart\n"),
@@ -112,15 +112,38 @@ async fn a_mac_gets_an_agent_with_the_tart_home_of_the_config() {
 }
 
 #[tokio::test]
-async fn windows_has_no_service_yet() {
-    let world = user(Platform::Windows);
-    for command in ["install", "restart", "uninstall"] {
-        let refused = world.run(&["daemon", command]).await;
-        assert_eq!((refused.code, refused.stdout.as_str()), (4, ""));
-        let text = "kinhin: kinhin cannot run as a service on Windows yet: run `kinhin daemon` in a terminal";
-        assert!(refused.stderr.starts_with(text), "{refused:?}");
-    }
-    assert!(world.runner.calls().is_empty());
+async fn windows_gets_a_task() {
+    let refused: Reply = Err("not ready");
+    let ready: Reply = Ok(Some(json!({"pong": true, "version": "9.9.9"})));
+    let daemon = Script::new(&[
+        ("ping", refused),
+        ("ping", ready),
+        ("status", Ok(Some(status(true, false)))),
+    ]);
+    let mut world = World {
+        daemon: Some(daemon.clone()),
+        ..user(Platform::Windows)
+    };
+    give_task_scheduler(&mut world);
+    world.set("NO_PROXY", "localhost");
+
+    let installed = world.run(&["daemon", "install"]).await;
+    assert_eq!(installed, outcome(0, "daemon installed and started\n", ""));
+    let settings: Value = serde_json::from_slice(&std::fs::read(task(&world)).unwrap()).unwrap();
+    let environment = json!({"KINHIN_SUPPORT_DIR": world.support(), "NO_PROXY": "localhost"});
+    assert_eq!(settings["environment"], environment);
+
+    let restarted = world.run(&["daemon", "restart"]).await;
+    assert_eq!(restarted, outcome(0, "daemon restarted (version 9.9.9)\n", ""));
+    let uninstalled = world.run(&["daemon", "uninstall"]).await;
+    assert_eq!(uninstalled, outcome(0, "daemon uninstalled\n", ""));
+    assert!(!task(&world).exists());
+    assert_eq!(
+        daemon.calls(),
+        [
+            "shutdown", "status", "drain", "status", "status", "shutdown", "shutdown"
+        ]
+    );
 }
 
 #[tokio::test]
@@ -144,7 +167,7 @@ async fn a_program_that_must_not_be_a_service_is_a_wrong_command_line() {
 #[tokio::test]
 async fn a_service_that_does_not_start_is_a_failure_of_the_runtime() {
     let world = user(Platform::Linux);
-    world.runner.on("restart", [Reply::fails(1, "Unit not found.")]);
+    world.runner.on("restart", [Ran::fails(1, "Unit not found.")]);
     let failed = world.run(&["daemon", "install"]).await;
     let text = "kinhin: systemd did not start the daemon: systemctl --user restart kinhin.service: Unit not \
                 found.\n";
@@ -210,7 +233,7 @@ async fn a_restart_that_is_interrupted_puts_the_fleet_back_to_work() {
 #[tokio::test]
 async fn a_second_interrupt_does_not_wait() {
     let world = with_a_daemon(Platform::Linux, &answers(None));
-    world.runner.on("restart", [Reply::Hangs]);
+    world.runner.on("restart", [Ran::Hangs]);
     let (interrupt, interrupts) = unbounded_channel();
     *world.interrupts.lock().unwrap() = Some(interrupts);
     let (abandoned, ()) = tokio::join!(world.run(&["daemon", "restart"]), async {

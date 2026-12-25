@@ -12,6 +12,7 @@ use crate::ImageFound;
 use crate::TartImage;
 
 mod sections;
+mod setup;
 
 const ACCOUNT: &str = "{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
 const DOCKER: &str = "docker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 20, platform: linux/amd64}";
@@ -67,6 +68,9 @@ pub(super) fn healthy() -> Exam {
         config: ConfigFound::Good(Box::new(config(""))),
         no_fleet: None,
         file_problem: None,
+        command_line_tools: None,
+        scripts: Vec::new(),
+        daemon_task: None,
         docker: DockerFindings {
             is_installed: true,
             health: Some(RuntimeHealth::Ready),
@@ -201,8 +205,7 @@ fn what_is_not_checked_is_named() {
     let cache = &["toolchainCache"][..];
     assert_eq!(names(HostOs::Linux), [NOT_CHECKED, cache].concat());
     assert_eq!(names(HostOs::Windows), [NOT_CHECKED, cache].concat());
-    let on_a_mac = [NOT_CHECKED, NOT_CHECKED_ON_A_MAC, cache].concat();
-    assert_eq!(names(HostOs::MacOs), on_a_mac);
+    assert_eq!(names(HostOs::MacOs), [NOT_CHECKED, cache].concat());
 
     // Without a config nobody knows which runtimes to ask, nor what a Mac should have.
     let blind = |os| {
@@ -234,10 +237,7 @@ fn what_is_not_checked_is_named() {
         "toolchainCache",
     ];
     assert_eq!(blind(HostOs::Linux), [NOT_CHECKED, &usual].concat());
-    assert_eq!(
-        blind(HostOs::MacOs),
-        [NOT_CHECKED, NOT_CHECKED_ON_A_MAC, &all_there].concat()
-    );
+    assert_eq!(blind(HostOs::MacOs), [NOT_CHECKED, &all_there].concat());
 }
 
 #[test]

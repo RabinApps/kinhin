@@ -15,6 +15,7 @@ mod healing;
 mod images;
 mod isolation;
 mod machine;
+mod migrate;
 mod min_idle;
 mod placement;
 mod projects;

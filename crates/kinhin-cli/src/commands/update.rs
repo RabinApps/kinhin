@@ -5,9 +5,11 @@ use std::time::Duration;
 
 use kinhin_core::command::Command;
 use kinhin_core::update::{Origin, Progress, Release, UpdateError, Updater};
+use kinhin_daemon::{Client, InstalledDaemon, Patience, ProgramInUse, ServiceError};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
+use super::service::{self, DRAIN};
 use crate::arguments::Update;
 use crate::failure::{CANCELLED, Failure, NEEDS_ATTENTION, RUNTIME, USAGE};
 use crate::output::Output;
@@ -53,11 +55,14 @@ pub(super) async fn run(mut machine: Machine, asked: Update, output: &mut Output
     let done = match newer {
         Ok(newer) if asked.check => Ok(report(&updater, newer.as_ref(), asked.json, output)),
         Ok(Some(release)) => {
-            let input = machine.input();
+            let (input, is_interactive, client) = (machine.input(), machine.is_interactive, machine.client());
+            // Before anything is replaced: afterwards this program is no longer where it was. Nobody writes the log.
+            // Where there can be no daemon there is none to restart, and the update goes on.
+            let service = machine.installed().ok().map(|(service, ..)| service);
             let job = Job {
-                is_interactive: machine.is_interactive,
-                // Before anything is replaced: afterwards this program is no longer where it was.
-                has_service: machine.has_service(),
+                is_interactive,
+                service: service.filter(InstalledDaemon::is_installed),
+                client,
                 updater,
                 release,
                 asked,
@@ -123,8 +128,9 @@ struct Job {
     release: Release,
     asked: Update,
     is_interactive: bool,
-    /// Whether the daemon is installed as a service.
-    has_service: bool,
+    /// The daemon, when it is installed as a service.
+    service: Option<InstalledDaemon>,
+    client: Client,
     cancel: CancellationToken,
 }
 
@@ -137,20 +143,27 @@ impl Job {
         }
         let is_json = self.asked.json;
         let version = self.release.version().to_string();
-        let mut on_progress = |step: Progress| match (is_json, step) {
-            (true, step) => output.print_json(&step),
-            // One line for each step is enough for a person.
-            (false, Progress::Download { fraction }) if fraction > 0.0 => {}
-            (false, Progress::Download { .. }) => output.print(&format!("downloading kinhin {version}")),
-            (false, Progress::Verify) => output.print("checking it"),
-            (false, Progress::Install) => output.print("installing it"),
-        };
-        let done = self
+        let mut on_progress = |step| show(step, is_json, &version, output);
+        let package = self
             .updater
-            .install(&self.release, &self.cancel, &mut on_progress)
+            .download(&self.release, &self.cancel, &mut on_progress)
             .await;
+        let package = package.map_err(failure)?;
+        let in_use = self.stop_daemon(output).await?;
+        let mut on_progress = |step| show(step, is_json, &version, output);
+        let done = self.updater.install(package, &self.cancel, &mut on_progress).await;
+        let restarted = match in_use {
+            // Also when nothing was installed: then it is the old one.
+            Some(in_use) => Some(self.start_daemon(&in_use, output).await),
+            None if done.is_ok() => self.restart(output).await,
+            None => None,
+        };
+        if let (Err(_), Some(Err(why))) = (&done, &restarted) {
+            output.warn(&format!(
+                "the daemon was stopped for the update and does not run: {why}"
+            ));
+        }
         done.map_err(failure)?;
-        let restarted = self.restart(output).await;
         Ok(self.report(&version, restarted, output))
     }
 
@@ -167,17 +180,48 @@ impl Job {
         Ok(["y", "yes"].contains(&answer.as_str()))
     }
 
-    /// Has the new program restart the daemon, if that was asked for and there is one. It waits for what would be lost, and
-    /// leaves the old daemon alone when that takes too long.
-    async fn restart(&self, output: &mut Output) -> Option<Result<String, String>> {
-        if !self.asked.install.restart_daemon || !self.has_service {
-            return None;
+    /// Ends the daemon where its program could not be replaced otherwise, if a restart was asked for. What would be lost by
+    /// that is waited for, and nothing is installed when that takes too long.
+    async fn stop_daemon(&self, output: &mut Output) -> Result<Option<ProgramInUse<'_>>, Failure> {
+        let asked = self.service.as_ref().filter(|_| self.asked.install.restart_daemon);
+        let Some(in_use) = asked.and_then(InstalledDaemon::program_in_use) else {
+            return Ok(None);
+        };
+        if !self.asked.json {
+            output.print("stopping the daemon");
         }
+        let stopped = in_use
+            .stop(&self.client, Patience::new(Some(DRAIN)), &self.cancel)
+            .await;
+        stopped.map_err(|error| match error {
+            ServiceError::Cancelled => failure(UpdateError::Cancelled),
+            error => error.into(),
+        })?;
+        Ok(Some(in_use))
+    }
+
+    /// Starts it again. This program does it: the task runs what is in the place of the old one by now.
+    async fn start_daemon(&self, in_use: &ProgramInUse<'_>, output: &mut Output) -> Result<String, String> {
+        self.say_restarting(output);
+        let started = in_use.start(&self.client, Patience::new(None)).await;
+        started.map(service::restarted).map_err(|error| error.to_string())
+    }
+
+    fn say_restarting(&self, output: &mut Output) {
         if self.asked.json {
             output.print_json(&Restarting { step: "restart" });
         } else {
             output.print("restarting the daemon");
         }
+    }
+
+    /// Has the new program restart the daemon, if that was asked for and there is one. It waits for what would be lost, and
+    /// leaves the old daemon alone when that takes too long.
+    async fn restart(&self, output: &mut Output) -> Option<Result<String, String>> {
+        if !self.asked.install.restart_daemon || self.service.is_none() {
+            return None;
+        }
+        self.say_restarting(output);
         let command = Command {
             timeout: RESTART_TIME,
             ..Command::new(&self.updater.program, ["daemon", "restart"])
@@ -209,12 +253,24 @@ impl Job {
             Some(Err(why)) => output.note(&format!(
                 "kinhin: the daemon was not restarted: {why}\nrun: kinhin daemon restart"
             )),
-            None if self.has_service => {
+            None if self.service.is_some() => {
                 output.print("the daemon that runs is still the old version until: kinhin daemon restart");
             }
             None => {}
         }
         code
+    }
+}
+
+/// Says what the update does now.
+fn show(step: Progress, is_json: bool, version: &str, output: &mut Output) {
+    match (is_json, step) {
+        (true, step) => output.print_json(&step),
+        // One line for each step is enough for a person.
+        (false, Progress::Download { fraction }) if fraction > 0.0 => {}
+        (false, Progress::Download { .. }) => output.print(&format!("downloading kinhin {version}")),
+        (false, Progress::Verify) => output.print("checking it"),
+        (false, Progress::Install) => output.print("installing it"),
     }
 }
 

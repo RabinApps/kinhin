@@ -3750,6 +3750,9 @@
       "gated": false,
       "response": "SetupStatusReply"
     },
+    "shutdown": {
+      "gated": true
+    },
     "task_analyze": {
       "gated": false,
       "request": "TaskAnalyzeRequest",

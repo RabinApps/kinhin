@@ -18,10 +18,10 @@ use kinhin_testkit::command::Reply;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
-use wiremock::matchers::path;
+use wiremock::matchers::{path, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use crate::world::{Outcome, World};
+use crate::world::{Outcome, Script, World, task};
 
 /// The version of this program in a test, which no release has.
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -335,6 +335,100 @@ async fn the_daemon_is_restarted_when_that_is_asked_for() {
     let note = "kinhin: the daemon was not restarted: Failed to launch process: ";
     assert!(done.stderr.starts_with(note), "{done:?}");
     assert!(done.stderr.ends_with("\nrun: kinhin daemon restart\n"), "{done:?}");
+}
+
+/// Nor is a daemon needed whose settings make sense.
+#[tokio::test]
+async fn a_package_that_cannot_be_downloaded_changes_nothing() {
+    let (mut world, server) = world("msi").await;
+    give_service(&mut world);
+    world.set("KINHIN_INSTANCE_PREFIX", "not a prefix!");
+    assert_eq!(world.run(&["update", "--yes"]).await.code, 0);
+    let calls = world.runner.calls();
+    let gone = Mock::given(path_regex("msi$")).respond_with(ResponseTemplate::new(404));
+    gone.with_priority(1).mount(&server).await;
+    let failed = world.run(&["update", "--yes", "--restart-daemon"]).await;
+    assert_eq!((failed.code, failed.stdout.as_str()), (4, "downloading kinhin 9.9.9\n"));
+    assert!(failed.stderr.starts_with("kinhin: could not download "), "{failed:?}");
+    assert_eq!(world.runner.calls(), calls);
+}
+
+/// Windows does not replace a program that runs. So the daemon ends first, and this program starts it again.
+#[tokio::test]
+async fn on_windows_the_daemon_ends_before_its_program_is_replaced() {
+    let (mut world, _server) = world("msi").await;
+    let fleet = |tasks: i64| {
+        let mut fleet = crate::start::status(true, false);
+        fleet["runningTasks"] = json!(tasks);
+        Ok(Some(fleet))
+    };
+    let pong = Ok(Some(json!({"pong": true, "version": "9.9.9"})));
+    let daemon = Script::new(&[("status", fleet(0)), ("ping", pong)]);
+    world.platform = Platform::Windows;
+    world.daemon = Some(daemon.clone());
+    let who = || Reply::says("\"pc\\me\",\"S-1-5-21-1\"\r\n");
+    world.runner.on("/user", [who()]);
+    world.write("daemon-service.json", "{}");
+    assert!(task(&world).exists());
+    let restart = ["update", "--yes", "--restart-daemon"];
+    let steps = |world: &World| -> Vec<String> {
+        let calls = world.runner.calls().into_iter().map(|call| call[1].clone());
+        calls.filter(|step| step == "/i" || step == "/Run").collect()
+    };
+
+    let done = world.run(&restart).await;
+    let text = "downloading kinhin 9.9.9\nchecking it\nstopping the daemon\ninstalling it\nrestarting the daemon\n\
+                kinhin 9.9.9 is installed\ndaemon restarted (version 9.9.9)\n";
+    assert_eq!(done, printed(0, text));
+    assert_eq!(steps(&world), ["/i", "/Run"]);
+    assert_eq!(daemon.calls(), ["status", "drain", "status", "status", "shutdown"]);
+
+    // The old one runs again when nothing was installed, or it is said why not.
+    world.runner.on("/i", [Reply::fails(1602, "")]);
+    world.runner.on("/Run", [Reply::says(""), Reply::fails(1, "no")]);
+    let in_json = [&restart[..], &["--json"]].concat();
+    let refused = world.run(&in_json).await;
+    let why = "the installation was cancelled; nothing was changed";
+    let last = [
+        json!({"step": "install"}),
+        json!({"step": "restart"}),
+        json!({"code": 4, "error": why}),
+    ];
+    let documents = lines(&refused);
+    assert_eq!((refused.code, &documents[documents.len() - 3..]), (4, &last[..]));
+    assert_eq!(steps(&world), ["/i", "/Run", "/i", "/Run"]);
+    let refused = world.run(&restart).await;
+    let warning = "the daemon was stopped for the update and does not run: ";
+    assert!(
+        refused.stderr.contains(warning) && refused.stderr.ends_with(&format!("kinhin: {why}\n")),
+        "{refused:?}"
+    );
+
+    // Without the wish, the daemon is left alone.
+    let calls = daemon.calls().len();
+    world.run(&["update", "--yes"]).await;
+    assert_eq!(daemon.calls().len(), calls);
+
+    // Nothing is installed over a daemon that does not end, or after a Ctrl-C.
+    world.runner.on("/V", [Reply::Missing]);
+    let installed = steps(&world).len();
+    assert_eq!(world.run(&restart).await.code, 4);
+    world.daemon = Some(Script::new(&[("status", fleet(1))]));
+    let (interrupt, interrupts) = unbounded_channel();
+    *world.interrupts.lock().unwrap() = Some(interrupts);
+    let ask = async {
+        // Once the daemon waits for its task.
+        while !world.daemon.as_ref().unwrap().calls().contains(&"drain".to_owned()) {
+            tokio::task::yield_now().await;
+        }
+        interrupt.send(()).unwrap();
+    };
+    let (stopped, ()) = tokio::join!(world.run(&restart), ask);
+    assert_eq!(
+        (stopped.code, stopped.stderr.as_str()),
+        (130, "kinhin: cancelled; nothing was changed\n")
+    );
+    assert_eq!(steps(&world).len(), installed);
 }
 
 /// A terminal where Ctrl-C is pressed in the place of an answer.

@@ -19,6 +19,7 @@ mod jobs;
 mod keychain;
 mod live;
 mod mcp;
+mod mobile;
 mod pipeline;
 mod queue;
 mod reset;
@@ -62,7 +63,7 @@ pub(crate) async fn run(command: Option<Command>, machine: Machine, output: &mut
     };
     match command {
         Command::Daemon { service: None } => Box::pin(daemon(machine)).await,
-        Command::Daemon { service: Some(command) } => service::run(machine, command, output).await,
+        Command::Daemon { service: Some(command) } => Box::pin(service::run(machine, command, output)).await,
         Command::Status(format) => status::run(machine, format, output).await,
         Command::Start => Box::pin(start::run(machine, output)).await,
         Command::Stop(format) => control::run(&machine, Action::Stop, format, output).await,
@@ -118,6 +119,7 @@ pub(crate) async fn run(command: Option<Command>, machine: Machine, output: &mut
             Ok(0)
         }
         Command::Video { command } => video::run(machine, command, output).await,
+        Command::Mobile { command } => mobile::run(&machine, command, output),
         Command::Workflow { command } => workflow::run(machine, command, output).await,
         Command::Setup { command } => setup::run(machine, command, output).await,
         Command::SetupStatus(format) => setup::run(machine, SetupCommand::Status(format), output).await,

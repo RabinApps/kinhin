@@ -8,6 +8,7 @@
 //! | `arguments` | The command line |
 //! | `process` | What a command gets from the process it runs in |
 //! | `commands` | The commands |
+//! | `background` | What runs the daemon for the Task Scheduler of Windows |
 //! | `failure` | How a command fails, and the exit code of that |
 //! | `outside` | What kinhin calls itself for a runner outside its containers, on Linux |
 //! | `output` | Text and JSON that cannot drive the terminal |
@@ -18,6 +19,7 @@
 #![forbid(unsafe_code)]
 
 mod arguments;
+mod background;
 mod commands;
 mod failure;
 mod findings;
@@ -29,6 +31,7 @@ mod report;
 mod requirements;
 mod terminal;
 
+pub use background::keep_daemon;
 #[cfg(target_os = "linux")]
 pub use outside::OutsideCommand;
 pub use process::{EndRequest, Executable, Process, RunInTerminal, ToolHost};

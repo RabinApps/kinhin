@@ -42,10 +42,10 @@ use kinhin_fleet::{
 };
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::{ContainerTool, HostAgent};
-use kinhin_schema::rpc::SetupProblem;
+use kinhin_schema::rpc::{DoctorReplyCheck, SetupProblem};
 use tokio::task::{JoinError, spawn_blocking};
 
-use crate::{BoundedCache, JobOutput, Programs, ToolInstaller};
+use crate::{BoundedCache, CommandLineTools, JobOutput, Programs, ToolInstaller};
 
 pub use apple::{ContainerFindings, WantedContainers};
 pub(crate) use apple::{images as container_images, of as container_of, usual as usual_container};
@@ -221,6 +221,12 @@ pub trait Outside: Send + Sync {
     /// The command line tools that have containers and are installed here: Docker's first. It waits for the disk.
     fn container_tools(&self) -> Vec<ContainerTool>;
 
+    /// Apple's Command Line Tools, for the doctor. `None` on another system than a Mac.
+    async fn examine_command_line_tools(&self) -> Option<CommandLineTools>;
+
+    /// The doctor's row about the task that starts the daemon. `None` on another system than Windows.
+    async fn examine_daemon_task(&self) -> Option<DoctorReplyCheck>;
+
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
 
@@ -389,7 +395,11 @@ impl Workshop {
 
     /// What the config file holds.
     pub(crate) fn config_bytes(&self) -> Result<Vec<u8>, SetupError> {
-        let path = self.paths.config();
+        self.bytes_of(self.paths.config())
+    }
+
+    /// What `path` holds, a config file.
+    fn bytes_of(&self, path: PathBuf) -> Result<Vec<u8>, SetupError> {
         read_bounded(&*self.os, &path, MAX_CONFIG_BYTES).map_err(|source| match source {
             kinhin_core::Error::Os(error) if error.kind() == std::io::ErrorKind::NotFound => SetupError::NoConfig(path),
             source => SetupError::Unreadable { path, source },
@@ -398,8 +408,7 @@ impl Workshop {
 
     /// `bytes` of the config file as text.
     pub(crate) fn config_text(&self, bytes: Vec<u8>) -> Result<String, SetupError> {
-        let path = self.paths.config();
-        String::from_utf8(bytes).map_err(|source| SetupError::NotText { path, source })
+        text_of(self.paths.config(), bytes)
     }
 
     /// The parts of an engine for `config`. At least one of its accounts has a token.
@@ -483,6 +492,11 @@ impl Workshop {
             self.log.clone(),
         )
     }
+}
+
+/// `bytes` of the config file `path` as text.
+fn text_of(path: PathBuf, bytes: Vec<u8>) -> Result<String, SetupError> {
+    String::from_utf8(bytes).map_err(|source| SetupError::NotText { path, source })
 }
 
 /// The stored token `name` of `headers_keychain:`, or why it cannot be read.

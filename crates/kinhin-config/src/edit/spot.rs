@@ -53,6 +53,11 @@ impl Spot {
         self.parts().iter().position(|part| part.name() == Some(name))
     }
 
+    /// The same, itself.
+    pub(super) fn part(&self, name: &str) -> Option<&Part> {
+        self.parts().iter().find(|part| part.name() == Some(name))
+    }
+
     pub(super) fn parts(&self) -> &[Part] {
         match &self.shape {
             Shape::Collection { parts, .. } => parts,

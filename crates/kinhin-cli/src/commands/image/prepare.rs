@@ -108,7 +108,7 @@ async fn create_vm(
         );
         VmSource::Installer(installer)
     } else {
-        let from = order.vm.from.as_deref().unwrap_or_default();
+        let from = order.vm.from.iter().flatten().next_back().map_or("", String::as_str);
         usable("--from", from)?;
         VmSource::Image(from)
     };

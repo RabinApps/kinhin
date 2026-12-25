@@ -59,6 +59,8 @@ pub enum Call {
     },
     /// Lifts a drain.
     Undrain,
+    /// Ends the daemon as a request of the system does: the instances and their jobs stay for the next one. Answered first.
+    Shutdown,
     /// Cancels the tasks that are running. It does not wait its turn behind the changes.
     CancelTasks,
     /// Answers a `TaskListReply`.
@@ -383,6 +385,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::Resume => Ok(Call::Resume),
         RpcMethod::Drain => Ok(Call::Drain { lease: DRAIN_LEASE }),
         RpcMethod::Undrain => Ok(Call::Undrain),
+        RpcMethod::Shutdown => Ok(Call::Shutdown),
         RpcMethod::CancelTasks => Ok(Call::CancelTasks),
         RpcMethod::TaskList
         | RpcMethod::TaskDetail

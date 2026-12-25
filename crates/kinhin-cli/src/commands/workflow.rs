@@ -1,6 +1,7 @@
-//! `workflow test`. `WorkflowTestCommand.swift`.
+//! `workflow test`, and `workflow route`. `WorkflowTestCommand.swift`.
 
 mod document;
+mod route;
 
 use kinhin_daemon::Workshop;
 use kinhin_features::workflow::{
@@ -16,7 +17,13 @@ use crate::process::Machine;
 use document::ReportDocument;
 
 pub(super) async fn run(machine: Machine, command: WorkflowCommand, output: &mut Output) -> Result<u8, Failure> {
-    let WorkflowCommand::Test(asked) = command;
+    match command {
+        WorkflowCommand::Test(asked) => run_test(machine, asked, output).await,
+        WorkflowCommand::Route(asked) => Box::pin(route::run(machine, asked, output)).await,
+    }
+}
+
+async fn run_test(machine: Machine, asked: TestWorkflow, output: &mut Output) -> Result<u8, Failure> {
     // Before anything is started, so that a request to end is never missed.
     let ended = machine.listen_in_terminal()?;
     let folder = machine.working_directory.clone();

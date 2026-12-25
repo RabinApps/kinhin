@@ -3,17 +3,18 @@
 mod installed;
 mod prepare;
 
-use kinhin_config::ImageUpdateMode;
+use kinhin_config::{ImageUpdateMode, LINUX_VM_IMAGES};
 use kinhin_daemon::{
     FollowedImage, ImageError, ImageSource, Images, Registry, Rollback, UpdateStatus, Workshop, base_image_problem,
 };
+use kinhin_domain::HostOs;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
 use crate::arguments::ImageCommand;
 use crate::failure::{CANCELLED, Failure, RUNTIME, USAGE};
 use crate::output::Output;
-use crate::process::Machine;
+use crate::process::{Input, Machine};
 
 /// How a command about images ended early.
 enum Halt {
@@ -39,7 +40,14 @@ impl From<ImageError> for Halt {
 }
 
 /// Runs `command`.
-pub(super) async fn run(machine: Machine, command: ImageCommand, output: &mut Output) -> Result<u8, Failure> {
+pub(super) async fn run(mut machine: Machine, mut command: ImageCommand, output: &mut Output) -> Result<u8, Failure> {
+    // Elsewhere there is nothing to choose: only a Mac has these VMs.
+    if machine.tools.facts.os == HostOs::MacOs
+        && let ImageCommand::Prepare(order) = &mut command
+        && let Some(from) = order.vm.from.as_mut().filter(|from| from.is_empty())
+    {
+        from.push(choose_linux(&machine.input(), output).await?);
+    }
     let work = async |workshop: &Workshop, cancel: &CancellationToken| {
         // Making an image is a large future.
         Box::pin(carry_out(workshop, command, cancel, output)).await
@@ -53,6 +61,23 @@ pub(super) async fn run(machine: Machine, command: ImageCommand, output: &mut Ou
             Ok(CANCELLED)
         }
     }
+}
+
+/// Asks what a Linux VM is to be made from. `ImageCommand.pickCuratedLinuxImage`
+async fn choose_linux(input: &Input, output: &mut Output) -> Result<String, Failure> {
+    output.print("Linux images for Tart, all with the user admin and the password admin:");
+    for (number, (title, reference)) in (1..).zip(LINUX_VM_IMAGES) {
+        output.print(&format!("  {number}. {title} — {reference}"));
+    }
+    let count = LINUX_VM_IMAGES.len();
+    output.ask(&format!("Choice [1-{count}]: "));
+    let answer = input.line().await.unwrap_or_default();
+    let chosen = answer.parse().ok().and_then(|number: usize| number.checked_sub(1));
+    let chosen = chosen.and_then(|index| LINUX_VM_IMAGES.get(index));
+    chosen.map(|(_, reference)| (*reference).to_owned()).ok_or_else(|| {
+        let text = format!("pick a number between 1 and {count}, or name an image: --from IMAGE");
+        Failure::new(text, USAGE)
+    })
 }
 
 /// Does `work` with the log going to its file. A request to end the process cancels the token, which ends what Docker, Tart or

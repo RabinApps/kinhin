@@ -456,7 +456,7 @@ async fn a_cancel_after_the_restart_only_ends_the_wait() {
 }
 
 /// A clock no date can be made of.
-struct FarFuture;
+pub struct FarFuture;
 
 impl Clock for FarFuture {
     fn wall(&self) -> SystemTime {
