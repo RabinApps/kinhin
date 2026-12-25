@@ -87,3 +87,7 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   that Apple allows until the next benchmark. Now the next daemon removes it.
   *Learned:* the names alone would have been the wrong guide, because another kinhin on the same Mac can be measuring at that moment. So only
   instances count that belong to a run whose files are in kinhin's own folder.
+- **A cancelled update on Windows left its package behind.** Only GitHub's Windows machine found it, with one of 4,303 tests: the folder was
+  removed while its file was still open, which Windows refuses. The update's lock was also let go before the folder was gone.
+  *Learned:* taking a value apart in Rust turns the order around in which its parts go. The order of the fields, which was right, did not count any more.
+  *Not run at the time of writing:* the fix on Windows itself; the next CI run shows it.

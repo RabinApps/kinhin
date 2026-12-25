@@ -352,13 +352,14 @@ impl Updater {
         cancel: &CancellationToken,
         on_progress: &mut OnProgress<'_>,
     ) -> Result<(), UpdateError> {
+        // What is named last goes first: the file is closed before its folder goes, and the lock outlives both.
         let Package {
-            file,
+            _lock,
             staging,
+            file,
             way,
             #[cfg(unix)]
             version,
-            _lock,
         } = package;
         if cancel.is_cancelled() {
             return Err(UpdateError::Cancelled);

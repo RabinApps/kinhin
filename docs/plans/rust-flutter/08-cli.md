@@ -63,6 +63,8 @@ as Swift's, so installing one replaces the other. What differs from Swift:
   - Of the images those go that kinhin made or downloaded, with those for projects. One that the user made stays, also when the config names it, and so does one that is in use.
   - A cache folder that the config names is emptied only of the parts that kinhin made.
   - It exits with 1 when something of the plan stays, and with 4 when it refuses.
+  `--image` may list a `kinhin-firewall-init:<digest>` image of another kinhin on this machine: it is named after its content, all of them share
+  it, and whoever needs it next builds it again.
 - The words fit the system: a LaunchAgent, a systemd user unit, or a scheduled task on Windows.
 - An install that fails leaves nothing behind: it removes the service, or puts back the service that was there and starts it again. Swift leaves the new file.
 - The service file is only readable by its user, and a variable that is not text is left out of it instead of dropping all of them.
