@@ -13,6 +13,7 @@ pub mod os;
 pub mod paths;
 pub mod private_file;
 pub mod redact;
+pub mod runtime_guard;
 pub mod state_file;
 pub mod storage;
 pub mod telemetry;

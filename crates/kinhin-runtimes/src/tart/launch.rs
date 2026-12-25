@@ -15,6 +15,7 @@ use std::time::Duration;
 use kinhin_core::command::CommandError;
 use kinhin_core::os::{OpenHow, Os};
 use kinhin_core::private_file::{PRIVATE_FILE_MODE, create_private_directory};
+use kinhin_core::runtime_guard::check_start;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{InstanceId, RuntimeError};
 use tokio::time::{Instant, sleep};
@@ -90,6 +91,7 @@ pub struct SystemLauncher;
 
 impl Launcher for SystemLauncher {
     fn launch(&self, launch: Launch) -> io::Result<Box<dyn Launched>> {
+        check_start(&launch.program, &launch.arguments);
         let own: Vec<_> = own_variables().collect();
         command(launch, &own)
             .spawn()

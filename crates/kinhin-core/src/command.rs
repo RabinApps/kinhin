@@ -26,6 +26,8 @@ use tokio_util::sync::CancellationToken;
 use output::Output;
 use signals::Signals;
 
+use crate::runtime_guard::check_start;
+
 /// The exit status of a command that ran out of time, as `timeout` reports it.
 pub const TIMED_OUT: i32 = 124;
 
@@ -250,6 +252,7 @@ impl SystemRunner {
 }
 
 fn start(command: &Command) -> io::Result<Child> {
+    check_start(&command.program, &command.arguments);
     let input = if command.input.is_some() {
         Stdio::piped()
     } else {

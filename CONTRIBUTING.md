@@ -242,6 +242,10 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
   Any crate may use `kinhin-testkit` in `[dev-dependencies]`, and nowhere else.
 - A debug build of the Rust `kinhin` runs the `docker` that `KINHIN_DOCKER_PATH` names, so that a test can bring a fake one.
   Release builds ignore the variable.
+- **Tests never touch the real `tart`, `container` or `docker`** of the machine: in a test they look as if they were not
+  installed, and starting one ends the test with exit code 70 (`crates/kinhin-core/src/runtime_guard.rs`). Put a fake in a
+  temporary folder. Mark a test that needs the real one `#[ignore]` and give it a script that runs it with `--ignored`.
+  Code that starts a program without `SystemRunner` calls `runtime_guard::check_start` first.
 - `scripts/rust/live-test.sh` runs real jobs: it starts a throwaway Gitea or Forgejo, builds a runner image, drives the real
   the Rust `kinhin` through crashes, a full disk and a missing server or Docker (`crates/kinhin-cli/tests/live`), and removes
   what it made. Run it after a change to jobs, containers or state files. It needs Docker and takes about seven minutes;

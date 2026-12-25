@@ -3,6 +3,7 @@
 //! They run `sh`, which Windows has with Git.
 #![cfg(test)]
 
+mod guarded;
 mod run;
 #[cfg(unix)]
 mod signals;

@@ -6,6 +6,8 @@ use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+use crate::runtime_guard;
+
 #[cfg_attr(unix, path = "os/unix.rs")]
 #[cfg_attr(windows, path = "os/windows.rs")]
 mod platform;
@@ -245,6 +247,9 @@ impl Os for SystemOs {
     }
 
     fn check_executable(&self, path: &Path) -> io::Result<()> {
+        if runtime_guard::is_hidden(path) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
         platform::check_executable(path)
     }
 

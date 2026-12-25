@@ -7,7 +7,7 @@ use std::fs;
 use std::future::Future;
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::mem;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -20,6 +20,7 @@ use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
+use kinhin_core::runtime_guard::check_start;
 use kinhin_core::update::{Origin, ReleaseSource, Updater};
 use kinhin_daemon::{
     ALERT_INTERVAL, Client, EndRequests, FindProgram, HealingTimings, HostAgentSource, InstalledDaemon, Launcher,
@@ -231,12 +232,14 @@ fn exec(line: &[String]) -> io::Error {
     let (program, arguments) = line
         .split_first()
         .map_or(("", line), |(program, rest)| (program.as_str(), rest));
+    check_start(Path::new(program), arguments);
     std::process::Command::new(program).args(arguments).exec()
 }
 
 /// The child shares our terminal and our group of processes, so what the user types reaches it, Ctrl-C too.
 fn in_terminal(line: &[String]) -> Result<(), String> {
     let (program, arguments) = line.split_first().ok_or("there is no command")?;
+    check_start(Path::new(program), arguments);
     let status = std::process::Command::new(program).args(arguments).status();
     match status {
         Ok(status) if status.success() => Ok(()),

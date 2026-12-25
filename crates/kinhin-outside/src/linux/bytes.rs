@@ -4,6 +4,7 @@ use std::process::{ExitStatus, Stdio};
 
 use async_trait::async_trait;
 use kinhin_core::command::{Command, TIMED_OUT};
+use kinhin_core::runtime_guard::check_start;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::process::ChildStdin;
 use tokio::time::timeout;
@@ -29,6 +30,7 @@ impl ByteRunner for SystemBytes {
         output: &dyn StepOutput,
         cancel: &CancellationToken,
     ) -> Result<i32, Error> {
+        check_start(&command.program, &command.arguments);
         let mut process = tokio::process::Command::new(&command.program);
         process.args(&command.arguments);
         process.envs(command.environment.iter().map(|(name, value)| (name, value.expose())));
