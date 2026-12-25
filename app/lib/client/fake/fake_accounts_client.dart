@@ -152,7 +152,7 @@ final class FakeAccountsClient implements AccountsClient {
   /// Shows the effect of a finished [job]: the tool or the image is there.
   void onJobSucceeded(JobRequest job) {
     switch (job.kind) {
-      case JobKind.installTool:
+      case JobKind.installTool || JobKind.startContainerService:
         tools[RuntimeId(job.arguments['runtime']! as String)] = SetupToolState.installed;
       case JobKind.buildImage when job.arguments['runtime'] == RuntimeId.tart.raw:
         imageState = RunnerImageState.ready;

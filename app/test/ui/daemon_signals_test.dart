@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
@@ -18,11 +17,10 @@ import 'package:kinhin_app/ui/components/app_banner.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/code_box.dart';
-import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/pages/accounts/accounts_words.dart';
 import 'package:kinhin_app/ui/pages/accounts/forge_card.dart';
 import 'package:kinhin_app/ui/pages/accounts/forge_picker.dart';
-import 'package:kinhin_app/ui/pages/diagnostics/check_card.dart';
+import 'package:kinhin_app/ui/pages/runtimes/tart_card.dart';
 import 'package:kinhin_app/ui/pages/tasks/task_text.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -58,32 +56,39 @@ const _slot = '1 of 1 instances are at work';
 FakeKinhinClient _withoutImages([DemoFleet demo = DemoFleet.running]) =>
     FakeKinhinClient(demo)..jobs.unavailable.addAll(JobKind.values);
 
+/// A fleet with the given problems: where each is from, and what it says.
+FakeKinhinClient _waitingForImages(List<(String, String)> problems, {String? lastError}) =>
+    FakeKinhinClient(DemoFleet.running)
+      ..lastError = lastError
+      ..alerts = [for (final (source, message) in problems) FleetStatusAlert(source: source, message: message)];
+
 /// A Mac with Tart, as the Rust daemon reports it.
-FakeKinhinClient _tartDoctor({bool tartWorks = true}) => FakeKinhinClient(DemoFleet.running)
-  ..diagnostics.report = DoctorReport(
+FakeKinhinClient _tartDoctor() => FakeKinhinClient(DemoFleet.running)
+  ..diagnostics.report = const DoctorReport(
     DoctorReply(
-      auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
-      blockedTasks: const [],
+      auth: DoctorReplyAuth(accounts: [], allGood: true, forges: []),
+      blockedTasks: [],
       ready: false,
       checks: [
+        DoctorReplyCheck(id: 'tart', title: 'Tart installed', ok: true, detail: '2.30.0'),
+        DoctorReplyCheck(id: 'tart-rollback', title: 'Tart can roll back', ok: true, detail: 'yes'),
+        DoctorReplyCheck(id: 'softnet', title: 'Softnet installed', ok: false, detail: 'run `softnet` once'),
         DoctorReplyCheck(
-          id: 'tart',
-          title: 'Tart installed',
-          ok: tartWorks,
-          detail: tartWorks ? '2.30.0' : 'not found',
-        ),
-        const DoctorReplyCheck(id: 'tart-rollback', title: 'Tart can roll back', ok: true, detail: 'yes'),
-        const DoctorReplyCheck(id: 'softnet', title: 'Softnet installed', ok: false, detail: 'run `softnet` once'),
-        const DoctorReplyCheck(
           id: 'image',
           title: 'Runner image prepared',
           ok: false,
           detail: 'there is no image `kinhin-base`',
         ),
+        DoctorReplyCheck(
+          id: 'image-xcode',
+          title: 'Runner image prepared',
+          ok: false,
+          detail: 'there is no image `xcode`',
+        ),
       ],
-      dockerAvailability: const DoctorReplyDockerAvailability(installed: false, supported: true),
-      host: const DoctorReplyHost(arm64: true, freeDiskGb: 100, logicalCores: 8, memoryGb: 16),
-      notChecked: const ['tart', 'baseImage', 'softnet', 'toolchainCache'],
+      dockerAvailability: DoctorReplyDockerAvailability(installed: false, supported: true),
+      host: DoctorReplyHost(arm64: true, freeDiskGb: 100, logicalCores: 8, memoryGb: 16),
+      notChecked: ['tart', 'baseImage', 'softnet', 'toolchainCache'],
     ),
   );
 
@@ -434,36 +439,49 @@ void main() {
       expect(buttonNamed('Prepare image'), findsNothing);
     });
 
-    testWidgets('has its checks in the words of the daemon, with the command in a box', (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
-        return null;
-      });
+    testWidgets('has its checks in the words of the daemon', (tester) async {
       await openApp(tester, _tartDoctor(), size: const Size(1000, 2400));
       await goTo(tester, Section.diagnostics);
-      for (final text in ['Tart installed', 'Tart can roll back', 'Softnet installed', 'run softnet once']) {
+      for (final text in [
+        'Tart installed',
+        'Tart can roll back',
+        'Softnet installed',
+        'run softnet once',
+        'there is no image kinhin-base',
+        'there is no image xcode',
+      ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
-      expect(find.textContaining('there is no image kinhin-base\n$words'), findsOneWidget);
-      await press(
-        tester,
-        find.descendant(of: find.widgetWithText(CheckCard, 'Runner image prepared'), matching: find.byType(CopyButton)),
-      );
-      expect(copied, 'tart list');
+      expect(find.text('Runner image prepared'), findsNWidgets(2));
       expect(find.textContaining('Not checked'), findsOneWidget);
       expect(find.textContaining(RegExp('Tart .*, ')), findsNothing, reason: 'its rows are there');
     });
 
-    testWidgets('without the program there is nothing that could list its images', (tester) async {
-      await openApp(tester, _tartDoctor(tartWorks: false), size: const Size(1000, 2400));
-      await goTo(tester, Section.diagnostics);
-      expect(find.text('there is no image kinhin-base'), findsOneWidget);
-      expect(list, findsNothing);
-    });
-
     testLayout('Diagnostics with Tart', _tartDoctor, open: (tester) => goTo(tester, Section.diagnostics));
     testLayout('Runtimes without images', _withoutImages, open: (tester) => goTo(tester, Section.runtimes));
+  });
+
+  group('an image that jobs wait for', () {
+    const tart = 'Tart VMs of xcode are held: their jobs wait';
+    const pool = 'container pool big is skipped: its jobs wait';
+
+    testWidgets('is said on Fleet, with the way to Runtimes', (tester) async {
+      await openApp(tester, _waitingForImages([('tart-image:xcode', tart), ('container-image:big', pool)]));
+      expect(banner('$tart\n$pool'), findsOneWidget);
+      await press(tester, find.descendant(of: banner('$tart\n$pool'), matching: buttonNamed('Runtimes')));
+      expect(find.byType(TartSettings), findsOneWidget);
+    });
+
+    testWidgets('is said once, when it is the last error too', (tester) async {
+      await openApp(tester, _waitingForImages([('tart-image', tart), ('forge', 'something else')], lastError: tart));
+      expect(find.textContaining(tart), findsOneWidget);
+      expect(find.textContaining('something else'), findsNothing);
+    });
+
+    testLayout(
+      'Fleet without images',
+      () => _waitingForImages([('tart-image:xcode', tart), ('container-image:big', pool)]),
+    );
   });
 
   group('two queued jobs of the same name', () {

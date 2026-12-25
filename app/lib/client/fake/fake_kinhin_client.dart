@@ -126,6 +126,9 @@ final class FakeKinhinClient implements KinhinClient {
   /// The error in the status; null when all is well.
   String? lastError;
 
+  /// Further problems in the status, such as an image that is missing.
+  List<FleetStatusAlert> alerts = const [];
+
   /// What `isolation: strict` refuses, as the daemon lists it; null when that is nothing.
   String? strictRefuses;
 
@@ -168,7 +171,7 @@ final class FakeKinhinClient implements KinhinClient {
         final reason? => [FleetStatusAlert(source: 'config', message: 'config.yaml is not in use: $reason')],
         null => switch (strictRefusal) {
           final message? => [FleetStatusAlert(source: 'isolation', message: message)],
-          null => null,
+          null => alerts,
         },
       },
       updatedAt: ReferenceDate.fromDateTime(_now()),

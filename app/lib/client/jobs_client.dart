@@ -8,6 +8,10 @@ abstract interface class JobsClient {
   /// Starts [request] and returns the job's id.
   Future<String> start(JobRequest request);
 
+  /// The work that goes on in the daemon now, whoever started it; null when there is none. Asking also shows what
+  /// [canStart] is worth with the daemon that answers.
+  Future<CurrentJob?> current();
+
   /// How far the job [id] is, with its output from [fromLine] on.
   Future<JobStatus> status(String id, {required int fromLine});
 

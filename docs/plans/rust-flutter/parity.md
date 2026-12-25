@@ -26,7 +26,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | Restart a daemon of another version, also by itself after an update; `ping` tells its version | `daemon restart` | Done |
 | Remove the daemon; reset | `daemon uninstall`, `reset` | Done with both CLIs. Not tried with the Swift one |
 | Setup on a machine without a config | A daemon that starts in setup mode, which the Rust one does and the Swift one does not | Done: the app installs the daemon first, and its wizard makes the config, stores the tokens and starts the fleet. Tried on Linux with a real Gitea |
-| Install a tool, build an image | Nothing | Waits for `job_*` in the daemon (X2). Until then the wizard and Runtimes give the command for a terminal |
+| Install a tool, build an image, start Apple's container service | Nothing | Done with the Rust daemon (`job_*`). A build with Docker was tried on Linux; installs, Tart and Apple container were not tried on a Mac. An install that asks for a password is a command to copy. For a daemon without `job_*` the wizard and Runtimes give the command for a terminal |
 | Health check while the daemon is down | `doctor --json` | Done with the Rust CLI. The Swift one prints another document |
 | The `kinhin` command in the user's path | Nothing | Done on macOS and Linux. On Windows the installer does it |
 
@@ -37,7 +37,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | Swift feature | Package |
 |---|---|
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
-| The rest of the app's methods over RPC: `job_*`, `pin_image` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
+| The rest of the app's methods over RPC: the other kinds of `job_start`, `pin_image` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | Done, not tried with a real release |
 | `issue`, and the support bundle (`doctor --bundle`) | Done |

@@ -147,7 +147,6 @@ void main() {
   });
 
   test('knows what no daemon does yet', () {
-    expect(client.runtimes.startContainerService(), throwsA(isA<DaemonTooOld>()));
     expect(client.runtimes.pinImage('ghcr.io/a/b'), throwsA(isA<DaemonTooOld>()));
     expect(channel.calls, isEmpty);
   });

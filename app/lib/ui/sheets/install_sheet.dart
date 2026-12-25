@@ -16,8 +16,8 @@ import '../theme/theme.dart';
 import '../words/runtimes_text.dart';
 
 /// Offers to install the tool of [runtime], or Homebrew first when nothing works without it. The install itself is a
-/// job; a `JobPanel` with [RuntimesController.installPlace] shows it.
-Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus status) {
+/// job; a `JobPanel` with [RuntimesController.installPlace] shows it. [tartImage] is the image that can follow Tart.
+Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus status, {required String tartImage}) {
   final all = status.tools[runtime]?.status.installOptions ?? const <InstallChoice>[];
   final works = [
     for (final option in all)
@@ -27,14 +27,20 @@ Future<void> showInstall(BuildContext context, RuntimeId runtime, RuntimesStatus
     context,
     (_) => works.isEmpty
         ? _HomebrewSheet(runtime, manualUrl: all.firstOrNull?.manualUrl)
-        : _InstallSheet(runtime, all, first: works.first, hasHomebrew: status.homebrew),
+        : _InstallSheet(runtime, all, first: works.first, hasHomebrew: status.homebrew, tartImage: tartImage),
   );
 }
 
 const _homebrew = 'https://brew.sh';
 
 class _InstallSheet extends StatefulWidget {
-  const _InstallSheet(this.runtime, this.options, {required this.first, required this.hasHomebrew});
+  const _InstallSheet(
+    this.runtime,
+    this.options, {
+    required this.first,
+    required this.hasHomebrew,
+    required this.tartImage,
+  });
 
   final RuntimeId runtime;
   final List<InstallChoice> options;
@@ -42,6 +48,7 @@ class _InstallSheet extends StatefulWidget {
   /// The best one that works now.
   final InstallChoice first;
   final bool hasHomebrew;
+  final String tartImage;
 
   @override
   State<_InstallSheet> createState() => _InstallSheetState();
@@ -56,7 +63,7 @@ class _InstallSheetState extends State<_InstallSheet> {
     final controller = context.read<RuntimesController>();
     final started = await runAction(
       context,
-      () => controller.install(widget.runtime, _option, prepareImage: _prepareImage),
+      () => controller.install(widget.runtime, _option, thenImage: _prepareImage ? widget.tartImage : null),
       failureTitle: context.t.runtimesPage.install.startFailed,
     );
     if (started && mounted) Navigator.pop(context);

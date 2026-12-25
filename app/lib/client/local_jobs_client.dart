@@ -63,6 +63,9 @@ final class LocalJobsClient implements JobsClient {
   }
 
   @override
+  Future<CurrentJob?> current() => _daemon.current();
+
+  @override
   Future<JobStatus> status(String id, {required int fromLine}) async {
     if (!id.startsWith(_prefix)) return _daemon.status(id, fromLine: fromLine);
     final reset = _resets[int.parse(id.substring(_prefix.length))];

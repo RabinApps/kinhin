@@ -89,7 +89,7 @@ class _Page extends StatelessWidget {
         if (_lacksLinux(view))
           AppButton(
             words.linux.open,
-            onPressed: view.enabled && runtimes.canAct && !runtimes.busy ? () => _setUpLinux(context) : null,
+            onPressed: view.enabled && runtimes.canAct && !runtimes.busy ? () => _setUpLinux(context, view) : null,
           ),
       ],
       columns: _columns(view),
@@ -104,12 +104,12 @@ class _Page extends StatelessWidget {
       view.settings.stateOf(RuntimeId.docker) != PoolState.on &&
       !view.settings.tartRunsLinux;
 
-  static Future<void> _setUpLinux(BuildContext context) async {
+  static Future<void> _setUpLinux(BuildContext context, RuntimesView view) async {
     final runtime = await chooseLinuxRuntime(context);
     if (runtime == null || !context.mounted) return;
     final runtimes = context.read<RuntimesController>();
     final tool = runtimes.value!.tools[runtime]!;
-    if (!tool.installed) return showInstall(context, runtime, runtimes.value!);
+    if (!tool.installed) return showInstall(context, runtime, runtimes.value!, tartImage: view.settings.image);
     final turnedOn = await saveSettings(
       context,
       (now) => [

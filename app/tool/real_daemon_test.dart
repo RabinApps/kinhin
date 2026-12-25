@@ -490,6 +490,39 @@ ${_start}tasks:
     expect(it.text, contains('auto_resume: false'));
   });
 
+  test('long work: what it refuses, and an image from its start to its end', () async {
+    final it = await _World.start(_start);
+    final jobs = it.client.jobs;
+    expect(await jobs.current(), isNull);
+    JobRequest image(String name) => JobRequest(JobKind.buildImage, arguments: {'runtime': 'docker', 'image': name});
+    await expectLater(jobs.start(image('other')), throwsA(isA<DaemonRefused>()));
+    if (!Platform.isMacOS) {
+      const service = JobRequest(JobKind.startContainerService, arguments: {'runtime': 'appleContainer'});
+      await expectLater(jobs.start(service), throwsA(isA<DaemonRefused>()));
+    }
+    await expectLater(jobs.status('99', fromLine: 0), throwsA(isA<DaemonRefused>()));
+
+    // Without Docker it fails by itself, and with Docker it is stopped.
+    final id = await jobs.start(image('kinhin-ci-linux'));
+    final running = await jobs.current();
+    if (running != null) {
+      expect((running.id, running.request.kind), (id, JobKind.buildImage));
+      expect(running.request.arguments, {'runtime': 'docker', 'image': 'kinhin-ci-linux'});
+    }
+    await jobs.cancel(id);
+    final lines = <String>[];
+    var status = await jobs.status(id, fromLine: 0);
+    lines.addAll(status.lines);
+    for (var tries = 0; status.state == JobState.running && tries < 200; tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      status = await jobs.status(id, fromLine: status.nextLine);
+      lines.addAll(status.lines);
+    }
+    expect(status.state, isIn([JobState.cancelled, JobState.failed]));
+    expect((await jobs.status(id, fromLine: 0)).lines, lines, reason: 'none came twice, and none was lost');
+    expect(await jobs.current(), isNull);
+  });
+
   test('the choices of the wizard', () async {
     final it = await _World.start('accounts: [] # none yet\n');
     if (Platform.isLinux) {

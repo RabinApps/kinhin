@@ -218,9 +218,11 @@ class _ToolRow extends StatelessWidget {
                 words.install,
                 small: true,
                 semanticLabel: context.t.common.about(action: words.install, name: context.t.runtimeName(runtime)),
-                onPressed: free ? () => showInstall(context, runtime, view.status!) : null,
+                onPressed: free
+                    ? () => showInstall(context, runtime, view.status!, tartImage: view.settings.image)
+                    : null,
               ),
-            if (stopped)
+            if (stopped && controller.canStartService(runtime))
               AppButton(
                 words.startService,
                 small: true,
@@ -234,7 +236,7 @@ class _ToolRow extends StatelessWidget {
         JobPanel(
           RuntimesController.installPlace(runtime),
           commandOf: (request) => tool.status.installOptions
-              .where((option) => option.id == request.arguments['option'])
+              .where((option) => option.method == request.arguments['method'])
               .firstOrNull
               ?.command,
         ),

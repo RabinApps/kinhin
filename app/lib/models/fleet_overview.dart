@@ -347,6 +347,14 @@ bool isIsolationError(FleetStatus? status) => (status?.alerts ?? const []).any(
   (alert) => const {'isolation', 'host-sandbox'}.contains(alert.source) && alert.message == status?.lastError,
 );
 
+/// The images that are not on the machine while jobs wait for them, in the daemon's words. The [fleetError] is not
+/// repeated.
+List<String> missingImages(FleetStatus? status) => [
+  for (final FleetStatusAlert(:source, :message) in status?.alerts ?? const [])
+    if (const {'tart-image', 'container-image'}.contains(source.split(':').first) && message != status?.lastError)
+      message,
+];
+
 /// Whether the [fleetError] is about an account's token, so that the Accounts page helps.
 bool isTokenError(FleetStatus? status) =>
     (status?.alerts ?? const []).any((alert) => alert.source == 'credentials' && alert.message == status?.lastError);

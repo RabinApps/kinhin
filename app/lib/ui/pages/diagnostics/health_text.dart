@@ -63,16 +63,7 @@ extension HealthText on Translations {
           ok: tart.ok,
           command: tart.fix,
         ),
-      for (final check in report.tartChecks)
-        if (check.id == DoctorReport.imageCheck && !check.ok && report.tartChecks.first.ok)
-          CheckView(
-            check.title,
-            [check.detail.withoutTicks, runtimesPage.image.noTartImages],
-            ok: false,
-            command: tartList,
-          )
-        else
-          _inItsWords(check),
+      for (final check in report.tartChecks) _inItsWords(check),
       if (report.baseImage case final image?)
         CheckView(
           t.baseImage,

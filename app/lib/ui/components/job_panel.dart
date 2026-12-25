@@ -35,7 +35,7 @@ class JobPanel extends StatelessWidget {
       JobState.failed => (
         [
           t.jobs.failed(reason: job.error ?? ''),
-          if (commandOf?.call(job.request) case final command? when command.isNotEmpty)
+          if (job.command ?? commandOf?.call(job.request) case final command? when command.isNotEmpty)
             context.onMac ? t.jobs.byHand(command: command) : t.jobs.byHandMachine(command: command),
         ].join(),
         colors.error,

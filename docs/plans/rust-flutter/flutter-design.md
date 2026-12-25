@@ -237,30 +237,30 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Fleet, pipeline sheet | `status`, `start`, `stop`, `pause`, `resume`, `delete_vm`, `pipeline_*`, `pin_queued_job`, `unpin_queued_job`; Rust: `eta_status`, `eta_clear`, `eta_rebuild`, `estimatedDurationSeconds` on pipeline jobs and steps | Nothing |
 | Tasks | `cancel_tasks` (cancels all); Rust: `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check`, `task_check_report` | Nothing |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
-| Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
+| Runtimes | Rust: `runtimes_status` | `pin_image` |
 | Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` with a code for each refused account, `allow_own_user_sandbox` | Nothing |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status`, also in Rust | `alerts_test` |
-| Installs, image builds, workflow test, videos, checks | none | `job_start`, `job_status`, `job_cancel` |
+| Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container and images | Kinds for a workflow test, a video, one command in a sandbox and the parts of the sandbox |
 
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_status`, `setup_status`, `runtimes_status`,
-  `isolation_status`, `credential_*`, `forge_probe`, `telemetry_status`, and `task_*` as far as the table says. Their types are in
+  `isolation_status`, `job_*`, `credential_*`, `forge_probe`, `telemetry_status`, and `task_*` as far as the table says. Their types are in
   [rpc-protocol.md](../../rpc-protocol.md#4-methods), and the app uses the generated ones. `config_edit` takes a whole text too, so there is no `config_replace`; it puts masked
   values back that come unchanged.
 - **Tasks:** `config_edit` has no keys for them, only the whole text, and `credential_set` stores no secret of a task. So a form in the app needs `task_save`. Until `ping` names it, the page
   leads to the YAML editor instead of New Task and the gallery; without `task_check` and `task_analyze` the form says that a check and a source need a newer daemon.
 - **Setup:** `config_get` also gives the settings of a file that is refused, and `config_edit` makes the first file and saves a setup step by step
-  ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)). Without `job_*` the wizard and Runtimes say what to run in a terminal.
+  ([rpc-protocol.md](../../rpc-protocol.md#editing-the-config)). With a daemon without `job_*` the wizard and Runtimes say what to run in a terminal.
 - **Config:** `config_get` returns the settings the pages show and a `revision`. `config_edit` takes typed edits and that revision; if the file changed since, it answers a conflict and
   the app reloads and keeps what you typed. The daemon changes only the keys that an edit names, so comments survive. An edit names a list entry by its name, not by
   its place.
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
-- **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns progress and
+- **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns its state and
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
 - **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `runtimes_status` and
-  `setup_status` offer the same ways to install a tool, so an install job can take the `runtime` and the `method` of one.
+  `setup_status` offer the same ways to install a tool, so an install job takes the `runtime` and the `method` of one.
 - **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, every reset, and the health check while no daemon runs. The daemon cannot
   finish a job that removes it, so the app runs the CLI for these. It cannot remove the sandbox users, because `sudo` needs a terminal: Settings, Isolation and the reset show the command to copy.
 - **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.

@@ -1,5 +1,5 @@
 // What the Rust daemon tells since it can start again by itself, notices a hand-made config.yaml, holds runs back until a slot is
-// free, says which part of a connection to repair, and drives Tart without making its images. One builder for every width.
+// free, says which part of a connection to repair, names images that jobs wait for, and has a Swift daemon or an early one beside it that makes no images. One builder for every width.
 const SG = { h: 560, os: "Linux" };
 const RETRY = "gitea: could not reach http://127.0.0.1:3000: connection refused";
 const RETRY_AT = "kinhin tries to start again by itself at 5:52 PM. You don't need to do anything.";
@@ -42,10 +42,18 @@ function setupWithoutImages(w) {
     b.resize(w, y + 4); win.resize(w, th + y + 4); return win;
   } finally { [NW, CW, IW, FW] = keep; }
 }
-function doctorTart(w) { // the parts of Tart, and the only command that helps while no image can be made
+function doctorTart(w) { // the parts of Tart, with a row for each image under images:
   return page(w, { h: 760 }, () => narrow("Diagnostics", {}, (b, y) => { y = diagTabs(b, y, 0);
     return nCard(b, y, "Health", "Checked 5:50 PM", (k, by) => {
       by = sRow(k, by, "Tart installed", { sub: "installed", dot: "ok" }); by = sRow(k, by, "Tart rollback", { sub: "no older tart is kept", dot: "ok" });
       by = sRow(k, by, "Softnet installed", { sub: "softnet is not installed, so VMs cannot be kept apart from your network", dot: "warn" });
-      by = sRow(k, by, "Runner image prepared", { sub: "kinhin-runner is not on this Mac", dot: "err" }); return tartList(k, by) - 8; }); }));
+      by = sRow(k, by, "Runner image prepared", { sub: "image 'kinhin-runner' found", dot: "ok" });
+      return sRow(k, by, "Runner image prepared", { sub: "image 'xcode' not local yet, so the jobs with its labels wait", dot: "err" }) - 8; }); }));
+}
+// Jobs that wait for an image that is not on the machine. The button goes to the page that makes it.
+function fleetMissingImages(w) {
+  return page(w, { h: 560 }, () => narrow("Fleet", { status: ["Running", "ok"] }, (b, y) => {
+    y = flow(b, NP, y, CW, [["Pause"], ["Stop"]]) + 12;
+    y = sBanner(b, y, "warn", "Tart VMs of xcode are held: this image is not on this Mac; their jobs wait\ncontainer pool big is skipped: its image kinhin-linux-big is not built; its jobs wait", "Runtimes") + 4;
+    return nCard(b, y, "Queue 2 · Desired 0 · Cap 6 · 8 job slots", null, (k, by) => nNote(k, by, "Queue age 4s · checking every 15s") - 8); }));
 }

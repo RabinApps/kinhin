@@ -16,6 +16,7 @@ import 'rpc_config_client.dart';
 import 'rpc_diagnostics_client.dart';
 import 'rpc_host_client.dart';
 import 'rpc_isolation_client.dart';
+import 'rpc_jobs_client.dart';
 import 'rpc_pipelines_client.dart';
 import 'rpc_runtimes_client.dart';
 import 'rpc_settings_client.dart';
@@ -28,7 +29,7 @@ import 'toolchains_client.dart';
 /// The client that talks to a daemon.
 final class RpcKinhinClient implements KinhinClient {
   /// Creates a client that calls over [_channel].
-  const RpcKinhinClient(this._channel);
+  RpcKinhinClient(this._channel);
 
   final RpcChannel _channel;
 
@@ -39,7 +40,7 @@ final class RpcKinhinClient implements KinhinClient {
   ConfigClient get config => RpcConfigClient(_channel);
 
   @override
-  JobsClient get jobs => const NotInDaemon();
+  late final JobsClient jobs = RpcJobsClient(_channel);
 
   @override
   TasksClient get tasks => RpcTasksClient(_channel);

@@ -17,11 +17,7 @@ final class RpcRuntimesClient implements RuntimesClient {
   Future<RuntimesStatus> runtimesStatus() async =>
       RuntimesStatus.of(await _channel.ask(RpcMethod.runtimesStatus, RuntimesStatusReply.fromJson));
 
-  /// No daemon can do this yet. The service and the images of Tart are a Mac's.
-  @override
-  Future<void> startContainerService() async => throw const DaemonTooOld();
-
-  /// No daemon can do this yet, as [startContainerService].
+  /// No daemon can do this yet.
   @override
   Future<PinnedImage> pinImage(String reference) async => throw const DaemonTooOld();
 }

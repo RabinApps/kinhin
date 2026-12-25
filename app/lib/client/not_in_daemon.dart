@@ -1,11 +1,9 @@
 import '../rpc/rpc_failure.dart';
-import '../schema/background_job.dart';
 import 'accounts_client.dart';
 import 'config_client.dart';
 import 'diagnostics_client.dart';
 import 'host_client.dart';
 import 'isolation_client.dart';
-import 'jobs_client.dart';
 import 'pipelines_client.dart';
 import 'runtimes_client.dart';
 import 'settings_client.dart';
@@ -18,7 +16,6 @@ final class NotInDaemon
     implements
         HostClient,
         ConfigClient,
-        JobsClient,
         TasksClient,
         AccountsClient,
         ToolchainsClient,
@@ -30,11 +27,7 @@ final class NotInDaemon
   /// Creates it.
   const NotInDaemon();
 
-  /// It has no work to offer.
-  @override
-  bool canStart(JobKind kind) => false;
-
-  /// All other methods of the clients return futures, so this answers any of them.
+  /// All methods of the clients return futures, so this answers any of them.
   @override
   Future<Never> noSuchMethod(Invocation invocation) async => throw const DaemonTooOld();
 }

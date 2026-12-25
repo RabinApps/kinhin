@@ -3,6 +3,9 @@ enum JobKind {
   /// Installs a tool, such as Tart.
   installTool,
 
+  /// Starts the service of Apple container.
+  startContainerService,
+
   /// Builds or rebuilds a base image.
   buildImage,
 
@@ -52,7 +55,14 @@ final class JobRequest {
 /// How far a job is, with the output after the line that was asked for.
 final class JobStatus {
   /// Creates a status.
-  const JobStatus({required this.state, this.lines = const [], this.nextLine = 0, this.progress, this.error});
+  const JobStatus({
+    required this.state,
+    this.lines = const [],
+    this.nextLine = 0,
+    this.progress,
+    this.error,
+    this.command,
+  });
 
   /// What it is doing.
   final JobState state;
@@ -68,4 +78,19 @@ final class JobStatus {
 
   /// Why it failed, in the daemon's words.
   final String? error;
+
+  /// What the user can run in a terminal after it failed; null when nothing is known to help.
+  final String? command;
+}
+
+/// Work that goes on in the daemon.
+final class CurrentJob {
+  /// Creates it.
+  const CurrentJob(this.id, this.request);
+
+  /// The job's id.
+  final String id;
+
+  /// What it does.
+  final JobRequest request;
 }
