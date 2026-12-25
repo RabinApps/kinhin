@@ -4893,6 +4893,13 @@ class _Translations$tasks$check$fr extends Translations$tasks$check$en {
   @override
   String get running => 'Vérification sur le runner…';
   @override
+  String silent({required Object reason}) =>
+      'Le daemon ne dit pas où en est la vérification, et elle est peut-être toujours en cours : ${reason}';
+  @override
+  String get cancel => 'Annuler la vérification';
+  @override
+  late final _Translations$tasks$check$close$fr close = _Translations$tasks$check$close$fr._(_root);
+  @override
   String checked({required Object time}) => 'Vérifié à ${time}';
   @override
   String get never =>
@@ -6644,6 +6651,22 @@ class _Translations$tasks$schedule$days$fr extends Translations$tasks$schedule$d
   String saturday({required Object time}) => 'Le samedi à ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$fr extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Arrêter la vérification ?';
+  @override
+  String get message =>
+      'Fermer le formulaire arrête la vérification. C’est une exécution réelle : ce qu’elle a fait jusqu’ici reste fait.';
+  @override
+  String get confirm => 'Arrêter et fermer';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$fr extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -6725,6 +6748,10 @@ class _Translations$tasks$form$source$fr extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ.';
+  @override
+  String replaced({required Object fields}) => 'La source a remplacé ce que vous aviez réglé : ${fields}.';
+  @override
+  String get putBack => 'Rétablir mes valeurs';
 }
 
 // Path: tasks.form.problems

@@ -224,6 +224,13 @@
     "subtitle": "Führt die Aufgabe einmal auf ihrem Runner aus und listet die gefundenen Tools auf. Es ist ein echter Lauf, ohne Wiederholungen.",
     "button": "Prüfung",
     "running": "Prüfung auf dem Runner …",
+    "silent": "Der Daemon sagt nicht, wie die Prüfung läuft. Vielleicht läuft sie noch: {reason}",
+    "cancel": "Prüfung abbrechen",
+    "close": {
+      "title": "Prüfung stoppen?",
+      "message": "Wenn du das Formular schließt, stoppt die Prüfung. Sie ist ein echter Lauf: Was sie bis jetzt getan hat, bleibt getan.",
+      "confirm": "Stoppen und schließen"
+    },
     "checked": "Geprüft {time}",
     "never": "Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
     "neverMachine": "Noch nicht geprüft. Eine Prüfung startet den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
@@ -329,7 +336,9 @@
       "detected": "erkannt",
       "called": "Das Skript ruft {command} auf",
       "origin": "{spec} · {source}",
-      "noTools": "Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt."
+      "noTools": "Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt.",
+      "replaced": "Die Quelle hat ersetzt, was du eingestellt hattest: {fields}.",
+      "putBack": "Meine Werte zurückholen"
     },
     "task": "Aufgabe",
     "masked": "Was nach Zugangsdaten aussieht, ist hier als [REDACTED] verborgen. Was du unverändert lässt, behält seinen Wert.",

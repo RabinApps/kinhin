@@ -21,8 +21,10 @@ final class FakeTasksClient implements TasksClient {
 
   final DateTime Function() _now;
   final List<_FakeTask> _tasks = [];
-  final Map<String, TaskCheckReport> _checks = {};
+  final Map<String, TaskCheckResult> _checks = {};
+  final Set<String> _going = {};
   int _lastId = 0;
+  int _revision = 1;
   int _succeeded = 38;
   int _failed = 1;
 
@@ -44,11 +46,17 @@ final class FakeTasksClient implements TasksClient {
   /// The exit code of the runs that start from now on.
   int exitCode = 0;
 
+  /// Whether it says which config it read, and finds a conflict by that. The first Rust daemons do not.
+  bool hasRevisions = true;
+
   /// What a check finds.
-  List<CheckedTool> tools = const [
-    CheckedTool('node', ToolState.found, version: 'v20.11.1'),
-    CheckedTool('pnpm', ToolState.missing),
+  List<TaskCheckResultTool> tools = const [
+    TaskCheckResultTool(command: 'node', state: TaskCheckResultToolState.found, version: 'v20.11.1'),
+    TaskCheckResultTool(command: 'pnpm', state: TaskCheckResultToolState.missing),
   ];
+
+  /// The last check that someone asked for.
+  TaskCheckRequest? checked;
 
   /// What [analyze] waits for before it answers; null for nothing.
   Future<void>? reading;
@@ -60,7 +68,7 @@ final class FakeTasksClient implements TasksClient {
   String? Function(ConfiguredTask task) refuse = (_) => null;
 
   /// What [analyze] proposes.
-  TaskAnalysis analysis = TaskAnalysis(
+  TaskAnalyzeReply analysis = TaskAnalyzeReply(
     task: taskWith(
       name: 'web-app',
       run: 'pnpm install && pnpm test',
@@ -70,9 +78,9 @@ final class FakeTasksClient implements TasksClient {
     ),
     languages: const ['TypeScript'],
     tools: const [
-      NeededTool('node', spec: 'node@22', verify: 'node --version'),
-      NeededTool('pnpm', spec: 'pnpm@9', verify: 'pnpm --version', calledAs: 'pnpm'),
-      NeededTool('acme-lint', calledAs: 'acme-lint'),
+      TaskAnalyzeReplyTool(command: 'node', spec: 'node@22', verify: 'node --version'),
+      TaskAnalyzeReplyTool(command: 'pnpm', spec: 'pnpm@9', verify: 'pnpm --version', calledAs: 'pnpm'),
+      TaskAnalyzeReplyTool(command: 'acme-lint', calledAs: 'acme-lint'),
     ],
     warnings: const ['Not in the catalog, so no task can install them: acme-lint'],
   );
@@ -80,7 +88,7 @@ final class FakeTasksClient implements TasksClient {
   /// The saved tasks.
   List<ConfiguredTask> get saved => [for (final it in _tasks) it.task];
 
-  /// What it can do besides running tasks. The Rust daemon can only save them yet.
+  /// What it can do besides running tasks.
   Set<TaskWork> work = {...TaskWork.values};
 
   /// Why the daemon could not run a task, although it can save it; null for no reason.
@@ -104,7 +112,12 @@ final class FakeTasksClient implements TasksClient {
     TaskListReplyTaskPlace? place,
     String? placeProblem,
     List<TaskRunRecord> runs = const [],
-  }) => _tasks.add(_FakeTask(task, place: place, placeProblem: placeProblem, runs: [...runs]));
+  }) {
+    _tasks.add(_FakeTask(task, place: place, placeProblem: placeProblem, runs: [...runs]));
+    _revision++;
+  }
+
+  String? get _seen => hasRevisions ? '$_revision' : null;
 
   @override
   Future<TaskListReply> list() async {
@@ -120,6 +133,7 @@ final class FakeTasksClient implements TasksClient {
       missedRun: missedRun,
       timeZones: const ['America/New_York', 'Asia/Tokyo', 'Europe/Berlin', 'Europe/London', 'UTC'],
       localTimeZone: 'Europe/Berlin',
+      revision: _seen,
     );
   }
 
@@ -182,6 +196,7 @@ final class FakeTasksClient implements TasksClient {
       runs: List.of(task.runs),
       storedSecrets: secretsProblem == null ? _stored(task.task).toList() : const [],
       secretsProblem: secretsProblem,
+      revision: _seen,
     );
   }
 
@@ -230,6 +245,11 @@ final class FakeTasksClient implements TasksClient {
   @override
   Future<void> cancel(String id) async {
     connection.check();
+    if (_going.remove(id)) {
+      const cancelled = TaskRunRecordReason(kind: TaskRunRecordReasonKind.cancelled, message: 'cancelled');
+      _checks[id] = _result(TaskRunRecordStatus.cancelled, reason: cancelled);
+      return;
+    }
     for (final task in _tasks) {
       final index = task.runs.indexWhere((run) => run.id == id && run.isRunning);
       if (index < 0) continue;
@@ -278,26 +298,18 @@ final class FakeTasksClient implements TasksClient {
       ? ConfiguredTask.fromJson({...jsonDecode(jsonEncode(task)) as Map<String, Object?>, 'masked': true})
       : task;
 
-  void _accept(ConfiguredTask task, List<TaskSecretValue> given) {
-    final values = {for (final it in given) it.item: it.secret};
-    for (final MapEntry(key: name, value: secret) in task.secrets.entries) {
-      if (!values.containsKey(secret.item) && !secrets.containsKey(secret.item)) {
-        throw DaemonRefused(
-          "secret $name is not stored: no Keychain item '${secret.item}'; "
-          'store it with `kinhin task set-secret ${secret.item}`',
-        );
-      }
-    }
-    secrets.addAll(values);
-  }
-
   @override
-  Future<void> save(TaskSaveRequest request) async {
+  Future<ConfigEditReplyOutcome> save(TaskSaveRequest request) async {
     connection.check();
-    final TaskSaveRequest(:task, :replaces) = request;
+    final TaskSaveRequest(:task, :replaces, :revision) = request;
+    if (revision != null && revision != _seen) return ConfigEditReplyOutcome.conflict;
     if (_problem(task, replaces) case final problem?) throw DaemonRefused(problem);
     secrets.addAll({for (final it in request.secretValues ?? const <TaskSecretValue>[]) it.item: it.secret});
-    replaces == null ? _tasks.add(_FakeTask(_told(task))) : _named(replaces).task = _told(task);
+    final told = _told(task);
+    if (replaces != null && _named(replaces).task.isSameAs(told)) return ConfigEditReplyOutcome.unchanged;
+    replaces == null ? _tasks.add(_FakeTask(told)) : _named(replaces).task = told;
+    _revision++;
+    return ConfigEditReplyOutcome.saved;
   }
 
   @override
@@ -319,26 +331,64 @@ final class FakeTasksClient implements TasksClient {
   }
 
   @override
-  Future<TaskAnalysis> analyze(String path) async {
+  Future<TaskAnalyzeReply> analyze(String path) async {
     connection.check();
     if (reading case final reading?) await reading;
     return analysis;
   }
 
+  TaskCheckResult _result(
+    TaskRunRecordStatus status, {
+    TaskRunRecordReason? reason,
+    int? exitCode,
+    List<TaskCheckResultTool>? found,
+    List<String> logTail = const [],
+  }) => TaskCheckResult(
+    checkedAt: reportDate(_now()),
+    tools: found ?? tools,
+    runStatus: status,
+    runReason: reason,
+    exitCode: exitCode,
+    passed: status == TaskRunRecordStatus.succeeded,
+    summary: '',
+    logTail: logTail,
+  );
+
+  /// The given values stand in for the stored ones, and are not stored. Without one the task does not start.
   @override
-  Future<String> check(ConfiguredTask task, {List<TaskSecretValue> secretValues = const []}) async {
+  Future<String> check(TaskCheckRequest request) async {
     connection.check();
-    _accept(task, secretValues);
+    checked = request;
+    final TaskCheckRequest(:task, :replaces, :secretValues) = request;
+    if (_problem(task, replaces) case final problem?) throw DaemonRefused(problem);
     final id = 'check-${++_lastId}';
-    final passed = tools.every((tool) => tool.state == ToolState.found);
-    final state = passed ? TaskRunRecordStatus.succeeded : TaskRunRecordStatus.failed;
-    _checks[id] = TaskCheckReport(
-      checkedAt: _now(),
-      tools: tools,
-      runState: state,
-      exitCode: passed ? 0 : 127,
-      logTail: passed ? const ['ok'] : const ['sh: pnpm: command not found'],
-    );
+    final given = {...secrets.keys, for (final it in secretValues ?? const <TaskSecretValue>[]) it.item};
+    final lacking = [
+      for (final MapEntry(key: name, value: secret) in task.secrets.entries)
+        if (!given.contains(secret.item)) '$name (${secret.item})',
+    ];
+    final passed = tools.every((tool) => tool.state == TaskCheckResultToolState.found);
+    final result = _checks[id] = lacking.isNotEmpty
+        ? _result(
+            TaskRunRecordStatus.failed,
+            reason: TaskRunRecordReason(
+              kind: TaskRunRecordReasonKind.failed,
+              message: 'secrets not stored: ${lacking.join(', ')}; store each with `kinhin task set-secret ITEM`',
+            ),
+            found: [
+              for (final it in tools)
+                TaskCheckResultTool(command: it.command, state: TaskCheckResultToolState.unchecked),
+            ],
+          )
+        : passed
+        ? _result(TaskRunRecordStatus.succeeded, exitCode: 0, logTail: const ['ok'])
+        : _result(
+            TaskRunRecordStatus.failed,
+            exitCode: 127,
+            reason: exitedWith(127),
+            logTail: const ['sh: pnpm: command not found'],
+          );
+    if (holdChecks) _going.add(id);
     final saved = _tasks.where((it) => it.task.name == task.name).firstOrNull;
     if (saved != null) {
       saved.runs.insert(
@@ -349,21 +399,23 @@ final class FakeTasksClient implements TasksClient {
           trigger: TaskRunRecordTrigger.check,
           startedAt: _now(),
           endedAt: _now(),
-          status: state,
-          exitCode: passed ? 0 : 127,
-          reason: passed ? null : exitedWith(127),
+          status: result.runStatus,
+          exitCode: result.exitCode,
+          reason: result.runReason,
         ),
       );
-      saved.logs[id] = _checks[id]!.logTail;
+      saved.logs[id] = result.logTail;
     }
     return id;
   }
 
   @override
-  Future<TaskCheckReport?> checkReport(String id) async {
+  Future<TaskCheckResult?> checkReport(String id) async {
     connection.check();
-    if (holdChecks) return null;
-    return _checks[id] ?? (throw DaemonRefused("no check matches '$id'"));
+    if (holdChecks && _going.contains(id)) return null;
+    _going.remove(id);
+    return _checks[id] ??
+        (throw DaemonRefused("there is no report of a check '$id': it broke off, or the daemon was restarted"));
   }
 
   List<_FakeTask> _demoTasks() {

@@ -4880,6 +4880,13 @@ class _Translations$tasks$check$es extends Translations$tasks$check$en {
   @override
   String get running => 'Comprobando en el runner…';
   @override
+  String silent({required Object reason}) =>
+      'El daemon no dice cómo va la comprobación, y puede que siga en curso: ${reason}';
+  @override
+  String get cancel => 'Cancelar comprobación';
+  @override
+  late final _Translations$tasks$check$close$es close = _Translations$tasks$check$close$es._(_root);
+  @override
   String checked({required Object time}) => 'Comprobado: ${time}';
   @override
   String get never =>
@@ -6627,6 +6634,22 @@ class _Translations$tasks$schedule$days$es extends Translations$tasks$schedule$d
   String saturday({required Object time}) => 'Los sábados a las ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$es extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$es._(TranslationsEs root) : this._root = root, super.internal(root);
+
+  final TranslationsEs _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => '¿Detener la comprobación?';
+  @override
+  String get message =>
+      'Al cerrar el formulario se detiene la comprobación. Es una ejecución real, así que lo que ha hecho hasta ahora queda hecho.';
+  @override
+  String get confirm => 'Detener y cerrar';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$es extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$es._(TranslationsEs root) : this._root = root, super.internal(root);
@@ -6707,6 +6730,10 @@ class _Translations$tasks$form$source$es extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'No se detectó ninguna herramienta; el comando de abajo es un punto de partida.';
+  @override
+  String replaced({required Object fields}) => 'La fuente reemplazó lo que habías puesto: ${fields}.';
+  @override
+  String get putBack => 'Recuperar lo mío';
 }
 
 // Path: tasks.form.problems

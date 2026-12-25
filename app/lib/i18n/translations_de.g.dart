@@ -4846,6 +4846,13 @@ class _Translations$tasks$check$de extends Translations$tasks$check$en {
   @override
   String get running => 'Prüfung auf dem Runner …';
   @override
+  String silent({required Object reason}) =>
+      'Der Daemon sagt nicht, wie die Prüfung läuft. Vielleicht läuft sie noch: ${reason}';
+  @override
+  String get cancel => 'Prüfung abbrechen';
+  @override
+  late final _Translations$tasks$check$close$de close = _Translations$tasks$check$close$de._(_root);
+  @override
   String checked({required Object time}) => 'Geprüft ${time}';
   @override
   String get never =>
@@ -6579,6 +6586,22 @@ class _Translations$tasks$schedule$days$de extends Translations$tasks$schedule$d
   String saturday({required Object time}) => 'Samstags um ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$de extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Prüfung stoppen?';
+  @override
+  String get message =>
+      'Wenn du das Formular schließt, stoppt die Prüfung. Sie ist ein echter Lauf: Was sie bis jetzt getan hat, bleibt getan.';
+  @override
+  String get confirm => 'Stoppen und schließen';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$de extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$de._(TranslationsDe root) : this._root = root, super.internal(root);
@@ -6658,6 +6681,10 @@ class _Translations$tasks$form$source$de extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt.';
+  @override
+  String replaced({required Object fields}) => 'Die Quelle hat ersetzt, was du eingestellt hattest: ${fields}.';
+  @override
+  String get putBack => 'Meine Werte zurückholen';
 }
 
 // Path: tasks.form.problems

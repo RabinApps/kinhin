@@ -6023,6 +6023,15 @@ class Translations$tasks$check$en {
   /// en: 'Checking on the runner…'
   String get running => 'Checking on the runner…';
 
+  /// en: 'The daemon doesn't say how the check is going, and it may still run: {reason}'
+  String silent({required Object reason}) =>
+      'The daemon doesn\'t say how the check is going, and it may still run: ${reason}';
+
+  /// en: 'Cancel check'
+  String get cancel => 'Cancel check';
+
+  late final Translations$tasks$check$close$en close = Translations$tasks$check$close$en.internal(_root);
+
   /// en: 'Checked {time}'
   String checked({required Object time}) => 'Checked ${time}';
 
@@ -8219,6 +8228,24 @@ class Translations$tasks$schedule$days$en {
   String saturday({required Object time}) => 'Saturdays at ${time}';
 }
 
+// Path: tasks.check.close
+class Translations$tasks$check$close$en {
+  Translations$tasks$check$close$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Stop the check?'
+  String get title => 'Stop the check?';
+
+  /// en: 'Closing the form stops the check. It is a real run, so what it has done until now stays done.'
+  String get message => 'Closing the form stops the check. It is a real run, so what it has done until now stays done.';
+
+  /// en: 'Stop and Close'
+  String get confirm => 'Stop and Close';
+}
+
 // Path: tasks.check.summary
 class Translations$tasks$check$summary$en {
   Translations$tasks$check$summary$en.internal(this._root);
@@ -8323,6 +8350,12 @@ class Translations$tasks$form$source$en {
 
   /// en: 'No tool was detected; the command below is a starting point.'
   String get noTools => 'No tool was detected; the command below is a starting point.';
+
+  /// en: 'The source replaced what you had set: {fields}.'
+  String replaced({required Object fields}) => 'The source replaced what you had set: ${fields}.';
+
+  /// en: 'Put mine back'
+  String get putBack => 'Put mine back';
 }
 
 // Path: tasks.form.problems

@@ -111,7 +111,7 @@ class TaskDetailView extends StatelessWidget {
           t.tasks.running.retries(used: run.attempts - 1, all: summary.task.retries),
       ].join(' · ');
     }
-    final schedule = t.scheduleText(summary.task.schedule);
+    final schedule = t.scheduleText(summary.task.schedule, localZone: _localZone(context));
     return switch (summary.nextRun) {
       final next? => t.tasks.nextRunAt(
         schedule: schedule,
@@ -152,6 +152,9 @@ class TaskDetailView extends StatelessWidget {
     ];
   }
 
+  static String? _localZone(BuildContext context) =>
+      context.select((TasksController tasks) => tasks.value?.localTimeZone);
+
   Widget _editButton(BuildContext context, OpenTask open, {bool small = false}) {
     final host = context.select((HostController host) => host.value);
     final controller = context.read<TaskDetailController>();
@@ -163,7 +166,7 @@ class TaskDetailView extends StatelessWidget {
       onPressed: host == null || !canAct
           ? null
           : () async {
-              await showTaskSheet(context, host: host, task: open.detail.summary.task);
+              await showTaskSheet(context, host: host, task: open.detail.summary.task, revision: open.detail.revision);
               // The next change starts from what was saved.
               await controller.refresh();
             },
@@ -267,7 +270,10 @@ class TaskDetailView extends StatelessWidget {
       subtitle: s.subtitle,
       action: _editButton(context, open, small: true),
       children: [
-        AppRow(title: s.schedule, value: t.scheduleText(task.schedule)),
+        AppRow(
+          title: s.schedule,
+          value: t.scheduleText(task.schedule, localZone: _localZone(context)),
+        ),
         AppRow(title: s.command, value: task.run),
         AppRow(
           title: s.isolation,

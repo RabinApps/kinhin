@@ -228,6 +228,13 @@
     "subtitle": "Ejecuta la tarea una vez en su runner y enumera las herramientas que encuentra. Es una ejecución real, sin reintentos.",
     "button": "Comprobación",
     "running": "Comprobando en el runner…",
+    "silent": "El daemon no dice cómo va la comprobación, y puede que siga en curso: {reason}",
+    "cancel": "Cancelar comprobación",
+    "close": {
+      "title": "¿Detener la comprobación?",
+      "message": "Al cerrar el formulario se detiene la comprobación. Es una ejecución real, así que lo que ha hecho hasta ahora queda hecho.",
+      "confirm": "Detener y cerrar"
+    },
     "checked": "Comprobado: {time}",
     "never": "Aún no se ha comprobado. Una comprobación inicia una vez la VM, el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
     "neverMachine": "Aún no se ha comprobado. Una comprobación inicia una vez el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
@@ -335,7 +342,9 @@
       "detected": "detectado",
       "called": "el script llama a {command}",
       "origin": "{spec} · {source}",
-      "noTools": "No se detectó ninguna herramienta; el comando de abajo es un punto de partida."
+      "noTools": "No se detectó ninguna herramienta; el comando de abajo es un punto de partida.",
+      "replaced": "La fuente reemplazó lo que habías puesto: {fields}.",
+      "putBack": "Recuperar lo mío"
     },
     "task": "Tarea",
     "masked": "Lo que parece una credencial está oculto aquí como [REDACTED]. Lo que dejes como está conserva su valor.",

@@ -16,6 +16,7 @@ import '../../../state/shell_model.dart';
 import '../../../state/task_form_controller.dart';
 import '../../../state/tasks_controller.dart';
 import '../../components/app_banner.dart';
+import '../../components/app_dialog.dart';
 import '../../components/app_sheet.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
@@ -32,20 +33,22 @@ import 'task_source.dart';
 import 'task_text.dart';
 import 'template_fields.dart';
 
-/// Opens the form of a new task, which a [template] fills in, or of a change to [task], on the machine with [host]. A
-/// changed task stays open, also under a new name.
+/// Opens the form of a new task, which a [template] fills in, or of a change to [task] as the config with [revision] had
+/// it, on the machine with [host]. A changed task stays open, also under a new name.
 Future<void> showTaskSheet(
   BuildContext context, {
   required HostInfo host,
   ConfiguredTask? task,
+  String? revision,
   TaskTemplate? template,
-}) => showSheet<void>(context, (context) => _TaskSheet(host: host, task: task, template: template));
+}) => showSheet<void>(context, (context) => _TaskSheet(host: host, task: task, revision: revision, template: template));
 
 class _TaskSheet extends StatefulWidget {
-  const _TaskSheet({required this.host, this.task, this.template});
+  const _TaskSheet({required this.host, this.task, this.revision, this.template});
 
   final HostInfo host;
   final ConfiguredTask? task;
+  final String? revision;
   final TaskTemplate? template;
 
   @override
@@ -54,7 +57,12 @@ class _TaskSheet extends StatefulWidget {
 
 class _TaskSheetState extends State<_TaskSheet> {
   late final TasksController _tasks = context.read<TasksController>();
-  late final TaskFormController _form = _tasks.form(host: widget.host, task: widget.task, template: widget.template);
+  late final TaskFormController _form = _tasks.form(
+    host: widget.host,
+    task: widget.task,
+    revision: widget.revision,
+    template: widget.template,
+  );
 
   static const _scroll = Duration(milliseconds: 150);
 
@@ -73,6 +81,14 @@ class _TaskSheetState extends State<_TaskSheet> {
     final reason = _reason.currentContext ?? _fields.currentContext;
     if (reason != null) unawaited(Scrollable.ensureVisible(reason, alignment: 0.5, duration: _scroll));
   });
+
+  /// Closes the form, which stops its check. It asks first: nobody closes a run that does something by accident.
+  Future<void> _close(bool isClosed, Object? _) async {
+    if (isClosed) return;
+    final t = context.t.tasks.check.close;
+    final sure = await confirmDanger(context, title: t.title, message: t.message, confirm: t.confirm);
+    if (sure && mounted) Navigator.pop(context);
+  }
 
   Future<void> _save() async {
     final name = _form.draft.name.trim();
@@ -102,11 +118,11 @@ class _TaskSheetState extends State<_TaskSheet> {
           ?_form.refusal,
       ];
       final (canAnalyze, canCheck) = context.select((TasksController tasks) => (tasks.canAnalyze, tasks.canCheck));
-      return AppSheet(
+      final sheet = AppSheet(
         title: widget.task == null ? t.tasks.form.newTitle : t.tasks.form.editTitle(name: widget.task!.name),
         maxWidth: 640,
         actions: [
-          AppButton(t.common.cancel, onPressed: _form.isSaving ? null : () => Navigator.pop(context)),
+          AppButton(t.common.cancel, onPressed: _form.isSaving ? null : () => Navigator.maybePop(context)),
           AppButton(
             widget.task == null ? t.tasks.form.add : t.common.save,
             kind: ButtonKind.primary,
@@ -153,6 +169,7 @@ class _TaskSheetState extends State<_TaskSheet> {
           ),
         ],
       );
+      return PopScope(canPop: !_form.checker.isRunning, onPopInvokedWithResult: _close, child: sheet);
     },
   );
 

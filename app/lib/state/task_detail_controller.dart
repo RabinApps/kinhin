@@ -49,9 +49,10 @@ final class TaskDetailController extends LiveController<OpenTask> {
     return refresh();
   }
 
-  /// Checks the task as it is saved. The check is a run, so it joins the others.
+  /// Checks the task as it is saved. The check is a run, so it joins the others, and goes on when the page closes.
   Future<void> check() async {
-    await checker.start(value!.detail.summary.task);
+    // By its name the daemon finds what it hid from the app.
+    await checker.start(TaskCheckRequest(task: value!.detail.summary.task, replaces: name));
     await refresh();
   }
 

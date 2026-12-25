@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_connection.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
@@ -62,7 +64,7 @@ void main() {
     );
     client.refuse = (task) => 'not today';
     expect(client.save(TaskSaveRequest(task: task)), refused('not today'));
-    expect(client.checkReport('check-9'), refused('no check matches'));
+    expect(client.checkReport('check-9'), refused("no report of a check 'check-9'"));
     client.add(taskWith(name: 'lint', run: 'true', runtime: ConfigTaskRuntime.docker));
     expect(client.run('lint'), refused('cannot run lint'));
   });
@@ -101,7 +103,7 @@ void main() {
     }
   });
 
-  test('keeps the values of secrets, and checks nothing without them', () async {
+  test('keeps the values of secrets when it saves, and a check fails without them', () async {
     final task = taskWith(
       name: 'new',
       run: 'true',
@@ -111,7 +113,21 @@ void main() {
       },
     );
     const a = TaskSecretValue(item: 'a', secret: '1');
-    await expectLater(client.check(task, secretValues: const [a]), refused('secret B is not stored'));
+    final report = (await client.checkReport(
+      await client.check(TaskCheckRequest(task: task, secretValues: const [a])),
+    ))!;
+    expect((report.passed, report.exitCode), (false, null));
+    expect(report.runReason!.message, contains('not stored: B (b);'));
+    expect(report.tools.map((tool) => tool.state).toSet(), {TaskCheckResultToolState.unchecked});
+    await expectLater(
+      client.check(
+        TaskCheckRequest(
+          task: taskWith(name: 'a b', run: 'true'),
+        ),
+      ),
+      refused('a b'),
+    );
+    await expectLater(client.checkReport('none'), refused("no report of a check 'none'"));
     expect(client.secrets.keys, isNot(contains('a')));
     await client.save(
       TaskSaveRequest(
@@ -123,6 +139,25 @@ void main() {
       ),
     );
     expect((await client.detail('new')).storedSecrets, {'a', 'b'});
+  });
+
+  test('saves only into the config that was read', () async {
+    final list = await client.list();
+    final task = list.tasks.first.task;
+    Future<ConfigEditReplyOutcome> save(int retries, String? revision) => client.save(
+      TaskSaveRequest(
+        task: ConfiguredTask.fromJson({...jsonDecode(jsonEncode(task)) as Map<String, Object?>, 'retries': retries}),
+        replaces: task.name,
+        revision: revision,
+      ),
+    );
+    expect(await save(task.retries, list.revision), ConfigEditReplyOutcome.unchanged);
+    expect(await save(5, list.revision), ConfigEditReplyOutcome.saved);
+    expect(await save(6, list.revision), ConfigEditReplyOutcome.conflict);
+    expect((await client.detail(task.name)).summary.task.retries, 5);
+    client.hasRevisions = false;
+    expect((await client.list()).revision, isNull);
+    expect(await save(6, null), ConfigEditReplyOutcome.saved);
   });
 
   test('a long log is cut to its newest 500 lines', () async {

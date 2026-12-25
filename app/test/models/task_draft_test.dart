@@ -159,12 +159,70 @@ void main() {
       expect((some.name, some.command, some.image), ('web-app', 'pnpm test', 'node:22'));
       expect((some.mode, some.vmRuntime, some.timeout.inMinutes), (TaskMode.docker, ConfigTaskRuntime.container, 20));
       final second = taskWith(name: 'api', run: 'go test', runtime: ConfigTaskRuntime.container);
-      some.apply(second, earlier: proposal);
+      some.apply(second);
       expect((some.name, some.mode), ('api', TaskMode.virtualMachine));
       some
         ..name = 'mine'
-        ..apply(proposal, earlier: second);
+        ..apply(proposal);
       expect(some.name, 'mine');
+    });
+
+    test('says what it replaced of what the user had set, and puts it back', () {
+      final some = draft()
+        ..command = 'make'
+        ..mode = TaskMode.sandboxed
+        ..profile = ConfigTaskProfile.node
+        ..network = 'github.com'
+        ..inspectTls = true
+        ..timeout = const Duration(minutes: 7)
+        ..apply(proposal);
+      expect(some.overwritten, {
+        ProposedField.command, ProposedField.isolation, ProposedField.profile, ProposedField.network, //
+        ProposedField.timeout,
+      });
+      expect(some.command, 'pnpm test');
+      some.restore();
+      expect((some.command, some.mode, some.profile), ('make', TaskMode.sandboxed, ConfigTaskProfile.node));
+      expect((some.network, some.inspectTls, some.timeout.inMinutes), ('github.com', true, 7));
+      expect(some.image, 'node:22', reason: 'the user had set none');
+      expect(some.overwritten, isEmpty);
+      some.restore();
+      expect(some.command, 'make');
+    });
+
+    test('puts back the image and the runtime of a VM', () {
+      final some = draft()
+        ..mode = TaskMode.virtualMachine
+        ..vmRuntime = ConfigTaskRuntime.container
+        ..image = 'mine'
+        ..apply(proposal);
+      expect(some.overwritten, containsAll([ProposedField.isolation, ProposedField.image]));
+      some
+        ..vmRuntime = ConfigTaskRuntime.tart
+        ..restore();
+      expect((some.mode, some.vmRuntime, some.image), (TaskMode.virtualMachine, ConfigTaskRuntime.container, 'mine'));
+    });
+
+    test('replaces nothing of the user in an untouched form, or in what it filled in itself', () {
+      final some = TaskDraft(host: mac, timeZone: 'UTC')..apply(proposal);
+      expect(some.overwritten, isEmpty);
+      some.apply(taskWith(name: 'api', run: 'go test'));
+      expect(some.overwritten, isEmpty);
+      some
+        ..command = 'go test ./...'
+        ..apply(proposal);
+      expect(some.overwritten, {ProposedField.command});
+      some.command = 'pnpm lint';
+      expect(some.overwritten, isEmpty, reason: 'the user went on from the proposal');
+    });
+
+    test('takes back the consent, which was for another command', () {
+      final some = draft()
+        ..mode = TaskMode.none
+        ..consent = true
+        ..apply(taskWith(name: 'a', run: 'b', isolation: ConfigTaskIsolation.none));
+      expect((some.mode, some.consent), (TaskMode.none, false));
+      expect(some.problems, {DraftProblem.noConsent});
     });
 
     test('cannot choose a mode that the machine lacks', () {
@@ -174,6 +232,23 @@ void main() {
   });
 
   group('a change', () {
+    test('writes no zone that the file does not name, unless the user chooses one', () {
+      final task = taskWith(
+        name: 'a',
+        run: 'b',
+        schedule: const ConfiguredTaskSchedule(cron: '0 2 * * *'),
+      );
+      final some = edit(task);
+      final shown = some.timeZone;
+      expect(some.task.schedule!.timeZone, isNull);
+      some.cron = '1 2 * * *';
+      expect(some.task.schedule!.timeZone, isNull);
+      some.timeZone = 'Asia/Tokyo';
+      expect(some.task.schedule!.timeZone, 'Asia/Tokyo');
+      some.timeZone = shown;
+      expect(some.task.schedule!.timeZone, isNull);
+    });
+
     test('that changes nothing keeps everything', () {
       final task = taskWith(
         name: 'sync',

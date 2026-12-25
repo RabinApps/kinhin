@@ -4667,6 +4667,12 @@ class _Translations$tasks$check$ja extends Translations$tasks$check$en {
   @override
   String get running => 'ランナーでチェック中…';
   @override
+  String silent({required Object reason}) => 'デーモンからチェックの状況について応答がありません。まだ実行中の可能性があります: ${reason}';
+  @override
+  String get cancel => 'チェックをキャンセル';
+  @override
+  late final _Translations$tasks$check$close$ja close = _Translations$tasks$check$close$ja._(_root);
+  @override
   String checked({required Object time}) => '${time} に確認済み';
   @override
   String get never => 'まだチェックしていません。チェックはタスクの VM、コンテナ、またはサンドボックスを 1 回起動し、コマンドを書かれたとおりに実行します。';
@@ -6319,6 +6325,21 @@ class _Translations$tasks$schedule$days$ja extends Translations$tasks$schedule$d
   String saturday({required Object time}) => '毎週土曜日 ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$ja extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'チェックを停止しますか？';
+  @override
+  String get message => 'フォームを閉じるとチェックは停止します。チェックは実際の実行なので、これまでに行われたことは元に戻りません。';
+  @override
+  String get confirm => '停止して閉じる';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$ja extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$ja._(TranslationsJa root) : this._root = root, super.internal(root);
@@ -6391,6 +6412,10 @@ class _Translations$tasks$form$source$ja extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'ツールは検出されませんでした。下のコマンドは出発点です。';
+  @override
+  String replaced({required Object fields}) => '設定していた内容がソースの内容に置き換わりました: ${fields}。';
+  @override
+  String get putBack => '元の内容に戻す';
 }
 
 // Path: tasks.form.problems

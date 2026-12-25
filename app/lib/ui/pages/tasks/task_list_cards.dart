@@ -395,8 +395,12 @@ class RunNowButton extends StatelessWidget {
   }
 }
 
-String _scheduleLine(BuildContext context, TaskListReplyTask task) =>
-    task.enabled ? context.t.scheduleText(task.task.schedule) : context.t.tasks.list.disabled;
+String _scheduleLine(BuildContext context, TaskListReplyTask task) => task.enabled
+    ? context.t.scheduleText(
+        task.task.schedule,
+        localZone: context.select((TasksController tasks) => tasks.value?.localTimeZone),
+      )
+    : context.t.tasks.list.disabled;
 
 String _nextRun(BuildContext context, TaskListReplyTask task, DateTime now) => switch (task.nextRun) {
   final time? => context.t.untilText(time.local, now: now),

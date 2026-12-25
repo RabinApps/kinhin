@@ -228,6 +228,13 @@
     "subtitle": "Exécute la tâche une fois sur son runner et liste les outils trouvés. C’est une exécution réelle, sans nouvelles tentatives.",
     "button": "Vérification",
     "running": "Vérification sur le runner…",
+    "silent": "Le daemon ne dit pas où en est la vérification, et elle est peut-être toujours en cours : {reason}",
+    "cancel": "Annuler la vérification",
+    "close": {
+      "title": "Arrêter la vérification ?",
+      "message": "Fermer le formulaire arrête la vérification. C’est une exécution réelle : ce qu’elle a fait jusqu’ici reste fait.",
+      "confirm": "Arrêter et fermer"
+    },
     "checked": "Vérifié à {time}",
     "never": "Pas encore vérifié. Une vérification démarre une fois la VM, le conteneur ou le bac à sable de la tâche et exécute la commande telle qu’écrite.",
     "neverMachine": "Pas encore vérifié. Une vérification démarre une fois le conteneur ou le bac à sable de la tâche et exécute la commande telle qu’écrite.",
@@ -335,7 +342,9 @@
       "detected": "détecté",
       "called": "le script appelle {command}",
       "origin": "{spec} · {source}",
-      "noTools": "Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ."
+      "noTools": "Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ.",
+      "replaced": "La source a remplacé ce que vous aviez réglé : {fields}.",
+      "putBack": "Rétablir mes valeurs"
     },
     "task": "Tâche",
     "masked": "Ce qui ressemble à un identifiant secret est masqué ici par [REDACTED]. Ce que vous laissez tel quel garde sa valeur.",
