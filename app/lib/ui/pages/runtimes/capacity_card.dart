@@ -12,6 +12,7 @@ import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/default_button.dart';
 import '../../components/fields.dart';
+import '../../components/on_mac.dart';
 import '../../components/selectable.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
@@ -48,7 +49,7 @@ class CapacityStepper extends StatelessWidget {
       min: field.min,
       max: field.max,
       help: help,
-      error: issue == null ? null : context.t.idleProblem(issue),
+      error: issue == null ? null : context.t.idleProblem(issue, onMac: context.onMac),
       onChanged: capacity.canEdit ? (value) => capacity.set(field, value, image: image) : null,
     );
   }
@@ -85,9 +86,13 @@ class CapacityCard extends StatelessWidget {
           minWidth: 120,
           children: [
             // The floors of all runtimes add up against this one.
-            CapacityStepper(CapacityField.maxRunners, label: t.maxRunners, floors: const {IdleFloor.total}),
+            CapacityStepper(
+              CapacityField.maxRunners,
+              label: onMac ? t.maxRunners : t.maxRunnersMachine,
+              floors: const {IdleFloor.total},
+            ),
             CapacityStepper(CapacityField.minRunners, label: t.minRunners),
-            CapacityStepper(CapacityField.runnersPerVm, label: t.runnersPerVm),
+            CapacityStepper(CapacityField.runnersPerVm, label: onMac ? t.runnersPerVm : t.runnersPerVmMachine),
             CapacityStepper(
               CapacityField.pollInterval,
               label: widthClass == WidthClass.regular ? t.pollInterval : t.pollIntervalShort,
@@ -95,14 +100,17 @@ class CapacityCard extends StatelessWidget {
           ],
         ),
         if (capacity.sharing case final sharing?)
-          Note(context.t.strictSharingText(sharing), color: context.colors.warn),
+          Note(context.t.strictSharingText(sharing, onMac: onMac), color: context.colors.warn),
         const SizedBox(height: 12),
         Wrap(
           spacing: 40,
           runSpacing: 6,
-          children: [check(CapacitySwitch.autoResume, t.autoResume), check(CapacitySwitch.ephemeral, t.ephemeral)],
+          children: [
+            check(CapacitySwitch.autoResume, t.autoResume),
+            check(CapacitySwitch.ephemeral, onMac ? t.ephemeral : t.ephemeralMachine),
+          ],
         ),
-        _Group(t.eachVm, widthClass, [
+        _Group(onMac ? t.eachVm : t.eachVmMachine, widthClass, [
           CapacityStepper(CapacityField.vmCpus, label: t.cpuCores),
           CapacityStepper(CapacityField.vmMemory, label: t.memory),
         ]),
@@ -165,7 +173,7 @@ class ApplyBar extends StatelessWidget {
         colors.error,
       ),
       CapacityController(issues: [final issue, ...]) => (
-        t.runtimesPage.apply.notApplied(reason: t.idleProblemWithName(issue)),
+        t.runtimesPage.apply.notApplied(reason: t.idleProblemWithName(issue, onMac: context.onMac)),
         colors.error,
       ),
       CapacityController(hasPending: true, :final pendingCount) => (

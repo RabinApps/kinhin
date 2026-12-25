@@ -76,6 +76,7 @@ TrayMenu trayMenu(
   required UpdateController updates,
   required TrayActions actions,
   required DateTime now,
+  required bool onMac,
 }) {
   final state = fleet.state;
   // What the daemon said last is old while it does not answer.
@@ -120,11 +121,11 @@ TrayMenu trayMenu(
       ))
         TrayAction(line),
       const TraySeparator(),
-      TrayAction(t.tray.instances),
-      if (instances.isEmpty) TrayAction(t.tray.noInstances),
+      TrayAction(onMac ? t.tray.instances : t.tray.instancesMachine),
+      if (instances.isEmpty) TrayAction(onMac ? t.tray.noInstances : t.tray.noInstancesMachine),
       for (final instance in instances)
         TrayAction(_instanceText(t, instance), onChosen: canAct ? () => actions.deleteInstance(instance.id) : null),
-      if (instances.isNotEmpty) TrayAction(t.tray.deleteHint),
+      if (instances.isNotEmpty) TrayAction(onMac ? t.tray.deleteHint : t.tray.deleteHintMachine),
       if (tasks != null && tasks.tasks.isNotEmpty) ...[
         const TraySeparator(),
         ..._taskRows(t, tasks, scheduled: fleet.failure == null, actions: actions, now: now),

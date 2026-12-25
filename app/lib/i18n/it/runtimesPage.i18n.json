@@ -15,12 +15,16 @@
     "title": "Capacità della flotta",
     "subtitle": "Vale per ogni runtime. Le modifiche restano in sospeso finché non premi Applica.",
     "maxRunners": "Massimo di VM contemporanee",
+    "maxRunnersMachine": "Massimo di istanze contemporanee",
     "minRunners": "Meno pronti mantenuti",
     "runnersPerVm": "Job per VM",
+    "runnersPerVmMachine": "Job per istanza",
     "pollInterval": "Cerca job ogni (s)",
     "autoResume": "Riprendi da sola quando la coda è vuota",
     "ephemeral": "VM nuova per ogni job (consigliato)",
+    "ephemeralMachine": "Istanza nuova per ogni job (consigliato)",
     "eachVm": "Ogni VM",
+    "eachVmMachine": "Ogni istanza",
     "cpuCores": "Core CPU",
     "memory": "Memoria (GB)",
     "keepFreeMac": "Da tenere liberi per il tuo Mac",
@@ -29,7 +33,9 @@
     "disk": "Disco (GB)",
     "sharesMacOs": "I job condividono ogni VM macOS strict come utenti guest separati senza sudo, senza un confine di VM tra loro. Ogni VM Linux e ogni container esegue un solo job.",
     "heldByAccounts": "Limitato a 1: {names} non può condividere una VM strict, quindi ogni VM e ogni container esegue un solo job.",
+    "heldByAccountsMachine": "Limitato a 1: {names} non può condividere un’istanza strict, quindi ogni container esegue un solo job.",
     "noMacOsVm": "Limitato a 1: strict condivide solo le VM macOS. Ogni VM Linux e ogni container esegue un solo job.",
+    "noMacOsVmMachine": "Limitato a 1: con strict ogni container esegue un solo job.",
     "pollIntervalShort": "Cerca ogni (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "Si applica senza riavvio",
     "exceedsMost": "Supera «Massimo contemporanei» ({n})",
     "exceedsFleet": "Supera «Massimo di VM contemporanee» ({n})",
+    "exceedsFleetMachine": "Supera «Massimo di istanze contemporanee» ({n})",
     "totalExceedsFleet": "«Mantieni inattivi» arriva in totale a {total}, più di «Massimo di VM contemporanee» ({n})",
+    "totalExceedsFleetMachine": "«Mantieni inattivi» arriva in totale a {total}, più di «Massimo di istanze contemporanee» ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {

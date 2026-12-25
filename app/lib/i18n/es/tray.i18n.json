@@ -25,8 +25,11 @@
     "apiBudget": "el presupuesto de API de la forja se está agotando; se consulta con menos frecuencia hasta que se restablezca a las {time}"
   },
   "instances": "VMs",
+  "instancesMachine": "Instancias",
   "noInstances": "  (sin VMs)",
+  "noInstancesMachine": "  (sin instancias)",
   "deleteHint": "(haz clic en una VM para eliminarla: primero pide confirmación)",
+  "deleteHintMachine": "(haz clic en una instancia para eliminarla: primero pide confirmación)",
   "taskRunning": "  En ejecución: {name} · {place}",
   "taskNext": "  Siguiente: {name} · {when}",
   "taskFailed": "  Último fallo: {name} · {time}",

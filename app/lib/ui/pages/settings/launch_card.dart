@@ -14,6 +14,7 @@ import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../system/login_item_host.dart';
 import '../../system/login_switch.dart';
@@ -74,7 +75,7 @@ class _LaunchCardState extends State<LaunchCard> {
         AppRow(
           title: t.launch.atLogin,
           lines: [
-            if (!login.isSupported) t.launch.notInstalled,
+            if (!login.isSupported) context.onMac ? t.launch.notInstalled : t.launch.notInstalledMachine,
             if (login.needsApproval) t.launch.loginFailed.needsApproval,
           ],
           muted: !login.isSupported,
@@ -125,23 +126,25 @@ class _ModeChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t.settings.launch;
+    final onMac = context.onMac;
     final text = Theme.of(context).textTheme;
     final preferences = context.watch<AppPreferences>();
     final names = {
-      LaunchMode.windowAndMenuBar: t.modes.windowAndMenuBar,
+      LaunchMode.windowAndMenuBar: onMac ? t.modes.windowAndMenuBar : t.modes.windowAndMenuBarMachine,
       LaunchMode.windowOnly: t.modes.windowOnly,
-      if (hasTray) LaunchMode.menuBarOnly: t.modes.menuBarOnly,
+      if (hasTray) LaunchMode.menuBarOnly: onMac ? t.modes.menuBarOnly : t.modes.menuBarOnlyMachine,
     };
     // The stored choice stays: the user may have a menu bar again tomorrow.
     final mode = names.containsKey(preferences.launchMode) ? preferences.launchMode : LaunchMode.windowAndMenuBar;
     void choose(LaunchMode mode) => preferences.launchMode = mode;
     final effects = [
       ?switch (mode) {
-        LaunchMode.windowAndMenuBar => hasTray ? t.effects.windowAndMenuBar : null,
-        LaunchMode.windowOnly => t.effects.windowOnly,
+        LaunchMode.windowAndMenuBar when !hasTray => null,
+        LaunchMode.windowAndMenuBar => onMac ? t.effects.windowAndMenuBar : t.effects.windowAndMenuBarMachine,
+        LaunchMode.windowOnly => onMac ? t.effects.windowOnly : t.effects.windowOnlyMachine,
         LaunchMode.menuBarOnly => t.effects.menuBarOnly,
       },
-      if (!hasTray) t.noMenuBar,
+      if (!hasTray) onMac ? t.noMenuBar : t.noMenuBarMachine,
     ];
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -21,8 +21,11 @@
     "apiBudget": "フォージの API の残り回数が少なくなっています。{time} にリセットされるまで、確認の頻度を下げています"
   },
   "instances": "VM",
+  "instancesMachine": "インスタンス",
   "noInstances": "  (VM なし)",
+  "noInstancesMachine": "  (インスタンスなし)",
   "deleteHint": "(VM をクリックすると削除できます — 先に確認します)",
+  "deleteHintMachine": "(インスタンスをクリックすると削除できます — 先に確認します)",
   "taskRunning": "  実行中: {name} · {place}",
   "taskNext": "  次回: {name} · {when}",
   "taskFailed": "  前回の失敗: {name} · {time}",

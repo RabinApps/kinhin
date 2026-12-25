@@ -11,17 +11,16 @@ import '../../../schema/host_info.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/runtimes_controller.dart';
-import '../../components/app_banner.dart';
 import '../../components/basics.dart';
 import '../../components/daemon_banners.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
 import '../../components/run_action.dart';
-import '../../sheets/edit_config_sheet.dart';
 import '../../sheets/install_sheet.dart';
 import '../../sheets/linux_runtime_sheet.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
+import '../accounts/config_problem.dart';
 import 'capacity_card.dart';
 import 'routes_card.dart';
 import 'runtime_card.dart';
@@ -58,13 +57,7 @@ class _Page extends StatelessWidget {
     final banners = [
       ...connectionBanners(context, [config, host, runtimes], widthClass: widthClass),
       ...notAppliedBanner(context, widthClass: widthClass),
-      if (config.value?.problem case final problem?)
-        AppBanner(
-          words.configProblem.banner(reason: problem),
-          widthClass: widthClass,
-          color: context.colors.error,
-          action: AppButton(words.editYaml, small: true, onPressed: () => showEditConfig(context)),
-        ),
+      ...configEditorBanner(context, widthClass: widthClass),
     ];
     if (config.value?.config == null && config.value?.problem != null) {
       return PageLayout(

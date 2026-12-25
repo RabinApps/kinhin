@@ -323,6 +323,8 @@ class _Translations$jobs$it extends Translations$jobs$en {
   @override
   String byHand({required Object command}) => '\nÈ possibile eseguirlo anche nel Terminale: ${command}';
   @override
+  String byHandMachine({required Object command}) => '\nÈ possibile eseguirlo anche in un terminale: ${command}';
+  @override
   String get cancelled => 'Annullato.';
   @override
   String lost({required Object reason}) => 'Nessuna notizia al momento: ${reason}';
@@ -558,11 +560,15 @@ class _Translations$pipeline$it extends Translations$pipeline$en {
   @override
   String get thisVm => 'questa VM';
   @override
+  String get thisVmMachine => 'questa istanza';
+  @override
   String runner({required Object name}) => 'Runner ${name}';
   @override
   String get loading => 'Caricamento…';
   @override
   String get none => 'Nessun job è in esecuzione su questa VM.';
+  @override
+  String get noneMachine => 'Nessun job è in esecuzione su questa istanza.';
   @override
   String get ended => 'Questo job è terminato; viene mostrato l\'ultimo stato noto.';
   @override
@@ -923,9 +929,15 @@ class _Translations$tray$it extends Translations$tray$en {
   @override
   String get instances => 'VM';
   @override
+  String get instancesMachine => 'Istanze';
+  @override
   String get noInstances => '  (nessuna VM)';
   @override
+  String get noInstancesMachine => '  (nessuna istanza)';
+  @override
   String get deleteHint => '(fai clic su una VM per eliminarla — prima chiede conferma)';
+  @override
+  String get deleteHintMachine => '(fai clic su un’istanza per eliminarla — prima chiede conferma)';
   @override
   String taskRunning({required Object name, required Object place}) => '  In esecuzione: ${name} · ${place}';
   @override
@@ -1319,6 +1331,9 @@ class _Translations$diagnostics$checks$it extends Translations$diagnostics$check
   String capacityDetail({required Object vms, required Object slots, required Object limit}) =>
       '${vms} VM · ${slots} slot per job — ${limit}';
   @override
+  String capacityDetailMachine({required Object vms, required Object slots, required Object limit}) =>
+      '${vms} istanze · ${slots} slot per job — ${limit}';
+  @override
   String get diskPressure => 'Pressione sul disco';
   @override
   String diskPressureDetail({
@@ -1422,6 +1437,17 @@ class _Translations$diagnostics$posture$it extends Translations$diagnostics$post
   String get engine => 'Motore della sandbox';
   @override
   String get engineUnused => 'non controllato — nulla nella configurazione usa la sandbox';
+  @override
+  String usersInstalled({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(
+    n,
+    one: '${n} installato',
+    many: '${n} installati',
+    other: '${n} installati',
+  );
+  @override
+  String get usersBroken => 'installati, con problemi';
+  @override
+  String get usersNeeded => 'non installati — un’attività ne ha bisogno';
   @override
   String get sharedGuests => 'Guest condivisi';
   @override
@@ -1588,6 +1614,8 @@ class _Translations$diagnostics$logs$it extends Translations$diagnostics$logs$en
     other: '${n} righe',
   );
   @override
+  String matching({required Object n, required Object total}) => 'Righe corrispondenti: ${n} di ${total}';
+  @override
   String get empty => 'Ancora nessuna riga di log.';
   @override
   String get noMatch => 'Nessuna riga corrisponde.';
@@ -1648,7 +1676,7 @@ class _Translations$diagnostics$benchmarks$it extends Translations$diagnostics$b
       'Misura la velocità di avvio dei runtime, di esecuzione dei carichi e di installazione dei toolchain su questo Mac. VM e container temporanei vengono rimossi al termine.';
   @override
   String get subtitleMachine =>
-      'Misura la velocità di avvio dei runtime, di esecuzione dei carichi e di installazione dei toolchain su questo computer. VM e container temporanei vengono rimossi al termine.';
+      'Misura la velocità di avvio dei runtime, di esecuzione dei carichi e di installazione dei toolchain su questo computer. I container temporanei vengono rimossi al termine.';
   @override
   String lastRun({required Object when, required Object chip}) => 'Ultima esecuzione ${when} su ${chip}';
   @override
@@ -1673,7 +1701,19 @@ class _Translations$diagnostics$benchmarks$it extends Translations$diagnostics$b
         'La flotta ha ${n} VM attive. Viene messa in pausa durante il benchmark e ripresa al termine; le VM occupate terminano prima i loro job.',
   );
   @override
+  String confirmLiveMachine({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('it'))(
+    n,
+    many:
+        'La flotta ha ${n} istanze attive. Viene messa in pausa durante il benchmark e ripresa al termine; le istanze occupate terminano prima i loro job.',
+    one:
+        'La flotta ha ${n} istanza attiva. Viene messa in pausa durante il benchmark e ripresa al termine; le istanze occupate terminano prima i loro job.',
+    other:
+        'La flotta ha ${n} istanze attive. Viene messa in pausa durante il benchmark e ripresa al termine; le istanze occupate terminano prima i loro job.',
+  );
+  @override
   String get confirmIdle => 'Il benchmark crea VM e container temporanei e li rimuove al termine.';
+  @override
+  String get confirmIdleMachine => 'Il benchmark crea container temporanei e li rimuove al termine.';
   @override
   String get confirm => 'Esegui';
   @override
@@ -1823,6 +1863,8 @@ class _Translations$diagnostics$tools$it extends Translations$diagnostics$tools$
   String get makeVideo => 'Crea un video…';
   @override
   String get videoHint => 'La prima build scarica l’immagine video.';
+  @override
+  String get notInDaemon => 'Questo daemon non può ancora farlo.';
 }
 
 // Path: fleet.state
@@ -1967,10 +2009,16 @@ class _Translations$fleet$notes$it extends Translations$fleet$notes$en {
   String get startDaemon =>
       'Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.';
   @override
+  String get startDaemonMachine =>
+      'Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` in un terminale per avviarlo.';
+  @override
   String configProblem({required Object reason}) =>
       'La modifica alla configurazione è stata salvata ma non applicata: ${reason}. La flotta usa ancora la configurazione precedente.';
   @override
   String get updateDaemon => 'Esegui `kinhin daemon install` nel Terminale per usare la versione di questa app.';
+  @override
+  String get updateDaemonMachine =>
+      'Esegui `kinhin daemon install` in un terminale per usare la versione di questa app.';
 }
 
 // Path: fleet.deleteInstance
@@ -1984,6 +2032,9 @@ class _Translations$fleet$deleteInstance$it extends Translations$fleet$deleteIns
   String title({required Object id}) => 'Eliminare ${id}?';
   @override
   String get message => 'Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato.';
+  @override
+  String get messageMachine =>
+      'Questo arresta l’istanza e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato.';
 }
 
 // Path: fleet.summary
@@ -2099,11 +2150,19 @@ class _Translations$fleet$queue$it extends Translations$fleet$queue$en {
   @override
   String get noForges => 'Nessun forge collegato — la coda sarà sempre vuota.';
   @override
+  String get none => 'Nessun job in attesa.';
+  @override
   String get pinnedNote =>
       'I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.';
   @override
+  String get pinnedNoteMachine =>
+      'I job fissati hanno la priorità sul prossimo slot di istanza libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.';
+  @override
   String get dragNote =>
       'Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner.';
+  @override
+  String get dragNoteMachine =>
+      'Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot di istanza libero. È sempre la forge a scegliere quale job prende un runner.';
   @override
   String move({required Object name}) => 'Sposta ${name}';
 }
@@ -2530,6 +2589,9 @@ class _Translations$isolation$accounts$it extends Translations$isolation$account
   String unreachable({required Object host}) =>
       '${host} è su questo computer o su una rete privata, che un runner strict non può raggiungere, quindi non potrebbe mai registrarsi.';
   @override
+  String get overridden =>
+      'Un progetto o un instradamento in config.yaml chiede strict, quindi un altro livello per questo account non cambierebbe nulla.';
+  @override
   String get trust => '`shared` o `none` significa che ti fidi di tutto ciò che quell\'account esegue.';
 }
 
@@ -2651,6 +2713,9 @@ class _Translations$isolation$ownUser$it extends Translations$isolation$ownUser$
   String get text =>
       'Disattivato finché un amministratore non lo attiva, perché un’attività del genere può leggere le variabili degli altri tuoi programmi. Per cambiarlo servono nome e password di un amministratore. Finché è disattivato queste attività vengono rifiutate, e `isolation: strict` le esegue come utente della sandbox.';
   @override
+  String get waiting =>
+      'In attesa di un amministratore: macOS chiede nome e password. Nel frattempo puoi continuare a usare kinhin.';
+  @override
   String get fixed => 'Questo daemon non può ancora modificare questa impostazione.';
   @override
   String get failed => 'L’impostazione non è stata modificata';
@@ -2697,7 +2762,8 @@ class _Translations$isolation$users$it extends Translations$isolation$users$en {
   @override
   String get notChecked => 'Non controllato';
   @override
-  String get removeHint => 'L’app non li installa. Impostazioni → Sandbox può rimuoverli.';
+  String get removeHint =>
+      'L’app non li installa e non li rimuove. Per rimuoverli con le loro cartelle Inizio, esegui questo in Terminale:';
   @override
   String get installHint => 'L’app non li installa. Esegui tu questi comandi.';
   @override
@@ -2884,9 +2950,13 @@ class _Translations$runtimesPage$capacity$it extends Translations$runtimesPage$c
   @override
   String get maxRunners => 'Massimo di VM contemporanee';
   @override
+  String get maxRunnersMachine => 'Massimo di istanze contemporanee';
+  @override
   String get minRunners => 'Meno pronti mantenuti';
   @override
   String get runnersPerVm => 'Job per VM';
+  @override
+  String get runnersPerVmMachine => 'Job per istanza';
   @override
   String get pollInterval => 'Cerca job ogni (s)';
   @override
@@ -2894,7 +2964,11 @@ class _Translations$runtimesPage$capacity$it extends Translations$runtimesPage$c
   @override
   String get ephemeral => 'VM nuova per ogni job (consigliato)';
   @override
+  String get ephemeralMachine => 'Istanza nuova per ogni job (consigliato)';
+  @override
   String get eachVm => 'Ogni VM';
+  @override
+  String get eachVmMachine => 'Ogni istanza';
   @override
   String get cpuCores => 'Core CPU';
   @override
@@ -2914,8 +2988,13 @@ class _Translations$runtimesPage$capacity$it extends Translations$runtimesPage$c
   String heldByAccounts({required Object names}) =>
       'Limitato a 1: ${names} non può condividere una VM strict, quindi ogni VM e ogni container esegue un solo job.';
   @override
+  String heldByAccountsMachine({required Object names}) =>
+      'Limitato a 1: ${names} non può condividere un’istanza strict, quindi ogni container esegue un solo job.';
+  @override
   String get noMacOsVm =>
       'Limitato a 1: strict condivide solo le VM macOS. Ogni VM Linux e ogni container esegue un solo job.';
+  @override
+  String get noMacOsVmMachine => 'Limitato a 1: con strict ogni container esegue un solo job.';
   @override
   String get pollIntervalShort => 'Cerca ogni (s)';
 }
@@ -2946,8 +3025,13 @@ class _Translations$runtimesPage$idle$it extends Translations$runtimesPage$idle$
   @override
   String exceedsFleet({required Object n}) => 'Supera «Massimo di VM contemporanee» (${n})';
   @override
+  String exceedsFleetMachine({required Object n}) => 'Supera «Massimo di istanze contemporanee» (${n})';
+  @override
   String totalExceedsFleet({required Object total, required Object n}) =>
       '«Mantieni inattivi» arriva in totale a ${total}, più di «Massimo di VM contemporanee» (${n})';
+  @override
+  String totalExceedsFleetMachine({required Object total, required Object n}) =>
+      '«Mantieni inattivi» arriva in totale a ${total}, più di «Massimo di istanze contemporanee» (${n})';
   @override
   String about({required Object name, required Object problem}) => '${name}: ${problem}';
 }
@@ -3604,9 +3688,14 @@ class _Translations$settings$launch$it extends Translations$settings$launch$en {
   String get noMenuBar =>
       'Questo desktop non mostra elementi nella barra dei menu. Su GNOME li aggiunge l\'estensione AppIndicator.';
   @override
+  String get noMenuBarMachine =>
+      'Questo desktop non mostra icone nell’area di notifica. Su GNOME le aggiunge l\'estensione AppIndicator.';
+  @override
   String get atLogin => 'Avvia kinhin all’accesso';
   @override
   String get notInstalled => 'Si applica all\'app kinhin.app installata.';
+  @override
+  String get notInstalledMachine => 'Si applica all\'app installata.';
   @override
   String get startFleet => 'Avvia la flotta all’accesso';
   @override
@@ -3666,6 +3755,8 @@ class _Translations$settings$commandLine$it extends Translations$settings$comman
   @override
   String get subtitle => 'Usa `kinhin` nel Terminale.';
   @override
+  String get subtitleMachine => 'Usa `kinhin` in un terminale.';
+  @override
   String get installed => 'Installato';
   @override
   String get otherCopy => 'Punta a un\'altra copia di kinhin';
@@ -3682,7 +3773,11 @@ class _Translations$settings$commandLine$it extends Translations$settings$comman
   @override
   String get noFolder => 'Nessuna cartella scrivibile: /opt/homebrew/bin, /usr/local/bin o ~/.local/bin.';
   @override
+  String get noFolderMachine => 'Nessuna cartella scrivibile: /usr/local/bin o ~/.local/bin.';
+  @override
   String get notBundled => 'Disponibile nell\'app kinhin.app installata.';
+  @override
+  String get notBundledMachine => 'Disponibile nell\'app installata.';
   @override
   String get needsMove => 'Sposta prima kinhin nella cartella Applicazioni.';
   @override
@@ -3691,6 +3786,8 @@ class _Translations$settings$commandLine$it extends Translations$settings$comman
   String get useThisCopy => 'Usa questa copia';
   @override
   String get pathHint => 'Se Terminale non trova kinhin, aggiungi ~/.local/bin al tuo PATH.';
+  @override
+  String get pathHintMachine => 'Se il terminale non trova kinhin, aggiungi ~/.local/bin al tuo PATH.';
   @override
   String get failed => 'Impossibile creare il collegamento';
 }
@@ -3904,10 +4001,16 @@ class _Translations$settings$daemon$it extends Translations$settings$daemon$en {
   String get confirmMessage =>
       'La flotta si ferma, le VM vengono eliminate e i job in corso annullati. kinhin reinstallerà il daemon alla prossima apertura.';
   @override
+  String get confirmMessageMachine =>
+      'La flotta si ferma, le istanze vengono eliminate e i job in corso annullati. kinhin reinstallerà il daemon alla prossima apertura.';
+  @override
   String get confirm => 'Disinstalla';
   @override
   String get binaryMissing =>
       'il LaunchAgent del daemon è installato ma il suo eseguibile manca — eseguire `kinhin daemon uninstall` per rimuoverlo';
+  @override
+  String get binaryMissingMachine =>
+      'il daemon in background è installato ma il suo eseguibile manca — eseguire `kinhin daemon uninstall` per rimuoverlo';
   @override
   String mismatch({required Object daemon, required Object app}) =>
       'Il daemon in background esegue la versione ${daemon}, questa app è la ${app}.';
@@ -3952,19 +4055,10 @@ class _Translations$settings$sandbox$it extends Translations$settings$sandbox$en
   @override
   String get copyCommand => 'Copia comando';
   @override
-  String get uninstall => 'Disinstalla sandbox';
+  String get removal => 'il comando che rimuove gli utenti sandbox';
   @override
-  String get uninstallHint =>
-      'Rimuove gli utenti sandbox di kinhin (_kinhinsb*) e le loro cartelle Inizio. Chiede la password di amministratore.';
-  @override
-  String get uninstallFailed => 'Impossibile disinstallare la sandbox';
-  @override
-  String get confirmTitle => 'Rimuovere gli utenti sandbox?';
-  @override
-  String get confirmMessage =>
-      'Questo rimuove gli utenti sandbox di kinhin (_kinhinsb*), le loro cartelle Inizio e la loro regola sudoers. Le attività strict in sandbox ne hanno bisogno: non funzioneranno finché `kinhin sandbox setup` non viene eseguito di nuovo. Questa azione non può essere annullata.';
-  @override
-  String get confirm => 'Rimuovili';
+  String get removeWith =>
+      'Per rimuovere gli utenti sandbox (_kinhinsb*) e le loro cartelle Inizio, esegui questo in Terminale. Chiede la password di amministratore e non può essere annullato. Le attività strict in sandbox hanno bisogno di questi utenti: non funzioneranno finché `kinhin sandbox setup` non viene eseguito di nuovo.';
 }
 
 // Path: settings.reset
@@ -4008,6 +4102,9 @@ class _Translations$settings$reset$it extends Translations$settings$reset$en {
   late final _Translations$settings$reset$sandboxToo$it sandboxToo = _Translations$settings$reset$sandboxToo$it._(
     _root,
   );
+  @override
+  String get sandboxByHand =>
+      'Solo un amministratore può rimuovere gli utenti sandbox. Se restano, esegui questo in Terminale:';
   @override
   late final _Translations$settings$reset$scopes$it scopes = _Translations$settings$reset$scopes$it._(_root);
   @override
@@ -4409,6 +4506,9 @@ class _Translations$tasks$empty$it extends Translations$tasks$empty$en {
   @override
   String get text =>
       'Pianifica uno script o un comando. Ogni esecuzione ottiene una VM nuova o una sandbox con una cartella propria, eliminata alla fine, tranne gli artefatti che conservi.';
+  @override
+  String get textMachine =>
+      'Pianifica uno script o un comando. Ogni esecuzione ottiene un container nuovo o una sandbox con una cartella propria, eliminata alla fine, tranne gli artefatti che conservi.';
 }
 
 // Path: tasks.gallery
@@ -4493,6 +4593,9 @@ class _Translations$tasks$tiles$it extends Translations$tasks$tiles$en {
   @override
   String places({required Object sandboxed, required Object vm, required Object unisolated}) =>
       '${sandboxed} in sandbox · ${vm} in una VM · ${unisolated} senza isolamento';
+  @override
+  String placesMachine({required Object sandboxed, required Object unisolated}) =>
+      '${sandboxed} in sandbox · ${unisolated} senza isolamento';
   @override
   String docker({required Object n}) => '${n} in Docker';
 }
@@ -4774,6 +4877,9 @@ class _Translations$tasks$check$it extends Translations$tasks$check$en {
   String get never =>
       'Non ancora verificato. Una verifica avvia una volta la VM, il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.';
   @override
+  String get neverMachine =>
+      'Non ancora verificato. Una verifica avvia una volta il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.';
+  @override
   String get needsNewer => 'Per verificare un’attività serve un daemon più recente.';
   @override
   String failed({required Object reason}) => 'La verifica non ha funzionato: ${reason}';
@@ -5017,6 +5123,9 @@ class _Translations$tasks$form$it extends Translations$tasks$form$en {
   @override
   String get dockerHelp =>
       'Un container Docker nuovo e blindato per esecuzione, eliminato dopo. Protegge meno di una VM: condivide un kernel Linux con gli altri tuoi container. Docker deve essere in esecuzione e l’immagine deve avere bash e gli strumenti elencati dalla verifica. Lascia vuota l’immagine per usare quella dei tuoi runner Docker.';
+  @override
+  String get dockerHelpMachine =>
+      'Un container Docker nuovo e blindato per esecuzione, eliminato dopo. Condivide un kernel Linux con gli altri tuoi container. Docker deve essere in esecuzione e l’immagine deve avere bash e gli strumenti elencati dalla verifica. Lascia vuota l’immagine per usare quella dei tuoi runner Docker.';
   @override
   String get profile => 'Profilo';
   @override
@@ -6044,9 +6153,13 @@ class _Translations$settings$launch$modes$it extends Translations$settings$launc
   @override
   String get windowAndMenuBar => 'Finestra + barra dei menu';
   @override
+  String get windowAndMenuBarMachine => 'Finestra + area di notifica';
+  @override
   String get windowOnly => 'Solo finestra';
   @override
   String get menuBarOnly => 'Solo barra dei menu';
+  @override
+  String get menuBarOnlyMachine => 'Solo area di notifica';
 }
 
 // Path: settings.launch.effects
@@ -6059,8 +6172,13 @@ class _Translations$settings$launch$effects$it extends Translations$settings$lau
   @override
   String get windowAndMenuBar => 'Apre una finestra della flotta e mantiene il ○ nella barra dei menu.';
   @override
+  String get windowAndMenuBarMachine => 'Apre una finestra della flotta e mantiene il ○ nell’area di notifica.';
+  @override
   String get windowOnly =>
       'Un\'app normale: nessuna icona nella barra dei menu; chiudendo la finestra si esce da kinhin.';
+  @override
+  String get windowOnlyMachine =>
+      'Un\'app normale: nessuna icona nell’area di notifica; chiudendo la finestra si esce da kinhin.';
   @override
   String get menuBarOnly => 'L\'app classica nella barra — aprire la finestra in qualsiasi momento dal menu.';
 }
@@ -6080,7 +6198,11 @@ class _Translations$settings$launch$loginFailed$it extends Translations$settings
   @override
   String notAdded({required Object reason}) => 'Impossibile aggiungere kinhin agli elementi di login: ${reason}';
   @override
+  String notAddedMachine({required Object reason}) => 'Impossibile impostare l’apertura di kinhin al login: ${reason}';
+  @override
   String notRemoved({required Object reason}) => 'Impossibile rimuovere kinhin dagli elementi di login: ${reason}';
+  @override
+  String notRemovedMachine({required Object reason}) => 'kinhin si apre ancora al login: ${reason}';
 }
 
 // Path: settings.reset.sandboxToo
@@ -6126,6 +6248,9 @@ class _Translations$settings$reset$summaries$it extends Translations$settings$re
   @override
   String get config =>
       'Elimina il file di configurazione, tutti i token salvati, i log e lo stato locale. VM, immagini, cache dei toolchain e daemon vengono conservati.';
+  @override
+  String get configMachine =>
+      'Elimina il file di configurazione, tutti i token salvati, i log e lo stato locale. Container, immagini, cache dei toolchain e daemon vengono conservati.';
   @override
   String get daemon =>
       'Arresta la flotta e rimuove il daemon in background. Tutto il resto viene conservato; `kinhin daemon install` lo reinstalla.';

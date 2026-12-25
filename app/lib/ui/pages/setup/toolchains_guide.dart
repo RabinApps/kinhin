@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../i18n/translations.g.dart';
 import '../../components/basics.dart';
 import '../../components/code_box.dart';
+import '../../components/on_mac.dart';
 import '../../components/open_target.dart';
 import '../../words/common_words.dart';
-import '../accounts/accounts_words.dart';
 
 /// "Every repo needs its own toolchains", with the three files to copy.
 class ToolchainsGuide extends StatefulWidget {

@@ -15,12 +15,16 @@
     "title": "Capacité de la flotte",
     "subtitle": "S’applique à tous les runtimes. Les modifications restent en attente jusqu’à ce que vous cliquiez sur Appliquer.",
     "maxRunners": "Nombre maximal de VM simultanées",
+    "maxRunnersMachine": "Nombre maximal d’instances simultanées",
     "minRunners": "Le moins gardés prêts",
     "runnersPerVm": "Jobs par VM",
+    "runnersPerVmMachine": "Jobs par instance",
     "pollInterval": "Chercher des jobs toutes les (s)",
     "autoResume": "Reprendre d’elle-même une fois la file vide",
     "ephemeral": "Une VM neuve pour chaque job (recommandé)",
+    "ephemeralMachine": "Une instance neuve pour chaque job (recommandé)",
     "eachVm": "Chaque VM",
+    "eachVmMachine": "Chaque instance",
     "cpuCores": "Cœurs CPU",
     "memory": "Mémoire (Go)",
     "keepFreeMac": "À garder libre pour votre Mac",
@@ -29,7 +33,9 @@
     "disk": "Disque (Go)",
     "sharesMacOs": "Les jobs partagent chaque VM macOS strict en tant qu'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job.",
     "heldByAccounts": "Limité à 1 : {names} ne peut pas partager une VM strict, donc chaque VM et chaque conteneur prend un seul job.",
+    "heldByAccountsMachine": "Limité à 1 : {names} ne peut pas partager une instance strict, donc chaque conteneur prend un seul job.",
     "noMacOsVm": "Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job.",
+    "noMacOsVmMachine": "Limité à 1 : avec strict, chaque conteneur prend un seul job.",
     "pollIntervalShort": "Chercher toutes les (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "S’applique sans redémarrage",
     "exceedsMost": "Dépasse « Maximum simultané » ({n})",
     "exceedsFleet": "Dépasse « Nombre maximal de VM simultanées » ({n})",
+    "exceedsFleetMachine": "Dépasse « Nombre maximal d’instances simultanées » ({n})",
     "totalExceedsFleet": "« Garder inactifs » totalise {total}, plus que « Nombre maximal de VM simultanées » ({n})",
+    "totalExceedsFleetMachine": "« Garder inactifs » totalise {total}, plus que « Nombre maximal d’instances simultanées » ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {

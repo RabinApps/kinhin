@@ -9,7 +9,8 @@
   "needsNewer": "Tasks run on this daemon, but adding, changing and checking one in the app needs a newer one. Until then, write tasks in config.yaml.",
   "empty": {
     "title": "No tasks yet",
-    "text": "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
+    "text": "Schedule a script or command. Each run gets a fresh VM or a sandbox with its own folder, deleted afterwards, except the artifacts you keep.",
+    "textMachine": "Schedule a script or command. Each run gets a fresh container or a sandbox with its own folder, deleted afterwards, except the artifacts you keep."
   },
   "caughtUp": "A scheduled run was missed. {name} ran once to catch up.",
   "missedRun": "{name} missed a scheduled run while kinhin was not running.",
@@ -102,6 +103,7 @@
       "other": "{n} tasks"
     },
     "places": "{sandboxed} sandboxed · {vm} in a VM · {unisolated} unisolated",
+    "placesMachine": "{sandboxed} sandboxed · {unisolated} unisolated",
     "docker": "{n} in Docker"
   },
   "list": {
@@ -224,6 +226,7 @@
     "running": "Checking on the runner…",
     "checked": "Checked {time}",
     "never": "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.",
+    "neverMachine": "Not checked yet. A check starts the task's container or sandbox once and runs the command as written.",
     "needsNewer": "Checking a task needs a newer daemon.",
     "failed": "The check did not work: {reason}",
     "found": "found",
@@ -359,6 +362,7 @@
     "image": "Image (optional)",
     "vmHelp": "A fresh Tart VM or Apple container per run, deleted afterwards. The image must be one `kinhin image prepare` built, and it must already have the tools the check lists.",
     "dockerHelp": "A fresh, locked-down Docker container per run, deleted afterwards. It is weaker than a VM: it shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.",
+    "dockerHelpMachine": "A fresh, locked-down Docker container per run, deleted afterwards. It shares one Linux kernel with your other containers. Docker must be running, and the image needs bash and the tools the check lists. Leave the image empty to use the one your Docker runners use.",
     "profile": "Profile",
     "generic": "Generic",
     "node": "Node",

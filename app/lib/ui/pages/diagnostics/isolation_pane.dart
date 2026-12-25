@@ -5,6 +5,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/health_controller.dart';
+import '../../components/on_mac.dart';
 import 'check_card.dart';
 import 'health_text.dart';
 import 'pane_frame.dart';
@@ -34,7 +35,7 @@ class IsolationPane extends StatelessWidget {
                 ? const []
                 : context.t.isolationChecks(
                     report,
-                    onMac: daemonOnMac(context),
+                    onMac: context.onMac,
                     unisolatedTasks: config == null
                         ? const []
                         : IsolationOverview(config, hasTart: false).unisolatedTasks,

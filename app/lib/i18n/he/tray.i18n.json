@@ -27,8 +27,11 @@
     "apiBudget": "מכסת ה-API של ה-forge עומדת להיגמר; הבדיקות מואטות עד שתתאפס בשעה {time}"
   },
   "instances": "VM",
+  "instancesMachine": "מופעים",
   "noInstances": "  (אין VM)",
+  "noInstancesMachine": "  (אין מופעים)",
   "deleteHint": "(לחצו על VM כדי למחוק אותו — עם אישור תחילה)",
+  "deleteHintMachine": "(לחצו על מופע כדי למחוק אותו — עם אישור תחילה)",
   "taskRunning": "  פועל: {name} · {place}",
   "taskNext": "  הבא: {name} · {when}",
   "taskFailed": "  כשל אחרון: {name} · {time}",

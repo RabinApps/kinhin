@@ -15,6 +15,7 @@ import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
@@ -44,11 +45,15 @@ class TaskTiles extends StatelessWidget {
     final tiles = t.tasks.tiles;
     final overview = TaskOverview(list);
     final docker = overview.running[TaskListReplyTaskPlace.docker]!;
-    final places = tiles.places(
-      sandboxed: overview.runningSandboxed,
-      vm: overview.running[TaskListReplyTaskPlace.virtualMachine]!,
-      unisolated: overview.running[TaskListReplyTaskPlace.unisolated]!,
-    );
+    final sandboxed = overview.runningSandboxed;
+    final unisolated = overview.running[TaskListReplyTaskPlace.unisolated]!;
+    final places = context.onMac
+        ? tiles.places(
+            sandboxed: sandboxed,
+            vm: overview.running[TaskListReplyTaskPlace.virtualMachine]!,
+            unisolated: unisolated,
+          )
+        : tiles.placesMachine(sandboxed: sandboxed, unisolated: unisolated);
     final parts = [
       (
         tiles.nextRun,

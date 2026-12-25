@@ -43,6 +43,7 @@
     "unusedImages": "Ungenutzte Images",
     "capacity": "Kapazität",
     "capacityDetail": "{vms} VMs · {slots} Job-Slots — {limit}",
+    "capacityDetailMachine": "{vms} Instanzen · {slots} Job-Slots — {limit}",
     "diskPressure": "Speicherdruck",
     "diskPressureDetail": "{free} GB frei, eine neue {runtime}-Instanz braucht {disk} GB + {reserve} GB Reserve – die Flotte hält neue Starts zurück",
     "isolation": "Isolation & Transport",
@@ -94,6 +95,12 @@
     "notChecked": "von diesem Daemon nicht geprüft",
     "engine": "Sandbox-Engine",
     "engineUnused": "nicht geprüft – nichts in der Konfiguration verwendet die Sandbox",
+    "usersInstalled": {
+      "one": "{n} installiert",
+      "other": "{n} installiert"
+    },
+    "usersBroken": "installiert, mit Problemen",
+    "usersNeeded": "nicht installiert – eine Aufgabe braucht sie",
     "sharedGuests": "Geteilte Gäste",
     "sharedGuestsDetail": "Runner können die Zugangsdaten der anderen lesen: {names}",
     "unisolated": "Unisolierte Routen und Aufgaben",
@@ -170,6 +177,7 @@
       "one": "{n} Zeile",
       "other": "{n} Zeilen"
     },
+    "matching": "Passende Zeilen: {n} von {total}",
     "empty": "Noch keine Log-Zeilen.",
     "noMatch": "Keine passenden Zeilen.",
     "output": "Log-Ausgabe",
@@ -194,7 +202,7 @@
   "benchmarks": {
     "title": "Benchmark ausführen",
     "subtitleMac": "Misst, wie schnell Runtimes booten, Workloads laufen und Toolchains installiert werden. Temporäre VMs und Container werden anschließend entfernt.",
-    "subtitleMachine": "Misst, wie schnell auf diesem Rechner Runtimes booten, Workloads laufen und Toolchains installiert werden. Temporäre VMs und Container werden anschließend entfernt.",
+    "subtitleMachine": "Misst, wie schnell auf diesem Rechner Runtimes booten, Workloads laufen und Toolchains installiert werden. Temporäre Container werden anschließend entfernt.",
     "lastRun": "Letzter Lauf {when} auf {chip}",
     "quick": "Schnell",
     "thorough": "Gründlich",
@@ -205,7 +213,12 @@
       "one": "Die Flotte hat {n} aktive VM. Sie wird während des Benchmarks pausiert und danach fortgesetzt; ausgelastete VMs beenden zuerst ihre Jobs.",
       "other": "Die Flotte hat {n} aktive VMs. Sie wird während des Benchmarks pausiert und danach fortgesetzt; ausgelastete VMs beenden zuerst ihre Jobs."
     },
+    "confirmLiveMachine": {
+      "one": "Die Flotte hat {n} aktive Instanz. Sie wird während des Benchmarks pausiert und danach fortgesetzt; ausgelastete Instanzen beenden zuerst ihre Jobs.",
+      "other": "Die Flotte hat {n} aktive Instanzen. Sie wird während des Benchmarks pausiert und danach fortgesetzt; ausgelastete Instanzen beenden zuerst ihre Jobs."
+    },
     "confirmIdle": "Der Benchmark erstellt temporäre VMs und Container und entfernt sie am Ende wieder.",
+    "confirmIdleMachine": "Der Benchmark erstellt temporäre Container und entfernt sie am Ende wieder.",
     "confirm": "Ausführen",
     "startFailed": "Benchmark konnte nicht gestartet werden",
     "cancelFailed": "Benchmark konnte nicht gestoppt werden",
@@ -272,6 +285,7 @@
     "videoTitle": "Video erstellen",
     "videoSubtitle": "Launch-Videos, in einem Container gebaut",
     "makeVideo": "Video erstellen…",
-    "videoHint": "Der erste Build lädt das Video-Image herunter."
+    "videoHint": "Der erste Build lädt das Video-Image herunter.",
+    "notInDaemon": "Dieser Daemon kann das noch nicht."
   }
 }

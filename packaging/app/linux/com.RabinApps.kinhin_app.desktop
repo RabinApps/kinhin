@@ -1,6 +1,5 @@
 [Desktop Entry]
 Type=Application
-Version=1.5
 Name=Kinhin
 GenericName=CI runner manager
 Comment=Run CI jobs on this machine, each in its own clean room

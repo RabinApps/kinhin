@@ -14,12 +14,14 @@ import '../../state/app_preferences.dart';
 import '../../state/config_controller.dart';
 import '../../state/daemon_controller.dart';
 import '../../state/fleet_controller.dart';
+import '../../state/host_controller.dart';
 import '../../state/logs_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../../state/tasks_controller.dart';
 import '../components/app_dialog.dart';
+import '../components/on_mac.dart';
 import '../components/run_action.dart';
 import '../pages/fleet/fleet_actions.dart' as fleet_actions;
 import '../sheets/support_sheet.dart';
@@ -60,7 +62,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   late final AppPreferences _preferences = context.read<AppPreferences>();
   late final UpdateController _updates = context.read<UpdateController>();
   late final Listenable _sources = Listenable.merge([
-    _fleet, _config, _setup, _tasks, _preferences, _updates, _daemon, _settings, //
+    _fleet, _config, _setup, _tasks, _preferences, _updates, _daemon, _settings, context.read<HostController>(), //
   ]);
   late final Timer _taskTimer;
   late Translations _words;
@@ -114,6 +116,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
       updates: _updates,
       actions: this,
       now: DateTime.now(),
+      onMac: context.isOnMac,
     );
     if (_shown case final shown? when shown.looksLike(menu)) return;
     _shown = menu;

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import 'basics.dart';
 
 /// A switch, for a setting that applies at once. The words beside it say what it switches; [label] says it to a screen
 /// reader.
@@ -84,18 +85,21 @@ class AppCheckbox extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
-              ExcludeFocus(
-                child: SizedBox.square(
-                  dimension: 20,
-                  child: Checkbox(
-                    value: value,
-                    onChanged: onChanged == null ? null : (_) => onChanged!(!value),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                    activeColor: colors.accent,
-                    checkColor: colors.onAccent,
-                    side: BorderSide(color: colors.ink.withValues(alpha: 0.45), width: 1.4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              FirstLineMark(
+                style: text.bodyMedium!,
+                child: ExcludeFocus(
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: Checkbox(
+                      value: value,
+                      onChanged: onChanged == null ? null : (_) => onChanged!(!value),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      activeColor: colors.accent,
+                      checkColor: colors.onAccent,
+                      side: BorderSide(color: colors.ink.withValues(alpha: 0.45), width: 1.4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                    ),
                   ),
                 ),
               ),

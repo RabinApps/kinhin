@@ -207,6 +207,13 @@ final class FleetOverview {
     required this.budgetBackAt,
   });
 
+  /// The accounts with waiting jobs, which are the ones with something to requeue or skip. An account that the daemon did
+  /// not count, such as one whose forge did not answer, is there as long as anything waits.
+  List<AttachedForge> get accountsWithQueue => [
+    for (final account in status.forges ?? const <AttachedForge>[])
+      if ((status.queueByForge?[account.account] ?? queueTotal) > 0) account,
+  ];
+
   /// The daemon's word for looking less often because a forge allows few more requests.
   static const budgetLow = 'API budget low';
 
@@ -335,6 +342,10 @@ String? fleetError(FleetStatus? status) => status?.lastError == configAlert(stat
 bool isIsolationError(FleetStatus? status) => (status?.alerts ?? const []).any(
   (alert) => const {'isolation', 'host-sandbox'}.contains(alert.source) && alert.message == status?.lastError,
 );
+
+/// Whether the [fleetError] is about an account's token, so that the Accounts page helps.
+bool isTokenError(FleetStatus? status) =>
+    (status?.alerts ?? const []).any((alert) => alert.source == 'credentials' && alert.message == status?.lastError);
 
 /// Whether the daemon runs without a fleet, because it could not load the settings or the tokens. Then the last error
 /// says why.

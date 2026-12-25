@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
@@ -11,6 +12,7 @@ import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
 import 'package:kinhin_app/ui/pages/diagnostics/log_find.dart';
+import 'package:kinhin_app/ui/theme/colors.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,6 +78,12 @@ void main() {
       expect(find.textContaining('probes run when you open Diagnostics'), findsOneWidget);
       expect(find.text('10 cores · 32 GB RAM · 210 GB free · Apple silicon'), findsOneWidget);
       expect(find.textContaining("⚠ tag 'latest' is mutable"), findsOneWidget);
+      // Amber words never have a green dot.
+      final dot = find.descendant(
+        of: find.ancestor(of: find.text('Base image (macOS VMs)'), matching: find.byType(RowBox)),
+        matching: find.byType(StatusDot),
+      );
+      expect(tester.widget<StatusDot>(dot).color, tester.element(dot).colors.warn);
       client.connection.failOnce = _busy;
       await tester.tap(_button('Re-check'));
       await tester.pump(Duration.zero);
@@ -180,6 +188,8 @@ void main() {
       await tester.enterText(find.byType(TextField), 'image');
       await tester.pumpAndSettle();
       expect(find.text('forge: forge poll slow (2.4s)'), findsNothing);
+      expect(find.text('Matching lines: 1 of 4'), findsOneWidget);
+      expect(find.text('4 lines'), findsNothing);
       await tester.enterText(find.byType(TextField), 'nothing like it');
       await tester.pumpAndSettle();
       expect(find.text('No lines match.'), findsOneWidget);
@@ -588,6 +598,27 @@ void main() {
     });
   });
 
+  testWidgets('a daemon that lists no containers shows no empty card', (tester) async {
+    client.connection.failure = const DaemonTooOld();
+    await open(tester, DiagnosticsPane.containers);
+    expect(find.textContaining('needs a newer daemon'), findsOneWidget);
+    expect(_button('Refresh'), findsNothing);
+    client.connection.failure = null;
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(_button('Refresh'), findsOneWidget);
+  });
+
+  testWidgets('a daemon without the tools offers none of them, and says so', (tester) async {
+    client.jobs.unavailable.addAll([JobKind.testWorkflow, JobKind.makeVideo]);
+    await open(tester, DiagnosticsPane.tools);
+    expect(find.text('Test a workflow'), findsOneWidget);
+    expect(find.text("This daemon can't do this yet."), findsNWidgets(2));
+    expect(_button('Choose Workflow File…'), findsNothing);
+    expect(_button('Make a Video…'), findsNothing);
+    expect(find.textContaining('download the video image'), findsNothing);
+  });
+
   testWidgets('the tools open their sheets', (tester) async {
     desktop.choice = '/web/build.yml';
     await open(tester, DiagnosticsPane.tools);
@@ -607,6 +638,23 @@ void main() {
         open: (tester) => _show(tester, pane),
       );
     }
+
+    testLayout('diagnostics tools that the daemon does not have', () {
+      final old = FakeKinhinClient(DemoFleet.running);
+      old.jobs.unavailable.addAll(JobKind.values);
+      return old;
+    }, open: (tester) => _show(tester, DiagnosticsPane.tools));
+
+    testLayout(
+      'a search in the logs',
+      () => FakeKinhinClient(DemoFleet.running),
+      open: (tester) async {
+        await _show(tester, DiagnosticsPane.logs);
+        await tester.enterText(find.byType(TextField), 'image');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('4'), findsAtLeast(1));
+      },
+    );
 
     testLayout(
       'the find bar of the logs',

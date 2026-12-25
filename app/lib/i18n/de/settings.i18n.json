@@ -14,23 +14,31 @@
     "shows": "Was kinhin beim Start zeigt",
     "modes": {
       "windowAndMenuBar": "Fenster + Menüleiste",
+      "windowAndMenuBarMachine": "Fenster + System-Tray",
       "windowOnly": "Nur Fenster",
-      "menuBarOnly": "Nur Menüleiste"
+      "menuBarOnly": "Nur Menüleiste",
+      "menuBarOnlyMachine": "Nur System-Tray"
     },
     "effects": {
       "windowAndMenuBar": "Öffnet ein Flottenfenster und behält das ○ in der Menüleiste.",
+      "windowAndMenuBarMachine": "Öffnet ein Flottenfenster und behält das ○ im System-Tray.",
       "windowOnly": "Eine normale App – kein Menüleistensymbol; das Schließen des Fensters beendet kinhin.",
+      "windowOnlyMachine": "Eine normale App – kein Symbol im System-Tray; das Schließen des Fensters beendet kinhin.",
       "menuBarOnly": "Die klassische Tray-App – öffne das Fenster jederzeit über das Menü."
     },
     "noMenuBar": "Dieser Desktop zeigt keine Menüleistensymbole. Unter GNOME ergänzt sie die Erweiterung AppIndicator.",
+    "noMenuBarMachine": "Dieser Desktop zeigt keine Symbole im System-Tray. Unter GNOME ergänzt sie die Erweiterung AppIndicator.",
     "atLogin": "kinhin bei der Anmeldung starten",
     "notInstalled": "Gilt für die installierte kinhin.app.",
+    "notInstalledMachine": "Gilt für die installierte App.",
     "startFleet": "Flotte bei der Anmeldung starten",
     "loginFailed": {
       "title": "Beim Anmelden öffnen",
       "needsApproval": "kinhin braucht deine Genehmigung, um bei der Anmeldung zu öffnen. Genehmige es in Systemeinstellungen → Allgemein → Anmeldeobjekte.",
       "notAdded": "kinhin konnte nicht zu deinen Anmeldeobjekten hinzugefügt werden: {reason}",
-      "notRemoved": "kinhin konnte nicht aus deinen Anmeldeobjekten entfernt werden: {reason}"
+      "notAddedMachine": "kinhin konnte nicht zum Öffnen bei der Anmeldung eingerichtet werden: {reason}",
+      "notRemoved": "kinhin konnte nicht aus deinen Anmeldeobjekten entfernt werden: {reason}",
+      "notRemovedMachine": "kinhin wird weiterhin bei der Anmeldung geöffnet: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "Befehlszeilenwerkzeug",
     "subtitle": "`kinhin` im Terminal verwenden.",
+    "subtitleMachine": "`kinhin` in einem Terminal verwenden.",
     "installed": "Installiert",
     "otherCopy": "Verweist auf eine andere Kopie von kinhin",
     "foreign": "Ein anderes kinhin ist bereits installiert",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. kinhin lässt es unverändert.",
     "linksInto": "Verknüpft den Befehl in {folder}.",
     "noFolder": "Kein beschreibbarer Ordner: /opt/homebrew/bin, /usr/local/bin oder ~/.local/bin.",
+    "noFolderMachine": "Kein beschreibbarer Ordner: /usr/local/bin oder ~/.local/bin.",
     "notBundled": "In der installierten kinhin.app verfügbar.",
+    "notBundledMachine": "In der installierten App verfügbar.",
     "needsMove": "Bewege kinhin zuerst in den Ordner „Programme“.",
     "install": "Befehlszeilenwerkzeug installieren",
     "useThisCopy": "Diese Kopie verwenden",
     "pathHint": "Falls Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu.",
+    "pathHintMachine": "Falls dein Terminal kinhin nicht findet, füge ~/.local/bin zu deinem PATH hinzu.",
     "failed": "Verknüpfung konnte nicht erstellt werden"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "Die Deinstallation hält die Flotte an. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
     "confirmTitle": "Daemon deinstallieren?",
     "confirmMessage": "Die Flotte wird angehalten, ihre VMs werden gelöscht und laufende Jobs abgebrochen. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
+    "confirmMessageMachine": "Die Flotte wird angehalten, ihre Instanzen werden gelöscht und laufende Jobs abgebrochen. kinhin installiert den Daemon beim nächsten Öffnen erneut.",
     "confirm": "Deinstallieren",
     "binaryMissing": "der Daemon-LaunchAgent ist installiert, aber seine Binärdatei fehlt – führe `kinhin daemon uninstall` aus, um ihn zu entfernen",
+    "binaryMissingMachine": "der Hintergrund-Daemon ist installiert, aber seine Binärdatei fehlt – führe `kinhin daemon uninstall` aus, um ihn zu entfernen",
     "mismatch": "Der Hintergrunddienst läuft mit {daemon}, diese App ist {app}.",
     "olderBuild": "Der Hintergrunddienst läuft mit einem älteren Build als diese App ({app}).",
     "useThisCopy": "Kopie dieser App verwenden"
@@ -172,12 +186,8 @@
     "installWith": "Installiere die Sandbox-Benutzer und ihre Tools im Terminal (ein Befehl):",
     "repairWith": "Repariere sie im Terminal (ein Befehl):",
     "copyCommand": "Befehl kopieren",
-    "uninstall": "Sandbox deinstallieren",
-    "uninstallHint": "Entfernt die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner. Fragt nach deinem Administratorpasswort.",
-    "uninstallFailed": "Sandbox konnte nicht deinstalliert werden",
-    "confirmTitle": "Sandbox-Benutzer entfernen?",
-    "confirmMessage": "Dadurch werden die Sandbox-Benutzer von kinhin (_kinhinsb*), ihre Benutzerordner und ihre sudoers-Regel entfernt. Strikte Sandbox-Aufgaben brauchen sie; sie laufen erst wieder, wenn `kinhin sandbox setup` erneut ausgeführt wurde. Das kann nicht rückgängig gemacht werden.",
-    "confirm": "Entfernen"
+    "removal": "den Befehl, der die Sandbox-Benutzer entfernt",
+    "removeWith": "Um die Sandbox-Benutzer (_kinhinsb*) und ihre Benutzerordner zu entfernen, führe das im Terminal aus. Es fragt nach deinem Administratorpasswort und kann nicht rückgängig gemacht werden. Strikte Sandbox-Aufgaben brauchen diese Benutzer; sie laufen erst wieder, wenn `kinhin sandbox setup` erneut ausgeführt wurde."
   },
   "reset": {
     "title": "Zurücksetzen",
@@ -199,6 +209,7 @@
       "message": "Der Umfang „Alles“ entfernt auch die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Entfernen"
     },
+    "sandboxByHand": "Nur ein Administrator kann die Sandbox-Benutzer entfernen. Falls sie zurückbleiben, führe das im Terminal aus:",
     "scopes": {
       "config": "Konfiguration & Zugangsdaten",
       "daemon": "Daemon",
@@ -207,6 +218,7 @@
     },
     "summaries": {
       "config": "Löscht die Konfigurationsdatei, jedes gespeicherte Token, Logs und den lokalen Zustand. VMs, Images, der Toolchain-Cache und der Daemon bleiben erhalten.",
+      "configMachine": "Löscht die Konfigurationsdatei, jedes gespeicherte Token, Logs und den lokalen Zustand. Container, Images, der Toolchain-Cache und der Daemon bleiben erhalten.",
       "daemon": "Stoppt die Flotte und entfernt den Hintergrund-Daemon. Alles andere bleibt erhalten; `kinhin daemon install` installiert ihn erneut.",
       "sandbox": "Entfernt die Sandbox-Benutzer von kinhin (_kinhinsb*) und ihre Benutzerordner unter /private/var/kinhin-sandbox. Alles andere bleibt erhalten; `kinhin sandbox setup` legt sie wieder an.",
       "allMac": "Setzt alles auf den Auslieferungszustand zurück: Konfiguration, Tokens, Logs, Zustand, den Daemon, alle VMs und Images, den Toolchain-Cache und die Sandbox-Benutzer von kinhin.",

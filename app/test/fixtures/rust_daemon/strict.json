@@ -74,7 +74,7 @@
       },
       "host": {
         "memoryTotalGB": 15.7099609375,
-        "memoryUsedGB": 0.6796875
+        "memoryUsedGB": 0.611328125
       },
       "jobCapacity": 1,
       "paused": false,
@@ -242,7 +242,7 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 47 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 44 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -294,7 +294,7 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 47,
+        "freeDiskGB": 44,
         "logicalCores": 4,
         "memoryGB": 15
       },
@@ -493,6 +493,13 @@
   },
   "isolation_status": {
     "payload": {
+      "accountRefusals": [
+        {
+          "code": "privateServer",
+          "name": "gitea",
+          "reason": "isolation: strict refuses this: 192.168.1.5 is on this machine or a private network, which a strict runner cannot reach, so it could never register. Set isolation: shared to use it (at the top level for an account with many repositories) (docs/isolation.md)"
+        }
+      ],
       "engine": [
         {
           "detail": "22.24.0",

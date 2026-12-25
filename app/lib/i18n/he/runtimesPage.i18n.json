@@ -15,12 +15,16 @@
     "title": "קיבולת הצי",
     "subtitle": "חל על כל הסביבות. השינויים ממתינים עד שתלחצו על ״החלה״.",
     "maxRunners": "מספר מרבי של VM בו-זמנית",
+    "maxRunnersMachine": "מספר מרבי של מופעים בו-זמנית",
     "minRunners": "הכי פחות נשמרים מוכנים",
     "runnersPerVm": "משימות לכל VM",
+    "runnersPerVmMachine": "משימות לכל מופע",
     "pollInterval": "חיפוש משימות כל (שנ׳)",
     "autoResume": "לחדש מעצמו כשהתור ריק",
     "ephemeral": "VM חדש לכל משימה (מומלץ)",
+    "ephemeralMachine": "מופע חדש לכל משימה (מומלץ)",
     "eachVm": "כל VM",
+    "eachVmMachine": "כל מופע",
     "cpuCores": "ליבות CPU",
     "memory": "זיכרון (GB)",
     "keepFreeMac": "להשאיר פנוי ל-Mac שלכם",
@@ -29,7 +33,9 @@
     "disk": "דיסק (GB)",
     "sharesMacOs": "עבודות חולקות כל VM של macOS במצב strict כמשתמשי אורח נפרדים ללא sudo, בלי גבול VM ביניהן. כל VM של Linux וכל קונטיינר מקבל עבודה אחת.",
     "heldByAccounts": "מוגבל ל-1: {names} לא יכול לחלוק VM במצב strict, ולכן כל VM וכל קונטיינר מקבל עבודה אחת.",
+    "heldByAccountsMachine": "מוגבל ל-1: {names} לא יכול לחלוק מופע במצב strict, ולכן כל קונטיינר מקבל עבודה אחת.",
     "noMacOsVm": "מוגבל ל-1: במצב strict משותפות רק מכונות VM של macOS. כל VM של Linux וכל קונטיינר מקבל עבודה אחת.",
+    "noMacOsVmMachine": "מוגבל ל-1: במצב strict כל קונטיינר מקבל עבודה אחת.",
     "pollIntervalShort": "חיפוש כל (שנ׳)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "חל ללא הפעלה מחדש",
     "exceedsMost": "חורג מ״מרבי בו-זמנית״ ({n})",
     "exceedsFleet": "חורג מ״מספר מרבי של VM בו-זמנית״ ({n})",
+    "exceedsFleetMachine": "חורג מ״מספר מרבי של מופעים בו-זמנית״ ({n})",
     "totalExceedsFleet": "״לשמור פנויים״ מסתכם ב-{total}, יותר מ״מספר מרבי של VM בו-זמנית״ ({n})",
+    "totalExceedsFleetMachine": "״לשמור פנויים״ מסתכם ב-{total}, יותר מ״מספר מרבי של מופעים בו-זמנית״ ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {

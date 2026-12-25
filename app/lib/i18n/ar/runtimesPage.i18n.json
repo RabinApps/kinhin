@@ -15,12 +15,16 @@
     "title": "سعة الأسطول",
     "subtitle": "تنطبق على كل بيئات التشغيل. تبقى التغييرات معلّقة إلى أن تضغط «تطبيق».",
     "maxRunners": "أكبر عدد من VMs في وقت واحد",
+    "maxRunnersMachine": "أكبر عدد من النسخ في وقت واحد",
     "minRunners": "أقل عدد مُبقى جاهزًا",
     "runnersPerVm": "المهام لكل VM",
+    "runnersPerVmMachine": "المهام لكل نسخة",
     "pollInterval": "البحث عن مهام كل (ث)",
     "autoResume": "الاستئناف من تلقاء نفسه عندما يصبح الطابور فارغًا",
     "ephemeral": "VM جديدة لكل مهمة (موصى به)",
+    "ephemeralMachine": "نسخة جديدة لكل مهمة (موصى به)",
     "eachVm": "كل VM",
+    "eachVmMachine": "كل نسخة",
     "cpuCores": "أنوية CPU",
     "memory": "الذاكرة (GB)",
     "keepFreeMac": "المتروك متاحًا لجهاز Mac الخاص بك",
@@ -29,7 +33,9 @@
     "disk": "القرص (GB)",
     "sharesMacOs": "تتشارك المهام كل VM من macOS في وضع strict كمستخدمين ضيوف منفصلين بدون sudo، ولا توجد حدود VM بينها. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة.",
     "heldByAccounts": "مثبّت على 1: لا يمكن لـ {names} مشاركة VM في وضع strict، لذلك تنفّذ كل VM وكل حاوية مهمة واحدة.",
+    "heldByAccountsMachine": "مثبّت على 1: لا يمكن لـ {names} مشاركة نسخة في وضع strict، لذلك تنفّذ كل حاوية مهمة واحدة.",
     "noMacOsVm": "مثبّت على 1: لا يشارك وضع strict إلا أجهزة VM من macOS. تنفّذ كل VM من Linux وكل حاوية مهمة واحدة.",
+    "noMacOsVmMachine": "مثبّت على 1: في وضع strict تنفّذ كل حاوية مهمة واحدة.",
     "pollIntervalShort": "البحث كل (ث)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "يسري دون إعادة تشغيل",
     "exceedsMost": "يتجاوز «أكبر عدد في وقت واحد» ({n})",
     "exceedsFleet": "يتجاوز «أكبر عدد من VMs في وقت واحد» ({n})",
+    "exceedsFleetMachine": "يتجاوز «أكبر عدد من النسخ في وقت واحد» ({n})",
     "totalExceedsFleet": "مجموع «إبقاء خاملة» هو {total}، أي أكثر من «أكبر عدد من VMs في وقت واحد» ({n})",
+    "totalExceedsFleetMachine": "مجموع «إبقاء خاملة» هو {total}، أي أكثر من «أكبر عدد من النسخ في وقت واحد» ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {

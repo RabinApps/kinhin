@@ -27,30 +27,36 @@ extension RuntimesText on Translations {
   String toolName(RuntimeId runtime) => runtime == RuntimeId.tart ? 'tart' : runtimeShortName(runtime);
 
   /// What is wrong with a number of idle runners.
-  String idleProblem(IdleIssue issue) => switch (issue) {
-    IdleIssue(floor: IdleFloor.total, :final wanted, :final allowed) => runtimesPage.idle.totalExceedsFleet(
-      total: wanted,
-      n: allowed,
-    ),
-    IdleIssue(limit: IdleLimit.fleet, :final allowed) => runtimesPage.idle.exceedsFleet(n: allowed),
+  String idleProblem(IdleIssue issue, {required bool onMac}) => switch (issue) {
+    IdleIssue(floor: IdleFloor.total, :final wanted, :final allowed) =>
+      (onMac ? runtimesPage.idle.totalExceedsFleet.call : runtimesPage.idle.totalExceedsFleetMachine.call)(
+        total: wanted,
+        n: allowed,
+      ),
+    IdleIssue(limit: IdleLimit.fleet, :final allowed) =>
+      onMac ? runtimesPage.idle.exceedsFleet(n: allowed) : runtimesPage.idle.exceedsFleetMachine(n: allowed),
     IdleIssue(limit: IdleLimit.macOsVms, :final allowed) => runtimesPage.idle.macOsLimit(n: allowed),
     IdleIssue(:final allowed) => runtimesPage.idle.exceedsMost(n: allowed),
   };
 
   /// [idleProblem] with the name of what it is about, for a place far from the number.
-  String idleProblemWithName(IdleIssue issue) {
+  String idleProblemWithName(IdleIssue issue, {required bool onMac}) {
     final runtime = runtimeOfFloor(issue.floor);
-    if (runtime == null) return idleProblem(issue);
-    return runtimesPage.idle.about(name: issue.name ?? runtimeName(runtime), problem: idleProblem(issue));
+    if (runtime == null) return idleProblem(issue, onMac: onMac);
+    return runtimesPage.idle.about(
+      name: issue.name ?? runtimeName(runtime),
+      problem: idleProblem(issue, onMac: onMac),
+    );
   }
 
   /// What several jobs per VM do under strict isolation.
-  String strictSharingText(StrictSharing sharing) => switch (sharing) {
+  String strictSharingText(StrictSharing sharing, {required bool onMac}) => switch (sharing) {
     SharesMacOsVms() => runtimesPage.capacity.sharesMacOs,
-    NoMacOsVm() => runtimesPage.capacity.noMacOsVm,
-    HeldByAccounts(:final accounts) => runtimesPage.capacity.heldByAccounts(
-      names: [for (final (name, forge) in accounts) '$name ($forge)'].join(', '),
-    ),
+    NoMacOsVm() => onMac ? runtimesPage.capacity.noMacOsVm : runtimesPage.capacity.noMacOsVmMachine,
+    HeldByAccounts(:final accounts) =>
+      (onMac ? runtimesPage.capacity.heldByAccounts.call : runtimesPage.capacity.heldByAccountsMachine.call)(
+        names: [for (final (name, forge) in accounts) '$name ($forge)'].join(', '),
+      ),
   };
 
   /// Why a reference cannot be a base image.

@@ -6,6 +6,7 @@ import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
+import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
@@ -239,6 +240,16 @@ void main() {
     await press(tester, buttonNamed('Back'));
     await press(tester, buttonNamed('Cancel'));
     await _finishJob(tester);
+  });
+
+  testWidgets('a config that does not load is repaired in the wizard', (tester) async {
+    final client = _client()..config.problem = 'line 4: unknown key';
+    await _open(tester, client);
+    // The sentence names the button beside it, not a page that the wizard does not show.
+    expect(find.text('config.yaml has a problem — line 4: unknown key. Fix it with Edit YAML…'), findsOneWidget);
+    await press(tester, buttonNamed('Edit YAML…'));
+    expect(find.byType(AppSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('switches the only Linux runtime on, and the user can switch it off', (tester) async {
@@ -676,6 +687,7 @@ void main() {
       await press(tester, find.widgetWithText(ForgeChip, 'GitHub'));
     },
   );
+  testLayout('Setup with a config that does not load', () => _client()..config.problem = 'line 4: unknown key');
   testLayout(
     'Setup, step 2',
     _client,

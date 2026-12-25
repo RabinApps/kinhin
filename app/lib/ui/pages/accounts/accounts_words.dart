@@ -1,21 +1,12 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/host_info.dart';
 import '../../../state/account_status.dart';
 import '../../../state/accounts_form.dart';
-import '../../../state/host_controller.dart';
 import '../../theme/colors.dart';
 import '../../words/common_words.dart';
 import 'token_needs.dart';
-
-/// Whether the texts can say "Mac" and "Keychain".
-extension HostOfContext on BuildContext {
-  /// Whether the daemon runs on a Mac.
-  bool get onMac => select((HostController host) => host.value?.system == HostSystem.macos);
-}
 
 /// The words of the Accounts page. The setup wizard uses them too.
 extension AccountsWords on Translations {

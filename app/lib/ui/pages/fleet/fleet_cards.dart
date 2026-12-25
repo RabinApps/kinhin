@@ -64,7 +64,13 @@ class RuntimeCard extends StatelessWidget {
     title: context.t.runtimeName(lane.runtime),
     subtitle: context.t.laneSummary(lane),
     trailing: switch (lane.health) {
-      final health? => Padding(padding: const EdgeInsets.all(6), child: StatusDot(context.colors.ofHealth(health))),
+      final health? => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: FirstLineMark(
+          style: Theme.of(context).textTheme.titleMedium!,
+          child: StatusDot(context.colors.ofHealth(health)),
+        ),
+      ),
       null => null,
     },
     children: [
@@ -100,8 +106,9 @@ class _InstanceRow extends StatelessWidget {
     void open() => showPipeline(context, instance.id, runtime: runtime);
     return AppRow(
       onClick: instance.hasPipeline ? open : null,
-      leading: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+      leading: FirstLineMark(
+        style: Theme.of(context).textTheme.labelLarge!,
+        hasBadge: true,
         child: StatusDot(colors.ofHealth(instance.health)),
       ),
       title: instance.id,

@@ -59,6 +59,8 @@ H.264 is fine. A few hundred KB to a few MB each is small enough to commit.
 
 - **Where the story starts.** An app clip may have a `<clip>.json` beside it, `{"demoStartsAt": 4.5}`. That is the second into
   the recording where the interesting part begins, so the scene skips what comes before.
+- **The window's buttons.** The laptop frame hides the toolbar buttons at the top left of an app clip. If your window has none there,
+  set `cover: false` on the clip in `adapter.yml`, so nothing of your app is painted over.
 - **Named regions (targets).** A clip in `adapter.yml` may name boxes of its picture, as `[x0, y0, x1, y1]` from 0 to 1 across the
   recording: `app: { kind: app, targets: { fleet: [0.17, 0.69, 0.83, 0.94] } }`. A video's [camera, focus and cursor](video-config.md#camera-on-recordings)
   can then say `target: fleet` instead of coordinates, so a redesigned screen is fixed once, here.

@@ -23,8 +23,11 @@
     "apiBudget": "API-Budget des Forge wird knapp; bis es um {time} zurückgesetzt wird, wird seltener abgefragt"
   },
   "instances": "VMs",
+  "instancesMachine": "Instanzen",
   "noInstances": "  (keine VMs)",
+  "noInstancesMachine": "  (keine Instanzen)",
   "deleteHint": "(Klick auf eine VM löscht sie – mit Rückfrage)",
+  "deleteHintMachine": "(Klick auf eine Instanz löscht sie – mit Rückfrage)",
   "taskRunning": "  Läuft: {name} · {place}",
   "taskNext": "  Nächste: {name} · {when}",
   "taskFailed": "  Zuletzt fehlgeschlagen: {name} · {time}",

@@ -1,6 +1,6 @@
 {
   "name": "kinhin",
-  "description": "kinhin's menu bar app on its scripted demo fleet, and its CLI. The recorders need a Mac; the committed clips in reference/ let anyone build the video without one.",
+  "description": "kinhin's menu bar app on its scripted demo fleet, and its CLI. The recorders of `app` need a Mac, the one of `app-flutter` (the app that replaces it) needs Linux; the committed clips in reference/ let anyone build the video without one.",
   "captions": {
     "burn": false
   },
@@ -24,6 +24,25 @@
           0.035,
           0.955,
           0.23
+        ]
+      }
+    },
+    "app-flutter": {
+      "kind": "app",
+      "record": "record-app-flutter.sh",
+      "cover": false,
+      "targets": {
+        "runtimes": [
+          0.2455,
+          0.25,
+          0.9645,
+          0.969
+        ],
+        "fleet": [
+          0.232,
+          0.03,
+          0.975,
+          0.24
         ]
       }
     },
@@ -62,6 +81,18 @@
       "tool": "sshpass",
       "why": "record-app-in-tart.sh password login (or use an ssh key)",
       "how": "brew install sshpass",
+      "optional": true
+    },
+    {
+      "tool": "flutter",
+      "why": "record-app-flutter.sh",
+      "how": "docs.flutter.dev/get-started",
+      "optional": true
+    },
+    {
+      "tool": "Xvfb",
+      "why": "record-app-flutter.sh (Linux)",
+      "how": "apt install xvfb xdotool dbus",
       "optional": true
     }
   ]

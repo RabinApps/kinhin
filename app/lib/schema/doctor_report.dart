@@ -25,6 +25,10 @@ final class DoctorReport {
   /// Whether the daemon did not check [part].
   bool skips(DoctorPart part) => reply.notChecked.contains(part.raw);
 
+  /// What the daemon's list of checks says about Apple container: its program, kernel and images. It is empty when the
+  /// config does not use it.
+  Iterable<DoctorReplyCheck> get containerChecks => reply.checks.where((check) => check.id.startsWith('container-'));
+
   /// Apple's Command Line Tools.
   final ToolCheck? commandLineTools;
 

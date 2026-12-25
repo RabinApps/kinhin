@@ -9,7 +9,8 @@
   "needsNewer": "Aufgaben laufen auf diesem Daemon, aber um sie in der App hinzuzufügen, zu ändern und zu prüfen, ist ein neuerer nötig. Schreibe Aufgaben bis dahin in config.yaml.",
   "empty": {
     "title": "Noch keine Aufgaben",
-    "text": "Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst."
+    "text": "Plane ein Skript oder einen Befehl. Jeder Lauf bekommt eine neue VM oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst.",
+    "textMachine": "Plane ein Skript oder einen Befehl. Jeder Lauf bekommt einen neuen Container oder eine Sandbox mit eigenem Ordner, der danach gelöscht wird, außer den Artefakten, die du behältst."
   },
   "caughtUp": "Ein geplanter Lauf wurde verpasst. {name} lief einmal, um aufzuholen.",
   "missedRun": "{name} hat einen geplanten Lauf verpasst, während kinhin nicht lief.",
@@ -102,6 +103,7 @@
       "other": "{n} Aufgaben"
     },
     "places": "{sandboxed} in der Sandbox · {vm} in einer VM · {unisolated} nicht isoliert",
+    "placesMachine": "{sandboxed} in der Sandbox · {unisolated} nicht isoliert",
     "docker": "{n} in Docker"
   },
   "list": {
@@ -224,6 +226,7 @@
     "running": "Prüfung auf dem Runner …",
     "checked": "Geprüft {time}",
     "never": "Noch nicht geprüft. Eine Prüfung startet die VM, den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
+    "neverMachine": "Noch nicht geprüft. Eine Prüfung startet den Container oder die Sandbox der Aufgabe einmal und führt den Befehl wie geschrieben aus.",
     "needsNewer": "Um eine Aufgabe zu prüfen, ist ein neuerer Daemon nötig.",
     "failed": "Die Prüfung hat nicht funktioniert: {reason}",
     "found": "gefunden",
@@ -359,6 +362,7 @@
     "image": "Image (optional)",
     "vmHelp": "Eine frische Tart-VM oder ein Apple-Container pro Lauf, die danach gelöscht werden. Das Image muss mit `kinhin image prepare` gebaut worden sein und bereits die Tools enthalten, die die Prüfung auflistet.",
     "dockerHelp": "Ein neuer, abgeschotteter Docker-Container pro Lauf, der danach gelöscht wird. Er schützt weniger als eine VM: Er teilt sich einen Linux-Kernel mit deinen anderen Containern. Docker muss laufen, und das Image braucht bash und die Tools, die die Prüfung auflistet. Ohne Angabe gilt das Image deiner Docker-Runner.",
+    "dockerHelpMachine": "Ein neuer, abgeschotteter Docker-Container pro Lauf, der danach gelöscht wird. Er teilt sich einen Linux-Kernel mit deinen anderen Containern. Docker muss laufen, und das Image braucht bash und die Tools, die die Prüfung auflistet. Ohne Angabe gilt das Image deiner Docker-Runner.",
     "profile": "Profil",
     "generic": "Allgemein",
     "node": "Node",

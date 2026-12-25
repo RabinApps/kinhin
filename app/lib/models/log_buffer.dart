@@ -26,6 +26,9 @@ final class LogFilter {
   /// The least level.
   final LogLevel minLevel;
 
+  /// Whether it can hide a line.
+  bool get isActive => query.isNotEmpty || minLevel != LogLevel.debug;
+
   /// Whether [entry] shows. A level that this version does not know shows only among all lines.
   bool matches(LogEntry entry) {
     final level = LogLevel.values.asNameMap()[entry.level] ?? LogLevel.debug;

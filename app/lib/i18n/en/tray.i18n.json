@@ -23,8 +23,11 @@
     "apiBudget": "forge API budget is running low; polling is slowed until it resets at {time}"
   },
   "instances": "VMs",
+  "instancesMachine": "Instances",
   "noInstances": "  (no VMs)",
+  "noInstancesMachine": "  (no instances)",
   "deleteHint": "(click a VM to delete it — confirms first)",
+  "deleteHintMachine": "(click an instance to delete it — confirms first)",
   "taskRunning": "  Running: {name} · {place}",
   "taskNext": "  Next: {name} · {when}",
   "taskFailed": "  Last failed: {name} · {time}",

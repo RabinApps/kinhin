@@ -13,6 +13,7 @@ import '../../components/choices.dart';
 import '../../components/code_box.dart';
 import '../../components/copy_button.dart';
 import '../../components/run_action.dart';
+import '../../components/sandbox_removal.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
@@ -59,7 +60,10 @@ class OwnUserCard extends StatelessWidget {
                 )
               : AppBadge(isAllowed ? jobs.on : jobs.off),
         ),
-        Note(canChange ? t.text.withoutTicks : t.fixed),
+        if (controller.pending != null)
+          Semantics(liveRegion: true, child: Note(t.waiting, color: context.colors.accentText))
+        else
+          Note(canChange ? t.text.withoutTicks : t.fixed),
       ],
     );
   }
@@ -123,7 +127,7 @@ class SandboxUsersCard extends StatelessWidget {
           trailing: user.busy ? AppBadge(t.busy, color: colors.accentText) : AppBadge(t.idle),
         ),
       AppRow(title: t.perTask, lines: [detail], trailing: badge),
-      Note(t.removeHint),
+      SandboxUsersRemoval(why: t.removeHint),
     ];
   }
 }

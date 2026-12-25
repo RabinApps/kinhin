@@ -9,7 +9,8 @@
   "needsNewer": "Las tareas se ejecutan en este daemon, pero para agregar, cambiar y comprobar una en la app se necesita uno más reciente. Hasta entonces, escribe las tareas en config.yaml.",
   "empty": {
     "title": "Aún no hay tareas",
-    "text": "Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves."
+    "text": "Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves.",
+    "textMachine": "Programa un script o un comando. Cada ejecución obtiene un contenedor nuevo o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves."
   },
   "caughtUp": "Se omitió una ejecución programada. {name} se ejecutó una vez para ponerse al día.",
   "missedRun": "{name} omitió una ejecución programada mientras kinhin no estaba en ejecución.",
@@ -104,6 +105,7 @@
       "other": "{n} tareas"
     },
     "places": "{sandboxed} en sandbox · {vm} en una VM · {unisolated} sin aislamiento",
+    "placesMachine": "{sandboxed} en sandbox · {unisolated} sin aislamiento",
     "docker": "{n} en Docker"
   },
   "list": {
@@ -228,6 +230,7 @@
     "running": "Comprobando en el runner…",
     "checked": "Comprobado: {time}",
     "never": "Aún no se ha comprobado. Una comprobación inicia una vez la VM, el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
+    "neverMachine": "Aún no se ha comprobado. Una comprobación inicia una vez el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
     "needsNewer": "Comprobar una tarea requiere un daemon más reciente.",
     "failed": "La comprobación no funcionó: {reason}",
     "found": "encontrado",
@@ -365,6 +368,7 @@
     "image": "Imagen (opcional)",
     "vmHelp": "Una VM nueva de Tart o un contenedor de Apple por ejecución, que se eliminan después. La imagen debe ser una creada con `kinhin image prepare` y ya tener las herramientas que enumera la comprobación.",
     "dockerHelp": "Un contenedor de Docker nuevo y restringido por ejecución, que se elimina después. Protege menos que una VM: comparte un kernel de Linux con tus otros contenedores. Docker debe estar en marcha, y la imagen necesita bash y las herramientas que enumera la comprobación. Deja la imagen vacía para usar la de tus runners de Docker.",
+    "dockerHelpMachine": "Un contenedor de Docker nuevo y restringido por ejecución, que se elimina después. Comparte un kernel de Linux con tus otros contenedores. Docker debe estar en marcha, y la imagen necesita bash y las herramientas que enumera la comprobación. Deja la imagen vacía para usar la de tus runners de Docker.",
     "profile": "Perfil",
     "generic": "Genérico",
     "node": "Node",

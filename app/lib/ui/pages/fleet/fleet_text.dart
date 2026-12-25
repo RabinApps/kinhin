@@ -47,7 +47,8 @@ extension FleetText on Translations {
     final t = fleet.summary;
     final freshness = [
       if (overview.queueAge case final age?) t.queueAge(age: shortTime(age)),
-      if (status.currentPollInterval case final seconds?)
+      // A paused fleet looks for no job to run. The page's note says when it looks whether to resume.
+      if (status.currentPollInterval case final seconds? when !status.paused)
         switch (status.pollSlowdown) {
           null => t.checkingEvery(seconds: seconds),
           final reason => t.slowed(

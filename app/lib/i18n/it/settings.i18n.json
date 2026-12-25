@@ -14,23 +14,31 @@
     "shows": "Cosa mostra kinhin all'avvio",
     "modes": {
       "windowAndMenuBar": "Finestra + barra dei menu",
+      "windowAndMenuBarMachine": "Finestra + area di notifica",
       "windowOnly": "Solo finestra",
-      "menuBarOnly": "Solo barra dei menu"
+      "menuBarOnly": "Solo barra dei menu",
+      "menuBarOnlyMachine": "Solo area di notifica"
     },
     "effects": {
       "windowAndMenuBar": "Apre una finestra della flotta e mantiene il ○ nella barra dei menu.",
+      "windowAndMenuBarMachine": "Apre una finestra della flotta e mantiene il ○ nell’area di notifica.",
       "windowOnly": "Un'app normale: nessuna icona nella barra dei menu; chiudendo la finestra si esce da kinhin.",
+      "windowOnlyMachine": "Un'app normale: nessuna icona nell’area di notifica; chiudendo la finestra si esce da kinhin.",
       "menuBarOnly": "L'app classica nella barra — aprire la finestra in qualsiasi momento dal menu."
     },
     "noMenuBar": "Questo desktop non mostra elementi nella barra dei menu. Su GNOME li aggiunge l'estensione AppIndicator.",
+    "noMenuBarMachine": "Questo desktop non mostra icone nell’area di notifica. Su GNOME le aggiunge l'estensione AppIndicator.",
     "atLogin": "Avvia kinhin all’accesso",
     "notInstalled": "Si applica all'app kinhin.app installata.",
+    "notInstalledMachine": "Si applica all'app installata.",
     "startFleet": "Avvia la flotta all’accesso",
     "loginFailed": {
       "title": "Avvio al login",
       "needsApproval": "kinhin richiede l'approvazione per aprirsi al login. Approvarla in Impostazioni di Sistema → Generali → Elementi login.",
       "notAdded": "Impossibile aggiungere kinhin agli elementi di login: {reason}",
-      "notRemoved": "Impossibile rimuovere kinhin dagli elementi di login: {reason}"
+      "notAddedMachine": "Impossibile impostare l’apertura di kinhin al login: {reason}",
+      "notRemoved": "Impossibile rimuovere kinhin dagli elementi di login: {reason}",
+      "notRemovedMachine": "kinhin si apre ancora al login: {reason}"
     }
   },
   "updates": {
@@ -52,6 +60,7 @@
   "commandLine": {
     "title": "Strumento da riga di comando",
     "subtitle": "Usa `kinhin` nel Terminale.",
+    "subtitleMachine": "Usa `kinhin` in un terminale.",
     "installed": "Installato",
     "otherCopy": "Punta a un'altra copia di kinhin",
     "foreign": "È già installato un altro kinhin",
@@ -60,11 +69,14 @@
     "foreignAt": "{path}. kinhin non lo modifica.",
     "linksInto": "Collega il comando in {folder}.",
     "noFolder": "Nessuna cartella scrivibile: /opt/homebrew/bin, /usr/local/bin o ~/.local/bin.",
+    "noFolderMachine": "Nessuna cartella scrivibile: /usr/local/bin o ~/.local/bin.",
     "notBundled": "Disponibile nell'app kinhin.app installata.",
+    "notBundledMachine": "Disponibile nell'app installata.",
     "needsMove": "Sposta prima kinhin nella cartella Applicazioni.",
     "install": "Installa strumento da riga di comando",
     "useThisCopy": "Usa questa copia",
     "pathHint": "Se Terminale non trova kinhin, aggiungi ~/.local/bin al tuo PATH.",
+    "pathHintMachine": "Se il terminale non trova kinhin, aggiungi ~/.local/bin al tuo PATH.",
     "failed": "Impossibile creare il collegamento"
   },
   "files": {
@@ -153,8 +165,10 @@
     "uninstallHint": "La disinstallazione ferma la flotta. kinhin reinstallerà il daemon alla prossima apertura.",
     "confirmTitle": "Disinstallare il daemon?",
     "confirmMessage": "La flotta si ferma, le VM vengono eliminate e i job in corso annullati. kinhin reinstallerà il daemon alla prossima apertura.",
+    "confirmMessageMachine": "La flotta si ferma, le istanze vengono eliminate e i job in corso annullati. kinhin reinstallerà il daemon alla prossima apertura.",
     "confirm": "Disinstalla",
     "binaryMissing": "il LaunchAgent del daemon è installato ma il suo eseguibile manca — eseguire `kinhin daemon uninstall` per rimuoverlo",
+    "binaryMissingMachine": "il daemon in background è installato ma il suo eseguibile manca — eseguire `kinhin daemon uninstall` per rimuoverlo",
     "mismatch": "Il daemon in background esegue la versione {daemon}, questa app è la {app}.",
     "olderBuild": "Il daemon in background esegue una versione precedente a questa app ({app}).",
     "useThisCopy": "Usa la copia di questa app"
@@ -172,12 +186,8 @@
     "installWith": "Installa gli utenti sandbox e i loro strumenti in Terminale (un comando):",
     "repairWith": "Riparali in Terminale (un comando):",
     "copyCommand": "Copia comando",
-    "uninstall": "Disinstalla sandbox",
-    "uninstallHint": "Rimuove gli utenti sandbox di kinhin (_kinhinsb*) e le loro cartelle Inizio. Chiede la password di amministratore.",
-    "uninstallFailed": "Impossibile disinstallare la sandbox",
-    "confirmTitle": "Rimuovere gli utenti sandbox?",
-    "confirmMessage": "Questo rimuove gli utenti sandbox di kinhin (_kinhinsb*), le loro cartelle Inizio e la loro regola sudoers. Le attività strict in sandbox ne hanno bisogno: non funzioneranno finché `kinhin sandbox setup` non viene eseguito di nuovo. Questa azione non può essere annullata.",
-    "confirm": "Rimuovili"
+    "removal": "il comando che rimuove gli utenti sandbox",
+    "removeWith": "Per rimuovere gli utenti sandbox (_kinhinsb*) e le loro cartelle Inizio, esegui questo in Terminale. Chiede la password di amministratore e non può essere annullato. Le attività strict in sandbox hanno bisogno di questi utenti: non funzioneranno finché `kinhin sandbox setup` non viene eseguito di nuovo."
   },
   "reset": {
     "title": "Reset",
@@ -199,6 +209,7 @@
       "message": "L’ambito «Tutto» rimuove anche gli utenti sandbox di kinhin (_kinhinsb*) e le loro cartelle Inizio. Questa azione non può essere annullata.",
       "confirm": "Rimuovili"
     },
+    "sandboxByHand": "Solo un amministratore può rimuovere gli utenti sandbox. Se restano, esegui questo in Terminale:",
     "scopes": {
       "config": "Configurazione e credenziali",
       "daemon": "Daemon",
@@ -207,6 +218,7 @@
     },
     "summaries": {
       "config": "Elimina il file di configurazione, tutti i token salvati, i log e lo stato locale. VM, immagini, cache dei toolchain e daemon vengono conservati.",
+      "configMachine": "Elimina il file di configurazione, tutti i token salvati, i log e lo stato locale. Container, immagini, cache dei toolchain e daemon vengono conservati.",
       "daemon": "Arresta la flotta e rimuove il daemon in background. Tutto il resto viene conservato; `kinhin daemon install` lo reinstalla.",
       "sandbox": "Rimuove gli utenti sandbox di kinhin (_kinhinsb*) e le loro cartelle Inizio in /private/var/kinhin-sandbox. Tutto il resto viene conservato; `kinhin sandbox setup` li ricrea.",
       "allMac": "Un ripristino di fabbrica: configurazione, token, log, stato, il daemon, tutte le VM e le immagini, la cache dei toolchain e gli utenti sandbox di kinhin.",

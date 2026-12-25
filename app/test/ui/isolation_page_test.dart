@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/demo_config.dart';
@@ -8,6 +10,7 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
+import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_row.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
@@ -134,6 +137,56 @@ void main() {
       expect(find.text('Strict starts no runner for this account, so its jobs wait. $reason'), findsOneWidget);
     });
 
+    testWidgets('has the reason for every code, also for one that this version does not know', (tester) async {
+      for (final code in [...IsolationRefusalCode.known, const IsolationRefusalCode('eclipse')]) {
+        await _open(
+          tester,
+          prepare: (client) => client.isolation
+            ..refusedAccounts = const ['gitlab']
+            ..accountRefusals = [
+              IsolationRefusedAccount(code: code, name: 'gitlab', reason: 'because of ${code.raw}.'),
+            ],
+        );
+        expect(find.textContaining('its jobs wait. because of ${code.raw}.'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('has the words of the daemon when the server is not what is in the way', (tester) async {
+      Future<void> openWith(IsolationRefusalCode code) => _open(
+        tester,
+        settings: const {
+          'accounts': [
+            {'name': 'gitea', 'forge': 'gitea', 'scope': 'acme/api', 'instance': 'http://10.0.0.8:3000'},
+          ],
+        },
+        prepare: (client) => client.isolation
+          ..refusedAccounts = const ['gitea']
+          ..accountRefusals = [IsolationRefusedAccount(code: code, name: 'gitea', reason: 'its own words')],
+      );
+      await openWith(IsolationRefusalCode.privateServer);
+      expect(find.textContaining('10.0.0.8 is on this machine or a private network'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await openWith(IsolationRefusalCode.noOneJobLimit);
+      expect(find.textContaining('its own words'), findsOneWidget);
+      expect(find.textContaining('10.0.0.8 is on this machine or a private network'), findsNothing);
+    });
+
+    testWidgets('says when a project holds it strict', (tester) async {
+      await _open(
+        tester,
+        settings: const {
+          'accounts': [
+            {'name': 'gitea', 'forge': 'gitea', 'scope': 'moon', 'instance': 'http://10.0.0.8:3000'},
+          ],
+          'projects': [
+            {'pattern': 'acme/api', 'isolation': 'strict'},
+          ],
+        },
+      );
+      expect(find.textContaining('A project or route in config.yaml asks for strict'), findsOneWidget);
+    });
+
     testWidgets('says why it was not saved', (tester) async {
       final client = await _open(tester);
       client.config.check = (_) => 'gitlab needs strict';
@@ -210,11 +263,48 @@ void main() {
       expect(find.textContaining('A task sandboxed as your own user can read'), findsOneWidget);
     });
 
-    testWidgets('stays off when the administrator refuses', (tester) async {
-      await _open(tester, prepare: (client) => client.isolation.administratorRefuses = true);
+    testWidgets('waits for the administrator, for minutes, while the page goes on', (tester) async {
+      final answer = Completer<void>();
+      final client = await _open(tester, prepare: (client) => client.isolation.administratorAnswers = answer.future);
+      AppSwitch control() => tester.widget<AppSwitch>(_inCard(OwnUserCard, find.byType(AppSwitch)));
+      await tester.tap(_inCard(OwnUserCard, find.byType(AppSwitch)));
+      await tester.pump();
+      final waiting = find.textContaining('Waiting for an administrator');
+      expect(waiting, findsOneWidget);
+      expect((control().value, control().onChanged), (false, null), reason: 'it shows what is so');
+      await tester.pump(const Duration(minutes: 5));
+      expect(waiting, findsOneWidget);
+      // The rest of the page still works.
+      await _tap(tester, _button('Details'));
+      expect(find.byType(ReachSheet), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(waiting, findsNothing);
+      expect(control().value, isTrue);
+      expect(control().onChanged, isNotNull);
+      expect(client.isolation.ownUserAllowed, isTrue);
+    });
+
+    testWidgets('stays off without an error when the administrator says no, and is read again', (tester) async {
+      final client = await _open(tester, prepare: (client) => client.isolation.administratorRefuses = true);
+      client.isolation.gvisorInstalled = true;
+      await _tap(tester, _inCard(OwnUserCard, find.byType(AppSwitch)));
+      expect(find.byType(AppDialog), findsNothing);
+      expect(allowed(tester), isFalse);
+      expect(find.textContaining('no runsc runtime was found'), findsNothing, reason: 'a new answer is there');
+      client.isolation.administratorRefuses = false;
+      await _tap(tester, _inCard(OwnUserCard, find.byType(AppSwitch)));
+      expect(allowed(tester), isTrue);
+    });
+
+    testWidgets('says why it did not work for any other reason', (tester) async {
+      final client = await _open(tester);
+      client.connection.failOnce = const DaemonRefused('could not change the setting: no space left');
       await _tap(tester, _inCard(OwnUserCard, find.byType(AppSwitch)));
       expect(find.text('The setting was not changed'), findsOneWidget);
-      expect(find.text('cancelled'), findsOneWidget);
+      expect(find.text('could not change the setting: no space left'), findsOneWidget);
       await _tap(tester, _button('OK'));
       expect(allowed(tester), isFalse);
     });

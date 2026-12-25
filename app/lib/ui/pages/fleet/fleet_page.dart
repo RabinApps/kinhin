@@ -119,6 +119,8 @@ class FleetPage extends StatelessWidget {
           color: colors.error,
           action: hasNoFleet(status)
               ? _repair(context)
+              : isTokenError(status)
+              ? _accounts(context)
               : isIsolationError(status)
               ? AppButton(
                   t.sections.isolation,
@@ -137,15 +139,17 @@ class FleetPage extends StatelessWidget {
     ];
   }
 
+  Widget _accounts(BuildContext context) => AppButton(
+    context.t.sections.accounts,
+    small: true,
+    onPressed: () => context.read<ShellModel>().select(Section.accounts),
+  );
+
   /// Leads to what a daemon without a fleet lacks; null when no page has it.
   Widget? _repair(BuildContext context) {
     final t = context.t;
     return switch (context.select((HostController host) => host.value?.setupProblem)) {
-      SetupProblem.noAccounts || SetupProblem.noToken => AppButton(
-        t.sections.accounts,
-        small: true,
-        onPressed: () => context.read<ShellModel>().select(Section.accounts),
-      ),
+      SetupProblem.noAccounts || SetupProblem.noToken => _accounts(context),
       SetupProblem.configInvalid || SetupProblem.unsupported => AppButton(
         t.runtimesPage.editYaml,
         small: true,

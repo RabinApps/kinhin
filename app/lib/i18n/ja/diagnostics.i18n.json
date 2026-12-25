@@ -43,6 +43,7 @@
     "unusedImages": "未使用のイメージ",
     "capacity": "キャパシティ",
     "capacityDetail": "VM {vms} 台 · ジョブスロット {slots} — {limit}",
+    "capacityDetailMachine": "インスタンス {vms} 個 · ジョブスロット {slots} — {limit}",
     "diskPressure": "ディスク逼迫",
     "diskPressureDetail": "空き {free} GB。新しい {runtime} インスタンスには {disk} GB と予備 {reserve} GB が必要です — フリートは新規起動を保留しています",
     "isolation": "分離とトランスポート",
@@ -94,6 +95,11 @@
     "notChecked": "このデーモンでは確認していません",
     "engine": "サンドボックスエンジン",
     "engineUnused": "未確認 — 設定にサンドボックスを使用するものはありません",
+    "usersInstalled": {
+      "other": "{n} 人をインストール済み"
+    },
+    "usersBroken": "インストール済み、問題あり",
+    "usersNeeded": "未インストール — タスクが必要としています",
     "sharedGuests": "共有ゲスト",
     "sharedGuestsDetail": "ランナーは互いの認証情報を読み取れます: {names}",
     "unisolated": "分離されていないルートとタスク",
@@ -169,6 +175,7 @@
     "lines": {
       "other": "{n} 行"
     },
+    "matching": "一致する行: {total} 行中 {n} 行",
     "empty": "ログの行はまだありません。",
     "noMatch": "一致する行がありません。",
     "output": "ログ出力",
@@ -193,7 +200,7 @@
   "benchmarks": {
     "title": "ベンチマークを実行",
     "subtitleMac": "この Mac で、ランタイムの起動、ワークロードの実行、ツールチェーンのインストールの速さを測定します。一時的な VM とコンテナは、終了後に削除されます。",
-    "subtitleMachine": "このマシンで、ランタイムの起動、ワークロードの実行、ツールチェーンのインストールの速さを測定します。一時的な VM とコンテナは、終了後に削除されます。",
+    "subtitleMachine": "このマシンで、ランタイムの起動、ワークロードの実行、ツールチェーンのインストールの速さを測定します。一時的なコンテナは、終了後に削除されます。",
     "lastRun": "{chip} で {when} に最終実行",
     "quick": "クイック",
     "thorough": "徹底",
@@ -203,7 +210,11 @@
     "confirmLive": {
       "other": "フリートには {n} 台の稼働中の VM があります。ベンチマークの実行中は一時停止し、終了後に再開します。使用中の VM は先にジョブを完了します。"
     },
+    "confirmLiveMachine": {
+      "other": "フリートには {n} 個の稼働中のインスタンスがあります。ベンチマークの実行中は一時停止し、終了後に再開します。使用中のインスタンスは先にジョブを完了します。"
+    },
     "confirmIdle": "ベンチマークは一時的な VM とコンテナを作成し、終了時に削除します。",
+    "confirmIdleMachine": "ベンチマークは一時的なコンテナを作成し、終了時に削除します。",
     "confirm": "実行",
     "startFailed": "ベンチマークを開始できませんでした",
     "cancelFailed": "ベンチマークを停止できませんでした",
@@ -269,6 +280,7 @@
     "videoTitle": "ビデオを作成",
     "videoSubtitle": "コンテナ内でビルドするローンチビデオ",
     "makeVideo": "ビデオを作成…",
-    "videoHint": "初回ビルドではビデオ用イメージをダウンロードします。"
+    "videoHint": "初回ビルドではビデオ用イメージをダウンロードします。",
+    "notInDaemon": "このデーモンはまだこれを実行できません。"
   }
 }

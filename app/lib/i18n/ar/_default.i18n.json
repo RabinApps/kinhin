@@ -91,6 +91,7 @@
     "succeeded": "تم.",
     "failed": "فشلت العملية: {reason}",
     "byHand": "\nيمكنك أيضًا تشغيل هذا في الطرفية: {command}",
+    "byHandMachine": "\nيمكنك أيضًا تشغيل هذا في نافذة طرفية: {command}",
     "cancelled": "أُلغي.",
     "lost": "لا أخبار عنها في الوقت الحالي: {reason}",
     "cancelFailed": "تعذّر الإيقاف"

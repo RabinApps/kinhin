@@ -8,6 +8,7 @@ import '../../../state/accounts_controller.dart';
 import '../../../state/accounts_form.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
+import '../../../state/isolation_controller.dart';
 import '../../../state/live_controller.dart';
 import '../../../state/setup_controller.dart';
 import '../../../state/setup_form.dart';
@@ -15,10 +16,10 @@ import '../../../state/shell_model.dart';
 import '../../components/basics.dart';
 import '../../components/default_button.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
-import '../accounts/accounts_words.dart';
 import '../accounts/config_problem.dart';
 import '../accounts/forge_card.dart';
 import '../accounts/forge_picker.dart';
@@ -72,6 +73,8 @@ class _SetupWizardState extends State<SetupWizard> {
       context.read<ConfigController>(),
       context.read<AccountsController>(),
       context.read<SetupController>(),
+      // Why strict refuses an account. Without an answer the wizard goes on as well.
+      context.read<IsolationController>(),
     ],
     child: ListenableBuilder(
       listenable: Listenable.merge([_form, _accounts]),
@@ -120,7 +123,7 @@ class _SetupWizardState extends State<SetupWizard> {
                 style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: context.colors.textMuted),
               ),
             ...connectionBanners(context, controllers, widthClass: widthClass),
-            if (!_makesFile(context)) ...configProblemBanner(context, widthClass: widthClass),
+            if (!_makesFile(context)) ...configEditorBanner(context, widthClass: widthClass),
             if (plan != null)
               for (final part in switch (_form.step) {
                 SetupStep.connect => [

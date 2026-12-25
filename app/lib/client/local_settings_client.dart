@@ -72,17 +72,6 @@ final class LocalSettingsClient implements SettingsClient {
   @override
   Future<ResetPlan> resetPlan(ResetScope scope) => planReset(_cli, scope);
 
-  /// Asks the CLI for the plan, which changes nothing. The Rust one refuses, because it does not know these users.
-  @override
-  Future<bool> canResetSandboxUsers() async {
-    try {
-      await planReset(_cli, ResetScope.sandbox);
-      return true;
-    } on RpcFailure {
-      return false;
-    }
-  }
-
   @override
   Future<Installation> installation() async {
     final service = await _service?.installed();

@@ -32,8 +32,6 @@ void main() {
       t.tasks.form.consent,
       t.tasks.form.noneWarning,
       t.tasks.form.sandboxUserHelp,
-      t.settings.sandbox.confirmTitle,
-      t.settings.sandbox.confirmMessage,
       t.settings.reset.sandboxToo.title,
       t.settings.reset.sandboxToo.message,
       t.settings.reset.sandboxToo.confirm,

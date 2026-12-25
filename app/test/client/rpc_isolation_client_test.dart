@@ -64,5 +64,6 @@ void main() {
     await client.allowOwnUser(allowed: true);
     expect(daemon.calls.last.$1, 'allow_own_user_sandbox');
     expect(daemon.calls.last.$2, {'allowed': true});
+    expect(daemon.lastDeadline, greaterThan(const Duration(minutes: 5)), reason: 'macOS waits that long');
   });
 }

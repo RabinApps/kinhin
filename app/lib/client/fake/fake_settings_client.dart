@@ -59,9 +59,6 @@ final class FakeSettingsClient implements SettingsClient {
   /// The accounts that have a token. The tokens themselves are not kept.
   final Set<String> tokenAccounts = {};
 
-  /// Whether the CLI can remove the sandbox users.
-  bool knowsSandboxUsers = true;
-
   /// What a reset's plan could not look at.
   List<String> planProblems = const [];
 
@@ -158,9 +155,6 @@ final class FakeSettingsClient implements SettingsClient {
   }
 
   @override
-  Future<bool> canResetSandboxUsers() async => _onMac && knowsSandboxUsers;
-
-  @override
   Future<Installation> installation() async {
     _checkCli();
     return Installation(
@@ -231,7 +225,8 @@ final class FakeSettingsClient implements SettingsClient {
       _host.setupComplete = false;
       tokenAccounts.clear();
     }
-    if (_onMac && (scope == ResetScope.sandbox || scope == ResetScope.all)) {
+    // A reset of everything leaves them behind: the CLI has nobody to ask for the password.
+    if (_onMac && scope == ResetScope.sandbox) {
       _isolation.users = sandboxUsers(installed: false, ok: false, fix: 'sudo kinhin sandbox setup');
     }
     if (scope == ResetScope.daemon || scope == ResetScope.all) _removeDaemon();
