@@ -119,7 +119,7 @@ async fn what_makes_no_sense_makes_no_image() {
             &["--docker", "--source", "a"],
             "'--docker' cannot be used with '--source <NAME>'",
         ),
-        (&["--platform", "arm64"], "--docker"),
+        (&["--platform", "arm64"], "--docker|--container"),
         (&["--linux", "--from", "a/b"], "--target <NAME>"),
         (&["--linux", "--target", "a"], "--from <IMAGE>|--iso <PATH>"),
         (
@@ -133,10 +133,6 @@ async fn what_makes_no_sense_makes_no_image() {
         (
             &["--linux", "--target", "a", "--iso", "no.iso"],
             "--iso no.iso: there is no such file",
-        ),
-        (
-            &["--container"],
-            "this version of kinhin cannot make the images of Apple container: that takes the Swift engine",
         ),
         (
             &["--project", "a/b"],

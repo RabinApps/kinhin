@@ -622,6 +622,7 @@ mod tests {
         let now = kinhin_domain::Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
         let record = |account: Option<&str>| VmRecord {
             platform: account.map(str::to_owned),
+            runtime: Some(Docker.as_str().to_owned()),
             ..VmRecord::new("kinhin-1", kinhin_domain::VmPhase::Ready, now)
         };
         assert!(refusals.refuse_record(&record(Some("near")), None));

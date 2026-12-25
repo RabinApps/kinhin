@@ -64,6 +64,7 @@ The support, `logs/` and `state/` directories are mode `0700`. `config.yaml`, it
 | `state/tasks/store.lock` | `flock` exclusive, blocking | history and disabled-list updates |
 | `state/tasks/locks/<task>.lock` | non-blocking | one run of a task at a time |
 | `state/tasks/running/<run id>.lock` | non-blocking, held during a run | tells an abandoned run from a live one |
+| `state/container-image.lock` | exclusive, held during a bake (Rust only) | the build folders `state/container-bake-*`: one that is there while the lock is free is a leftover |
 | `tokens-<service>.json.lock`, `token-key.cred.lock` | `flock` exclusive | token updates and key sealing |
 
 A port must use `flock` semantics (not `fcntl` record locks) on the same paths, or Swift and Rust processes will not see each other's locks. Windows has no

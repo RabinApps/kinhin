@@ -48,6 +48,12 @@ pub enum ImageError {
         /// The registry.
         host: String,
     },
+    /// Two at once would take each other's files for ones that were left behind.
+    #[error("another kinhin is making an image for Apple containers right now; try again when it is done")]
+    ContainerWorkHeld,
+    /// The files that are needed to make an image for Apple containers cannot be written.
+    #[error("the files for making images of Apple containers cannot be used: {0}")]
+    ContainerFiles(#[source] kinhin_core::Error),
     /// Some of the images to remove are still there.
     #[error("image deletion failed for {} target(s): {}", .0.len(), .0.join("; "))]
     Deletion(Vec<String>),

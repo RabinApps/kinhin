@@ -5,6 +5,7 @@ mod alerts;
 mod auth;
 mod binary;
 mod config;
+mod container_image;
 mod control;
 mod doctor;
 mod eta;

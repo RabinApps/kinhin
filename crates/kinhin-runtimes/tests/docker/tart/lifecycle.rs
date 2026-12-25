@@ -444,17 +444,36 @@ async fn vms_can_be_on_another_disk() {
 /// For the fleet, which then starts none.
 #[tokio::test]
 async fn a_missing_image_of_the_fleet_is_named() {
-    let missing = async |image: Option<&str>| {
-        let mut mac = Mac::new();
-        mac.settings.image = image.map(str::to_owned);
-        mac.runtime().pools_without_image().await.unwrap()
+    let mac = Mac::new();
+    let names = |images: &[&str]| images.iter().map(|image| (*image).to_owned()).collect::<Vec<_>>();
+    let missing = async |images: &[&str]| {
+        let missing = mac.runtime().vm_images_missing(&names(images)).await;
+        missing.unwrap().into_iter().collect::<Vec<_>>()
     };
-    assert_eq!(missing(Some("mine")).await.into_iter().collect::<Vec<_>>(), ["mine"]);
-    for there in [Some("tahoe-base"), Some("ghcr.io/a/b"), None] {
-        assert!(missing(there).await.is_empty(), "{there:?}");
+    assert_eq!(missing(&["tahoe-base", "mine", "ghcr.io/a/b"]).await, ["mine"]);
+    let there: [&[&str]; 3] = [&["tahoe-base"], &["ghcr.io/a/b"], &[]];
+    for there in there {
+        assert_eq!(missing(there).await, [""; 0], "{there:?}");
     }
-    let mut broken = Mac::new();
-    broken.settings.image = Some("mine".to_owned());
+    let broken = Mac::new();
     broken.tool().always("", failure("Error: no"));
-    assert!(broken.runtime().pools_without_image().await.is_err());
+    assert!(broken.runtime().vm_images_missing(&names(&["mine"])).await.is_err());
+}
+
+/// So that a VM from before is not used after its image was made again.
+#[tokio::test]
+async fn an_image_that_was_made_again_has_another_version() {
+    let mut mac = Mac::new();
+    let usual = mac.bench.host.home.join(".tart");
+    let moved = mac.bench.disk.path().join("moved");
+    for (home, setting) in [(usual, None), (moved.clone(), Some(moved))] {
+        mac.settings.tart_home = setting;
+        assert_eq!(mac.runtime().vm_image_version("xcode").await, None);
+        let folder = home.join("vms/xcode");
+        std::fs::create_dir_all(&folder).unwrap();
+        for text in [r#"{"macAddress":"a"}"#, r#"{"macAddress":"b"}"#] {
+            std::fs::write(folder.join("config.json"), text).unwrap();
+            assert_eq!(mac.runtime().vm_image_version("xcode").await.as_deref(), Some(text));
+        }
+    }
 }

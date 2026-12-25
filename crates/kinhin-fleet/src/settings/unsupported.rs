@@ -28,6 +28,7 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
     // Without `runtimes:` there is one runtime, and Apple's comes first.
     let docker = docker.filter(|_| container.is_none() || config.runtimes.is_some());
     let mut found = forges(os, config);
+    let has_scale_set = config.accounts.iter().any(|account| account.scale_set.is_some());
     found.extend(
         container
             .into_iter()
@@ -38,13 +39,20 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
         apple: container.is_some(),
         tart: wants_tart && os == HostOs::MacOs,
     };
-    found.extend(in_use([(
-        wants_tart && !served.tart,
-        "Tart VMs (runtimes.tart.enabled), which only run on a Mac",
-    )]));
+    found.extend(in_use([
+        (
+            wants_tart && !served.tart,
+            "Tart VMs (runtimes.tart.enabled), which only run on a Mac",
+        ),
+        // A set is for one runtime, and its jobs do not say which image they need.
+        (
+            has_scale_set && served.tart && !config.images.is_empty(),
+            "scale_set with images",
+        ),
+    ]));
     found.extend(sections(config, served));
     found.extend(vms(config, served.tart));
-    found.extend(limits(&config.fleet));
+    found.extend(limits(&config.fleet, served.tart));
     match Pools::new(config, docker, container, served.tart) {
         Some(pools) if found.is_empty() => Ok(pools),
         Some(_) => Err(Unsupported(found)),
@@ -152,7 +160,7 @@ fn sections(config: &Config, served: Served) -> Vec<String> {
             "runtimes.borrow_idle",
         ),
         (!config.vm.ephemeral, "vm.ephemeral: false"),
-        (!config.images.is_empty(), "images"),
+        (!config.images.is_empty() && !served.tart, "images"),
         // Images of single projects, and the cache that comes with them, are only for VMs. Docker's runners do follow the
         // `isolation` of a project, which is all that is left.
         (
@@ -197,12 +205,12 @@ fn vms(config: &Config, has_tart: bool) -> Vec<String> {
     ])
 }
 
-fn limits(fleet: &Fleet) -> Vec<String> {
+fn limits(fleet: &Fleet, has_tart: bool) -> Vec<String> {
     let default = Fleet::default();
     in_use([
-        (fleet.warm_pool > 0, "warm_pool"),
+        (fleet.warm_pool > 0 && !has_tart, "warm_pool"),
         (
-            fleet.warm_max_age_minutes != default.warm_max_age_minutes,
+            fleet.warm_max_age_minutes != default.warm_max_age_minutes && !has_tart,
             "warm_max_age_minutes",
         ),
         (fleet.token_ttl != default.token_ttl, "token_ttl"),

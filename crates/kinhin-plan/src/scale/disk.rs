@@ -83,6 +83,7 @@ mod tests {
             image: is_image.then(|| name.to_owned()),
             pool: None,
             claim,
+            waits: false,
             reason: SlotReason::Fleet,
         }
     }

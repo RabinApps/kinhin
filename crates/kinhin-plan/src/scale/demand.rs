@@ -68,7 +68,15 @@ impl Input {
             let images = named.map(String::as_str).chain([""]);
             let members = images.map(|image| Member::new(RuntimeId::Tart, image));
             let tart = unmet.entry(RuntimeId::Tart).or_default();
-            *tart = self.unmet_across(members, instances).max(*tart);
+            let of_images = self.unmet_across(members, instances);
+            // Above, the jobs of every image count with the runners in a VM of the base image. Where another image has more,
+            // that asks for VMs which no job waits for.
+            let has_one_density = self.runners_per_vm <= 1 || !self.single_runner.depends_on_image();
+            *tart = if has_one_density {
+                of_images.max(*tart)
+            } else {
+                of_images
+            };
         }
         let pools = self.containers.iter().map(|(member, _)| member);
         let containers = unmet.entry(RuntimeId::AppleContainer).or_default();

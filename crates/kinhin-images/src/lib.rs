@@ -1,18 +1,20 @@
 //! Making the images that runners start from, and following newer versions of what they are made from. Ported from
-//! `Sources/KinhinKit/Images`, for Docker and Tart; the images of Apple container are not here yet.
+//! `Sources/KinhinKit/Images`, for Docker, Tart and Apple's `container`.
 //!
 //! [`DockerImages`] and [`TartImages`] make an image: they start a scratch container or VM from the base, install the
-//! runner agents, the toolchains and the user's own script, and give it the name the runners use. [`BakedImages`] remembers
-//! what each was made from, and [`ImageUpdates`] asks the registry whether that is still the newest. Both engines read the
-//! same file of records.
+//! runner agents, the toolchains and the user's own script, and give it the name the runners use. [`AppleImages`] has
+//! `container` build the same from a Dockerfile. [`BakedImages`] remembers what each was made from, and [`ImageUpdates`]
+//! asks the registry whether that is still the newest. Both engines read the same file of records.
 #![forbid(unsafe_code)]
 
 mod agents;
+mod apple;
 mod bake;
 mod base;
 mod docker;
 mod error;
 mod inventory;
+mod linux;
 mod registry;
 mod script;
 mod step;
@@ -23,6 +25,7 @@ mod web;
 mod workbench;
 
 pub use agents::RunnerFeeds;
+pub use apple::{AppleBake, AppleImages};
 pub use base::{BaseImage, DEFAULT_BASE_IMAGE, base_image_problem};
 pub use docker::{DEFAULT_STEP_TIMEOUT, DockerBake, DockerImages};
 pub use error::ImageError;
@@ -30,5 +33,5 @@ pub use inventory::{InstalledImage, Refusal, plan_deletion, plan_prune};
 pub use registry::Registry;
 pub use store::{BakedImage, BakedImages};
 pub use tart::{TartBake, TartBase, TartImages};
-pub use updates::{Candidate, ImageUpdates, UpdateStatus, docker_image_key};
+pub use updates::{Candidate, ImageUpdates, UpdateStatus, container_image_key, docker_image_key};
 pub use workbench::Workbench;

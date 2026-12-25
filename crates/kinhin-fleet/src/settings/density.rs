@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use kinhin_config::Config;
+use kinhin_config::{Config, MACOS_VMS};
 use kinhin_domain::{HostOs, IsolationMode, RuntimeId};
 use kinhin_plan::scale::Bounds;
 
@@ -17,8 +17,35 @@ pub(crate) struct Density {
     /// Whether some runner must be strict. The plan counts with one figure for each runtime, so then it holds for the
     /// others too.
     is_strict: bool,
-    /// The image of the VMs that several strict runners share if it is one of macOS.
-    vm_image: Option<String>,
+    /// The images whose VMs several strict runners share if they are of macOS, which only Tart can tell.
+    vm_images: Vec<String>,
+}
+
+/// The system in the VMs of each image, as far as it is known.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Systems(BTreeMap<String, HostOs>);
+
+impl Systems {
+    /// What the names of the images' bases tell.
+    pub(super) fn new(config: &Config) -> Self {
+        let linux = config.tart_images().filter(|image| image.is_linux());
+        Self(linux.map(|image| (image.name.clone(), HostOs::Linux)).collect())
+    }
+
+    /// The system in the VMs of `image`.
+    pub(crate) fn of(&self, image: &str) -> Option<HostOs> {
+        self.0.get(image).copied()
+    }
+
+    /// Notes the system of `image`; `None` when nobody can tell.
+    pub(crate) fn set(&mut self, image: &str, system: Option<HostOs>) {
+        self.0.remove(image);
+        self.0.extend(system.map(|system| (image.to_owned(), system)));
+    }
+
+    fn has_macos(&self) -> bool {
+        self.0.values().any(|system| *system == HostOs::MacOs)
+    }
 }
 
 impl Density {
@@ -30,10 +57,11 @@ impl Density {
         let is_held = is_strict && accounts.iter().any(|account| !account.account.can_share_strict_vm());
         let most = if is_held { 1 } else { config.fleet.runners_per_vm.max(1) };
         let is_asked = has_vms && config.shares_strict_vms();
+        let images = config.tart_images().filter(|image| is_asked && !image.is_linux());
         Self {
             most,
             is_strict,
-            vm_image: is_asked.then(|| config.image.name.clone()),
+            vm_images: images.map(|image| image.name.clone()).collect(),
         }
     }
 
@@ -42,32 +70,33 @@ impl Density {
         self.most
     }
 
-    /// The image whose system decides how many runners a strict VM gets, if it does.
-    pub(crate) fn vm_image(&self) -> Option<&str> {
-        self.vm_image.as_deref()
+    /// The images whose system decides how many runners a strict VM gets.
+    pub(crate) fn vm_images(&self) -> &[String] {
+        &self.vm_images
     }
 
-    /// How many runners a new instance on `runtime` gets, where the VMs run `guest`. One that is not known gets one.
+    /// How many runners a new instance on `runtime` gets, where a VM runs `guest`. One that is not known gets one.
     pub(crate) fn on(&self, runtime: RuntimeId, guest: Option<HostOs>) -> i64 {
-        let is_shared = self.vm_image.is_some() && runtime == RuntimeId::Tart && guest == Some(HostOs::MacOs);
+        let is_shared = !self.vm_images.is_empty() && runtime == RuntimeId::Tart && guest == Some(HostOs::MacOs);
         if self.is_strict && !is_shared { 1 } else { self.most }
     }
 
-    /// Whether a strict VM with `runners` may get jobs, where the VMs run `guest`. It may be from a time when more were
+    /// Whether a strict VM with `runners` may get jobs, where the VM runs `guest`. It may be from a time when more were
     /// allowed.
     pub(crate) fn allows(&self, runners: i64, guest: Option<HostOs>) -> bool {
         runners <= self.most && (runners <= 1 || guest != Some(HostOs::Linux))
     }
 
     /// How many jobs run at once when there are as many instances as `bounds` and the `caps` of each runtime allow, with
-    /// as many VMs as possible.
-    pub(crate) fn job_capacity(&self, bounds: Bounds, caps: &BTreeMap<RuntimeId, i64>, guest: Option<HostOs>) -> i64 {
+    /// as many VMs of macOS as possible.
+    pub(crate) fn job_capacity(&self, bounds: Bounds, caps: &BTreeMap<RuntimeId, i64>, systems: &Systems) -> i64 {
         if !self.is_strict {
             return bounds.job_capacity(self.most);
         }
         let instances = bounds.job_capacity(1);
         let vms = caps.get(&RuntimeId::Tart).map_or(instances, |cap| instances.min(*cap));
-        instances + vms * (self.on(RuntimeId::Tart, guest) - 1)
+        let shared = if systems.has_macos() { vms.min(MACOS_VMS) } else { 0 };
+        instances + shared * (self.on(RuntimeId::Tart, Some(HostOs::MacOs)) - 1)
     }
 }
 
@@ -93,7 +122,11 @@ mod tests {
         };
         let settings = Settings::on(HostOs::MacOs, &config, &host).unwrap();
         let density = settings.density.clone();
-        let capacity = move |guest| settings.job_capacity(guest);
+        let capacity = move |guest| {
+            let mut systems = Systems::default();
+            systems.set("base", guest);
+            settings.job_capacity(&systems)
+        };
         (density, capacity)
     }
 
@@ -105,7 +138,7 @@ mod tests {
     #[test]
     fn several_strict_runners_share_a_macos_vm_and_nothing_else() {
         let (density, capacity) = density(&account("a", "gitea"), TART);
-        assert_eq!((density.most(), density.vm_image()), (3, Some("base")));
+        assert_eq!((density.most(), density.vm_images()), (3, &["base".to_owned()][..]));
         for (runtime, guest, runners) in [
             (RuntimeId::Tart, MAC, 3),
             (RuntimeId::Tart, LINUX, 1),
@@ -126,16 +159,16 @@ mod tests {
         let shared = format!("{TART}isolation: shared");
         let linux = format!("{TART}base_image: 'ghcr.io/cirruslabs/ubuntu:latest'");
         let mixed = format!("{}, {}", account("a", "gitea"), account("b", "gitlab"));
-        for (accounts, more, runners, image, jobs) in [
-            (account("a", "gitea"), &*shared, 3, None, 6),
-            (account("a", "gitea"), &linux, 1, None, 4),
-            (account("a", "forgejo"), TART, 3, Some("base"), 6),
-            (account("a", "gitlab"), TART, 1, None, 2),
-            (mixed, TART, 1, None, 2),
+        for (accounts, more, runners, images, jobs) in [
+            (account("a", "gitea"), &*shared, 3, &[][..], 6),
+            (account("a", "gitea"), &linux, 1, &[], 4),
+            (account("a", "forgejo"), TART, 3, &["base"], 6),
+            (account("a", "gitlab"), TART, 1, &[], 2),
+            (mixed, TART, 1, &[], 2),
         ] {
             let (density, capacity) = density(&accounts, more);
             assert_eq!(density.on(RuntimeId::Tart, MAC), runners, "{accounts} {more}");
-            assert_eq!(density.vm_image(), image, "{accounts} {more}");
+            assert_eq!(density.vm_images(), images, "{accounts} {more}");
             assert_eq!(capacity(MAC), jobs, "{accounts} {more}");
         }
     }

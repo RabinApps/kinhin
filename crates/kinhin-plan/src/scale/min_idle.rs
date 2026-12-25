@@ -5,6 +5,8 @@
 //! where the demand counts running jobs: there it covers its own. The warm pool does not count, since its VMs are not
 //! registered.
 
+use kinhin_domain::RuntimeId;
+
 use super::capacity::Headroom;
 use super::instance::{Fleet, Instance, Planned};
 use super::member::Member;
@@ -30,8 +32,7 @@ impl Input {
         while has_placed {
             has_placed = false;
             for member in self.min_idle.keys().map(super::IdleKey::member) {
-                let reserved = fleet.reserved_on(member.runtime);
-                if top_ups.len() >= limit || !self.needs_top_up(member, &instances, reserved) {
+                if top_ups.len() >= limit || !self.needs_top_up(member, &instances, fleet) {
                     continue;
                 }
                 let next = Planned {
@@ -39,6 +40,7 @@ impl Input {
                     member,
                     reason: SlotReason::MinIdle,
                     claim: None,
+                    waits: false,
                 };
                 instances.push(self.started(&next));
                 top_ups.push(next);
@@ -49,9 +51,11 @@ impl Input {
     }
 
     /// Whether `member` is below its floor and has room for one more.
-    fn needs_top_up(&self, member: Member<'_>, instances: &[Instance<'_>], reserved: i64) -> bool {
+    fn needs_top_up(&self, member: Member<'_>, instances: &[Instance<'_>], fleet: &Fleet<'_>) -> bool {
+        let reserved = fleet.reserved_on(member.runtime);
         self.idle_shortfall(member, instances) > 0
             && self.headroom(member.runtime, instances, reserved) != Headroom::NONE
             && (!member.is_container_pool() || self.container_pool_fits(member.name, instances))
+            && (member.runtime != RuntimeId::Tart || self.tart_image_fits(member.name, instances, &fleet.in_flight))
     }
 }

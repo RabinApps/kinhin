@@ -30,6 +30,8 @@ pub struct InstalledImage {
     pub is_configured: bool,
     /// Whether kinhin made it.
     pub is_owned: bool,
+    /// Whether containers cannot start without it, whatever the config says.
+    pub is_required: bool,
     /// The containers that were started from it, also those that no longer run. For Tart the VMs that may have been: it does
     /// not say from which image a VM was cloned.
     pub used_by: Vec<String>,
@@ -49,10 +51,10 @@ pub enum Refusal {
 }
 
 impl InstalledImage {
-    /// Whether `name` stands for it. Docker has several names for the same image, Tart has one.
+    /// Whether `name` stands for it. For containers there are several names for the same image, for Tart one.
     #[must_use]
     pub fn is_named(&self, name: &str) -> bool {
-        self.name == name || (self.runtime == RuntimeId::Docker && full_name(&self.name) == full_name(name))
+        self.name == name || (self.runtime != RuntimeId::Tart && full_name(&self.name) == full_name(name))
     }
 }
 
@@ -83,6 +85,7 @@ impl DockerImages {
         let users = lines(&tool, users, "docker: listing containers", cancel).await?;
         let records = self.bench.baked.all().await;
         let configured: BTreeSet<String> = configured.iter().map(|name| full_name(name)).collect();
+        let needed = firewall_image();
         let mut installed = Vec::new();
         for (name, size) in images.into_iter().filter(|(name, _)| !name.contains("<none>")) {
             let full = full_name(&name);
@@ -99,6 +102,7 @@ impl DockerImages {
                 size_gb: gigabytes(&size),
                 is_configured: configured.contains(&full),
                 is_owned,
+                is_required: name == needed,
                 used_by: users.map(|(container, _)| container.clone()).collect(),
                 toolchains: record.and_then(|record| record.toolchains.clone()).unwrap_or_default(),
                 name,
@@ -143,9 +147,8 @@ impl DockerImages {
 /// uses.
 #[must_use]
 pub fn plan_prune(installed: &[InstalledImage]) -> Vec<&InstalledImage> {
-    let needed = firewall_image();
     let is_free = |image: &&InstalledImage| {
-        image.is_owned && !image.is_configured && image.used_by.is_empty() && image.name != needed
+        image.is_owned && !image.is_configured && !image.is_required && image.used_by.is_empty()
     };
     installed.iter().filter(is_free).collect()
 }
@@ -209,8 +212,8 @@ fn suggestion(name: &str, installed: &[InstalledImage]) -> String {
     format!(" (did you mean: {}{more}?)", shown.join(", "))
 }
 
-/// The name as Docker writes it, with a tag. `ubuntu`, `ubuntu:latest` and `docker.io/library/ubuntu` are the same image.
-fn full_name(name: &str) -> String {
+/// The name as the runtimes of containers write it, with a tag. `ubuntu`, `ubuntu:latest` and `docker.io/library/ubuntu` are the same image.
+pub(crate) fn full_name(name: &str) -> String {
     let short = name.strip_prefix("docker.io/").unwrap_or(name);
     let short = short.strip_prefix("library/").unwrap_or(short);
     let last = short.rsplit('/').next().unwrap_or(short);

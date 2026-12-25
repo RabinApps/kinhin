@@ -10,8 +10,10 @@ mod image;
 mod init_image;
 mod kernel;
 
+pub use build_failure::build_failure;
 pub(crate) use image::FirewallImages;
 pub use image::{firewall_image, firewall_init_image};
+pub(crate) use init_image::reference as init_image;
 
 use std::collections::BTreeSet;
 use std::time::Duration;

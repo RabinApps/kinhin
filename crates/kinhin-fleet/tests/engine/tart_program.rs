@@ -134,7 +134,6 @@ impl Mac {
             launcher: Arc::new(SystemLauncher),
         };
         let settings = TartSettings {
-            image: Some("base".to_owned()),
             boot_timeout: Duration::from_mins(1),
             ..TartSettings::new(folder.join("state"))
         };

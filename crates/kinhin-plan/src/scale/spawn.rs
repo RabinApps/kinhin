@@ -1,7 +1,7 @@
 //! Which instances to start for the queue and for `min_runners`.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kinhin_domain::RuntimeId;
 
@@ -41,13 +41,12 @@ impl Input {
     pub(super) fn queue_slots(&self, fleet: &Fleet<'_>, limit: usize) -> Vec<Planned<'_>> {
         let mut instances = fleet.active.clone();
         let mut planned = Vec::new();
-        // Set once jobs wait for container pools and none of those fits, although the count allows more containers.
-        let mut containers_full = false;
+        // The runtimes that the count allows more instances on, although no pool or image that jobs wait for fits.
+        let mut full = BTreeSet::new();
         while planned.len() < limit {
             let unmet = self.unmet(&instances);
-            let is_full = |runtime| containers_full && runtime == RuntimeId::AppleContainer;
             let headroom = |runtime| {
-                if is_full(runtime) {
+                if full.contains(&runtime) {
                     Headroom::NONE
                 } else {
                     self.headroom(runtime, &instances, fleet.reserved_on(runtime))
@@ -56,20 +55,21 @@ impl Input {
             let Some(runtime) = select_runtime(&unmet, headroom, self.default_runtime, &self.pins.runtimes) else {
                 break;
             };
-            let may_top_up = || !is_full(runtime) && self.may_top_up(runtime, &instances, fleet.reserved_on(runtime));
+            let may_top_up =
+                || !full.contains(&runtime) && self.may_top_up(runtime, &instances, fleet.reserved_on(runtime));
             if unmet.is_empty() && !may_top_up() {
                 break;
             }
             let name = if runtime == RuntimeId::Tart {
-                self.choose_tart_image(&instances)
+                self.choose_tart_image(&instances, &fleet.in_flight)
             } else if runtime == RuntimeId::AppleContainer && !self.containers.pools.is_empty() {
-                let Some(pool) = self.choose_container_pool(&instances) else {
-                    containers_full = true;
-                    continue;
-                };
-                pool
+                self.choose_container_pool(&instances)
             } else {
-                ""
+                Some("")
+            };
+            let Some(name) = name else {
+                full.insert(runtime);
+                continue;
             };
             let member = Member::new(runtime, name);
             let next = Planned {
@@ -77,6 +77,7 @@ impl Input {
                 member,
                 reason: SlotReason::Fleet,
                 claim: None,
+                waits: false,
             };
             instances.push(self.started(&next));
             planned.push(next);

@@ -1,0 +1,224 @@
+//! What each job does, with the parts that `kinhin setup repair` and `kinhin image prepare` use too.
+
+use std::sync::Arc;
+
+use kinhin_config::Config;
+use kinhin_domain::RuntimeId;
+use kinhin_schema::rpc::MachineJobKind;
+use tokio_util::sync::CancellationToken;
+
+use super::{Halt, JobOutput, Subject};
+use crate::tools::{ContainerSurvey, Installation};
+use crate::workshop::usual_container;
+use crate::{
+    AppleBake, ImageError, Images, InstallableTool, MachineJob, Refusal, TartBake, ToolInstallError, ToolInstaller,
+    Workshop,
+};
+
+/// Starts the service of Apple's `container`. It asks for no kernel, but gets the one that its makers recommend.
+const START_CONTAINER: &str = "container system start --enable-kernel-install";
+
+/// Work that can start: everything that can be known to be wrong was looked at.
+pub(crate) struct Work {
+    pub(crate) subject: Subject,
+    pub(crate) output: Arc<JobOutput>,
+    task: Task,
+}
+
+enum Task {
+    Install(ToolInstaller, Installation),
+    StartContainer(ToolInstaller, Box<Workshop>),
+    Image(Box<Images>, ImageOrder),
+}
+
+/// What makes an image.
+enum ImageOrder {
+    Docker,
+    Vm(TartBake),
+    Container(AppleBake),
+}
+
+impl Workshop {
+    /// Finds out what `job` comes to on this machine, with the config as it is now.
+    ///
+    /// # Errors
+    /// Why it cannot be done here.
+    pub(crate) async fn prepare(&self, job: MachineJob) -> Result<Work, Refusal> {
+        let output = Arc::new(JobOutput::new(Arc::clone(&self.redactor)));
+        match job {
+            MachineJob::Install { tool, method } => self.install(output, tool, method.as_deref()).await,
+            MachineJob::StartContainerService => self.start_container(output).await,
+            MachineJob::PrepareImage { runtime, image } => self.make_image(output, runtime, image).await,
+        }
+    }
+
+    /// What installs tools, with its output in `output`, and the config. Both come from the disk.
+    async fn installer(&self, output: &Arc<JobOutput>) -> Result<(ToolInstaller, Option<Config>), Refusal> {
+        let found = self.away(|workshop| (workshop.outside.tool_installer(), workshop.outline()));
+        found.await.map(|(installer, config)| {
+            let runner = output.of_commands(Arc::clone(&installer.runner));
+            (ToolInstaller { runner, ..installer }, config)
+        })
+    }
+
+    async fn install(
+        &self,
+        output: Arc<JobOutput>,
+        tool: InstallableTool,
+        method: Option<&str>,
+    ) -> Result<Work, Refusal> {
+        let (installer, _) = self.installer(&output).await?;
+        let installation = installer.plan(tool, method)?;
+        Ok(Work {
+            subject: Subject {
+                kind: MachineJobKind::Install,
+                runtime: Some(tool.runtime()),
+                image: None,
+            },
+            output,
+            task: Task::Install(installer, installation),
+        })
+    }
+
+    async fn start_container(&self, output: Arc<JobOutput>) -> Result<Work, Refusal> {
+        let (installer, config) = self.installer(&output).await?;
+        installer.require(InstallableTool::Container)?;
+        if config.is_some_and(|config| config.storage.container_app_root.is_some()) {
+            // It would put everything into another place than the config says.
+            let text = "this version of kinhin does not have `container_app_root:` — take it out of the config, or start the \
+                        service in a terminal with: container system start --app-root FOLDER";
+            return Err(Refusal::new(text));
+        }
+        Ok(Work {
+            subject: Subject {
+                kind: MachineJobKind::StartContainerService,
+                runtime: Some(RuntimeId::AppleContainer),
+                image: None,
+            },
+            output,
+            task: Task::StartContainer(installer, Box::new(self.clone())),
+        })
+    }
+
+    async fn make_image(
+        &self,
+        output: Arc<JobOutput>,
+        runtime: RuntimeId,
+        image: Option<String>,
+    ) -> Result<Work, Refusal> {
+        let watched = Self {
+            outside: self.outside.watched(&output),
+            ..self.clone()
+        };
+        let images = watched.images().await?;
+        let (order, name) = order(&images, runtime, image.as_deref())?;
+        Ok(Work {
+            subject: Subject {
+                kind: MachineJobKind::PrepareImage,
+                runtime: Some(runtime),
+                image: Some(name),
+            },
+            output,
+            task: Task::Image(Box::new(images), order),
+        })
+    }
+}
+
+/// Which image of `images` is meant, and its name.
+fn order(images: &Images, runtime: RuntimeId, name: Option<&str>) -> Result<(ImageOrder, String), Refusal> {
+    let is_here = images.runtimes().contains(&runtime);
+    let is_meant = |target: &str| name.is_none_or(|name| name == target);
+    let found = match runtime {
+        RuntimeId::Tart if is_here => {
+            let mut all = [&images.vm].into_iter().chain(&images.other_vms);
+            let vm = all.find(|bake| is_meant(&bake.target));
+            vm.map(|bake| (ImageOrder::Vm(bake.clone()), bake.target.clone()))
+        }
+        RuntimeId::Docker => {
+            let target = &images.bake.target;
+            is_meant(target).then(|| (ImageOrder::Docker, target.clone()))
+        }
+        RuntimeId::AppleContainer if is_here => {
+            let mut all = images.containers.clone();
+            if all.is_empty() {
+                all.push(images.container_bake(&usual_container().section.image));
+            }
+            let bake = all.into_iter().find(|bake| is_meant(&bake.linux.target));
+            bake.map(|bake| {
+                let name = bake.linux.target.clone();
+                (ImageOrder::Container(bake), name)
+            })
+        }
+        _ => {
+            let text = format!("this kinhin makes no images for {} on this machine", runtime.as_str());
+            return Err(Refusal::new(text));
+        }
+    };
+    found.ok_or_else(|| {
+        let (name, runtime) = (name.unwrap_or_default(), runtime.as_str());
+        Refusal::new(format!("the config has no image '{name}' for {runtime}"))
+    })
+}
+
+impl Work {
+    /// Does it.
+    pub(crate) async fn carry_out(self, cancel: CancellationToken) -> Result<(), Halt> {
+        let output = self.output;
+        match self.task {
+            Task::Install(installer, installation) => {
+                let mut say = |line: &str| output.say(line);
+                let done = installer.carry_out(&installation, &cancel, &mut say).await;
+                done.map_err(|error| halt(&error, installation.command))
+            }
+            Task::StartContainer(installer, workshop) => {
+                output.say(START_CONTAINER);
+                let started = installer.run(START_CONTAINER, &cancel).await;
+                started.map_err(|error| halt(&error, Some(START_CONTAINER.to_owned())))?;
+                workshop.check_container().await?;
+                output.say("the container service runs");
+                Ok(())
+            }
+            Task::Image(images, order) => {
+                let made = match &order {
+                    ImageOrder::Docker => Box::pin(images.prepare(&images.bake, &cancel)).await,
+                    ImageOrder::Container(bake) => Box::pin(images.prepare_container(bake, &cancel)).await,
+                    ImageOrder::Vm(bake) => Box::pin(images.prepare_vm(bake, &cancel)).await,
+                };
+                made.map_err(|error| not_made(&error))?;
+                output.say("the image is ready");
+                Ok(())
+            }
+        }
+    }
+}
+
+impl Workshop {
+    /// Its command can succeed although nothing starts.
+    async fn check_container(&self) -> Result<(), Halt> {
+        let container = usual_container();
+        let found = self.outside.examine_container(Some(&container)).await;
+        let problem = found.and_then(|found| ContainerSurvey::new(&container, Vec::new(), found).problem());
+        problem.map_or(Ok(()), |problem| Err(Halt::Failed { problem, command: None }))
+    }
+}
+
+fn halt(error: &ToolInstallError, command: Option<String>) -> Halt {
+    match error {
+        ToolInstallError::Cancelled => Halt::Cancelled,
+        error => Halt::Failed {
+            problem: error.to_string(),
+            command,
+        },
+    }
+}
+
+fn not_made(error: &ImageError) -> Halt {
+    if error.is_cancelled() {
+        Halt::Cancelled
+    } else {
+        Halt::Failed {
+            problem: error.to_string(),
+            command: None,
+        }
+    }
+}

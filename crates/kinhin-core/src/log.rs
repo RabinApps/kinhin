@@ -90,7 +90,11 @@ impl Default for LogOptions {
 pub struct Log {
     shared: Arc<Shared>,
     context: Option<Arc<Context>>,
+    listener: Option<Arc<Listener>>,
 }
+
+/// Is told the message of each line that is kept, cleaned and masked. It must not log itself, nor wait.
+pub type Listener = dyn Fn(&str) + Send + Sync;
 
 struct Shared {
     minimum: Level,
@@ -159,6 +163,7 @@ impl Log {
         let log = Self {
             shared: Arc::new(shared),
             context: None,
+            listener: None,
         };
         (log, writer)
     }
@@ -167,8 +172,17 @@ impl Log {
     #[must_use]
     pub fn in_context(&self, context: Arc<Context>) -> Self {
         Self {
-            shared: Arc::clone(&self.shared),
             context: Some(context),
+            ..self.clone()
+        }
+    }
+
+    /// The same log for work that somebody watches: `listener` is told what is logged by way of this handle.
+    #[must_use]
+    pub fn with_listener(&self, listener: Arc<Listener>) -> Self {
+        Self {
+            listener: Some(listener),
+            ..self.clone()
         }
     }
 
@@ -217,6 +231,9 @@ impl Log {
         }
         if !is_kept {
             return;
+        }
+        if let Some(listener) = &self.listener {
+            listener(&message);
         }
 
         let mut state = shared.state();

@@ -9,15 +9,15 @@ use kinhin_domain::{ForgeId, LinuxPlatform, RuntimeError, ToolchainsConfig};
 use kinhin_runtimes::{DockerRuntime, Tool};
 use tokio_util::sync::CancellationToken;
 
-use crate::agents::{Guest, has_agent, install_scripts};
-use crate::bake::Bake;
+use crate::bake::{Bake, COMPONENT};
+use crate::linux::{LinuxScripts, Maker};
 use crate::updates::docker_image_key;
-use crate::{BaseImage, ImageError, Registry, Workbench};
+use crate::{BaseImage, ImageError, Registry, Workbench, base_image_problem};
 
 /// The limit of each step of a bake, when the config has none. A slow machine needs a while for `apt-get` alone.
 pub const DEFAULT_STEP_TIMEOUT: Duration = Duration::from_mins(30);
 
-/// What to make an image from, and what to put into it.
+/// What to make an image for containers from, and what to put into it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DockerBake {
     /// What it is made from.
@@ -35,6 +35,15 @@ pub struct DockerBake {
 }
 
 impl DockerBake {
+    /// Why the names in it cannot be used, or `None`.
+    pub(crate) fn problem(&self) -> Option<String> {
+        let names = [("base image", &self.base.reference), ("target image", &self.target)];
+        names.into_iter().find_map(|(what, name)| {
+            let problem = base_image_problem(name)?;
+            Some(format!("invalid {what} '{name}': {problem}"))
+        })
+    }
+
     /// The image that `docker:` in the config asks for. `limit` is `image_bake_timeout`, in seconds.
     #[must_use]
     pub fn new(docker: &Docker, limit: Option<i64>) -> Self {
@@ -46,6 +55,16 @@ impl DockerBake {
             provision_script: docker.provision_script.clone(),
             step_timeout: step_timeout(limit),
         }
+    }
+}
+
+impl DockerBake {
+    /// Why no image can be made from this base.
+    pub(crate) fn not_debian(&self) -> String {
+        format!(
+            "'{}' isn't Debian/Ubuntu-based — kinhin's install scripts need apt-get. Pick a Debian or Ubuntu base image.",
+            self.base.argument()
+        )
     }
 }
 
@@ -80,20 +99,18 @@ impl DockerImages {
         forges: &BTreeSet<ForgeId>,
         cancel: &CancellationToken,
     ) -> Result<(), ImageError> {
-        if !has_agent(forges) {
-            return Err(ImageError::NoCredentials);
-        }
         let tool = self.docker.tool()?;
-        // First, so that a wrong path does not come up after half an hour.
-        let provision = self.bench.script(bake.provision_script.clone()).await?;
-        let log = &tool.services().log;
-        let agents = install_scripts(forges, Guest::Container(bake.platform), &self.bench.feeds, log).await;
+        let maker = Maker {
+            component: COMPONENT,
+            with_docker: false,
+            log: &tool.services().log,
+        };
+        let scripts = LinuxScripts::gather(bake, maker, forges, &self.bench).await?;
         let now = self.bench.clock.wall().duration_since(std::time::UNIX_EPOCH);
         let run = Bake {
             tool: &tool,
             order: bake,
-            agents: &agents,
-            provision: provision.as_ref(),
+            scripts,
             // Two at once must not remove each other's container.
             scratch: format!("kinhin-prepare-tmp-{}", now.unwrap_or_default().as_nanos()),
         };

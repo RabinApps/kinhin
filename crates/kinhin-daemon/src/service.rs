@@ -8,6 +8,7 @@ mod accounts;
 mod credentials;
 mod examine;
 mod isolation;
+mod jobs;
 mod probe;
 mod reload;
 mod task_check;
@@ -33,6 +34,7 @@ use tokio::task::spawn_blocking;
 use crate::alerting::situation;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
+use crate::machine_jobs::MachineJobs;
 use crate::tasks::{Tasks, sandbox};
 use crate::workshop::{Built, Gap};
 use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry};
@@ -58,6 +60,7 @@ const fn unported_on(os: HostOs) -> &'static [RpcMethod] {
 pub(crate) struct Service {
     workshop: Workshop,
     tasks: Tasks,
+    jobs: MachineJobs,
     telemetry: Telemetry,
     /// Of kinhin, for clients.
     version: String,
@@ -114,11 +117,18 @@ enum Launch {
 
 impl Service {
     /// A service without an engine. [`open`](Self::open) makes it.
-    pub(crate) fn new(workshop: Workshop, tasks: Tasks, handoff: Option<Handoff>, version: String) -> Self {
+    pub(crate) fn new(
+        workshop: Workshop,
+        tasks: Tasks,
+        jobs: MachineJobs,
+        handoff: Option<Handoff>,
+        version: String,
+    ) -> Self {
         Self {
             telemetry: telemetry::service(&workshop, &version),
             workshop,
             tasks,
+            jobs,
             version,
             fleet: Mutex::new(Fleet::Missing(Gap {
                 problem: SetupProblem::Other,
@@ -326,6 +336,7 @@ impl Service {
             }
         };
         status.running_tasks = Some(fleet_status::number(self.tasks.running()));
+        status.machine_job = self.jobs.running();
         Answer::with(&status)
     }
 }
@@ -399,6 +410,11 @@ impl Handler for Service {
             Call::AllowOwnUserSandbox { is_allowed } => sandbox(&self.workshop).choose_own_user(is_allowed).await?,
             Call::SetupStatus => return self.setup_status().await,
             Call::RuntimesStatus => return self.runtimes_status().await,
+            Call::JobStart(job) => return self.start_job(job).await,
+            Call::JobStatus { id, after_line } => {
+                return payload(self.jobs.status(id.as_deref(), after_line)?.as_ref());
+            }
+            Call::JobCancel { id } => self.jobs.cancel(&id)?,
             Call::CredentialStatus => return self.credential_status().await,
             Call::CredentialSet { owner, token } => return self.set_credential(owner, token).await,
             Call::CredentialDelete { owner } => return self.delete_credential(owner).await,

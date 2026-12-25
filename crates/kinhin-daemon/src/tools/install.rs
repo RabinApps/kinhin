@@ -4,9 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_core::command::{Command, CommandError, CommandRunner, failure_excerpt};
+use kinhin_core::command::{Command, CommandError, CommandRunner, OnText, failure_excerpt};
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{CategorizedError, ErrorCategory, HostFacts, HostOs};
+use kinhin_domain::{CategorizedError, ErrorCategory, HostFacts, HostOs, RuntimeId, Secret};
 use kinhin_schema::rpc::InstallChoice;
 use tokio_util::sync::CancellationToken;
 
@@ -37,6 +37,26 @@ impl InstallableTool {
             Self::Docker => "Docker",
             Self::Container => "Apple container",
             Self::Tart => "tart",
+        }
+    }
+
+    /// The one that `runtime` needs. Jobs on the machine itself need none.
+    #[must_use]
+    pub const fn of(runtime: RuntimeId) -> Option<Self> {
+        match runtime {
+            RuntimeId::Docker => Some(Self::Docker),
+            RuntimeId::AppleContainer => Some(Self::Container),
+            RuntimeId::Tart => Some(Self::Tart),
+            RuntimeId::Host => None,
+        }
+    }
+
+    /// The runtime that needs it.
+    pub(crate) const fn runtime(self) -> RuntimeId {
+        match self {
+            Self::Docker => RuntimeId::Docker,
+            Self::Container => RuntimeId::AppleContainer,
+            Self::Tart => RuntimeId::Tart,
         }
     }
 
@@ -118,11 +138,24 @@ impl CategorizedError for ToolInstallError {
 
 /// How Tart's Softnet is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Softnet {
+enum Softnet {
     /// It is installed.
     Installed,
     /// `strict` cannot start a VM.
     Missing,
+}
+
+/// What is to be done to have a tool.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installation {
+    /// What to say first.
+    before: Vec<String>,
+    /// The commands, if any are needed.
+    pub command: Option<String>,
+    /// What has to be there after them.
+    result: Option<InstallableTool>,
+    /// What to say once they have succeeded.
+    after: Option<String>,
 }
 
 /// Installs tools with Homebrew.
@@ -135,14 +168,12 @@ pub struct ToolInstaller {
     pub runner: Arc<dyn CommandRunner>,
     /// Masks what they write.
     pub redactor: Arc<LogRedactor>,
+    /// The `PATH` of the commands, when it is not that of this process. That of a service of launchd lacks the programs from
+    /// Homebrew, and some of those start each other.
+    pub search_path: Option<String>,
 }
 
 impl ToolInstaller {
-    /// Installs Softnet, and nothing else.
-    pub const SOFTNET_COMMAND: &'static str = SOFTNET;
-    /// Lets Softnet run as root. It needs `sudo`, so it is only ever shown.
-    pub const SOFTNET_ROOT_COMMAND: &'static str = SOFTNET_ROOT;
-
     /// Whether `tool` is there.
     #[must_use]
     pub fn is_installed(&self, tool: InstallableTool) -> bool {
@@ -153,7 +184,7 @@ impl ToolInstaller {
     ///
     /// # Errors
     /// [`ToolInstallError::Unsupported`] on a Mac that is too old for it.
-    pub fn softnet(&self) -> Result<Softnet, ToolInstallError> {
+    fn softnet(&self) -> Result<Softnet, ToolInstallError> {
         let blocked = InstallableTool::Tart.blocked(&self.host);
         blocked.map(ToolInstallError::Unsupported).map_or(Ok(()), Err)?;
         let found = (self.find)("softnet");
@@ -184,11 +215,7 @@ impl ToolInstaller {
     ///
     /// # Errors
     /// When there is none that kinhin can carry out here.
-    pub fn choose(
-        &self,
-        tool: InstallableTool,
-        method: Option<&str>,
-    ) -> Result<(InstallChoice, String), ToolInstallError> {
+    fn choose(&self, tool: InstallableTool, method: Option<&str>) -> Result<(InstallChoice, String), ToolInstallError> {
         self.check_method(tool, method)?;
         let unsupported = |why: String| Err(ToolInstallError::Unsupported(why));
         if let Some(why) = tool.blocked(&self.host) {
@@ -200,6 +227,13 @@ impl ToolInstaller {
             let noun = self.host.os.noun();
             return unsupported(format!("{} has no install option for this {noun}.", tool.title()));
         };
+        if choice.needs_terminal {
+            return unsupported(format!(
+                "{} asks for a password while it is installed, so that takes a terminal: `kinhin setup repair {}`",
+                choice.title,
+                tool.program()
+            ));
+        }
         let Some(command) = choice.command.clone() else {
             let page = choice.manual_url.unwrap_or_default();
             return unsupported(format!(
@@ -213,34 +247,87 @@ impl ToolInstaller {
         Ok((choice, command))
     }
 
-    /// Runs `line`, commands of a [`choose`](Self::choose) or [`SOFTNET_COMMAND`](Self::SOFTNET_COMMAND), one after the
+    /// Checks that `tool` is there.
+    ///
+    /// # Errors
+    /// When it cannot run on this machine or is not installed.
+    pub(crate) fn require(&self, tool: InstallableTool) -> Result<(), ToolInstallError> {
+        let why = tool.blocked(&self.host).or_else(|| {
+            let is_missing = !self.is_installed(tool);
+            is_missing.then(|| format!("{} is not installed.", tool.title()))
+        });
+        why.map(ToolInstallError::Unsupported).map_or(Ok(()), Err)
+    }
+
+    /// What it takes to have `tool`, by way of `method` or the best one. A Tart that did not come from here can lack Softnet,
+    /// without which `strict`, the usual isolation, starts no VM.
+    ///
+    /// # Errors
+    /// When kinhin cannot do it here.
+    pub fn plan(&self, tool: InstallableTool, method: Option<&str>) -> Result<Installation, ToolInstallError> {
+        self.check_method(tool, method)?;
+        if !self.is_installed(tool) {
+            return self
+                .choose(tool, method)
+                .map(|(choice, command)| missing(tool, choice, command));
+        }
+        let mut done = Installation {
+            before: vec![format!("{} is already installed", tool.title())],
+            command: None,
+            result: None,
+            after: None,
+        };
+        if tool != InstallableTool::Tart {
+            return Ok(done);
+        }
+        match self.softnet() {
+            Err(why) => done
+                .before
+                .push(format!("Tart is installed, but Softnet can't be set up here: {why}")),
+            Ok(Softnet::Installed) => done.before.push(format!(
+                "Softnet is installed. If strict VMs don't start, give it root (one-time): {SOFTNET_ROOT}"
+            )),
+            Ok(Softnet::Missing) => {
+                done.before.push(format!("installing Softnet: {SOFTNET}"));
+                done.command = Some(SOFTNET.to_owned());
+                done.after = Some(format!("installed Softnet. Give it root (one-time): {SOFTNET_ROOT}"));
+            }
+        }
+        Ok(done)
+    }
+
+    /// Does what [`plan`](Self::plan) found, and tells `say` line by line how it goes.
+    ///
+    /// # Errors
+    /// When a command fails or is cancelled, or the tool is not there afterwards.
+    pub async fn carry_out(
+        &self,
+        plan: &Installation,
+        cancel: &CancellationToken,
+        say: &mut OnText<'_>,
+    ) -> Result<(), ToolInstallError> {
+        plan.before.iter().for_each(|line| say(line));
+        if let Some(command) = &plan.command {
+            self.run(command, cancel).await?;
+        }
+        let missing = plan.result.filter(|tool| !self.is_installed(*tool));
+        if let Some(tool) = missing {
+            return Err(ToolInstallError::NotThere(tool.program()));
+        }
+        plan.after.iter().for_each(|line| say(line));
+        Ok(())
+    }
+
+    /// Runs `line`, commands of a [`plan`](Self::plan) or others that a runtime needs, one after the
     /// other up to the first that fails.
     ///
     /// # Errors
     /// When one fails or is cancelled.
-    pub async fn run(&self, line: &str, cancel: &CancellationToken) -> Result<(), ToolInstallError> {
+    pub(crate) async fn run(&self, line: &str, cancel: &CancellationToken) -> Result<(), ToolInstallError> {
         for command in line.split(" && ") {
             self.run_one(command, cancel).await?;
         }
         Ok(())
-    }
-
-    /// Installs `tool` with the commands `line`.
-    ///
-    /// # Errors
-    /// When one fails or is cancelled, or the tool is not there afterwards.
-    pub async fn install(
-        &self,
-        tool: InstallableTool,
-        line: &str,
-        cancel: &CancellationToken,
-    ) -> Result<(), ToolInstallError> {
-        self.run(line, cancel).await?;
-        if self.is_installed(tool) {
-            Ok(())
-        } else {
-            Err(ToolInstallError::NotThere(tool.program()))
-        }
     }
 
     async fn run_one(&self, line: &str, cancel: &CancellationToken) -> Result<(), ToolInstallError> {
@@ -255,8 +342,10 @@ impl ToolInstaller {
             "brew" => ToolInstallError::NoHomebrew,
             name => failed(format!("{name} was not found")),
         })?;
+        let path = self.search_path.iter().cloned().map(Secret::new);
         let command = Command {
             timeout: COMMAND_TIME,
+            environment: path.map(|path| ("PATH".to_owned(), path)).collect(),
             ..Command::new(program, words)
         };
         match self.runner.run(&command, cancel).await {
@@ -265,6 +354,23 @@ impl ToolInstaller {
             Err(CommandError::Cancelled) => Err(ToolInstallError::Cancelled),
             Err(error) => Err(failed(error.to_string())),
         }
+    }
+}
+
+/// How to install `tool`, which is not there, with `command`.
+fn missing(tool: InstallableTool, choice: InstallChoice, command: String) -> Installation {
+    let first = format!("installing {}: {command}", choice.title);
+    // The license of Docker Desktop is worth knowing before it is installed.
+    let (before, after) = if tool == InstallableTool::Docker {
+        (vec![first, choice.detail], "installed Docker".to_owned())
+    } else {
+        (vec![first], format!("installed {}. {}", tool.title(), choice.detail))
+    };
+    Installation {
+        before,
+        command: Some(command),
+        result: Some(tool),
+        after: Some(after),
     }
 }
 

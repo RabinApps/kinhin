@@ -1,11 +1,11 @@
-//! `image`. `ImageCommand.swift` and `ImageUpdateCommand.swift`, for Docker and Tart.
+//! `image`. `ImageCommand.swift` and `ImageUpdateCommand.swift`.
 
 mod installed;
 mod prepare;
 
 use kinhin_config::ImageUpdateMode;
 use kinhin_daemon::{
-    FollowedImage, ImageError, ImageSource, Images, Registry, UpdateStatus, Workshop, base_image_problem,
+    FollowedImage, ImageError, ImageSource, Images, Registry, Rollback, UpdateStatus, Workshop, base_image_problem,
 };
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
@@ -38,7 +38,7 @@ impl From<ImageError> for Halt {
     }
 }
 
-/// Runs `command`. A request to end the process ends what Docker or Tart does for it, so that no container or
+/// Runs `command`. A request to end the process ends what Docker, Tart or `container` does for it, so that no container or
 /// VM is left behind.
 pub(super) async fn run(machine: Machine, command: ImageCommand, output: &mut Output) -> Result<u8, Failure> {
     let ended = machine.listen_in_terminal()?;
@@ -83,6 +83,7 @@ async fn carry_out(
         ImageCommand::Update { apply, image, .. } => {
             update(&images().await?, image.as_deref(), apply, cancel, output).await
         }
+        ImageCommand::Rollback { image } => rollback(&images().await?, image.as_deref(), cancel, output).await,
         ImageCommand::List { json, runtime } => installed::list(&images().await?, &runtime, json, cancel, output).await,
         ImageCommand::Delete { names, yes } => installed::delete(&images().await?, &names, yes, cancel, output).await,
         ImageCommand::Prune { yes } => installed::prune(&images().await?, yes, cancel, output).await,
@@ -137,6 +138,27 @@ async fn update(
     for followed in meant {
         follow(images, followed, is_applied, cancel, output).await?;
     }
+    Ok(0)
+}
+
+/// Goes back to the version from before the newest one, when that has something bad in it.
+async fn rollback(
+    images: &Images,
+    name: Option<&str>,
+    cancel: &CancellationToken,
+    output: &mut Output,
+) -> Result<u8, Halt> {
+    let earlier = images.earlier(name).await;
+    let earlier = earlier.map_err(|problem| Failure::new(problem.to_string(), USAGE))?;
+    let Rollback {
+        image, source, digest, ..
+    } = &earlier;
+    output.print(&format!("rebuilding {image} from {source} at {digest}…"));
+    images.roll_back(&earlier, cancel).await?;
+    output.print(&format!("image ready: {image}"));
+    output.print(&format!(
+        "to stay on this version, pin it: base_image: \"{source}@{digest}\""
+    ));
     Ok(0)
 }
 

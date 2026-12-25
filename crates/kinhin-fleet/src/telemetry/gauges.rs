@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use kinhin_core::telemetry::{Attributes, Counter, Gauge, Series, attribute};
-use kinhin_domain::RuntimeId;
+use kinhin_domain::{RuntimeId, VmPhase};
 use kinhin_plan::healing::Outcome;
 
 use crate::fleet::{Fleet, supervised};
@@ -40,6 +40,11 @@ impl Fleet {
             kind.insert(attribute::STATE, record.phase.as_str().to_owned());
             *workers.entry(kind).or_default() += 1;
         }
+        let mut warm = BTreeMap::<Attributes, usize>::new();
+        for record in records.iter().filter(|record| record.phase == VmPhase::Warm) {
+            *warm.entry(self.kind_of(Some(record))).or_default() += 1;
+        }
+        let warm = warm.into_iter().map(|(kind, count)| line(kind, number(count)));
         let jobs = records.iter().map(|record| {
             let named = record.running_jobs.as_ref().map(Vec::len);
             named.unwrap_or_else(|| usize::from(record.job.is_some()))
@@ -54,7 +59,7 @@ impl Fleet {
                     .map(|(kind, count)| line(kind, number(count)))
                     .collect(),
             ),
-            (Gauge::WarmSize, Vec::new()),
+            (Gauge::WarmSize, warm.collect()),
             (Gauge::FleetDesired, one(number(status.desired))),
             (Gauge::FleetActive, one(number(active))),
             (Gauge::PoolCapacity, capacity.collect()),

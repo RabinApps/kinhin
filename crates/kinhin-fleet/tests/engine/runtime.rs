@@ -40,10 +40,18 @@ pub struct TestRuntime {
     pub streams: Mutex<Vec<Instant>>,
     /// Every instance keeps its runner outside.
     pub has_outside_runners: AtomicBool,
-    /// The container pools without an image; `None` when the images cannot be listed.
+    /// The container pools without an image, or the images that are missing; `None` when they cannot be listed.
     pub without_image: Mutex<Option<BTreeSet<String>>>,
     /// The system in its VMs.
     pub guest: Mutex<Option<HostOs>>,
+    /// The images that are of Linux, whatever `guest` says.
+    pub linux_images: Mutex<BTreeSet<String>>,
+    /// The versions of the images that say so.
+    pub versions: Mutex<BTreeMap<String, String>>,
+    /// The instances that were made here and are not removed yet.
+    present: Mutex<BTreeSet<InstanceId>>,
+    /// The most of them there were at once.
+    pub crowd: AtomicUsize,
     /// How often it was asked to clean up after its instances.
     pub leftovers: AtomicUsize,
     /// Cleaning up fails.
@@ -76,6 +84,10 @@ impl TestRuntime {
             has_outside_runners: AtomicBool::new(false),
             without_image: Mutex::new(Some(BTreeSet::new())),
             guest: Mutex::new(Some(HostOs::MacOs)),
+            linux_images: Mutex::default(),
+            versions: Mutex::default(),
+            present: Mutex::default(),
+            crowd: AtomicUsize::new(0),
             leftovers: AtomicUsize::new(0),
             is_untidy: AtomicBool::new(false),
         }
@@ -122,7 +134,11 @@ impl Runtime for TestRuntime {
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         self.may_panic(RuntimeOperation::Provision);
-        self.fake.provision(id, route, cancel).await
+        self.fake.provision(id, route, cancel).await?;
+        let mut present = self.present.lock().unwrap();
+        present.insert(id.clone());
+        self.crowd.fetch_max(present.len(), Ordering::SeqCst);
+        Ok(())
     }
 
     async fn await_ready(
@@ -197,7 +213,21 @@ impl Runtime for TestRuntime {
         pools.ok_or_else(|| FakeError::new("no list").into())
     }
 
-    async fn guest_os(&self, _image: &str) -> Option<HostOs> {
+    async fn vm_images_missing(&self, images: &[String]) -> Result<BTreeSet<String>, RuntimeError> {
+        let mut missing = self.pools_without_image().await?;
+        missing.retain(|image| images.contains(image));
+        Ok(missing)
+    }
+
+    async fn vm_image_version(&self, image: &str) -> Option<String> {
+        self.versions.lock().unwrap().get(image).cloned()
+    }
+
+    async fn guest_os(&self, image: &str) -> Option<HostOs> {
+        let is_linux = self.linux_images.lock().unwrap().contains(image);
+        if is_linux {
+            return Some(HostOs::Linux);
+        }
         *self.guest.lock().unwrap()
     }
 
@@ -234,6 +264,9 @@ impl Runtime for TestRuntime {
             self.teardowns.release.notified().await;
         }
         let result = self.fake.teardown(id).await;
+        if result.is_ok() {
+            self.present.lock().unwrap().remove(id);
+        }
         self.teardowns.running.fetch_sub(1, Ordering::SeqCst);
         result
     }

@@ -1,19 +1,28 @@
-//! `setup repair`. `SetupRepairCommand.swift`.
+//! `setup repair` and `setup status`. `SetupRepairCommand.swift`.
 
 mod docker;
+mod status;
 mod tools;
 
 use kinhin_daemon::{HostAgentInstaller, InstallError, InstallableTool, host_agents};
 use kinhin_domain::HostOs;
 use tokio::task::spawn_blocking;
 
-use crate::arguments::RepairTarget;
+use crate::arguments::{RepairTarget, SetupCommand};
 use crate::failure::{Failure, RUNTIME};
 use crate::output::Output;
 use crate::process::Machine;
 
+/// Runs `command`.
+pub(super) async fn run(machine: Machine, command: SetupCommand, output: &mut Output) -> Result<u8, Failure> {
+    match command {
+        SetupCommand::Status(format) => status::status(machine, format, output).await,
+        SetupCommand::Repair { target } => repair(machine, target, output).await,
+    }
+}
+
 /// Installs `target` unless it is there.
-pub(super) async fn repair(machine: Machine, target: RepairTarget, output: &mut Output) -> Result<u8, Failure> {
+async fn repair(machine: Machine, target: RepairTarget, output: &mut Output) -> Result<u8, Failure> {
     match target {
         RepairTarget::HostAgent => repair_host_agent(machine, output).await,
         RepairTarget::Docker { method, yes } => {

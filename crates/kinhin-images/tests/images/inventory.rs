@@ -100,6 +100,7 @@ async fn an_image_says_what_it_is_for() {
         size_gb: Some(1),
         is_configured: false,
         is_owned: true,
+        is_required: false,
         used_by: vec!["kinhin-a".to_owned(), "kinhin-b".to_owned()],
         toolchains: vec!["go".to_owned()],
     };

@@ -4,8 +4,6 @@ use std::collections::BTreeMap;
 
 use kinhin_domain::{InstanceId, InstanceNaming, RuntimeId, VmPhase, VmRecord};
 
-use crate::isolation::runtime_of;
-
 /// What a restart found.
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Sorted {
@@ -35,7 +33,7 @@ pub(super) fn sort(
                 .push(format!("dropping a record without a valid name: {:?}", record.id));
             continue;
         };
-        let runtime = runtime_of(&record);
+        let runtime = record.runtime_id().unwrap_or_else(|| found_on(&id, listed));
         let is_there = listed.get(&runtime).is_none_or(|listed| listed.contains(&id));
         if is_there {
             sorted.kept.push((id, updated(record, runtime)));
@@ -60,6 +58,15 @@ pub(super) fn sort(
         sorted.kept.push((id.clone(), record));
     }
     sorted
+}
+
+/// Where the instance `id` of a record without a runtime is. Such a record is from a build that had only Tart, but a file
+/// that somebody changed may lack it too. The runtime that has the instance is asked first, so that a guess removes nothing
+/// from another one.
+fn found_on(id: &InstanceId, listed: &Listed) -> RuntimeId {
+    let has = |runtime: &RuntimeId| listed.get(runtime).is_some_and(|listed| listed.contains(id));
+    let others = RuntimeId::ALL.iter().copied().find(has);
+    others.filter(|_| !has(&RuntimeId::Tart)).unwrap_or(RuntimeId::Tart)
 }
 
 /// An instance that exists is past `cloning`, and one that was `warm` has to show that it still boots. A record without a
@@ -143,7 +150,8 @@ mod tests {
         old.runtime = None;
         let records = vec![record(KNOWN, VmPhase::Busy), old];
 
-        let sorted = sort(records.clone(), &docker(&[]), &InstanceNaming::default(), unclaimed);
+        let empty = Listed::from([(RuntimeId::Docker, vec![]), (RuntimeId::Tart, vec![])]);
+        let sorted = sort(records.clone(), &empty, &InstanceNaming::default(), unclaimed);
         assert_eq!(phases(&sorted), []);
         assert_eq!(sorted.notes.len(), 2);
 
@@ -152,8 +160,29 @@ mod tests {
             phases(&sorted),
             [(KNOWN, VmPhase::Busy), ("kinhin-old", VmPhase::Ready)]
         );
-        assert_eq!(sorted.kept[1].1.runtime.as_deref(), Some("docker"));
+        assert_eq!(sorted.kept[1].1.runtime.as_deref(), Some("tart"));
         assert_eq!(sorted.notes, [""; 0]);
+    }
+
+    #[test]
+    fn a_record_without_a_runtime_belongs_to_the_one_that_has_its_instance() {
+        use RuntimeId::{AppleContainer, Docker, Tart};
+        let mut old = record("kinhin-old", VmPhase::Ready);
+        old.runtime = None;
+        let on = |runtimes: &[(RuntimeId, bool)]| {
+            let ids = |has: &bool| if *has { vec![id("kinhin-old")] } else { Vec::new() };
+            let listed = runtimes.iter().map(|(runtime, has)| (*runtime, ids(has))).collect();
+            let sorted = sort(vec![old.clone()], &listed, &InstanceNaming::default(), unclaimed);
+            sorted.kept.first().and_then(|(_, record)| record.runtime_id())
+        };
+        assert_eq!(on(&[(Docker, true), (Tart, false)]), Some(Docker));
+        assert_eq!(on(&[(AppleContainer, true)]), Some(AppleContainer));
+        assert_eq!(on(&[(Docker, true), (AppleContainer, true), (Tart, true)]), Some(Tart));
+        // Tart may have it when it does not say.
+        assert_eq!(on(&[(Docker, false)]), Some(Tart));
+        assert_eq!(on(&[(Docker, false), (Tart, false)]), None);
+        // No proof, but the record alone goes, and nothing on a runtime.
+        assert_eq!(on(&[(Tart, false)]), None);
     }
 
     /// `FleetEngineTests.testRecoveryAdoptsOrphanVMAndDropsStaleRecord`, except that one a person named is left alone.

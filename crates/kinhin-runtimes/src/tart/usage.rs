@@ -94,9 +94,8 @@ impl TartRuntime {
         processes: &'a [Process],
         cancel: &CancellationToken,
     ) -> Result<BTreeMap<&'a str, &'a Process>, RuntimeError> {
-        let usual = self.host.home.join(".tart");
-        let home = self.settings.tart_home.as_deref().unwrap_or(&usual);
-        let disks: BTreeMap<_, _> = clients.keys().map(|name| (disk(home, name), *name)).collect();
+        let home = self.home();
+        let disks: BTreeMap<_, _> = clients.keys().map(|name| (disk(&home, name), *name)).collect();
         if disks.is_empty() {
             return Ok(BTreeMap::new());
         }

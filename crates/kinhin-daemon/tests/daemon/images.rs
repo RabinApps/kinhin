@@ -3,22 +3,33 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use kinhin_daemon::{Candidate, ImageError, ImageSource, InstalledImage, SetupError, UpdateStatus, VmSource};
+use kinhin_daemon::{
+    Candidate, ImageError, ImageSource, InstalledImage, NoRollback, SetupError, UpdateStatus, VmSource,
+};
 use kinhin_domain::{CategorizedError, ErrorCategory, HostOs, LinuxPlatform, RuntimeId};
 use kinhin_testkit::command::{FakeRunner, Reply};
+use kinhin_testkit::os::FaultyOs;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::machine::{install, this_machine};
-use crate::world::{CONFIG, World};
+use crate::world::{CONFIG, World, mac};
+
+/// Whatever this machine has installed is not found.
+fn own_disk(world: &World) -> Arc<FaultyOs> {
+    let files = FaultyOs::new();
+    files.serve_below(world.folder.path());
+    Arc::new(files)
+}
 
 /// `world` gets a Docker, which `runner` answers for.
-fn with_docker(world: &World) -> Arc<FakeRunner> {
+pub fn with_docker(world: &World) -> Arc<FakeRunner> {
     let (workshop, _writer) = world.workshop();
     let runner = Arc::new(FakeRunner::new());
     let mut machine = this_machine(world, &workshop, runner.clone());
+    machine.os = own_disk(world);
     machine.docker = Some(install(world.folder.path(), "docker"));
     *world.outside.images.lock().unwrap() = Some(machine);
     runner
@@ -82,11 +93,12 @@ async fn an_image_is_followed_and_made_again() {
 }
 
 /// `world` gets a Mac with a Tart, which has the VMs `names`. `more` is added to the config.
-fn with_tart(world: &World, names: &[&str], more: &str) -> Arc<FakeRunner> {
+pub fn with_tart(world: &World, names: &[&str], more: &str) -> Arc<FakeRunner> {
     let runner = Arc::new(FakeRunner::new());
     let (workshop, _writer) = world.workshop();
     let folder = world.folder.path();
     let mut machine = this_machine(world, &workshop, runner.clone());
+    machine.os = own_disk(world);
     machine.docker = Some(install(folder, "docker"));
     machine.facts.os = HostOs::MacOs;
     // A key that is there, so that nothing makes one.
@@ -111,7 +123,7 @@ fn with_tart(world: &World, names: &[&str], more: &str) -> Arc<FakeRunner> {
     runner
 }
 
-fn has_call(runner: &FakeRunner, words: &[&str]) -> bool {
+pub fn has_call(runner: &FakeRunner, words: &[&str]) -> bool {
     runner
         .calls()
         .iter()
@@ -161,6 +173,89 @@ async fn an_image_of_vms_is_made_too() {
     images.remove(&targets[..1], &cancel).await.unwrap();
     images.remove(&targets[1..], &cancel).await.unwrap();
     assert!(has_call(&runner, &["delete", "vm"]) && has_call(&runner, &["image", "rm", "vm:latest"]));
+}
+
+/// `world` gets a Mac on which `container` is installed when `is_installed`. `container` is that section of its config.
+pub fn with_containers(world: &World, is_installed: bool, container: &str) -> Arc<FakeRunner> {
+    let runner = Arc::new(FakeRunner::new());
+    let (workshop, _writer) = world.workshop();
+    let folder = world.folder.path();
+    let mut machine = this_machine(world, &workshop, runner.clone());
+    machine.os = own_disk(world);
+    machine.docker = Some(install(folder, "docker"));
+    machine.facts.os = HostOs::MacOs;
+    machine.path = Some(folder.into());
+    *world.machine.lock().unwrap() = mac();
+    if is_installed {
+        install(folder, "container");
+    }
+    *world.outside.images.lock().unwrap() = Some(machine);
+    world.configure(&format!("{CONFIG}{container}"));
+    runner.on("--quiet", [Reply::says("one:latest\nold:latest\n")]);
+    runner.on("--all", [Reply::says("[]")]);
+    runner
+}
+
+#[tokio::test]
+async fn an_image_of_apple_containers_is_made_too() {
+    let server = registry().await;
+    let reference = format!("{}/me/base:24", server.address());
+    let world = World::empty();
+    let container = format!(
+        "container: {{pools: {{a: {{image: one, base_image: '{reference}'}}, b: {{image: two, base_image: 'debian:13', \
+         labels: [b]}}}}}}\n"
+    );
+    let runner = with_containers(&world, true, &container);
+    let images = world.workshop().0.images().await.unwrap();
+    let targets: Vec<_> = images.containers.iter().map(|bake| bake.linux.target.clone()).collect();
+    assert_eq!(targets, ["one", "two"]);
+    assert_eq!(images.container_bake("two"), images.containers[1]);
+    let all = [RuntimeId::Tart, RuntimeId::Docker, RuntimeId::AppleContainer];
+    assert_eq!(images.runtimes(), all);
+
+    let cancel = CancellationToken::new();
+    images.prepare_container(&images.containers[1], &cancel).await.unwrap();
+    assert!(has_call(&runner, &["build", "--tag", "two"]));
+    images.update("container:one", &cancel).await.unwrap();
+    assert!(has_call(&runner, &["build", "--tag", "one"]));
+    let one = Candidate {
+        image: "container:one".to_owned(),
+        reference,
+    };
+    assert_eq!(images.baked(&one).await.as_deref(), Some("sha256:aa"));
+    images.remove_container_builder(&cancel).await.unwrap();
+    assert!(has_call(&runner, &["builder", "delete"]));
+
+    let left = world.folder.path().join("state/container-bake-old");
+    std::fs::create_dir_all(&left).unwrap();
+    images.sweep().await;
+    assert!(!left.exists());
+
+    let installed = images.installed(RuntimeId::AppleContainer, &cancel).await.unwrap();
+    let configured: Vec<_> = installed.iter().map(|image| image.is_configured).collect();
+    assert_eq!(configured, [false, true]);
+    let targets = images.plan_deletion(&["old".to_owned()], &installed).unwrap();
+    images.remove(&targets, &cancel).await.unwrap();
+    assert!(has_call(&runner, &["image", "delete", "old:latest"]));
+    runner.on("image", [Reply::Missing]);
+    assert!(images.remove(&targets, &cancel).await.is_err());
+}
+
+/// Its images are of interest when somebody can have made one.
+#[tokio::test]
+async fn apple_containers_count_when_they_are_wanted_or_installed() {
+    for (is_installed, container, expected) in [
+        (false, "", false),
+        (true, "", true),
+        (false, "container: {image: one}\n", true),
+    ] {
+        let world = World::empty();
+        with_containers(&world, is_installed, container);
+        let images = world.workshop().0.images().await.unwrap();
+        let has = images.runtimes().contains(&RuntimeId::AppleContainer);
+        assert_eq!(has, expected, "{is_installed} {container}");
+        assert_eq!(images.container_bake("x").linux.base.reference, "ubuntu:24.04");
+    }
 }
 
 /// One image that stays does not keep the others.
@@ -226,6 +321,14 @@ async fn only_a_mac_has_images_of_vms() {
     ] {
         assert_eq!(result.unwrap_err().to_string(), "Tart VMs only run on a Mac");
     }
+    let bake = images.container_bake("ci");
+    for result in [
+        images.prepare_container(&bake, &cancel).await,
+        images.remove_container_builder(&cancel).await,
+        images.installed(RuntimeId::AppleContainer, &cancel).await.map(drop),
+    ] {
+        assert_eq!(result.unwrap_err().to_string(), "Apple containers only run on a Mac");
+    }
     assert!(runner.calls().is_empty());
 
     let gone = InstalledImage {
@@ -234,8 +337,14 @@ async fn only_a_mac_has_images_of_vms() {
         size_gb: None,
         is_configured: false,
         is_owned: true,
+        is_required: false,
         used_by: Vec::new(),
         toolchains: Vec::new(),
+    };
+    assert!(images.remove(std::slice::from_ref(&gone), &cancel).await.is_err());
+    let gone = InstalledImage {
+        runtime: RuntimeId::AppleContainer,
+        ..gone
     };
     assert!(images.remove(std::slice::from_ref(&gone), &cancel).await.is_err());
 
@@ -278,6 +387,7 @@ async fn an_image_needs_a_token() {
         images.prepare(&images.bake, &cancel).await,
         images.update("docker:mine", &cancel).await,
         images.prepare_vm(&images.vm, &cancel).await,
+        images.prepare_container(&images.container_bake("ci"), &cancel).await,
     ] {
         let error = result.unwrap_err();
         assert!(matches!(error, ImageError::Credentials(_)));
@@ -295,4 +405,59 @@ async fn a_config_that_is_wrong_is_no_missing_one() {
     world.configure("docker: {image: ''}");
     let error = world.workshop().0.images().await.err().unwrap();
     assert!(matches!(error, SetupError::Invalid(_)));
+}
+
+/// `ImageUpdateCommand.runRollback`, for each runtime.
+#[tokio::test]
+async fn an_image_goes_back_to_the_version_before() {
+    let world = World::empty();
+    let runner = with_tart(&world, &["vm"], "image: vm\ncontainer: {image: apple}\n");
+    let folder = world.folder.path();
+    install(folder, "container");
+    *world.machine.lock().unwrap() = mac();
+    world.outside.images.lock().unwrap().as_mut().unwrap().path = Some(folder.into());
+    let config = std::fs::read_to_string(world.paths().config()).unwrap();
+    world.configure(&config.replace("tart: {enabled: false}", "tart: {enabled: true}"));
+    let images = world.workshop().0.images().await.unwrap();
+    let cancel = CancellationToken::new();
+    let error = async |name| images.earlier(name).await.unwrap_err();
+    assert_eq!(error(None).await, NoRollback::NotBaked("vm".to_owned()));
+    assert_eq!(
+        error(Some("other")).await,
+        NoRollback::NotConfigured("other".to_owned())
+    );
+
+    let record = |image: &str, digests: &[&str]| json!({"image": image, "source": "ghcr.io/me/base:1", "digests": digests, "bakedAt": "2026-12-01T00:00:00Z"});
+    let both = ["sha256:bb", "sha256:aa"];
+    let write = |records: serde_json::Value| {
+        let state = world.paths().state();
+        std::fs::create_dir_all(&state).unwrap();
+        std::fs::write(state.join("baked-images.json"), records.to_string()).unwrap();
+    };
+    write(json!([record("vm", &both[..1])]));
+    assert_eq!(
+        error(Some("vm")).await.to_string(),
+        "'vm' was only baked once from ghcr.io/me/base:1, so there is no earlier digest to roll back to"
+    );
+    write(json!([
+        record("vm", &both),
+        record("docker:runner", &both),
+        record("container:apple", &both)
+    ]));
+    for (name, key) in [
+        (None, "vm"),
+        (Some("runner"), "docker:runner"),
+        (Some("container:apple"), "container:apple"),
+    ] {
+        let earlier = images.earlier(name).await.unwrap();
+        assert_eq!((earlier.image.as_str(), earlier.digest.as_str()), (key, "sha256:aa"));
+        images.roll_back(&earlier, &cancel).await.unwrap();
+        let candidate = Candidate {
+            image: key.to_owned(),
+            reference: earlier.source,
+        };
+        assert_eq!(images.baked(&candidate).await.as_deref(), Some("sha256:aa"));
+    }
+    assert!(has_call(&runner, &["pull", "ghcr.io/me/base@sha256:aa"]));
+    assert!(has_call(&runner, &["build", "--tag", "apple"]));
 }

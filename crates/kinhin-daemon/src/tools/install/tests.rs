@@ -27,6 +27,7 @@ fn installer(host: HostFacts, programs: &'static [&'static str]) -> (ToolInstall
         find: Arc::new(|name| programs.contains(&name).then(|| format!("/opt/{name}").into())),
         runner: runner.clone(),
         redactor: Arc::new(LogRedactor::new().unwrap()),
+        search_path: None,
     };
     (installer, runner)
 }
@@ -72,6 +73,14 @@ fn the_best_way_is_taken_or_the_one_that_was_asked_for() {
     let error = installer(MAC(), &[]).0.choose(InstallableTool::Tart, None).unwrap_err();
     assert!(error.to_string().starts_with("Homebrew isn't installed."), "{error}");
     assert_eq!(error.category(), ErrorCategory::Runtime);
+}
+
+/// The terminal has another way for Docker on Linux.
+#[test]
+fn what_asks_for_a_password_takes_a_terminal() {
+    let why = refusal(host(HostOs::Linux, 6, 16), InstallableTool::Docker, None);
+    let end = "asks for a password while it is installed, so that takes a terminal: `kinhin setup repair docker`";
+    assert!(why.ends_with(end), "{why}");
 }
 
 #[test]
@@ -121,44 +130,93 @@ fn what_cannot_be_installed_here_says_why() {
     }
 }
 
+/// What `carry_out` says and how it ends.
+async fn done(installer: &ToolInstaller, plan: &Installation) -> (Vec<String>, Result<(), ToolInstallError>) {
+    let mut said = Vec::new();
+    let mut say = |line: &str| said.push(line.to_owned());
+    let result = installer.carry_out(plan, &CancellationToken::new(), &mut say).await;
+    (said, result)
+}
+
 #[tokio::test]
 async fn the_commands_run_in_turn_until_one_fails() {
     let cancel = CancellationToken::new();
     let (mac, runner) = installer(MAC(), &["brew", "colima", "docker"]);
-    let tool = InstallableTool::Docker;
     let line = "brew install colima docker && colima start";
-    mac.install(tool, line, &cancel).await.unwrap();
+    mac.run(line, &cancel).await.unwrap();
     assert_eq!(lines(&runner), ["/opt/brew install colima docker", "/opt/colima start"]);
 
     runner.on("install", [Reply::fails(1, "Error: no bottle"), Reply::Missing]);
-    let error = mac.install(tool, line, &cancel).await.unwrap_err();
+    let error = mac.run(line, &cancel).await.unwrap_err();
     assert_eq!(error.to_string(), "brew install colima docker failed: Error: no bottle");
-    let error = mac.install(tool, line, &cancel).await.unwrap_err();
+    let error = mac.run(line, &cancel).await.unwrap_err();
     assert!(error.to_string().contains("Failed to launch"), "{error}");
     assert_eq!(runner.calls().len(), 4);
 
     let (bare, runner) = installer(MAC(), &["brew"]);
-    let error = bare.install(tool, line, &cancel).await.unwrap_err();
+    let error = bare.run(line, &cancel).await.unwrap_err();
     assert_eq!(error.to_string(), "colima start failed: colima was not found");
-    let error = bare.install(tool, "brew install x", &cancel).await.unwrap_err();
-    assert!(
-        error.to_string().contains("but docker still isn't on the PATH"),
-        "{error}"
-    );
+    let error = installer(MAC(), &[]).0.run(SOFTNET, &cancel).await.unwrap_err();
+    assert!(error.to_string().starts_with("Homebrew isn't installed."), "{error}");
     runner.on("install", [Reply::Hangs]);
     cancel.cancel();
-    let error = bare.install(tool, line, &cancel).await.unwrap_err();
+    let error = bare.run(line, &cancel).await.unwrap_err();
     assert_eq!(error.to_string(), "cancelled");
 }
 
 #[tokio::test]
-async fn softnet_is_looked_for_where_it_can_run() {
+async fn a_plan_is_carried_out_and_checked() {
+    let (mac, runner) = installer(MAC(), &["brew"]);
+    let plan = mac.plan(InstallableTool::Docker, Some("orbstack")).unwrap();
+    let (said, result) = done(&mac, &plan).await;
+    assert_eq!(said[0], "installing OrbStack: brew install --cask orbstack");
+    // Its license.
+    assert_eq!(said.len(), 2);
+    let error = result.unwrap_err().to_string();
+    assert!(error.contains("but docker still isn't on the PATH"), "{error}");
+    assert_eq!(lines(&runner), ["/opt/brew install --cask orbstack"]);
+
+    let (there, runner) = installer(MAC(), &["brew", "docker", "tart"]);
+    let plan = there.plan(InstallableTool::Docker, None).unwrap();
+    let (said, result) = done(&there, &plan).await;
+    result.unwrap();
+    assert_eq!(said, ["Docker is already installed"]);
+    assert_eq!(runner.calls().len(), 0);
+    let plan = there.plan(InstallableTool::Tart, None).unwrap();
+    let (said, result) = done(&there, &plan).await;
+    result.unwrap();
+    assert_eq!(said[1], format!("installing Softnet: {SOFTNET}"));
+    assert_eq!(
+        said[2],
+        format!("installed Softnet. Give it root (one-time): {SOFTNET_ROOT}")
+    );
+}
+
+#[test]
+fn a_tool_that_is_needed_has_to_be_there() {
+    let (mac, _) = installer(MAC(), &["container"]);
+    mac.require(InstallableTool::Container).unwrap();
+    let error = mac.require(InstallableTool::Tart).unwrap_err();
+    assert_eq!(error.to_string(), "tart is not installed.");
+    let (linux, _) = installer(host(HostOs::Linux, 6, 16), &["container"]);
+    let error = linux.require(InstallableTool::Container).unwrap_err();
+    assert_eq!(error.to_string(), "Apple container needs a Mac with Apple silicon.");
+}
+
+#[test]
+fn every_runtime_but_the_machine_itself_needs_a_tool() {
+    for runtime in [RuntimeId::Docker, RuntimeId::AppleContainer, RuntimeId::Tart] {
+        assert_eq!(InstallableTool::of(runtime).unwrap().runtime(), runtime);
+    }
+    assert_eq!(InstallableTool::of(RuntimeId::Host), None);
+}
+
+#[test]
+fn softnet_is_looked_for_where_it_can_run() {
     let (mac, _) = installer(MAC(), &["softnet"]);
     assert_eq!(mac.softnet().unwrap(), Softnet::Installed);
     let (mac, _) = installer(MAC(), &[]);
     assert_eq!(mac.softnet().unwrap(), Softnet::Missing);
-    let error = mac.run(ToolInstaller::SOFTNET_COMMAND, &CancellationToken::new()).await;
-    assert!(error.unwrap_err().to_string().starts_with("Homebrew isn't installed."));
     let old = installer(host(HostOs::MacOs, 15, 16), &["softnet"]).0;
     assert!(old.softnet().unwrap_err().to_string().contains("Softnet dependency"));
 }

@@ -296,7 +296,11 @@ impl Fleet {
         let began = self.now.clock().elapsed();
         let updated = self.parts.images.update(image, run).await;
         let seconds = self.now.clock().elapsed().saturating_sub(began).as_secs_f64();
-        let name = image.strip_prefix("docker:").unwrap_or(image);
+        // An image of Tart has its bare name as its key.
+        let name = ["docker:", "container:"]
+            .iter()
+            .find_map(|runtime| image.strip_prefix(runtime))
+            .unwrap_or(image);
         self.count_bake(name, seconds, updated.is_ok());
         updated.map_err(|error| error.to_string())?;
         lock(&self.follower.state).remove(image);

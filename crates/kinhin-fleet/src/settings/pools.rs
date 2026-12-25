@@ -1,15 +1,15 @@
-//! What the fleet's instances are: one pool for Docker, one for the VMs of Tart, and one or several named ones for Apple
-//! containers.
-//! `ContainerPoolRouting.swift`, `Capacity+Config.swift` and `RuntimeCapacity+Config.swift`.
+//! What the fleet's instances are: one pool for Docker, one for each image of the VMs of Tart, and one or several named ones
+//! for Apple containers.
+//! `ContainerPoolRouting.swift`, `ImageRouting.swift`, `Capacity+Config.swift` and `RuntimeCapacity+Config.swift`.
 
 use std::collections::BTreeMap;
 use std::iter::once;
 
-use kinhin_config::{Config, Container, Docker, MACOS_VMS, ToolchainPlatform, tool_labels};
+use kinhin_config::{Config, Container, Docker, Image, MACOS_VMS, ToolchainPlatform, tool_labels};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{LinuxPlatform, RuntimeId, ToolchainsConfig};
-use kinhin_plan::labels::{Target, best_target};
-use kinhin_plan::scale::{Borrow, Budget};
+use kinhin_plan::labels::{Target, best_target, unservable_reason};
+use kinhin_plan::scale::{Borrow, Budget, IdleKey};
 use kinhin_runtimes::strict_refusal;
 
 use super::labels;
@@ -24,7 +24,8 @@ const DISK_PER_VM_GB: i64 = 50;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Pool {
     pub(crate) runtime: RuntimeId,
-    /// Its name in `container.pools`; `None` for Docker, for Tart and for a `container:` section without pools.
+    /// Its name in `container.pools`, or the image in `images:`. `None` for Docker, for the VMs of the default image and for
+    /// a `container:` section without pools.
     pub(crate) name: Option<String>,
     pub(crate) image: String,
     /// The labels its runners register with.
@@ -37,6 +38,10 @@ pub(crate) struct Pool {
     /// The size of one container.
     pub(crate) shape: Budget,
     pub(crate) min_idle: i64,
+    /// How many VMs to keep booted for it that no forge knows yet.
+    pub(crate) warm: i64,
+    /// Whether its VMs count for the limit that macOS has. A VM whose image does not say what it is counts.
+    pub(crate) is_macos: bool,
     /// How many containers it may have, whatever the host has room for.
     pub(crate) max: Option<i64>,
     /// The disk that each new container is planned with.
@@ -59,6 +64,8 @@ impl Pool {
             platform: docker.platform,
             shape: Budget::new(docker.cpus, docker.memory_gb),
             min_idle: docker.min_idle,
+            warm: 0,
+            is_macos: false,
             max: Some(docker.max_slots),
             disk_gb: disk_gb(config, None, DISK_PER_CONTAINER_GB),
             is_enabled: true,
@@ -78,6 +85,8 @@ impl Pool {
             platform: pool.platform,
             shape: Budget::new(pool.cpus, pool.memory_gb),
             min_idle: pool.min_idle,
+            warm: 0,
+            is_macos: false,
             max: pool.max,
             disk_gb: disk_gb(config, pool.disk_gb, DISK_PER_CONTAINER_GB),
             is_enabled: pool.enabled,
@@ -85,21 +94,23 @@ impl Pool {
         }
     }
 
-    /// The VMs that are clones of the default image.
-    fn tart(config: &Config) -> Self {
-        let (image, vm) = (&config.image, &config.vm);
+    /// The VMs that are clones of `image`, which is the default one or has a `name`.
+    fn tart(config: &Config, image: &Image, name: Option<&str>) -> Self {
+        let vm = &config.vm;
         Self {
             runtime: RuntimeId::Tart,
-            name: None,
+            name: name.map(str::to_owned),
             image: image.name.clone(),
             labels: labels::of_tart(&config.fleet.labels, image),
-            own: Vec::new(),
-            tools: Vec::new(),
+            own: image.labels.clone().unwrap_or_default(),
+            tools: image.derived_labels(),
             // That of the Mac.
             platform: LinuxPlatform::Arm64,
             shape: Budget::new(vm.cpu, vm.memory_gb),
             min_idle: image.min_idle,
-            max: (!image.is_linux()).then_some(MACOS_VMS),
+            warm: name.map_or(config.fleet.warm_pool, |_| image.warm_pool),
+            is_macos: !image.is_linux(),
+            max: None,
             // `vm.disk_gb` is in it already.
             disk_gb: disk_gb(config, None, DISK_PER_VM_GB),
             is_enabled: true,
@@ -107,15 +118,45 @@ impl Pool {
         }
     }
 
-    /// The label that names it alone, if it has a name.
+    /// Its name, when it is one of `container.pools`.
+    pub(crate) fn container_name(&self) -> Option<&str> {
+        let name = self.name.as_deref();
+        name.filter(|_| self.runtime == RuntimeId::AppleContainer)
+    }
+
+    /// Its name, when it is one of `images:`.
+    pub(crate) fn vm_name(&self) -> Option<&str> {
+        let name = self.name.as_deref();
+        name.filter(|_| self.runtime == RuntimeId::Tart)
+    }
+
+    /// What the plan counts its instances by.
+    pub(crate) fn key(&self) -> IdleKey {
+        match &self.name {
+            Some(name) if self.runtime == RuntimeId::Tart => IdleKey::image(name),
+            Some(name) => IdleKey::container_pool(name),
+            None => IdleKey::runtime(self.runtime),
+        }
+    }
+
+    /// The label that names it alone, if there is one.
     fn marker(&self) -> Option<String> {
-        self.name.as_deref().map(labels::of_pool)
+        self.container_name().map(labels::of_pool)
     }
 
     /// The part of the config that an Apple container pool comes from.
     pub(crate) fn container_key(&self) -> String {
-        let named = self.name.as_ref().map(|name| format!("container.pools.{name}"));
+        let named = self.container_name().map(|name| format!("container.pools.{name}"));
         named.unwrap_or_else(|| "container".to_owned())
+    }
+
+    /// Whether a record or a slot means this pool with `name`. The default image can also be called by its own name.
+    fn is_called(&self, name: Option<&str>) -> bool {
+        self.name.as_deref() == name || (self.runtime == RuntimeId::Tart && name == Some(&self.image))
+    }
+
+    fn target(&self) -> Target {
+        Target::new(&self.own, &self.tools)
     }
 
     fn has_every(&self, asked: &[String]) -> bool {
@@ -161,7 +202,11 @@ impl Pools {
             once(default).chain(others).map(|pool| Pool::apple(config, pool))
         });
         let docker = docker.map(|docker| Pool::docker(config, docker));
-        let tart = has_tart.then(|| Pool::tart(config));
+        let base = has_tart.then(|| Pool::tart(config, &config.image, None));
+        let images = config.images.iter().filter(|_| has_tart);
+        let tart = base
+            .into_iter()
+            .chain(images.map(|image| Pool::tart(config, image, Some(&image.name))));
         let default = config.runtimes.as_ref().map(|runtimes| runtimes.default);
         let mut all: Vec<_> = apple.chain(docker).chain(tart).collect();
         all.sort_by_key(|pool| default.is_some_and(|default| pool.runtime != default));
@@ -189,13 +234,40 @@ impl Pools {
     /// The pool `name` on `runtime`. A record can name one that is gone, or be from a runtime that is: then it counts for
     /// the default.
     pub(crate) fn of(&self, runtime: RuntimeId, name: Option<&str>) -> &Pool {
-        let named = self.on(runtime).find(|pool| pool.name.as_deref() == name);
+        let named = self.on(runtime).find(|pool| pool.is_called(name));
         named.or_else(|| self.on(runtime).next()).unwrap_or(&self.default)
+    }
+
+    /// Whether VMs of the image `name` are made, or with `None` of the default one.
+    pub(crate) fn has_image(&self, name: Option<&str>) -> bool {
+        self.on(RuntimeId::Tart).any(|pool| pool.is_called(name)) || name.is_none()
     }
 
     /// The pools of `container.pools`.
     pub(crate) fn named(&self) -> impl Iterator<Item = (&str, &Pool)> {
-        self.iter().filter_map(|pool| Some((pool.name.as_deref()?, pool)))
+        self.iter().filter_map(|pool| Some((pool.container_name()?, pool)))
+    }
+
+    /// Whether the VMs of Tart have more than one image.
+    pub(crate) fn has_images(&self) -> bool {
+        self.on(RuntimeId::Tart).nth(1).is_some()
+    }
+
+    /// The pool of the VMs for a job with the labels `asked`: that of the best match among the images, else that of the
+    /// default one. A named image comes before the default one among equals.
+    pub(crate) fn image_for(&self, asked: &[String]) -> Option<&Pool> {
+        let mut images: Vec<_> = self.on(RuntimeId::Tart).collect();
+        images.sort_by_key(|pool| pool.name.is_none());
+        let targets: Vec<_> = images.iter().map(|pool| pool.target()).collect();
+        let best = best_target(&targets, asked, &[]).and_then(|index| images.get(index).copied());
+        best.or_else(|| self.on(RuntimeId::Tart).next())
+    }
+
+    /// Why no VM could run a job with the labels `asked`, if none could.
+    pub(crate) fn unservable(&self, asked: &[String]) -> Option<String> {
+        let targets: Vec<_> = self.on(RuntimeId::Tart).map(Pool::target).collect();
+        let base = self.on(RuntimeId::Tart).next()?;
+        unservable_reason(asked, &targets, &base.labels)
     }
 
     /// The runtimes with a pool that takes jobs.
@@ -225,9 +297,10 @@ impl Pools {
             .filter(|pool| platform.is_none_or(|platform| pool.platform == platform))
             .collect();
         able.sort_by(|one, other| one.name.cmp(&other.name));
-        let targets: Vec<_> = able.iter().map(|pool| Target::new(&pool.own, &pool.tools)).collect();
+        let targets: Vec<_> = able.iter().map(|pool| pool.target()).collect();
         // Also those that only a pool of the other architecture has.
-        let tools: Vec<_> = self.iter().flat_map(|pool| &pool.tools).cloned().collect();
+        let apple = self.on(RuntimeId::AppleContainer);
+        let tools: Vec<_> = apple.flat_map(|pool| &pool.tools).cloned().collect();
         let best = best_target(&targets, asked, &tools).and_then(|index| able.get(index).copied());
         best.or_else(|| {
             let is_tool = |label: &&String| tools.iter().any(|tool| tool.eq_ignore_ascii_case(label));
@@ -290,7 +363,8 @@ impl Shares {
         for (runtime, part) in &parts {
             let most = match runtime {
                 RuntimeId::Docker => slots,
-                RuntimeId::Tart => pools.on(RuntimeId::Tart).find_map(|pool| pool.max),
+                // With a Linux image among them, only the plan can say how many of them macOS allows.
+                RuntimeId::Tart => pools.on(RuntimeId::Tart).all(|pool| pool.is_macos).then_some(MACOS_VMS),
                 RuntimeId::AppleContainer | RuntimeId::Host => None,
             };
             let count = |of: Budget| of.count(smallest(pools, *runtime)).min(most.unwrap_or(i64::MAX));

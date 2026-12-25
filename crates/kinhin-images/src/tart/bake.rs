@@ -145,7 +145,7 @@ impl Bake<'_> {
     async fn agents(&self, system: VmSystem) -> Vec<String> {
         let feeds = &self.images.bench.feeds;
         let mut scripts = vec![prepare_script(system)];
-        scripts.extend(install_scripts(self.forges, Guest::Vm(system), feeds, self.log()).await);
+        scripts.extend(install_scripts(self.forges, Guest::Vm(system), COMPONENT, feeds, self.log()).await);
         if system == VmSystem::Linux {
             scripts.push(toolchain_helper_script());
         }

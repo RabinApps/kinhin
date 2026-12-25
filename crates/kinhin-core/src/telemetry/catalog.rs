@@ -32,9 +32,9 @@ names! {
         JobsPickedUp = "kinhin.jobs.picked_up",
         /// Jobs that ended, with their result.
         JobsCompleted = "kinhin.jobs.completed",
-        /// Warm instances that were given a job. This engine keeps none.
+        /// Warm instances that were given a job.
         WarmClaims = "kinhin.warm_pool.claims",
-        /// Warm instances that were given up. This engine keeps none.
+        /// Warm instances that were given up.
         WarmEvictions = "kinhin.warm_pool.evictions",
         /// Repairs that ended.
         HealingActions = "kinhin.healing.actions",
@@ -94,7 +94,7 @@ names! {
         FleetPaused = "kinhin.fleet.paused",
         /// 1 while the engine runs.
         FleetRunning = "kinhin.fleet.running",
-        /// The warm instances. This engine keeps none.
+        /// The warm instances.
         WarmSize = "kinhin.warm_pool.size",
         /// The jobs that run.
         JobsActive = "cicd.pipeline.run.active",

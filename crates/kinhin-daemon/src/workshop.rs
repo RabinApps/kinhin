@@ -25,32 +25,32 @@ use kinhin_config::{
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, CredentialError};
-use kinhin_core::host::{self, HostResources, UsageProbe};
+use kinhin_core::host::{HostResources, UsageProbe};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::paths::Paths;
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
-    AccountName, CategorizedError, ErrorCategory, ForgeId, HostSandboxMode, InstanceNaming, LinuxPlatform, Redactor,
-    Runtime, Secret, StepPairings,
+    AccountName, CategorizedError, ErrorCategory, ForgeId, HostFacts, HostSandboxMode, InstanceNaming, LinuxPlatform,
+    Redactor, Runtime, Secret, StepPairings,
 };
 use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
-use kinhin_images::{BakedImages, DockerImages, TartImages};
+use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
-use crate::Programs;
+use crate::{JobOutput, Programs, ToolInstaller};
 
 pub use apple::ContainerFindings;
 pub(crate) use apple::{images as container_images, usual as usual_container};
 pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
-pub use images::{FollowedImage, Images};
+pub use images::{FollowedImage, Images, NoRollback, Rollback};
 pub use machine::ThisMachine;
 pub use tart::{TartFindings, TartImage};
 
@@ -200,6 +200,10 @@ pub trait Outside: Send + Sync {
     /// `baked`. `None` on another system than a Mac's.
     fn tart_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages>;
 
+    /// The images of the Apple containers that `container` describes, or of the usual ones without it. The bakes are
+    /// recorded in `baked`. `None` on another system than a Mac's.
+    fn apple_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages>;
+
     /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;
 
@@ -216,6 +220,13 @@ pub trait Outside: Send + Sync {
 
     /// Looks for the programs that run jobs or install others. It waits for the disk.
     fn programs(&self) -> Programs;
+
+    /// Installs those programs. All that a command starts ends with it. Finding them waits for the disk.
+    fn tool_installer(&self) -> ToolInstaller;
+
+    /// The same machine for work that somebody follows: what is logged about it and what its scripts write also goes to
+    /// `output`.
+    fn watched(&self, output: &Arc<JobOutput>) -> Arc<dyn Outside>;
 
     /// Whether gVisor, the kernel of `docker.runtime_sandbox`, is installed. It waits for the disk.
     fn has_gvisor(&self) -> bool;
@@ -264,6 +275,8 @@ pub struct Workshop {
     pub home: PathBuf,
     /// The machine.
     pub os: Arc<dyn Os>,
+    /// What the machine is, which decides what the config can ask for.
+    pub host: HostFacts,
     /// The date.
     pub clock: Arc<dyn Clock>,
     /// The log of the process.
@@ -278,7 +291,7 @@ pub struct Workshop {
     pub credentials: credentials::Settings,
     /// Docker and the forges.
     pub outside: Arc<dyn Outside>,
-    /// This boot ([`host::boot_id`]).
+    /// This boot ([`boot_id`](kinhin_core::host::boot_id)).
     pub boot_id: Option<String>,
     /// How long the engine waits for what.
     pub timings: Timings,
@@ -344,7 +357,7 @@ impl Workshop {
 
     pub(crate) fn with_facts<T>(&self, check: impl FnOnce(&Facts) -> T) -> T {
         check(&Facts {
-            host: host::facts(),
+            host: self.host,
             naming: &self.naming,
             home: &self.home.to_string_lossy(),
             support_directory: &self.paths.support().to_string_lossy(),

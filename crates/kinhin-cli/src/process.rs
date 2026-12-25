@@ -617,6 +617,7 @@ impl Machine {
             paths,
             home: self.home,
             os,
+            host: self.tools.facts,
             clock: self.clock,
             log,
             redactor,

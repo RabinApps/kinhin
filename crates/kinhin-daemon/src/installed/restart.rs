@@ -1,7 +1,8 @@
 //! Restarting the service without losing work. `Daemon.restart` in `Daemon+Drain.swift`.
 //!
 //! Jobs that run are not at risk: their instances outlive the daemon, and the next one goes on with them. What a restart
-//! would lose are instances that are still being made, and task runs, so it holds new ones back and waits for those.
+//! would lose are instances that are still being made, task runs and long work on the machine, so it holds new ones back and
+//! waits for those.
 
 use std::time::Duration;
 
@@ -14,7 +15,7 @@ use super::launch_agent::reason;
 use super::{InstalledDaemon, Manager, ServiceError};
 use crate::dispatch::date;
 use crate::handoff::Handoff;
-use crate::{Client, Error};
+use crate::{Client, Error, machine_jobs};
 
 /// How much of the end of the log is searched for an error.
 const LOG_BYTES: usize = 64 * 1024;
@@ -22,7 +23,8 @@ const LOG_BYTES: usize = 64 * 1024;
 /// How long a restart waits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Patience {
-    /// For what is still starting or running. `None` does not wait, and cancels the tasks that run.
+    /// For what is still starting or running. `None` does not wait, and cancels the tasks and the work
+    /// on the machine that run.
     pub drain: Option<Duration>,
     /// Between two looks at the daemon.
     pub poll: Duration,
@@ -49,7 +51,7 @@ impl InstalledDaemon {
     /// When it fails or is cancelled before the old daemon is replaced, that one goes on as it was.
     ///
     /// # Errors
-    /// [`ServiceError::TasksStillRunning`] when a task outlasts the drain, [`ServiceError::NotAnswering`] when no new daemon
+    /// [`ServiceError::TasksStillRunning`] and [`ServiceError::WorkStillRunning`] when something outlasts the drain, [`ServiceError::NotAnswering`] when no new daemon
     /// comes up, and others with the step that failed.
     pub async fn restart(
         &self,
@@ -177,12 +179,13 @@ impl Restart<'_> {
             .then_some(RpcMethod::Resume)
     }
 
-    /// Waits until no instance is being made and no task runs. Instances that take longer than `limit` are not waited for;
-    /// tasks that do are an error. `is_drained` says that the daemon drains, which it stops when nobody asks again.
+    /// Waits until no instance is being made and neither a task nor work on the machine runs. Instances that take longer than
+    /// `limit` are not waited for; the others are an error then. `is_drained` says that the daemon drains, which it stops when nobody asks again.
     async fn wait_for_drain(&self, limit: Duration, is_drained: bool) -> Result<(), ServiceError> {
         let log = self.service.log();
         let deadline = Instant::now() + limit;
         let mut tasks = 0;
+        let mut work = None;
         while Instant::now() < deadline {
             let status = match self.or_cancelled(self.daemon.status(true)).await? {
                 Ok(status) => status,
@@ -197,7 +200,18 @@ impl Restart<'_> {
                 log.info("daemon", &text);
             }
             tasks = running;
-            if tasks <= 0 && !is_still_starting(&status) {
+            if work.is_none()
+                && let Some(kind) = &status.machine_job
+            {
+                let text = format!(
+                    "waiting for this work: {}; --force cancels it",
+                    machine_jobs::name(kind)
+                );
+                log.info("daemon", &text);
+            }
+            let is_starting = is_still_starting(&status);
+            work = status.machine_job;
+            if tasks <= 0 && work.is_none() && !is_starting {
                 return Ok(());
             }
             self.or_cancelled(sleep(self.patience.poll)).await?;
@@ -207,6 +221,9 @@ impl Restart<'_> {
         }
         if tasks > 0 {
             return Err(ServiceError::TasksStillRunning(tasks));
+        }
+        if let Some(kind) = work {
+            return Err(ServiceError::WorkStillRunning(machine_jobs::name(&kind)));
         }
         let text = format!("instances are still starting after {limit:?}; restarting anyway");
         log.warn("daemon", &text);

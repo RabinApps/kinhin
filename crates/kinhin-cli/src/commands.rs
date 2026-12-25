@@ -39,10 +39,10 @@ const LOG_LINES: (usize, usize) = (50, 5_000);
 /// Runs `command` and returns the exit code of a command that did not fail.
 pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output) -> Result<u8, Failure> {
     match command {
-        Command::Daemon { service: None } => daemon(machine).await,
+        Command::Daemon { service: None } => Box::pin(daemon(machine)).await,
         Command::Daemon { service: Some(command) } => service::run(machine, command, output).await,
         Command::Status(format) => status::run(machine, format, output).await,
-        Command::Start => start::run(machine, output).await,
+        Command::Start => Box::pin(start::run(machine, output)).await,
         Command::Stop(format) => control::run(&machine, Action::Stop, format, output).await,
         Command::Pause(format) => control::run(&machine, Action::Pause, format, output).await,
         Command::Resume(format) => control::run(&machine, Action::Resume, format, output).await,
@@ -77,9 +77,8 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
             output.print(&format!("kinhin {VERSION}"));
             Ok(0)
         }
-        Command::Setup {
-            command: SetupCommand::Repair { target },
-        } => setup::repair(machine, target, output).await,
+        Command::Setup { command } => setup::run(machine, command, output).await,
+        Command::SetupStatus(format) => setup::run(machine, SetupCommand::Status(format), output).await,
     }
 }
 

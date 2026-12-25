@@ -1,6 +1,8 @@
 //! What stays in memory for the RPC.
 
-use kinhin_core::log::{Level, Log, LogOptions};
+use std::sync::{Arc, Mutex};
+
+use kinhin_core::log::{Context, Level, Log, LogOptions};
 
 use super::{log_with, options};
 
@@ -66,4 +68,19 @@ fn a_line_below_the_minimum_is_dropped() {
         assert_eq!(kept, levels[index..], "{minimum:?}");
         assert_eq!(log.lost_lines(), 0, "a dropped line is not a lost one");
     }
+}
+
+/// Only of what goes through its own handle, and never a secret.
+#[test]
+fn a_listener_hears_what_is_kept() {
+    let (log, _writer) = log_with(options(), &["hunter2-hunter2"], std::io::sink());
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let told = Arc::clone(&heard);
+    let watched = log.with_listener(Arc::new(move |message| told.lock().unwrap().push(message.to_owned())));
+    log.info("t", "of others");
+    watched.info("t", "a \u{1b}[1mhunter2-hunter2");
+    watched.debug("t", "below the minimum");
+    watched.in_context(Arc::new(Context::new("vm", None))).warn("t", "b");
+    assert_eq!(*heard.lock().unwrap(), ["a [REDACTED]", "b"]);
+    assert_eq!(messages(&log, 10), ["of others", "a [REDACTED]", "b"]);
 }

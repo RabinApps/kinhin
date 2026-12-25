@@ -1,6 +1,6 @@
 //! The warm pool: booted Tart VMs without a runner, which a job claims instead of waiting for a clone.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use kinhin_domain::{RuntimeId, VmRecord};
@@ -17,6 +17,8 @@ pub struct WarmPool {
     pub max_age: Duration,
     /// The size a Tart VM starts with now. A warm VM of another size is replaced. `None` to not compare sizes.
     pub shape: Option<Budget>,
+    /// The accounts that a warm VM is not built for. Their jobs get a VM of their own.
+    pub strangers: BTreeSet<String>,
 }
 
 /// No warm VMs, and one hour for those that exist.
@@ -26,6 +28,7 @@ impl Default for WarmPool {
             targets: BTreeMap::new(),
             max_age: Duration::from_hours(1),
             shape: None,
+            strangers: BTreeSet::new(),
         }
     }
 }
@@ -75,8 +78,9 @@ impl Input {
         let is_stale = |instance: &Instance<'_>| self.is_stale_instance(instance);
         let (stale, mut unclaimed): (Vec<_>, Vec<_>) = fleet.warm.iter().copied().partition(is_stale);
         for slot in slots.iter_mut() {
-            let is_outside = self.outside.refused_images.contains_key(slot.account);
-            if slot.member.runtime != RuntimeId::Tart || is_outside {
+            let is_stranger =
+                self.outside.refused_images.contains_key(slot.account) || self.warm.strangers.contains(slot.account);
+            if slot.member.runtime != RuntimeId::Tart || is_stranger {
                 continue;
             }
             // The oldest of its own image.
@@ -84,9 +88,10 @@ impl Input {
                 slot.claim = Some(unclaimed.remove(index).id);
             }
         }
+        let extra = self.warm_macos_overflow(fleet, slots, &mut unclaimed);
         let overflow = at_least_none(self.warm_overflow(fleet, slots, count(&unclaimed)));
         let kept = unclaimed.split_off(overflow.min(unclaimed.len()));
-        let evicted = stale.iter().chain(&unclaimed);
+        let evicted = stale.iter().chain(&extra).chain(&unclaimed);
         WarmChanges {
             evict: evicted.map(|warm| warm.id.to_owned()).collect(),
             spawn: if slots.is_empty() {
@@ -95,6 +100,36 @@ impl Input {
                 BTreeMap::new()
             },
         }
+    }
+
+    /// Takes the oldest of the `unclaimed` warm VMs of macOS out that would be too many beside the live instances, the
+    /// `slots` and the in-flight VMs.
+    fn warm_macos_overflow<'a>(
+        &self,
+        fleet: &Fleet<'_>,
+        slots: &[Planned<'_>],
+        unclaimed: &mut Vec<Instance<'a>>,
+    ) -> Vec<Instance<'a>> {
+        let mut staying = fleet.active.clone();
+        staying.extend(slots.iter().map(|slot| self.started(slot)));
+        let mut kept = Vec::new();
+        let mut extra = Vec::new();
+        // The newest get the room that there is.
+        for warm in unclaimed.drain(..).rev() {
+            // The room of those that are being removed is free again before long.
+            let beside = staying.iter().chain(&fleet.in_flight).copied();
+            let room = self.macos_room_beside(warm.image, beside);
+            if room.is_none_or(|room| room > 0) {
+                staying.push(warm);
+                kept.push(warm);
+            } else {
+                extra.push(warm);
+            }
+        }
+        kept.reverse();
+        extra.reverse();
+        *unclaimed = kept;
+        extra
     }
 
     /// How many of the `unclaimed` warm VMs do not fit beside the live instances, the `slots` and the in-flight VMs: in
@@ -130,12 +165,15 @@ impl Input {
             .into_iter()
             .flatten()
             .fold(self.bounds.cap() - fleet_size, i64::min);
+        let mut macos = 0;
         for (image, target) in &self.warm.targets {
             let missing = target - count_image(image, kept) - count_image(image, &fleet.in_flight);
-            let started = missing.min(room);
+            let of_macos = self.macos_room(image, &present, &[]).map(|room| room - macos);
+            let started = of_macos.into_iter().fold(missing.min(room), i64::min);
             if started > 0 {
                 spawn.insert(image.clone(), started);
                 room -= started;
+                macos += of_macos.map_or(0, |_| started);
             }
         }
         spawn

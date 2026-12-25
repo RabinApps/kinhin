@@ -29,6 +29,11 @@ impl ContainerSurvey {
         }
     }
 
+    /// Why its runners could not start now, if they could not.
+    pub(crate) fn problem(&self) -> Option<String> {
+        self.setup().problem
+    }
+
     pub(super) fn setup(&self) -> SetupToolStatus {
         let (state, problem) = setup_state(Some(&self.found.health), self.found.blocked.clone());
         SetupToolStatus {

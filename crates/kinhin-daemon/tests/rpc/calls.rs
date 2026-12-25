@@ -7,7 +7,10 @@ use std::time::{Duration, SystemTime};
 
 use kinhin_config::{Edit, EntryList, ScheduleDraft, Setting, TaskDraft, TaskSecret};
 use kinhin_core::clock::{Clock, SystemClock};
-use kinhin_daemon::{Answer, Call, ConfigChange, DRAIN_LEASE, Handler, ProbeTarget, Refusal, TaskChange, TokenOwner};
+use kinhin_daemon::{
+    Answer, Call, ConfigChange, DRAIN_LEASE, Handler, InstallableTool, MachineJob, ProbeTarget, Refusal, TaskChange,
+    TokenOwner,
+};
 use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
@@ -20,6 +23,7 @@ use serde_json::{Value, json};
 use crate::support::{Daemon, Engine, Setup, done, lines, log_with, refused, shown};
 
 const NEEDS_ID: &str = r#"expected {"id": "..."}"#;
+const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"} or {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}"#;
 
 fn id(text: &str) -> String {
     text.to_owned()
@@ -76,6 +80,13 @@ fn calls_without_parameters() -> Vec<(RpcMethod, Call)> {
         (RpcMethod::IsolationStatus, Call::IsolationStatus),
         (RpcMethod::SetupStatus, Call::SetupStatus),
         (RpcMethod::RuntimesStatus, Call::RuntimesStatus),
+        (
+            RpcMethod::JobStatus,
+            Call::JobStatus {
+                id: None,
+                after_line: 0,
+            },
+        ),
         (RpcMethod::CredentialStatus, Call::CredentialStatus),
         (RpcMethod::ConfigGet, Call::ConfigGet),
         (RpcMethod::ConfigValidate, Call::ConfigValidate { text: None }),
@@ -96,6 +107,62 @@ fn config_text() -> (RpcMethod, Option<Value>, Call) {
 fn own_user() -> (RpcMethod, Option<Value>, Call) {
     let call = Call::AllowOwnUserSandbox { is_allowed: true };
     (RpcMethod::AllowOwnUserSandbox, Some(json!({"allowed": true})), call)
+}
+
+/// The ones about long work on the machine.
+fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
+    let install = |tool, method: Option<&str>| MachineJob::Install {
+        tool,
+        method: method.map(id),
+    };
+    let image = |runtime, image: Option<&str>| MachineJob::PrepareImage {
+        runtime,
+        image: image.map(id),
+    };
+    let starts = [
+        (
+            json!({"kind": "install", "runtime": "docker", "method": "colima"}),
+            install(InstallableTool::Docker, Some("colima")),
+        ),
+        (
+            json!({"kind": "install", "runtime": "appleContainer"}),
+            install(InstallableTool::Container, None),
+        ),
+        (
+            json!({"kind": "install", "runtime": "tart"}),
+            install(InstallableTool::Tart, None),
+        ),
+        (
+            json!({"kind": "start_container_service"}),
+            MachineJob::StartContainerService,
+        ),
+        (
+            json!({"kind": "prepare_image", "runtime": "tart", "image": "vm"}),
+            image(kinhin_domain::RuntimeId::Tart, Some("vm")),
+        ),
+        (
+            json!({"kind": "prepare_image", "runtime": "docker"}),
+            image(kinhin_domain::RuntimeId::Docker, None),
+        ),
+    ];
+    let starts = starts.map(|(asked, job)| (RpcMethod::JobStart, Some(asked), Call::JobStart(job)));
+    let status = |asked, id: Option<&str>, after_line| {
+        let id = id.map(self::id);
+        (RpcMethod::JobStatus, Some(asked), Call::JobStatus { id, after_line })
+    };
+    starts
+        .into_iter()
+        .chain([
+            status(json!({"id": "a", "afterLine": 7}), Some("a"), 7),
+            status(json!({"afterLine": -7}), None, 0),
+            status(json!({}), None, 0),
+            (
+                RpcMethod::JobCancel,
+                Some(json!({"id": "a"})),
+                Call::JobCancel { id: id("a") },
+            ),
+        ])
+        .collect()
 }
 
 /// The ones about tokens.
@@ -357,6 +424,7 @@ async fn every_method_reaches_the_engine_with_its_parameters() {
     let daemon = Daemon::start();
     let mut cases = calls_with_parameters();
     cases.extend(calls_about_tokens());
+    cases.extend(calls_about_work());
     cases.push(own_user());
     cases.extend(calls_about_tasks());
     let bare = calls_without_parameters().into_iter();
@@ -396,6 +464,8 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
             r#"expected {"account": "...", "token": "..."}"#,
         ),
         (RpcMethod::BenchStart, "expected benchmark options"),
+        (RpcMethod::JobStart, NEEDS_WORK),
+        (RpcMethod::JobCancel, NEEDS_ID),
         (RpcMethod::HealingApprove, NEEDS_ID),
         (RpcMethod::HealingDismiss, NEEDS_ID),
         (RpcMethod::TaskLog, NEEDS_ID),
@@ -429,7 +499,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        24,
+        26,
         "one line per wrong payload, none for a missing one"
     );
 }
@@ -449,6 +519,20 @@ async fn a_value_this_version_does_not_know_is_a_wrong_parameter() {
         let response = daemon.call(RpcMethod::BenchStart, Some(payload)).await.unwrap();
         assert_eq!(shown(&response), refused("expected benchmark options"), "{key}");
     }
+    for wrong in [
+        json!({"kind": "install"}),
+        json!({"kind": "install", "runtime": "host"}),
+        json!({"kind": "install", "runtime": "podman"}),
+        json!({"kind": "prepare_image"}),
+        json!({"kind": "prepare_image", "runtime": "host"}),
+        json!({"kind": "run", "command": "true"}),
+    ] {
+        let response = daemon.call(RpcMethod::JobStart, Some(wrong.clone())).await.unwrap();
+        assert_eq!(shown(&response), refused(NEEDS_WORK), "{wrong}");
+    }
+    // It could be another job than the client means.
+    let response = daemon.call(RpcMethod::JobStatus, Some(json!({"id": 1}))).await.unwrap();
+    assert_eq!(shown(&response), refused(r#"expected {"id"?: "...", "afterLine"?: 0}"#));
     let without = options(|options| options["runtimes"] = Value::Null);
     let response = daemon.call(RpcMethod::BenchStart, Some(without)).await.unwrap();
     assert_eq!(shown(&response), done());

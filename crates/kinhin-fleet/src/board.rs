@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{RedactedText, RuntimeId, Timestamp};
+use kinhin_domain::{RedactedText, Timestamp};
 use tokio::sync::watch;
 
 use crate::healing::HealingStatus;
@@ -55,12 +55,12 @@ impl State {
         }));
     }
 
-    /// Lists `jobs` by the pins. Returns where the pinned ones run, in their order.
-    fn list(&mut self, jobs: Vec<QueuedJob>) -> Vec<RuntimeId> {
+    /// Lists `jobs` by the pins. Returns the pinned ones, in their order.
+    fn list(&mut self, jobs: Vec<QueuedJob>) -> Vec<QueuedJob> {
         self.status.queued_jobs = self.pins.arrange(jobs);
         self.status.queued_jobs.truncate(LISTED);
         let pinned = self.status.queued_jobs.iter().take_while(|job| job.pinned);
-        pinned.map(|job| job.pool).collect()
+        pinned.cloned().collect()
     }
 }
 
@@ -84,7 +84,7 @@ impl Board {
             running_by_repo: None,
             desired: 0,
             capacity_cap: settings.bounds.capacity,
-            job_capacity: settings.job_capacity(None),
+            job_capacity: settings.job_capacity(&settings.systems),
             capacity_by_runtime: settings.shares.caps.clone(),
             runtime: settings.pools.default().runtime,
             forges: Vec::new(),
@@ -173,14 +173,13 @@ impl Board {
     }
 
     /// Shows `jobs`, which wait, with the pinned ones first. When they are all there are (`is_complete`), the pins of
-    /// others are forgotten. `change` changes the rest of the status with it. Returns where the pinned
-    /// ones run.
+    /// others are forgotten. `change` changes the rest of the status with it. Returns the pinned ones.
     pub(crate) fn show_queue(
         &self,
         jobs: Vec<QueuedJob>,
         is_complete: bool,
         change: impl FnOnce(&mut FleetStatus),
-    ) -> Vec<RuntimeId> {
+    ) -> Vec<QueuedJob> {
         let mut state = lock(&self.state);
         change(&mut state.status);
         if is_complete {
@@ -201,6 +200,11 @@ impl Board {
         drop(state);
         self.touch();
         job
+    }
+
+    /// The pinned jobs, as the last look at the queue left them.
+    pub(crate) fn pins(&self) -> Pins {
+        lock(&self.state).pins.clone()
     }
 
     /// Clears the pin `id` names, see [`Pins::remove`].

@@ -15,7 +15,7 @@ use tempfile::TempDir;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
-use super::{build_failure, init_image};
+use super::{build_failure::build_failure, init_image};
 use crate::tool::Tool;
 use crate::{Error, Host, Services};
 
@@ -182,7 +182,7 @@ fn require_built(tool: &Tool, result: &ShellResult, tag: &str) -> Result<(), Run
     let output = format!("{}\n{}", result.stdout.trim(), result.stderr.trim());
     // The log masks what it is given.
     log.error("firewall", &format!("building {tag} failed:\n{}", output.trim()));
-    let cause = match build_failure::cause(result) {
+    let cause = match build_failure(result) {
         Some(cause) => redactor.tail(cause, CAUSE),
         None => format!("exit {}", result.exit_code),
     };

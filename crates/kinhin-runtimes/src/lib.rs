@@ -22,7 +22,7 @@ mod tool;
 pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, strict_refusal};
 pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
-pub use firewall::{firewall_image, firewall_init_image};
+pub use firewall::{build_failure, firewall_image, firewall_init_image};
 pub use host::{Host, HostInterface, system_interfaces};
 #[cfg(windows)]
 pub use host_mode::end_all_with_this_process;

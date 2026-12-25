@@ -24,6 +24,8 @@ pub struct ToolchainsInstall {
     pub script: String,
     /// The entries that only exist on macOS, which are left out.
     pub skipped: Vec<String>,
+    /// Whether an entry means what is newest, so that the same script can install something else tomorrow.
+    pub is_unpinned: bool,
 }
 
 impl ToolchainsInstall {
@@ -45,6 +47,7 @@ impl ToolchainsInstall {
         Self {
             script: script::install(&selection, privilege),
             skipped: selection.skipped,
+            is_unpinned: selection::is_unpinned(toolchains),
         }
     }
 }

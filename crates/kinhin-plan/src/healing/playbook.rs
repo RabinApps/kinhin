@@ -116,11 +116,11 @@ pub fn instructions(fix: &Remediation, signal: &Signal) -> String {
             format!("{detail} — store a new token with `kinhin auth set{account}`")
         }
         Kind::PrepareImage => {
-            // The subject is the check that failed. This version makes no images for Apple container.
+            // The subject is the check that failed.
             match subject {
                 Some("docker-image") => format!("{detail} — prepare it with `kinhin image prepare --docker`"),
-                Some("image") => format!("{detail} — prepare it with `kinhin image prepare`"),
-                _ => format!("{detail} — this version of kinhin cannot make it"),
+                Some("container-image") => format!("{detail} — prepare it with `kinhin image prepare --container`"),
+                _ => format!("{detail} — prepare it with `kinhin image prepare`"),
             }
         }
         Kind::InspectInstance => {

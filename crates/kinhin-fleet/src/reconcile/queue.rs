@@ -69,10 +69,20 @@ pub(super) fn unassigned(answer: &Answer) -> impl Iterator<Item = &ForgeJob> {
     answer.jobs.iter().filter(|job| !job.is_assigned)
 }
 
-/// The jobs in the queue, the oldest first and those without a date last. `runtime_for` says where one will run. No two of
+/// Where a job is going to run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Place {
+    pub(super) runtime: RuntimeId,
+    /// The image of its VM.
+    pub(super) image: Option<String>,
+    /// Why it cannot, for a pinned job.
+    pub(super) unservable: Option<String>,
+}
+
+/// The jobs in the queue, the oldest first and those without a date last. `place_of` says where one will run. No two of
 /// them have one id: of equal jobs whose forge gives none, the second gets `~2`, and so on. When the first of those starts,
 /// the others move up, and nobody could tell them apart before either.
-pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> RuntimeId) -> Vec<QueuedJob> {
+pub(super) fn waiting(answers: &[Answer], place_of: impl Fn(&str, &ForgeJob) -> Place) -> Vec<QueuedJob> {
     let mut jobs: Vec<_> = answers
         .iter()
         .flat_map(|answer| unassigned(answer).map(|job| (answer.account.as_str(), job)))
@@ -89,6 +99,7 @@ pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> Run
         if *count > 1 {
             id = format!("{id}~{count}");
         }
+        let place = place_of(account, job);
         QueuedJob {
             id,
             name: job.name.clone(),
@@ -96,7 +107,9 @@ pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> Run
             account: account.to_owned(),
             enqueued_at: enqueued_at(job),
             position,
-            pool: runtime_for(job),
+            pool: place.runtime,
+            image: place.image,
+            unservable: place.unservable,
             pinned: false,
         }
     };
@@ -104,7 +117,7 @@ pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> Run
 }
 
 /// A name for a job that stays the same between two looks at the queue. Equal jobs without an id have the same.
-fn queue_key(account: &str, job: &ForgeJob) -> String {
+pub(super) fn queue_key(account: &str, job: &ForgeJob) -> String {
     if let Some(id) = job
         .correlation
         .as_ref()

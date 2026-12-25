@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 
 pub(crate) use self::trace::{Seen, Trace};
 use crate::fleet::Fleet;
-use crate::isolation::runtime_of;
+use crate::isolation::{pool_name, runtime_of};
 use crate::lock::lock;
 
 /// What the engine remembers for its telemetry. Each lock is a leaf.
@@ -94,9 +94,7 @@ impl Fleet {
     fn kind_of(&self, record: Option<&VmRecord>) -> Attributes {
         let settings = &self.parts.settings;
         let runtime = record.map_or(settings.pools.default().runtime, runtime_of);
-        let mut labels = settings
-            .labels_on(runtime, record.and_then(|record| record.pool.as_deref()))
-            .to_vec();
+        let mut labels = settings.labels_on(runtime, record.and_then(pool_name)).to_vec();
         labels.sort_unstable();
         let image = record.and_then(|record| record.image.clone());
         Attributes::from([
@@ -108,7 +106,7 @@ impl Fleet {
     }
 
     /// What the metrics of an instance are counted by.
-    fn attributes_of(&self, record: Option<&VmRecord>) -> Attributes {
+    pub(crate) fn attributes_of(&self, record: Option<&VmRecord>) -> Attributes {
         let mut attributes = self.kind_of(record);
         let account = record.and_then(|record| record.platform.clone());
         attributes.insert(attribute::FORGE, account.unwrap_or_default());

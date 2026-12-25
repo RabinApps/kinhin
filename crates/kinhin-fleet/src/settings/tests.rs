@@ -154,6 +154,22 @@ fn a_runner_has_the_labels_of_the_toolchains_in_its_image() {
     assert_eq!(followed.mode, ImageUpdateMode::Approve);
 }
 
+/// `ImageUpdateChecker.candidates`: every image of the pools, but for one whose base is fixed.
+#[test]
+fn the_images_of_the_pools_are_followed() {
+    let text = "container: {base_image: 'debian:13', pools: {a: {image: one, labels: [a]}, b: {image: two, labels: [b], \
+                base_image: 'ubuntu@sha256:aa'}, c: {image: one, labels: [c]}}}\nimage_updates: {mode: auto}";
+    let settings = Settings::on(HostOs::MacOs, &config(&gitea(text), HostOs::MacOs), &host()).unwrap();
+    // Only one has a base that can move.
+    assert_eq!(settings.followed.len(), 1);
+    let followed = &settings.followed[0];
+    assert_eq!(
+        (followed.image.image.as_str(), followed.image.reference.as_str()),
+        ("container:one", "debian:13")
+    );
+    assert_eq!(followed.mode, ImageUpdateMode::Auto);
+}
+
 #[test]
 fn a_config_for_a_mac_is_refused_in_one_error() {
     let github = accounts("{name: lab, forge: bitbucket, scope: acme/ci}");

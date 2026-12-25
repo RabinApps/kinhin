@@ -128,6 +128,13 @@ impl Selection {
     }
 }
 
+/// Whether an entry names no version. A formula of Homebrew never does.
+pub(super) fn is_unpinned(toolchains: &ToolchainsConfig) -> bool {
+    let mut versioned = toolchains.specs.iter().chain(&toolchains.stacks).flatten();
+    versioned.any(|entry| split(entry).1.is_none_or(|version| version == LATEST))
+        || toolchains.brew.iter().any(|formulas| !formulas.is_empty())
+}
+
 /// `go@1.27` is `go` and `1.27`. An empty version is none.
 fn split(spec: &str) -> (&str, Option<&str>) {
     let (id, version) = spec.split_once('@').unwrap_or((spec, ""));

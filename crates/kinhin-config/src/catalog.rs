@@ -349,6 +349,8 @@ mod tests {
     #[test]
     fn some_installers_ignore_the_version() {
         let honors = |id, platform| find_tool(id).unwrap().honors_version(platform);
+        assert_eq!(find_tool("node").unwrap().command(), "node");
+        assert_eq!(catalog().len(), TOOLS.len());
         for (id, on_mac, on_linux) in [
             ("node", true, true),
             ("trimtest", true, true),

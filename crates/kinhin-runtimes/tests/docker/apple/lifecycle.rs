@@ -332,3 +332,12 @@ async fn removing_what_cannot_be_removed_is_an_error() {
     mac.tool().put_container("kinhin-a", false);
     assert_eq!(runtime.state(&id).await.unwrap(), InstanceState::Stopped);
 }
+
+#[tokio::test]
+async fn the_command_says_what_its_virtual_machines_start_with() {
+    let mut mac = Mac::new();
+    let cancel = CancellationToken::new();
+    assert_eq!(mac.runtime().init_image(&cancel).await.unwrap(), super::VMINIT);
+    mac.settings.binary = Some(mac.bench.disk.path().join("nothing-here"));
+    assert!(mac.runtime().init_image(&cancel).await.is_err());
+}

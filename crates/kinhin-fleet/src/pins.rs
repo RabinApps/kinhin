@@ -6,7 +6,7 @@
 use crate::status::QueuedJob;
 
 /// The ids of the pinned jobs, the first to run first.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Pins(Vec<String>);
 
 impl Pins {
@@ -30,6 +30,16 @@ impl Pins {
             self.0.retain(|pin| !is_named(pin));
         }
         is_clear
+    }
+
+    /// Whether a job with the key `key` is pinned. Equal jobs share a key, and all but the first have an id that starts with
+    /// it.
+    pub(crate) fn has(&self, key: &str) -> bool {
+        let is_one = |pin: &String| {
+            pin.strip_prefix(key)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('~'))
+        };
+        self.0.iter().any(is_one)
     }
 
     /// Forgets the pins of jobs that are not among `jobs`, which are all that wait.

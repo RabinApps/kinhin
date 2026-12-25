@@ -1,4 +1,4 @@
-//! `image` on the command line. `CommandCatalog+Images`, for Docker and Tart.
+//! `image` on the command line. `CommandCatalog+Images`.
 
 use std::path::PathBuf;
 
@@ -9,8 +9,8 @@ use clap::{Args, Subcommand};
 pub(crate) enum ImageCommand {
     /// Make the image that the runners start from, with the runner agent of each forge that has a token
     ///
-    /// Without --docker this is the image of the Tart VMs, which takes a Mac. The image from before stays in use until the
-    /// new one is finished.
+    /// Without --docker or --container this is the image of the Tart VMs, which takes a Mac. The image from before stays in
+    /// use until the new one is finished.
     Prepare(Box<Prepare>),
     /// Show which version of an image its registry has now, to fix `base_image` to it
     Digest {
@@ -36,13 +36,19 @@ pub(crate) enum ImageCommand {
         #[arg(long)]
         all: bool,
     },
+    /// Make an image again from the version of its base that it had before the newest one
+    Rollback {
+        /// This image. Without a name that of the VMs, or the first one in the config when no job runs in a VM
+        #[arg(long, value_name = "NAME")]
+        image: Option<String>,
+    },
     /// Show the images on this machine and who uses them
     List {
         /// Machine-readable output on stdout
         #[arg(long)]
         json: bool,
         /// Only of this runtime
-        #[arg(long, value_name = "RUNTIME", value_parser = ["tart", "docker"])]
+        #[arg(long, value_name = "RUNTIME", value_parser = ["tart", "docker", "container"])]
         runtime: Vec<String>,
     },
     /// Remove images by name
@@ -72,12 +78,12 @@ impl ImageCommand {
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prepare {
     /// Make a Docker image
-    #[arg(long, conflicts_with_all = ["image", "all", "source", "linux"])]
+    #[arg(long, group = "for_containers", conflicts_with_all = ["image", "all", "source", "linux"])]
     pub(crate) docker: bool,
     /// The Tart image of this name in `images:`
     #[arg(long, value_name = "NAME", conflicts_with = "all")]
     pub(crate) image: Option<String>,
-    /// Every Tart image in the config, one after the other
+    /// Every Tart image in the config, one after the other. With --container that of every container pool
     #[arg(long, conflicts_with_all = ["source", "target"])]
     pub(crate) all: bool,
     /// What to make a Tart image from: a VM on this Mac, or an image in a registry
@@ -89,8 +95,8 @@ pub(crate) struct Prepare {
     /// The name of the new image
     #[arg(long, value_name = "NAME")]
     pub(crate) target: Option<String>,
-    /// linux/arm64 or linux/amd64, for Docker
-    #[arg(long, requires = "docker")]
+    /// linux/arm64 or linux/amd64, with --docker or --container
+    #[arg(long, requires = "for_containers")]
     pub(crate) platform: Option<String>,
     /// A script that runs in the image last
     #[arg(long, value_name = "PATH")]
@@ -99,9 +105,28 @@ pub(crate) struct Prepare {
     #[arg(long, value_name = "DURATION")]
     pub(crate) timeout: Option<String>,
     #[command(flatten)]
+    pub(crate) apple: AppleImage,
+    #[command(flatten)]
     pub(crate) vm: LinuxVm,
     #[command(flatten)]
     pub(crate) not_yet: NotYet,
+}
+
+/// Making an image for Apple containers.
+#[derive(Args, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AppleImage {
+    /// Make an image for Apple containers, which takes a Mac
+    #[arg(long, group = "for_containers", conflicts_with_all = ["image", "source", "linux"])]
+    pub(crate) container: bool,
+    /// The image of this pool in `container.pools`
+    #[arg(long, value_name = "NAME", requires = "container", conflicts_with = "all")]
+    pub(crate) pool: Option<String>,
+    /// What to make it from: a Debian or Ubuntu image
+    #[arg(long, value_name = "IMAGE", requires = "container")]
+    pub(crate) container_image: Option<String>,
+    /// Afterwards remove the VM that built it, with its cache
+    #[arg(long, requires = "container")]
+    pub(crate) clean_builder: bool,
 }
 
 /// Making a VM and no image.
@@ -125,9 +150,6 @@ pub(crate) struct LinuxVm {
 /// What Swift can do besides. The error names it.
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NotYet {
-    /// Not in this version
-    #[arg(long, hide = true)]
-    pub(crate) container: bool,
     /// Not in this version
     #[arg(long, hide = true, value_name = "REPOSITORY")]
     pub(crate) project: Option<String>,

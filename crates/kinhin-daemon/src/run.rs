@@ -20,6 +20,7 @@ use tokio_util::sync::CancellationToken;
 use crate::alerting::tell_webhooks;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
+use crate::machine_jobs::MachineJobs;
 use crate::service::Service;
 use crate::tasks::Tasks;
 use crate::{Client, DaemonLock, Error, Limits, Listen, Server, Stopped, Workshop, bind, lock_path, socket_path};
@@ -182,7 +183,10 @@ async fn serve(
     // Whatever ends the daemon ends them, also when it cannot be reached.
     let end_tasks = stop.child_token();
     let (tasks, tasks_end) = Tasks::start(&workshop, end_tasks.clone());
-    let service = Arc::new(Service::new(workshop.clone(), tasks.clone(), handoff, version.clone()));
+    let (clock, redactor) = (Arc::clone(&workshop.clock), Arc::clone(&workshop.redactor));
+    let jobs = MachineJobs::new(log.clone(), clock, redactor, stop.child_token());
+    let service = Service::new(workshop.clone(), tasks.clone(), jobs.clone(), handoff, version.clone());
+    let service = Arc::new(service);
     let look = Arc::clone(&service);
     let mut telling = tell_webhooks(&workshop, move || look.situation()).await;
     let mut telling_of_tasks = tell_webhooks(&workshop, move || tasks.situation()).await;
@@ -208,7 +212,11 @@ async fn serve(
     telling_of_tasks.shutdown().await;
     end_tasks.cancel();
     let end = Instant::now() + DETACH;
-    let (detached, tasks_ended) = tokio::join!(timeout(DETACH, service.detach()), timeout(DETACH, tasks_end));
+    let (detached, tasks_ended, jobs_ended) = tokio::join!(
+        timeout(DETACH, service.detach()),
+        timeout(DETACH, tasks_end),
+        timeout(DETACH, jobs.end()),
+    );
     if detached.is_err() {
         log.warn(
             "daemon",
@@ -219,6 +227,12 @@ async fn serve(
         log.warn(
             "daemon",
             "a task did not end in time; the next daemon clears up after it",
+        );
+    }
+    if jobs_ended.is_err() {
+        log.warn(
+            "daemon",
+            "the work on this machine was cancelled and did not end in time",
         );
     }
     // Last, because what ends is measured too.

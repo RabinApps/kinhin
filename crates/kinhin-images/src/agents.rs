@@ -164,14 +164,14 @@ pub(crate) fn has_agent(forges: &BTreeSet<ForgeId>) -> bool {
     AGENTS.iter().any(|agent| agent.is_for(forges))
 }
 
-/// Installs the agents for `forges` in `guest`, each in its newest version.
+/// Installs the agents for `forges` in `guest`, each in its newest version. `component` is that of the bake in the log.
 pub(crate) async fn install_scripts(
     forges: &BTreeSet<ForgeId>,
     guest: Guest,
+    component: &str,
     feeds: &RunnerFeeds,
     log: &Log,
 ) -> Vec<String> {
-    let component = guest.component();
     let (wanted, others): (Vec<_>, Vec<_>) = AGENTS.iter().partition(|agent| agent.is_for(forges));
     for Agent {
         credential, artifact, ..
@@ -180,17 +180,7 @@ pub(crate) async fn install_scripts(
         let text = format!("no {credential} stored — skipping {artifact} install");
         log.info(component, &text);
     }
-    join_all(wanted.iter().map(|agent| agent.script(guest, feeds, log))).await
-}
-
-impl Guest {
-    /// The component in the log.
-    const fn component(self) -> &'static str {
-        match self {
-            Self::Container(_) => "docker-image",
-            Self::Vm(_) => "image",
-        }
-    }
+    join_all(wanted.iter().map(|agent| agent.script(guest, component, feeds, log))).await
 }
 
 impl Agent {
@@ -199,16 +189,14 @@ impl Agent {
     }
 
     /// Installs it.
-    async fn script(&self, guest: Guest, feeds: &RunnerFeeds, log: &Log) -> String {
+    async fn script(&self, guest: Guest, component: &str, feeds: &RunnerFeeds, log: &Log) -> String {
         let version = self.version(feeds, log).await;
         let Self {
             credential, artifact, ..
         } = self;
         let shown = version.as_str();
-        log.info(
-            guest.component(),
-            &format!("{credential} found — baking {artifact} {shown}"),
-        );
+        let text = format!("{credential} found — baking {artifact} {shown}");
+        log.info(component, &text);
         match guest {
             Guest::Container(platform) => (self.container)(&version, platform),
             Guest::Vm(system) => agent_script(self.forge, &version, system),

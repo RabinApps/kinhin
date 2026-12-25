@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::daemon::{FakeDaemon, Nobody, client, fleet, with_tasks};
+use crate::daemon::{FakeDaemon, Nobody, at_work, client, fleet, with_tasks};
 use crate::world::{World, write};
 
 const DRAIN: Duration = Duration::from_secs(30);
@@ -121,6 +121,33 @@ async fn a_task_that_outlasts_the_drain_stops_the_restart() {
     assert_eq!(daemon.sent().last().unwrap(), "undrain");
     assert!(world.commands().is_empty());
     assert_eq!(handoff(&world), None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn it_waits_for_work_on_the_machine_and_does_not_cut_it_short() {
+    let world = linux();
+    let daemon = Arc::new(FakeDaemon::new(
+        [true, true, true, false].map(|is_working| Some(at_work(is_working))),
+    ));
+    restart(&world, &daemon, Some(DRAIN)).await.unwrap();
+    assert_eq!(daemon.sent(), ["drain", "drain", "drain"]);
+    assert!(world.logged("waiting for this work: making an image; --force cancels it"));
+
+    let world = linux();
+    let daemon = Arc::new(FakeDaemon::new([Some(at_work(true))]));
+    let error = restart(&world, &daemon, Some(DRAIN)).await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "the daemon is still busy with 'making an image', so it was not restarted — try again when that has ended, or \
+         `kinhin daemon restart --force` to cancel it"
+    );
+    assert_eq!(error.category(), ErrorCategory::Runtime);
+    assert_eq!(daemon.sent().last().unwrap(), "undrain");
+    assert!(world.commands().is_empty());
+
+    // The daemon cancels it when it ends.
+    restart(&world, &daemon, None).await.unwrap();
+    assert_eq!(world.commands(), [RESTART]);
 }
 
 #[tokio::test(start_paused = true)]

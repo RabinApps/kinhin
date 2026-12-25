@@ -221,8 +221,18 @@ fn where_strict_keeps_one_runner_is_said() {
     let linux = "base_image: 'ghcr.io/cirruslabs/ubuntu:latest'";
     let other = "container: {image: c}\ndocker: {image: d}";
     let off = "container: {image: c, enabled: false}\ndocker: {image: d, enabled: false}";
+    let xcode = "images: [{name: xcode, labels: [xcode]}]";
+    let ubuntu = format!("images: [{{name: ubuntu, labels: [ubuntu], {linux}}}]");
     for (text, expected) in [
         ("runners_per_vm: 1".to_owned(), vec![]),
+        (
+            format!("runners_per_vm: 2\n{linux}\n{xcode}"),
+            vec![shared(), single("Linux Tart VMs")],
+        ),
+        (
+            format!("runners_per_vm: 2\n{ubuntu}"),
+            vec![shared(), single("Linux Tart VMs")],
+        ),
         ("runners_per_vm: 2\nisolation: shared".to_owned(), vec![]),
         ("runners_per_vm: 2".to_owned(), vec![shared()]),
         (format!("runners_per_vm: 2\n{off}"), vec![shared()]),

@@ -105,6 +105,9 @@ pub enum Error {
     /// Tart runs VMs with the system's own framework, which only a Mac has.
     #[error("Tart VMs only run on a Mac")]
     TartNeedsMac,
+    /// The same for Apple's `container`.
+    #[error("Apple containers only run on a Mac")]
+    ContainerNeedsMac,
     /// A VM has to be kept off the network of the Mac, and the tool for it is not there.
     #[error("softnet was not found, and {0} needs it; install it with: brew install openai/tools/softnet")]
     SoftnetMissing(&'static str),

@@ -15,7 +15,7 @@ use clap::{ArgAction, Args, Parser, Subcommand};
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
 pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
-pub(crate) use image::{ImageCommand, NotYet, Prepare};
+pub(crate) use image::{ImageCommand, Prepare};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
 pub(crate) use update::Update;
@@ -190,7 +190,10 @@ pub(crate) enum Command {
     KeychainVerify,
     /// Print the version
     Version,
-    /// Install what is missing
+    /// Show the first-run checklist, under its older name
+    #[command(hide = true)]
+    SetupStatus(Format),
+    /// Show what a new setup still lacks, and install it
     Setup {
         #[command(subcommand)]
         command: SetupCommand,
@@ -317,9 +320,13 @@ pub(crate) enum ConfigCommand {
     },
 }
 
-/// What to set up. So far only the repairs.
+/// What to do for a new setup.
 #[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum SetupCommand {
+    /// Show the first-run checklist
+    ///
+    /// Exits 0 when ready, 1 while something needs attention.
+    Status(Format),
     /// Install a missing prerequisite
     Repair {
         #[command(subcommand)]
@@ -405,6 +412,10 @@ impl Command {
             | Self::Pause(format)
             | Self::Resume(format)
             | Self::Doctor { format, .. }
+            | Self::SetupStatus(format)
+            | Self::Setup {
+                command: SetupCommand::Status(format),
+            }
             | Self::Heal { format, .. } => format.json,
             Self::Eta { format, command } => format.or(command.map(EtaCommand::format).unwrap_or_default()).json,
             Self::Telemetry { format, command } => {
@@ -426,7 +437,9 @@ impl Command {
             | Self::Reset { .. }
             | Self::KeychainVerify
             | Self::Version
-            | Self::Setup { .. } => false,
+            | Self::Setup {
+                command: SetupCommand::Repair { .. },
+            } => false,
         }
     }
 }

@@ -7113,6 +7113,7 @@
       "imageNotice": "text / \"quoted\" 🦀",
       "jobCapacity": -3,
       "lastError": "text / \"quoted\" 🦀",
+      "machineJob": "install",
       "paused": true,
       "pollInterval": -3,
       "pollSlowdown": "text / \"quoted\" 🦀",
@@ -7304,6 +7305,7 @@
         ]
       },
       "lastError": "text / \"quoted\" 🦀",
+      "machineJob": "value-from-the-future",
       "paused": true,
       "pollInterval": -3,
       "pollSlowdown": "text / \"quoted\" 🦀",
@@ -7471,6 +7473,7 @@
       "imageNotice": "text / \"quoted\" 🦀",
       "jobCapacity": -3,
       "lastError": "text / \"quoted\" 🦀",
+      "machineJob": "value-from-the-future",
       "paused": true,
       "pollInterval": -3,
       "pollSlowdown": "text / \"quoted\" 🦀",
@@ -8630,6 +8633,161 @@
       "users": []
     }
   },
+  "JobCancelRequest": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀"
+    }
+  },
+  "JobStartReply": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀"
+    }
+  },
+  "JobStartRequest": {
+    "filled": {
+      "image": "text / \"quoted\" 🦀",
+      "kind": "install",
+      "method": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    },
+    "future": {
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "kind": "value-from-the-future",
+      "method": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "futureRead": {
+      "image": "text / \"quoted\" 🦀",
+      "kind": "value-from-the-future",
+      "method": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "minimal": {
+      "kind": "install"
+    }
+  },
+  "JobStatusReply": {
+    "filled": {
+      "command": "text / \"quoted\" 🦀",
+      "droppedLines": -3,
+      "endedAt": "2026-12-20T16:41:32Z",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "kind": "install",
+      "lines": [
+        "text / \"quoted\" 🦀"
+      ],
+      "nextLine": -3,
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "tart",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "running"
+    },
+    "future": {
+      "command": "text / \"quoted\" 🦀",
+      "droppedLines": -3,
+      "endedAt": "2026-12-20T16:41:32Z",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "kind": "value-from-the-future",
+      "lines": [
+        "text / \"quoted\" 🦀"
+      ],
+      "nextLine": -3,
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "command": "text / \"quoted\" 🦀",
+      "droppedLines": -3,
+      "endedAt": "2026-12-20T16:41:32Z",
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "kind": "value-from-the-future",
+      "lines": [
+        "text / \"quoted\" 🦀"
+      ],
+      "nextLine": -3,
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "droppedLines": -3,
+      "id": "text / \"quoted\" 🦀",
+      "kind": "install",
+      "lines": [],
+      "nextLine": -3,
+      "startedAt": "2026-12-20T16:41:32Z",
+      "state": "running"
+    }
+  },
+  "JobStatusRequest": {
+    "filled": {
+      "afterLine": -3,
+      "id": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "afterLine": -3,
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      }
+    },
+    "futureRead": {
+      "afterLine": -3,
+      "id": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
   "LogEntries": {
     "filled": [
       {
@@ -8701,6 +8859,18 @@
       "seq": 9223372036854775807,
       "timestamp": 800000000.5
     }
+  },
+  "MachineJobKind": {
+    "filled": "install",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "install"
+  },
+  "MachineJobState": {
+    "filled": "running",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "running"
   },
   "PingReply": {
     "filled": {

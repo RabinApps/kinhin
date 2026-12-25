@@ -33,6 +33,9 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.healingStatus, gated: false, response: PayloadSpec('HealingSnapshot', optional: false)),
   MethodSpec(RpcMethod.hostInfo, gated: false, response: PayloadSpec('HostInfoReply', optional: false)),
   MethodSpec(RpcMethod.isolationStatus, gated: false, response: PayloadSpec('IsolationStatusReply', optional: false)),
+  MethodSpec(RpcMethod.jobCancel, gated: false, request: PayloadSpec('JobCancelRequest', optional: false)),
+  MethodSpec(RpcMethod.jobStart, gated: false, request: PayloadSpec('JobStartRequest', optional: false), response: PayloadSpec('JobStartReply', optional: false)),
+  MethodSpec(RpcMethod.jobStatus, gated: false, request: PayloadSpec('JobStatusRequest', optional: true), response: PayloadSpec('JobStatusReply', optional: true)),
   MethodSpec(RpcMethod.logs, gated: false, response: PayloadSpec('LogEntries', optional: false)),
   MethodSpec(RpcMethod.pause, gated: true),
   MethodSpec(RpcMethod.pinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
@@ -2899,6 +2902,7 @@ final class FleetStatus {
     this.imageNotice,
     required this.jobCapacity,
     this.lastError,
+    this.machineJob,
     required this.paused,
     this.pollInterval,
     this.pollSlowdown,
@@ -2937,6 +2941,7 @@ final class FleetStatus {
       imageNotice: readOptional(object, 'imageNotice', readString),
       jobCapacity: readField(object, 'jobCapacity', readInt),
       lastError: readOptional(object, 'lastError', readString),
+      machineJob: readOptional(object, 'machineJob', MachineJobKind.fromJson),
       paused: readField(object, 'paused', readBool),
       pollInterval: readOptional(object, 'pollInterval', readInt),
       pollSlowdown: readOptional(object, 'pollSlowdown', readString),
@@ -3000,6 +3005,9 @@ final class FleetStatus {
 
   /// `lastError`.
   final String? lastError;
+
+  /// `machineJob`.
+  final MachineJobKind? machineJob;
 
   /// `paused`.
   final bool paused;
@@ -3066,6 +3074,7 @@ final class FleetStatus {
     'imageNotice': ?imageNotice,
     'jobCapacity': jobCapacity,
     'lastError': ?lastError,
+    'machineJob': ?machineJob,
     'paused': paused,
     'pollInterval': ?pollInterval,
     'pollSlowdown': ?pollSlowdown,
@@ -4219,6 +4228,221 @@ final class IsolationUsers {
   };
 }
 
+/// `JobCancelRequest`.
+final class JobCancelRequest {
+  /// Creates the value from its fields.
+  const JobCancelRequest({
+    required this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory JobCancelRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return JobCancelRequest(
+      id: readField(object, 'id', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+  };
+}
+
+/// `JobStartReply`.
+final class JobStartReply {
+  /// Creates the value from its fields.
+  const JobStartReply({
+    required this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory JobStartReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return JobStartReply(
+      id: readField(object, 'id', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+  };
+}
+
+/// `JobStartRequest`.
+final class JobStartRequest {
+  /// Creates the value from its fields.
+  const JobStartRequest({
+    this.image,
+    required this.kind,
+    this.method,
+    this.runtime,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory JobStartRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return JobStartRequest(
+      image: readOptional(object, 'image', readString),
+      kind: readField(object, 'kind', MachineJobKind.fromJson),
+      method: readOptional(object, 'method', readString),
+      runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
+    );
+  }
+
+  /// `image`.
+  final String? image;
+
+  /// `kind`.
+  final MachineJobKind kind;
+
+  /// `method`.
+  final String? method;
+
+  /// `runtime`.
+  final RuntimeId? runtime;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'image': ?image,
+    'kind': kind,
+    'method': ?method,
+    'runtime': ?runtime,
+  };
+}
+
+/// `JobStatusReply`.
+final class JobStatusReply {
+  /// Creates the value from its fields.
+  const JobStatusReply({
+    this.command,
+    required this.droppedLines,
+    this.endedAt,
+    required this.id,
+    this.image,
+    required this.kind,
+    required this.lines,
+    required this.nextLine,
+    this.problem,
+    this.runtime,
+    required this.startedAt,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory JobStatusReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return JobStatusReply(
+      command: readOptional(object, 'command', readString),
+      droppedLines: readField(object, 'droppedLines', readInt),
+      endedAt: readOptional(object, 'endedAt', Iso8601Date.fromJson),
+      id: readField(object, 'id', readString),
+      image: readOptional(object, 'image', readString),
+      kind: readField(object, 'kind', MachineJobKind.fromJson),
+      lines: readField(object, 'lines', listOf(readString)),
+      nextLine: readField(object, 'nextLine', readInt),
+      problem: readOptional(object, 'problem', readString),
+      runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
+      startedAt: readField(object, 'startedAt', Iso8601Date.fromJson),
+      state: readField(object, 'state', MachineJobState.fromJson),
+    );
+  }
+
+  /// `command`.
+  final String? command;
+
+  /// `droppedLines`.
+  final int droppedLines;
+
+  /// `endedAt`.
+  final Iso8601Date? endedAt;
+
+  /// `id`.
+  final String id;
+
+  /// `image`.
+  final String? image;
+
+  /// `kind`.
+  final MachineJobKind kind;
+
+  /// `lines`.
+  final List<String> lines;
+
+  /// `nextLine`.
+  final int nextLine;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `runtime`.
+  final RuntimeId? runtime;
+
+  /// `startedAt`.
+  final Iso8601Date startedAt;
+
+  /// `state`.
+  final MachineJobState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'command': ?command,
+    'droppedLines': droppedLines,
+    'endedAt': ?endedAt,
+    'id': id,
+    'image': ?image,
+    'kind': kind,
+    'lines': lines,
+    'nextLine': nextLine,
+    'problem': ?problem,
+    'runtime': ?runtime,
+    'startedAt': startedAt,
+    'state': state,
+  };
+}
+
+/// `JobStatusRequest`.
+final class JobStatusRequest {
+  /// Creates the value from its fields.
+  const JobStatusRequest({
+    this.afterLine,
+    this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory JobStatusRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return JobStatusRequest(
+      afterLine: readOptional(object, 'afterLine', readInt),
+      id: readOptional(object, 'id', readString),
+    );
+  }
+
+  /// `afterLine`.
+  final int? afterLine;
+
+  /// `id`.
+  final String? id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'afterLine': ?afterLine,
+    'id': ?id,
+  };
+}
+
 /// `LogEntries`.
 typedef LogEntries = List<LogEntry>;
 
@@ -4269,6 +4493,50 @@ final class LogEntry {
     'seq': seq,
     'timestamp': timestamp,
   };
+}
+
+/// `MachineJobKind`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const MachineJobKind(String raw) {
+  /// Reads the JSON form.
+  factory MachineJobKind.fromJson(Object? json) => MachineJobKind(readString(json));
+
+  /// `install`.
+  static const install = MachineJobKind('install');
+  /// `start_container_service`.
+  static const startContainerService = MachineJobKind('start_container_service');
+  /// `prepare_image`.
+  static const prepareImage = MachineJobKind('prepare_image');
+
+  /// Every value this version knows.
+  static const List<MachineJobKind> known = [install, startContainerService, prepareImage];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `MachineJobState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const MachineJobState(String raw) {
+  /// Reads the JSON form.
+  factory MachineJobState.fromJson(Object? json) => MachineJobState(readString(json));
+
+  /// `running`.
+  static const running = MachineJobState('running');
+  /// `succeeded`.
+  static const succeeded = MachineJobState('succeeded');
+  /// `failed`.
+  static const failed = MachineJobState('failed');
+  /// `cancelled`.
+  static const cancelled = MachineJobState('cancelled');
+
+  /// Every value this version knows.
+  static const List<MachineJobState> known = [running, succeeded, failed, cancelled];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
 }
 
 /// `PingReply`.
@@ -4906,6 +5174,12 @@ extension type const RpcMethod(String raw) {
   static const hostInfo = RpcMethod('host_info');
   /// `isolation_status`.
   static const isolationStatus = RpcMethod('isolation_status');
+  /// `job_cancel`.
+  static const jobCancel = RpcMethod('job_cancel');
+  /// `job_start`.
+  static const jobStart = RpcMethod('job_start');
+  /// `job_status`.
+  static const jobStatus = RpcMethod('job_status');
   /// `runtimes_status`.
   static const runtimesStatus = RpcMethod('runtimes_status');
   /// `setup_status`.
@@ -4934,7 +5208,7 @@ extension type const RpcMethod(String raw) {
   static const taskSetEnabled = RpcMethod('task_set_enabled');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);

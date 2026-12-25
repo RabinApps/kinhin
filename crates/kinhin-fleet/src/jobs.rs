@@ -70,11 +70,12 @@ impl Fleet {
             (followed.name(&running, now), followed.taken(), followed.waited())
         });
         self.count_pickups(id, taken);
-        if let Some(record) = self.store.get(id.as_str()) {
-            for job in &waited {
-                self.record_wait(&record, job);
-            }
-        }
+        let record = self.store.get(id.as_str());
+        // An instance that is just being removed has no record any more.
+        let waits = record
+            .iter()
+            .flat_map(|record| waited.iter().map(move |job| (record, job)));
+        waits.for_each(|(record, job)| self.record_wait(record, job));
         if let Some((trace, job)) = self.trace(id.as_str()).zip(running.iter().flatten().next()) {
             trace.name_job(job);
         }

@@ -3,9 +3,10 @@
 
 use kinhin_config::{Config, Route};
 use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, LinuxPlatform, RuntimeId, VmRecord};
+use kinhin_plan::scale::IdleKey;
 
-use super::{Settings, labels};
-use crate::isolation::runtime_of;
+use super::{Pool, Settings, labels};
+use crate::isolation::{pool_name, runtime_of};
 
 /// The runners on the machine itself. There are some only when a route sends jobs to them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,10 +91,10 @@ impl Settings {
 
     /// The labels the runners of `record`'s instance register with.
     pub(crate) fn labels_of(&self, record: &VmRecord) -> &[String] {
-        self.labels_on(runtime_of(record), record.pool.as_deref())
+        self.labels_on(runtime_of(record), pool_name(record))
     }
 
-    /// The labels the runners on `runtime` register with, in the container pool `pool` if it has such.
+    /// The labels the runners on `runtime` register with, in the container pool or from the image `pool` if it has such.
     pub(crate) fn labels_on(&self, runtime: RuntimeId, pool: Option<&str>) -> &[String] {
         let host = self.host.as_ref().filter(|_| runtime == RuntimeId::Host);
         host.map_or_else(|| &self.pools.of(runtime, pool).labels, |host| &host.labels)
@@ -172,20 +173,14 @@ impl Settings {
         others.next().filter(|_| is_asked && !self.pools.serves_x64(default))
     }
 
-    /// The named container pool that `job` is for, when there are such and it runs in one. The answer is an error for a
-    /// job that none of them can take.
-    pub(crate) fn pool_for(&self, job: &ForgeJob, runtime: RuntimeId) -> Result<Option<&str>, NoPool> {
-        if runtime != RuntimeId::AppleContainer {
-            return Ok(None);
-        }
+    /// What the plan counts `job` by on `runtime`: its container pool, its image, or the runtime itself. `None` for a job
+    /// that no container pool can take.
+    pub(crate) fn key_for(&self, job: &ForgeJob, runtime: RuntimeId) -> Option<IdleKey> {
         let asked = job.labels.as_deref().unwrap_or_default();
-        self.pools
-            .for_labels(asked)
-            .map(|pool| pool.name.as_deref())
-            .ok_or(NoPool)
+        match runtime {
+            RuntimeId::AppleContainer => self.pools.for_labels(asked).map(Pool::key),
+            RuntimeId::Tart => self.pools.image_for(asked).map(Pool::key),
+            RuntimeId::Docker | RuntimeId::Host => Some(IdleKey::runtime(runtime)),
+        }
     }
 }
-
-/// No container pool has what a job asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct NoPool;

@@ -12,21 +12,22 @@ use kinhin_config::{Account, Config, Container, Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
-use kinhin_core::host::HostResources;
+use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, HealingTimings, ImageFound, Incoming,
-    Listen, Outside, Programs, Stream, TartFindings, Terminal, ThisMachine, Workshop,
+    Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram, HealingTimings,
+    ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Stream, TartFindings, Terminal, ThisMachine,
+    ToolInstaller, Workshop,
 };
 use kinhin_domain::{
-    BuildKind, Forge, ForgeId, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret,
-    StepPairings,
+    BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
+    RuntimeHealth, RuntimeId, Secret, StepPairings,
 };
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
-use kinhin_images::{BakedImages, DockerImages, TartImages};
+use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
@@ -85,10 +86,27 @@ pub struct TestOutside {
     pub task_runtime: Arc<FakeRuntime>,
     /// The image and the size of each, and whether it may share its kernel.
     pub task_containers: Mutex<Vec<(String, i64, bool)>>,
-    /// Runs their commands.
+    /// Runs their commands, and those that install something.
     pub task_commands: Arc<FakeRunner>,
+    /// The machine for whoever installs something, and what is found on it. The commands are those of `task_commands`.
+    pub tools: Mutex<(HostFacts, FindProgram)>,
     /// The accounts and tokens that were asked about.
     pub asked: Mutex<Vec<(Account, String)>>,
+    pub redactor: Arc<LogRedactor>,
+}
+
+/// A Mac that runs everything.
+pub fn mac() -> HostFacts {
+    HostFacts {
+        os: HostOs::MacOs,
+        arch: HostArch::Arm64,
+        memory_gb: 16,
+        os_version: OsVersion {
+            major: 27,
+            minor: 0,
+            patch: 0,
+        },
+    }
 }
 
 struct TestDelivery {
@@ -170,6 +188,13 @@ impl Outside for TestOutside {
         images.as_ref().and_then(|machine| machine.tart_images(config, baked))
     }
 
+    fn apple_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages> {
+        let images = self.images.lock().unwrap();
+        images
+            .as_ref()
+            .and_then(|machine| machine.apple_images(container, baked))
+    }
+
     fn host_runtime(&self, _sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
         self.host.clone()
     }
@@ -188,6 +213,22 @@ impl Outside for TestOutside {
         let asked = (account.clone(), token.expose().clone());
         self.asked.lock().unwrap().push(asked);
         self.repositories.lock().unwrap().clone()
+    }
+
+    fn tool_installer(&self) -> ToolInstaller {
+        assert!(!self.panics.load(Ordering::SeqCst), "the probe panics");
+        let (host, find) = self.tools.lock().unwrap().clone();
+        ToolInstaller {
+            host,
+            find,
+            runner: self.task_commands.clone(),
+            redactor: self.redactor.clone(),
+            search_path: Some("/opt".to_owned()),
+        }
+    }
+
+    fn watched(&self, output: &Arc<JobOutput>) -> Arc<dyn Outside> {
+        self.images.lock().unwrap().as_ref().unwrap().watched(output)
     }
 
     fn has_gvisor(&self) -> bool {
@@ -358,6 +399,8 @@ pub struct World {
     pub pairings: StepPairings,
     /// Whose store of tokens it uses.
     pub platform: Platform,
+    /// The machine that the config is for.
+    pub machine: Mutex<HostFacts>,
     /// The first pause after a forge that did not answer.
     pub retry: Duration,
 }
@@ -372,6 +415,7 @@ impl World {
 
     /// A folder without a config.
     pub fn empty() -> Self {
+        let redactor = Arc::new(LogRedactor::new().unwrap());
         Self {
             folder: tempfile::tempdir().unwrap(),
             os: Arc::new(FaultyOs::new()),
@@ -400,12 +444,14 @@ impl World {
                 repositories: Mutex::new(Ok(Some(vec!["acme/api".to_owned()]))),
                 images: Mutex::default(),
                 asked: Mutex::default(),
+                tools: Mutex::new((mac(), Arc::new(|_| None))),
+                redactor: redactor.clone(),
                 task_runtime: Arc::new(FakeRuntime::new(RuntimeId::Docker)),
                 task_containers: Mutex::default(),
                 task_commands: Arc::new(FakeRunner::new()),
             }),
             door: Arc::default(),
-            redactor: Arc::new(LogRedactor::new().unwrap()),
+            redactor,
             clock: Arc::new(SystemClock::new()),
             environment: vec![
                 ("KINHIN_TOKEN_STORE", "env".to_owned()),
@@ -414,6 +460,7 @@ impl World {
             boot_id: Some("this boot".to_owned()),
             pairings: StepPairings::served(BuildKind::Release, |_| None),
             platform: Platform::CURRENT,
+            machine: Mutex::new(host::facts()),
             retry: Timings::default().retry,
         }
     }
@@ -468,6 +515,7 @@ impl World {
             paths: self.paths(),
             home: self.folder.path().join("home"),
             os: self.os.clone(),
+            host: *self.machine.lock().unwrap(),
             clock,
             log: log.clone(),
             redactor: self.redactor.clone(),

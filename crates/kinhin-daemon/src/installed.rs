@@ -86,6 +86,12 @@ pub enum ServiceError {
          restart --force` to cancel them"
     )]
     TasksStillRunning(i64),
+    /// The drain ended while the daemon still did long work on the machine. Holds what.
+    #[error(
+        "the daemon is still busy with '{0}', so it was not restarted — try again when that has ended, or `kinhin daemon \
+         restart --force` to cancel it"
+    )]
+    WorkStillRunning(&'static str),
     /// It was restarted, but no daemon answers. Holds the newest error in its log.
     #[error(
         "the daemon was restarted but did not answer afterwards, so it is not running.{} If it cannot read its tokens, run \
@@ -123,6 +129,7 @@ impl CategorizedError for ServiceError {
             | Self::UnusablePath(_)
             | Self::RestartFailed { .. }
             | Self::TasksStillRunning(_)
+            | Self::WorkStillRunning(_)
             | Self::NotAnswering(_)
             | Self::Command(_) => ErrorCategory::Runtime,
             // The command line, or what is on the disk.

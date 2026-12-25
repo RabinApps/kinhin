@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kinhin_domain::{RuntimeId, Timestamp, VmPhase, VmRecord};
 use kinhin_plan::scale::{
-    Borrow, Bounds, Budget, ContainerPool, ContainerPools, IdleKey, Input, OutsideRunners, PerAccount, Pins,
+    Borrow, Bounds, Budget, ContainerPool, ContainerPools, IdleKey, Input, MacosVms, OutsideRunners, PerAccount, Pins,
     SingleRunnerTargets, WarmPool,
 };
 use proptest::collection::{btree_map, btree_set, vec};
@@ -163,7 +163,13 @@ fn outside() -> impl Strategy<Value = OutsideRunners> {
     prop_oneof![2 => Just(OutsideRunners::default()), 1 => runners]
 }
 
+fn macos_vms() -> impl Strategy<Value = Option<MacosVms>> {
+    let limit = (0_i64..4, btree_set(name(&IMAGES), 0..3));
+    option::of(limit.prop_map(|(most, linux_images)| MacosVms { most, linux_images }))
+}
+
 type Limits = (
+    Option<MacosVms>,
     Bounds,
     BTreeSet<RuntimeId>,
     BTreeMap<RuntimeId, i64>,
@@ -178,6 +184,7 @@ fn limits() -> impl Strategy<Value = Limits> {
         capacity,
     });
     (
+        macos_vms(),
         bounds,
         btree_set(runtime(), 1..=4),
         btree_map(runtime(), 0_i64..7, 0..=4),
@@ -210,7 +217,7 @@ pub fn input() -> impl Strategy<Value = Input> {
     );
     (records(), queue, limits(), members, runtime()).prop_map(|(records, queue, limits, members, default_runtime)| {
         let (demand, includes_running, attached, failed_accounts, queue_dates, per_account, image_demand, pins) = queue;
-        let (bounds, runtimes, runtime_caps, held_runtimes, shapes) = limits;
+        let (macos_vms, bounds, runtimes, runtime_caps, held_runtimes, shapes) = limits;
         let (runners_per_vm, single_runner, min_idle, warm, containers, borrow, (outside, refused)) = members;
         Input {
             now: at(60.0),
@@ -232,6 +239,7 @@ pub fn input() -> impl Strategy<Value = Input> {
             runtimes,
             default_runtime,
             runtime_caps,
+            macos_vms,
             held_runtimes,
             shapes,
             min_idle,

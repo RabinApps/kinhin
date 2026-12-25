@@ -12,8 +12,9 @@ const RULE: &str = "------";
 /// What `BuildKit` puts before its error, from the outside in.
 const WRAPPING: [&str; 3] = ["ERROR: ", "failed to build: ", "failed to solve: "];
 
-/// The line of a failed build that says why. `None` when it said nothing.
-pub(super) fn cause(result: &ShellResult) -> Option<&str> {
+/// The line of a failed `docker build` or `container build` that says why, not masked. `None` when it said nothing.
+#[must_use]
+pub fn build_failure(result: &ShellResult) -> Option<&str> {
     let texts = [result.stderr.as_str(), result.stdout.as_str()];
     let mut of_step = texts.into_iter().filter_map(said_by_step);
     of_step
@@ -75,11 +76,11 @@ Dockerfile:2
 ERROR: failed to build: failed to solve: process "/bin/sh -c go mod download" did not complete successfully: exit code: 1
 "#;
         let expected = "go: github.com/google/nftables@v0.3.0: dial tcp: lookup proxy.golang.org: no such host";
-        assert_eq!(cause(&failed("", step)), Some(expected));
+        assert_eq!(build_failure(&failed("", step)), Some(expected));
         // Apple's `container` has it on the other output.
-        assert_eq!(cause(&failed(step, "\n")), Some(expected));
+        assert_eq!(build_failure(&failed(step, "\n")), Some(expected));
         let untimed = step.replace("0.551 go:", "go:");
-        assert_eq!(cause(&failed("", &untimed)), Some(expected));
+        assert_eq!(build_failure(&failed("", &untimed)), Some(expected));
     }
 
     #[test]
@@ -96,7 +97,7 @@ Dockerfile:1
 ERROR: failed to build: failed to solve: golang:1: failed to resolve source metadata: no such host
 "#;
         assert_eq!(
-            cause(&failed("", base)),
+            build_failure(&failed("", base)),
             Some("golang:1: failed to resolve source metadata: no such host")
         );
     }
@@ -114,7 +115,7 @@ ERROR: failed to build: failed to solve: golang:1: failed to resolve source meta
             ("", cut, Some("> [2/2] RUN x")),
             ("", "", None),
         ] {
-            assert_eq!(cause(&failed(stdout, stderr)), expected);
+            assert_eq!(build_failure(&failed(stdout, stderr)), expected);
         }
     }
 }

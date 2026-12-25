@@ -41,6 +41,8 @@ pub struct Slot {
     pub pool: Option<String>,
     /// The warm VM it takes over instead of cloning one.
     pub claim: Option<String>,
+    /// macOS has no room for its VM before one that is being removed is gone, so it is not to start yet.
+    pub waits: bool,
     /// What it is for.
     pub reason: SlotReason,
 }
@@ -92,6 +94,7 @@ impl Plan {
         let target = queue_target + count(&top_ups);
         slots.extend(top_ups);
         let warm = input.plan_warm_pool(&fleet, &mut slots, target);
+        input.hold_macos_slots(&mut slots);
 
         let scale_down = if active > wanted && !input.failed_accounts.is_empty() {
             ScaleDown::Held

@@ -2,6 +2,7 @@
 //!
 //! What the machine is comes as a value, so that the tests on every system see what a Mac does.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,6 +29,8 @@ pub struct TartFindings {
     pub has_softnet: bool,
     /// Whether the image of the VMs can be used, or why nobody knows. `None` when Tart does not work.
     pub image: Option<Result<TartImage, String>>,
+    /// Where each image of `images:` is. Empty when nobody knows.
+    pub named: BTreeMap<String, TartImage>,
 }
 
 /// Where the image of the VMs is.
@@ -64,7 +67,6 @@ impl ThisMachine {
         let (guest, vm, usual) = (&config.guest, &config.vm, self.usual_tart());
         TartSettings {
             binary: guest.tart_path.as_ref().map(PathBuf::from),
-            image: Some(config.image.name.clone()),
             softnet: guest.softnet,
             cpus: size(vm.cpu),
             memory_gb: size(vm.memory_gb),
@@ -102,22 +104,29 @@ impl ThisMachine {
         let runtime = self.tart(facts.os, settings);
         let health = runtime.health().await;
         let image = config.map_or(DEFAULT_IMAGE, |config| config.image.name.as_str());
-        let image = if health.is_ready() {
-            let missing = runtime.missing_images(&[image]).await;
-            Some(
-                missing
-                    .map(|missing| place_of(image, missing.is_empty()))
-                    .map_err(|error| error.to_string()),
-            )
+        let named: Vec<_> = config.iter().flat_map(|config| &config.images).collect();
+        let all: Vec<_> = named.iter().map(|image| image.name.as_str()).chain([image]).collect();
+        let missing = if health.is_ready() {
+            Some(runtime.missing_images(&all).await.map_err(|error| error.to_string()))
         } else {
             None
         };
+        let place = |image: &str, missing: &[&str]| place_of(image, !missing.contains(&image));
+        let known = missing.iter().flatten();
+        let named = known.flat_map(|missing| {
+            named
+                .iter()
+                .map(|image| (image.name.clone(), place(&image.name, missing)))
+        });
+        let named = named.collect();
+        let image = missing.map(|missing| missing.map(|missing| place(image, &missing)));
         Some(TartFindings {
             program: runtime.binary(),
             health,
             blocked: tart_blocked(facts),
             has_softnet: runtime.softnet().is_some(),
             image,
+            named,
         })
     }
 }

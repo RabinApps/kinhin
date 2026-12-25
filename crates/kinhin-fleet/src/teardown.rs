@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use kinhin_core::telemetry::Phase;
-use kinhin_domain::{Forge, InstanceId, VmPhase};
+use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase};
 use tokio_util::sync::CancellationToken;
 
 use crate::fleet::{Fleet, supervised};
-use crate::isolation::instance_of_runner;
+use crate::isolation::{instance_of_runner, runtime_of};
 use crate::lock::lock;
 
 impl Fleet {
@@ -94,7 +94,12 @@ impl Fleet {
     fn note_teardown(&self, id: &InstanceId, result: Result<(), String>) {
         match result {
             Ok(()) => {
+                let record = self.store.get(id.as_str());
                 self.store.remove(id.as_str());
+                // macOS allows only so many VMs, and the next one may wait for the place of this one.
+                if record.is_some_and(|record| runtime_of(&record) == RuntimeId::Tart) {
+                    self.wake.notify_one();
+                }
                 lock(&self.ordered).remove(id);
                 self.info(id.as_str(), "instance deleted");
                 self.end_trace(id);

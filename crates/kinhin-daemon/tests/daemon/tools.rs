@@ -1,5 +1,7 @@
 //! What runs jobs on the machine, for the setup wizard and the page about the runtimes.
 
+use std::collections::BTreeMap;
+
 use kinhin_config::{DEFAULT_IMAGE, LINUX_IMAGE};
 use kinhin_daemon::{ContainerFindings, ImageFound, Programs, TartFindings, TartImage};
 use kinhin_domain::RuntimeHealth;
@@ -70,6 +72,7 @@ async fn vms_are_shown_where_they_are() {
         blocked: None,
         has_softnet: true,
         image: Some(Ok(TartImage::Missing)),
+        named: BTreeMap::new(),
     });
     let daemon = world.start().await;
     let tart = async || {

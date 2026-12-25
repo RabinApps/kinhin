@@ -131,6 +131,26 @@ async fn the_pieces_add_up_to_the_result() {
     assert_eq!(result.stdout, "a\u{fffd}b\u{fffd}\u{fffd}c€z😀!\u{fffd}");
 }
 
+/// Each output has its own unfinished characters.
+#[tokio::test]
+async fn errors_are_handed_on_too_when_asked_for() {
+    let text =
+        r"printf 'a\342\202'; sleep 0.1; printf '\303' >&2; sleep 0.1; printf '\254'; sleep 0.1; printf '\251' >&2";
+    for (streams_errors, expected) in [(true, "a€é"), (false, "a€")] {
+        let command = Command {
+            streams_errors,
+            ..script(text)
+        };
+        let mut pieces = String::new();
+        let result = SystemRunner::new(Reach::Process)
+            .stream(&command, &CancellationToken::new(), &mut |text| pieces += text)
+            .await
+            .unwrap();
+        assert_eq!(pieces, expected);
+        assert_eq!((result.stdout.as_str(), result.stderr.as_str()), ("a€", "é"));
+    }
+}
+
 #[tokio::test]
 async fn output_past_the_limit_stops_the_command() {
     for (text, limit) in [

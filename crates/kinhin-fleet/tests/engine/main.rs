@@ -40,6 +40,8 @@ mod tart;
 mod tart_program;
 mod telemetry;
 mod usage;
+mod vm_images;
+mod warm;
 mod watching;
 mod world;
 

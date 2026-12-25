@@ -14,6 +14,8 @@ fn jobs(ids: &[&str]) -> Vec<QueuedJob> {
         enqueued_at: None,
         position,
         pool: RuntimeId::Docker,
+        image: None,
+        unservable: None,
         pinned: false,
     };
     (1..).zip(ids).map(job).collect()
@@ -89,4 +91,11 @@ fn the_pin_of_a_job_that_left_is_forgotten() {
     let mut pins = pins(&["c", "gone", "a"]);
     pins.keep_only(&jobs(&["a", "b", "c"]));
     assert_eq!(pins.0, ["c", "a"]);
+}
+
+#[test]
+fn a_pin_of_one_of_equal_jobs_counts_for_their_key() {
+    for (pin, has) in [("a#7", true), ("a#7~2", true), ("a#77", false), ("a", false)] {
+        assert_eq!(pins(&["c", pin]).has("a#7"), has, "{pin}");
+    }
 }

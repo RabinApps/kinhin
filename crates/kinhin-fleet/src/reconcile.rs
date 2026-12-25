@@ -18,8 +18,9 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::fleet::{Fleet, supervised};
-use crate::isolation::{UNFIT, runtime_of};
+use crate::isolation::runtime_of;
 use crate::lock::lock;
+use crate::warm::is_pooled;
 
 pub(crate) use attribution::forget_jobs;
 pub(crate) use replacement::Replacement;
@@ -55,9 +56,10 @@ impl Fleet {
     /// Looks at everything once. Returns whether nothing waits and nothing runs.
     async fn pass(self: &Arc<Self>, run: &CancellationToken) -> bool {
         self.retry_accounts();
-        self.look_at_guest().await;
+        self.look_at_guests().await;
         self.settle().await;
         self.retire_unfit().await;
+        self.retire_warm().await;
         self.clean_up().await;
         self.offer_room();
         let is_paused = self.board.is_paused();
@@ -75,17 +77,19 @@ impl Fleet {
         !is_paused && demand.depth == 0 && plan.active == 0
     }
 
-    /// Removes what is built with less isolation than its jobs need now. A busy one ends its job first.
+    /// Removes what is built with less isolation than its jobs need now, and the VMs of an image that is not configured any
+    /// more. A busy one ends its job first.
     async fn retire_unfit(self: &Arc<Self>) {
-        let (refusals, guest) = (self.refusals(), self.guest());
+        let (refusals, systems) = (self.refusals(), self.systems());
         for (id, record) in self.records() {
             let is_held = lock(&self.held).contains_key(&id);
-            let is_open = record.phase.is_active() && record.phase != VmPhase::Busy;
-            if !is_open || is_held || self.parts.settings.accepts(&record, &refusals, guest) {
+            let is_open = record.phase.is_active() && record.phase != VmPhase::Busy && !is_pooled(&record);
+            let misfit = self.parts.settings.misfit(&record, &refusals, &systems);
+            let Some(reason) = misfit.filter(|_| is_open && !is_held) else {
                 continue;
-            }
+            };
             if record.phase != VmPhase::Ready || self.may_remove(&id, &record).await {
-                self.schedule_teardown(&id, UNFIT);
+                self.schedule_teardown(&id, reason);
             }
         }
     }

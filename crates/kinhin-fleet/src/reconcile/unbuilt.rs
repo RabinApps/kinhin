@@ -1,13 +1,13 @@
-//! The images that are not there: of the named container pools, and that of the VMs. `FleetReconcile+ContainerPools.swift`.
+//! The images that are not there: of the named container pools, and of the VMs. `FleetReconcile+ContainerPools.swift` and
+//! `unpreparedIdleImages` in `FleetReconcile.swift`.
 //!
 //! A runner of such a pool could only fail to start, and its failures would hold back every other one on the runtime. So
-//! the plan leaves the pool out until its image exists. The plan has no name for the only pool of VMs, so there it holds the
-//! runtime.
+//! the plan leaves the pool out until its image exists. Without any image of a VM the runtime is held.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use kinhin_domain::RuntimeId;
+use kinhin_domain::{RuntimeError, RuntimeId};
 use tokio::time::Instant;
 
 use crate::fleet::Fleet;
@@ -29,7 +29,7 @@ pub(crate) struct Unbuilt {
 struct Look {
     /// When that was, if the images could be listed.
     at: Option<Instant>,
-    /// What has no image, as the runtime calls it.
+    /// The pools without an image, or the images themselves for the VMs.
     missing: BTreeSet<String>,
     /// Those that the log has named and that still have none.
     named: BTreeSet<String>,
@@ -47,10 +47,18 @@ impl Fleet {
         lock(&self.unbuilt).pools.missing.clone()
     }
 
-    /// The runtime that starts nothing for want of its only image.
+    /// The pools of the VMs that start nothing for want of an image.
+    pub(crate) fn unbuilt_images(&self) -> Vec<&Pool> {
+        let missing = lock(&self.unbuilt).vms.missing.clone();
+        let vms = self.parts.settings.pools.on(RuntimeId::Tart);
+        vms.filter(|pool| missing.contains(&pool.image)).collect()
+    }
+
+    /// The runtime that starts nothing for want of any image.
     pub(crate) fn unbuilt_runtime(&self) -> Option<RuntimeId> {
-        let is_missing = !lock(&self.unbuilt).vms.missing.is_empty();
-        is_missing.then_some(RuntimeId::Tart)
+        let all = self.parts.settings.pools.on(RuntimeId::Tart).count();
+        let is_held = all > 0 && self.unbuilt_images().len() == all;
+        is_held.then_some(RuntimeId::Tart)
     }
 
     /// Looks which images are missing, and names each once. A list that failed rules out nothing.
@@ -58,48 +66,70 @@ impl Fleet {
         let settings = &self.parts.settings;
         let Unbuilt { pools, vms } = lock(&self.unbuilt).clone();
         if settings.pools.named().next().is_some() && !pools.is_fresh() {
-            let look = self
-                .look(RuntimeId::AppleContainer, "container", pools.named.clone())
-                .await;
-            let missing = settings
-                .pools
-                .named()
-                .filter(|(name, pool)| pool.is_enabled && look.missing.contains(*name) && !pools.named.contains(*name));
-            for (name, pool) in missing {
-                let image = &pool.image;
-                let text = format!(
-                    "container pool {name} skipped: its image {image} is not there, and this version of kinhin cannot \
-                     make it; its jobs wait"
-                );
-                self.warn("engine", &text);
+            let apple = self.runtime(RuntimeId::AppleContainer);
+            let missing = apple.pools_without_image().await;
+            let look = self.looked("container", missing, pools.named.clone());
+            for (name, pool) in settings.pools.named() {
+                let is_missing = pool.is_enabled && look.missing.contains(name);
+                let notice = is_missing.then(|| {
+                    format!(
+                        "container pool {name} is skipped: its image {} is not built. Make it with `kinhin image prepare \
+                         --container --pool {name}`; its jobs wait",
+                        pool.image
+                    )
+                });
+                self.show_missing(&format!("container-image:{name}"), notice, pools.named.contains(name));
             }
             lock(&self.unbuilt).pools = look;
         }
-        let vm = settings.pools.on(RuntimeId::Tart).next();
-        if let Some(pool) = vm.filter(|_| !vms.is_fresh()) {
-            let look = self.look(RuntimeId::Tart, "Tart", vms.named.clone()).await;
-            self.show_unbuilt_vm(pool, &look, &vms);
+        let images: Vec<_> = settings
+            .pools
+            .on(RuntimeId::Tart)
+            .map(|pool| pool.image.clone())
+            .collect();
+        if !images.is_empty() && !vms.is_fresh() {
+            let missing = self.runtime(RuntimeId::Tart).vm_images_missing(&images).await;
+            let look = self.looked("Tart", missing, vms.named.clone());
+            for pool in settings.pools.on(RuntimeId::Tart) {
+                self.show_unbuilt_vm(pool, &look, &vms);
+            }
             lock(&self.unbuilt).vms = look;
         }
     }
 
     fn show_unbuilt_vm(&self, pool: &Pool, now: &Look, before: &Look) {
-        let is_missing = !now.missing.is_empty();
-        let notice = is_missing.then(|| {
-            format!(
-                "Tart VMs are held: the image {} is not on this Mac. Make it with `kinhin image prepare`, or set \
-                 `image:` to one that `tart list` shows; their jobs wait",
-                pool.image
-            )
-        });
-        if let Some(notice) = notice.as_ref().filter(|_| before.named.is_empty()) {
-            self.warn("engine", notice);
-        }
-        self.board.alert("tart-image", notice);
+        let image = &pool.image;
+        let (source, remedy) = match pool.vm_name() {
+            Some(name) => (
+                format!("tart-image:{name}"),
+                format!("`kinhin image prepare --image {name}`, or take it out of `images:`"),
+            ),
+            None => (
+                "tart-image".to_owned(),
+                "`kinhin image prepare`, or set `image:` to one that `tart list` shows".to_owned(),
+            ),
+        };
+        let held = if self.parts.settings.pools.has_images() {
+            format!("Tart VMs of {image} are held: this image")
+        } else {
+            format!("Tart VMs are held: the image {image}")
+        };
+        let is_missing = now.missing.contains(image);
+        let notice = is_missing.then(|| format!("{held} is not on this Mac. Make it with {remedy}; their jobs wait"));
+        self.show_missing(&source, notice, before.named.contains(image));
     }
 
-    async fn look(&self, runtime: RuntimeId, name: &str, named: BTreeSet<String>) -> Look {
-        match self.runtime(runtime).pools_without_image().await {
+    /// Shows `notice` as the alert from `source`, or takes it back. The log gets it unless it `is_named` there already.
+    fn show_missing(&self, source: &str, notice: Option<String>, is_named: bool) {
+        if let Some(notice) = notice.as_ref().filter(|_| !is_named) {
+            self.warn("engine", notice);
+        }
+        self.board.alert(source, notice);
+    }
+
+    /// What a list of the images on `name` says. One that failed says nothing, and `named` stays what the log has named.
+    fn looked(&self, name: &str, missing: Result<BTreeSet<String>, RuntimeError>, named: BTreeSet<String>) -> Look {
+        match missing {
             Ok(missing) => Look {
                 at: Some(Instant::now()),
                 named: missing.clone(),

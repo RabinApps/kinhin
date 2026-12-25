@@ -200,7 +200,7 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
 | M64 | + | `container system start --enable-kernel-install`, then `scripts/rust/container-test.sh` | Create, run, stop and remove work; nothing stays | Script. CI has only stand-ins | Ready |
-| M65 | + | A real job in Apple container, `shared` and then `strict` | Green; the container is gone | Hand. The image comes from the Swift `kinhin image prepare --container` | Ready, debug build |
+| M65 | + | A real job in Apple container, `shared` and then `strict` | Green; the container is gone | Hand. First make the image with the Rust `kinhin image prepare --container` | Ready, debug build |
 | M66 | − | From a `strict` container, reach the Mac, the LAN, another container and the internet | Only the internet and the forge answer | Script, same as M64; Hand | Ready |
 | M67 | − | `docker: true` cache, `scale_set` with pools, Bitbucket with `strict`; macOS 15; service stopped | Each is refused with its reason | CI, stand-in; Hand | Ready |
 | M68 | − | A config with `tart:` and the Rust daemon on Linux or Windows | Refused by name; nothing starts | CI; Hand | Refused |

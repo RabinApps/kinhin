@@ -83,6 +83,7 @@ fn a_scale_sets_busy_instance_does_not_cover_another_accounts_job() {
         image: None,
         pool: None,
         claim: None,
+        waits: false,
         reason: SlotReason::Fleet,
     };
     assert_eq!(Plan::make(&input).slots, [slot]);

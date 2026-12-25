@@ -2,6 +2,7 @@
 
 use kinhin_domain::BuildKind;
 use kinhin_schema::rpc::{DoctorReply, SetupProblem};
+use serde_json::Value;
 
 use crate::world::World;
 
@@ -45,6 +46,39 @@ async fn it_needs_no_daemon_and_exits_with_1_when_something_is_wrong() {
 
     world.set("KINHIN_INSTANCE_PREFIX", "not a prefix!");
     assert_eq!(world.run(&["doctor"]).await.code, 1);
+}
+
+/// Each check of `document`, with whether it is good.
+fn names(document: &Value) -> Vec<(&Value, &Value)> {
+    let checks = document["checks"].as_array().unwrap();
+    checks.iter().map(|check| (&check["id"], &check["ok"])).collect()
+}
+
+/// `scripts/golden/expected/setup.txt`, as far as another machine than a Mac can say the same.
+#[tokio::test]
+async fn the_checklist_of_a_new_setup_shows_the_same_checks() {
+    let mut world = world();
+    let doctor = world.run(&["doctor", "--json"]).await.json();
+    for command in [&["setup", "status"][..], &["setup-status"]] {
+        let with = |flag| [command, &[flag]].concat();
+        let list = world.run(&with("--json")).await;
+        assert_eq!(list.code, 1);
+        let list = list.json();
+        // Not the details: the free disk space changes between two commands.
+        assert_eq!((names(&list), &list["ready"]), (names(&doctor), &doctor["ready"]));
+        let gaps = list["notChecked"].as_array().unwrap();
+        assert!(gaps.contains(&"toolchain-cache".into()), "{gaps:?}");
+        let text = world.run(command).await;
+        assert_eq!((text.code, text.stderr.as_str()), (1, ""));
+        let config = "  → Create Config (kinhin config init)\n";
+        assert!(text.stdout.contains(config), "{}", text.stdout);
+        assert!(text.stdout.ends_with("\nready: no\n"), "{}", text.stdout);
+        let quiet = world.run(&with("-q")).await;
+        assert_eq!((quiet.code, quiet.stdout.as_str(), quiet.stderr.as_str()), (1, "", ""));
+    }
+    // One that cannot look at all says so.
+    world.set("KINHIN_INSTANCE_PREFIX", "not a prefix!");
+    assert_eq!(world.run(&["setup", "status"]).await.code, 1);
 }
 
 /// `KINHIN_TRIAL_BITBUCKET_DOCKER` lets a debug build on Linux serve strict Bitbucket jobs in Docker, and nothing else.

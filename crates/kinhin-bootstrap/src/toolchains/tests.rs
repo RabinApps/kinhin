@@ -18,6 +18,25 @@ fn install(specs: &[&str], brew: &[&str], stacks: &[&str]) -> ToolchainsInstall 
     })
 }
 
+// LinuxToolchainsTests.testUnpinnedEntriesBustTheBuildCachePerBake
+#[test]
+fn an_entry_without_a_version_follows_what_is_newest() {
+    assert!(!install(&["go@1.27"], &[], &["flutter@3.44.0"]).is_unpinned);
+    assert!(!ToolchainsInstall::new(&ToolchainsConfig::default()).is_unpinned);
+    for (specs, brew, stacks) in [
+        (&["go@1.27", "node"][..], &[][..], &[][..]),
+        (&["go@latest"], &[], &[]),
+        (&["go@"], &[], &[]),
+        (&["go@1.27"], &["wget"], &[]),
+        (&["go@1.27"], &[], &["flutter"]),
+    ] {
+        assert!(
+            install(specs, brew, stacks).is_unpinned,
+            "{specs:?} {brew:?} {stacks:?}"
+        );
+    }
+}
+
 fn trimtest(spec: &str, settings: ReleaseSettings) -> String {
     let toolchains = ToolchainsConfig {
         specs: Some(list(&[spec])),

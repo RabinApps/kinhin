@@ -13,6 +13,7 @@ mod examine;
 mod healing;
 mod images;
 mod isolation;
+mod jobs;
 mod machine;
 mod reload;
 mod reset;

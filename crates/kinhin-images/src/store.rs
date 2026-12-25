@@ -21,7 +21,8 @@ const HISTORY: usize = 3;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BakedImage {
-    /// Its key: `docker:NAME` for an image of Docker, and only the name for one of Tart.
+    /// Its key: `docker:NAME` for an image of Docker, `container:NAME` for one of Apple's `container`, and only the
+    /// name for one of Tart.
     pub image: String,
     /// The name of its base, without a digest.
     pub source: String,

@@ -57,6 +57,7 @@
 //! | `run` | The daemon from its start to its end |
 //! | `without_commands` | Leaves what to type out of messages, for a client that has buttons |
 //! | `tools` | Says what runs jobs on this machine, and how to install what is missing |
+//! | `machine_jobs` | Long work on this machine that a client starts, follows and cancels |
 //! | `signals` | Hears that the process has to end |
 #![forbid(unsafe_code)]
 
@@ -73,6 +74,7 @@ mod handoff;
 mod healing;
 mod installed;
 mod lock;
+mod machine_jobs;
 mod reset;
 mod run;
 mod server;
@@ -91,20 +93,21 @@ use std::path::PathBuf;
 use kinhin_core::paths::Paths;
 
 pub use alerting::{AlertTestError, Tested};
-pub use call::{Call, ConfigChange, DRAIN_LEASE, ProbeTarget, TaskChange, TokenOwner};
+pub use call::{Call, ConfigChange, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
 pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
 pub use lock::DaemonLock;
+pub use machine_jobs::JobOutput;
 pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use service::{AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TokenKey, TransferError};
 pub use signals::EndRequests;
 pub use tools::{
-    FindProgram, InstallableTool, LinuxDockerPlan, LinuxDockerSteps, LinuxHost, Programs, Softnet, ToolInstallError,
-    ToolInstaller,
+    FindProgram, InstallableTool, Installation, LinuxDockerPlan, LinuxDockerSteps, LinuxHost, Programs,
+    ToolInstallError, ToolInstaller,
 };
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
@@ -113,8 +116,8 @@ pub use kinhin_fleet::Timings;
 pub use kinhin_fleet::healing::HealingTimings;
 // For `kinhin image`, which needs no daemon.
 pub use kinhin_images::{
-    BaseImage, Candidate, DockerBake, ImageError, InstalledImage, Refusal as ImageRefusal, Registry, RunnerFeeds,
-    TartBake, TartBase, UpdateStatus, base_image_problem, plan_prune,
+    AppleBake, BaseImage, Candidate, DockerBake, ImageError, InstalledImage, Refusal as ImageRefusal, Registry,
+    RunnerFeeds, TartBake, TartBase, UpdateStatus, base_image_problem, plan_prune,
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
@@ -131,8 +134,8 @@ pub use kinhin_runtimes::{
     VmSource,
 };
 pub use workshop::{
-    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, Outside, SetupError,
-    TartFindings, TartImage, ThisMachine, Workshop,
+    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, NoRollback, Outside,
+    Rollback, SetupError, TartFindings, TartImage, ThisMachine, Workshop,
 };
 
 /// The daemon's socket.

@@ -332,8 +332,8 @@ impl Config {
         self.images.iter().cloned().chain(default).collect()
     }
 
-    /// The default image and the others.
-    pub(crate) fn tart_images(&self) -> impl Iterator<Item = &Image> {
+    /// The images of the VMs: the default one, then those of `images:`.
+    pub fn tart_images(&self) -> impl Iterator<Item = &Image> {
         [&self.image].into_iter().chain(&self.images)
     }
 

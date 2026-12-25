@@ -2,13 +2,22 @@
 
 use kinhin_config::{Docker, Image};
 
-use crate::{BakedImages, BaseImage, ImageError, Registry, TartBase};
+use crate::{AppleBake, BakedImages, BaseImage, ImageError, Registry, TartBase};
 
 /// The key of an image of Docker in the records. A name that two runtimes use stands for two images.
 #[must_use]
 pub fn docker_image_key(name: &str) -> String {
     format!("docker:{name}")
 }
+
+/// The same for an image of Apple's `container`.
+#[must_use]
+pub fn container_image_key(name: &str) -> String {
+    format!("{CONTAINER_PREFIX}{name}")
+}
+
+/// What the key of an image of Apple's `container` begins with.
+pub(crate) const CONTAINER_PREFIX: &str = "container:";
 
 /// An image that can be followed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +36,16 @@ impl Candidate {
         (!reference.contains('@')).then(|| Self {
             image: docker_image_key(&docker.image),
             reference,
+        })
+    }
+
+    /// The same for an image of Apple's `container`.
+    #[must_use]
+    pub fn container(order: &AppleBake) -> Option<Self> {
+        let reference = &order.linux.base.reference;
+        (!reference.contains('@')).then(|| Self {
+            image: container_image_key(&order.linux.target),
+            reference: reference.clone(),
         })
     }
 

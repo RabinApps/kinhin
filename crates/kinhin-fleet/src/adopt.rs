@@ -19,12 +19,13 @@ use crate::isolation::stamp_outside;
 use crate::lifecycle::Entry;
 use crate::lock::lock;
 use crate::runners::Unread;
+use crate::warm::{LEFT, is_pooled};
 
 impl Fleet {
     /// Matches the records with the instances that exist. What is still there is held until its forge says how to go on.
     pub(crate) async fn recover(self: &Arc<Self>) {
         self.info("engine", "reconciling existing instances after (re)start");
-        self.look_at_guest().await;
+        self.look_at_guests().await;
         let mut listed = Listed::new();
         for (runtime, instances) in self.runtimes() {
             match instances.existing_instance_ids().await {
@@ -50,11 +51,18 @@ impl Fleet {
         for note in &sorted.notes {
             self.warn("engine", note);
         }
-        let active = sorted.kept.iter().filter(|(_, record)| record.phase.is_active());
+        let (warm, kept): (Vec<_>, Vec<_>) = sorted.kept.iter().partition(|(_, record)| is_pooled(record));
+        let active = kept.into_iter().filter(|(_, record)| record.phase.is_active());
+        let warm: Vec<_> = warm.into_iter().map(|(id, _)| id.clone()).collect();
         let now = Instant::now();
         *lock(&self.held) = active.map(|(id, _)| (id.clone(), now)).collect();
         let records = sorted.kept.into_iter().map(|(_, record)| record).collect();
         self.store.replace_all(records);
+        // No job has claimed them, and nobody knows whether the config or their image is still the one they were made with.
+        // Swift keeps them.
+        for id in warm {
+            self.schedule_teardown(&id, LEFT);
+        }
     }
 
     /// Holds an instance on `runtime` that has no record until the forges say whether it runs a job.
@@ -89,7 +97,7 @@ impl Fleet {
             .filter_map(|(id, since)| self.store.get(id.as_str()).map(|record| (id, since, record)))
             .collect();
         let listings = self.listings(records.iter().map(|(.., record)| record), &forges).await;
-        let refusals = self.refusals();
+        let (refusals, systems) = (self.refusals(), self.systems());
         for (id, since, record) in records {
             let decision = match &record.platform {
                 Some(account) => decide(&Finding {
@@ -98,7 +106,7 @@ impl Fleet {
                     names: self.runner_names(&record),
                     settings: &self.parts.settings,
                     refusals: &refusals,
-                    guest: self.guest(),
+                    systems: &systems,
                     timings: &self.parts.timings,
                     forge: forges.get(account),
                     listing: listings.get(account),

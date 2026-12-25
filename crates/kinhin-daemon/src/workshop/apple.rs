@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use kinhin_config::{Container, LINUX_IMAGE, Pool};
 use kinhin_domain::{HostFacts, HostOs, LinuxPlatform, Runtime, RuntimeHealth};
+use kinhin_images::{AppleImages, BakedImages};
 use kinhin_runtimes::{AppleContainerRuntime, ApplePool, AppleSettings};
 
 use super::ThisMachine;
@@ -50,6 +51,16 @@ impl ThisMachine {
     #[must_use]
     pub fn containers_on(&self, os: HostOs, container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
         (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.apple(container.unwrap_or(&usual()))) })
+    }
+
+    /// The images of those containers, on a machine that `self.facts` describes. `None` when that is no Mac.
+    pub(super) fn container_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages> {
+        (self.facts.os == HostOs::MacOs).then(|| {
+            let runtime = Arc::new(self.apple(container.unwrap_or(&usual())));
+            // The folder of `Paths::state`.
+            let state = self.support.join("state");
+            AppleImages::new(runtime, self.services(), self.workbench(baked), state)
+        })
     }
 
     /// Looks at those of `container` for the doctor, on a machine with `facts`.

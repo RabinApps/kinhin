@@ -56,6 +56,7 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
         running_by_repo: status.running_by_repo.map(counts),
         start_retry_at: status.start_retry_at.map(Into::into),
         // They run beside the fleet, which knows nothing of them.
+        machine_job: None,
         running_tasks: None,
         runtime: Some(runtime.to_owned()),
         updated_at: status.updated_at.into(),
@@ -127,6 +128,7 @@ pub(crate) fn without_fleet(reason: &str, now: Timestamp) -> rpc::FleetStatus {
         records: Vec::new(),
         running: false,
         running_by_repo: None,
+        machine_job: None,
         running_tasks: None,
         runtime: None,
         start_retry_at: None,
@@ -162,7 +164,7 @@ fn queued_job(job: QueuedJob) -> rpc::FleetJobsReportEntry {
         enqueued_at: job.enqueued_at.map(Into::into),
         forge: job.account,
         id: Some(job.id),
-        image: None,
+        image: job.image,
         name: job.name,
         pinned: job.pinned.then_some(true),
         pool: Some(job.pool.as_str().to_owned()),
@@ -170,7 +172,7 @@ fn queued_job(job: QueuedJob) -> rpc::FleetJobsReportEntry {
         repo: job.repo,
         runner: None,
         started_at: None,
-        unservable: None,
+        unservable: job.unservable,
         vm: None,
     }
 }
@@ -268,6 +270,8 @@ mod tests {
                 enqueued_at: Some(at(5)),
                 position: 2,
                 pool: RuntimeId::Docker,
+                image: Some("xcode".to_owned()),
+                unservable: Some("no image".to_owned()),
                 pinned: true,
             }],
             running_by_repo: Some(counts(14)),
@@ -308,7 +312,8 @@ mod tests {
             "queuePolledAt": 4.0, "queueDepth": 11, "queueByForge": {"acme/api": 12}, "queueByRepo": {"acme/api": 13},
             "queuedJobs": [{
                 "id": "gitea-1", "name": "test", "repo": "acme/api", "forge": "gitea", "enqueuedAt": 5.0,
-                "position": 2, "pool": "docker", "pinned": true,
+                "position": 2, "pool": "docker", "image": "xcode",
+                "unservable": "no image", "pinned": true,
             }],
             "runningByRepo": {"acme/api": 14}, "desired": 15, "capacityCap": 16, "jobCapacity": 17,
             "capacityByRuntime": {"appleContainer": "19", "docker": "18"}, "runtime": "docker",

@@ -219,6 +219,7 @@ async fn a_config_that_is_wrong_ends_every_command() {
         &["image", "list"],
         &["image", "delete", "ci"],
         &["image", "prune"],
+        &["image", "rollback"],
     ] {
         assert_eq!(world.run(command).await.code, 3, "{command:?}");
     }

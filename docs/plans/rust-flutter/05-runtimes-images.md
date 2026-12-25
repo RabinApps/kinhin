@@ -85,7 +85,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 
 ### Tart images in Rust
 
-`kinhin image prepare` makes the image of the VMs on a Mac, `image list`, `delete` and `prune` know the images of both runtimes, and
+`kinhin image prepare` makes the image of the VMs on a Mac, `image list`, `delete` and `prune` know the images of every runtime, and
 `image update` and the notices of the engine follow them too. **No Mac has run it.** Stand-ins for `tart` and `ssh` tested it
 (`crates/kinhin-images/tests/images/tart.rs`, `crates/kinhin-cli/tests/cli/vm_image.rs`). `KINHIN_TART_BAKE=1
 scripts/rust/tart-test.sh` tries it on a Mac.
@@ -102,16 +102,47 @@ What it does otherwise than Swift:
 
 - A `base_image` without a `/` that is not the short name of a published image is a VM on this Mac, as the guide says. Swift takes the
   default macOS image.
-- `toolchains` in an image with macOS are refused by name. So are `image prepare --container` and `--project`.
+- `toolchains` in an image with macOS are refused by name. So is `image prepare --project`.
 - `prepare` pulls the version of the base that the registry has at that moment and records it. When the registry does not answer it takes the tag, says
   so in the log, and records no version.
 - `image prepare --linux` needs `--from` or `--iso`. Swift also makes a VM without a system, and has a menu of images.
 - With `--iso` the VM has a window, and the command waits until it is shut down.
 - The size of an image counts blocks in full that it shares with others, so removing one can free less.
-- `image prepare --image NAME` and `--all` make the images of `images:`, but the engine still refuses a config that starts VMs from them.
+- `image prepare --image NAME` and `--all` make the images of `images:`, from which the engine starts VMs ([below](#tart-in-rust)).
 - An image that is not on this Mac is looked for a second time, with a new list, before an alert says so: it may just have been replaced.
 
-There is no `rollback`, no `--runner-version` and no image of a project.
+There is no `--runner-version` and no image of a project.
+
+### Apple container images in Rust
+
+`kinhin image prepare --container` makes the image that Apple's `container` runs jobs from, and with it the image that guards
+`isolation: strict`. `--pool NAME` makes the image of a pool with its own `base_image` or `provision_script`, and `--all` makes every
+image that the config names. `list`, `delete`, `prune`, `update` and the notices of the engine know them too. **No Mac has run it.**
+Stand-ins tested it (`crates/kinhin-images/tests/images/apple.rs`, `crates/kinhin-cli/tests/cli/container_image.rs`), and a bake was
+tried on Linux with Docker behind a small `container` script. `KINHIN_CONTAINER_BAKE=1 scripts/rust/container-test.sh` tries it on a Mac.
+
+- **A bake** is one `container build`, so no container has to be cleaned up. The scripts are those of a Docker image and come from the same code. They are
+  mounted into the steps of the build, so they leave no layer in the image, and no script stands in arguments.
+- **The folder of the build**, `state/container-bake-*`, holds the user's provision script. It always goes, also after a failure or a
+  cancel. One that a killed kinhin left goes with the next bake or the next start of the engine. The lock `state/container-image.lock`
+  lets one bake run at a time.
+- **The image from before** stays until the new one is finished: only a build that worked takes the name.
+- **Records** are in `state/baked-images.json`, with the key `container:NAME`. `update` pins the version of the base and records it.
+  A plain `prepare` builds from the tag and records none, as in Swift.
+- **A missing image** holds its pool, not the others: the alert `container-image:POOL` and the doctor's row `container-image` say to
+  make it with `kinhin image prepare --container`.
+
+What it does otherwise than Swift:
+
+- The provision script has a folder of its own in the build. A change of it does not repeat the installs, and they cannot read it.
+- The layers of an image that was replaced stay until `container image prune`.
+- `prune` offers only what kinhin made.
+
+### Rollback in Rust
+
+`kinhin image rollback [--image NAME]` makes an image again from the version of its base before the current one, for Docker, Tart and
+Apple's `container`. Swift has it for Tart alone. It needs two recorded versions, so without an earlier one it refuses. It does not
+change the config, and says which `base_image` to write there to stay on that version.
 
 ### Apple containers in Rust
 
@@ -127,7 +158,15 @@ for `tart` and `ssh` tested the whole way from a waiting job to the removed VM
 (`crates/kinhin-fleet/tests/engine/tart_program.rs`). **No Mac has run it**, nor `scripts/rust/tart-test.sh`. On Linux and Windows
 Tart is refused by name.
 
-- **Pools:** one, from `image` and `vm`. A fleet has two macOS VMs at most, as many as macOS runs. VMs of others are not counted.
+- **Pools:** one for `image` and one for each of `images:`, all with the size in `vm`. A job goes to the image whose labels it asks for.
+  Demand, `min_idle` and pins count for each image. A fleet has two macOS VMs at most, whatever images they are from, and VMs of Linux
+  images take none of these places. One that is being removed has its place until it is gone. VMs of others are not counted.
+- **After a restart** a VM keeps its image. When the config has that image no more, the VM is removed once it is idle.
+- **The warm pool** (`warm_pool`, of the fleet and of each image) has VMs that are booted and that no forge knows, so none is an idle
+  runner. A job claims one of its image, once. The VM is built as for the strictest account that may use VMs, and only an account
+  whose own new VM would be the same can claim it. It goes when a job needs its place, when it is older than `warm_max_age_minutes`,
+  when it stops, when its image was made again, when an idle fleet gives it back, and with every restart or reload of the config. A short disk
+  keeps none.
 - **Scripts:** `kinhin-bootstrap` has those of every forge for macOS and Linux guests, compared with the text of Swift's. Several
   runners in a VM (`runners_per_vm`) are separate users there, as in Swift.
 - **Several strict runners** share a VM only when it runs macOS, which Tart is asked in each pass, and when every account is one of
@@ -137,14 +176,20 @@ Tart is refused by name.
   all it left; after three failures the VM is deleted. Only stand-ins have tested this. On a Mac,
   `scripts/rust/tart-test.sh runners_that_share_a_strict_vm` tries it.
 - **A missing image** holds the VMs, not the other runtimes: the alert `tart-image` and the doctor's row `image` say to make it with
-  `kinhin image prepare`. An image with a `/` in its name comes from its registry with the first VM.
+  `kinhin image prepare`. One of `images:` holds its own jobs only: the alert `tart-image:NAME` and the row `image-NAME`. An image with
+  a `/` in its name comes from its registry with the first VM.
+- **A record without a runtime** belongs to the runtime that has its instance, and to Tart when none has.
 
 Refused by name, or held to less than in Swift:
 
 - Bitbucket under `strict`, whose runner has to stay outside the VM.
 - Strict Gitea and Forgejo on a server that does not hold a runner to one job: a job in a VM can be root.
-- `images`, the images and the cache of `projects`, `toolchain_cache`, `tart_cache`, `warm_pool`, `vm.ephemeral: false`,
-  `placement`, and the keys of `storage` but for `tart_home`.
+- `scale_set` together with `images`: a set is for one runtime, and its jobs do not say which image they need.
+- `vm.ephemeral: false`: in Swift nothing watches such a VM once it is ready, and here every VM ends with its runner.
+- `placement`: not written yet. It changes the labels of every runner.
+- The images and the cache of `projects`, `toolchain_cache`, `tart_cache`, and the keys of `storage` but for `tart_home`.
+
+Without Tart, `images`, `warm_pool` and `warm_max_age_minutes` are refused by name too.
 
 What it does otherwise than Swift:
 
@@ -154,6 +199,12 @@ What it does otherwise than Swift:
 - The folder of the Softnet that was found comes first on the `PATH` of `tart run`.
 - `tart_home` on a disk that is not connected is an error. Tart would make the folder on the start disk.
 - VMs lend their places to other runtimes with `borrow_idle`, and never borrow.
+- The plan knows the limit of two macOS VMs. In Swift it starts more, and those wait.
+- A strict warm VM is for strict accounts. Swift gives it to others too, although it reaches the internet only.
+- Warm VMs do not outlive the engine that made them. Swift takes them over.
+- An image was made again when `config.json` of its VM is another one. One from a registry, or whose file cannot be read, only ages. A change inside the
+  same VM is not noticed.
+- The disk that a VM of `images:` needs counts as the size in the config. Swift asks `tart list`.
 
 - What parts strict runners in a VM fails in more cases: in a Linux VM, without an address on `en0`, without a tool it needs, and
   when a listener it tries ends too early. Swift warns, or does not notice.
@@ -165,6 +216,8 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | Where | What |
 |---|---|
 | `LinuxContainerCLI.swift:212` | Teardown takes any "not found" in the error output as "already gone", so "context not found" leaves the container behind |
+| `ScalePlan.swift:278` | With images that differ in runners per VM, the jobs of every image are counted at the density of the base image too, and the larger number wins. VMs start that no job waits for. Rust counts each image by itself |
+| `Runtimes/InstanceSlots.swift:14` | Only the start of a VM knows the limit of two macOS VMs. The plan goes past it, and the starts wait while their records count as runners on their way |
 | `Runtime.swift:200` | Docker uses the default `states(of:)`, which counts a stopped container as running, while `state` says stopped |
 | `StrictRefusal.swift` | The list of flags that widen a container (`wideningLong`) lacks `-e NAME` and `--env NAME` without a value. If `container` then takes the value from the daemon, a strict job gets a variable of the daemon. Not tried on a Mac. Rust has the same list |
 | `RuntimeCapacity+Config.swift` (`partitionedCaps`) | Docker without a share in `runtimes.budget`, beside another default, ignores its `max_slots`. Rust applies it |

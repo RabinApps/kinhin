@@ -128,8 +128,8 @@ and `scripts/rust/container-test.sh` passed on a Mac on 2026-12-24. **No Mac has
 It runs them in Tart VMs too, macOS and Linux ones. Stand-ins for `tart` and `ssh` tested that. **No Mac has run it either**,
 `scripts/rust/tart-test.sh` is there for that. Some keys are refused by name
 ([which](05-runtimes-images.md#tart-in-rust)). Also refused are, for Apple containers: `docker:` with a
-cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust does not
-make or follow their images: `kinhin image prepare --container` of Swift does.
+cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust
+makes their images with `kinhin image prepare --container`, which no Mac has run.
 
 | Rule | Swift (`Runtimes/`) | Rust | On | Mac |
 |---|---|---|---|---|
@@ -140,6 +140,7 @@ make or follow their images: `kinhin image prepare --container` of Swift does.
 | Tart strict: a finished runner's user goes while others work, else the VM goes | `FleetLifecycle+StrictGuest` | Same, `fleet/lifecycle/leavers.rs` | M | try |
 | Tart: no clipboard and no sound of the Mac | `TartHostDevices` | Same, `runtimes/tart/provision.rs`. A strict VM never starts without these options | M | try |
 | Tart strict: server that does not hold a runner to one job is refused | `StrictRefusal` (`oneJobServerInVM`) | Same, `fleet/refusals.rs`, asked again before a runner registers | M | no |
+| Tart: a warm VM gets the job of an account whose own VM would be the same | `FleetEngine+Isolation` | `fleet/warm.rs`. Stronger: used once, by such an account only, and gone after a restart. Swift gives a strict one to others too | M | no |
 | Tart strict: Bitbucket's runner outside the VM | `TartRuntime+OutsideRunner` | Missing, package 9. Refused by name | M | try |
 | Apple strict: firewall in the init image, probed from inside before a job | `GuestFirewall/` | Same, `runtimes/firewall/init_image.rs`, `runtimes/firewall.rs` | M | try |
 | Apple strict: kernel arguments, own network | `StrictKernelSurface` | Same, `runtimes/firewall/kernel.rs`, `runtimes/networks.rs` | M | try |

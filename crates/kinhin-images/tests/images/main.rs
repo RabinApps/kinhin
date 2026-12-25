@@ -2,6 +2,7 @@
 //! when asked to.
 #![cfg(test)]
 
+mod apple;
 mod fake;
 mod inventory;
 mod live;

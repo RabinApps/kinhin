@@ -1,7 +1,8 @@
 //! Docker, the forges and the hardware as they are.
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::env;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,6 +11,7 @@ use async_trait::async_trait;
 use kinhin_config::{Account, Config, Container, Docker};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
+use kinhin_core::executable::TRUSTED_DIRECTORIES;
 use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
@@ -18,20 +20,21 @@ use kinhin_domain::{HostFacts, HostSandboxMode, InstanceNaming, Runtime, Secret,
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
-use kinhin_images::{BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
+use kinhin_images::{AppleImages, BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
 use kinhin_runtimes::{
     ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller, HostAgentSource, HostRuntime,
     HostSettings, Launcher, SwapGate, system_interfaces,
 };
 
 use super::{ContainerFindings, DockerFindings, Outside, TartFindings, repositories};
-use crate::Programs;
 use crate::installed::stable_path;
+use crate::{JobOutput, Programs, ToolInstaller};
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
 const ALERT_RETRY: Duration = Duration::from_secs(1);
 
 /// The machine this process runs on: its Docker, and the forges over HTTP.
+#[derive(Clone)]
 pub struct ThisMachine {
     /// What the machine is.
     pub facts: HostFacts,
@@ -184,6 +187,10 @@ impl Outside for ThisMachine {
         self.vm_images(config, baked)
     }
 
+    fn apple_images(&self, container: Option<&Container>, baked: BakedImages) -> Option<AppleImages> {
+        self.container_images(container, baked)
+    }
+
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
         let updated = stable_path(&self.supervisor.to_string_lossy());
         let settings = HostSettings {
@@ -205,6 +212,26 @@ impl Outside for ThisMachine {
             docker_app: Some(app).filter(|app| self.os.metadata(app).is_ok()),
             homebrew: self.tool("brew", None),
         }
+    }
+
+    fn tool_installer(&self) -> ToolInstaller {
+        let machine = self.clone();
+        ToolInstaller {
+            host: self.facts,
+            find: Arc::new(move |name| machine.tool(name, machine.docker.as_deref().filter(|_| name == "docker"))),
+            runner: self.task_commands(),
+            redactor: Arc::clone(&self.redactor),
+            search_path: Some(search_path(self.path.as_deref())),
+        }
+    }
+
+    fn watched(&self, output: &Arc<JobOutput>) -> Arc<dyn Outside> {
+        let logged = Arc::clone(output);
+        Arc::new(Self {
+            runner: output.of_scripts(Arc::clone(&self.runner)),
+            log: self.log.with_listener(Arc::new(move |message| logged.say(message))),
+            ..self.clone()
+        })
     }
 
     fn has_gvisor(&self) -> bool {
@@ -239,6 +266,15 @@ impl Outside for ThisMachine {
         let delivery = HttpDelivery::new(read_token, item, ALERT_RETRY);
         delivery.map(|delivery| -> Arc<dyn Delivery> { Arc::new(delivery) })
     }
+}
+
+/// `path` with the folders of Homebrew in front, which launchd leaves out.
+fn search_path(path: Option<&OsStr>) -> String {
+    let trusted = TRUSTED_DIRECTORIES.iter().map(PathBuf::from);
+    let folders = trusted.chain(path.into_iter().flat_map(env::split_paths));
+    // One with a separator in its name cannot be searched at all.
+    let joined = env::join_paths(folders).unwrap_or_default();
+    joined.to_string_lossy().into_owned()
 }
 
 /// `docker:` for the runtime. The loader has checked the sizes; one that no machine has stays one.

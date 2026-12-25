@@ -49,6 +49,8 @@ pub struct Command {
     pub output_limit: Option<usize>,
     /// How many bytes of the end of each output the result keeps, for a long run whose output is read as it is written.
     pub retained_output: Option<usize>,
+    /// Whether [`CommandRunner::stream`] also hands on what it writes to standard error, as it comes, as in a terminal.
+    pub streams_errors: bool,
 }
 
 impl Command {
@@ -63,6 +65,7 @@ impl Command {
             timeout: Duration::from_mins(2),
             output_limit: None,
             retained_output: None,
+            streams_errors: false,
         }
     }
 }
@@ -102,7 +105,7 @@ pub type OnText<'a> = dyn FnMut(&str) + Send + 'a;
 #[async_trait]
 pub trait CommandRunner: Send + Sync {
     /// Runs `command` to its end, handing what it writes to standard output to `on_stdout` while it runs. The pieces add
-    /// up to the result's `stdout`, unless that keeps only the end.
+    /// up to the result's `stdout`, unless that keeps only the end or [`Command::streams_errors`] is set.
     ///
     /// When `cancel` is cancelled first, it stops the command, waits until it is gone and returns
     /// [`CommandError::Cancelled`].

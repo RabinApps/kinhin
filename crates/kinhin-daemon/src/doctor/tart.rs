@@ -21,6 +21,7 @@ pub(crate) fn checks(config: &Config, found: &TartFindings) -> Vec<DoctorReplyCh
         ));
     }
     checks.push(image(&config.image.name, found));
+    checks.extend(found.named.iter().map(|(name, place)| named_image(name, *place)));
     checks
 }
 
@@ -75,6 +76,26 @@ fn image(name: &str, found: &TartFindings) -> DoctorReplyCheck {
     };
     let action = (!is_there).then_some("prepare_image");
     check("image", "Runner image prepared", is_there, detail, action)
+}
+
+/// A row for one of `images:`. No action makes it: the one for the image of the VMs makes another.
+fn named_image(name: &str, place: TartImage) -> DoctorReplyCheck {
+    let is_there = place != TartImage::Missing;
+    let detail = match place {
+        TartImage::Local => format!("image '{name}' found"),
+        TartImage::Registry => format!("image '{name}' comes from its registry with the first VM"),
+        TartImage::Missing => format!(
+            "image '{name}' not local yet, so the jobs with its labels wait; make it with `kinhin image prepare --image \
+             {name}`"
+        ),
+    };
+    check(
+        &format!("image-{name}"),
+        "Runner image prepared",
+        is_there,
+        detail,
+        None,
+    )
 }
 
 /// What is wrong with the image `name` when it is nowhere.
@@ -180,6 +201,28 @@ mod tests {
         assert_eq!(action.as_deref(), Some("prepare_image"));
         let unknown = "could not look for image 'base': denied";
         assert_eq!(last(Err("denied".to_owned())).2, unknown);
+
+        let found = TartFindings {
+            named: [
+                ("ghcr.io/a/b", TartImage::Registry),
+                ("linux", TartImage::Local),
+                ("xcode", TartImage::Missing),
+            ]
+            .map(|(name, place)| (name.to_owned(), place))
+            .into(),
+            ..tart_found()
+        };
+        let missing = "image 'xcode' not local yet, so the jobs with its labels wait; make it with `kinhin image \
+                       prepare --image xcode`";
+        let far = "image 'ghcr.io/a/b' comes from its registry with the first VM";
+        assert_eq!(
+            rows("", &found).split_off(2),
+            [
+                row("image-ghcr.io/a/b", true, far, None),
+                row("image-linux", true, "image 'linux' found", None),
+                row("image-xcode", false, missing, None)
+            ]
+        );
 
         let bare = TartFindings {
             has_softnet: false,

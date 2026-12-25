@@ -12,20 +12,18 @@ const CHUNK: usize = 64 * 1024;
 pub(super) struct Output<'a> {
     stdout: Capture<ChildStdout>,
     stderr: Capture<ChildStderr>,
-    on_stdout: &'a mut OnText<'a>,
-    decoder: Utf8Chunks,
+    on_text: &'a mut OnText<'a>,
     /// How many more bytes may come.
     left: Option<usize>,
     is_over_limit: bool,
 }
 
 impl<'a> Output<'a> {
-    pub(super) fn new(child: &mut Child, command: &Command, on_stdout: &'a mut OnText<'a>) -> Self {
+    pub(super) fn new(child: &mut Child, command: &Command, on_text: &'a mut OnText<'a>) -> Self {
         Self {
-            stdout: Capture::new(child.stdout.take(), command.retained_output),
-            stderr: Capture::new(child.stderr.take(), command.retained_output),
-            on_stdout,
-            decoder: Utf8Chunks::default(),
+            stdout: Capture::new(child.stdout.take(), command.retained_output, true),
+            stderr: Capture::new(child.stderr.take(), command.retained_output, command.streams_errors),
+            on_text,
             left: command.output_limit,
             is_over_limit: false,
         }
@@ -53,18 +51,13 @@ impl<'a> Output<'a> {
         if self.is_over_limit {
             return;
         }
-        if !is_stdout {
-            self.stderr.keep(count);
-            return;
-        }
-        let text = if count == 0 {
-            self.decoder.finish()
+        let text = if is_stdout {
+            self.stdout.keep(count)
         } else {
-            self.decoder.decode(self.stdout.chunk(count))
+            self.stderr.keep(count)
         };
-        self.stdout.keep(count);
         if !text.is_empty() {
-            (self.on_stdout)(&text);
+            (self.on_text)(&text);
         }
     }
 
@@ -89,15 +82,18 @@ struct Capture<R> {
     kept: Vec<u8>,
     /// How much of the end is kept; all of it when `None`.
     limit: Option<usize>,
+    /// Decodes what is handed on; `None` when nothing is.
+    decoder: Option<Utf8Chunks>,
 }
 
 impl<R: AsyncRead + Unpin> Capture<R> {
-    fn new(pipe: Option<R>, limit: Option<usize>) -> Self {
+    fn new(pipe: Option<R>, limit: Option<usize>, is_handed_on: bool) -> Self {
         Self {
             pipe,
             buffer: vec![0; CHUNK],
             kept: Vec::new(),
             limit,
+            decoder: is_handed_on.then(Utf8Chunks::default),
         }
     }
 
@@ -114,19 +110,22 @@ impl<R: AsyncRead + Unpin> Capture<R> {
         count
     }
 
-    /// The chunk of `count` bytes that was just read.
-    fn chunk(&self, count: usize) -> &[u8] {
-        self.buffer.get(..count).unwrap_or_default()
-    }
-
-    /// Keeps that chunk.
-    fn keep(&mut self, count: usize) {
-        self.kept
-            .extend_from_slice(self.buffer.get(..count).unwrap_or_default());
+    /// Keeps the chunk of `count` bytes that was just read, and returns the text to hand on.
+    fn keep(&mut self, count: usize) -> String {
+        let chunk = self.buffer.get(..count).unwrap_or_default();
+        self.kept.extend_from_slice(chunk);
+        let text = self.decoder.as_mut().map(|decoder| {
+            if count == 0 {
+                decoder.finish()
+            } else {
+                decoder.decode(chunk)
+            }
+        });
         // Not at every chunk, because it moves all that is kept.
         if self.limit.is_some_and(|limit| self.kept.len() / 2 > limit) {
             self.cut();
         }
+        text.unwrap_or_default()
     }
 
     fn cut(&mut self) {

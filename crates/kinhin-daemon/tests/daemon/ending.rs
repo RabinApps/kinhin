@@ -3,10 +3,13 @@
 use std::time::Duration;
 
 use kinhin_schema::rpc::{RpcMethod, VmPhase};
+use kinhin_testkit::command::Reply;
 use kinhin_testkit::runtime::RuntimeOperation;
 use tokio::time::{advance, pause};
 
-use crate::world::World;
+use crate::images::with_docker;
+use crate::jobs::{image, start};
+use crate::world::{World, until};
 
 /// The contract's "SIGTERM leaves the VMs", and `FleetRunStamp`.
 #[tokio::test]
@@ -68,4 +71,25 @@ async fn an_engine_that_does_not_let_go_is_left_behind() {
     assert!(log.recent(20).iter().any(|entry| entry.message.starts_with(left)));
     drop(deleting.await);
     parked.release();
+}
+
+/// So must a Docker that does not remove what an image was being made in.
+#[tokio::test]
+async fn work_that_does_not_end_is_left_behind() {
+    let world = World::new();
+    let runner = with_docker(&world);
+    runner.on("rm", [Reply::Hangs]);
+    let daemon = world.start().await;
+    start(&daemon.client, image("docker")).await;
+    let is_removing = async || runner.calls().iter().any(|call| call.iter().any(|word| word == "rm"));
+    until("it cleans up", is_removing).await;
+    let log = daemon.log.clone();
+    pause();
+    let ending = daemon.ask_to_end();
+    while !ending.is_finished() {
+        advance(Duration::from_millis(100)).await;
+    }
+    ending.await.unwrap().unwrap();
+    let left = "the work on this machine was cancelled and did not end in time";
+    assert!(log.recent(20).iter().any(|entry| entry.message == left));
 }

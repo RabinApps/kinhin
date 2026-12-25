@@ -94,10 +94,11 @@ async fn a_pool_without_an_image_is_left_out(mode: Mode) {
     world.until_phase(VmPhase::Ready, 2).await;
     world.passes(3).await;
     assert_eq!(pools(&world), ["small", "small"]);
-    assert!(
-        world
-            .logged("container pool big skipped: its image ci is not there, and this version of kinhin cannot make it")
-    );
+    let notice = "container pool big is skipped: its image ci is not built. Make it with `kinhin image prepare \
+                  --container --pool big`; its jobs wait";
+    assert_eq!(world.until_alert("container-image:big").await, notice);
+    assert!(world.logged(notice));
+    assert_eq!(world.alert("container-image:small"), None);
     world.forge().queue(0);
     world.stop_clean().await;
 

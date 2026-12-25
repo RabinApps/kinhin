@@ -33,7 +33,7 @@ pub use bounds::{Bounds, active_count};
 pub use budget::Budget;
 pub use containers::{ContainerPool, ContainerPools};
 pub use disk::{Disk, DiskAdmission, DiskShortage, admit_by_disk};
-pub use input::{ByAccount, Input, OutsideRunners, PerAccount, Pins, SingleRunnerTargets};
+pub use input::{ByAccount, Input, MacosVms, OutsideRunners, PerAccount, Pins, SingleRunnerTargets};
 pub use member::IdleKey;
 pub use plan::{Plan, ScaleDown, Slot, SlotReason};
 pub use warm::{WarmPool, is_resized};

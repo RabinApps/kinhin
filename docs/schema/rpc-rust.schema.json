@@ -1386,6 +1386,129 @@
         "unsupported"
       ]
     },
+    "JobCancelRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "JobStartReply": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "JobStartRequest": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MachineJobKind"
+        },
+        "method": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "JobStatusReply": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "droppedLines": {
+          "type": "integer"
+        },
+        "endedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "id": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MachineJobKind"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nextLine": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "startedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "state": {
+          "$ref": "#/$defs/MachineJobState"
+        }
+      },
+      "required": [
+        "droppedLines",
+        "id",
+        "kind",
+        "lines",
+        "nextLine",
+        "startedAt",
+        "state"
+      ]
+    },
+    "JobStatusRequest": {
+      "type": "object",
+      "properties": {
+        "afterLine": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "MachineJobKind": {
+      "enum": [
+        "install",
+        "start_container_service",
+        "prepare_image"
+      ],
+      "type": "string"
+    },
+    "MachineJobState": {
+      "enum": [
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "type": "string"
+    },
     "ConfiguredTask": {
       "type": "object",
       "properties": {
@@ -2276,6 +2399,9 @@
       "configChanged": {
         "type": "boolean"
       },
+      "machineJob": {
+        "$ref": "#/$defs/MachineJobKind"
+      },
       "startRetryAt": {
         "$ref": "rpc.schema.json#/$defs/ReferenceDate"
       }
@@ -2360,6 +2486,22 @@
     "isolation_status": {
       "gated": false,
       "response": "IsolationStatusReply"
+    },
+    "job_cancel": {
+      "gated": false,
+      "request": "JobCancelRequest"
+    },
+    "job_start": {
+      "gated": false,
+      "request": "JobStartRequest",
+      "response": "JobStartReply"
+    },
+    "job_status": {
+      "gated": false,
+      "request": "JobStatusRequest",
+      "requestOptional": true,
+      "response": "JobStatusReply",
+      "responseOptional": true
     },
     "runtimes_status": {
       "gated": false,

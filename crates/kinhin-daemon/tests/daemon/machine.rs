@@ -8,7 +8,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_config::{Account, Container, Pool};
+#[cfg(unix)]
+use kinhin_core::command::{Command, CommandError};
 use kinhin_core::host;
+#[cfg(unix)]
+use kinhin_daemon::JobOutput;
 use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine, Workshop};
 use kinhin_domain::{
     AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RepoRoute,
@@ -21,6 +25,8 @@ use tokio_util::sync::CancellationToken;
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+#[cfg(unix)]
+use crate::world::until;
 use crate::world::{CONFIG, World};
 
 /// `strict` keeps the runner of this account outside its containers.
@@ -87,6 +93,66 @@ pub fn install(folder: &Path, name: &str) -> PathBuf {
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
     program
+}
+
+/// The `PATH` of a service has none of the folders of Homebrew.
+#[tokio::test]
+async fn the_programs_for_an_install_are_found_like_the_others() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    let folder = world.folder.path().join("bin");
+    std::fs::create_dir(&folder).unwrap();
+    let tool = install(&folder, "a-tool");
+    machine.path = Some(folder.clone().into());
+    let docker = install(world.folder.path(), "docker");
+    machine.docker = Some(docker.clone());
+    let installer = machine.tool_installer();
+    assert_eq!((installer.find)("a-tool"), Some(tool));
+    assert_eq!((installer.find)("docker"), Some(docker));
+    assert_eq!((installer.find)("no-such-tool"), None);
+    let path = installer.search_path.unwrap();
+    assert!(path.ends_with(folder.to_str().unwrap()), "{path}");
+}
+
+/// All that a cancelled command started ends with it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_cancelled_install_takes_its_children_along() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    machine.path = Some(world.folder.path().into());
+    // Whoever reads the pipe learns when the last program that writes to it is gone.
+    let (pipe, is_there) = (world.folder.path().join("pipe"), world.folder.path().join("is-there"));
+    let script = format!(
+        "#!/bin/sh\nmkfifo '{0}'\n: >'{1}'\n(echo started; exec sleep 600) >'{0}' &\nwait\n",
+        pipe.display(),
+        is_there.display()
+    );
+    let program = world.folder.path().join("a-tool");
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let output = Arc::new(JobOutput::new(world.redactor.clone()));
+    let runner = output.of_commands(machine.tool_installer().runner);
+    let cancel = CancellationToken::new();
+    let running = {
+        let (cancel, command) = (cancel.clone(), Command::new(program, ["install"]));
+        tokio::spawn(async move { runner.run(&command, &cancel).await })
+    };
+    until("the pipe is there", async || is_there.exists()).await;
+    let reader = tokio::task::spawn_blocking(move || {
+        let mut lines = BufReader::new(std::fs::File::open(pipe).unwrap()).lines();
+        assert_eq!(lines.next().unwrap().unwrap(), "started");
+        cancel.cancel();
+        lines.count()
+    });
+    let error = running.await.unwrap().unwrap_err();
+    assert!(matches!(error, CommandError::Cancelled), "{error}");
+    assert_eq!(reader.await.unwrap(), 0);
 }
 
 /// The Docker parts of `SetupStatusComputerTests`.
@@ -219,7 +285,14 @@ async fn the_doctor_asks_tart() {
     let version = || Reply::says("2.40.0");
     runner.on(
         "--version",
-        [version(), version(), version(), version(), Reply::fails(1, "no")],
+        [
+            version(),
+            version(),
+            version(),
+            version(),
+            version(),
+            Reply::fails(1, "no"),
+        ],
     );
     let list = r#"[{"Name": "base", "Source": "local", "State": "stopped"}]"#;
     let denied = Reply::fails(1, "denied");
@@ -230,6 +303,9 @@ async fn the_doctor_asks_tart() {
             // An image that is not there is looked for once more.
             Reply::says(list),
             Reply::says(list),
+            Reply::says(list),
+            Reply::says(list),
+            // The images of `images:`.
             Reply::says(list),
             Reply::says(list),
             denied,
@@ -269,6 +345,15 @@ async fn the_doctor_asks_tart() {
         assert_eq!((found.health, found.image), (RuntimeHealth::Ready, Some(Ok(expected))));
         assert!(found.has_softnet && found.blocked.is_some() && found.program.is_some());
     }
+    let named = |name: &str| kinhin_config::Image {
+        name: name.to_owned(),
+        ..kinhin_config::Image::default()
+    };
+    config.images = vec![named("base"), named("other")];
+    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap().named;
+    let expected = [("base", TartImage::Local), ("other", TartImage::Missing)];
+    assert_eq!(found, expected.map(|(name, place)| (name.to_owned(), place)).into());
+    config.images.clear();
     // Where the config says that it is.
     config.guest.tart_path = Some(tart.to_string_lossy().into_owned());
     config.storage.tart_home = Some("/Volumes/big/tart".to_owned());

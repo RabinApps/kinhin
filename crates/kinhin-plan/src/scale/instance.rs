@@ -52,6 +52,8 @@ pub(super) struct Planned<'a> {
     pub(super) reason: SlotReason,
     /// The warm VM it takes over instead.
     pub(super) claim: Option<&'a str>,
+    /// Its room is still taken.
+    pub(super) waits: bool,
 }
 
 impl Planned<'_> {
@@ -66,6 +68,7 @@ impl Planned<'_> {
             image: name_on(RuntimeId::Tart),
             pool: name_on(RuntimeId::AppleContainer),
             claim: self.claim.map(str::to_owned),
+            waits: self.waits,
             reason: self.reason,
         }
     }

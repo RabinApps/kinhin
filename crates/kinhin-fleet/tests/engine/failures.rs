@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use kinhin_domain::{InstanceNaming, InstanceState, ShellResult, VmPhase, VmRecord};
+use kinhin_fleet::FleetStatus;
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
 use kinhin_testkit::os::Call;
@@ -180,9 +181,10 @@ async fn a_teardown_that_is_tried_again_ends_no_job(mode: Mode) {
     world.forge().start_job(&name);
     control.fail_after(RuntimeOperation::Teardown, usize::MAX, || failure().into());
     control.fail_after(RuntimeOperation::List, usize::MAX, || failure().into());
+    let is_seen = |_: &FleetStatus| world.logged("not deleted yet: a job may have started in it");
+    world.until_so("its job", is_seen).await;
     world.passes(3).await;
     assert_eq!(world.containers().await, [name.as_str()], "its job runs");
-    assert!(world.logged("not deleted yet: a job may have started in it"));
 
     // Nor does a server that does not say what runs mean that nothing does.
     world.forge().hide_activity(true);

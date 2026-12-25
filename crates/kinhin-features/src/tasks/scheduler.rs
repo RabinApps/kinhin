@@ -183,6 +183,12 @@ impl Scheduler {
         self.hold.lift(&*self.clock);
     }
 
+    /// Whether a restart is waited for.
+    #[must_use]
+    pub fn is_draining(&self) -> bool {
+        self.hold.is_active(&*self.clock)
+    }
+
     /// The tasks that failed or were missed, as they change.
     #[must_use]
     pub fn alerts(&self) -> watch::Receiver<Vec<Alert>> {

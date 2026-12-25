@@ -49,7 +49,9 @@ impl Image {
         self.platform() == ToolchainPlatform::Linux
     }
 
-    pub(crate) fn derived_labels(&self) -> Vec<String> {
+    /// The labels that name the tools in it. A job is not asked for them.
+    #[must_use]
+    pub fn derived_labels(&self) -> Vec<String> {
         toolchains::derived_labels(self.toolchains.as_ref(), self.platform())
     }
 

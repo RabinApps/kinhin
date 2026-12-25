@@ -114,13 +114,16 @@ async fn a_task_runs_at_once_when_the_user_asks() {
 async fn a_request_on_the_disk_waits_for_the_end_of_a_drain() {
     let daemon = Daemon::start(Bench::new([]), &[task("t")]);
     let lease = Duration::from_mins(1);
+    assert!(!daemon.scheduler.is_draining());
     daemon.scheduler.drain(lease);
+    assert!(daemon.scheduler.is_draining());
     let store = daemon.bench.runner.store.clone();
     let now = daemon.bench.runner.clock.wall().into();
     store.request_run("t", now).unwrap();
     pass_time(20).await;
     assert_eq!(daemon.runs(), []);
     daemon.scheduler.undrain();
+    assert!(!daemon.scheduler.is_draining());
     pass_time(10).await;
     assert_eq!(daemon.runs(), [(RunTrigger::Manual, RunStatus::Succeeded)]);
 

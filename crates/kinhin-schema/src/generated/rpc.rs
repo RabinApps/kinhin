@@ -1458,6 +1458,9 @@ pub struct FleetStatus {
     /// `lastError`.
     #[serde(rename = "lastError", skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
+    /// `machineJob`.
+    #[serde(rename = "machineJob", skip_serializing_if = "Option::is_none")]
+    pub machine_job: Option<MachineJobKind>,
     /// `paused`.
     pub paused: bool,
     /// `pollInterval`.
@@ -2369,6 +2372,84 @@ pub struct IsolationUsers {
     pub users: Vec<IsolationUser>,
 }
 
+/// `JobCancelRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct JobCancelRequest {
+    /// `id`.
+    pub id: String,
+}
+
+/// `JobStartReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct JobStartReply {
+    /// `id`.
+    pub id: String,
+}
+
+/// `JobStartRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct JobStartRequest {
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// `kind`.
+    pub kind: MachineJobKind,
+    /// `method`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeId>,
+}
+
+/// `JobStatusReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct JobStatusReply {
+    /// `command`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// `droppedLines`.
+    #[serde(rename = "droppedLines")]
+    pub dropped_lines: i64,
+    /// `endedAt`.
+    #[serde(rename = "endedAt", skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<Iso8601Date>,
+    /// `id`.
+    pub id: String,
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// `kind`.
+    pub kind: MachineJobKind,
+    /// `lines`.
+    pub lines: Vec<String>,
+    /// `nextLine`.
+    #[serde(rename = "nextLine")]
+    pub next_line: i64,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeId>,
+    /// `startedAt`.
+    #[serde(rename = "startedAt")]
+    pub started_at: Iso8601Date,
+    /// `state`.
+    pub state: MachineJobState,
+}
+
+/// `JobStatusRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct JobStatusRequest {
+    /// `afterLine`.
+    #[serde(rename = "afterLine", skip_serializing_if = "Option::is_none")]
+    pub after_line: Option<i64>,
+    /// `id`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+}
+
 /// `LogEntries`.
 pub type LogEntries = Vec<LogEntry>;
 
@@ -2385,6 +2466,104 @@ pub struct LogEntry {
     pub seq: u64,
     /// `timestamp`.
     pub timestamp: ReferenceDate,
+}
+
+/// `MachineJobKind`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum MachineJobKind {
+    /// `install`.
+    Install,
+    /// `start_container_service`.
+    StartContainerService,
+    /// `prepare_image`.
+    PrepareImage,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl MachineJobKind {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Install, Self::StartContainerService, Self::PrepareImage];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Install => "install",
+            Self::StartContainerService => "start_container_service",
+            Self::PrepareImage => "prepare_image",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for MachineJobKind {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "install" => Self::Install,
+            "start_container_service" => Self::StartContainerService,
+            "prepare_image" => Self::PrepareImage,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<MachineJobKind> for String {
+    fn from(value: MachineJobKind) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `MachineJobState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum MachineJobState {
+    /// `running`.
+    Running,
+    /// `succeeded`.
+    Succeeded,
+    /// `failed`.
+    Failed,
+    /// `cancelled`.
+    Cancelled,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl MachineJobState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Running, Self::Succeeded, Self::Failed, Self::Cancelled];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Running => "running",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for MachineJobState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "running" => Self::Running,
+            "succeeded" => Self::Succeeded,
+            "failed" => Self::Failed,
+            "cancelled" => Self::Cancelled,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<MachineJobState> for String {
+    fn from(value: MachineJobState) -> Self {
+        value.as_str().to_owned()
+    }
 }
 
 /// `PingReply`.
@@ -2809,6 +2988,12 @@ pub enum RpcMethod {
     HostInfo,
     /// `isolation_status`.
     IsolationStatus,
+    /// `job_cancel`.
+    JobCancel,
+    /// `job_start`.
+    JobStart,
+    /// `job_status`.
+    JobStatus,
     /// `runtimes_status`.
     RuntimesStatus,
     /// `setup_status`.
@@ -2885,6 +3070,9 @@ impl RpcMethod {
         Self::ForgeProbe,
         Self::HostInfo,
         Self::IsolationStatus,
+        Self::JobCancel,
+        Self::JobStart,
+        Self::JobStatus,
         Self::RuntimesStatus,
         Self::SetupStatus,
         Self::TaskAnalyze,
@@ -2947,6 +3135,9 @@ impl RpcMethod {
             Self::ForgeProbe => "forge_probe",
             Self::HostInfo => "host_info",
             Self::IsolationStatus => "isolation_status",
+            Self::JobCancel => "job_cancel",
+            Self::JobStart => "job_start",
+            Self::JobStatus => "job_status",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
             Self::TaskAnalyze => "task_analyze",
@@ -3011,6 +3202,9 @@ impl From<String> for RpcMethod {
             "forge_probe" => Self::ForgeProbe,
             "host_info" => Self::HostInfo,
             "isolation_status" => Self::IsolationStatus,
+            "job_cancel" => Self::JobCancel,
+            "job_start" => Self::JobStart,
+            "job_status" => Self::JobStatus,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
             "task_analyze" => Self::TaskAnalyze,
@@ -4622,6 +4816,24 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: None,
         response: Some(PayloadSpec::required("IsolationStatusReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::JobCancel,
+        gated: false,
+        request: Some(PayloadSpec::required("JobCancelRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::JobStart,
+        gated: false,
+        request: Some(PayloadSpec::required("JobStartRequest")),
+        response: Some(PayloadSpec::required("JobStartReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::JobStatus,
+        gated: false,
+        request: Some(PayloadSpec::optional("JobStatusRequest")),
+        response: Some(PayloadSpec::optional("JobStatusReply")),
     },
     MethodSpec {
         method: RpcMethod::Logs,

@@ -6,7 +6,7 @@ use kinhin_domain::{ForgeJob, HostArch, HostOs, IsolationPolicy, Timestamp, VmPh
 use super::*;
 use crate::refusals::OneJob;
 use crate::settings::tests::{config, gitea};
-use crate::settings::{Settings, Unsupported};
+use crate::settings::{Settings, Systems, Unsupported};
 
 const POOLS: &str = "labels: [self-hosted, arm64, macos]
 container:
@@ -184,10 +184,11 @@ fn a_job_runs_in_a_container_where_a_route_or_a_label_says_so() {
         assert_eq!(fleet.runtime_for(&job), expected, "{job:?}");
     }
     let linux = job("acme/web", "Build", &["linux", "big"], None);
-    assert_eq!(fleet.pool_for(&linux, AppleContainer).unwrap(), Some("big"));
-    assert_eq!(fleet.pool_for(&linux, Docker).unwrap(), None);
+    let key = fleet.key_for(&linux, AppleContainer).unwrap();
+    assert_eq!(key.name(), Some("big"));
+    assert_eq!(fleet.key_for(&linux, Docker), Some(IdleKey::runtime(Docker)));
     let x64 = job("acme/web", "Build", &["x64"], None);
-    assert!(fleet.pool_for(&x64, AppleContainer).is_err());
+    assert_eq!(fleet.key_for(&x64, AppleContainer), None);
 
     // `x64` finds the one runtime that has it, unless the default does.
     let emulated = DOCKER.replace("arm64", "amd64");
@@ -354,7 +355,7 @@ fn strict_refuses_a_widened_pool_alone() {
         (None, "big", false),
         (None, "linux", true),
     ] {
-        let found = fleet.accepts(&record(account, pool), &one, None);
+        let found = fleet.accepts(&record(account, pool), &one, &Systems::default());
         assert_eq!(found, fits, "{account:?} {pool}");
     }
 
@@ -404,7 +405,7 @@ fn a_new_container_is_built_as_its_pool_says() {
     let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
     let mut record = VmRecord::new("kinhin-1", VmPhase::Cloning, created);
     let big = fleet.pools.of(RuntimeId::AppleContainer, Some("big"));
-    fleet.stamp(&mut record, Some(big), &fleet.accounts[0], None);
+    fleet.stamp(&mut record, Some(big), &fleet.accounts[0], &Systems::default());
     assert_eq!(
         (record.pool.as_deref(), record.cpus, record.memory_gb),
         (Some("big"), Some(4), Some(12))
@@ -533,13 +534,18 @@ fn a_mac_runs_vms_when_it_has_nothing_else_or_is_told_to() {
 fn what_vms_cannot_do_yet_is_refused_by_name() {
     let refused = |more: &str| load(more).unwrap_err().0;
     for (more, expected) in [
-        ("images: [{name: other, labels: [other]}]", "images"),
-        ("warm_pool: 1", "warm_pool"),
         ("vm: {ephemeral: false}", "vm.ephemeral: false"),
         ("toolchain_cache_path: /big/cache", "storage"),
     ] {
         assert_eq!(refused(more), [expected], "{more}");
     }
+    let sets = "accounts: [{name: hub, forge: github, scope: acme/web, scale_set: {name: ci}}]\n";
+    let images = "images: [{name: other, labels: [other]}]";
+    assert_eq!(refused(&format!("{sets}{images}")), ["scale_set with images"]);
+    // Without VMs nothing starts from them.
+    assert_eq!(refused(&format!("{PLAIN}{images}")), ["images"]);
+    let warm = format!("{PLAIN}warm_pool: 1\nwarm_max_age_minutes: 5");
+    assert_eq!(refused(&warm), ["warm_pool", "warm_max_age_minutes"]);
     let to_apple = "runtimes: {default: tart, routes: [{pattern: acme/web, runtime: appleContainer}]}";
     let mut unserved = config(&gitea(&format!("{PLAIN}{to_apple}")), HostOs::MacOs);
     unserved.container = None;
@@ -587,7 +593,12 @@ fn a_vm_is_not_a_place_for_every_strict_job() {
     let stamped = |more: &str| {
         let fleet = settings(more);
         let mut record = VmRecord::new("kinhin-1", VmPhase::Ready, created);
-        fleet.stamp(&mut record, Some(fleet.pools.default()), &fleet.accounts[0], None);
+        fleet.stamp(
+            &mut record,
+            Some(fleet.pools.default()),
+            &fleet.accounts[0],
+            &Systems::default(),
+        );
         (fleet, record)
     };
     let (open, plain) = stamped("isolation: shared");
@@ -597,4 +608,108 @@ fn a_vm_is_not_a_place_for_every_strict_job() {
     assert!(!sealed.meets_guest_settings(&plain) && sealed.meets_guest_settings(&behind));
     assert!(open.meets_guest_settings(&behind));
     assert!(open.route_of(&behind).isolation.requires_softnet && !open.route_of(&plain).isolation.requires_softnet);
+}
+
+const IMAGES: &str = "labels: [self-hosted, macos, arm64]
+image: base
+runtimes: {default: tart}
+images:
+  - {name: xcode, labels: [xcode], base_image: 'ghcr.io/cirruslabs/macos-tahoe-xcode:latest', min_idle: 1}
+  - {name: pinned, labels: [Xcode, xcode-26], update: auto}
+  - {name: linux, labels: [linux], base_image: 'ghcr.io/cirruslabs/ubuntu:latest', toolchains: {specs: [go@1.22.0]}}
+";
+
+/// `NamedImageRoutingTests`
+#[test]
+fn each_image_is_a_pool_with_its_own_labels() {
+    use RuntimeId::Tart;
+    let fleet = settings(IMAGES);
+    let image = |labels: &[&str]| fleet.pools.image_for(&owned(labels)).unwrap().image.clone();
+    for (labels, expected) in [
+        (&["self-hosted", "macOS", "XCODE"][..], "xcode"),
+        (&["xcode", "xcode-26"], "pinned"),
+        (&["self-hosted", "macos"], "base"),
+        (&[], "base"),
+        (&["linux", "go-1-22-0"], "linux"),
+        // Only a tool that the image has is one to ask for.
+        (&["linux", "go-1-23-4"], "linux"),
+    ] {
+        assert_eq!(image(labels), expected, "{labels:?}");
+    }
+    let labels = |name| fleet.labels_on(Tart, name).join(" ");
+    assert_eq!(labels(None), "self-hosted macos arm64");
+    // The default one goes by its own name too.
+    assert_eq!(labels(Some("base")), labels(None));
+    assert_eq!(labels(Some("xcode")), "self-hosted macos arm64 xcode");
+    assert!(labels(Some("linux")).starts_with("self-hosted arm64 linux "));
+    assert_eq!(labels(Some("gone")), labels(None));
+
+    let keys: Vec<_> = fleet.pools.iter().map(|pool| pool.key().to_string()).collect();
+    assert_eq!(keys, ["tart", "tart/xcode", "tart/pinned", "tart/linux"]);
+    assert!(fleet.pools.has_images() && fleet.pools.named().next().is_none());
+    assert!(!settings(IMAGE).pools.has_images());
+    // A Linux VM is not one of the two that macOS allows, so here only the host is a limit.
+    assert_eq!(fleet.shares.caps[&Tart], 2);
+    let small = settings(&format!("max_runners: 9\nvm: {{cpu: 1, memory_gb: 2}}\n{IMAGES}"));
+    assert_eq!(small.shares.caps[&Tart], 8);
+    let modes: Vec<_> = fleet
+        .followed
+        .iter()
+        .map(|followed| (&*followed.image.image, followed.mode.as_str()))
+        .collect();
+    let expected = [
+        ("base", "notify"),
+        ("xcode", "notify"),
+        ("pinned", "auto"),
+        ("linux", "notify"),
+    ];
+    assert_eq!(modes, expected);
+    let job = ForgeJob {
+        labels: Some(owned(&["xcode"])),
+        ..ForgeJob::new("Build")
+    };
+    assert_eq!(fleet.key_for(&job, Tart), Some(IdleKey::image("xcode")));
+}
+
+/// `NamedImageRoutingTests.testAJobNoImageOrBasePoolCanRunIsUnservable`
+#[test]
+fn a_job_that_no_vm_can_run_says_why() {
+    let fleet = settings(IMAGES);
+    let why = fleet.pools.unservable(&owned(&["self-hosted", "gpu"]));
+    assert_eq!(why.unwrap(), "no configured image or base runner provides gpu");
+    for labels in [&["xcode"][..], &["macos"], &[]] {
+        assert_eq!(fleet.pools.unservable(&owned(labels)), None, "{labels:?}");
+    }
+    assert_eq!(settings(PLAIN).pools.unservable(&owned(&["gpu"])), None);
+    let labelled = settings(IMAGE);
+    assert_eq!(labelled.pools.unservable(&owned(&["big"])), None);
+}
+
+#[test]
+fn a_vm_is_built_from_the_image_of_its_pool() {
+    use RuntimeId::Tart;
+    let fleet = settings(IMAGES);
+    let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+    let mut record = VmRecord::new("kinhin-1", VmPhase::Cloning, created);
+    let systems = Systems::default();
+    fleet.stamp(
+        &mut record,
+        Some(fleet.pools.of(Tart, Some("xcode"))),
+        &fleet.accounts[0],
+        &systems,
+    );
+    assert_eq!((record.image.as_deref(), record.pool.as_deref()), (Some("xcode"), None));
+    let route = fleet.route_of(&record);
+    assert_eq!((route.image.as_str(), route.container_pool), ("xcode", None));
+    let refusals = fleet.refusals(|_| OneJob::Held);
+    assert_eq!(fleet.misfit(&record, &refusals, &systems), None);
+    record.image = Some("gone".to_owned());
+    let why = fleet.misfit(&record, &refusals, &systems);
+    assert_eq!(why, Some("its image is no longer configured"));
+    record.image = None;
+    record.isolation = Some("shared".to_owned());
+    assert_eq!(
+        fleet.misfit(&record, &refusals, &systems),
+        Some(crate::isolation::UNFIT)
+    );
 }

@@ -77,6 +77,21 @@ proptest! {
     }
 
     #[test]
+    fn starts_never_pass_the_limit_of_macos(input in fleets::input()) {
+        let plan = Plan::make(&input);
+        let limit = input.macos_vms.clone().unwrap_or_default();
+        let is_macos = |image: Option<&str>| !limit.linux_images.contains(image.unwrap_or_default());
+        let slots = plan.slots.iter().filter(|slot| slot.runtime == RuntimeId::Tart);
+        let started = i64::try_from(slots.filter(|slot| is_macos(slot.image.as_deref())).count()).unwrap();
+        let warm: i64 = plan.warm_spawn.iter().filter(|(image, _)| is_macos(Some(image))).map(|(_, count)| count).sum();
+        let mut running = occupying(&input);
+        running.retain(|record| input.runtime_of(record) == RuntimeId::Tart && is_macos(record.image.as_deref()));
+        if input.macos_vms.is_some() && started + warm > 0 {
+            prop_assert!(len(&running) + started + warm <= limit.most);
+        }
+    }
+
+    #[test]
     fn starts_stay_within_the_container_pools(input in fleets::input()) {
         let plan = Plan::make(&input);
         let mut used = Budget::default();

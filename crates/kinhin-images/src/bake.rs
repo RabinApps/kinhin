@@ -5,8 +5,6 @@
 
 use std::time::Duration;
 
-use kinhin_bootstrap::container::image_prerequisites_script;
-use kinhin_bootstrap::toolchains::{ToolchainsInstall, helper_install_script};
 use kinhin_core::command::{Command, TIMED_OUT};
 use kinhin_core::host::ARCH;
 use kinhin_domain::{LinuxPlatform, RuntimeError, Secret, ShellResult};
@@ -14,12 +12,12 @@ use kinhin_runtimes::Tool;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
+use crate::linux::{LinuxScripts, PROVISION_FAILED, TOOLCHAINS_FAILED, toolchains_notice};
 use crate::registry::{Reference, is_digest};
-use crate::script::ProvisionScript;
 use crate::step::{failure, log_output};
 use crate::{DockerBake, ImageError};
 
-const COMPONENT: &str = "docker-image";
+pub(crate) const COMPONENT: &str = "docker-image";
 /// How long a command may take that only asks or changes something small.
 const COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
 /// How often the new container is asked whether it runs, with a pause of 2 seconds after each.
@@ -40,8 +38,7 @@ const RUN_USER_SCRIPT: &str = "set -euo pipefail\n\
 pub(crate) struct Bake<'a> {
     pub(crate) tool: &'a Tool,
     pub(crate) order: &'a DockerBake,
-    pub(crate) agents: &'a [String],
-    pub(crate) provision: Option<&'a ProvisionScript>,
+    pub(crate) scripts: LinuxScripts,
     /// The name of the container.
     pub(crate) scratch: String,
 }
@@ -75,32 +72,27 @@ impl Bake<'_> {
         self.require_apt(cancel).await?;
 
         log.info(COMPONENT, "installing runner agents");
-        let mut scripts = vec![image_prerequisites_script()];
-        scripts.extend(self.agents.iter().cloned());
-        scripts.push(helper_install_script());
-        self.script("", RUN_SCRIPT, scripts.join("\n\n").into_bytes(), cancel)
+        let LinuxScripts {
+            install,
+            toolchains,
+            provision,
+        } = &self.scripts;
+        self.script("", RUN_SCRIPT, install.clone().into_bytes(), cancel)
             .await?;
 
-        if let Some(toolchains) = &self.order.toolchains {
-            let install = ToolchainsInstall::new(toolchains);
-            let skipped = install.skipped.len();
-            log.info(
-                COMPONENT,
-                &format!("installing managed toolchains ({skipped} macOS-only entries skipped)"),
-            );
-            let what = "managed toolchain install failed: ";
-            let output = self
-                .script(what, RUN_SCRIPT, install.script.into_bytes(), cancel)
-                .await?;
+        if let Some(toolchains) = toolchains {
+            log.info(COMPONENT, &toolchains_notice(toolchains));
+            let script = toolchains.script.clone().into_bytes();
+            let output = self.script(TOOLCHAINS_FAILED, RUN_SCRIPT, script, cancel).await?;
             log_output(self.tool.services(), COMPONENT, "managed toolchain output", &output);
         }
-        if let Some(script) = self.provision {
+        if let Some(script) = provision {
             log.info(
                 COMPONENT,
                 &format!("running user provision script: {}", script.path.display()),
             );
-            let what = "user provision script failed: ";
-            let output = self.script(what, RUN_USER_SCRIPT, script.text.clone(), cancel).await?;
+            let text = script.text.clone();
+            let output = self.script(PROVISION_FAILED, RUN_USER_SCRIPT, text, cancel).await?;
             log_output(self.tool.services(), COMPONENT, "provision script output", &output);
         }
         self.commit(cancel).await?;
@@ -177,10 +169,7 @@ impl Bake<'_> {
         if self.docker(arguments, COMMAND_TIMEOUT, cancel).await?.succeeded() {
             return Ok(());
         }
-        Err(provisioning(format!(
-            "'{}' isn't Debian/Ubuntu-based — kinhin's install scripts need apt-get. Pick a Debian or Ubuntu base image.",
-            self.order.base.argument()
-        )))
+        Err(provisioning(self.order.not_debian()))
     }
 
     /// The version of the base that the container was started from: the one that was asked for, or what Docker noted when

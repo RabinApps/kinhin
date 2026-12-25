@@ -52,7 +52,12 @@ fn pool(os: HostOs, config: &Config) -> Option<Pool> {
         runtime: RuntimeId::Tart,
         cpus: config.vm.cpu,
         memory_gb: config.vm.memory_gb,
-        max: if config.image.is_linux() { i64::MAX } else { MACOS_VMS },
+        // macOS only counts its own.
+        max: if config.tart_images().any(kinhin_config::Image::is_linux) {
+            i64::MAX
+        } else {
+            MACOS_VMS
+        },
         disk_gb: sized(None, DISK_PER_VM_GB),
     });
     let default = config.runtimes.as_ref().map(|runtimes| runtimes.default);

@@ -104,6 +104,7 @@ pub(crate) fn tart_found() -> TartFindings {
         blocked: None,
         has_softnet: true,
         image: Some(Ok(TartImage::Local)),
+        named: BTreeMap::new(),
     }
 }
 

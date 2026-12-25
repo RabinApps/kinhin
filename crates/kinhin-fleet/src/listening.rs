@@ -13,6 +13,7 @@ use kinhin_domain::{Forge, RuntimeId};
 use crate::fleet::Fleet;
 use crate::isolation::runtime_of;
 use crate::lock::lock;
+use crate::warm::is_pooled;
 
 impl Fleet {
     /// Listens to `forge` from now on, and not to `old` any more: only one of them can have the connection.
@@ -61,7 +62,8 @@ impl Fleet {
             return BTreeMap::new();
         }
         let mut active = self.store.all();
-        active.retain(|record| record.phase.is_active());
+        // A warm VM gives way to a job, or gets it.
+        active.retain(|record| record.phase.is_active() && !is_pooled(record));
         let count = |matches: &dyn Fn(RuntimeId, bool) -> bool| {
             let is_own = |platform: Option<&str>| platform == Some(account);
             let found = active
@@ -80,7 +82,6 @@ impl Fleet {
             in_all.min(on_disk).min(cap.unwrap_or(i64::MAX))
         };
         let held = self.held_runtimes(self.now.get());
-        let guest = self.guest();
         let places = settings
             .runtimes()
             .filter(|runtime| !refusals.refuse(account, *runtime) && !held.contains(runtime))
@@ -88,7 +89,7 @@ impl Fleet {
         places
             .map(|(runtime, free)| {
                 let own = count(&|on, is_own| is_own && on == runtime);
-                let jobs = (own + free.max(0)).saturating_mul(settings.density.on(runtime, guest));
+                let jobs = (own + free.max(0)).saturating_mul(self.runners_on(runtime));
                 (runtime, usize::try_from(jobs).unwrap_or(0))
             })
             .collect()

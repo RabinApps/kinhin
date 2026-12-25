@@ -3,8 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeRunner, InstanceId, RuntimeId, Timestamp, VmPhase, VmRecord};
-use kinhin_plan::scale::{ContainerPool, Disk, IdleKey, Input, Pins, Plan, ScaleDown, Slot, admit_by_disk};
+use kinhin_config::MACOS_VMS;
+use kinhin_domain::{Forge, ForgeRunner, HostOs, InstanceId, RuntimeId, Timestamp, VmPhase, VmRecord};
+use kinhin_plan::scale::{
+    ContainerPool, Disk, IdleKey, Input, MacosVms, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk,
+};
 
 use super::demand::Demand;
 use crate::fleet::Fleet;
@@ -12,12 +15,9 @@ use crate::lifecycle::Entry;
 use crate::lock::lock;
 use crate::settings::{AccountSettings, Pool};
 
-/// What the idle runners of `pool` are counted by.
-fn floor_of(pool: &Pool) -> IdleKey {
-    match &pool.name {
-        Some(name) => IdleKey::container_pool(name),
-        None => IdleKey::runtime(pool.runtime),
-    }
+/// The name of the container pool or the image that `slot` is for, if it has one.
+pub(super) fn pool_of(slot: &Slot) -> Option<&str> {
+    slot.image.as_deref().or(slot.pool.as_deref())
 }
 
 impl Fleet {
@@ -63,13 +63,9 @@ impl Fleet {
         let listening = self.forges().into_iter().filter(|(_, forge)| listens(forge));
         input.includes_running = listening.map(|(account, _)| account).collect();
         input.failed_accounts.clone_from(&demand.failed);
-        input.pins = Pins {
-            runtimes: demand.pins.clone(),
-            images: Vec::new(),
-        };
+        input.pins.clone_from(&demand.pins);
         input.runners_per_vm = settings.density.most();
-        let is_single = |runtime: &RuntimeId| self.runners_on(*runtime) == 1;
-        input.single_runner.runtimes = RuntimeId::ALL.iter().copied().filter(is_single).collect();
+        input.single_runner = self.single_runners();
         input.bounds = settings.bounds;
         input.runtimes = settings.runtimes().collect();
         // An instance on the machine itself has no size, so only the limits of the fleet count for it.
@@ -77,7 +73,7 @@ impl Fleet {
         input.shapes.clone_from(&settings.shares.shapes);
         input.borrow.clone_from(&settings.shares.borrow);
         let floors = settings.pools.iter().filter(|pool| pool.is_enabled);
-        input.min_idle = floors.map(|pool| (floor_of(pool), pool.min_idle)).collect();
+        input.min_idle = floors.map(|pool| (pool.key(), pool.min_idle)).collect();
         input.held_runtimes = self.held_runtimes(now);
         for (account, jobs) in &demand.jobs {
             let counts = jobs.iter().map(|(runtime, (count, _))| (*runtime, *count));
@@ -86,16 +82,16 @@ impl Fleet {
             input.queue_dates.insert(account.clone(), dates.collect());
         }
         self.plan_pools(&mut input, demand);
+        self.plan_images(&mut input, demand);
+        self.plan_warm(&mut input, &refusals);
         input.refused = refusals.pairs();
         input.containers.unavailable.extend(refusals.closed_pools());
         // A floor names no account, so it goes only when none may use the pool.
         let is_closed = |key: &IdleKey| {
-            let mut pools = settings.pools.iter().filter(|pool| floor_of(pool) == *key);
+            let mut pools = settings.pools.iter().filter(|pool| pool.key() == *key);
             pools.any(|pool| {
-                let is_named = pool
-                    .name
-                    .as_ref()
-                    .is_some_and(|name| refusals.closed_pools().contains(name));
+                let name = pool.container_name();
+                let is_named = name.is_some_and(|name| refusals.closed_pools().contains(name));
                 is_named || refusals.refuse_everyone(pool.runtime)
             })
         };
@@ -122,10 +118,14 @@ impl Fleet {
         for (account, by_pool) in &demand.by_pool {
             let mut counts = BTreeMap::new();
             let all_dates = input.per_account.dates.entry(account.clone()).or_default();
-            for (pool, (count, dates)) in by_pool {
-                *input.containers.demand.entry(pool.clone()).or_default() += count;
-                all_dates.insert(IdleKey::container_pool(pool), dates.clone());
-                counts.insert(pool.clone(), *count);
+            for (pool, _) in settings.pools.named() {
+                let key = IdleKey::container_pool(pool);
+                let Some((count, dates)) = by_pool.get(&key) else {
+                    continue;
+                };
+                *input.containers.demand.entry(pool.to_owned()).or_default() += count;
+                all_dates.insert(key, dates.clone());
+                counts.insert(pool.to_owned(), *count);
             }
             input.per_account.container_pools.insert(account.clone(), counts);
         }
@@ -145,10 +145,88 @@ impl Fleet {
         input.exclude_container_pools(&excluded, &demand);
     }
 
+    /// Tells the plan about the images of the VMs, if there are any.
+    fn plan_images(&self, input: &mut Input, demand: &Demand) {
+        let settings = &self.parts.settings;
+        let vms = || settings.pools.on(RuntimeId::Tart);
+        if vms().next().is_none() {
+            return;
+        }
+        let linux = vms().filter(|pool| !pool.is_macos);
+        input.macos_vms = Some(MacosVms {
+            most: MACOS_VMS,
+            linux_images: linux
+                .map(|pool| pool.vm_name().unwrap_or_default().to_owned())
+                .collect(),
+        });
+        if !settings.pools.has_images() {
+            return;
+        }
+        for (account, by_pool) in &demand.by_pool {
+            let mut jobs = BTreeMap::new();
+            let all_dates = input.per_account.dates.entry(account.clone()).or_default();
+            let mut has_jobs = false;
+            for pool in vms() {
+                let key = pool.key();
+                let Some((count, dates)) = by_pool.get(&key) else {
+                    continue;
+                };
+                has_jobs = true;
+                all_dates.insert(key, dates.clone());
+                // Those of the default image are the ones that no other has.
+                if let Some(image) = pool.vm_name() {
+                    *input.image_demand.entry(image.to_owned()).or_default() += count;
+                    jobs.insert(image.to_owned(), *count);
+                }
+            }
+            if has_jobs {
+                input.per_account.images.insert(account.clone(), jobs);
+            }
+        }
+        let accounts: Vec<_> = input.per_account.images.keys().cloned().collect();
+        for pool in self.unbuilt_images() {
+            let image = pool.vm_name().unwrap_or_default();
+            for account in &accounts {
+                input.exclude_tart_image_for(account, image);
+            }
+            input.min_idle.remove(&pool.key());
+            // `min_runners` is of the default image.
+            if image.is_empty() && input.default_runtime == RuntimeId::Tart {
+                input.bounds.min_runners = 0;
+            }
+        }
+    }
+
+    /// Where an instance gets one runner although others get more.
+    fn single_runners(&self) -> SingleRunnerTargets {
+        let settings = &self.parts.settings;
+        let systems = self.systems();
+        // Which VMs are shared depends on their image, so with several of them the runtime says nothing.
+        let depends = settings.pools.has_images() && !settings.density.vm_images().is_empty();
+        let is_single = |runtime: &RuntimeId| {
+            let is_of_image = depends && *runtime == RuntimeId::Tart;
+            !is_of_image && self.runners_on(*runtime) == 1
+        };
+        let is_macos = |pool: &&Pool| systems.of(&pool.image) == Some(HostOs::MacOs);
+        let shared = settings.pools.on(RuntimeId::Tart).filter(is_macos);
+        SingleRunnerTargets {
+            runtimes: RuntimeId::ALL.iter().copied().filter(is_single).collect(),
+            macos_images: depends.then(|| {
+                shared
+                    .map(|pool| pool.vm_name().unwrap_or_default().to_owned())
+                    .collect()
+            }),
+            ..SingleRunnerTargets::default()
+        }
+    }
+
     /// Starts the planned instances, as far as the disk can hold them. Nothing in here waits.
     pub(super) fn scale_up(self: &Arc<Self>, plan: &Plan, depth: usize) {
         self.note_servers();
-        let slots = self.admit(plan.slots.clone());
+        self.evict_warm(plan);
+        // The pass that comes once the VMs in the way are gone starts the others.
+        let ready = plan.slots.iter().filter(|slot| !slot.waits).cloned();
+        let slots = self.admit(ready.collect());
         if !slots.is_empty() {
             let text = format!(
                 "scaling up: {} active, want {} (queue {depth})",
@@ -165,8 +243,18 @@ impl Fleet {
             let settings = settings.filter(|_| !is_refused);
             settings.zip(self.forge(&slot.account))
         };
+        let mut claimed = Vec::new();
         for ((settings, forge), slot) in slots.iter().filter_map(|slot| account(slot).zip(Some(slot))) {
-            self.start(settings, slot, forge);
+            match &slot.claim {
+                Some(id) => claimed.extend(self.claim_warm(id, settings)),
+                None => self.start(settings, slot, forge),
+            }
+        }
+        for record in &claimed {
+            self.note_claim(record);
+        }
+        if self.board.read().disk_pressure_notice.is_none() {
+            self.top_up_warm(plan, depth);
         }
         let summary = lock(&self.backoff).summary(self.now.get());
         self.board.alert("spawn-backoff", summary);
@@ -182,7 +270,7 @@ impl Fleet {
             (self.parts.free_disk_gb)().into()
         };
         let admission = admit_by_disk(slots, Disk { free_gb, reserve_gb }, |slot| {
-            settings.pools.of(slot.runtime, slot.pool.as_deref()).disk_gb
+            settings.pools.of(slot.runtime, pool_of(slot)).disk_gb
         });
         let notice = admission.blocked.map(|shortage| {
             format!(
@@ -200,20 +288,28 @@ impl Fleet {
         admission.admitted
     }
 
-    fn start(self: &Arc<Self>, account: &AccountSettings, slot: &Slot, forge: Arc<dyn Forge>) {
+    /// The record of a new instance, with a name of its own.
+    pub(crate) fn new_record(&self) -> Option<(InstanceId, VmRecord)> {
         let mut entropy = [0; 4];
         if let Err(error) = self.parts.os.random(&mut entropy) {
             self.error("engine", &format!("could not name a new instance: {error}"));
-            return;
+            return None;
         }
         let now = self.now.get();
         let id = self.parts.naming.mint(now, u32::from_be_bytes(entropy));
-        let mut record = VmRecord::new(id.as_str(), VmPhase::Cloning, now);
+        let record = VmRecord::new(id.as_str(), VmPhase::Cloning, now);
+        Some((id, record))
+    }
+
+    fn start(self: &Arc<Self>, account: &AccountSettings, slot: &Slot, forge: Arc<dyn Forge>) {
+        let Some((id, mut record)) = self.new_record() else {
+            return;
+        };
         record.platform = Some(account.name().to_owned());
         let settings = &self.parts.settings;
         let pool = Some(slot).filter(|slot| slot.runtime != RuntimeId::Host);
-        let pool = pool.map(|slot| settings.pools.of(slot.runtime, slot.pool.as_deref()));
-        settings.stamp(&mut record, pool, account, self.guest());
+        let pool = pool.map(|slot| settings.pools.of(slot.runtime, pool_of(slot)));
+        settings.stamp(&mut record, pool, account, &self.systems());
         // Before the instance exists, so that it is never without a record.
         self.store.upsert(record.clone());
         self.board.touch();

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use kinhin_daemon::Client;
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -224,6 +225,21 @@ poll_interval: 10
         let answers = async || self.code(&["status", "-q"]).await == 0;
         self.until("the daemon answers", answers).await;
         daemon
+    }
+
+    /// A client of the daemon's socket.
+    pub fn client(&self) -> Client {
+        Client::new(self.folder.path().join("support/daemon.sock"))
+    }
+
+    /// Makes the `docker` misbehave in the way that `docker.sh` calls `name`, or no longer.
+    pub fn misbehave(&self, name: &str, does: bool) {
+        let file = self.folder.path().join("docker").join(name);
+        if does {
+            fs::write(file, "").unwrap();
+        } else {
+            fs::remove_file(file).unwrap();
+        }
     }
 
     /// The `fleet` of `status --json`.

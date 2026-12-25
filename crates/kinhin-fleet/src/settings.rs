@@ -17,13 +17,13 @@ use kinhin_domain::{
     BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, LinuxPlatform, RepoRoute, RuntimeId, StepFrontEnd,
     StepPairings, VmRecord,
 };
-use kinhin_images::Candidate;
+use kinhin_images::{AppleBake, Candidate};
 use kinhin_plan::scale::Bounds;
 
 use crate::image_updates::Followed;
-use crate::isolation::{policy, runtime_of};
+use crate::isolation::{policy, pool_name, runtime_of};
 
-pub(crate) use density::Density;
+pub(crate) use density::{Density, Systems};
 pub(crate) use host::HostPool;
 pub(crate) use pools::{Pool, Pools, Shares};
 pub use unsupported::Unsupported;
@@ -69,9 +69,13 @@ pub struct Settings {
     pub(crate) host: Option<HostPool>,
     routes: Vec<Route>,
     pub(crate) boot_timeout: Duration,
+    /// A VM that waited in the warm pool for longer is replaced.
+    pub(crate) warm_max_age: Duration,
     guests: Guests,
     /// How many runners an instance gets.
     pub(crate) density: Density,
+    /// What the config says about the systems in the VMs.
+    pub(crate) systems: Systems,
     pub(crate) bounds: Bounds,
     pub(crate) disk_reserve_gb: i64,
     /// Seconds between two looks at the queue.
@@ -117,6 +121,7 @@ impl Settings {
             routes,
             fleet_labels: config.fleet.labels.clone(),
             boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
+            warm_max_age: Duration::from_mins(u64::try_from(config.fleet.warm_max_age_minutes).unwrap_or(0)),
             guests: Guests {
                 sandbox: config.guest.runner_sandbox,
                 runner_user_sudo: config.guest.runner_user_sudo,
@@ -124,6 +129,7 @@ impl Settings {
                 softnet: config.guest.softnet && has_vms,
             },
             density: Density::new(config, &accounts, has_vms),
+            systems: Systems::new(config),
             bounds: Bounds {
                 min_runners: config.fleet.min_runners,
                 max_runners: config.fleet.max_runners,
@@ -164,9 +170,9 @@ impl Settings {
             .find(|account| account.account.name.as_str() == name)
     }
 
-    /// How many jobs the fleet can run at once, where its VMs run `guest`.
-    pub(crate) fn job_capacity(&self, guest: Option<HostOs>) -> i64 {
-        self.density.job_capacity(self.bounds, &self.shares.caps, guest)
+    /// How many jobs the fleet can run at once, where `systems` are those in its VMs.
+    pub(crate) fn job_capacity(&self, systems: &Systems) -> i64 {
+        self.density.job_capacity(self.bounds, &self.shares.caps, systems)
     }
 
     /// Whether a VM for jobs that need `mode` reaches the internet only. A container has other means.
@@ -174,9 +180,9 @@ impl Settings {
         runtime == RuntimeId::Tart && (self.guests.softnet || mode == IsolationMode::Strict)
     }
 
-    /// The pool that `record`'s container is from.
+    /// The pool that `record`'s instance is from.
     pub(crate) fn pool_of(&self, record: &VmRecord) -> &Pool {
-        self.pools.of(runtime_of(record), record.pool.as_deref())
+        self.pools.of(runtime_of(record), pool_name(record))
     }
 
     /// What the runtime needs to know to build `record`'s instance and its runners.
@@ -191,7 +197,7 @@ impl Settings {
             runner_user_sudo: self.guests.runner_user_sudo && isolation.runner_user_sudo && !sandbox,
             runner_sandbox: sandbox,
             isolation,
-            container_pool: pool.name.clone(),
+            container_pool: pool.container_name().map(str::to_owned),
             // The runtime takes the repository from the forge; Swift passes the scope of the GitHub account here.
             ..RepoRoute::new("", &pool.image, true, self.boot_timeout)
         }
@@ -269,17 +275,22 @@ fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec
     notes.into_iter().flatten().collect()
 }
 
-/// The images that this engine makes and that `pools` start from. Those of Apple container are not among them.
+/// The images that `pools` start from.
 fn followed(config: &Config, pools: &Pools) -> Vec<Followed> {
     let usual = config.image_updates.mode;
     let is_used = |runtime| pools.on(runtime).next().is_some();
     let docker = config.docker.as_ref().filter(|_| is_used(RuntimeId::Docker));
     let docker = docker.and_then(Candidate::docker).map(|image| (image, usual));
-    let vm = is_used(RuntimeId::Tart).then_some(&config.image);
-    let vm = vm.and_then(Candidate::tart);
-    let vm = vm.map(|image| (image, config.image.update.unwrap_or(usual)));
-    let all = [vm, docker].into_iter().flatten();
-    all.filter(|(_, mode)| *mode != ImageUpdateMode::Off)
+    let vms = config.tart_images().filter(|_| is_used(RuntimeId::Tart));
+    let vms = vms.filter_map(|image| Some((Candidate::tart(image)?, image.update.unwrap_or(usual))));
+    let containers = config.container.as_ref();
+    let containers = containers.filter(|_| is_used(RuntimeId::AppleContainer));
+    let containers = containers.map(|container| AppleBake::all(container, None));
+    let containers = containers.into_iter().flatten();
+    let containers = containers.filter_map(|bake| Some((Candidate::container(&bake)?, usual)));
+    vms.chain(docker)
+        .chain(containers)
+        .filter(|(_, mode)| *mode != ImageUpdateMode::Off)
         .map(|(image, mode)| Followed { image, mode })
         .collect()
 }

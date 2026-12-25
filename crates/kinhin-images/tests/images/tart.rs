@@ -717,6 +717,7 @@ fn row(name: &str) -> InstalledImage {
         size_gb: Some(20),
         is_configured: false,
         is_owned: false,
+        is_required: false,
         used_by: Vec::new(),
         toolchains: Vec::new(),
     }
@@ -753,6 +754,7 @@ async fn the_images_of_tart_are_told_from_its_vms() {
         .unwrap();
     let owned = |name: &str| InstalledImage {
         is_owned: true,
+        is_required: false,
         ..row(name)
     };
     let mut expected = vec![

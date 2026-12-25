@@ -5,6 +5,7 @@ mod borrow;
 mod container_pools;
 mod density;
 mod fleets;
+mod macos_vms;
 mod members;
 mod min_idle;
 mod pins;

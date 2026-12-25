@@ -7,6 +7,7 @@ mod held;
 mod leavers;
 mod register;
 mod verdict;
+mod warm;
 mod watch;
 
 use std::fmt::Display;
@@ -14,7 +15,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use kinhin_core::telemetry::Phase;
-use kinhin_domain::{Forge, InstanceId, IsolationMode, Runtime, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, InstanceId, IsolationMode, RepoRoute, Runtime, RuntimeId, VmPhase, VmRecord};
 use tokio::time::{Instant, sleep_until};
 use tokio_util::sync::CancellationToken;
 
@@ -32,6 +33,8 @@ pub(crate) const FINISHED: &str = "jobs finished";
 pub(crate) enum Entry {
     /// The instance does not exist yet, and waits for its turn.
     New,
+    /// It waited in the warm pool, booted, and a job has claimed it.
+    Claimed,
     /// It was found after a restart and has no runner on its forge.
     Found,
     /// Its runner is registered.
@@ -52,11 +55,29 @@ impl Fleet {
     /// Drives the instance of `record`, which nothing else does, until it can be removed, and has it removed. Does
     /// nothing when a client has it deleted already.
     pub(crate) fn drive(self: &Arc<Self>, id: InstanceId, record: VmRecord, forge: Arc<dyn Forge>, entry: Entry) {
+        self.begin_trace(&record);
+        let (fleet, name) = (Arc::clone(self), id.clone());
+        self.follow_life(id, |cancel| async move {
+            let worker = Worker {
+                fleet,
+                id: name,
+                record,
+                forge,
+                cancel,
+            };
+            worker.run(entry).await
+        });
+    }
+
+    /// Runs `work`, the lifecycle of `id`, in a task of its own, and has the instance removed after it.
+    fn follow_life<F>(self: &Arc<Self>, id: InstanceId, work: impl FnOnce(CancellationToken) -> F)
+    where
+        F: Future<Output = Result<String, LifecycleError>> + Send + 'static,
+    {
         let life = Life {
             cancel: lock(&self.run).child_token(),
             ended: CancellationToken::new(),
         };
-        self.begin_trace(&record);
         lock(&self.lifecycles).insert(id.clone(), life.clone());
         // Looked up only now: a teardown that begins after this finds the lifecycle, and one that began before is seen
         // here.
@@ -66,16 +87,9 @@ impl Fleet {
             life.ended.cancel();
             return;
         }
-        let fleet = Arc::clone(self);
+        let (fleet, work) = (Arc::clone(self), work(life.cancel.clone()));
         self.tasks.spawn(async move {
-            let worker = Worker {
-                fleet: Arc::clone(&fleet),
-                id: id.clone(),
-                record,
-                forge,
-                cancel: life.cancel.clone(),
-            };
-            let result = supervised(&fleet.tasks, async move { worker.run(entry).await }).await;
+            let result = supervised(&fleet.tasks, work).await;
             let result = result
                 .map_err(|panic| panic.to_string())
                 .and_then(|ended| ended.map_err(|error| error.to_string()));
@@ -109,9 +123,52 @@ impl Fleet {
         }
     }
 
+    /// Makes the instance of `record`, or starts the one that is there, and waits until it answers.
+    async fn boot(
+        self: &Arc<Self>,
+        id: &InstanceId,
+        record: &VmRecord,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, LifecycleError> {
+        let runtime = self.runtime_of(record);
+        self.enter(id, VmPhase::Cloning);
+        self.timed(Phase::Provision, id, Some(cancel), runtime.provision(id, route, cancel))
+            .await?;
+        self.enter(id, VmPhase::Booting);
+        let ready = runtime.await_ready(id, self.parts.settings.boot_timeout, cancel);
+        let ip = self.timed(Phase::BootReady, id, Some(cancel), ready).await?;
+        self.update(id, |record| record.ip.clone_from(&ip));
+        self.info(id.as_str(), "instance ready");
+        Ok(ip)
+    }
+
+    /// Moves the record of `id` on, unless someone removes the instance already. An instance that was busy and is not any
+    /// more shows no job: the next look at the running ones can be minutes away.
+    fn enter(self: &Arc<Self>, id: &InstanceId, phase: VmPhase) {
+        // Before the record says it: whoever sees a busy instance finds its job, which can be over a moment later.
+        let old = self.store.get(id.as_str()).map(|record| record.phase);
+        let old = old.filter(|old| old.is_active() && *old != phase);
+        if old.is_some() && phase == VmPhase::Busy {
+            self.job_began(id);
+        }
+        if old == Some(VmPhase::Busy) {
+            self.jobs_ended(id);
+        }
+        self.update(id, |record| {
+            if record.phase.is_active() {
+                if record.phase == VmPhase::Busy && phase != VmPhase::Busy {
+                    forget_jobs(record);
+                }
+                record.phase = phase;
+                record.awaiting_job = None;
+            }
+        });
+    }
+
     /// The runners of the instance of `record`.
     pub(crate) fn runner_names(&self, record: &VmRecord) -> Vec<String> {
-        runner_names(record, self.runners_on(runtime_of(record)))
+        runner_names(record, self.runners_like(record))
     }
 }
 
@@ -124,7 +181,12 @@ impl Worker {
                 let turn = self.fleet.pacer.take();
                 self.wait_until(turn).await?;
             }
-            address = self.boot().await?;
+            if entry != Entry::Claimed {
+                address = self
+                    .fleet
+                    .boot(&self.id, &self.record, &self.route(), &self.cancel)
+                    .await?;
+            }
             self.fleet.follow_new(&self.id);
             self.register(address.as_deref()).await?;
             self.enter(VmPhase::Ready);
@@ -137,22 +199,6 @@ impl Worker {
     fn forge(&self) -> Arc<dyn Forge> {
         let attached = self.fleet.forge(self.forge.account().as_str());
         attached.unwrap_or(Arc::clone(&self.forge))
-    }
-
-    /// Makes the instance, or starts the one that is there, and waits until it answers.
-    async fn boot(&self) -> Result<Option<String>, LifecycleError> {
-        let runtime = self.runtime();
-        self.enter(VmPhase::Cloning);
-        let route = self.route();
-        self.timed(Phase::Provision, runtime.provision(&self.id, &route, &self.cancel))
-            .await?;
-        self.enter(VmPhase::Booting);
-        let timeout = self.fleet.parts.settings.boot_timeout;
-        let ready = runtime.await_ready(&self.id, timeout, &self.cancel);
-        let ip = self.timed(Phase::BootReady, ready).await?;
-        self.fleet.update(&self.id, |record| record.ip.clone_from(&ip));
-        self.info("instance ready");
-        Ok(ip)
     }
 
     /// [`Fleet::timed`] for this instance.
@@ -180,27 +226,9 @@ impl Worker {
         settings.is_some_and(|account| account.isolation == IsolationMode::Strict)
     }
 
-    /// Moves the record on, unless someone removes the instance already. An instance that was busy and is not any more
-    /// shows no job: the next look at the running ones can be minutes away.
+    /// [`Fleet::enter`] for this instance.
     fn enter(&self, phase: VmPhase) {
-        // Before the record says it: whoever sees a busy instance finds its job, which can be over a moment later.
-        let old = self.fleet.store.get(self.id.as_str()).map(|record| record.phase);
-        let old = old.filter(|old| old.is_active() && *old != phase);
-        if old.is_some() && phase == VmPhase::Busy {
-            self.fleet.job_began(&self.id);
-        }
-        if old == Some(VmPhase::Busy) {
-            self.fleet.jobs_ended(&self.id);
-        }
-        self.fleet.update(&self.id, |record| {
-            if record.phase.is_active() {
-                if record.phase == VmPhase::Busy && phase != VmPhase::Busy {
-                    forget_jobs(record);
-                }
-                record.phase = phase;
-                record.awaiting_job = None;
-            }
-        });
+        self.fleet.enter(&self.id, phase);
     }
 
     fn check(&self) -> Result<(), LifecycleError> {

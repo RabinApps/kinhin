@@ -60,7 +60,7 @@ writes to memory, so a slow collector never holds it up. `telemetry_status` answ
 - With `persist`, the queue has files of its own in `telemetry-queue/`. What the other version left there is not sent.
 - Attributes of metrics and spans are redacted, as the log is. A metric has at most 2000 series; the rest are added up in one with `otel.metric.overflow`.
 - The gauges are shown once more when the engine ends, so no fleet looks alive after a stop.
-- Not emitted, because the feature does not exist here yet: the warm pool, the size and pruning of the cache, the disk of a runner, and container pools.
+- Not emitted, because the feature does not exist here yet: the size and pruning of the cache, the disk of a runner, and container pools.
 
 ### Healing in Rust
 

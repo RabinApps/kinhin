@@ -77,6 +77,7 @@ impl Machine {
             find: Arc::new(move |name| programs.contains(&name).then(|| name.into())),
             runner: self.runner.clone(),
             redactor: Arc::new(LogRedactor::new().unwrap()),
+            search_path: None,
         };
         let asker = LinuxHost {
             root: self.folder.path().to_owned(),

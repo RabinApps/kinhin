@@ -86,7 +86,7 @@ async fn a_wrong_command_line_has_the_exit_code_2() {
         &["image", "digest"],
         &["image", "update", "--check", "--apply"],
         &["image", "update", "--image", "ci", "--all"],
-        &["image", "list", "--runtime", "container"],
+        &["image", "list", "--runtime", "podman"],
         &["image", "prepare", "--linux"],
         &["image", "delete"],
         &["update", "--check", "--yes"],

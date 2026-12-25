@@ -1,5 +1,5 @@
 //! `image list`, `image delete` and `image prune`. `ImageListCommand.swift`, `ImageDeleteCommand.swift` and
-//! `ImagePruneCommand.swift`, for Docker and Tart.
+//! `ImagePruneCommand.swift`.
 
 use std::collections::BTreeMap;
 
@@ -50,14 +50,22 @@ impl<'a> From<&'a InstalledImage> for Entry<'a> {
         Self {
             name: &image.name,
             present: true,
-            required: false,
+            required: image.is_required,
             role: role(image),
-            runtime: image.runtime.as_str(),
+            runtime: title(image.runtime),
             size_gb: image.size_gb,
             stale: false,
             toolchains: Some(image.toolchains.as_slice()).filter(|toolchains| !toolchains.is_empty()),
             used_by: &image.used_by,
         }
+    }
+}
+
+/// What the user calls `runtime`, as in the flags of `image prepare`.
+const fn title(runtime: RuntimeId) -> &'static str {
+    match runtime {
+        RuntimeId::AppleContainer => "container",
+        other => other.as_str(),
     }
 }
 
@@ -73,8 +81,26 @@ fn remedy(images: &Images, runtime: RuntimeId, name: &str) -> String {
             format!("kinhin image prepare --image {name}")
         }
         RuntimeId::Tart => "kinhin image prepare".to_owned(),
+        RuntimeId::AppleContainer => container_remedy(images, name),
         _ if docker == LINUX_IMAGE => "kinhin image prepare --docker".to_owned(),
         _ => format!("kinhin image prepare --docker --target {docker}"),
+    }
+}
+
+fn container_remedy(images: &Images, name: &str) -> String {
+    let prepare = "kinhin image prepare --container";
+    // A runtime lists each image with its tag.
+    let name = name.strip_suffix(":latest").unwrap_or(name);
+    let pools = images.container.iter().flat_map(|container| &container.named_pools);
+    let mut names = pools
+        .filter(|pool| pool.image == name)
+        .filter_map(|pool| pool.name.as_ref());
+    if let Some(pool) = names.next() {
+        format!("{prepare} --pool {pool}")
+    } else if name == LINUX_IMAGE {
+        prepare.to_owned()
+    } else {
+        format!("{prepare} --target {name}")
     }
 }
 
@@ -101,6 +127,10 @@ impl Section {
                 vms.map(|bake| bake.target.as_str()).collect()
             }
             RuntimeId::Tart => Vec::new(),
+            RuntimeId::AppleContainer => {
+                let bakes = images.containers.iter();
+                bakes.map(|bake| bake.linux.target.as_str()).collect()
+            }
             _ => vec![&images.bake.target],
         };
         let is_missing = |name: &&str| problem.is_none() && !installed.iter().any(|image| image.is_named(name));
@@ -125,7 +155,7 @@ impl Section {
             present: false,
             required: false,
             role: "base",
-            runtime: self.runtime.as_str(),
+            runtime: title(self.runtime),
             size_gb: None,
             stale: false,
             toolchains: None,
@@ -135,7 +165,7 @@ impl Section {
     }
 
     fn print(&self, images: &Images, output: &mut Output) {
-        output.print(&format!("{} images:", self.runtime.as_str()));
+        output.print(&format!("{} images:", title(self.runtime)));
         if let Some(problem) = &self.problem {
             output.print(&format!("  not listed — {problem}"));
             return;
@@ -171,8 +201,8 @@ pub(super) async fn list(
     let runtimes = if chosen.is_empty() {
         images.runtimes()
     } else {
-        let is_chosen = |runtime: &RuntimeId| chosen.iter().any(|name| name == runtime.as_str());
-        [RuntimeId::Tart, RuntimeId::Docker]
+        let is_chosen = |runtime: &RuntimeId| chosen.iter().any(|name| name == title(*runtime));
+        [RuntimeId::Tart, RuntimeId::Docker, RuntimeId::AppleContainer]
             .into_iter()
             .filter(is_chosen)
             .collect()
@@ -184,10 +214,10 @@ pub(super) async fn list(
     if is_json {
         let totals = sections
             .iter()
-            .filter_map(|section| Some((section.runtime.as_str(), section.total()?)));
+            .filter_map(|section| Some((title(section.runtime), section.total()?)));
         let problems = sections
             .iter()
-            .filter_map(|section| Some((section.runtime.as_str(), section.problem.clone()?)));
+            .filter_map(|section| Some((title(section.runtime), section.problem.clone()?)));
         output.print_json(&Report {
             images: sections.iter().flat_map(Section::entries).collect(),
             total_gb: totals.collect(),
@@ -228,7 +258,7 @@ async fn all_installed(
         if is_blind {
             return Err(error.into());
         }
-        output.warn(&format!("the images of {} are left out: {error}", runtime.as_str()));
+        output.warn(&format!("the images of {} are left out: {error}", title(runtime)));
     }
     Ok(installed)
 }
@@ -288,7 +318,7 @@ pub(super) async fn delete(
         output.print(&format!(
             "  {}  ({}, {})",
             image.name,
-            image.runtime.as_str(),
+            title(image.runtime),
             role(image)
         ));
     }
@@ -325,13 +355,13 @@ pub(super) async fn prune(
         output.print(&format!(
             "  {}  ({}, local){}",
             image.name,
-            image.runtime.as_str(),
+            title(image.runtime),
             size.unwrap_or_default()
         ));
     }
     let is_kept = |image: &&InstalledImage| image.is_owned && !image.is_configured && !image.used_by.is_empty();
     for image in installed.iter().filter(is_kept) {
-        let runtime = image.runtime.as_str();
+        let runtime = title(image.runtime);
         output.print(&format!("  kept {} ({runtime}) — {}", image.name, users(image)));
     }
     if chosen.is_empty() {

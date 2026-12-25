@@ -45,6 +45,8 @@ pub struct Input {
     pub default_runtime: RuntimeId,
     /// How many instances each runtime may have. One that is missing has no limit of its own.
     pub runtime_caps: BTreeMap<RuntimeId, i64>,
+    /// How many VMs of macOS there may be, on a host with VMs. `None` for no limit of their own.
+    pub macos_vms: Option<MacosVms>,
     /// The runtimes that start nothing for now, after repeated failures.
     pub held_runtimes: BTreeSet<RuntimeId>,
     /// The configured size of one instance, for the runtimes capped by count. An instance that was started larger takes
@@ -117,6 +119,15 @@ impl SingleRunnerTargets {
     }
 }
 
+/// How many VMs of macOS run at once, which macOS itself limits for all images together.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MacosVms {
+    /// The most of them.
+    pub most: i64,
+    /// The Tart images that are known to be Linux ("" is the base image). A VM of any other counts.
+    pub linux_images: BTreeSet<String>,
+}
+
 /// The accounts whose runners stay outside the guest. They claim no warm VM and cannot use every runtime.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OutsideRunners {
@@ -161,6 +172,7 @@ impl Input {
             runtimes: BTreeSet::new(),
             default_runtime,
             runtime_caps: BTreeMap::new(),
+            macos_vms: None,
             held_runtimes: BTreeSet::new(),
             shapes: BTreeMap::new(),
             min_idle: BTreeMap::new(),

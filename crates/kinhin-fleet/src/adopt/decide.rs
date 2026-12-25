@@ -6,13 +6,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_domain::{Forge, ForgeRunner, HostOs, VmPhase, VmRecord, counted};
+use kinhin_domain::{Forge, ForgeRunner, VmPhase, VmRecord, counted};
 
-use crate::isolation::{UNFIT, is_strict};
+use crate::isolation::is_strict;
 use crate::lifecycle::Entry;
 use crate::parts::Timings;
 use crate::refusals::Refusals;
-use crate::settings::Settings;
+use crate::settings::{Settings, Systems};
 
 /// What a forge knows about its runners.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -32,8 +32,8 @@ pub(super) struct Finding<'a> {
     pub(super) names: Vec<String>,
     pub(super) settings: &'a Settings,
     pub(super) refusals: &'a Refusals,
-    /// The system in the VMs, if it is known.
-    pub(super) guest: Option<HostOs>,
+    /// The systems in the VMs.
+    pub(super) systems: &'a Systems,
     pub(super) timings: &'a Timings,
     /// The forge of its account; `None` while that is not attached.
     pub(super) forge: Option<&'a Arc<dyn Forge>>,
@@ -123,8 +123,8 @@ impl Finding<'_> {
         if is_strict(self.record) && self.record.phase == VmPhase::Registering {
             return Decision::Delete("its runner may have run a job already".to_owned());
         }
-        if !self.settings.accepts(self.record, self.refusals, self.guest) {
-            return Decision::Delete(UNFIT.to_owned());
+        if let Some(reason) = self.settings.misfit(self.record, self.refusals, self.systems) {
+            return Decision::Delete(reason.to_owned());
         }
         drive(forge, Entry::Found, VmPhase::Booting)
     }

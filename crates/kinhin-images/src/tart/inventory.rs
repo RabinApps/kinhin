@@ -59,6 +59,7 @@ impl TartImages {
                 size_gb: vm.size_gb.and_then(|size| u64::try_from(size).ok()),
                 is_configured: is_target || bases.contains(&vm.name),
                 is_owned: record.is_some() || pulled.contains(&vm.name),
+                is_required: false,
                 used_by: if is_target { runners.clone() } else { Vec::new() },
                 toolchains: record.and_then(|record| record.toolchains.clone()).unwrap_or_default(),
                 name: vm.name,

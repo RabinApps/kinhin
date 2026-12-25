@@ -1,24 +1,27 @@
-//! The images of the containers and VMs, for the engine and for `kinhin image`. `ImageBuildService.swift`, for Docker and
-//! Tart.
+//! The images of the containers and VMs, for the engine and for `kinhin image`. `ImageBuildService.swift`.
+
+mod rollback;
 
 use std::collections::BTreeSet;
 use std::iter::once;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kinhin_config::{Config, DEFAULT_IMAGE, Docker, Guest, Image, ImageUpdateMode, LINUX_IMAGE};
+use kinhin_config::{Config, Container, DEFAULT_IMAGE, Docker, Guest, Image, ImageUpdateMode, LINUX_IMAGE};
 use kinhin_core::credentials::CredentialError;
 use kinhin_domain::{ForgeId, InstanceNaming, LinuxPlatform, RuntimeError, RuntimeId};
 use kinhin_fleet::ImageSource;
 use kinhin_images::{
-    BakedImages, Candidate, DockerBake, DockerImages, ImageError, ImageUpdates, InstalledImage, Refusal, Registry,
-    TartBake, TartImages, UpdateStatus, plan_deletion,
+    AppleBake, AppleImages, BakedImages, Candidate, DockerBake, DockerImages, ImageError, ImageUpdates, InstalledImage,
+    Refusal, Registry, TartBake, TartImages, UpdateStatus, container_image_key, plan_deletion,
 };
 use kinhin_runtimes::VmSource;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
-use super::{SetupError, Tokens, Workshop};
+pub use rollback::{NoRollback, Rollback};
+
+use super::{SetupError, Tokens, Workshop, usual_container};
 
 /// An image to look for a newer base of.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,7 +34,7 @@ pub struct FollowedImage {
     pub mode: ImageUpdateMode,
 }
 
-/// The images of the Docker and the Tart on this machine, and what the config says about them.
+/// The images of the runtimes on this machine, and what the config says about them.
 #[derive(Clone)]
 pub struct Images {
     /// What the image of the containers is made of.
@@ -40,6 +43,10 @@ pub struct Images {
     pub vm: TartBake,
     /// The same for each entry of `images:`.
     pub other_vms: Vec<TartBake>,
+    /// What each image of the Apple containers is made of. Empty without `container:`.
+    pub containers: Vec<AppleBake>,
+    /// `container:`, whose pools have those images.
+    pub container: Option<Container>,
     /// What to look for a newer version of: the images in the config that are not fixed to one version.
     pub followed: Vec<FollowedImage>,
     /// How instances are named.
@@ -60,7 +67,7 @@ impl Images {
             Arc::clone(&workshop.clock),
             workshop.log.clone(),
         );
-        let limit = config.as_ref().and_then(|config| config.guest.image_bake_timeout);
+        let limit = limit(config.as_ref());
         let vms = |config: &Config| {
             let bake = |image| TartBake::new(image, &config.guest);
             (bake(&config.image), config.images.iter().map(bake).collect())
@@ -70,6 +77,8 @@ impl Images {
             bake: DockerBake::new(docker, limit),
             vm,
             other_vms,
+            containers: containers(config.as_ref()),
+            container: config.as_ref().and_then(|config| config.container.clone()),
             followed: config.as_ref().map(followed).unwrap_or_default(),
             naming: workshop.naming.clone(),
             docker: docker.clone(),
@@ -79,11 +88,25 @@ impl Images {
         }
     }
 
-    /// The runtimes on this machine that have images.
+    /// The runtimes on this machine that have images. Apple's `container` is one when the config uses it or it is
+    /// installed.
     #[must_use]
     pub fn runtimes(&self) -> Vec<RuntimeId> {
         let vms = self.tart().is_ok().then_some(RuntimeId::Tart);
-        vms.into_iter().chain([RuntimeId::Docker]).collect()
+        let apple = self.apple();
+        let apple = apple.is_ok_and(|apple| self.container.is_some() || apple.is_installed());
+        let apple = apple.then_some(RuntimeId::AppleContainer);
+        vms.into_iter().chain([RuntimeId::Docker]).chain(apple).collect()
+    }
+
+    /// What `container:` says about the image `image`, or what is usual without that section.
+    #[must_use]
+    pub fn container_bake(&self, image: &str) -> AppleBake {
+        let limit = limit(self.config.as_ref());
+        match &self.container {
+            Some(container) => AppleBake::new(container, image, limit),
+            None => AppleBake::new(&usual_container(), image, limit),
+        }
     }
 
     /// Whether the config runs jobs in VMs. Without one, they are what kinhin was made for.
@@ -110,6 +133,23 @@ impl Images {
         tart.prepare(bake, Registry, &forges, cancel).await
     }
 
+    /// The same for an image of Apple containers, from the base that is on this Mac if there is one.
+    ///
+    /// # Errors
+    /// Any [`ImageError`] but those of a registry, also when this is no Mac.
+    pub async fn prepare_container(&self, bake: &AppleBake, cancel: &CancellationToken) -> Result<(), ImageError> {
+        let (apple, forges) = (self.apple()?, self.forges().await?);
+        apple.prepare(bake, &forges, cancel).await
+    }
+
+    /// Removes the virtual machine in which Apple's `container` builds images, with its cache.
+    ///
+    /// # Errors
+    /// When it is still there, also when this is no Mac.
+    pub async fn remove_container_builder(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
+        self.apple()?.remove_builder(cancel).await
+    }
+
     /// Makes the Linux VM `name`, from which an image can be made.
     ///
     /// # Errors
@@ -132,12 +172,17 @@ impl Images {
         runtime: RuntimeId,
         cancel: &CancellationToken,
     ) -> Result<Vec<InstalledImage>, ImageError> {
-        if runtime == RuntimeId::Tart {
-            let configured: Vec<_> = self.vms().cloned().collect();
-            return self.tart()?.installed(&configured, &self.naming, cancel).await;
+        match runtime {
+            RuntimeId::Tart => {
+                let configured: Vec<_> = self.vms().cloned().collect();
+                self.tart()?.installed(&configured, &self.naming, cancel).await
+            }
+            RuntimeId::AppleContainer => self.apple()?.installed(&self.containers, cancel).await,
+            _ => {
+                let configured = [self.bake.target.as_str(), self.bake.base.reference.as_str()];
+                self.docker().installed(&configured, cancel).await
+            }
         }
-        let configured = [self.bake.target.as_str(), self.bake.base.reference.as_str()];
-        self.docker().installed(&configured, cancel).await
     }
 
     /// The images to remove when the user names `names`.
@@ -157,16 +202,22 @@ impl Images {
     /// # Errors
     /// [`ImageError::Deletion`] with those that are still there, and any error of a runtime itself.
     pub async fn remove(&self, images: &[InstalledImage], cancel: &CancellationToken) -> Result<(), ImageError> {
-        let (vms, others): (Vec<_>, Vec<_>) = images.iter().partition(|image| image.runtime == RuntimeId::Tart);
-        let names = |images: Vec<&InstalledImage>| -> Vec<String> {
-            images.into_iter().map(|image| image.name.clone()).collect()
+        let names = |runtime: RuntimeId| -> Vec<String> {
+            let images = images.iter().filter(|image| image.runtime == runtime);
+            images.map(|image| image.name.clone()).collect()
         };
         let mut failures = Vec::new();
+        let vms = names(RuntimeId::Tart);
         if !vms.is_empty() {
-            still_there(self.tart()?.remove(&names(vms), cancel).await, &mut failures)?;
+            still_there(self.tart()?.remove(&vms, cancel).await, &mut failures)?;
         }
-        if !others.is_empty() {
-            still_there(self.docker().remove(&names(others), cancel).await, &mut failures)?;
+        let docker = names(RuntimeId::Docker);
+        if !docker.is_empty() {
+            still_there(self.docker().remove(&docker, cancel).await, &mut failures)?;
+        }
+        let containers = names(RuntimeId::AppleContainer);
+        if !containers.is_empty() {
+            still_there(self.apple()?.remove(&containers, cancel).await, &mut failures)?;
         }
         if failures.is_empty() {
             Ok(())
@@ -190,6 +241,12 @@ impl Images {
             .outside
             .tart_images(self.config.as_ref(), self.baked.clone());
         tart.ok_or_else(|| RuntimeError::from(kinhin_runtimes::Error::TartNeedsMac).into())
+    }
+
+    fn apple(&self) -> Result<AppleImages, ImageError> {
+        let outside = &self.workshop.outside;
+        let apple = outside.apple_images(self.container.as_ref(), self.baked.clone());
+        apple.ok_or_else(|| RuntimeError::from(kinhin_runtimes::Error::ContainerNeedsMac).into())
     }
 
     /// The forges of the accounts that have a token. One that cannot be read is an error: without it, the image would
@@ -219,6 +276,11 @@ impl ImageSource for Images {
 
     async fn update(&self, image: &str, cancel: &CancellationToken) -> Result<(), ImageError> {
         let forges = self.forges().await?;
+        let mut containers = self.containers.iter();
+        if let Some(bake) = containers.find(|bake| container_image_key(&bake.linux.target) == image) {
+            let apple = self.apple()?;
+            return apple.update(bake.clone(), Registry, &forges, cancel).await;
+        }
         // An image of Tart has its bare name as its key.
         match self.vms().find(|bake| bake.target == image) {
             Some(bake) => self.tart()?.update(bake, Registry, &forges, cancel).await,
@@ -230,6 +292,9 @@ impl ImageSource for Images {
         if let Ok(tart) = self.tart() {
             tart.sweep().await;
         }
+        if let Ok(apple) = self.apple() {
+            apple.sweep().await;
+        }
     }
 }
 
@@ -240,6 +305,18 @@ fn usual_vm() -> TartBake {
         ..Image::default()
     };
     TartBake::new(&image, &Guest::default())
+}
+
+/// `image_bake_timeout`, in seconds.
+fn limit(config: Option<&Config>) -> Option<i64> {
+    config.and_then(|config| config.guest.image_bake_timeout)
+}
+
+/// The images of the Apple containers in `config`.
+fn containers(config: Option<&Config>) -> Vec<AppleBake> {
+    let container = config.and_then(|config| config.container.as_ref());
+    let all = container.map(|container| AppleBake::all(container, limit(config)));
+    all.unwrap_or_default()
 }
 
 /// The images in `config` that are not fixed to one version.
@@ -260,7 +337,14 @@ fn followed(config: &Config) -> Vec<FollowedImage> {
             mode: usual,
         })
     });
-    vms.chain(docker).collect()
+    let containers = containers(Some(config)).into_iter().filter_map(|bake| {
+        Some(FollowedImage {
+            image: Candidate::container(&bake)?,
+            name: bake.linux.target,
+            mode: usual,
+        })
+    });
+    vms.chain(docker).chain(containers).collect()
 }
 
 /// Adds the images that a runtime did not remove to `failures`. Any other error ends the whole.
@@ -322,7 +406,8 @@ mod tests {
         let config = apple_config(&format!(
             "image: vm\nbase_image: ubuntu\nimage_updates: {{mode: approve}}\nimages: [{{name: other, base_image: debian, \
              labels: [other], update: auto}}, {{name: fixed, base_image: 'ghcr.io/me/a@sha256:{digest}', labels: \
-             [fixed]}}]\ndocker: {{image: runner}}\nruntimes: {{default: tart}}\n"
+             [fixed]}}]\ndocker: {{image: runner}}\ncontainer: {{image: runner, pools: {{a: {{}}, b: {{image: b, labels: [b], base_image: \
+             'ubuntu@sha256:{digest}'}}}}}}\nruntimes: {{default: tart}}\n"
         ));
         let followed = super::followed(&config).into_iter();
         let followed: Vec<_> = followed
@@ -332,6 +417,7 @@ mod tests {
             ("vm", "vm", ImageUpdateMode::Approve),
             ("other", "other", ImageUpdateMode::Auto),
             ("runner", "docker:runner", ImageUpdateMode::Approve),
+            ("runner", "container:runner", ImageUpdateMode::Approve),
         ];
         assert_eq!(
             followed,

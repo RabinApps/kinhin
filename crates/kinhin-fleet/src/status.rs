@@ -112,6 +112,10 @@ pub struct QueuedJob {
     pub position: usize,
     /// Where it is going to run.
     pub pool: RuntimeId,
+    /// The image of its VM, when it runs in one that may run it.
+    pub image: Option<String>,
+    /// Why no VM can run it, for a pinned job that asks for labels which no image has. It is no demand.
+    pub unservable: Option<String>,
     /// Whether the user wants it to run next.
     pub pinned: bool,
 }

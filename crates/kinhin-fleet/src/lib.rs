@@ -40,6 +40,7 @@ mod sweep;
 mod teardown;
 mod telemetry;
 mod usage;
+mod warm;
 
 pub use connect::{HttpConnector, TokenSource};
 pub use engine::Engine;

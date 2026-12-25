@@ -20,6 +20,7 @@ kinhin-runtimes.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
@@ -27,6 +28,5 @@ tokio-util.workspace = true
 [dev-dependencies]
 async-trait.workspace = true
 kinhin-testkit.workspace = true
-tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 wiremock.workspace = true

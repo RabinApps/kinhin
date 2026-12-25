@@ -16,6 +16,17 @@ case "$command" in
         ;;
     exec)
         # docker exec -i NAME /bin/bash -ls, with the script on standard input
+        case "$1 $2" in
+            # A question about the container that an image is made in.
+            kinhin-prepare-tmp-*) exit 0 ;;
+            "-i kinhin-prepare-tmp-"*)
+                # A step of the image, which says something and can take for ever.
+                cat >/dev/null
+                echo "step in $2"
+                if [ -e "$KINHIN_FAKE_DOCKER/hangs" ]; then exec sleep 600; fi
+                exit 0
+                ;;
+        esac
         cat >/dev/null
         if [ ! -e "$KINHIN_FAKE_DOCKER/registered-$2" ]; then
             : >"$KINHIN_FAKE_DOCKER/registered-$2"
@@ -24,8 +35,13 @@ case "$command" in
         ;;
     rm)
         # docker rm --force NAME
-        name="$2"
+        for name in "$@"; do :; done
         rm -f "${containers:?}/${name:?}"
+        ;;
+    # What an image is made of, and what it becomes.
+    image) echo "sha256:$(printf '%064d' 0)" ;;
+    commit)
+        if [ -e "$KINHIN_FAKE_DOCKER/is-full" ]; then echo "no space left on device" >&2; exit 1; fi
         ;;
     *) echo "unknown command: $command" >&2; exit 1 ;;
 esac

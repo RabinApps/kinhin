@@ -114,7 +114,7 @@ impl Workshop {
     }
 
     /// Does `work`, which can wait for the disk or the system, away from the async threads.
-    pub(super) async fn away<T: Send + 'static>(
+    pub(crate) async fn away<T: Send + 'static>(
         &self,
         work: impl FnOnce(&Self) -> T + Send + 'static,
     ) -> Result<T, Refusal> {

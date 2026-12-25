@@ -1,5 +1,7 @@
 //! `image prepare`. `ImageCommand.swift`.
 
+mod container;
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -10,7 +12,7 @@ use kinhin_domain::{LinuxPlatform, RuntimeId};
 use tokio_util::sync::CancellationToken;
 
 use super::Halt;
-use crate::arguments::{NotYet, Prepare};
+use crate::arguments::Prepare;
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
 
@@ -21,9 +23,12 @@ pub(super) async fn prepare(
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    if let Some(what) = missing_part(&order.not_yet) {
-        let text = format!("this version of kinhin cannot make {what}: that takes the Swift engine");
+    if order.not_yet.project.is_some() {
+        let text = "this version of kinhin cannot make the image of a project: that takes the Swift engine";
         return Err(Failure::new(text, USAGE).into());
+    }
+    if order.apple.container {
+        return container::prepare(images, order, cancel, output).await;
     }
     if order.docker {
         return prepare_docker(images, order, cancel, output).await;
@@ -44,17 +49,6 @@ pub(super) async fn prepare(
         }
     }
     Ok(0)
-}
-
-/// The images that Swift makes and this version does not.
-const fn missing_part(asked: &NotYet) -> Option<&'static str> {
-    if asked.container {
-        Some("the images of Apple container")
-    } else if asked.project.is_some() {
-        Some("the image of a project")
-    } else {
-        None
-    }
 }
 
 /// What the command line says about the images of VMs.
@@ -165,7 +159,9 @@ async fn prepare_docker(
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    let bake = with_flags(images.bake.clone(), order)?;
+    let mut bake = images.bake.clone();
+    LINUX_IMAGE.clone_into(&mut bake.target);
+    let bake = with_flags(bake, &order, ("--docker-image", order.docker_image.as_deref()))?;
     if bake.platform.is_emulated(host::facts().arch) {
         output.warn(emulation_notice(bake.platform));
     }
@@ -189,25 +185,30 @@ const fn emulation_notice(platform: LinuxPlatform) -> &'static str {
     }
 }
 
-/// `bake` as the command line changes it.
-fn with_flags(mut bake: DockerBake, order: Prepare) -> Result<DockerBake, Failure> {
-    if let Some(image) = &order.docker_image {
-        usable("--docker-image", image.trim())?;
+/// `bake` as the command line changes it. `source` is what a flag says that it is made from, and the name of the flag.
+fn with_flags(
+    mut bake: DockerBake,
+    order: &Prepare,
+    (flag, source): (&str, Option<&str>),
+) -> Result<DockerBake, Failure> {
+    if let Some(image) = source {
+        usable(flag, image.trim())?;
         bake.base = BaseImage::choose(&[Some(image)]);
     }
-    let target = order.target.unwrap_or_else(|| LINUX_IMAGE.to_owned());
-    usable("--target", &target)?;
-    bake.target = target;
-    if let Some(platform) = order.platform {
-        bake.platform = LinuxPlatform::from_config_value(&platform).ok_or_else(|| {
+    if let Some(target) = &order.target {
+        usable("--target", target)?;
+        bake.target.clone_from(target);
+    }
+    if let Some(platform) = &order.platform {
+        bake.platform = LinuxPlatform::from_config_value(platform).ok_or_else(|| {
             let text = format!("--platform must be linux/arm64 or linux/amd64, got \"{platform}\"");
             Failure::new(text, USAGE)
         })?;
     }
-    if let Some(timeout) = order.timeout {
-        bake.step_timeout = step_timeout(&timeout)?;
+    if let Some(timeout) = &order.timeout {
+        bake.step_timeout = step_timeout(timeout)?;
     }
-    bake.provision_script = order.provision_script.or(bake.provision_script);
+    bake.provision_script = order.provision_script.clone().or(bake.provision_script);
     Ok(bake)
 }
 

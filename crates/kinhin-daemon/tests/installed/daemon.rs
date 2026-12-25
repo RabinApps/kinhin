@@ -42,6 +42,15 @@ pub fn with_tasks(tasks: i64) -> Value {
     fleet
 }
 
+/// A daemon that makes an image, or does no more work.
+pub fn at_work(is_working: bool) -> Value {
+    let mut fleet = with_tasks(0);
+    if is_working {
+        fleet["machineJob"] = json!("prepare_image");
+    }
+    fleet
+}
+
 impl FakeDaemon {
     /// Answers `status` with each of these in turn, then with the last.
     pub fn new(statuses: impl IntoIterator<Item = Said>) -> Self {

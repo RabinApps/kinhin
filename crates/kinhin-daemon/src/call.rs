@@ -2,6 +2,7 @@
 //! `Daemon+Handler.swift`.
 
 mod config_edit;
+mod job;
 mod task;
 
 use std::time::Duration;
@@ -23,6 +24,7 @@ use serde::de::DeserializeOwned;
 use crate::wire::describe;
 
 pub use config_edit::ConfigChange;
+pub use job::MachineJob;
 pub use task::TaskChange;
 
 /// How long a drain asked for over the RPC lasts unless it is asked for again: whoever waits for it may be killed and
@@ -189,6 +191,20 @@ pub enum Call {
     SetupStatus,
     /// Answers a `RuntimesStatusReply`.
     RuntimesStatus,
+    /// Starts long work. Answers a `JobStartReply` at once.
+    JobStart(MachineJob),
+    /// Answers a `JobStatusReply`, or nothing when there was no job yet.
+    JobStatus {
+        /// The job, or the newest one.
+        id: Option<String>,
+        /// How many lines of its output the client has seen.
+        after_line: u64,
+    },
+    /// Asks long work to end. Does not wait for that.
+    JobCancel {
+        /// The job.
+        id: String,
+    },
     /// Answers a `CredentialStatusReply`.
     CredentialStatus,
     /// Stores a token and lets the fleet use it. Answers a `CredentialSetReply`.
@@ -304,6 +320,10 @@ const NEEDS_TARGET: Undecodable = Undecodable::Payload(r#"expected {"forge": "gi
 const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
+const NEEDS_WORK: Undecodable = Undecodable::Payload(
+    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"} or {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}"#,
+);
+const NEEDS_PLACE: Undecodable = Undecodable::Payload(r#"expected {"id"?: "...", "afterLine"?: 0}"#);
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
 const NEEDS_PERMISSION: Undecodable = Undecodable::Payload("expected {\"allowed\": bool}");
 const NEEDS_NOTHING: Undecodable = Undecodable::Payload("expected {}");
@@ -378,6 +398,11 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::AllowOwnUserSandbox => payload.permission(),
         RpcMethod::SetupStatus => Ok(Call::SetupStatus),
         RpcMethod::RuntimesStatus => Ok(Call::RuntimesStatus),
+        RpcMethod::JobStart => payload.read().and_then(job::start).ok_or(NEEDS_WORK),
+        // Wrong parameters are no reason to show another job than the client meant.
+        RpcMethod::JobStatus if request.payload.is_some() => payload.read().map(job::status).ok_or(NEEDS_PLACE),
+        RpcMethod::JobStatus => Ok(job::NEWEST),
+        RpcMethod::JobCancel => payload.read().map(job::cancel).ok_or(NEEDS_ID),
         RpcMethod::CredentialStatus => Ok(Call::CredentialStatus),
         RpcMethod::CredentialSet => payload.credential(),
         RpcMethod::CredentialDelete => payload

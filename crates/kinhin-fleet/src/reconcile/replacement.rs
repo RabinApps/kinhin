@@ -4,8 +4,9 @@ use kinhin_domain::VmRecord;
 use kinhin_plan::scale::Plan;
 
 use super::demand::Demand;
+use super::scale::pool_of;
 use crate::fleet::Fleet;
-use crate::isolation::runtime_of;
+use crate::isolation::{pool_name, runtime_of};
 
 /// What replaces an instance.
 pub(crate) enum Replacement {
@@ -24,7 +25,7 @@ impl Fleet {
     }
 
     /// What replaces the instance of `record`, which is retiring. Nothing but its account, its runtime and its
-    /// container pool tells the instances of this engine apart.
+    /// container pool or image tells the instances of this engine apart.
     pub(crate) fn replacement(&self, record: &VmRecord) -> Replacement {
         let mut input = self.plan_input(&Demand::default());
         let runtime = runtime_of(record);
@@ -34,7 +35,7 @@ impl Fleet {
                 && other.retiring != Some(true)
                 && other.platform == record.platform
                 && runtime_of(other) == runtime
-                && other.pool == record.pool
+                && pool_name(other) == pool_name(record)
         });
         let names: Vec<_> = others.flat_map(|other| self.runner_names(other)).collect();
         if !names.is_empty() {
@@ -49,7 +50,7 @@ impl Fleet {
             || Plan::make(&input)
                 .slots
                 .iter()
-                .any(|slot| slot.runtime == runtime && slot.pool == record.pool)
+                .any(|slot| slot.runtime == runtime && pool_of(slot) == pool_name(record))
         {
             Replacement::Coming
         } else {

@@ -37,6 +37,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_bootstrap::vm::{LOGIN_PATH, remove_runner_script, shared_guest_script, strict_guest_script};
 use kinhin_core::executable::find;
+use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
     CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, OutputSink, RegistrationGuest,
     RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
@@ -60,8 +61,6 @@ const TART_HOME: &str = "TART_HOME";
 pub struct TartSettings {
     /// The `tart` command, when it is not to be looked for (`tart_path`).
     pub binary: Option<PathBuf>,
-    /// The image of the fleet's VMs, which [`Runtime::pools_without_image`] looks for.
-    pub image: Option<String>,
     /// Every VM reaches the internet only (`tart_softnet`). A strict one always does.
     pub softnet: bool,
     /// The CPUs of each VM.
@@ -84,7 +83,6 @@ impl TartSettings {
     pub const fn new(state: PathBuf) -> Self {
         Self {
             binary: None,
-            image: None,
             softnet: false,
             cpus: 4,
             memory_gb: 8,
@@ -182,6 +180,12 @@ impl TartRuntime {
         self.guest_os(name).await != Some(HostOs::Linux)
     }
 
+    /// Where Tart keeps its VMs.
+    fn home(&self) -> PathBuf {
+        let home = self.settings.tart_home.clone();
+        home.unwrap_or_else(|| self.host.home.join(".tart"))
+    }
+
     fn find(&self, name: &str, configured: Option<&PathBuf>) -> Option<PathBuf> {
         let configured = configured.map(PathBuf::as_path);
         find(&*self.host.files, name, configured, self.host.path.as_deref(), &[])
@@ -271,6 +275,8 @@ impl TartRuntime {
     }
 }
 
+/// The most bytes of the description of a VM. Its hardware model takes a few hundred.
+const MAX_DESCRIPTION: u64 = 64 * 1024;
 /// How Tart says that there is no such VM.
 const GONE: &[&str] = &["does not exist", "not found", "no such"];
 /// How long a command may take that changes something small.
@@ -412,14 +418,23 @@ impl Runtime for TartRuntime {
         }
     }
 
-    /// Its only pool has no name, so the answer has that of the image. Tart gets one from a registry by itself.
-    async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
-        let local = self.settings.image.as_deref().filter(|image| !image.contains('/'));
-        let Some(image) = local else {
+    /// Tart gets one from a registry by itself.
+    async fn vm_images_missing(&self, images: &[String]) -> Result<BTreeSet<String>, RuntimeError> {
+        let local = images.iter().map(String::as_str).filter(|image| !image.contains('/'));
+        let local: Vec<_> = local.collect();
+        if local.is_empty() {
             return Ok(BTreeSet::new());
-        };
-        let missing = self.missing_images(&[image]).await?;
+        }
+        let missing = self.missing_images(&local).await?;
         Ok(missing.into_iter().map(str::to_owned).collect())
+    }
+
+    /// The description of the VM. Tart gives each clone a hardware address of its own while the one it came from has it, and
+    /// a new image is a clone that is made beside the old one.
+    async fn vm_image_version(&self, image: &str) -> Option<String> {
+        let file = self.home().join("vms").join(image).join("config.json");
+        let text = read_bounded(&*self.host.files, &file, MAX_DESCRIPTION).ok()?;
+        String::from_utf8(text).ok()
     }
 
     /// The pin of its host key goes last: until the VM is gone, a log that is still followed must not connect without it.

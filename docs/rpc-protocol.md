@@ -172,6 +172,9 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `task_analyze` | `{"path"}` | `TaskAnalyzeReply`: `{"task", "languages", "tools", "warnings"}` | Proposes a task for the project in a folder of this machine. Reads files only and runs nothing, not even git. Saves nothing |
 | `task_check` | `{"task", "replaces"?, "secretValues"?}` | `TaskCheckReply`: `{"id"}` | Tries a task that is not saved, isolated as a run of it would be. `task_cancel` stops it |
 | `task_check_report` | `{"id"}` | `TaskCheckReportReply`: `{"report"?}` | How a check went. No `report` while it goes on. This daemon keeps the last 32 |
+| `job_start` | `{"kind", "runtime"?, "method"?, "image"?}` | `JobStartReply`: `{"id"}` | Starts long work on the machine and answers at once ([below](#long-work-on-the-machine)) |
+| `job_status` | optional `{"id"?, "afterLine"?}` (absent = the newest, from its first line) | `JobStatusReply` or none | How far it is, and its output after a line; no payload when there was no job yet. Any other id is an error |
+| `job_cancel` | `{"id"}` | none | Asks it to end and does not wait. One that has ended stays as it is. Any other id is an error |
 
 - **Tasks:** they need no engine, only a config that loads. While it does not load, the tasks of the last good one go on. A change of `tasks:` counts within seconds, without
   `reload_config`. `masked` in a task is true when something in `run` or `env` looked like a credential and is hidden, so do not save those texts back.
@@ -192,7 +195,7 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   file is YAML with a value of the right kind under each key, so that a setup or a repair can go on from it. Otherwise it is absent, and in one rare case without a `problem`: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
-  On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, and `image`.
+  On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, `image`, and `image-NAME` for each of `images:`.
   `setupProblem` is the same reason as in `host_info`.
 - **`hostRuntime`, `sandbox` and `security` in `doctor`:** the routes to the machine itself, the task sandbox, and what weakens isolation: a runtime or kernel with a known escape, plain http, and
   accounts that `strict` refuses. `hostRuntime` is absent when no route needs it.
@@ -238,6 +241,28 @@ boot and for one that a client asked for. Swift gives up after the first attempt
 - **`blocked`** and `unsupported`: the tool cannot run on this machine, and the text says why.
 - **`options` and `installOptions`:** the same ways to install the tool, the best one first. `method` is what `kinhin setup repair docker --method` takes. `command` is absent when only the user can
   install it, from `manualURL`. `needsHomebrew` belongs to `command`; `homebrew` in the answer says whether it is there. `needsTerminal`: it asks for a password.
+
+### Long work on the machine
+A request may take 120 seconds and an image build takes up to an hour, so `job_start` answers with an id and `job_status` tells the rest. A job here is work on this machine, not a CI job.
+
+| `kind` | Parameters | What it does |
+|---|---|---|
+| `install` | `runtime`: `docker`, `appleContainer` or `tart`. `method?`: one of the `options` of `setup_status`; absent = the best one | Installs the tool with Homebrew. For a Tart that is there without Softnet it adds Softnet |
+| `start_container_service` | none | Starts the service of Apple's `container`, with the kernel that its makers recommend, and looks whether it works |
+| `prepare_image` | `runtime`: `docker`, and on a Mac also `tart` or `appleContainer`. `image?`: a name in the config; absent = the main one | Makes the image of the runners again, as `kinhin image prepare` does |
+
+- **What a client can choose** is in this table. It never sends a command, a path or an address.
+- **One at a time.** A second `job_start` is an error that names the work that goes on. So is one that cannot work here: no Homebrew, a way to install that asks for a password, an image that the
+  config does not have. What goes wrong later is a job with `state: failed`.
+- **`state`:** `running`, then `succeeded`, `failed` or `cancelled`. Ask again until it is not `running`; treat a value you do not know as ended. `endedAt` is there from then on.
+- **`lines` and `nextLine`:** send the last `nextLine` as `afterLine` to get only what is new. Lines are masked and have no escape sequences; of a progress bar the last state is one line. The daemon
+  keeps the newest 2,000 lines, at most 256 KB. `droppedLines` says how many of those after `afterLine` are gone.
+- **`problem`** says why it failed, and `command` what the user can run in a terminal instead. An image has no `command`.
+- **After `job_cancel`** the commands end with all that they started, and what an image was being made in is removed. The image from before stays. The state is `running` until that is done. What Homebrew
+  had installed by then stays. Work that was finished just before is `succeeded`.
+- **An ended job** can be asked for as long as it is among the last 8. They end with the daemon and are forgotten: an id of an earlier daemon is an error.
+- **A restart:** `machineJob` in `status` has the `kind` while a job goes on. `kinhin daemon restart` waits for it and then refuses, as for tasks; `--force` cancels it. During a drain `job_start` is an error.
+  When the daemon ends, it cancels the job and gives it 8 seconds to clean up.
 
 ### Tokens
 A token goes in and never comes out: no answer, error or log line has one, not even its first characters.
@@ -334,8 +359,8 @@ Special cases:
   while a task is running, answering `running:false` with a `startup` alert. Every other method answers
   `error: "no engine (rebuild failed) — fix the config and edit again"`.
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
-  `configChanged` and `startRetryAt` (Rust daemon only), `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
-  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue),
+  `configChanged`, `startRetryAt` and `machineJob` (Rust daemon only), `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
+  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue; `image` is the image of the VM that a job gets, and `unservable` says why none can run a pinned one),
   `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `lastError`, `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
   `host`, `capacityByRuntime`, `healing`, `forges` (array of `{account, forge, attributesByRepo}`, sorted by account: the
   forge accounts the engine serves; `attributesByRepo` is true when requeue and skip cover the whole forge rather than one repository). `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.
@@ -388,6 +413,9 @@ fails when the file is stale or does not match what the Swift encoders write, an
 | `replace_token` | `expected {"pat": "..."}` |
 | `replace_gitea_token`, `replace_forgejo_token` | `expected {"token": "..."}` |
 | `replace_account_token` | `expected {"account": "...", "token": "..."}` |
+| `job_start` | The three forms that it takes |
+| `job_status` | `expected {"id"?: "...", "afterLine"?: 0}` |
+| `job_cancel` | `expected {"id": "..."}` |
 | `bench_start` | `expected benchmark options` (every non-optional `BenchmarkOptions` field is required) |
 
 Client-side errors (not on the wire): socket missing ("is `kinhin daemon` running?"), path too long, timeout, response too large.

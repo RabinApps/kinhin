@@ -93,11 +93,19 @@ fn a_job_two_accounts_see_counts_once() {
     assert_eq!(names(&merged), [("a", vec!["x", "y"]), ("c", vec!["x"])]);
 }
 
+fn on(runtime: RuntimeId) -> Place {
+    Place {
+        runtime,
+        image: None,
+        unservable: None,
+    }
+}
+
 /// One workflow that was started twice, on a forge that gives its jobs ids and on one that does not.
 #[test]
 fn no_two_jobs_share_an_id() {
     let ids = |jobs: &str| {
-        let listed = waiting(&[answer("a", true, jobs)], |_| RuntimeId::Docker);
+        let listed = waiting(&[answer("a", true, jobs)], |_, _| on(RuntimeId::Docker));
         listed.into_iter().map(|job| job.id).collect::<Vec<_>>()
     };
     assert_eq!(ids("x@r/one#1 x@r/one#2"), ["a#1", "a#2"]);
@@ -115,12 +123,9 @@ fn the_oldest_job_is_first_and_one_without_a_date_last() {
         answer("a", true, "undated@r/one new@r/one#7+30 old@r/two+10"),
         answer("b", false, "middle@r/three+20"),
     ]);
-    let listed = waiting(&answers, |job| {
-        if job.name == "new" {
-            RuntimeId::Host
-        } else {
-            RuntimeId::Docker
-        }
+    let listed = waiting(&answers, |_, job| {
+        let is_new = job.name == "new";
+        on(if is_new { RuntimeId::Host } else { RuntimeId::Docker })
     });
     let shown: Vec<_> = listed.iter().map(|job| (job.position, job.id.as_str())).collect();
     let expected = [
@@ -159,7 +164,7 @@ fn a_job_that_was_given_to_an_account_no_longer_waits() {
         names(&answers),
         [("a", vec!["undated", "late", "old", "new"]), ("b", vec!["late"])]
     );
-    let shown = waiting(&answers, |_| RuntimeId::Docker);
+    let shown = waiting(&answers, |_, _| on(RuntimeId::Docker));
     let shown: Vec<_> = shown.iter().map(|job| job.name.as_str()).collect();
     assert_eq!(shown, ["old", "new"]);
     assert_eq!(by_repo(&answers), Some(BTreeMap::from([("r/one".to_owned(), 2)])));

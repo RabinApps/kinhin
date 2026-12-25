@@ -42,6 +42,12 @@ impl IdleKey {
         }
     }
 
+    /// The Tart image or the container pool; `None` for the base image and for a whole runtime.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        Some(self.name.as_str()).filter(|name| !name.is_empty())
+    }
+
     pub(super) fn member(&self) -> Member<'_> {
         Member::new(self.runtime, &self.name)
     }
@@ -125,5 +131,9 @@ mod tests {
             ["appleContainer/z", "docker", "host", "tart", "tart/a"]
         );
         assert!(IdleKey::image("a") < IdleKey::image("b"));
+        assert_eq!(
+            (IdleKey::image("a").name(), IdleKey::image("").name()),
+            (Some("a"), None)
+        );
     }
 }

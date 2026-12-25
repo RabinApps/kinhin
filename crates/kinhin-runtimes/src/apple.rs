@@ -31,7 +31,7 @@ use kinhin_domain::{
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::firewall::FirewallImages;
+use crate::firewall::{FirewallImages, init_image};
 use crate::tool::{Tool, says};
 use crate::{ContainerNetworks, Error, Host, OrphanSweep, Services};
 
@@ -162,6 +162,15 @@ impl AppleContainerRuntime {
         let mut missing = images.to_vec();
         missing.retain(|image| !found.iter().any(|name| is_image(name, image)));
         Ok(missing)
+    }
+
+    /// The init image that the installed command starts every virtual machine with. Without it nothing runs, so it is not
+    /// to be removed; [`firewall_init_image`](crate::firewall_init_image) names the one that kinhin makes of it.
+    ///
+    /// # Errors
+    /// When the command does not say which it is.
+    pub async fn init_image(&self, cancel: &CancellationToken) -> Result<String, RuntimeError> {
+        init_image(&self.tool()?, cancel).await
     }
 
     fn pool(&self, route: &RepoRoute) -> Result<&ApplePool, Error> {

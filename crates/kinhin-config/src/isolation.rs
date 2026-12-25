@@ -9,6 +9,7 @@ use kinhin_domain::{ForgeId, IsolationMode};
 use crate::accounts::Account;
 use crate::config::Config;
 use crate::error::Result;
+use crate::images::Image;
 use crate::projects;
 use crate::value::listed;
 
@@ -101,7 +102,10 @@ impl Config {
             )
         });
         let single = [
-            (self.tart_enabled && self.image.is_linux(), "Linux Tart VMs"),
+            (
+                self.tart_enabled && self.tart_images().any(Image::is_linux),
+                "Linux Tart VMs",
+            ),
             (self.enabled_pools().next().is_some(), "Apple containers"),
             (self.enabled_docker().is_some(), "Docker containers"),
         ];
@@ -120,14 +124,14 @@ impl Config {
         shared.into_iter().chain(note).collect()
     }
 
-    /// Whether several strict runners share each macOS VM, as far as the config says. The system in a VM is only known
+    /// Whether several strict runners share each VM of a macOS image, as far as the config says. The system in a VM is only known
     /// once Tart was asked.
     #[must_use]
     pub fn shares_strict_vms(&self) -> bool {
         self.fleet.runners_per_vm > 1
             && self.has_strict_runner()
             && self.tart_enabled
-            && !self.image.is_linux()
+            && self.tart_images().any(|image| !image.is_linux())
             && self.accounts.iter().all(Account::can_share_strict_vm)
     }
 }

@@ -118,6 +118,9 @@ async fn a_runtime_measures_nothing_unless_it_says_so() {
 async fn a_runtime_has_one_pool_and_leaves_nothing_unless_it_says_so() {
     let runtime = Minimal { present: None };
     assert_eq!(runtime.pools_without_image().await.unwrap(), BTreeSet::new());
+    let missing = runtime.vm_images_missing(&["base".to_owned()]).await.unwrap();
+    assert_eq!(missing, BTreeSet::new());
+    assert_eq!(runtime.vm_image_version("base").await, None);
     assert!(!runtime.keeps_runner_outside(&id("kinhin-1")));
     let now = Timestamp::from_reference_seconds(0.0).unwrap();
     runtime.sweep_leftovers(Duration::ZERO, now).await.unwrap();

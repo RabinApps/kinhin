@@ -12,6 +12,7 @@ use super::repair::Setback;
 use crate::fleet::Fleet;
 use crate::isolation::instance_of_runner;
 use crate::lock::lock;
+use crate::warm::is_pooled;
 
 /// Why the engine removes them.
 const REASON: &str = "healing: the fleet stayed idle past healing.idle_grace";
@@ -34,7 +35,7 @@ impl Fleet {
         let candidates = self.reclaimable();
         let mut is_taken = false;
         for (id, record) in &candidates {
-            is_taken = is_taken || !self.is_still_idle(id, record).await;
+            is_taken = is_taken || !(is_pooled(record) || self.is_still_idle(id, record).await);
         }
         let (mut removed, mut kept) = (Vec::new(), None);
         for (id, _) in &candidates {
@@ -69,7 +70,12 @@ impl Fleet {
 
     async fn reclaim_one(self: &Arc<Self>, id: &InstanceId, run: &CancellationToken) -> Reclaimed {
         let record = self.store.get(id.as_str()).filter(|_| !run.is_cancelled());
-        let served = record.filter(|_| self.is_idle(false)).and_then(|record| {
+        let record = record.filter(|_| self.is_idle(false));
+        // No forge knows a warm VM, so only the engine could give it a job.
+        if record.is_some() && self.give_back_warm(id) {
+            return self.remove_reclaimed(id).await;
+        }
+        let served = record.and_then(|record| {
             let forge = record.platform.as_deref().and_then(|account| self.forge(account));
             forge.map(|forge| (record, forge))
         });
@@ -85,6 +91,10 @@ impl Fleet {
                 return Reclaimed::Kept;
             }
         }
+        self.remove_reclaimed(id).await
+    }
+
+    async fn remove_reclaimed(self: &Arc<Self>, id: &InstanceId) -> Reclaimed {
         let mut changes = self.board.changes();
         self.schedule_teardown(id, REASON);
         // Its watch may have seen the runners go and begun this first, so the end is awaited in a way that fits both.

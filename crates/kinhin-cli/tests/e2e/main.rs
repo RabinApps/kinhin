@@ -4,4 +4,5 @@
 #![cfg(unix)]
 
 mod host;
+mod jobs;
 mod scenarios;

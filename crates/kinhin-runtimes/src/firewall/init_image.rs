@@ -39,7 +39,7 @@ struct VmInit {
 }
 
 /// The init image that the installed `container` uses.
-pub(super) async fn reference(tool: &Tool, cancel: &CancellationToken) -> Result<String, RuntimeError> {
+pub(crate) async fn reference(tool: &Tool, cancel: &CancellationToken) -> Result<String, RuntimeError> {
     let command = tool.command(["system", "property", "list", "--format", "json"], PROPERTIES_TIMEOUT);
     let result = tool.run(&command, cancel).await?;
     if let Some(reference) = in_properties(&result.stdout).filter(|_| result.succeeded()) {
