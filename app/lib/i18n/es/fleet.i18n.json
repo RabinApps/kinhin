@@ -20,7 +20,8 @@
     "requeue": "Reponer en cola",
     "skip": "Omitir",
     "moveUp": "Subir",
-    "moveDown": "Bajar"
+    "moveDown": "Bajar",
+    "stopTrying": "Dejar de intentarlo"
   },
   "actionNamed": {
     "start": "Iniciar la flota",
@@ -35,7 +36,8 @@
     "viewJob": "Ver trabajo {name}",
     "requeue": "Reponer en cola los trabajos en cola de {account}",
     "skip": "Omitir los trabajos en cola de {account}",
-    "dismissDisk": "Descartar el aviso de presión de disco"
+    "dismissDisk": "Descartar el aviso de presión de disco",
+    "stopTrying": "Dejar de intentar iniciar la flota"
   },
   "actionFailed": {
     "start": "No se pudo iniciar la flota",
@@ -46,7 +48,8 @@
     "pinJob": "No se pudo fijar {name}",
     "unpinJob": "No se pudo quitar «Ejecutar siguiente» de {name}",
     "requeue": "No se pudieron reponer en cola los trabajos en cola",
-    "skip": "No se pudieron omitir los trabajos en cola"
+    "skip": "No se pudieron omitir los trabajos en cola",
+    "useConfig": "No se pudo usar la nueva configuración"
   },
   "notes": {
     "checking": "Comprobando la flota…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "Esta compilación de kinhin no puede instalar el daemon en segundo plano. Ejecuta `kinhin daemon` en un terminal para iniciarlo.",
     "configProblem": "El cambio de configuración se guardó, pero no se pudo aplicar: {reason}. La flota sigue usando la configuración anterior.",
     "updateDaemon": "Ejecuta `kinhin daemon install` en Terminal para usar la versión de esta app.",
-    "updateDaemonMachine": "Ejecuta `kinhin daemon install` en un terminal para usar la versión de esta app."
+    "updateDaemonMachine": "Ejecuta `kinhin daemon install` en un terminal para usar la versión de esta app.",
+    "retry": "kinhin volverá a intentar iniciarse por sí solo a las {time}. No tienes que hacer nada.",
+    "configChanged": "config.yaml se cambió fuera de la app y aún no está en uso. La flota sigue usando la configuración anterior.",
+    "useConfig": "Usar la nueva configuración"
   },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",

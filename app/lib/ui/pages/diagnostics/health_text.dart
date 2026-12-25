@@ -3,13 +3,14 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../models/isolation_overview.dart';
 import '../../../schema/doctor_report.dart';
+import '../../words/common_words.dart';
 import '../../words/doctor_words.dart';
 import 'diagnostics_text.dart';
 
 /// One check as the page shows it.
 final class CheckView {
   /// Creates the view.
-  const CheckView(this.title, this.details, {required this.ok, this.warning});
+  const CheckView(this.title, this.details, {required this.ok, this.warning, this.command});
 
   /// What was checked.
   final String title;
@@ -22,6 +23,9 @@ final class CheckView {
 
   /// What to know about it although it works.
   final String? warning;
+
+  /// What to type in a terminal to repair it, where the app cannot.
+  final String? command;
 }
 
 /// The words of the checks. They follow the rows of `DiagnosticsModel` in the SwiftUI app.
@@ -51,10 +55,24 @@ extension HealthText on Translations {
           if (!tools.ok) ?tools.fix,
         ], ok: tools.ok),
       if (report.tart case final tart?)
-        CheckView(t.tart, [
-          [if (tart.ok) t.healthy else tart.state, ?tart.version].join(' · '),
-          if (tart.fix case final fix?) t.fix(command: fix),
-        ], ok: tart.ok),
+        CheckView(
+          t.tart,
+          [
+            [if (tart.ok) t.healthy else tart.state, ?tart.version].join(' · '),
+          ],
+          ok: tart.ok,
+          command: tart.fix,
+        ),
+      for (final check in report.tartChecks)
+        if (check.id == DoctorReport.imageCheck && !check.ok && report.tartChecks.first.ok)
+          CheckView(
+            check.title,
+            [check.detail.withoutTicks, runtimesPage.image.noTartImages],
+            ok: false,
+            command: tartList,
+          )
+        else
+          _inItsWords(check),
       if (report.baseImage case final image?)
         CheckView(
           t.baseImage,
@@ -88,8 +106,9 @@ extension HealthText on Translations {
           [
             hostRuntime.routes.join(', '),
             // Only the missing agent has a command; else it is the reason.
-            if (hostRuntime.fix case final fix?) hostRuntime.state == 'missing' ? t.fix(command: fix) : fix,
+            if (hostRuntime.state != 'missing') ?hostRuntime.fix,
           ],
+          command: hostRuntime.state == 'missing' ? hostRuntime.fix : null,
           ok: hostRuntime.ok,
           warning: hostRuntime.warning,
         ),
@@ -239,7 +258,7 @@ extension HealthText on Translations {
   }
 
   /// The titles and details of `checks` are the daemon's own.
-  CheckView _inItsWords(DoctorReplyCheck check) => CheckView(check.title, [check.detail], ok: check.ok);
+  CheckView _inItsWords(DoctorReplyCheck check) => CheckView(check.title, [check.detail.withoutTicks], ok: check.ok);
 
   /// The macOS users of strict sandboxed tasks: the `task user` line of `kinhin doctor`.
   CheckView _sandboxUsers(DoctorReplySandboxUser found) {
@@ -255,9 +274,9 @@ extension HealthText on Translations {
         else
           found.required ? t.usersNeeded : isolation.users.notInstalled,
         if (!ok) ...allProblems,
-        if (!ok && fix != null) diagnostics.checks.fix(command: fix),
-        // Nobody needs those that are not there.
       ],
+      command: ok ? null : fix,
+      // Nobody needs those that are not there.
       ok: ok ? true : (installed || found.required ? false : null),
       warning: ok && allProblems.isNotEmpty ? allProblems.join('\n') : null,
     );

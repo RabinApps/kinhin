@@ -23,6 +23,9 @@ final class FakeCli implements BundledCli {
   /// The time limits of the [runs].
   final List<Duration> timeLimits = [];
 
+  /// Prints a line of the last run that somebody listens to.
+  late void Function(String line) say;
+
   /// How many runs were asked to stop.
   int cancelled = 0;
 
@@ -30,10 +33,11 @@ final class FakeCli implements BundledCli {
   Future<bool> goesAway() async => isOnDiskImage;
 
   @override
-  CliRun run(List<String> arguments, {required Duration timeLimit}) {
+  CliRun run(List<String> arguments, {required Duration timeLimit, void Function(String line)? onLine}) {
     final line = arguments.join(' ');
     runs.add(line);
     timeLimits.add(timeLimit);
+    if (onLine != null) say = onLine;
     final stopped = Completer<CliResult>();
     return CliRun(
       Future.any([Future.sync(() => answer(line)), stopped.future]),

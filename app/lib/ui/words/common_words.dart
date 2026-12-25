@@ -5,6 +5,9 @@ import '../../rpc/rpc_failure.dart';
 import '../../schema/settings.dart';
 import '../../state/daemon_problem.dart';
 
+/// The command that lists the images of Tart.
+const tartList = 'tart list';
+
 /// Words that several pages use. A page's own words are in a file beside the page.
 extension CommonWords on Translations {
   /// Why the daemon gave no answer, as part of a sentence.

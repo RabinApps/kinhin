@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/desktop/fake_updater.dart';
 import 'package:kinhin_app/desktop/updater.dart';
-import 'package:kinhin_app/ui/system/update_controller.dart';
+import 'package:kinhin_app/state/update_controller.dart';
+import 'package:kinhin_app/ui/system/native_updates.dart';
 
 /// Answers only when the test says so.
 final class _SlowUpdater implements Updater {
@@ -32,7 +33,7 @@ void main() {
   final time = DateTime(2026, 12, 24, 9, 10);
 
   Future<UpdateController> begin(Updater? updater) async {
-    final controller = UpdateController(updater);
+    final controller = NativeUpdates(updater);
     await pumpEventQueue();
     return controller;
   }
@@ -92,7 +93,10 @@ void main() {
       ..find('0.9.3')
       ..finish()
       ..finish(failure: 'You are offline.');
-    expect(updates.state, isA<UpdateFailed>().having((state) => state.reason, 'reason', 'You are offline.'));
+    expect(
+      updates.state,
+      isA<UpdateFailed>().having((state) => '${state.failure}', 'failure', contains('You are offline.')),
+    );
     expect(updates.pendingVersion, '0.9.3');
   });
 

@@ -41,6 +41,8 @@ final class SocketChannel implements RpcChannel {
       id: ++_lastId,
       method: method,
       payload: payload == null ? null : Base64Json.encode(payload),
+      // The app has buttons. Where only a command helps, it shows that itself. An older daemon ignores this.
+      withoutCommands: true,
     );
     final socket = await _connect();
     final (RpcResponse, Object?) answer;

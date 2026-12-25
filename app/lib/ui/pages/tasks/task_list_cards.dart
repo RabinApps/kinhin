@@ -67,8 +67,12 @@ class TaskTiles extends StatelessWidget {
       (
         tiles.runningNow,
         tiles.tasks(n: overview.runningCount),
-        // Most machines never run a task in Docker, so it is only named while one does.
-        docker == 0 ? places : '$places · ${tiles.docker(n: docker)}',
+        [
+          if (overview.waitingCount > 0) tiles.waiting(n: overview.waitingCount),
+          places,
+          // Most machines never run a task in Docker, so it is only named while one does.
+          if (docker > 0) tiles.docker(n: docker),
+        ].join(' · '),
       ),
     ];
     return LayoutBuilder(
@@ -289,7 +293,7 @@ class _Columns extends StatelessWidget {
     final t = context.t;
     final text = Theme.of(context).textTheme;
     // Wider than designed where the words of a language need it, with the padding of a badge and of a button.
-    final states = _widest(context, _states.map(t.runStateWord), text.labelMedium!) + 18;
+    final states = _widest(context, [..._states.map(t.runStateWord), t.tasks.states.waiting], text.labelMedium!) + 18;
     final button = _widest(context, [t.tasks.runNow], text.labelLarge!) + 28;
     Widget cell(double width, Widget? child, {double least = 0}) => SizedBox(
       width: max(width * scale, least),
@@ -447,7 +451,7 @@ class _TableRow extends StatelessWidget {
                 ),
                 place: PlaceBadge(task.place),
                 next: Text(_nextRun(context, task, now), style: text.bodySmall),
-                last: RunStateBadge(task.lastRun?.status),
+                last: RunStateBadge(task.lastRun),
                 enabled: TaskSwitch(task),
                 action: RunNowButton(task, small: true),
               ),
@@ -472,7 +476,7 @@ class _BlockRow extends StatelessWidget {
     final isolationLine = t.tasks.list.line(
       place: t.placeWord(task.place),
       next: _nextRun(context, task, now),
-      last: t.runStateWord(task.lastRun?.status),
+      last: t.runWord(task.lastRun),
     );
     final danger = task.place == TaskListReplyTaskPlace.unisolated;
     final warns = task.place == TaskListReplyTaskPlace.unavailable;

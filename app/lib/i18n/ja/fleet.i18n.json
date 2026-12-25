@@ -20,7 +20,8 @@
     "requeue": "再キュー",
     "skip": "スキップ",
     "moveUp": "上へ",
-    "moveDown": "下へ"
+    "moveDown": "下へ",
+    "stopTrying": "再試行をやめる"
   },
   "actionNamed": {
     "start": "フリートを開始",
@@ -35,7 +36,8 @@
     "viewJob": "ジョブ {name} を表示",
     "requeue": "{account} の待機中ジョブを再キュー",
     "skip": "{account} の待機中ジョブをスキップ",
-    "dismissDisk": "ディスク逼迫の警告を閉じる"
+    "dismissDisk": "ディスク逼迫の警告を閉じる",
+    "stopTrying": "フリートの開始の再試行をやめる"
   },
   "actionFailed": {
     "start": "フリートを開始できませんでした",
@@ -46,7 +48,8 @@
     "pinJob": "{name} を固定できませんでした",
     "unpinJob": "{name} の「次に実行」を解除できませんでした",
     "requeue": "待機中のジョブを再キューできませんでした",
-    "skip": "待機中のジョブをスキップできませんでした"
+    "skip": "待機中のジョブをスキップできませんでした",
+    "useConfig": "新しい設定を使えませんでした"
   },
   "notes": {
     "checking": "フリートを確認中…",
@@ -59,7 +62,10 @@
     "startDaemonMachine": "この kinhin のビルドはバックグラウンドデーモンをインストールできません。ターミナルで `kinhin daemon` を実行して起動してください。",
     "configProblem": "設定の変更は保存されましたが、適用できませんでした: {reason}。フリートは以前の設定を使用し続けています。",
     "updateDaemon": "このアプリのバージョンを使用するには、ターミナルで `kinhin daemon install` を実行してください。",
-    "updateDaemonMachine": "このアプリのバージョンを使用するには、ターミナルで `kinhin daemon install` を実行してください。"
+    "updateDaemonMachine": "このアプリのバージョンを使用するには、ターミナルで `kinhin daemon install` を実行してください。",
+    "retry": "kinhin は {time} に自動でもう一度開始を試みます。操作は必要ありません。",
+    "configChanged": "config.yaml がアプリの外で変更されましたが、まだ使用されていません。フリートは以前の設定を使用し続けています。",
+    "useConfig": "新しい設定を使う"
   },
   "deleteInstance": {
     "title": "{id} を削除しますか?",

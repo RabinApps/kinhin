@@ -36,12 +36,25 @@ function Entries {
 
 # Runs Windows Installer without windows, and returns its exit code. 3010 means that it is done, and that a file in use goes
 # at the next start of Windows.
+$script:runs = 0
 function Installer($verb, $file) {
+    $script:runs++
     $log = "$work\msi.log"
     $process = Start-Process msiexec.exe -PassThru -ArgumentList @($verb, "`"$file`"", '/qn', '/norestart', '/l*v', "`"$log`"")
     if (-not $process.WaitForExit(300000)) { $process.Kill(); throw "FAIL: msiexec $verb did not end" }
     $process.WaitForExit()
+    Copy-Item $log "$work\msi-$($script:runs).log" -ErrorAction SilentlyContinue
     $process.ExitCode
+}
+# What the installer said about a file that it left behind, in each of its runs.
+function Explain($files) {
+    Write-Host "at the next start of Windows: $((AtRestart) -join ', ')"
+    foreach ($file in $files) {
+        foreach ($run in 1..$script:runs) {
+            Select-String -SimpleMatch $file.Name "$work\msi-$run.log" -ErrorAction SilentlyContinue |
+                Select-Object -First 5 | ForEach-Object { Write-Host "run ${run}: $($_.Line)" }
+        }
+    }
 }
 function Expect($code, $allowed, $text) {
     if ($code -in $allowed) { return }
@@ -108,6 +121,14 @@ try {
     $log = "$data\logs\kinhin-app.log"
     Check ((Test-Path $log) -and (Select-String -Quiet 'the app starts' $log)) 'the app did not get to its start'
     Ok 'the app and the daemon run'
+    # The installer cannot set aside a file that does not let itself be renamed: it leaves a copy behind.
+    $locked = @(Get-ChildItem -File "$app\data\flutter_assets\assets\icons" | Where-Object {
+            try { Rename-Item $_.FullName "$($_.Name).moved" } catch { return $true }
+            Rename-Item "$($_.FullName).moved" $_.Name
+            $false
+        })
+    Check ($locked.Count -eq 0) "the app keeps locked: $($locked.FullName -join ', ')"
+    Ok 'the app locks none of its icons'
 
     $installed = (Entries)[0].DisplayVersion
     Expect (Installer '/i' $Failing) @(1603) 'the upgrade that must fail'
@@ -145,6 +166,7 @@ try {
     # A file that the old app had open during the upgrade was set aside, and goes at the next start of Windows.
     $later = AtRestart
     $left = @(Get-ChildItem -Recurse -File $app -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notin $later })
+    if ($left.Count -gt 0) { Explain $left }
     Check ($left.Count -eq 0) "left behind: $($left.FullName -join ', ')"
     Check (-not (Test-Path $shortcut)) 'the start menu still has it'
     Check ((MachinePath) -eq $before) "the PATH was '$before' and is '$(MachinePath)'"

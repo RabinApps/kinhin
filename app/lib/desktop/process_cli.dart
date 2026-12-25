@@ -94,19 +94,24 @@ final class ProcessCli implements BundledCli {
   Future<bool> goesAway() => _goesAway;
 
   @override
-  CliRun run(List<String> arguments, {required Duration timeLimit}) {
+  CliRun run(List<String> arguments, {required Duration timeLimit, void Function(String line)? onLine}) {
     final stop = Completer<CliFailure>();
     void end(CliFailure why) {
       if (!stop.isCompleted) stop.complete(why);
     }
 
     return CliRun(
-      _run(arguments, stop.future, Timer(timeLimit, () => end(const CliTimedOut()))),
+      _run(arguments, stop.future, Timer(timeLimit, () => end(const CliTimedOut())), onLine),
       stop: () => end(const CliCancelled()),
     );
   }
 
-  Future<CliResult> _run(List<String> arguments, Future<CliFailure> stop, Timer limit) async {
+  Future<CliResult> _run(
+    List<String> arguments,
+    Future<CliFailure> stop,
+    Timer limit,
+    void Function(String line)? onLine,
+  ) async {
     CliFailure? stopped;
     Timer? kill;
     var hasEnded = false;
@@ -123,7 +128,7 @@ final class ProcessCli implements BundledCli {
       // It may be gone before this arrives.
       process.stdin.done.ignore();
       process.stdin.close().ignore();
-      final (output, errors) = (_Tail(process.stdout), _Tail(process.stderr));
+      final (output, errors) = (_Tail(process.stdout, onLine: onLine), _Tail(process.stderr));
       final code = await process.exitCode;
       // From here on its number may be that of another program.
       hasEnded = true;
@@ -155,13 +160,32 @@ final class ProcessCli implements BundledCli {
 
 /// The end of a stream of text.
 final class _Tail {
-  _Tail(Stream<List<int>> stream) {
-    done = stream.transform(const Utf8Decoder(allowMalformed: true)).forEach((part) {
-      text += part;
-      if (text.length > ProcessCli._keptOutput) text = text.substring(text.length - ProcessCli._keptOutput);
-    });
+  _Tail(Stream<List<int>> stream, {void Function(String line)? onLine}) {
+    // It also understands the line ends of Windows, and a line that comes in pieces.
+    final lines = onLine == null ? null : const LineSplitter().startChunkedConversion(_Lines(onLine));
+    done = stream
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .forEach((part) {
+          lines?.add(part);
+          text += part;
+          if (text.length > ProcessCli._keptOutput) text = text.substring(text.length - ProcessCli._keptOutput);
+        })
+        .whenComplete(() => lines?.close());
   }
 
   late final Future<void> done;
   String text = '';
+}
+
+/// Hands on each line.
+final class _Lines implements Sink<String> {
+  const _Lines(this._onLine);
+
+  final void Function(String line) _onLine;
+
+  @override
+  void add(String line) => _onLine(line);
+
+  @override
+  void close() {}
 }

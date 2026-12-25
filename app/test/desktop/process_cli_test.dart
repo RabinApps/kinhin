@@ -94,6 +94,23 @@ void main() {
     }
   }
 
+  test('its lines are heard while it runs, whole and without their ends', () async {
+    final lines = <String>[];
+    var ended = false;
+    final run = ProcessCli(program.path).run(
+      ['lines'],
+      timeLimit: long,
+      onLine: (line) {
+        expect(ended, isFalse);
+        lines.add(line);
+      },
+    );
+    final result = await run.result;
+    ended = true;
+    expect(lines, ['{"step":"download","fraction":0.5}', 'nö', 'last']);
+    expect(result.output, endsWith('last'), reason: 'and the whole output is there too');
+  });
+
   test('is stopped when it takes too long, or when the user asks', () async {
     final slow = ProcessCli(program.path);
     await expectLater(
@@ -186,6 +203,15 @@ Future<void> main(List<String> arguments) async {
       exit(4);
     case 'long':
       stdout.write('${'x' * 700000}end\n');
+      await stdout.flush();
+      exit(0);
+    case 'lines':
+      stdout.write('{"step":"down');
+      await stdout.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      stdout.write('load","fraction":0.5}\r\n');
+      await stdout.flush();
+      stdout.add(utf8.encode('nö\nlast'));
       await stdout.flush();
       exit(0);
     case 'wait':

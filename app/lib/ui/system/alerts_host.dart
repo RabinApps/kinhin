@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../desktop/app_window.dart';
 import '../../desktop/notifier.dart';
 import '../../i18n/translations.g.dart';
+import '../../state/command_updates.dart';
 import '../../state/daemon_controller.dart';
 import '../../state/fleet_alerts.dart';
 import '../../state/fleet_controller.dart';
@@ -15,10 +16,11 @@ import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../../state/task_alerts.dart';
 import '../../state/tasks_controller.dart';
+import '../../state/update_controller.dart';
 import '../pages/tasks/task_text.dart';
 import '../words/common_words.dart';
 
-/// Tells the user what happened to the fleet and the tasks while nobody was looking, for as long as the app runs.
+/// Tells the user what happened to the fleet, the tasks and the app's updates while nobody was looking, for as long as the app runs.
 ///
 /// A hidden window draws no frames, so this listens to them itself, and takes the words of the language at that
 /// moment instead of those of the last frame.
@@ -47,6 +49,7 @@ class _AlertsHostState extends State<AlertsHost> {
   late final DaemonController _daemon = context.read<DaemonController>();
   late final HostController _host = context.read<HostController>();
   late final SetupController _setup = context.read<SetupController>();
+  late final UpdateController _updates = context.read<UpdateController>();
   late final ShellModel _shell = context.read<ShellModel>();
 
   @override
@@ -54,6 +57,24 @@ class _AlertsHostState extends State<AlertsHost> {
     super.initState();
     _fleet.addListener(_observe);
     _tasks.addListener(_observeTasks);
+    _updates.addListener(_observeUpdates);
+  }
+
+  /// The updater of macOS tells of a release in a window of its own.
+  void _observeUpdates() {
+    final updates = _updates;
+    if (updates is! CommandUpdates) return;
+    if (updates.takeNews() case final version?) {
+      unawaited(
+        widget.notifier.show(
+          Notice(
+            title: t.system.updateFound(version: version),
+            body: t.system.updateHint,
+            onOpened: () => _open((shell) => shell.select(Section.settings)),
+          ),
+        ),
+      );
+    }
   }
 
   void _observe() {
@@ -61,7 +82,7 @@ class _AlertsHostState extends State<AlertsHost> {
     if (_setup.isNeeded ?? false) return;
     final FleetController(:failure, :value) = _fleet;
     // A daemon that is being replaced comes back, or its step ends and says so.
-    if (failure != null && _daemon.isBusy) return;
+    if (failure != null && (_daemon.isBusy || _updates.state is UpdateInstalling)) return;
     for (final alert in _alerts.observe(status: value, failure: failure)) {
       unawaited(widget.notifier.show(_notice(alert)));
     }
@@ -117,6 +138,7 @@ class _AlertsHostState extends State<AlertsHost> {
   void dispose() {
     _fleet.removeListener(_observe);
     _tasks.removeListener(_observeTasks);
+    _updates.removeListener(_observeUpdates);
     super.dispose();
   }
 

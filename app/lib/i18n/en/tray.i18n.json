@@ -20,7 +20,8 @@
     "queueAge": "queue age: {n}s old",
     "queueAgeStale": "queue age: {n}s old (stale — a forge poll failed or the engine is stopped)",
     "slowed": "checking every {seconds}s ({reason})",
-    "apiBudget": "forge API budget is running low; polling is slowed until it resets at {time}"
+    "apiBudget": "forge API budget is running low; polling is slowed until it resets at {time}",
+    "retry": "tries again by itself at {time}"
   },
   "instances": "VMs",
   "instancesMachine": "Instances",
@@ -47,5 +48,7 @@
   "upToDate": "  kinhin {version} (up to date)",
   "logs": "Open Logs",
   "support": "Support kinhin…",
-  "quit": "Quit"
+  "quit": "Quit",
+  "taskWaiting": "  Waiting: {name} · {place}",
+  "restart": "Restart kinhin to use {version}…"
 }

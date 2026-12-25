@@ -52,13 +52,25 @@ final class CheckingToken extends AccountStatus {
   const CheckingToken();
 }
 
-/// The forge does not accept the token.
+/// The forge gave nothing for the token: it does not accept it, or it did not answer at all.
 final class TokenRefused extends AccountStatus {
   /// Creates the status.
-  const TokenRefused(this.reason);
+  const TokenRefused(this.reason, {this.code});
 
   /// Why, in the forge's words.
   final String reason;
+
+  /// Which part of the connection to repair; null for a daemon that does not say.
+  final ForgeProbeCode? code;
+
+  /// Whether another token could help.
+  bool get blamesToken => switch (code) {
+    ForgeProbeCode.unreachable ||
+    ForgeProbeCode.serverError ||
+    ForgeProbeCode.rateLimited ||
+    ForgeProbeCode.insecureAddress => false,
+    _ => true,
+  };
 }
 
 /// The token works and is stored.
@@ -73,10 +85,13 @@ final class Connected extends AccountStatus {
 /// The forge said whether the token can manage runners for the account's scope.
 final class TokenChecked extends AccountStatus {
   /// Creates the status.
-  const TokenChecked(this.check);
+  const TokenChecked(this.check, {this.code});
 
   /// The verdict.
   final ForgeProbeCheck check;
+
+  /// What to repair when it is a bad one; null for a daemon that does not say.
+  final ForgeProbeCode? code;
 }
 
 /// The token is stored, and the fleet does not use it.

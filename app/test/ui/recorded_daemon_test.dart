@@ -101,7 +101,13 @@ void main() {
     final connect = find.byWidgetPredicate((it) => it is AppButton && it.label == 'Connect');
     daemon.answers['forge_probe'] = tokens['not_answering'];
     await press(tester, connect);
-    expect(find.textContaining("That token didn't work — Gitea did not answer: "), findsOneWidget);
+    expect(
+      find.textContaining(RegExp("^Gitea can't be reached at this address, .*\nGitea did not answer: ", dotAll: true)),
+      findsOneWidget,
+    );
+    daemon.answers['forge_probe'] = RecordedDaemon('signals').answers['token_refused'];
+    await press(tester, connect);
+    expect(find.textContaining('Gitea answers, but refuses this token.'), findsOneWidget);
     expect(daemon.calls.map((call) => call.$1), isNot(contains('credential_set')));
 
     daemon.answers['forge_probe'] = {
@@ -116,6 +122,38 @@ void main() {
     expect(find.widgetWithText(AppButton, 'Replace'), findsOneWidget);
     // Without a file there is no fleet that could use it, which the wizard is there for.
     expect(find.textContaining('config not found'), findsNothing);
+  });
+
+  testWidgets('a start that is tried again, a config.yaml changed by hand, and a run that waits', (tester) async {
+    final signals = RecordedDaemon('signals').answers;
+    final daemon = RecordedDaemon.withTasks()
+      ..answers['status'] = signals['blocked']
+      ..answers['start'] = signals['start_refused']
+      ..answers['reload_config'] = signals['reloaded']
+      ..answers['task_list'] = signals['waiting_list']
+      ..answers['task_detail'] = signals['waiting_detail'];
+    await openApp(tester, RpcKinhinClient(daemon), size: const Size(1000, 1600));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gitea did not answer'), findsOneWidget);
+    expect(find.textContaining('kinhin tries to start again by itself at '), findsOneWidget);
+    await press(tester, find.widgetWithText(AppButton, 'Start'));
+    expect(find.textContaining('the fleet did not start: '), findsOneWidget);
+    await press(tester, find.widgetWithText(AppButton, 'OK'));
+    expect(find.textContaining('config.yaml was changed outside the app'), findsNothing);
+    daemon.answers['status'] = signals['changed'];
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pumpAndSettle();
+    daemon.answers['status'] = signals['blocked'];
+    await press(tester, find.widgetWithText(AppButton, 'Use the new settings'));
+    expect(daemon.calls.map((call) => call.$1), contains('reload_config'));
+    expect(find.textContaining('config.yaml was changed outside the app'), findsNothing);
+
+    await goTo(tester, Section.tasks);
+    expect(find.textContaining('1 waiting · '), findsOneWidget);
+    shellOf(tester).showTask('boxed');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Waiting for a free slot · since '), findsOneWidget);
+    expect(find.textContaining('this Linux host fits 1'), findsOneWidget);
   });
 
   testWidgets('a job at work has its load and its estimates', (tester) async {

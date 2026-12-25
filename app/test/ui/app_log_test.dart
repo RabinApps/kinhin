@@ -21,7 +21,7 @@ import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
 import 'package:kinhin_app/ui/system/failure_host.dart';
 import 'package:kinhin_app/ui/system/login_switch.dart';
-import 'package:kinhin_app/ui/system/update_controller.dart';
+import 'package:kinhin_app/ui/system/native_updates.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -117,7 +117,7 @@ void main() {
 
   test('notes what an updater and the list of login items say', () async {
     final updater = FakeUpdater();
-    final updates = UpdateController(updater, log: log);
+    final updates = NativeUpdates(updater, log: log);
     await pumpEventQueue();
     updater
       ..finish()

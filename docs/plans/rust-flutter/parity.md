@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Updates of the macOS app (Sparkle, same feed and key) | Yes, not tried on a Mac | Yes, no daemon needed | A signed release build ([11](11-packaging-release.md#updates)); the build for tests exists |
 | Restart of the old daemon after an update | Yes, not tried on a Mac | Yes | A run on a Mac: the packages put the CLI in the bundle ([11](11-packaging-release.md#the-packages-as-they-are-built-now)) |
-| Updates on Linux and Windows. New: the Swift app has none there | No | Yes, against a stand-in server | The Updates card has to run `kinhin update` ([11](11-packaging-release.md#linux-and-windows)). Packages for both exist, not released |
+| Updates on Linux and Windows. New: the Swift app has none there | Yes ([how](flutter-architecture.md#updates-on-linux-and-windows)). Tried on Linux with a stand-in for the CLI; not tried on Windows | No, it needs the Rust CLI beside the app | A signed release with the packages of both, and a CLI with the key ([11](11-packaging-release.md#linux-and-windows)) |
 | Shortcuts and Siri: status, start, stop, pause, resume, delete a VM, diagnose a VM | Yes, not tried on a Mac | Yes | Nothing |
 | Shortcuts and Siri: turn auto-resume on and off | Yes, with the Rust daemon; not tried on a Mac | No | Nothing |
 | Shortcuts and Siri: run diagnostics | Yes, with the Rust daemon; not tried on a Mac | No | The parts that `doctor` of the Rust daemon does not check yet (E5) |

@@ -55,7 +55,29 @@
     "check": "Check for Updates…",
     "install": "Install Update…",
     "badge": "Update available",
-    "badgeHint": "Update available — kinhin {version}"
+    "badgeHint": "Update available — kinhin {version}",
+    "automatic": "Check for updates automatically",
+    "byPackage": "Download the package from the release page. Then run this in a terminal, in the folder with the download.",
+    "byCommand": "Run this in a terminal to install it.",
+    "releasePage": "Release page",
+    "downloading": "Downloading kinhin {version}…",
+    "installing": "Installing kinhin {version}…",
+    "cannotStop": "This can't be stopped any more. The system may ask for your permission.",
+    "installed": "kinhin {version} is installed. Restart kinhin to use it.",
+    "daemonOld": "The daemon is still the old version, because it was not restarted: {reason}",
+    "notInstalled": "The update was not installed: {reason}",
+    "cancelled": "The update was cancelled. Nothing was changed.",
+    "confirmTitle": "Install kinhin {version}?",
+    "confirmMessage": "The daemon restarts with the new version. Jobs of the fleet go on.",
+    "waits": {
+      "one": "{n} task run is going. The daemon waits for it to end before it restarts.",
+      "other": "{n} task runs are going. The daemon waits for them to end before it restarts."
+    },
+    "restart": "Restart kinhin",
+    "restartTitle": "Restart kinhin?",
+    "restartMessage": "Work that the app does itself is still going, such as installing a tool. It would stop.",
+    "restartFailed": "Couldn't restart kinhin",
+    "restartByHand": "Quit kinhin and open it again. {reason}"
   },
   "commandLine": {
     "title": "Command line tool",

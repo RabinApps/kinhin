@@ -137,7 +137,8 @@
     "byHand": "The app can't build images on this system yet. This command builds the image in a terminal.",
     "missingByHand": "The runner image isn't there yet, so jobs can't start. This command builds it in a terminal; the app sees it when it is done.",
     "startFailed": "Couldn't build the image",
-    "costTime": "20 to 60 minutes"
+    "costTime": "20 to 60 minutes",
+    "noTartImages": "This version of kinhin can't make Tart images. It can use one that is already on this Mac: write its name into config.yaml. This command lists them."
   },
   "rebuild": {
     "tartTitle": "Rebuild the runner image?",

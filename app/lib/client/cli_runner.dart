@@ -10,7 +10,7 @@ final class CliRunner {
   static const _usage = 2;
 
   /// The exit code of a command that was asked to stop: 128 and the number of SIGINT.
-  static const _cancelled = 130;
+  static const cancelled = 130;
 
   /// The CLI.
   final BundledCli cli;
@@ -18,13 +18,15 @@ final class CliRunner {
   CliRun? _running;
 
   /// Runs it with [arguments], and gives what it printed. Any other exit code than 0 is a failure, unless [allows] it.
+  /// [onLine] hears each line as it is printed.
   Future<CliResult> run(
     List<String> arguments, {
     required Duration timeLimit,
     bool Function(CliResult result)? allows,
+    void Function(String line)? onLine,
   }) async {
     if (cli.path == null) throw const CliMissing();
-    final run = _running = cli.run(arguments, timeLimit: timeLimit);
+    final run = _running = cli.run(arguments, timeLimit: timeLimit, onLine: onLine);
     final CliResult result;
     try {
       result = await run.result;
@@ -40,7 +42,7 @@ final class CliRunner {
     if (result.exitCode == 0 || (allows?.call(result) ?? false)) return result;
     final reason = _reasonIn(result.errors);
     throw switch (result.exitCode) {
-      _cancelled => const CliStopped(),
+      cancelled => const CliStopped(),
       // Every other refusal with this code is about the program or the machine, and has a reason to show.
       _usage when RegExp('unrecognized subcommand|unknown (?:sub)?command').hasMatch(reason) => const CliTooOld(),
       _ => DaemonRefused(reason.isEmpty ? '`kinhin ${arguments.join(' ')}` failed' : reason),

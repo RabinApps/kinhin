@@ -106,7 +106,8 @@
     },
     "places": "{sandboxed} en bac à sable · {vm} dans une VM · {unisolated} non isolées",
     "placesMachine": "{sandboxed} en bac à sable · {unisolated} non isolées",
-    "docker": "{n} dans Docker"
+    "docker": "{n} dans Docker",
+    "waiting": "{n} en attente"
   },
   "list": {
     "title": "Toutes les tâches",
@@ -133,7 +134,9 @@
   "running": {
     "since": "En cours · démarrée {time}",
     "retries": "{used} nouvelles tentatives utilisées sur {all}",
-    "note": "La sortie affiche les 500 lignes les plus récentes. Le journal complet est enregistré à la fin de l’exécution."
+    "note": "La sortie affiche les 500 lignes les plus récentes. Le journal complet est enregistré à la fin de l’exécution.",
+    "waiting": "En attente d’un emplacement libre · depuis {time}",
+    "slot": "L’exécution démarre d’elle-même dès qu’un emplacement se libère : {reason}"
   },
   "places": {
     "vm": "VM",
@@ -152,7 +155,8 @@
     "timedOut": "délai dépassé",
     "cancelled": "annulée",
     "skipped": "ignoré",
-    "missed": "manquée"
+    "missed": "manquée",
+    "waiting": "en attente"
   },
   "triggers": {
     "schedule": "planification",

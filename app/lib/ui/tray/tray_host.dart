@@ -20,12 +20,13 @@ import '../../state/settings_controller.dart';
 import '../../state/setup_controller.dart';
 import '../../state/shell_model.dart';
 import '../../state/tasks_controller.dart';
+import '../../state/update_controller.dart';
 import '../components/app_dialog.dart';
 import '../components/on_mac.dart';
 import '../components/run_action.dart';
 import '../pages/fleet/fleet_actions.dart' as fleet_actions;
 import '../sheets/support_sheet.dart';
-import '../system/update_controller.dart';
+import '../system/restart_app.dart';
 import '../words/common_words.dart';
 import 'tray_menu.dart';
 
@@ -107,7 +108,7 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
       _words,
       fleet: _fleet,
       config: _config,
-      mismatch: _settings.value?.mismatch,
+      mismatch: _updates.isReplacing ? null : _settings.value?.mismatch,
       daemonProblem: _daemon.problem,
       isDaemonBusy: _daemon.isBusy,
       tasks: _tasks.value,
@@ -170,7 +171,13 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   }
 
   @override
-  void update() => unawaited(_updates.check());
+  void update() => _updates.hasOwnWindows ? unawaited(_updates.check()) : openSettings();
+
+  @override
+  void restart() {
+    open();
+    unawaited(restartApp(context));
+  }
 
   @override
   void openSupport() {

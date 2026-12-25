@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../state/shell_model.dart';
+import '../../state/update_controller.dart';
 import '../components/basics.dart';
 import '../components/line_icon.dart';
 import '../sheets/support_sheet.dart';
-import '../system/update_controller.dart';
 import '../theme/colors.dart';
 
 /// A section's name.

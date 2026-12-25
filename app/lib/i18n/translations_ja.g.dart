@@ -772,6 +772,10 @@ class _Translations$system$ja extends Translations$system$en {
   String get servingJobs => 'kinhin が CI ジョブを処理中です';
   @override
   late final _Translations$system$failure$ja failure = _Translations$system$failure$ja._(_root);
+  @override
+  String updateFound({required Object version}) => 'kinhin ${version} が利用できます';
+  @override
+  String get updateHint => '「設定」を開いてインストールしてください。';
 }
 
 // Path: tasks
@@ -968,6 +972,10 @@ class _Translations$tray$ja extends Translations$tray$en {
   String get support => 'kinhin を支援…';
   @override
   String get quit => '終了';
+  @override
+  String taskWaiting({required Object name, required Object place}) => '  待機中: ${name} · ${place}';
+  @override
+  String restart({required Object version}) => 'kinhin を再起動して ${version} を使う…';
 }
 
 // Path: accounts.subtitle
@@ -1040,6 +1048,8 @@ class _Translations$accounts$status$ja extends Translations$accounts$status$en {
   String notSaved({required Object reason}) => '保存しませんでした — ${reason}';
   @override
   String notRemoved({required Object reason}) => '削除できませんでした — ${reason}';
+  @override
+  late final _Translations$accounts$status$probe$ja probe = _Translations$accounts$status$probe$ja._(_root);
 }
 
 // Path: accounts.card
@@ -1869,6 +1879,8 @@ class _Translations$fleet$actions$ja extends Translations$fleet$actions$en {
   String get moveUp => '上へ';
   @override
   String get moveDown => '下へ';
+  @override
+  String get stopTrying => '再試行をやめる';
 }
 
 // Path: fleet.actionNamed
@@ -1904,6 +1916,8 @@ class _Translations$fleet$actionNamed$ja extends Translations$fleet$actionNamed$
   String skip({required Object account}) => '${account} の待機中ジョブをスキップ';
   @override
   String get dismissDisk => 'ディスク逼迫の警告を閉じる';
+  @override
+  String get stopTrying => 'フリートの開始の再試行をやめる';
 }
 
 // Path: fleet.actionFailed
@@ -1931,6 +1945,8 @@ class _Translations$fleet$actionFailed$ja extends Translations$fleet$actionFaile
   String get requeue => '待機中のジョブを再キューできませんでした';
   @override
   String get skip => '待機中のジョブをスキップできませんでした';
+  @override
+  String get useConfig => '新しい設定を使えませんでした';
 }
 
 // Path: fleet.notes
@@ -1962,6 +1978,12 @@ class _Translations$fleet$notes$ja extends Translations$fleet$notes$en {
   String get updateDaemon => 'このアプリのバージョンを使用するには、ターミナルで `kinhin daemon install` を実行してください。';
   @override
   String get updateDaemonMachine => 'このアプリのバージョンを使用するには、ターミナルで `kinhin daemon install` を実行してください。';
+  @override
+  String retry({required Object time}) => 'kinhin は ${time} に自動でもう一度開始を試みます。操作は必要ありません。';
+  @override
+  String get configChanged => 'config.yaml がアプリの外で変更されましたが、まだ使用されていません。フリートは以前の設定を使用し続けています。';
+  @override
+  String get useConfig => '新しい設定を使う';
 }
 
 // Path: fleet.deleteInstance
@@ -3090,6 +3112,9 @@ class _Translations$runtimesPage$image$ja extends Translations$runtimesPage$imag
   String get startFailed => 'イメージをビルドできませんでした';
   @override
   String get costTime => '20〜60 分';
+  @override
+  String get noTartImages =>
+      'このバージョンの kinhin は Tart イメージを作成できません。この Mac にすでにあるイメージは使用できます。その名前を config.yaml に書いてください。次のコマンドで一覧を表示します。';
 }
 
 // Path: runtimesPage.rebuild
@@ -3582,6 +3607,47 @@ class _Translations$settings$updates$ja extends Translations$settings$updates$en
   String get badge => 'アップデートがあります';
   @override
   String badgeHint({required Object version}) => 'アップデートがあります — kinhin ${version}';
+  @override
+  String get automatic => 'アップデートを自動で確認';
+  @override
+  String get byPackage => 'リリースページからパッケージをダウンロードし、ダウンロードしたフォルダでターミナルから次のコマンドを実行してください。';
+  @override
+  String get byCommand => 'インストールするには、ターミナルで次のコマンドを実行してください。';
+  @override
+  String get releasePage => 'リリースページ';
+  @override
+  String downloading({required Object version}) => 'kinhin ${version} をダウンロード中…';
+  @override
+  String installing({required Object version}) => 'kinhin ${version} をインストール中…';
+  @override
+  String get cannotStop => 'もう停止できません。システムが許可を求めることがあります。';
+  @override
+  String installed({required Object version}) => 'kinhin ${version} がインストールされました。使用するには kinhin を再起動してください。';
+  @override
+  String daemonOld({required Object reason}) => 'デーモンは再起動されなかったため、まだ古いバージョンです: ${reason}';
+  @override
+  String notInstalled({required Object reason}) => 'アップデートはインストールされませんでした: ${reason}';
+  @override
+  String get cancelled => 'アップデートはキャンセルされました。何も変更されていません。';
+  @override
+  String confirmTitle({required Object version}) => 'kinhin ${version} をインストールしますか？';
+  @override
+  String get confirmMessage => 'デーモンは新しいバージョンで再起動します。フリートのジョブは続行されます。';
+  @override
+  String waits({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('ja'))(
+    n,
+    other: 'タスクの実行が ${n} 件進行中です。デーモンはその終了を待ってから再起動します。',
+  );
+  @override
+  String get restart => 'kinhin を再起動';
+  @override
+  String get restartTitle => 'kinhin を再起動しますか？';
+  @override
+  String get restartMessage => 'ツールのインストールなど、アプリ自身が行う作業がまだ続いています。再起動すると停止します。';
+  @override
+  String get restartFailed => 'kinhin を再起動できませんでした';
+  @override
+  String restartByHand({required Object reason}) => 'kinhin を終了して、もう一度開いてください。${reason}';
 }
 
 // Path: settings.commandLine
@@ -4403,6 +4469,8 @@ class _Translations$tasks$tiles$ja extends Translations$tasks$tiles$en {
       'サンドボックス ${sandboxed} · 分離なし ${unisolated}';
   @override
   String docker({required Object n}) => 'Docker ${n}';
+  @override
+  String waiting({required Object n}) => '${n} 件待機中';
 }
 
 // Path: tasks.list
@@ -4455,6 +4523,10 @@ class _Translations$tasks$running$ja extends Translations$tasks$running$en {
   String retries({required Object all, required Object used}) => '再試行 ${all} 回中 ${used} 回使用';
   @override
   String get note => '出力には最新の 500 行が表示されます。完全なログは実行の終了時に保存されます。';
+  @override
+  String waiting({required Object time}) => '空きスロットを待っています · ${time} から';
+  @override
+  String slot({required Object reason}) => 'スロットが空くと、実行は自動で始まります: ${reason}';
 }
 
 // Path: tasks.places
@@ -4503,6 +4575,8 @@ class _Translations$tasks$states$ja extends Translations$tasks$states$en {
   String get skipped => 'スキップ';
   @override
   String get missed => '逃した';
+  @override
+  String get waiting => '待機中';
 }
 
 // Path: tasks.triggers
@@ -5430,6 +5504,8 @@ class _Translations$tray$status$ja extends Translations$tray$status$en {
   String slowed({required Object seconds, required Object reason}) => '${seconds} 秒ごとに確認 (${reason})';
   @override
   String apiBudget({required Object time}) => 'フォージの API の残り回数が少なくなっています。${time} にリセットされるまで、確認の頻度を下げています';
+  @override
+  String retry({required Object time}) => '${time} に自動で再試行します';
 }
 
 // Path: accounts.status.stored
@@ -5456,6 +5532,30 @@ class _Translations$accounts$status$locked$ja extends Translations$accounts$stat
   String mac({required Object reason}) => 'キーチェーンエラー — ${reason}';
   @override
   String computer({required Object reason}) => '認証情報ストアのエラー — ${reason}';
+}
+
+// Path: accounts.status.probe
+class _Translations$accounts$status$probe$ja extends Translations$accounts$status$probe$en {
+  _Translations$accounts$status$probe$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String unreachable({required Object forge}) => 'このアドレスで ${forge} に接続できないため、トークンは確認されていません。サーバアドレスとこのマシンの接続を確認してください。';
+  @override
+  String tokenRefused({required Object forge}) => '${forge} は応答していますが、このトークンを拒否しました。新しいトークンを作成して貼り付けてください。';
+  @override
+  String missingPermission({required Object forge}) => '${forge} はこのトークンを認識していますが、権限が足りません。権限を追加するか、新しいトークンを作成してください。';
+  @override
+  String notFound({required Object forge}) => '${forge} には、この名前でトークンから見えるものがありません。名前、またはトークンのアクセス権を確認してください。';
+  @override
+  String rateLimited({required Object forge}) =>
+      '${forge} は現在これ以上のリクエストを受け付けていません。しばらく待ってからもう一度お試しください。トークンに問題はないかもしれません。';
+  @override
+  String serverError({required Object forge}) => '現在 ${forge} 側で問題が発生しています。あとでもう一度お試しください。トークンに問題はないかもしれません。';
+  @override
+  String get insecureAddress => 'このアドレスは暗号化されていないため、トークンは送信されませんでした。https:// で始まるアドレスを使用してください。';
 }
 
 // Path: accounts.card.gitHubHint

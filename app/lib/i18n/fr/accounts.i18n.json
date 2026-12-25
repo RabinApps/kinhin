@@ -36,7 +36,16 @@
     "notInUse": "Jeton enregistré ✓, mais la flotte ne l’utilise pas encore — {reason}",
     "tokenNotSaved": "Impossible d’enregistrer le jeton — {reason}",
     "notSaved": "Non enregistré — {reason}",
-    "notRemoved": "Impossible de retirer — {reason}"
+    "notRemoved": "Impossible de retirer — {reason}",
+    "probe": {
+      "unreachable": "{forge} est injoignable à cette adresse, le jeton n’a donc pas été vérifié. Vérifiez l’adresse du serveur et la connexion de cette machine.",
+      "tokenRefused": "{forge} répond, mais refuse ce jeton. Créez-en un nouveau et collez-le.",
+      "missingPermission": "{forge} reconnaît ce jeton, mais il lui manque une autorisation. Ajoutez l’autorisation ou créez-en un nouveau.",
+      "notFound": "{forge} ne trouve rien sous ce nom que le jeton puisse voir. Vérifiez le nom ou l’accès du jeton.",
+      "rateLimited": "{forge} n’accepte plus de requêtes pour l’instant. Patientez un peu et réessayez ; le jeton est peut-être bon.",
+      "serverError": "{forge} rencontre lui-même un problème en ce moment. Réessayez plus tard ; le jeton est peut-être bon.",
+      "insecureAddress": "Le jeton n’a pas été envoyé, car cette adresse n’est pas chiffrée. Utilisez-en une qui commence par https://."
+    }
   },
   "card": {
     "server": "Adresse du serveur",

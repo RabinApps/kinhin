@@ -21,10 +21,12 @@ import 'state/preferences_store.dart';
 import 'ui/system/failure_host.dart';
 
 /// Runs the app. A test makes its own services with [makeServices], because it cannot load the system's.
-/// When another [copy] runs already, this one goes with [leave]. The [environment] says where kinhin keeps its files.
-Future<void> main({
+/// When another copy runs already ([makeCopy]), this one goes with [leave]. The [environment] says where kinhin keeps its files.
+/// With `--after` and the number of a process in [arguments] it takes the place of that copy, after an update.
+Future<void> main(
+  List<String> arguments, {
   SystemServices Function() makeServices = nativeServices,
-  OnlyCopy? copy,
+  OnlyCopy Function(Directory folder, {int? after}) makeCopy = OnlyCopy.new,
   void Function(int) leave = exit,
   Map<String, String>? environment,
 }) async {
@@ -36,7 +38,8 @@ Future<void> main({
   final workingDirectory = Directory.current.path;
   final directory = Directory(supportDirectory(os: os, environment: environment, workingDirectory: workingDirectory));
   final services = makeServices();
-  if (!await (copy ?? OnlyCopy(directory)).claim(onOpen: () => services.window?.open())) return leave(0);
+  final copy = makeCopy(directory, after: OnlyCopy.afterIn(arguments));
+  if (!await copy.claim(onOpen: () => services.window?.open())) return leave(0);
   final log = AppLog(file: LogFile(Directory.fromUri(directory.absolute.uri.resolve('logs')), 'kinhin-app.log'));
   final failures = FailureRecord(log, directory);
   watchFailures(failures);

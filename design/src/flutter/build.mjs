@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js", "unchecked.js", "answers.js", "checks.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js", "unchecked.js", "answers.js", "checks.js", "signals.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -83,6 +83,12 @@ for (const theme of ["light", "dark"]) {
   // A source and a check in the form of a task. Rows 40 and 41, after everything else.
   add("Sheet / New Task from a source", "taskSource(640)", 640, 900, 40); add("Sheet / Check states", "taskChecks(640)", 640, 1400, 40); add("Confirm / Stop the check", 'confirm("Stop the check?", "Closing the form stops the check. It is a real run, so what it has done until now stays done.", "Stop and Close", true)', 360, 220, 40);
   n("New Task from a source", "taskSource(350)", 1100, 41); n("Check states", "taskChecks(350)", 1500, 41);
+  // Starts and settings that wait, runs without a slot, connections to repair, Tart without images; updates on Linux and Windows. Rows 42 to 44.
+  const signals = [["Fleet / Tries again by itself", "fleetRetries", 560], ["Fleet / Changed config", "fleetConfigChanged", 560], ["Tasks / Waiting for a slot", "tasksWaiting", 760], ["Accounts / Address or token", "probeAnswers", 760], ["Runtimes / Tart without images", "tartWithoutImages", 560], ["Diagnostics / Health with Tart", "doctorTart", 760]];
+  for (const [name, fn, h] of signals) { add(name, `${fn}(1000)`, 1000, h, 42); n(name.replace(" / ", " "), `${fn}(350)`, h, 43); }
+  add("Setup wizard / Step 2 without images", "setupWithoutImages(720)", 720, 520, 42); n("Setup step 2 without images", "setupWithoutImages(350)", 560, 43);
+  add("Updates by command / States 1000", "updatesSteps(1000)", 1584, 1300, 44); add("Updates by command / States 350", "updatesSteps(350)", 1106, 1300, 44);
+  add("Confirm / Install an update", 'confirm("Install kinhin 0.9.3?", "The daemon restarts with the new version. Jobs of the fleet go on. " + UPD_LOSE, "Install", false)', 360, 240, 44); add("Confirm / Restart kinhin", 'confirm("Restart kinhin?", "Work that the app does itself is still going, such as installing a tool. It would stop.", "Restart kinhin", false)', 360, 220, 44);
 }
 const filter = process.argv.slice(2);
 const only = (n) => !filter.length || filter.some((f) => n.toLowerCase().startsWith(f.toLowerCase()));

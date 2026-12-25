@@ -1,5 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
@@ -181,15 +182,16 @@ class _ImageBox extends StatelessWidget {
         ),
       ],
       buttons: [
-        BuildImageButton(
-          RuntimeId.tart,
-          image.name,
-          label: built ? words.images.rebuild : words.images.prepare,
-          built: built,
-          title: words.rebuild.namedTitle(name: image.name),
-          message: words.rebuild.namedMessage,
-          confirm: words.rebuild.confirm,
-        ),
+        if (context.select((RuntimesController runtimes) => runtimes.canBuild))
+          BuildImageButton(
+            RuntimeId.tart,
+            image.name,
+            label: built ? words.images.rebuild : words.images.prepare,
+            built: built,
+            title: words.rebuild.namedTitle(name: image.name),
+            message: words.rebuild.namedMessage,
+            confirm: words.rebuild.confirm,
+          ),
         AppButton(
           t.common.remove,
           semanticLabel: t.common.about(action: t.common.remove, name: image.name),

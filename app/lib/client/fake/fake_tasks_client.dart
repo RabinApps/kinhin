@@ -40,8 +40,11 @@ final class FakeTasksClient implements TasksClient {
   /// What a run prints.
   List<String> output = const ['starting…', 'fetching 214 assets…', 'halfway…', 'done · exit 0'];
 
-  /// Whether runs wait for a free slot, and print nothing.
-  bool waitsForSlot = false;
+  /// Whether runs do not go on, and print nothing.
+  bool isStuck = false;
+
+  /// While set, a run that starts waits for a free slot, for this reason.
+  String? noSlot;
 
   /// The exit code of the runs that start from now on.
   int exitCode = 0;
@@ -145,6 +148,7 @@ final class FakeTasksClient implements TasksClient {
     nextRun: task.enabled && task.task.schedule != null ? reportDate(_now().add(task.nextIn)) : null,
     lastRun: task.runs.firstOrNull,
     running: task.runs.where((run) => run.isRunning).length,
+    waiting: task.runs.where((run) => run.isWaiting).length,
   );
 
   static TaskListReplyTaskPlace _placeOf(ConfiguredTask task) => switch ((task.level, task.runsIn)) {
@@ -158,7 +162,7 @@ final class FakeTasksClient implements TasksClient {
 
   void _advance(_FakeTask task) {
     for (final (index, run) in task.runs.indexed) {
-      if (!run.isRunning || waitsForSlot) continue;
+      if (!run.isRunning || run.isWaiting || isStuck) continue;
       final printed = task.logs[run.id]!..add(output[task.logs[run.id]!.length]);
       if (printed.length < output.length) continue;
       exitCode == 0 ? _succeeded++ : _failed++;
@@ -238,6 +242,7 @@ final class FakeTasksClient implements TasksClient {
         startedAt: _now(),
         status: TaskRunRecordStatus.running,
         attempts: 0,
+        waitingFor: noSlot,
       ),
     );
   }
@@ -587,6 +592,7 @@ TaskRunRecord fakeRun({
   int? exitCode,
   TaskRunRecordReason? reason,
   List<TaskRunRecordArtifact> artifacts = const [],
+  String? waitingFor,
 }) => TaskRunRecord(
   id: id,
   task: task,
@@ -598,6 +604,7 @@ TaskRunRecord fakeRun({
   exitCode: exitCode,
   reason: reason,
   artifacts: artifacts,
+  waitingFor: waitingFor,
 );
 
 final class _FakeTask {

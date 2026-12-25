@@ -55,7 +55,30 @@
     "check": "Buscar actualizaciones…",
     "install": "Instalar actualización…",
     "badge": "Actualización disponible",
-    "badgeHint": "Actualización disponible: kinhin {version}"
+    "badgeHint": "Actualización disponible: kinhin {version}",
+    "automatic": "Buscar actualizaciones automáticamente",
+    "byPackage": "Descarga el paquete de la página de la versión. Luego ejecuta esto en un terminal, en la carpeta de la descarga.",
+    "byCommand": "Ejecuta esto en un terminal para instalarla.",
+    "releasePage": "Página de la versión",
+    "downloading": "Descargando kinhin {version}…",
+    "installing": "Instalando kinhin {version}…",
+    "cannotStop": "Esto ya no se puede detener. Es posible que el sistema te pida permiso.",
+    "installed": "kinhin {version} está instalado. Reinicia kinhin para usarlo.",
+    "daemonOld": "El daemon sigue en la versión anterior porque no se reinició: {reason}",
+    "notInstalled": "La actualización no se instaló: {reason}",
+    "cancelled": "La actualización se canceló. No se cambió nada.",
+    "confirmTitle": "¿Instalar kinhin {version}?",
+    "confirmMessage": "El daemon se reinicia con la nueva versión. Los trabajos de la flota continúan.",
+    "waits": {
+      "one": "Hay {n} ejecución de tarea en curso. El daemon espera a que termine antes de reiniciarse.",
+      "many": "Hay {n} ejecuciones de tareas en curso. El daemon espera a que terminen antes de reiniciarse.",
+      "other": "Hay {n} ejecuciones de tareas en curso. El daemon espera a que terminen antes de reiniciarse."
+    },
+    "restart": "Reiniciar kinhin",
+    "restartTitle": "¿Reiniciar kinhin?",
+    "restartMessage": "Aún hay un trabajo que hace la propia app, como instalar una herramienta. Se detendría.",
+    "restartFailed": "No se pudo reiniciar kinhin",
+    "restartByHand": "Sal de kinhin y vuelve a abrirlo. {reason}"
   },
   "commandLine": {
     "title": "Herramienta de línea de comandos",

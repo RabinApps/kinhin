@@ -100,9 +100,9 @@ Xcode embeds Sparkle, but signs its helpers for distribution only in an archive,
 A daemon of the old version runs on after the update. The app restarts it at its next launch, as the Swift app does, because the service runs the CLI in the bundle.
 
 ### Linux and Windows
-There is no Sparkle, and the app gets no updater of its own: it runs `kinhin update`. The Rust CLI offers the following. Until the app uses it, the Updates card shows the version and no button.
+There is no Sparkle, and the app gets no updater of its own: it runs `kinhin update`. The Rust CLI offers the following, and the app uses it ([how](flutter-architecture.md#updates-on-linux-and-windows)). No update of a real release was tried yet.
 
-1. `kinhin update --check --json` prints one object and changes nothing:
+1. `kinhin update --check --json` prints one object, over several lines, and changes nothing:
    `{"current":"0.9.2","latest":"0.9.3","available":true,"source":"deb","canApply":false,"command":"sudo apt install ./kinhin_0.9.3_amd64.deb"}`.
    `latest` is null when nothing is newer. `command` is what a user types where `canApply` is false, else null. Exit codes stay: 0 up to date, 1 available, 4 failed. A failure prints
    `{"error":"…","code":4}` on stdout, like every other command.
@@ -112,14 +112,14 @@ There is no Sparkle, and the app gets no updater of its own: it runs `kinhin upd
 3. The daemon stays the old version until it is restarted. With `--restart-daemon` the new program runs `daemon restart`, which waits for what would be lost. The last line then also has `daemonRestarted`,
    and `daemonError` when it is false. That also ends with 4, although the new version is installed.
 4. **Restart of the app:** the command replaces files but never starts or ends the app. The app asks the user, starts the new executable detached and quits. The new copy can meet `app.lock` still held, and would then
-   ask the old one to open its window and end. So the app needs a flag such as `--after <process id>`, with which it waits for the old one to end.
+   ask the old one to open its window and end. So the app starts it with `--after <process id>`, with which it waits for the old one to end.
 
 | Installed by | `source` | Who updates | In the app |
 |---|---|---|---|
 | Tarball or `install.sh` in the user's directory | `managed` | `kinhin update` | Install and restart |
 | AppImage | `appimage` | `kinhin update`: replaces the file at `$APPIMAGE` when it is writable | Install and restart |
 | deb, rpm | `deb`, `rpm` | The package manager; needs root | Version and command |
-| MSI | `msi` | `kinhin update` starts the new, signed MSI. Windows asks for permission, and the MSI ends and restarts the app | Install |
+| MSI | `msi` | `kinhin update` starts the new, signed MSI. Windows asks for permission. The MSI does not end the app | Install and restart |
 | winget | `winget` | `winget upgrade` | Version and command |
 | npm | `npm` | npm. Only the CLI comes this way | Not concerned |
 | Homebrew on Linux | `formula` | `brew upgrade` | Version and command |

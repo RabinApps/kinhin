@@ -106,7 +106,8 @@
     },
     "places": "{sandboxed} in sandbox · {vm} in una VM · {unisolated} senza isolamento",
     "placesMachine": "{sandboxed} in sandbox · {unisolated} senza isolamento",
-    "docker": "{n} in Docker"
+    "docker": "{n} in Docker",
+    "waiting": "{n} in attesa"
   },
   "list": {
     "title": "Tutte le attività",
@@ -133,7 +134,9 @@
   "running": {
     "since": "In esecuzione · avviata {time}",
     "retries": "{used} di {all} nuovi tentativi usati",
-    "note": "L’output mostra le 500 righe più recenti. Il log completo viene salvato al termine dell’esecuzione."
+    "note": "L’output mostra le 500 righe più recenti. Il log completo viene salvato al termine dell’esecuzione.",
+    "waiting": "In attesa di uno slot libero · dalle {time}",
+    "slot": "L’esecuzione parte da sola appena si libera uno slot: {reason}"
   },
   "places": {
     "vm": "VM",
@@ -152,7 +155,8 @@
     "timedOut": "timeout",
     "cancelled": "annullata",
     "skipped": "saltato",
-    "missed": "persa"
+    "missed": "persa",
+    "waiting": "in attesa"
   },
   "triggers": {
     "schedule": "pianificazione",

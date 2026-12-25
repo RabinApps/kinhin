@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'app_intents.dart';
 import 'app_menu.dart';
+import 'app_restart.dart';
 import 'app_window.dart';
 import 'keep_awake.dart';
 import 'login_item.dart';
@@ -185,5 +186,20 @@ final class FakeLoginItem implements LoginItem {
     if (failure case final LoginItemRefused refused) throw refused;
     this.on = on;
     if (failure case final failure?) throw failure;
+  }
+}
+
+/// Restarts nothing.
+final class FakeAppRestart implements AppRestart {
+  /// How often the next copy was started.
+  int starts = 0;
+
+  /// While set, the next copy does not start, for this reason.
+  String? problem;
+
+  @override
+  Future<void> startNext() async {
+    if (problem case final problem?) throw AppRestartFailure(problem);
+    starts++;
   }
 }

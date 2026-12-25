@@ -61,6 +61,17 @@ void main() {
     });
   });
 
+  test('has the fleet use the file as it is, or says why it does not', () async {
+    final daemon = _daemon('ready')..answers['reload_config'] = <String, Object?>{};
+    await RpcConfigClient(daemon).reload();
+    expect(daemon.calls, [('reload_config', null)]);
+    daemon.answers['reload_config'] = {'error': 'reload failed: no token'};
+    await expectLater(
+      RpcConfigClient(daemon).reload(),
+      throwsA(isA<DaemonRefused>().having((it) => it.message, 'message', 'reload failed: no token')),
+    );
+  });
+
   group('editing', () {
     test('sends each edit in the words of the daemon', () async {
       final daemon = _daemon('ready', 'saved');

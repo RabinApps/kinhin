@@ -145,6 +145,7 @@ mkdir -p "$T/stage/data/a & b" "$T/stage/empty"
 touch "$T/stage/"{kinhin.exe,kinhin_app.exe,flutter_windows.dll} "$T/stage/data/a & b/"'x$(y).txt'
 node scripts/app-package/wix-files.mjs "$T/stage" >"$T/files.wxs"
 expect "a component for each file but the programs" 2 "$(grep -c '<File ' "$T/files.wxs")"
+expect "each folder with files loses what the installer set aside" 2 "$(grep -c '<RemoveFile .*Name="TBM\*.tmp" On="uninstall"' "$T/files.wxs")"
 check "no component for a program" test -z "$(grep 'kinhin' "$T/files.wxs")"
 check "no folder without files" test -z "$(grep 'empty' "$T/files.wxs")"
 check "a name with signs" grep -qF 'Source="$(var.Stage)/data/a &amp; b/x$$(y).txt"' "$T/files.wxs"

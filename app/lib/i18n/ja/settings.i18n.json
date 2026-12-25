@@ -55,7 +55,28 @@
     "check": "アップデートを確認…",
     "install": "アップデートをインストール…",
     "badge": "アップデートがあります",
-    "badgeHint": "アップデートがあります — kinhin {version}"
+    "badgeHint": "アップデートがあります — kinhin {version}",
+    "automatic": "アップデートを自動で確認",
+    "byPackage": "リリースページからパッケージをダウンロードし、ダウンロードしたフォルダでターミナルから次のコマンドを実行してください。",
+    "byCommand": "インストールするには、ターミナルで次のコマンドを実行してください。",
+    "releasePage": "リリースページ",
+    "downloading": "kinhin {version} をダウンロード中…",
+    "installing": "kinhin {version} をインストール中…",
+    "cannotStop": "もう停止できません。システムが許可を求めることがあります。",
+    "installed": "kinhin {version} がインストールされました。使用するには kinhin を再起動してください。",
+    "daemonOld": "デーモンは再起動されなかったため、まだ古いバージョンです: {reason}",
+    "notInstalled": "アップデートはインストールされませんでした: {reason}",
+    "cancelled": "アップデートはキャンセルされました。何も変更されていません。",
+    "confirmTitle": "kinhin {version} をインストールしますか？",
+    "confirmMessage": "デーモンは新しいバージョンで再起動します。フリートのジョブは続行されます。",
+    "waits": {
+      "other": "タスクの実行が {n} 件進行中です。デーモンはその終了を待ってから再起動します。"
+    },
+    "restart": "kinhin を再起動",
+    "restartTitle": "kinhin を再起動しますか？",
+    "restartMessage": "ツールのインストールなど、アプリ自身が行う作業がまだ続いています。再起動すると停止します。",
+    "restartFailed": "kinhin を再起動できませんでした",
+    "restartByHand": "kinhin を終了して、もう一度開いてください。{reason}"
   },
   "commandLine": {
     "title": "コマンドラインツール",

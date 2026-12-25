@@ -305,11 +305,11 @@ final class AccountForm {
     try {
       final answer = await _ask(token);
       final check = answer.check;
-      if (answer.problem case final problem?) return _say(TokenRefused(problem));
+      if (answer.problem case final problem?) return _say(TokenRefused(problem, code: answer.code));
       final works = answer.repositories != null;
       // A card keeps a token that cannot serve this scope but others, since the user can choose one of them. The other
       // accounts have a fixed scope.
-      if ((!isMain || !works) && check != null && !check.ok) return _say(TokenChecked(check));
+      if ((!isMain || !works) && check != null && !check.ok) return _say(TokenChecked(check, code: answer.code));
       final problem = await _form._accounts.saveToken(forge, name, token);
       _token = '';
       repositories = answer.repositories ?? const [];
@@ -317,7 +317,7 @@ final class AccountForm {
       _say(works ? Connected(answer.visible ?? repositories.length) : const TokenStored());
       final changed = await _save();
       if (changed == null) return;
-      if (check != null) _say(TokenChecked(check));
+      if (check != null) _say(TokenChecked(check, code: answer.code));
       // The wizard says what else is missing, and a change of the file says itself whether it is in use.
       if (problem != null && !changed && isConnected && !_form.isSetup) _say(TokenNotInUse(problem));
     } on RpcFailure catch (failure) {
@@ -335,8 +335,8 @@ final class AccountForm {
     if (await _save() == null || forge != ForgeId.github) return;
     try {
       // GitHub can say whether the stored token manages the runners of the new scope.
-      final ForgeProbeCheck? check = (await _ask()).check;
-      if (check != null) _say(TokenChecked(check));
+      final answer = await _ask();
+      if (answer.check case final check?) _say(TokenChecked(check, code: answer.code));
     } on RpcFailure {
       // The scope is saved, and that is what the line says.
     }

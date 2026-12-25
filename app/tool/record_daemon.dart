@@ -7,6 +7,7 @@
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tasks
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --task-save
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --task-check
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --signals
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --replace=http://10.0.0.5:3000=https://git.example.com
 //
 // It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
@@ -15,7 +16,10 @@
 // removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. With `--tasks` it runs
 // the tasks of `taskExamples` in test/support/task_examples.dart, so give it a daemon with that config.yaml. With `--task-save` it
 // adds and changes tasks, so give it a daemon with `maskedTask` of the same file and without KINHIN_TOKEN_STORE. With `--task-check`
-// it reads sources that it makes in a folder of its own, and runs harmless commands on the machine itself. The name, the chip
+// it reads sources that it makes in a folder of its own, and runs harmless commands on the machine itself. With `--signals` it
+// adds a comment to config.yaml and starts the task `boxed` of `taskExamples`, so give it a daemon with `autostart: true`, a forge
+// that is down, one instance at most and a Docker that has one: the test "a task in a container waits" of
+// tool/real_daemon_test.dart says how to get it. The name, the chip
 // and the folders of the machine are replaced, and so is the time; `--replace=<text>=<other>` replaces more. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
@@ -55,6 +59,8 @@ Future<void> main(List<String> arguments) async {
       ? await _taskSave(socket)
       : flags.contains('--task-check')
       ? await _taskCheck(socket)
+      : flags.contains('--signals')
+      ? await _signals(socket)
       : await _all(socket);
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
@@ -136,6 +142,42 @@ Future<Map<String, Object?>> _healing(String socket) async {
     'done': await _ask(socket, RpcMethod.healingStatus),
     'closed': await _ask(socket, RpcMethod.healingDismiss, payload: {'id': id}),
     'unknown': await _ask(socket, RpcMethod.healingDismiss, payload: {'id': 'none'}),
+  };
+}
+
+/// What the daemon says about itself: that it tries again, that its config.yaml is new, which part of a connection to
+/// repair, and that a run waits.
+Future<Map<String, Object?>> _signals(String socket) async {
+  final blocked = await _ask(socket, RpcMethod.status);
+  final refused = await _ask(socket, RpcMethod.start);
+  File('${File(socket).parent.path}/config.yaml').writeAsStringSync('# by hand\n', mode: FileMode.append);
+  final changed = await _ask(socket, RpcMethod.status);
+  final reloaded = await _ask(socket, RpcMethod.reloadConfig);
+  final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  forge.listen((request) async {
+    await request.drain<void>();
+    request.response.statusCode = 401;
+    await request.response.close();
+  });
+  Future<Map<String, Object?>> probe(String server) => _ask(
+    socket,
+    RpcMethod.forgeProbe,
+    payload: {'forge': 'gitea', 'name': 'gitea', 'scope': 'acme/web', 'token': 'invented', 'instance': server},
+  );
+  final unreachable = await probe('http://127.0.0.1:9');
+  final tokenRefused = await probe('http://127.0.0.1:${forge.port}');
+  await forge.close(force: true);
+  await _ask(socket, RpcMethod.taskRun, payload: {'name': 'boxed'});
+  await Future<void>.delayed(const Duration(seconds: 2));
+  return {
+    'blocked': blocked,
+    'start_refused': refused,
+    'changed': changed,
+    'reloaded': reloaded,
+    'unreachable': unreachable,
+    'token_refused': tokenRefused,
+    'waiting_list': await _ask(socket, RpcMethod.taskList),
+    'waiting_detail': await _ask(socket, RpcMethod.taskDetail, payload: {'name': 'boxed'}),
   };
 }
 
@@ -330,7 +372,15 @@ Future<Map<String, Object?>> _taskCheck(String socket) async {
 Future<Map<String, Object?>> _ask(String path, RpcMethod method, {Object? payload}) async {
   final socket = await Socket.connect(InternetAddress(path, type: InternetAddressType.unix), 0);
   socket.writeln(
-    jsonEncode(RpcRequest(id: 1, method: method, payload: payload == null ? null : Base64Json.encode(payload))),
+    jsonEncode(
+      RpcRequest(
+        id: 1,
+        method: method,
+        payload: payload == null ? null : Base64Json.encode(payload),
+        // As the app asks.
+        withoutCommands: true,
+      ),
+    ),
   );
   final line = await utf8.decoder.bind(socket).transform(const LineSplitter()).first;
   socket.destroy();

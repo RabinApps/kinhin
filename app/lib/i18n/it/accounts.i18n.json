@@ -36,7 +36,16 @@
     "notInUse": "Token salvato ✓, ma la flotta non lo usa ancora — {reason}",
     "tokenNotSaved": "Impossibile salvare il token — {reason}",
     "notSaved": "Non salvato — {reason}",
-    "notRemoved": "Impossibile rimuovere — {reason}"
+    "notRemoved": "Impossibile rimuovere — {reason}",
+    "probe": {
+      "unreachable": "{forge} non è raggiungibile a questo indirizzo, quindi il token non è stato verificato. Controlla l’indirizzo del server e la connessione di questa macchina.",
+      "tokenRefused": "{forge} risponde, ma rifiuta questo token. Creane uno nuovo e incollalo.",
+      "missingPermission": "{forge} riconosce questo token, ma gli manca un’autorizzazione. Aggiungi l’autorizzazione o creane uno nuovo.",
+      "notFound": "{forge} non trova nulla con questo nome che il token possa vedere. Controlla il nome o l’accesso del token.",
+      "rateLimited": "{forge} per ora non accetta altre richieste. Aspetta un po’ e riprova; il token potrebbe andare bene.",
+      "serverError": "{forge} ha un problema suo in questo momento. Riprova più tardi; il token potrebbe andare bene.",
+      "insecureAddress": "Il token non è stato inviato perché questo indirizzo non è cifrato. Usane uno che inizi con https://."
+    }
   },
   "card": {
     "server": "Indirizzo del server",

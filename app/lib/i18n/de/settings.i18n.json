@@ -55,7 +55,29 @@
     "check": "Nach Updates suchen…",
     "install": "Update installieren…",
     "badge": "Update verfügbar",
-    "badgeHint": "Update verfügbar – kinhin {version}"
+    "badgeHint": "Update verfügbar – kinhin {version}",
+    "automatic": "Automatisch nach Updates suchen",
+    "byPackage": "Lade das Paket von der Release-Seite herunter. Führe dann dies in einem Terminal aus, im Ordner mit dem Download.",
+    "byCommand": "Führe dies in einem Terminal aus, um es zu installieren.",
+    "releasePage": "Release-Seite",
+    "downloading": "kinhin {version} wird heruntergeladen…",
+    "installing": "kinhin {version} wird installiert…",
+    "cannotStop": "Das lässt sich nicht mehr stoppen. Das System fragt möglicherweise nach deiner Erlaubnis.",
+    "installed": "kinhin {version} ist installiert. Starte kinhin neu, um es zu verwenden.",
+    "daemonOld": "Der Daemon ist noch die alte Version, weil er nicht neu gestartet wurde: {reason}",
+    "notInstalled": "Das Update wurde nicht installiert: {reason}",
+    "cancelled": "Das Update wurde abgebrochen. Es wurde nichts geändert.",
+    "confirmTitle": "kinhin {version} installieren?",
+    "confirmMessage": "Der Daemon startet mit der neuen Version neu. Jobs der Flotte laufen weiter.",
+    "waits": {
+      "one": "{n} Aufgabenlauf ist im Gange. Der Daemon wartet auf sein Ende, bevor er neu startet.",
+      "other": "{n} Aufgabenläufe sind im Gange. Der Daemon wartet auf ihr Ende, bevor er neu startet."
+    },
+    "restart": "kinhin neu starten",
+    "restartTitle": "kinhin neu starten?",
+    "restartMessage": "Eine Arbeit, die die App selbst erledigt, läuft noch, etwa die Installation eines Werkzeugs. Sie würde abgebrochen.",
+    "restartFailed": "kinhin konnte nicht neu gestartet werden",
+    "restartByHand": "Beende kinhin und öffne es wieder. {reason}"
   },
   "commandLine": {
     "title": "Befehlszeilenwerkzeug",

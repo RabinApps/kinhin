@@ -1,5 +1,6 @@
 import 'app_intents.dart';
 import 'app_menu.dart';
+import 'app_restart.dart';
 import 'app_window.dart';
 import 'keep_awake.dart';
 import 'login_item.dart';
@@ -21,6 +22,7 @@ final class SystemServices {
     this.keepAwake,
     this.loginItem,
     this.updater,
+    this.restart,
     this.oldPreferences,
   });
 
@@ -47,6 +49,9 @@ final class SystemServices {
 
   /// Updates the app.
   final Updater? updater;
+
+  /// Starts the app again after an update. Sparkle does that itself on macOS.
+  final AppRestart? restart;
 
   /// What the SwiftUI app stored (macOS only).
   final OldPreferences? oldPreferences;

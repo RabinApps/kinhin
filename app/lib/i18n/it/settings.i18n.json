@@ -55,7 +55,30 @@
     "check": "Verifica aggiornamenti…",
     "install": "Installa aggiornamento…",
     "badge": "Aggiornamento disponibile",
-    "badgeHint": "Aggiornamento disponibile — kinhin {version}"
+    "badgeHint": "Aggiornamento disponibile — kinhin {version}",
+    "automatic": "Verifica automaticamente gli aggiornamenti",
+    "byPackage": "Scarica il pacchetto dalla pagina della versione. Poi esegui questo in un terminale, nella cartella del download.",
+    "byCommand": "Esegui questo in un terminale per installarlo.",
+    "releasePage": "Pagina della versione",
+    "downloading": "Download di kinhin {version}…",
+    "installing": "Installazione di kinhin {version}…",
+    "cannotStop": "Non è più possibile fermarlo. Il sistema potrebbe chiederti il permesso.",
+    "installed": "kinhin {version} è installato. Riavvia kinhin per usarlo.",
+    "daemonOld": "Il daemon è ancora alla versione precedente perché non è stato riavviato: {reason}",
+    "notInstalled": "L’aggiornamento non è stato installato: {reason}",
+    "cancelled": "L’aggiornamento è stato annullato. Nulla è cambiato.",
+    "confirmTitle": "Installare kinhin {version}?",
+    "confirmMessage": "Il daemon si riavvia con la nuova versione. I job della flotta continuano.",
+    "waits": {
+      "one": "{n} esecuzione di attività è in corso. Il daemon ne attende la fine prima di riavviarsi.",
+      "many": "{n} esecuzioni di attività sono in corso. Il daemon ne attende la fine prima di riavviarsi.",
+      "other": "{n} esecuzioni di attività sono in corso. Il daemon ne attende la fine prima di riavviarsi."
+    },
+    "restart": "Riavvia kinhin",
+    "restartTitle": "Riavviare kinhin?",
+    "restartMessage": "È ancora in corso un lavoro che svolge l’app stessa, come l’installazione di uno strumento. Si fermerebbe.",
+    "restartFailed": "Impossibile riavviare kinhin",
+    "restartByHand": "Esci da kinhin e riaprilo. {reason}"
   },
   "commandLine": {
     "title": "Strumento da riga di comando",

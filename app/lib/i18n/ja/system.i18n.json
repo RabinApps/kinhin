@@ -8,5 +8,7 @@
   "failure": {
     "title": "kinhin で問題が発生しました",
     "message": "kinhin が予期せず終了しました:\n\n{reason}\n\nログ: ~/Library/Application Support/Kinhin/logs/"
-  }
+  },
+  "updateFound": "kinhin {version} が利用できます",
+  "updateHint": "「設定」を開いてインストールしてください。"
 }

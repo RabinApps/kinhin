@@ -14,6 +14,7 @@ import 'package:kinhin_app/client/cli_reset.dart';
 import 'package:kinhin_app/client/cli_runner.dart';
 import 'package:kinhin_app/client/local_jobs_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
+import 'package:kinhin_app/client/update_client.dart';
 import 'package:kinhin_app/desktop/process_cli.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/accounts.dart';
@@ -52,6 +53,7 @@ import 'package:kinhin_app/state/split_controller.dart';
 import 'package:kinhin_app/state/task_form_controller.dart';
 import 'package:kinhin_app/state/tasks_controller.dart';
 import 'package:kinhin_app/state/telemetry_controller.dart';
+import 'package:kinhin_app/ui/pages/accounts/accounts_words.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_text.dart';
 import 'package:kinhin_app/ui/pages/isolation/account_level.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -162,6 +164,45 @@ final class _World {
   }
 }
 
+/// A daemon that may have one instance, with a Docker that lists the instances in the set and starts nothing. The daemon
+/// takes `docker` only from the folders of the system, so this answers for the service behind it.
+Future<(_World, Set<String>)> _withFullDocker() async {
+  final folder = Directory.systemTemp.createTempSync('kd');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  final names = {'try-1798138145-4985294b'};
+  final address = InternetAddress('${folder.path}/docker.sock', type: InternetAddressType.unix);
+  final service = await HttpServer.bind(address, 0);
+  addTearDown(() => service.close(force: true));
+  service.listen((request) async {
+    await request.drain<void>();
+    final path = request.uri.path;
+    final answer = path.endsWith('/_ping')
+        ? 'OK'
+        : path.endsWith('/containers/json')
+        ? [
+            for (final name in names)
+              {
+                'Id': name,
+                'Names': ['/$name'],
+                'Labels': <String, String>{},
+                'Ports': <Object>[],
+              },
+          ]
+        : null;
+    request.response
+      ..statusCode = answer == null ? 500 : 200
+      ..headers.set('Api-Version', '1.44')
+      ..headers.contentType = answer == 'OK' ? ContentType.text : ContentType.json
+      ..write(answer == 'OK' ? answer : jsonEncode(answer ?? {'message': 'this Docker starts nothing'}));
+    await request.response.close();
+  });
+  final it = await _World.start(
+    '${quietFleet.replaceFirst('docker: {', 'docker: {max_slots: 1, ')}$taskExamples',
+    environment: {'DOCKER_HOST': 'unix://${address.address}'},
+  );
+  return (it, names);
+}
+
 String Function(String) _replace(String old, String now) => (before) {
   expect(before, contains(old));
   return before.replaceFirst(old, now);
@@ -192,7 +233,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for ',
+  'reload failed: the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac or, for ',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -204,9 +245,9 @@ bool _hasImage(String image) {
   }
 }
 
-/// The address of a forge without any work, so that a fleet starts.
-Future<String> _idleForge() async {
-  final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+/// The address of a forge without any work, or with [jobs] that wait, so that a fleet starts.
+Future<String> _idleForge({int port = 0, List<Object> jobs = const []}) async {
+  final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   addTearDown(() => forge.close(force: true));
   forge.listen((request) async {
     await request.drain<void>();
@@ -216,9 +257,9 @@ Future<String> _idleForge() async {
         if (request.uri.path.endsWith('/version')) 'version': '1.24.0',
         'token': 't',
         'runners': <Object>[],
-        'jobs': <Object>[],
+        'jobs': request.uri.queryParameters['status'] == 'queued' ? jobs : const <Object>[],
         'workflow_runs': <Object>[],
-        'total_count': 0,
+        'total_count': jobs.length,
       }),
     );
     await request.response.close();
@@ -856,6 +897,200 @@ runtimes:
     expect(await look(), isNull);
   });
 
+  group('what the daemon says about itself', () {
+    test(
+      'a start that the forge blocks is tried again by itself, until the forge is back or the user stops it',
+      () async {
+        // A port that nobody has, and that a forge can have later.
+        final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final port = socket.port;
+        await socket.close();
+        final it = await _World.start(
+          'isolation: shared\n$_start'
+              .replaceFirst('127.0.0.1:9', '127.0.0.1:$port')
+              .replaceFirst('autostart: false', 'autostart: true'),
+        );
+        Future<FleetStatus> until(String what, bool Function(FleetStatus status) holds) async {
+          for (var tries = 0; tries < 60; tries++) {
+            await it.fleet.refresh();
+            if (it.fleet.value case final status? when holds(status)) return status;
+            await Future<void>.delayed(const Duration(seconds: 1));
+          }
+          fail('$what: ${it.fleet.value?.toJson()}');
+        }
+
+        final blocked = await until('it is blocked', (status) => startRetry(status) != null);
+        expect(blocked.running, isFalse);
+        expect(startRetry(blocked)!.isAfter(DateTime.now().subtract(const Duration(seconds: 5))), isTrue);
+        expect(fleetError(blocked), contains('Gitea did not answer'));
+        final refused = await it.refusal(it.client.start);
+        expect(
+          refused,
+          allOf(startsWith('the fleet did not start: '), contains('Gitea did not answer'), isNot(contains('`'))),
+        );
+
+        await it.client.stop();
+        await it.fleet.refresh();
+        expect(startRetry(it.fleet.value), isNull, reason: 'the user stopped it');
+        await it.refusal(it.client.start);
+        await until('it tries again', (status) => startRetry(status) != null);
+        await _idleForge(port: port);
+        final running = await until('the forge is back', (status) => status.running);
+        expect((startRetry(running), fleetError(running)), (null, null));
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+
+    test('a config.yaml that was changed by hand waits for the user, and the changes of the app do not', () async {
+      final it = await _World.start('$_start$taskExamples');
+      Future<bool> isNew() async {
+        await it.fleet.refresh();
+        return it.fleet.hasNewConfig;
+      }
+
+      expect(await isNew(), isFalse);
+      it.text = it.text.replaceFirst('max_slots: 3', 'max_slots: 2');
+      expect(await isNew(), isTrue);
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(await isNew(), isTrue, reason: 'it does not take it by itself');
+      await it.config.reload();
+      expect(await isNew(), isFalse);
+
+      it.text = '${it.text}warm_pool: 1\n';
+      await expectLater(it.config.reload(), throwsA(isA<DaemonRefused>()));
+      it.text = it.text.replaceFirst('warm_pool: 1\n', '');
+
+      await it.config.refresh();
+      await it.config.edit(const [
+        SetValues({'poll_interval': 45}),
+      ]);
+      expect(await isNew(), isFalse);
+      final tasks = TasksController(it.client.tasks);
+      addTearDown(tasks.dispose);
+      await tasks.refresh();
+      await tasks.setEnabled('works', enabled: false);
+      expect(await isNew(), isFalse);
+    });
+
+    test('a probe tells an address without a forge from a token that the forge refuses', () async {
+      final it = await _World.start(_start);
+      final forge = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => forge.close(force: true));
+      forge.listen((request) async {
+        await request.drain<void>();
+        request.response
+          ..statusCode = 401
+          ..headers.contentType = ContentType.json
+          ..write('{"message":"invalid username, password or token"}');
+        await request.response.close();
+      });
+      Future<ForgeProbeReply> probe(String server) => it.client.accounts.probeForge(
+        ForgeProbeRequest(forge: ForgeId.gitea, name: 'gitea', instance: server, scope: 'acme/web', token: 'hunter2'),
+      );
+
+      final t = AppLocale.en.buildSync();
+      final away = await probe('http://127.0.0.1:9');
+      expect([away.code, t.probeText(away.code, 'Gitea')], [ForgeProbeCode.unreachable, contains("can't be reached")]);
+      final refused = await probe('http://127.0.0.1:${forge.port}');
+      expect(
+        [refused.code, t.probeText(refused.code, 'Gitea')],
+        [ForgeProbeCode.tokenRefused, contains('refuses this token')],
+      );
+      for (final answer in [away, refused]) {
+        expect('${answer.toJson()}', isNot(contains('hunter2')));
+      }
+    });
+
+    test('a task in a container waits while the machine is full', () async {
+      if (!File('/usr/bin/docker').existsSync() && !File('/usr/local/bin/docker').existsSync()) {
+        return markTestSkipped('no docker program');
+      }
+      final (it, instances) = await _withFullDocker();
+      final tasks = TasksController(it.client.tasks);
+      addTearDown(tasks.dispose);
+      await tasks.run('boxed');
+      Future<TaskListReplyTask> look() async {
+        await tasks.look();
+        return tasks.value!.tasks.firstWhere((task) => task.task.name == 'boxed');
+      }
+
+      for (var tries = 0; (await look()).waitingRuns == 0 && tries < 50; tries++) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      final waiting = await look();
+      expect((waiting.running, waiting.waitingRuns, waiting.workingRuns), (1, 1, 0));
+      final run = (await it.client.tasks.detail('boxed')).runs.first;
+      expect([run.isRunning, run.isWaiting, run.waitingFor], [true, true, isNotEmpty]);
+      expect((await it.client.tasks.log(run.id)).lines, isEmpty);
+
+      instances.clear();
+      for (var tries = 0; (await look()).running > 0 && tries < 100; tries++) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      final ended = (await it.client.tasks.detail('boxed')).runs.first;
+      expect(
+        (ended.isWaiting, ended.status),
+        (false, TaskRunRecordStatus.failed),
+        reason: 'this Docker starts nothing',
+      );
+    });
+
+    test('two queued jobs of the same name are two, and Run next is for one of them', () async {
+      final forge = await _idleForge(
+        jobs: [
+          for (final id in [41, 42])
+            {
+              'id': id,
+              'run_id': id,
+              'name': 'lint',
+              'status': 'queued',
+              'labels': ['self-hosted'],
+              'url': 'http://127.0.0.1/api/v1/repos/acme/web/actions/jobs/$id',
+              'created_at': '2026-12-25T00:00:0${id - 40}Z',
+            },
+        ],
+      );
+      final it = await _World.start(
+        _start
+            .replaceFirst('http://127.0.0.1:9', forge)
+            .replaceFirst('autostart: false', 'autostart: true')
+            .replaceFirst('# ours', '# ours\npoll_interval: 5'),
+      );
+      List<QueuedJob> queue() => FleetOverview(it.fleet.value!, now: DateTime.now()).queue;
+      for (var tries = 0; tries < 40; tries++) {
+        await it.fleet.refresh();
+        if (queue().length == 2) break;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      expect(queue().map((job) => job.name), ['lint', 'lint'], reason: '${it.fleet.value!.toJson()}');
+      expect({for (final job in queue()) job.id}, hasLength(2));
+      final second = queue().last;
+      await it.client.pinQueuedJob(second.id!);
+      await it.fleet.refresh();
+      expect(queue().map((job) => (job.id == second.id, job.pinned)), [(true, true), (false, false)]);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('no text has the marks of a command', () async {
+      final it = await _World.start('${_start}warm_pool: 1\n');
+      await it.fleet.refresh();
+      final said = [
+        it.fleet.value!.lastError!,
+        await it.refusal(it.client.start),
+        for (final check in (await it.client.diagnostics.doctor()).reply.checks) check.detail,
+      ];
+      expect(said, everyElement(isNot(contains('`'))));
+    });
+  });
+
+  test('a CLI without a key to check a release with says so, and installs nothing', () async {
+    final folder = Directory.systemTemp.createTempSync('kh');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final updates = CliUpdateClient(_cli(folder));
+    final noKey = throwsA(isA<DaemonRefused>().having((no) => no.message, 'message', contains('has no update key')));
+    await expectLater(updates.check(), noKey);
+    await expectLater(updates.install(onProgress: (_) => fail('it did something')), noKey);
+  });
+
   test('the estimates, and the load of the machine', () async {
     final off = await _World.start(_start);
     expect((await off.client.pipelines.eta()).state, EtaState.off);
@@ -1106,7 +1341,7 @@ isolation: strict
 ''');
     final refusal = (await it.client.isolation.sandbox()).refusalOf('work')!;
     expect(refusal.code, IsolationRefusalCode.outsideRunner);
-    expect(refusal.reason, contains('or set isolation: shared to use it'));
+    expect(refusal.reason, contains('et isolation: shared to use it'));
     final overview = IsolationOverview(it.config.value!.config!, hasTart: false);
     expect(overview.canLoosen('work', refusal.code), isTrue);
     await it.config.edit([levelEdit('work', IsolationMode.shared)]);

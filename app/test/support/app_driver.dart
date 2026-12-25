@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/app.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
+import 'package:kinhin_app/client/local_daemon.dart';
 import 'package:kinhin_app/desktop/desktop.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
@@ -26,6 +27,7 @@ Future<void> openApp(
   PreferencesStore? preferences,
   SystemServices services = const SystemServices(),
   AppVersion version = const AppVersion(''),
+  LocalDaemon? local,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -43,6 +45,7 @@ Future<void> openApp(
       preferences: preferences,
       services: services,
       version: version,
+      local: local,
     ),
   );
   // Without its state the app has no timers, which a test may not leave behind.
@@ -110,6 +113,8 @@ void testLayout(
   Future<void> Function(WidgetTester tester)? open,
   SystemServices Function() services = SystemServices.new,
   Desktop Function() desktop = FakeDesktop.new,
+  LocalDaemon Function()? local,
+  AppVersion version = const AppVersion(''),
 }) {
   for (final (locale, brightness, textScale) in const [
     (AppLocale.en, Brightness.light, 1.0),
@@ -127,6 +132,8 @@ void testLayout(
         textScale: textScale,
         services: services(),
         desktop: desktop(),
+        local: local?.call(),
+        version: version,
       );
       await open?.call(tester);
       for (final size in layoutSizes) {

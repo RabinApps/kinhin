@@ -106,7 +106,7 @@ class RunHistoryCard extends StatelessWidget {
             AppBadge(context.t.triggerWord(run.trigger)),
             Text(_duration(context, run), style: text.bodySmall),
             Text(context.t.exitText(run), style: text.bodySmall),
-            RunStateBadge(run.status),
+            RunStateBadge(run),
           ]),
         ),
       ),
@@ -124,7 +124,7 @@ class RunHistoryCard extends StatelessWidget {
         lines: [
           t.tasks.history.line(trigger: t.triggerWord(run.trigger), duration: _duration(context, run), exit: exit),
         ],
-        trailing: RunStateBadge(run.status),
+        trailing: RunStateBadge(run),
         onTap: () => onSelected(run.id),
       ),
     );

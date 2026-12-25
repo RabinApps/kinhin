@@ -8,5 +8,7 @@
   "failure": {
     "title": "kinhin tuvo un problema",
     "message": "kinhin se cerró inesperadamente:\n\n{reason}\n\nRegistros: ~/Library/Application Support/Kinhin/logs/"
-  }
+  },
+  "updateFound": "kinhin {version} está disponible",
+  "updateHint": "Abre Ajustes para instalarlo."
 }

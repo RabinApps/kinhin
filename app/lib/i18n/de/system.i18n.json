@@ -8,5 +8,7 @@
   "failure": {
     "title": "Bei kinhin ist ein Problem aufgetreten",
     "message": "kinhin ist unerwartet abgestürzt:\n\n{reason}\n\nLogs: ~/Library/Application Support/Kinhin/logs/"
-  }
+  },
+  "updateFound": "kinhin {version} ist verfügbar",
+  "updateHint": "Öffne „Einstellungen“, um es zu installieren."
 }

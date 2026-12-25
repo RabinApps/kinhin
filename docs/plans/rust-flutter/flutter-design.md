@@ -83,6 +83,12 @@ account, the reason stands under that account's level picker.
 | A paused fleet with a missing token and an empty queue | `Fleet / Paused and empty` |
 | A `config.yaml` that does not load, in the wizard | `Narrow 350 / Setup broken config` |
 | Words on Linux and Windows | `Settings / Words on Linux` |
+| A start that is tried again by itself, with the time | `Fleet / Tries again by itself` |
+| A `config.yaml` that was changed outside the app and is not in use yet | `Fleet / Changed config` |
+| A run that waits for a slot, in the list, the task and its log | `Tasks / Waiting for a slot` |
+| A server that cannot be reached, and a token that is refused | `Accounts / Address or token` |
+| Tart is installed, but kinhin cannot make its images | `Runtimes / Tart without images`, `Setup wizard / Step 2 without images`, `Diagnostics / Health with Tart` |
+| Updates on Linux and Windows, in every state, with their two questions | `Updates by command / States 1000` and `350`, `Confirm / Install an update`, `Confirm / Restart kinhin` |
 
 Most of these frames are also drawn at 350 (`Narrow 350 / …`).
 

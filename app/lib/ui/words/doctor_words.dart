@@ -7,9 +7,15 @@ extension DoctorWords on Translations {
   List<String> skippedParts(DoctorReport report, {required bool onMac}) => [
     for (final name in report.reply.notChecked)
       if (onMac || !DoctorPart(name).isMacOnly)
-        // Its section is missing, and yet its checks can be there.
-        if (DoctorPart(name) != DoctorPart.appleContainer || report.containerChecks.isEmpty) _part(DoctorPart(name)),
+        if (!_isInChecks(DoctorPart(name), report)) _part(DoctorPart(name)),
   ];
+
+  /// Whether the section of [part] is missing, and yet its checks are there.
+  static bool _isInChecks(DoctorPart part, DoctorReport report) => switch (part) {
+    DoctorPart.appleContainer => report.containerChecks.isNotEmpty,
+    DoctorPart.tart || DoctorPart.softnet || DoctorPart.baseImage => report.tartChecks.isNotEmpty,
+    _ => false,
+  };
 
   String _part(DoctorPart part) {
     final checks = diagnostics.checks;
@@ -25,6 +31,7 @@ extension DoctorWords on Translations {
       DoctorPart.sandboxUsers => checks.parts.sandboxUsers,
       DoctorPart.security => checks.isolation,
       DoctorPart.storage => checks.parts.storage,
+      DoctorPart.softnet => 'Softnet',
       DoctorPart.tart => checks.tart,
       DoctorPart.baseImage => checks.baseImage,
       DoctorPart.toolchainCache => checks.toolchainCache,
