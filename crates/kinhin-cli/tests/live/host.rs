@@ -337,10 +337,24 @@ impl Drop for TestHost {
 pub struct Daemon(Child);
 
 impl Daemon {
-    /// Sends `signal` and returns the exit code, if there is one.
-    pub async fn end(mut self, signal: Signal) -> Option<i32> {
+    pub fn signal(&self, signal: Signal) {
         let id = i32::try_from(self.0.id().unwrap()).unwrap();
         kill_process(Pid::from_raw(id).unwrap(), signal).unwrap();
+    }
+
+    /// The memory it has, in KB, and how many files it has open.
+    pub fn size(&self) -> (u64, usize) {
+        let id = self.0.id().unwrap().to_string();
+        let memory = run("ps", &["-o", "rss=", "-p", &id]).unwrap();
+        // Only Linux has the folder.
+        let files = fs::read_dir(format!("/proc/{id}/fd")).map(Iterator::count);
+        let files = files.unwrap_or_else(|_| run("lsof", &["-n", "-P", "-p", &id]).unwrap().lines().count());
+        (memory.trim().parse().unwrap(), files)
+    }
+
+    /// Sends `signal` and returns the exit code, if there is one.
+    pub async fn end(mut self, signal: Signal) -> Option<i32> {
+        self.signal(signal);
         timeout(LIMIT, self.0.wait()).await.unwrap().unwrap().code()
     }
 }

@@ -147,6 +147,17 @@ impl Repository {
         }
     }
 
+    /// The number of the last job `name`, 0 without one. Only Gitea says.
+    pub fn newest(&self, name: &str) -> i64 {
+        let answer = self.ask("jobs?limit=50").unwrap_or_default();
+        let jobs = answer["jobs"].as_array().cloned().unwrap_or_default();
+        let ids = jobs
+            .iter()
+            .filter(|job| job["name"] == name)
+            .filter_map(|job| job["id"].as_i64());
+        ids.max().unwrap_or_default()
+    }
+
     fn listed_job(&self, name: &str) -> Job {
         let answer = self.ask("jobs?limit=50").unwrap_or_default();
         let jobs = answer["jobs"].as_array().cloned().unwrap_or_default();
