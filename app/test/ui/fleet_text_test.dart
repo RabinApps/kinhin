@@ -164,6 +164,13 @@ void main() {
     expect(t.queueSummary(_overview()), 'Oldest first');
   });
 
+  test('a job that no runner can take says why', () {
+    final overview = _overview(
+      queued: const [FleetJobsReportEntry(forge: 'github', name: 'build', unservable: 'no runner has the label gpu')],
+    );
+    expect(t.queuedJobLines(overview.queue.single), ['GitHub', 'no runner has the label gpu']);
+  });
+
   test('every language compiles, and Flutter has its own words in it too', () async {
     for (final locale in AppLocale.values) {
       final words = await locale.build();

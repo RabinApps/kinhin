@@ -141,6 +141,7 @@ final class QueuedJob {
     this.runtime,
     this.waited,
     this.pinPlace,
+    this.unservable,
   });
 
   /// The key for pinning it; null from a daemon that cannot pin.
@@ -169,6 +170,9 @@ final class QueuedJob {
 
   /// Its place among the pinned jobs, from 0; null when it is not pinned. The first one's runtime gets the next VM.
   final int? pinPlace;
+
+  /// Why no runner here can take it, in the daemon's words; null when one can.
+  final String? unservable;
 }
 
 /// A [FleetStatus], arranged for the Fleet page. Typed data only: the widgets choose the words and the colours.
@@ -319,6 +323,7 @@ QueuedJob _queuedJob(FleetJobsReportEntry job, DateTime now, int index, {require
   waited: _since(job.enqueuedAt, now),
   pinned: job.pinned ?? false,
   pinPlace: job.pinned ?? false ? index : null,
+  unservable: job.unservable,
 );
 
 /// The time from [date] to [now]. The two clocks may differ a little, so it is never negative.
@@ -347,11 +352,12 @@ bool isIsolationError(FleetStatus? status) => (status?.alerts ?? const []).any(
   (alert) => const {'isolation', 'host-sandbox'}.contains(alert.source) && alert.message == status?.lastError,
 );
 
-/// The images that are not on the machine while jobs wait for them, in the daemon's words. The [fleetError] is not
-/// repeated.
-List<String> missingImages(FleetStatus? status) => [
+/// Why jobs wait that the fleet would run otherwise, in the daemon's words: an image that is not on the machine, a machine
+/// that is too small for one instance, or no runner that fits. The [fleetError] is not repeated.
+List<String> waitingReasons(FleetStatus? status) => [
   for (final FleetStatusAlert(:source, :message) in status?.alerts ?? const [])
-    if (const {'tart-image', 'container-image'}.contains(source.split(':').first) && message != status?.lastError)
+    if (const {'tart-image', 'container-image', 'no-room', 'unservable-jobs'}.contains(source.split(':').first) &&
+        message != status?.lastError)
       message,
 ];
 

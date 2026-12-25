@@ -180,6 +180,7 @@ extension FleetText on Translations {
         ]
         case final times when times.isNotEmpty)
       times.join(' · '),
+    ?job.unservable,
   ];
 }
 

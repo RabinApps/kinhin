@@ -50,10 +50,11 @@ function doctorTart(w) { // the parts of Tart, with a row for each image under i
       by = sRow(k, by, "Runner image prepared", { sub: "image 'kinhin-runner' found", dot: "ok" });
       return sRow(k, by, "Runner image prepared", { sub: "image 'xcode' not local yet, so the jobs with its labels wait", dot: "err" }) - 8; }); }));
 }
-// Jobs that wait for an image that is not on the machine. The button goes to the page that makes it.
+// Jobs that wait for an image that is not on the machine, or that no runner can take. The button goes to the page that makes it.
 function fleetMissingImages(w) {
   return page(w, { h: 560 }, () => narrow("Fleet", { status: ["Running", "ok"] }, (b, y) => {
     y = flow(b, NP, y, CW, [["Pause"], ["Stop"]]) + 12;
     y = sBanner(b, y, "warn", "Tart VMs of xcode are held: this image is not on this Mac; their jobs wait\ncontainer pool big is skipped: its image kinhin-linux-big is not built; its jobs wait", "Runtimes") + 4;
-    return nCard(b, y, "Queue 2 · Desired 0 · Cap 6 · 8 job slots", null, (k, by) => nNote(k, by, "Queue age 4s · checking every 15s") - 8); }));
+    y = nCard(b, y, "Queue 2 · Desired 0 · Cap 6 · 8 job slots", null, (k, by) => nNote(k, by, "Queue age 4s · checking every 15s") - 8) + 4;
+    return nCard(b, y, "Queued work", "Oldest first · 1 queued", (k, by) => sRow(k, by, "train", { sub: "acme/ml · Gitea\nwaiting 12m\nno runner here has the label gpu" }) - 8); }));
 }

@@ -57,7 +57,7 @@ FakeKinhinClient _withoutImages([DemoFleet demo = DemoFleet.running]) =>
     FakeKinhinClient(demo)..jobs.unavailable.addAll(JobKind.values);
 
 /// A fleet with the given problems: where each is from, and what it says.
-FakeKinhinClient _waitingForImages(List<(String, String)> problems, {String? lastError}) =>
+FakeKinhinClient _waitingFor(List<(String, String)> problems, {String? lastError}) =>
     FakeKinhinClient(DemoFleet.running)
       ..lastError = lastError
       ..alerts = [for (final (source, message) in problems) FleetStatusAlert(source: source, message: message)];
@@ -461,27 +461,33 @@ void main() {
     testLayout('Runtimes without images', _withoutImages, open: (tester) => goTo(tester, Section.runtimes));
   });
 
-  group('an image that jobs wait for', () {
+  group('what jobs wait for', () {
     const tart = 'Tart VMs of xcode are held: their jobs wait';
     const pool = 'container pool big is skipped: its jobs wait';
 
     testWidgets('is said on Fleet, with the way to Runtimes', (tester) async {
-      await openApp(tester, _waitingForImages([('tart-image:xcode', tart), ('container-image:big', pool)]));
+      await openApp(tester, _waitingFor([('tart-image:xcode', tart), ('container-image:big', pool)]));
       expect(banner('$tart\n$pool'), findsOneWidget);
       await press(tester, find.descendant(of: banner('$tart\n$pool'), matching: buttonNamed('Runtimes')));
       expect(find.byType(TartSettings), findsOneWidget);
     });
 
     testWidgets('is said once, when it is the last error too', (tester) async {
-      await openApp(tester, _waitingForImages([('tart-image', tart), ('forge', 'something else')], lastError: tart));
+      await openApp(
+        tester,
+        _waitingFor([
+          ('tart-image', tart),
+          ('no-room:docker', 'no room'),
+          ('unservable-jobs', 'no runner'),
+          ('forge', 'something else'),
+        ], lastError: tart),
+      );
+      expect(banner('no room\nno runner'), findsOneWidget);
       expect(find.textContaining(tart), findsOneWidget);
       expect(find.textContaining('something else'), findsNothing);
     });
 
-    testLayout(
-      'Fleet without images',
-      () => _waitingForImages([('tart-image:xcode', tart), ('container-image:big', pool)]),
-    );
+    testLayout('Fleet without images', () => _waitingFor([('tart-image:xcode', tart), ('container-image:big', pool)]));
   });
 
   group('two queued jobs of the same name', () {

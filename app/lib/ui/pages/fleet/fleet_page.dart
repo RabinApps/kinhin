@@ -132,9 +132,9 @@ class FleetPage extends StatelessWidget {
                 )
               : null,
         ),
-      if (missingImages(status) case final images when images.isNotEmpty)
+      if (waitingReasons(status) case final reasons when reasons.isNotEmpty)
         AppBanner(
-          images.join('\n'),
+          reasons.join('\n'),
           widthClass: widthClass,
           color: colors.warn,
           action: AppButton(
