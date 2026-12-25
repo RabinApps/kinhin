@@ -1,6 +1,6 @@
 //! `ImageUpdateCheckerTests`, `RegistryDigestResolverTests` and `ImageBuildServiceUpdateTests` in Swift.
 
-use kinhin_config::ImageUpdateMode;
+use kinhin_config::Image;
 use kinhin_domain::ToolchainsConfig;
 use kinhin_images::{BaseImage, Candidate, DockerBake, ImageError, ImageUpdates, Registry, UpdateStatus};
 use tokio_util::sync::CancellationToken;
@@ -12,7 +12,7 @@ use crate::{Bench, bake, docker, gitea};
 const DIGEST: &str = "Docker-Content-Digest";
 
 /// A registry that lets everyone read.
-async fn registry() -> MockServer {
+pub async fn registry() -> MockServer {
     let server = MockServer::start().await;
     let token = ResponseTemplate::new(200).set_body_string(r#"{"token":"t0k"}"#);
     Mock::given(path("/token"))
@@ -23,12 +23,12 @@ async fn registry() -> MockServer {
     server
 }
 
-fn reference(server: &MockServer) -> String {
+pub fn reference(server: &MockServer) -> String {
     format!("{}/me/base:24", server.address())
 }
 
 /// The next answer for the image.
-async fn serve(server: &MockServer, answer: ResponseTemplate) {
+pub async fn serve(server: &MockServer, answer: ResponseTemplate) {
     Mock::given(method("HEAD"))
         .and(path("/v2/me/base/manifests/24"))
         .and(header("Authorization", "Bearer t0k"))
@@ -38,7 +38,7 @@ async fn serve(server: &MockServer, answer: ResponseTemplate) {
         .await;
 }
 
-fn version(digest: &str) -> ResponseTemplate {
+pub fn version(digest: &str) -> ResponseTemplate {
     ResponseTemplate::new(200).insert_header(DIGEST, digest)
 }
 
@@ -208,16 +208,25 @@ async fn an_update_starts_from_the_version_of_the_registry() {
 }
 
 #[test]
-fn an_image_that_is_fixed_or_not_followed_is_no_candidate() {
+fn an_image_that_is_fixed_or_made_from_a_vm_is_no_candidate() {
     let candidate = Candidate::docker(&docker(None)).unwrap();
     assert_eq!(
         (candidate.image.as_str(), candidate.reference.as_str()),
         ("docker:ci", "ubuntu:24.04")
     );
     assert_eq!(Candidate::docker(&docker(Some("ubuntu@sha256:aa"))), None);
-    assert_eq!(Candidate::followed(&docker(None), ImageUpdateMode::Off), None);
+    let image = |base: Option<&str>| {
+        Candidate::tart(&Image {
+            name: "ci".to_owned(),
+            base_image: base.map(str::to_owned),
+            ..Image::default()
+        })
+    };
+    let candidate = image(Some("debian")).unwrap();
     assert_eq!(
-        Candidate::followed(&docker(None), ImageUpdateMode::Auto),
-        Some(candidate)
+        (candidate.image.as_str(), candidate.reference.as_str()),
+        ("ci", "ghcr.io/cirruslabs/debian:latest")
     );
+    assert_eq!(image(Some("ghcr.io/x/base@sha256:aa")), None);
+    assert_eq!(image(Some("a-vm-of-mine")), None);
 }

@@ -1,6 +1,6 @@
 //! Buildkite. Its agent is a single program that registers by itself with the token it starts with.
 
-mod install;
+pub(crate) mod install;
 
 pub use install::buildkite_agent_install_script;
 

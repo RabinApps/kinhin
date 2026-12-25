@@ -1,11 +1,10 @@
 //! The script that installs a [`Selection`]. `linuxManagedToolchainsInstallScript` and `ReleaseInstaller` in Swift.
 
 use super::selection::{LATEST, Release, Selection};
-use crate::container::{CacheVariable, cache_prefix, prerequisites};
+use crate::container::{CacheVariable, cache_prefix, prerequisites, prerequisites_with_sudo};
 use crate::quote::shell_quote;
 use crate::template::render;
 
-const PREREQUISITES: &str = include_str!("../scripts/toolchains/prerequisites-maybe-sudo.sh");
 const CACHE: &str = include_str!("../scripts/toolchains/cache-if-writable.sh");
 const APT: &str = include_str!("../scripts/toolchains/apt.sh");
 const MISE: &str = include_str!("../scripts/toolchains/mise.sh");
@@ -23,7 +22,7 @@ pub(super) const VERSION: &str = "__KINHIN_VERSION__";
 pub(super) enum Privilege {
     /// Root, while the image is made.
     Root,
-    /// The user of a job: root, or one who may use `sudo`. The script finds out.
+    /// The user of a job or of a VM: root, or one who may use `sudo`. The script finds out.
     Job,
 }
 
@@ -46,7 +45,7 @@ pub(super) fn install(selection: &Selection, privilege: Privilege) -> String {
         "set -euo pipefail".to_owned(),
         match privilege {
             Privilege::Root => prerequisites(&tools, &[]),
-            Privilege::Job => render(PREREQUISITES, &[]),
+            Privilege::Job => prerequisites_with_sudo(&tools, &[]),
         },
         caches.clone(),
     ];

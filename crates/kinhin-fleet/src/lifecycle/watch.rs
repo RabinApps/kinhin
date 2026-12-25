@@ -6,6 +6,7 @@ use tokio::time::Instant;
 
 use super::guest::Worked;
 use super::held::Held;
+use super::leavers::Leavers;
 use super::verdict::{Answer, Question, Verdict};
 use super::{FINISHED, Worker};
 use crate::error::LifecycleError;
@@ -17,6 +18,8 @@ pub(super) struct Watched {
     /// The job may wait for this engine to let it go.
     is_holding: bool,
     pub(super) worked: Option<Worked>,
+    /// The runners that go one by one.
+    pub(super) leavers: Option<Leavers>,
 }
 
 /// Asks now and then whether an instance is alive.
@@ -36,6 +39,7 @@ impl Worker {
         let deadline = started + timings.registration.max(boot_timeout);
         let semantics = self.forge().exit_semantics();
         let mut watched = Watched {
+            leavers: Leavers::of(&self.record, &names, started + timings.unlisted),
             verdict: Verdict::new(names, semantics, self.is_one_job(), timings.idle, deadline),
             is_holding: true,
             worked: None,
@@ -70,6 +74,9 @@ impl Worker {
         let Some(runners) = self.listed(false).await else {
             return Ok(None);
         };
+        if let Some(reason) = self.remove_leavers(watched, &runners).await? {
+            return Ok(Some(reason));
+        }
         let verdict = &mut watched.verdict;
         let unseen = verdict.unseen(&runners);
         if !unseen.is_empty() {
@@ -160,7 +167,7 @@ impl Worker {
             || !forge.runners_reported_finished(&verdict.expected()).await.is_empty()
     }
 
-    async fn listed(&self, fresh: bool) -> Option<Vec<ForgeRunner>> {
+    pub(super) async fn listed(&self, fresh: bool) -> Option<Vec<ForgeRunner>> {
         let forge = self.forge();
         let runners = self.fleet.observe(&*forge, &self.record, fresh).await;
         let name = forge.name();

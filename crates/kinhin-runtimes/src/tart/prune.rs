@@ -15,6 +15,8 @@ const TIMEOUT: Duration = Duration::from_mins(10);
 const GRACE: f64 = 3600.0;
 /// A clone of an image in a registry pulls it too. Another process can do both, such as `kinhin image prepare`.
 const PULLS: &str = "tart (pull|clone)";
+/// The time at which the last pull ended, in seconds since 1970. Swift writes and reads it too.
+pub(super) const LAST_PULL: &str = "tart-last-pull";
 /// More than a number takes.
 const MARKER_BYTES: u64 = 256;
 
@@ -69,7 +71,7 @@ impl TartRuntime {
             _ => return Ok(Some("a tart pull or clone is in progress".to_owned())),
         }
         // What cannot be read only loses the grace.
-        let marker = self.settings.state.join("tart-last-pull");
+        let marker = self.settings.state.join(LAST_PULL);
         let marker = read_bounded(&*self.host.files, &marker, MARKER_BYTES).unwrap_or_default();
         let ended = String::from_utf8_lossy(&marker).trim().parse::<f64>().ok();
         let age = ended.map(|ended| now.unix_seconds() - ended);

@@ -77,11 +77,10 @@ fn image(name: &str, found: &TartFindings) -> DoctorReplyCheck {
     check("image", "Runner image prepared", is_there, detail, action)
 }
 
-/// What is wrong with the image `name` when it is nowhere. Swift offers to make it.
+/// What is wrong with the image `name` when it is nowhere.
 pub(crate) fn missing_image(name: &str) -> String {
     format!(
-        "image '{name}' not local yet, and this version cannot make it: run `kinhin image prepare` of the Swift engine, \
-         or set `image:` to one that `tart list` shows"
+        "image '{name}' not local yet; make it with `kinhin image prepare`, or set `image:` to one that `tart list` shows"
     )
 }
 
@@ -175,7 +174,7 @@ mod tests {
         assert_eq!(last(Ok(TartImage::Registry)), row("image", true, far, None));
         let (_, is_there, detail, action) = last(Ok(TartImage::Missing));
         assert!(
-            !is_there && detail.starts_with("image 'base' not local yet"),
+            !is_there && detail.starts_with("image 'base' not local yet; make it with `kinhin image prepare`"),
             "{detail}"
         );
         assert_eq!(action.as_deref(), Some("prepare_image"));

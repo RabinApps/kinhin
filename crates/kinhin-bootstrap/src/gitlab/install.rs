@@ -13,19 +13,20 @@ const RELEASES: &str = "https://gitlab-runner-downloads.s3.amazonaws.com";
 /// digest in the list that GitLab publishes with the release.
 #[must_use]
 pub fn gitlab_runner_install_script(version: &RunnerVersion, platform: LinuxPlatform) -> String {
-    let version = version.as_str();
     let program = format!("binaries/gitlab-runner-linux-{}", platform.gitlab_runner_arch());
-    let digests = format!("{RELEASES}/v{version}/release.sha256");
-    let url = format!("{RELEASES}/v{version}/{program}");
     render(
         INSTALL,
         &[
             ("prerequisites", &prerequisites(&[("curl", "curl")], &[])),
-            (
-                "download",
-                &verified_download(&url, "gitlab-runner", &digest_from_list(&digests, &program)).replace('\n', "\n  "),
-            ),
-            ("version", version),
+            ("download", &download(version, &program).replace('\n', "\n  ")),
+            ("version", version.as_str()),
         ],
     )
+}
+
+/// Downloads `program`, as [`gitlab_runner_asset`](super::gitlab_runner_asset) names it, to `gitlab-runner`, and checks it.
+pub(crate) fn download(version: &RunnerVersion, program: &str) -> String {
+    let release = format!("{RELEASES}/v{}", version.as_str());
+    let digest = digest_from_list(&format!("{release}/release.sha256"), program);
+    verified_download(&format!("{release}/{program}"), "gitlab-runner", &digest)
 }

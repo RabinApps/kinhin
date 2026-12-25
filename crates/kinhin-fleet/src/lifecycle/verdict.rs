@@ -107,6 +107,13 @@ impl Verdict {
         self.expected.iter().cloned().collect()
     }
 
+    /// The instance does not answer for the runner `name` any more: it has finished, and is not in it.
+    pub(super) fn forget(&mut self, name: &str) {
+        self.names.retain(|known| known != name);
+        self.expected.remove(name);
+        self.serving.remove(name);
+    }
+
     /// The runners that no list showed yet, not even `runners`. On a forge that removes them after their job, one may
     /// have come and gone between two lists, which only the forge can tell. Empty on the others.
     pub(super) fn unseen(&mut self, runners: &[ForgeRunner]) -> Vec<String> {

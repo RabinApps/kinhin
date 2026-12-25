@@ -125,18 +125,33 @@ pub enum Error {
         /// Why not.
         reason: String,
     },
-    /// The image that VMs are cloned from is not on this Mac, and this engine does not make it.
+    /// The image that VMs are cloned from is not on this Mac.
     #[error(
-        "the Tart image {0} is not on this Mac, and this version cannot make it. Prepare it with the Swift engine \
-         (kinhin image prepare), or set `image:` to one that `tart list` shows"
+        "the Tart image {0} is not on this Mac. Make it with: kinhin image prepare --target {0}, or set `image:` to one \
+         that `tart list` shows"
     )]
     NoTartImage(String),
+    /// Two would take each other's scratch VM for one that was left behind.
+    #[error("another kinhin is making or replacing a Tart image right now; try again when it is done")]
+    ImageWorkHeld,
+    /// The file that says so cannot be used.
+    #[error("the lock for making Tart images cannot be used: {0}")]
+    ImageWorkLock(#[source] kinhin_core::Error),
+    /// Replacing or removing the image would pull the disk from under it.
+    #[error("the Tart image {0} is running as a VM; stop it first: tart stop {0}")]
+    ImageRuns(String),
+    /// A new VM must not take the place of another one.
+    #[error("a VM named '{0}' already exists; pick another name, or remove the old one first: tart delete {0}")]
+    VmExists(String),
+    /// Nothing could get into the VMs of the image.
+    #[error("the SSH key for VMs in ~/.tart/ssh cannot be used: {0}")]
+    GuestKey(String),
     /// The disk that `tart_home` names is not connected.
     #[error("tart_home: {} is not there, so no VM was made. Connect that disk, or change tart_home", .0.display())]
     TartHomeAway(PathBuf),
-    /// Strict runners of one VM have to be kept apart by scripts that are not here yet.
+    /// A runner that may become root could switch off what keeps the strict runners of one VM apart.
     #[error(
-        "{0}: this version cannot keep several strict runners in one Tart VM apart. Set runners_per_vm: 1 for this fleet"
+        "{0}: strict runners that share a VM cannot have sudo. Turn runner_user_sudo off, or set runners_per_vm: 1"
     )]
     SharedVm(InstanceId),
     /// Tart's cache was left as it is, because something may still fill it.

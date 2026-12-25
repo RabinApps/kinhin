@@ -1,7 +1,7 @@
 //! Azure Pipelines. An agent is a directory: `config.sh` registers it there and `run.sh` runs it, so every agent needs a
 //! copy of its own.
 
-mod install;
+pub(crate) mod install;
 
 pub use install::azure_agent_install_script;
 

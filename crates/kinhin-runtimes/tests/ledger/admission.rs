@@ -290,7 +290,7 @@ fn a_blockage_explains_itself() {
         (
             Blockage::Total { running: 1, limit: 1 },
             HostOs::Linux,
-            "1 instances are running or about to and this Linux host fits 1",
+            "1 instance is running or about to and this Linux host fits 1",
         ),
     ] {
         assert_eq!(blockage.explanation(host), expected);

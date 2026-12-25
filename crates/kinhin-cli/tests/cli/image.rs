@@ -1,9 +1,9 @@
-//! `image`, over a scripted `docker` command and a registry of its own. `ImageCommandTests`, `ImageListCommandTests`,
+//! `image` for Docker, over a scripted `docker` command and a registry of its own. `ImageCommandTests`, `ImageListCommandTests`,
 //! `ImageDeleteCommandTests`, `ImagePruneCommandTests` and `ImageUpdateCommandTests`.
 
 use std::env::consts::EXE_SUFFIX;
 
-use kinhin_domain::HostArch;
+use kinhin_domain::{HostArch, HostOs};
 use kinhin_testkit::command::Reply;
 use serde_json::json;
 use tokio::sync::mpsc::unbounded_channel;
@@ -21,7 +21,7 @@ fn config(more: &str, rest: &str) -> String {
 }
 
 /// A machine with a Docker, a token and `config`.
-fn world(config: &str) -> World {
+pub fn world(config: &str) -> World {
     let mut world = World::new();
     let docker = world.folder.path().join(format!("docker{EXE_SUFFIX}"));
     std::fs::write(&docker, "").unwrap();
@@ -29,6 +29,10 @@ fn world(config: &str) -> World {
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    if world.tools.facts.os == HostOs::MacOs {
+        // `vm_image` is about a Mac, which also has the images of Tart.
+        world.tools.facts.os = HostOs::Linux;
     }
     world.set("KINHIN_DOCKER_PATH", docker.to_str().unwrap());
     world.set("KINHIN_TOKEN_GITEA", "a-token");
@@ -41,11 +45,11 @@ fn calls(world: &World) -> Vec<String> {
     world.runner.calls().iter().map(|call| call[1..].join(" ")).collect()
 }
 
-fn has_call(world: &World, part: &str) -> bool {
+pub fn has_call(world: &World, part: &str) -> bool {
     calls(world).iter().any(|call| call.contains(part))
 }
 
-fn printed(stdout: &str) -> Outcome {
+pub fn printed(stdout: &str) -> Outcome {
     Outcome {
         code: 0,
         stdout: stdout.to_owned(),
@@ -53,7 +57,7 @@ fn printed(stdout: &str) -> Outcome {
     }
 }
 
-fn failed(code: u8, stderr: &str) -> Outcome {
+pub fn failed(code: u8, stderr: &str) -> Outcome {
     Outcome {
         code,
         stdout: String::new(),
@@ -62,13 +66,13 @@ fn failed(code: u8, stderr: &str) -> Outcome {
 }
 
 /// A registry with an image.
-struct Registry {
+pub struct Registry {
     server: MockServer,
-    reference: String,
+    pub reference: String,
 }
 
 impl Registry {
-    async fn new() -> Self {
+    pub async fn new() -> Self {
         let server = MockServer::start().await;
         let token = ResponseTemplate::new(200).set_body_string(r#"{"token":"t0k"}"#);
         Mock::given(path("/token")).respond_with(token).mount(&server).await;
@@ -82,7 +86,7 @@ impl Registry {
         image.up_to_n_times(1).mount(&self.server).await;
     }
 
-    async fn publish(&self, version: &str) {
+    pub async fn publish(&self, version: &str) {
         let digest = format!("sha256:{}", version.repeat(64));
         self.serve(ResponseTemplate::new(200).insert_header("Docker-Content-Digest", digest))
             .await;
@@ -338,7 +342,8 @@ async fn an_image_that_is_not_followed_is_only_looked_at_by_name() {
         let looked = world.run(&["image", "update", "--image", name]).await;
         assert!(looked.stdout.starts_with("docker:mine: "), "{looked:?}");
     }
-    let text = "'other' has nothing to check: it is not a configured image, or its base_image is pinned to a digest";
+    let text = "'other' has nothing to check: it is not a configured image, or its base_image is pinned to a digest \
+                or the name of a local VM";
     assert_eq!(
         world.run(&["image", "update", "--image", "other"]).await,
         failed(2, text)
@@ -373,7 +378,7 @@ async fn the_images_are_listed() {
     let users = "one\tbusy\ntwo\tbusy\nthree\tbusy\nfour\tbusy\nfive\tnginx\n";
     let nobody = || Reply::says("");
     world.runner.on("ps", [nobody(), nobody(), Reply::says(users)]);
-    let empty = "docker images:\n  mine  base     not built  run: kinhin image prepare --docker\n";
+    let empty = "docker images:\n  mine  base     not built  run: kinhin image prepare --docker --target mine\n";
     assert_eq!(world.run(&["image", "list"]).await, printed(empty));
     let empty = world.run(&["image", "list", "--json"]).await.json();
     let missing = json!({"name": "mine", "present": false, "required": false, "role": "base", "runtime": "docker",
@@ -407,8 +412,8 @@ async fn images_are_deleted_by_name() {
     let expected = "would delete 2 image(s):\n  mine:latest  (docker, base)\n  nginx:latest  (docker, local)\n\nnothing was \
                     deleted; re-run with --yes to remove the above (stop the fleet first: kinhin stop)\n";
     assert_eq!((shown.code, shown.stdout.as_str()), (0, expected));
-    let warning = "warning: 'mine:latest' is a configured image — rebuild it with `kinhin image prepare --docker` before \
-                   the fleet runs again\n";
+    let warning = "warning: 'mine:latest' is a configured image — rebuild it with `kinhin image prepare --docker \
+                   --target mine` before the fleet runs again\n";
     assert_eq!(shown.stderr, warning);
     assert!(!has_call(&world, "image rm"));
 

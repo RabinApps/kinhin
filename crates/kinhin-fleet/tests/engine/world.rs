@@ -1,10 +1,10 @@
 //! An engine with a fake Docker and fake accounts, and what the scenarios do with it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
 use kinhin_config::{Facts, Machine, load};
@@ -27,7 +27,7 @@ use crate::connector::{StoppedClock, TestClock, TestConnector};
 use crate::forge::TestForge;
 use crate::healer::{TestAdvisor, TestRepairs};
 use crate::images::TestImages;
-use crate::runtime::{Teardowns, TestRuntime};
+use crate::runtime::TestRuntime;
 
 pub const NOW: f64 = 1_797_000_000.0;
 /// The name of an instance an earlier engine made.
@@ -259,23 +259,7 @@ impl Setup {
             .iter()
             .map(|(name, scope)| ((*name).to_owned(), Arc::new(TestForge::new(name, scope))))
             .collect();
-        let runtime = |id| {
-            Arc::new(TestRuntime {
-                fake: Arc::new(FakeRuntime::new(id)),
-                forges: forges.clone(),
-                registers: AtomicBool::new(true),
-                panics: Mutex::default(),
-                teardowns: Teardowns::default(),
-                modes: Mutex::default(),
-                keeps_streams: AtomicBool::new(true),
-                delivered: AtomicUsize::new(0),
-                streams: Mutex::default(),
-                has_outside_runners: AtomicBool::new(false),
-                without_image: Mutex::new(Some(BTreeSet::new())),
-                leftovers: AtomicUsize::new(0),
-                is_untidy: AtomicBool::new(false),
-            })
-        };
+        let runtime = |id| Arc::new(TestRuntime::new(id, forges.clone()));
         let apple = (!self.container.is_empty()).then(|| runtime(RuntimeId::AppleContainer));
         let tart = (!self.tart.is_empty()).then(|| runtime(RuntimeId::Tart));
         let (runtime, host) = (runtime(RuntimeId::Docker), runtime(RuntimeId::Host));

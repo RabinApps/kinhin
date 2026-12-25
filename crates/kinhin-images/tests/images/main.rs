@@ -1,5 +1,5 @@
-//! Making, following and removing images over a scripted `docker` command. `live.rs` runs it against a real daemon when
-//! asked to.
+//! Making, following and removing images over scripted `docker` and `tart` commands. `live.rs` runs it against a real Docker
+//! when asked to.
 #![cfg(test)]
 
 mod fake;
@@ -7,11 +7,12 @@ mod inventory;
 mod live;
 mod prepare;
 mod store;
+mod tart;
 mod updates;
 
 use std::collections::BTreeSet;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,7 +23,7 @@ use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{ForgeId, HostOs, InstanceNaming, LinuxPlatform};
-use kinhin_images::{BakedImages, BaseImage, DockerBake, DockerImages, RunnerFeeds};
+use kinhin_images::{BakedImages, BaseImage, DockerBake, DockerImages, RunnerFeeds, Workbench};
 use kinhin_runtimes::{DockerRuntime, DockerSettings, Host, Services};
 use kinhin_testkit::os::FaultyOs;
 use tempfile::TempDir;
@@ -36,7 +37,7 @@ struct Bench {
     files: Arc<FaultyOs>,
     log: Log,
     services: Services,
-    feeds: RunnerFeeds,
+    tools: Workbench,
     baked: BakedImages,
     images: DockerImages,
 }
@@ -63,14 +64,21 @@ impl Bench {
             gitea: server.to_owned(),
             gitlab: server.to_owned(),
         };
-        let images = images(&services, disk.path(), files.clone(), feeds.clone(), baked.clone());
+        let tools = Workbench {
+            files: files.clone(),
+            home: disk.path().to_path_buf(),
+            clock: Arc::new(SystemClock::new()),
+            feeds,
+            baked: baked.clone(),
+        };
+        let images = images(&services, tools.clone());
         Self {
             log: services.log.clone(),
             services,
             docker,
             disk,
             files,
-            feeds,
+            tools,
             baked,
             images,
         }
@@ -78,8 +86,8 @@ impl Bench {
 
     /// The same with other records.
     fn record_in(&mut self, baked: BakedImages) {
-        let (home, files) = (self.disk.path(), self.files.clone());
-        self.images = images(&self.services, home, files, self.feeds.clone(), baked.clone());
+        self.tools.baked = baked.clone();
+        self.images = images(&self.services, self.tools.clone());
         self.baked = baked;
     }
 
@@ -89,16 +97,10 @@ impl Bench {
     }
 }
 
-fn images(
-    services: &Services,
-    home: &Path,
-    files: Arc<FaultyOs>,
-    feeds: RunnerFeeds,
-    baked: BakedImages,
-) -> DockerImages {
-    let docker = runtime(services.clone(), home.to_path_buf(), Some(home.join("docker-cli")));
-    let clock = Arc::new(SystemClock::new());
-    DockerImages::new(Arc::new(docker), files, home.to_path_buf(), clock, feeds, baked)
+fn images(services: &Services, tools: Workbench) -> DockerImages {
+    let binary = tools.home.join("docker-cli");
+    let docker = runtime(services.clone(), tools.home.clone(), Some(binary));
+    DockerImages::new(Arc::new(docker), tools)
 }
 
 fn services(runner: Arc<dyn CommandRunner>) -> Services {

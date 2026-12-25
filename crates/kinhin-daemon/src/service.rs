@@ -13,6 +13,7 @@ mod reload;
 mod task_check;
 mod task_edit;
 mod tools;
+mod transfer;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -37,6 +38,7 @@ use crate::workshop::{Built, Gap};
 use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry};
 
 pub use accounts::{AccountToken, TokenKey};
+pub use transfer::{ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TransferError};
 
 /// The methods that do nothing on `os`: of features that are not ported, and about what that system does not have.
 const fn unported_on(os: HostOs) -> &'static [RpcMethod] {

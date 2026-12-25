@@ -124,6 +124,18 @@ async fn a_runtime_has_one_pool_and_leaves_nothing_unless_it_says_so() {
 }
 
 #[tokio::test]
+async fn a_runtime_shares_no_instance_between_strict_runners_unless_it_says_so() {
+    let runtime = Minimal { present: Some(vec![]) };
+    assert_eq!(runtime.guest_os("image").await, None);
+    let (id, cancel) = (id("kinhin-1"), CancellationToken::new());
+    let removed = runtime.remove_runner(&id, None, 1, Duration::ZERO, &cancel).await;
+    assert_eq!(
+        removed.unwrap_err().to_string(),
+        "this runtime cannot remove one runner of an instance"
+    );
+}
+
+#[tokio::test]
 async fn a_runtime_has_no_live_output_unless_it_says_so() {
     let runtime = Minimal { present: Some(vec![]) };
     let written = Mutex::new(String::new());

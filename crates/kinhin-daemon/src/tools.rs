@@ -8,6 +8,8 @@
 //! first one: `kinhin setup repair host-agent` and the healing install the runner agent.
 
 mod container;
+mod install;
+mod linux_docker;
 mod options;
 mod tart;
 
@@ -22,6 +24,8 @@ use kinhin_schema::rpc::{
 };
 
 pub(crate) use container::ContainerSurvey;
+pub use install::{FindProgram, InstallableTool, Softnet, ToolInstallError, ToolInstaller};
+pub use linux_docker::{LinuxDockerPlan, LinuxDockerSteps, LinuxHost};
 pub(crate) use options::{container_blocked, tart_blocked};
 pub(crate) use tart::TartSurvey;
 

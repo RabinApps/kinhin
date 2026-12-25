@@ -1,6 +1,7 @@
 //! The Tart runtime over a scripted `tart`, `ssh`, `ps` and `lsof`: `FakeTart.swift` and the tests of `Runtimes/Tart*`. It is
 //! the same fake as for Docker, with other verbs.
 
+mod image;
 mod lifecycle;
 mod live;
 mod network;
@@ -24,6 +25,8 @@ use crate::fake::{Call, FakeDocker, State, failure, ok};
 use crate::{Bench, id, make_executable, services};
 
 const HOST_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeGuestHostKey";
+/// The key of kinhin for its VMs.
+const PUBLIC_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample kinhin-guest";
 /// The image of every route here.
 const IMAGE: &str = "tahoe-base";
 const HELP: &str = "  --no-audio  Disable audio\n  --no-clipboard  Disable clipboard sharing\n";
@@ -205,6 +208,9 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
             _ => ok(""),
         };
     }
+    if call.program.ends_with("ssh-keygen") {
+        return keygen(&words);
+    }
     if call.program.ends_with("pgrep") {
         return failure("");
     }
@@ -220,11 +226,18 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
             };
             ok(&json!(state.containers.iter().map(entry).collect::<Vec<_>>()).to_string())
         }
-        ["clone", _, name] => {
+        ["clone", _, name] | ["create", "--linux", name] => {
             state.containers.insert((*name).to_owned(), false);
             ok("")
         }
-        ["set" | "prune", ..] => ok(""),
+        ["set" | "prune" | "pull" | "run", ..] => ok(""),
+        ["rename", from, to] if !state.containers.contains_key(*to) => match state.containers.remove(*from) {
+            Some(runs) => {
+                state.containers.insert((*to).to_owned(), runs);
+                ok("")
+            }
+            None => missing(from),
+        },
         ["ip", "--wait", "5", name] if state.containers.get(*name) == Some(&true) => ok("192.168.64.3\n"),
         ["stop", name] => match state.containers.get_mut(*name) {
             Some(runs) if *runs => {
@@ -236,6 +249,22 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
         },
         ["delete", name] => state.containers.remove(*name).map_or_else(|| missing(name), |_| ok("")),
         ["exec", _, "bash", "-c", script] if script.contains("ssh-keygen -A") => ok(&format!("{HOST_KEY} root@vm\n")),
+        ["exec", _, "bash", "-c", script]
+            if script.contains("authorized_keys") || script.contains("000-kinhin-hardening") =>
+        {
+            ok("")
+        }
         _ => failure("Error: unknown"),
     }
+}
+
+/// A new pair of keys, or the public half of one.
+fn keygen(words: &[&str]) -> ShellResult {
+    if words.first() == Some(&"-y") {
+        return ok(&format!("{PUBLIC_KEY}\n"));
+    }
+    let private = PathBuf::from(words.last().unwrap());
+    std::fs::write(&private, "private").unwrap();
+    std::fs::write(private.with_added_extension("pub"), format!("{PUBLIC_KEY}\n")).unwrap();
+    ok("")
 }

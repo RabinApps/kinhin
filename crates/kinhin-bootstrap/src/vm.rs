@@ -3,6 +3,10 @@
 use crate::quote::shell_quote;
 use crate::template::render;
 
+mod strict;
+
+pub use strict::{remove_runner_script, strict_guest_script};
+
 /// Gives the runners, and so their jobs, the `PATH` of a login. SSH starts a shell on macOS with the directories of the
 /// system only, where neither Homebrew nor a toolchain is. Comes first.
 pub const LOGIN_PATH: &str = include_str!("scripts/vm/login-path.sh");
@@ -18,7 +22,7 @@ const STOP_GUEST_AGENT: &str = include_str!("scripts/vm/stop-guest-agent.sh");
 /// guest agent goes too, since it runs what any user of the VM asks for as that user: from then on `tart exec` fails and
 /// only SSH reaches the VM. The script ends with an error when one of the two did not work.
 ///
-/// This does not part the runners on the network of the VM. Swift does that for strict ones that share a VM.
+/// This does not part the runners on the network of the VM. For strict ones [`strict_guest_script`] follows, which does.
 #[must_use]
 pub fn shared_guest_script() -> String {
     let lock = render(LOCK_ADMIN, &[("replace_password", &shell_quote(REPLACE_PASSWORD))]);

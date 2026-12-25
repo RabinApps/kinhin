@@ -2,6 +2,7 @@
 
 mod attribution;
 mod demand;
+mod guest;
 mod queue;
 mod replacement;
 mod scale;
@@ -54,6 +55,7 @@ impl Fleet {
     /// Looks at everything once. Returns whether nothing waits and nothing runs.
     async fn pass(self: &Arc<Self>, run: &CancellationToken) -> bool {
         self.retry_accounts();
+        self.look_at_guest().await;
         self.settle().await;
         self.retire_unfit().await;
         self.clean_up().await;
@@ -75,11 +77,11 @@ impl Fleet {
 
     /// Removes what is built with less isolation than its jobs need now. A busy one ends its job first.
     async fn retire_unfit(self: &Arc<Self>) {
-        let refusals = self.refusals();
+        let (refusals, guest) = (self.refusals(), self.guest());
         for (id, record) in self.records() {
             let is_held = lock(&self.held).contains_key(&id);
             let is_open = record.phase.is_active() && record.phase != VmPhase::Busy;
-            if !is_open || is_held || self.parts.settings.accepts(&record, &refusals) {
+            if !is_open || is_held || self.parts.settings.accepts(&record, &refusals, guest) {
                 continue;
             }
             if record.phase != VmPhase::Ready || self.may_remove(&id, &record).await {

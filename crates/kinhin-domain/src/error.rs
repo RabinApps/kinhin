@@ -99,6 +99,9 @@ pub enum RuntimeError {
     /// The runtime has no live step output; the forge's log is used instead.
     #[error("this runtime cannot stream live step output")]
     StreamUnsupported,
+    /// The runtime has no runners that go one by one.
+    #[error("this runtime cannot remove one runner of an instance")]
+    RemovalUnsupported,
     /// The runtime's own error.
     #[error(transparent)]
     Provider(ProviderError),
@@ -115,7 +118,7 @@ impl RuntimeError {
     #[must_use]
     pub fn category(&self) -> ErrorCategory {
         match self {
-            Self::Cancelled | Self::StreamUnsupported => ErrorCategory::Other,
+            Self::Cancelled | Self::StreamUnsupported | Self::RemovalUnsupported => ErrorCategory::Other,
             Self::Provider(error) => error.category(),
         }
     }
@@ -234,6 +237,7 @@ mod tests {
             RuntimeError::StreamUnsupported.to_string(),
             "this runtime cannot stream live step output"
         );
+        assert_eq!(RuntimeError::RemovalUnsupported.category(), ErrorCategory::Other);
         assert_eq!(ForgeError::Cancelled.category(), ErrorCategory::Other);
         let error = ForgeError::InvalidRunnerId {
             forge: ForgeId::AzureDevOps,

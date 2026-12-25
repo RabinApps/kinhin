@@ -92,10 +92,16 @@ impl Config {
                  cannot share a strict VM (GitHub classic runners, Gitea and Forgejo can)"
             )];
         }
-        // Swift lets GitHub's classic runners and those of Gitea and Forgejo share a macOS VM. This engine cannot part them
-        // on the network of the VM.
+        let shared = self.shares_strict_vms().then(|| {
+            format!(
+                "runners_per_vm is {runners}: that many strict runners share each macOS Tart VM as separate guest users \
+                 without sudo, so there is no VM boundary between those jobs: a kernel exploit, or what users share \
+                 (remote network, /tmp, the disk), reaches the neighbouring job. Set runners_per_vm: 1 for one job per \
+                 VM (docs/isolation.md#several-strict-runners-in-one-vm)"
+            )
+        });
         let single = [
-            (self.tart_enabled, "Tart VMs"),
+            (self.tart_enabled && self.image.is_linux(), "Linux Tart VMs"),
             (self.enabled_pools().next().is_some(), "Apple containers"),
             (self.enabled_docker().is_some(), "Docker containers"),
         ];
@@ -111,7 +117,18 @@ impl Config {
                 listed(single)
             )
         });
-        note.into_iter().collect()
+        shared.into_iter().chain(note).collect()
+    }
+
+    /// Whether several strict runners share each macOS VM, as far as the config says. The system in a VM is only known
+    /// once Tart was asked.
+    #[must_use]
+    pub fn shares_strict_vms(&self) -> bool {
+        self.fleet.runners_per_vm > 1
+            && self.has_strict_runner()
+            && self.tart_enabled
+            && !self.image.is_linux()
+            && self.accounts.iter().all(Account::can_share_strict_vm)
     }
 }
 

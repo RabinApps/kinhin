@@ -12,6 +12,7 @@ use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{CredentialState, DoctorReplyAuth};
 use serde::Serialize;
 
+use super::keychain::FreshCheck;
 use super::secret::{Prompt, cancelled};
 use crate::arguments::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
 use crate::failure::{AUTH, Failure, NEEDS_ATTENTION, USAGE};
@@ -419,8 +420,9 @@ fn show_accounts(rows: &[AccountToken], is_json: bool, output: &mut Output) {
 }
 
 async fn repair(machine: Machine, output: &mut Output) -> Result<u8, Failure> {
+    let check = FreshCheck::new(&machine);
     let (workshop, _) = machine.workshop()?;
-    let tokens = workshop.repair_tokens().await;
+    let tokens = check.confirm(workshop.repair_tokens().await).await;
     let show = |tokens: Vec<Repaired>| {
         let (lines, code) = repaired(&tokens);
         for line in lines {
@@ -428,7 +430,7 @@ async fn repair(machine: Machine, output: &mut Output) -> Result<u8, Failure> {
         }
         code
     };
-    tokens.map(show).map_err(failed)
+    tokens.map(show)
 }
 
 /// macOS refuses to replace the entry of another build too, so storing it again is not enough there.

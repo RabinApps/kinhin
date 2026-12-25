@@ -168,6 +168,15 @@ impl Workshop {
         repaired.map_err(|why| Refusal::new(format!("could not list the stored tokens: {}", why.reason())))
     }
 
+    /// Reads every stored token without a question to the user, as a daemon does.
+    ///
+    /// # Errors
+    /// When the store cannot be listed.
+    pub async fn verify_tokens(&self) -> Result<Vec<Repaired>, Refusal> {
+        let verify = |workshop: &Self| workshop.with_store(|store| store.verify());
+        self.away(verify).await.flatten()
+    }
+
     /// Whether tokens are kept in a file that is not encrypted, and that kinhin could encrypt.
     pub async fn offers_encryption(&self) -> bool {
         let look = |workshop: &Self| offers_encryption(&workshop.credentials);

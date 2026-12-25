@@ -2,19 +2,19 @@
 
 use std::collections::BTreeMap;
 use std::env::consts::EXE_SUFFIX;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_config::{Account, Container, Pool};
 use kinhin_core::host;
-use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, TartImage, ThisMachine, Workshop};
+use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine, Workshop};
 use kinhin_domain::{
     AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RepoRoute,
     RuntimeHealth, RuntimeId, Secret, StepPairings,
 };
-use kinhin_runtimes::HostAgent;
+use kinhin_runtimes::{HostAgent, Launch, Launched, Launcher, Outcome};
 use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
 use tokio_util::sync::CancellationToken;
@@ -30,9 +30,27 @@ runtimes: {default: docker, tart: {enabled: false}}
 isolation: strict
 ";
 
+/// Starts VMs that never end by themselves.
+struct FakeVms;
+
+impl Launcher for FakeVms {
+    fn launch(&self, _launch: Launch) -> io::Result<Box<dyn Launched>> {
+        Ok(Box::new(Running))
+    }
+}
+
+struct Running;
+
+impl Launched for Running {
+    fn outcome(&mut self) -> Option<Outcome> {
+        None
+    }
+}
+
 /// This machine, but `runner` answers for its programs.
 pub fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>) -> ThisMachine {
     ThisMachine {
+        facts: host::facts(),
         support: world.folder.path().to_owned(),
         home: workshop.home.clone(),
         path: None,
@@ -40,6 +58,7 @@ pub fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>)
         environment: BTreeMap::new(),
         pairings: StepPairings::served(BuildKind::Release, |_| None),
         runner,
+        launcher: Arc::new(FakeVms),
         supervisor: "/opt/kinhin".into(),
         temporary_directory: world.folder.path().to_owned(),
         os: Arc::new(FaultyOs::new()),
@@ -54,6 +73,7 @@ pub fn this_machine(world: &World, workshop: &Workshop, runner: Arc<FakeRunner>)
             gitea: "http://127.0.0.1:1".to_owned(),
             gitlab: "http://127.0.0.1:1".to_owned(),
         },
+        swaps: SwapGate::default(),
     }
 }
 
@@ -206,6 +226,9 @@ async fn the_doctor_asks_tart() {
     runner.on(
         "list",
         [
+            Reply::says(list),
+            // An image that is not there is looked for once more.
+            Reply::says(list),
             Reply::says(list),
             Reply::says(list),
             Reply::says(list),

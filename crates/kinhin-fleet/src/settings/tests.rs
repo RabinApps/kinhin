@@ -1,7 +1,7 @@
 use kinhin_config::{Facts, ImageUpdateMode, Machine, ScaleSet, load};
 use kinhin_domain::{
-    ForgeId, ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, RuntimeId, Timestamp,
-    VmPhase,
+    ForgeId, ForgeJob, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, JobOrigin, OsVersion, RuntimeId,
+    Timestamp, VmPhase,
 };
 
 use super::*;
@@ -145,12 +145,13 @@ fn a_runner_has_the_labels_of_the_toolchains_in_its_image() {
             .labels
             .ends_with(&["node".to_owned(), "node-22".to_owned()])
     );
-    let followed = settings.followed.unwrap();
+    assert_eq!(settings.followed.len(), 1);
+    let followed = &settings.followed[0];
     assert_eq!(
-        (followed.image.as_str(), followed.reference.as_str()),
+        (followed.image.image.as_str(), followed.image.reference.as_str()),
         ("docker:runner", "debian:13")
     );
-    assert_eq!(settings.image_updates.mode, ImageUpdateMode::Approve);
+    assert_eq!(followed.mode, ImageUpdateMode::Approve);
 }
 
 #[test]
@@ -344,7 +345,7 @@ fn isolation_decides_the_runners_and_what_they_may_do() {
         strict.pools.default(),
     );
     assert_eq!(
-        (strict.runners, strict.accounts()[0].isolation),
+        (strict.density.most(), strict.accounts()[0].isolation),
         (1, IsolationMode::Strict)
     );
     assert!(!route.runner_user_sudo && !route.runner_sandbox && route.ephemeral);
@@ -354,7 +355,7 @@ fn isolation_decides_the_runners_and_what_they_may_do() {
         "{DOCKER}isolation: shared\nrunners_per_vm: 3\nrunner_user_sudo: true"
     ));
     let policy = IsolationPolicy::new(IsolationMode::Shared, false, JobOrigin::Unknown);
-    assert_eq!(shared.runners, 3);
+    assert_eq!(shared.density.on(RuntimeId::Docker, None), 3);
     assert!(shared.route(policy, shared.pools.default()).runner_user_sudo);
 
     let sandboxed = settings(&format!("{DOCKER}isolation: shared\nrunner_sandbox: true"));

@@ -4,6 +4,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::time::Duration;
 
+use kinhin_bootstrap::vm::remove_runner_script;
 use kinhin_domain::{IsolationMode, Runtime, RuntimeError, Secret, ShellResult};
 use kinhin_runtimes::{Error, TartRuntime};
 use kinhin_testkit::os::Call;
@@ -257,6 +258,20 @@ async fn a_registration_waits_for_sshd_and_runs_once() {
     assert_eq!(register(&runtime, Some(ADDRESS)).await.unwrap(), script_failed);
     assert_eq!(register(&runtime, Some(ADDRESS)).await.unwrap().exit_code, 255);
     assert_eq!(connections(&mac).len(), 6);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_runner_is_removed_by_a_script_in_its_vm() {
+    let mac = Mac::new();
+    let (vm, cancel) = (id("kinhin-a"), CancellationToken::new());
+    let removed = mac
+        .runtime()
+        .remove_runner(&vm, Some(ADDRESS), 2, Duration::from_mins(2), &cancel)
+        .await;
+    assert!(removed.unwrap().succeeded());
+    let calls = mac.tool().calls();
+    let sent: Vec<_> = calls.iter().filter_map(|call| call.input.clone()).collect();
+    assert_eq!(sent, [remove_runner_script(2)]);
 }
 
 #[tokio::test(start_paused = true)]

@@ -92,6 +92,7 @@ golden![
     "tart-azuredevops-shared-two-with-sudo",
     "tart-azuredevops-strict",
     "tart-before-several",
+    "tart-before-two-strict",
     "tart-bitbucket-sandbox-one",
     "tart-bitbucket-shared-one",
     "tart-bitbucket-shared-one-on-macos",
@@ -121,6 +122,7 @@ golden![
     "tart-gitlab-shared-two-with-sudo",
     "tart-gitlab-strict",
     "tart-login-path",
+    "tart-remove-runner",
 ];
 
 /// Compares every byte, and names the first line that differs instead of printing both scripts.

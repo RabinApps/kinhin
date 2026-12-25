@@ -18,11 +18,11 @@ use crate::Error;
 use crate::apple::outside_runner;
 
 /// How long a clone may take. One of an image in a registry gets it from there first.
-const CLONE: Duration = Duration::from_mins(5);
+pub(super) const CLONE: Duration = Duration::from_mins(5);
 /// What a VM of Tart is connected to otherwise, also without a window: the clipboard of the Mac, its microphone and its
 /// speakers. A job could read what the user copies, change it, or listen.
 const NO_DEVICES: [&str; 2] = ["--no-clipboard", "--no-audio"];
-const POLL: Duration = Duration::from_millis(500);
+pub(super) const POLL: Duration = Duration::from_millis(500);
 
 impl TartRuntime {
     /// Makes and starts the VM of `id`. One that exists and is stopped gets its size again and starts (recovery).
@@ -41,6 +41,7 @@ impl TartRuntime {
         if route.isolation.mode == IsolationMode::Strict {
             self.pins.require(id);
         }
+        self.swaps.pass(&route.image, cancel).await?;
         // Before a clone is made for nothing.
         let (tart, network) = (self.tool()?, self.network(&route.isolation)?);
         let (vms, log) = (self.vms(cancel).await?, &self.services.log);
@@ -52,7 +53,9 @@ impl TartRuntime {
         } else {
             // Tart would look for it in a registry, and its error then speaks of that.
             let is_local = !route.image.contains('/');
-            if is_local && !vms.iter().any(|vm| vm.name == route.image) {
+            let has_image = |vms: &[Vm]| vms.iter().any(|vm| vm.name == route.image);
+            // The list can be from the moment in which the image was being replaced.
+            if is_local && !has_image(&vms) && !has_image(&self.vms_now(cancel).await?) {
                 return Err(Error::NoTartImage(route.image.clone()).into());
             }
             self.require_home()?;
@@ -64,7 +67,7 @@ impl TartRuntime {
     }
 
     /// Tart makes its folder where there is none. On a disk that is away that would fill the start disk.
-    fn require_home(&self) -> Result<(), RuntimeError> {
+    pub(super) fn require_home(&self) -> Result<(), RuntimeError> {
         let external = self
             .settings
             .tart_home
@@ -77,7 +80,7 @@ impl TartRuntime {
         }
     }
 
-    async fn resize(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
+    pub(super) async fn resize(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
         let cpus = self.settings.cpus.to_string();
         let memory = (u64::from(self.settings.memory_gb) * 1024).to_string();
         let size = ["set", id.as_str(), "--cpu", &cpus, "--memory", &memory];
@@ -95,7 +98,7 @@ impl TartRuntime {
         Ok(())
     }
 
-    async fn boot(
+    pub(super) async fn boot(
         &self,
         program: &Path,
         id: &InstanceId,
@@ -121,7 +124,7 @@ impl TartRuntime {
 
     /// The options that keep a VM off the clipboard and the sound of the Mac. A Tart from before May 2024 does not start
     /// a VM with them, so there it starts without. Never a sealed one: that needs a newer Tart anyway.
-    async fn device_refusals(
+    pub(super) async fn device_refusals(
         &self,
         network: &Network,
         cancel: &CancellationToken,

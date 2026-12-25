@@ -1,9 +1,11 @@
 //! `image list`, `image delete` and `image prune`. `ImageListCommand.swift`, `ImageDeleteCommand.swift` and
-//! `ImagePruneCommand.swift`, for Docker.
+//! `ImagePruneCommand.swift`, for Docker and Tart.
 
 use std::collections::BTreeMap;
 
-use kinhin_daemon::{ImageRefusal, Images, InstalledImage, is_installed, plan_prune};
+use kinhin_config::LINUX_IMAGE;
+use kinhin_daemon::{ImageError, ImageRefusal, Images, InstalledImage, plan_prune};
+use kinhin_domain::RuntimeId;
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
@@ -11,8 +13,7 @@ use super::Halt;
 use crate::failure::{RUNTIME, USAGE};
 use crate::output::Output;
 
-const PREPARE: &str = "kinhin image prepare --docker";
-/// How many containers of an image are named.
+/// How many containers or VMs of an image are named.
 const SHOWN_USERS: usize = 3;
 
 /// What `image list --json` prints. `ImageListCommand.Report`
@@ -51,7 +52,7 @@ impl<'a> From<&'a InstalledImage> for Entry<'a> {
             present: true,
             required: false,
             role: role(image),
-            runtime: "docker",
+            runtime: image.runtime.as_str(),
             size_gb: image.size_gb,
             stale: false,
             toolchains: Some(image.toolchains.as_slice()).filter(|toolchains| !toolchains.is_empty()),
@@ -64,73 +65,172 @@ const fn role(image: &InstalledImage) -> &'static str {
     if image.is_configured { "base" } else { "local" }
 }
 
-/// Shows what there is. A Docker that does not say is part of the answer, not a failure.
-pub(super) async fn list(
-    images: &Images,
-    is_json: bool,
-    cancel: &CancellationToken,
-    output: &mut Output,
-) -> Result<u8, Halt> {
-    let found = images.installed(cancel).await;
-    if found.as_ref().is_err_and(kinhin_daemon::ImageError::is_cancelled) {
-        return Err(Halt::Cancelled);
+/// The command that makes the image `name`, which the config has.
+fn remedy(images: &Images, runtime: RuntimeId, name: &str) -> String {
+    let docker = &images.bake.target;
+    match runtime {
+        RuntimeId::Tart if images.other_vms.iter().any(|bake| bake.target == name) => {
+            format!("kinhin image prepare --image {name}")
+        }
+        RuntimeId::Tart => "kinhin image prepare".to_owned(),
+        _ if docker == LINUX_IMAGE => "kinhin image prepare --docker".to_owned(),
+        _ => format!("kinhin image prepare --docker --target {docker}"),
     }
-    let problem = found.as_ref().err().map(ToString::to_string);
-    let installed = found.unwrap_or_default();
-    // The image the runners start from, when there is none yet.
-    let target = Some(images.bake.target.as_str());
-    let missing = target.filter(|target| problem.is_none() && !is_installed(target, &installed));
-    let total = total(&installed);
-    if is_json {
-        let missing = missing.map(|name| Entry {
+}
+
+/// The images of one runtime.
+struct Section {
+    runtime: RuntimeId,
+    installed: Vec<InstalledImage>,
+    /// Why nobody knows them.
+    problem: Option<String>,
+    /// The images that runners start from and that are not there yet.
+    missing: Vec<String>,
+}
+
+impl Section {
+    async fn of(runtime: RuntimeId, images: &Images, cancel: &CancellationToken) -> Result<Self, Halt> {
+        let (installed, problem) = match images.installed(runtime, cancel).await {
+            Ok(installed) => (installed, None),
+            Err(error) if error.is_cancelled() => return Err(Halt::Cancelled),
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
+        let targets: Vec<&str> = match runtime {
+            RuntimeId::Tart if images.wants_vms() => {
+                let vms = [&images.vm].into_iter().chain(&images.other_vms);
+                vms.map(|bake| bake.target.as_str()).collect()
+            }
+            RuntimeId::Tart => Vec::new(),
+            _ => vec![&images.bake.target],
+        };
+        let is_missing = |name: &&str| problem.is_none() && !installed.iter().any(|image| image.is_named(name));
+        let missing = targets.into_iter().filter(is_missing).map(str::to_owned).collect();
+        Ok(Self {
+            runtime,
+            installed,
+            problem,
+            missing,
+        })
+    }
+
+    /// `None` when no image has a size.
+    fn total(&self) -> Option<u64> {
+        let sizes = self.installed.iter().filter_map(|image| image.size_gb);
+        sizes.reduce(u64::saturating_add)
+    }
+
+    fn entries(&self) -> impl Iterator<Item = Entry<'_>> {
+        let missing = self.missing.iter().map(|name| Entry {
             name,
             present: false,
             required: false,
             role: "base",
-            runtime: "docker",
+            runtime: self.runtime.as_str(),
             size_gb: None,
             stale: false,
             toolchains: None,
             used_by: &[],
         });
+        self.installed.iter().map(Entry::from).chain(missing)
+    }
+
+    fn print(&self, images: &Images, output: &mut Output) {
+        output.print(&format!("{} images:", self.runtime.as_str()));
+        if let Some(problem) = &self.problem {
+            output.print(&format!("  not listed — {problem}"));
+            return;
+        }
+        if !self.installed.is_empty() {
+            let total = self
+                .total()
+                .map(|total| format!(", {total} GB total"))
+                .unwrap_or_default();
+            output.print(&format!("  {} image(s){total}", self.installed.len()));
+        }
+        let names = self.installed.iter().map(|image| &image.name).chain(&self.missing);
+        let width = names.map(|name| name.chars().count()).max().unwrap_or_default();
+        for image in &self.installed {
+            output.print(&row(image, width));
+        }
+        for name in &self.missing {
+            let remedy = remedy(images, self.runtime, name);
+            output.print(&format!("  {name:width$}  base     not built  run: {remedy}"));
+        }
+    }
+}
+
+/// Shows what there is, of the runtimes with the names `chosen` or of all. One that does not say is part of the answer, not
+/// a failure.
+pub(super) async fn list(
+    images: &Images,
+    chosen: &[String],
+    is_json: bool,
+    cancel: &CancellationToken,
+    output: &mut Output,
+) -> Result<u8, Halt> {
+    let runtimes = if chosen.is_empty() {
+        images.runtimes()
+    } else {
+        let is_chosen = |runtime: &RuntimeId| chosen.iter().any(|name| name == runtime.as_str());
+        [RuntimeId::Tart, RuntimeId::Docker]
+            .into_iter()
+            .filter(is_chosen)
+            .collect()
+    };
+    let mut sections = Vec::new();
+    for runtime in runtimes {
+        sections.push(Section::of(runtime, images, cancel).await?);
+    }
+    if is_json {
+        let totals = sections
+            .iter()
+            .filter_map(|section| Some((section.runtime.as_str(), section.total()?)));
+        let problems = sections
+            .iter()
+            .filter_map(|section| Some((section.runtime.as_str(), section.problem.clone()?)));
         output.print_json(&Report {
-            images: installed.iter().map(Entry::from).chain(missing).collect(),
-            total_gb: total.map(|total| ("docker", total)).into_iter().collect(),
-            unavailable: problem.map(|problem| ("docker", problem)).into_iter().collect(),
+            images: sections.iter().flat_map(Section::entries).collect(),
+            total_gb: totals.collect(),
+            unavailable: problems.collect(),
             usage_unknown: BTreeMap::new(),
         });
         return Ok(0);
     }
-    output.print("docker images:");
-    if let Some(problem) = problem {
-        output.print(&format!("  not listed — {problem}"));
-        return Ok(0);
+    for section in &sections {
+        section.print(images, output);
     }
-    if !installed.is_empty() {
-        let total = total.map(|total| format!(", {total} GB total")).unwrap_or_default();
-        output.print(&format!("  {} image(s){total}", installed.len()));
-    }
-    let names = installed.iter().map(|image| image.name.as_str()).chain(missing);
-    let width = names.map(|name| name.chars().count()).max().unwrap_or_default();
-    for image in &installed {
-        output.print(&row(image, width));
-    }
-    if let Some(name) = missing {
-        output.print(&format!("  {name:width$}  base     not built  run: {PREPARE}"));
-    }
-    if !installed.is_empty() {
+    if sections.iter().any(|section| !section.installed.is_empty()) {
         output.print("");
         output.print("delete one with: kinhin image delete <name>");
     }
     Ok(0)
 }
 
-/// `None` when Docker gave no size.
-fn total(images: &[InstalledImage]) -> Option<u64> {
-    images
-        .iter()
-        .filter_map(|image| image.size_gb)
-        .reduce(u64::saturating_add)
+/// Every image that can be removed. A runtime that does not say which it has is left out, with a warning, unless no other
+/// one does: that is an error.
+async fn all_installed(
+    images: &Images,
+    cancel: &CancellationToken,
+    output: &mut Output,
+) -> Result<Vec<InstalledImage>, Halt> {
+    let mut installed = Vec::new();
+    let mut problems: Vec<(RuntimeId, ImageError)> = Vec::new();
+    let runtimes = images.runtimes();
+    for &runtime in &runtimes {
+        match images.installed(runtime, cancel).await {
+            Ok(more) => installed.extend(more),
+            Err(error) if error.is_cancelled() => return Err(Halt::Cancelled),
+            Err(error) => problems.push((runtime, error)),
+        }
+    }
+    let is_blind = problems.len() == runtimes.len();
+    for (runtime, error) in problems {
+        if is_blind {
+            return Err(error.into());
+        }
+        output.warn(&format!("the images of {} are left out: {error}", runtime.as_str()));
+    }
+    Ok(installed)
 }
 
 fn row(image: &InstalledImage, width: usize) -> String {
@@ -164,7 +264,7 @@ pub(super) async fn delete(
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    let installed = images.installed(cancel).await?;
+    let installed = all_installed(images, cancel, output).await?;
     let targets = match images.plan_deletion(names, &installed) {
         Ok(targets) => targets,
         Err(refusals) => {
@@ -175,17 +275,22 @@ pub(super) async fn delete(
             return Ok(if refusals.iter().any(is_used) { RUNTIME } else { USAGE });
         }
     };
-    let chosen: Vec<_> = installed.iter().filter(|image| targets.contains(&image.name)).collect();
-    for image in chosen.iter().filter(|image| image.is_configured) {
+    for image in targets.iter().filter(|image| image.is_configured) {
         output.warn(&format!(
-            "'{}' is a configured image — rebuild it with `{PREPARE}` before the fleet runs again",
-            image.name
+            "'{}' is a configured image — rebuild it with `{}` before the fleet runs again",
+            image.name,
+            remedy(images, image.runtime, &image.name)
         ));
     }
     let verb = if is_confirmed { "deleting" } else { "would delete" };
-    output.print(&format!("{verb} {} image(s):", chosen.len()));
-    for image in &chosen {
-        output.print(&format!("  {}  (docker, {})", image.name, role(image)));
+    output.print(&format!("{verb} {} image(s):", targets.len()));
+    for image in &targets {
+        output.print(&format!(
+            "  {}  ({}, {})",
+            image.name,
+            image.runtime.as_str(),
+            role(image)
+        ));
     }
     if !is_confirmed {
         output.print("");
@@ -202,7 +307,7 @@ pub(super) async fn prune(
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    let installed = images.installed(cancel).await?;
+    let installed = all_installed(images, cancel, output).await?;
     let chosen = plan_prune(&installed);
     if chosen.is_empty() {
         output.print("nothing to prune");
@@ -218,14 +323,16 @@ pub(super) async fn prune(
     for image in &chosen {
         let size = image.size_gb.map(|size| format!("  up to {size} GB allocated"));
         output.print(&format!(
-            "  {}  (docker, local){}",
+            "  {}  ({}, local){}",
             image.name,
+            image.runtime.as_str(),
             size.unwrap_or_default()
         ));
     }
     let is_kept = |image: &&InstalledImage| image.is_owned && !image.is_configured && !image.used_by.is_empty();
     for image in installed.iter().filter(is_kept) {
-        output.print(&format!("  kept {} (docker) — {}", image.name, users(image)));
+        let runtime = image.runtime.as_str();
+        output.print(&format!("  kept {} ({runtime}) — {}", image.name, users(image)));
     }
     if chosen.is_empty() {
         return Ok(0);
@@ -235,17 +342,18 @@ pub(super) async fn prune(
         output.print("nothing was pruned; re-run with --yes to remove the above");
         return Ok(0);
     }
-    let names: Vec<_> = chosen.iter().map(|image| image.name.clone()).collect();
-    remove(images, &names, cancel, output).await
+    let chosen: Vec<_> = chosen.into_iter().cloned().collect();
+    remove(images, &chosen, cancel, output).await
 }
 
 async fn remove(
     images: &Images,
-    names: &[String],
+    chosen: &[InstalledImage],
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    images.remove(names, cancel).await?;
+    images.remove(chosen, cancel).await?;
+    let names: Vec<_> = chosen.iter().map(|image| image.name.as_str()).collect();
     output.print(&format!("deleted {} image(s): {}", names.len(), names.join(", ")));
     Ok(0)
 }

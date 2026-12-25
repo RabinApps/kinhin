@@ -89,6 +89,8 @@ pub struct Timings {
     pub liveness_misses: u32,
     /// How long the runners of an instance may take to come online; never below the boot timeout.
     pub registration: Duration,
+    /// How long strict runners that share a VM may stay off every list until they count as finished.
+    pub unlisted: Duration,
     /// How long every runner of an instance must be idle after it was online before its work counts as done: the next job
     /// may be on its way.
     pub idle: Duration,
@@ -127,6 +129,7 @@ impl Default for Timings {
             liveness: seconds(15),
             liveness_misses: 3,
             registration: seconds(120),
+            unlisted: seconds(60),
             idle: seconds(30),
             lifetime: seconds(6 * 3_600),
             sweep: seconds(120),

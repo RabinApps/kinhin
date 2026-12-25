@@ -58,8 +58,8 @@ async fn a_refused_account_keeps_no_other_from_running(mode: Mode) {
     let alert = world.until_alert("isolation").await;
     assert_eq!(
         alert,
-        "isolation: strict refuses accounts.main; jobs that need strict wait there (kinhin doctor says why; isolation: \
-         shared lets them run)"
+        "isolation: strict refuses accounts.main; jobs that need strict wait there; isolation: \
+         shared lets them run (`kinhin doctor` says why)"
     );
     assert!(world.logged("accounts.main: isolation: strict refuses this: strict Bitbucket jobs run only in "));
     world.account("other").queue(1);

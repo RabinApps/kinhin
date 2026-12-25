@@ -57,8 +57,8 @@ runtime in `kinhin-fleet` (routes, budgets, the warm pool, projects). Then these
 | F2 GitLab, Buildkite, written | Done in Docker, against a mock server. Still to do: both on a real server ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | F3 Azure DevOps, Bitbucket, written | Done in Docker, against a mock server. Bitbucket also in host mode, not on Windows. Still to do: both on a real server, and Bitbucket under `strict`, which needs `kinhin-outside` | `kinhin-forges`, `kinhin-bootstrap`, `kinhin-fleet` |
 | R1 Host mode, done for Gitea, Forgejo, GitHub, GitLab and Bitbucket | Still to do: a real download of the agents by the command, a real job on macOS and Windows, and one of GitHub, GitLab and Bitbucket on any system ([what is left](04-forges.md#the-other-forges-in-rust)) | `kinhin-runtimes`, `kinhin-bootstrap` |
-| R2 Apple container, Tart | Both need a Mac to try: `scripts/rust/container-test.sh`, `scripts/rust/tart-test.sh`. Jobs run in Tart VMs with stand-ins for its programs. Still to do: strict Bitbucket and several strict runners in a VM ([what is left](05-runtimes-images.md#tart-in-rust)) | `kinhin-runtimes`, after R1; `kinhin-bootstrap`, `kinhin-fleet`, `kinhin-daemon` |
-| R3 Images, done for Docker | Still to do: toolchain installs and GitHub's agent on a network that reaches their downloads, `rollback`, project images, and everything for Tart and Apple container ([what differs](05-runtimes-images.md#docker-images-in-rust)) | `kinhin-images`, after R2 |
+| R2 Apple container, Tart | Both need a Mac to try: `scripts/rust/container-test.sh`, `scripts/rust/tart-test.sh`. Jobs run in Tart VMs with stand-ins for its programs. Several strict runners share a macOS VM, also only with stand-ins. Still to do: strict Bitbucket ([what is left](05-runtimes-images.md#tart-in-rust)) | `kinhin-runtimes`, after R1; `kinhin-bootstrap`, `kinhin-fleet`, `kinhin-daemon` |
+| R3 Images, done for Docker and written for Tart | Still to do: a bake on a Mac (`KINHIN_TART_BAKE=1 scripts/rust/tart-test.sh`), toolchain installs and GitHub's agent on a network that reaches their downloads, `rollback`, project images, and everything for Apple container ([Docker](05-runtimes-images.md#docker-images-in-rust), [Tart](05-runtimes-images.md#tart-images-in-rust)) | `kinhin-images`, after R2 |
 
 The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 
@@ -79,12 +79,27 @@ These came from the [comparison with the Swift product](parity.md). X1 and X2 co
 | Package | Work | Crates |
 |---|---|---|
 | X1 Daemon as a service | `daemon install`, `restart` and `uninstall`: LaunchAgent, systemd user unit, Windows. Waits for the daemon's answer and prints why it failed. Done but for [Windows](08-cli.md#the-daemon-on-windows) | `kinhin-cli` |
-| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused". Done up to `credential_*`, `setup_status`, `runtimes_status` and `forge_probe`; next is `job_*`. The app finishes the setup with `config_edit` and `start`, so it needs no `setup_finish` | `kinhin-daemon`, after E6 |
+| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused". Done up to `credential_*`, `setup_status`, `runtimes_status` and `forge_probe`; next is `job_*` ([what it needs](#the-methods-for-long-work)). The app finishes the setup with `config_edit` and `start`, so it needs no `setup_finish` | `kinhin-daemon`, after E6 |
 | X3 Usage and image notices | Done: the CPU and memory in use by the machine and the containers, in `status`. And newer versions of the image, as the alert `image-update`, a repair or a bake of its own. `imageNotice` is about project images, in Swift too, so it waits for those | `kinhin-fleet`, `kinhin-daemon` |
 | X4 Update | Done against a stand-in server: `kinhin update`, as [11](11-packaging-release.md#linux-and-windows) says. Still to do: a release that lists and signs the packages, the button in the app, and a run on Windows | `kinhin-core`, `kinhin-cli` |
-| X5 Support | Done: `issue`, and the support bundle as `doctor --bundle`. Still to do: `config export` and `import`, `keychain-verify` | `kinhin-config`, `kinhin-cli` |
+| X5 Support | Done: `issue`, the support bundle as `doctor --bundle`, `config export` and `import`, `keychain-verify`, and `setup repair` for Docker, Apple container and Tart ([what differs](08-cli.md#what-exists)). Still to do: `setup status`, and a run of `auth repair` and `setup repair` on a Mac | `kinhin-config`, `kinhin-cli` |
 | X6 Sandbox | The policy side of `Sandbox/`; the rest is in the helper ([09](09-macos-helper.md)) | `kinhin-features`, after R2 |
 | X7 Workflow, Mobile, Video | [07](07-features.md) | `kinhin-features`, after E5 |
+
+### The methods for long work
+
+Proposed for X2, not built. Swift's app does this work itself, one action at a time, with a Cancel button and no way to run one again but to start it anew.
+
+| Method | Parameters | Answer |
+|---|---|---|
+| `job_start` | `kind`: `install`, `start_container_service` or `prepare_image`. For `install` also `runtime` and `method`, as `runtimes_status` and `setup_status` offer them. For `prepare_image` also `runtime` and `image?` | `id`. A refusal while another one runs |
+| `job_status` | `id?` (without it the newest), `afterLine?` | `id`, `kind`, `state` (`running`, `succeeded`, `failed`, `cancelled`), `startedAt`, `endedAt?`, `lines`, `nextLine`, `problem?`, `command?` for a terminal after a failure |
+| `job_cancel` | `id` | Nothing. The state says when it has ended |
+
+- `install` is `ToolInstaller` in `kinhin-daemon`. It only works where a choice has a command and does not say `needsTerminal`, so on a Mac with Homebrew.
+- `prepare_image` waits for the images that a daemon can make, and needs their output line by line.
+- The lines are masked before they are kept, and only the newest are. One job runs at a time, and it ends with the daemon.
+- Running a CI job again or cancelling it is the forge's work. Neither app offers it: `cancel_tasks`, `task_cancel` and `delete_vm` are what there is.
 
 `doctor` of E5 answers over RPC with the fields of `kinhin doctor --json`, among them `ready` and `checks`: the app's Shortcuts read them. `replace_token` must refuse until
 it does something.

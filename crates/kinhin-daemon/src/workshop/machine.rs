@@ -14,14 +14,14 @@ use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings};
+use kinhin_domain::{HostFacts, HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings};
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
-use kinhin_images::{BakedImages, DockerImages, RunnerFeeds};
+use kinhin_images::{BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
 use kinhin_runtimes::{
     ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller, HostAgentSource, HostRuntime,
-    HostSettings, system_interfaces,
+    HostSettings, Launcher, SwapGate, system_interfaces,
 };
 
 use super::{ContainerFindings, DockerFindings, Outside, TartFindings, repositories};
@@ -33,6 +33,8 @@ const ALERT_RETRY: Duration = Duration::from_secs(1);
 
 /// The machine this process runs on: its Docker, and the forges over HTTP.
 pub struct ThisMachine {
+    /// What the machine is.
+    pub facts: HostFacts,
     /// The folder whose disk counts.
     pub support: PathBuf,
     /// The user's home folder.
@@ -47,6 +49,8 @@ pub struct ThisMachine {
     pub pairings: StepPairings,
     /// Runs that command.
     pub runner: Arc<dyn CommandRunner>,
+    /// Starts the VMs of Tart, which live on when kinhin ends.
+    pub launcher: Arc<dyn Launcher>,
     /// kinhin's own command, which looks after each runner on the machine itself.
     pub supervisor: PathBuf,
     /// Where short-lived files go.
@@ -65,6 +69,8 @@ pub struct ThisMachine {
     pub agent_source: HostAgentSource,
     /// Where the newest versions of the runner agents for images are found.
     pub runner_feeds: RunnerFeeds,
+    /// Keeps the VMs of this process from being cloned while their image is replaced.
+    pub swaps: SwapGate,
 }
 
 impl ThisMachine {
@@ -78,7 +84,7 @@ impl ThisMachine {
 
     pub(super) fn host(&self) -> Host {
         Host {
-            os: host::OS,
+            os: self.facts.os,
             home: self.home.clone(),
             path: self.path.clone(),
             temporary_directory: self.temporary_directory.clone(),
@@ -98,6 +104,16 @@ impl ThisMachine {
             clock: Arc::clone(&self.clock),
             pacer: Arc::new(SystemPacer),
             log: self.log.clone(),
+        }
+    }
+
+    pub(super) fn workbench(&self, baked: BakedImages) -> Workbench {
+        Workbench {
+            files: Arc::clone(&self.os),
+            home: self.home.clone(),
+            clock: Arc::clone(&self.clock),
+            feeds: self.runner_feeds.clone(),
+            baked,
         }
     }
 
@@ -125,19 +141,19 @@ impl Outside for ThisMachine {
     }
 
     fn apple_runtime(&self, container: Option<&Container>) -> Option<Arc<dyn Runtime>> {
-        self.containers_on(host::OS, container)
+        self.containers_on(self.facts.os, container)
     }
 
     async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
-        self.container_findings(&host::facts(), container).await
+        self.container_findings(&self.facts, container).await
     }
 
     fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
-        self.vms_on(host::OS, config)
+        self.vms_on(self.facts.os, config)
     }
 
     async fn examine_tart(&self, config: Option<&Config>) -> Option<TartFindings> {
-        self.tart_findings(&host::facts(), config).await
+        self.tart_findings(&self.facts, config).await
     }
 
     async fn outside_lacks(&self) -> Option<String> {
@@ -161,14 +177,11 @@ impl Outside for ThisMachine {
     }
 
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages {
-        DockerImages::new(
-            Arc::new(self.docker_runtime(docker)),
-            Arc::clone(&self.os),
-            self.home.clone(),
-            Arc::clone(&self.clock),
-            self.runner_feeds.clone(),
-            baked,
-        )
+        DockerImages::new(Arc::new(self.docker_runtime(docker)), self.workbench(baked))
+    }
+
+    fn tart_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages> {
+        self.vm_images(config, baked)
     }
 
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {

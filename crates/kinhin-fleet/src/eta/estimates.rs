@@ -32,9 +32,9 @@ pub struct EtaStatus {
 }
 
 impl Settings {
-    /// How many jobs each runtime can run at once. They share the limit of the fleet.
-    fn job_slots(&self) -> BTreeMap<RuntimeId, usize> {
-        let slots = usize::try_from(self.bounds.job_capacity(self.runners)).unwrap_or(0);
+    /// How many jobs each runtime can run at once. They share `capacity`, the limit of the fleet.
+    fn job_slots(&self, capacity: i64) -> BTreeMap<RuntimeId, usize> {
+        let slots = usize::try_from(capacity).unwrap_or(0);
         self.runtimes().map(|runtime| (runtime, slots)).collect()
     }
 }
@@ -78,7 +78,7 @@ impl Fleet {
         });
         let queued: Vec<_> = queued.collect();
         let running: Vec<_> = self.store.all().into_iter().flat_map(running_jobs).collect();
-        let slots = self.parts.settings.job_slots();
+        let slots = self.parts.settings.job_slots(status.job_capacity);
         // Each runtime could use the whole limit of the fleet, and together they cannot pass it.
         let job_capacity = slots.values().copied().max().unwrap_or(0);
         let history = History {

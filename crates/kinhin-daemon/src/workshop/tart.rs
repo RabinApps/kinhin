@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use kinhin_config::{Config, DEFAULT_IMAGE};
 use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeHealth};
-use kinhin_runtimes::{Host, SystemLauncher, TartRuntime, TartServices, TartSettings};
+use kinhin_images::{BakedImages, TartImages};
+use kinhin_runtimes::{Host, TartRuntime, TartServices, TartSettings};
 
 use super::ThisMachine;
 use super::machine::size;
@@ -44,9 +45,10 @@ impl ThisMachine {
     fn tart(&self, os: HostOs, settings: TartSettings) -> TartRuntime {
         let services = TartServices {
             common: self.services(),
-            launcher: Arc::new(SystemLauncher),
+            launcher: Arc::clone(&self.launcher),
         };
-        TartRuntime::new(settings, self.naming.clone(), Host { os, ..self.host() }, services)
+        let runtime = TartRuntime::new(settings, self.naming.clone(), Host { os, ..self.host() }, services);
+        runtime.with_swaps(self.swaps.clone())
     }
 
     /// Without a config.
@@ -77,6 +79,14 @@ impl ThisMachine {
     #[must_use]
     pub fn vms_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn Runtime>> {
         (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.tart(os, self.tart_settings(config))) })
+    }
+
+    /// Makes images for the VMs that `config` describes. `None` when this is no Mac.
+    pub(super) fn vm_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages> {
+        let settings = config.map_or_else(|| self.usual_tart(), |config| self.tart_settings(config));
+        let os = self.facts.os;
+        let runtime = (os == HostOs::MacOs).then(|| Arc::new(self.tart(os, settings)));
+        runtime.map(|runtime| TartImages::new(runtime, self.services(), self.workbench(baked)))
     }
 
     /// Looks at Tart for the doctor, on a machine with `facts`. `None` when that is no Mac, or `config` has no use for it.

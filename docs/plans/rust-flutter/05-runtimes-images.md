@@ -80,8 +80,38 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - The scratch container starts as root, without the entrypoint of its base, and ends by itself after a while when kinhin was killed. It has no shared cache.
 - Every bake records the version of its base when it is known, and the image it replaced is removed.
 - `prune` offers only what kinhin made. Swift offers every image that nothing uses.
-- The engine remembers a newer version over a restart, in the file `image-update-check`, and notices within a minute when someone made the image again.
+- The engine remembers a newer version over a restart, in the file `image-update-check` (a date, then a line `KEY REFERENCE DIGEST` for each image), and notices within a minute when someone made the image again.
 - An automatic bake that fails is tried again after the next check, not every minute.
+
+### Tart images in Rust
+
+`kinhin image prepare` makes the image of the VMs on a Mac, `image list`, `delete` and `prune` know the images of both runtimes, and
+`image update` and the notices of the engine follow them too. **No Mac has run it.** Stand-ins for `tart` and `ssh` tested it
+(`crates/kinhin-images/tests/images/tart.rs`, `crates/kinhin-cli/tests/cli/vm_image.rs`). `KINHIN_TART_BAKE=1
+scripts/rust/tart-test.sh` tries it on a Mac.
+
+- **A bake** clones the base into the scratch VM `kinhin-prepare-tmp-*`, installs kinhin's key through Tart's guest agent, turns off the
+  login with a password over SSH, pins the VM's host key, and runs the scripts over SSH and standard input. A script never stands in
+  arguments, which every user of the Mac can read.
+- **The scratch VM** always goes, also after a failure or a cancel. One that a killed kinhin left goes with the next bake or the
+  next start of the engine. A lock in the state folder lets one bake run at a time.
+- **The image from before** stays until the new one is finished. It is renamed first, and gets its name back when the new one cannot take it.
+- **Records** are in `state/baked-images.json`, which Swift reads too. The key of an image of Tart is its plain name.
+
+What it does otherwise than Swift:
+
+- A `base_image` without a `/` that is not the short name of a published image is a VM on this Mac, as the guide says. Swift takes the
+  default macOS image.
+- `toolchains` in an image with macOS are refused by name. So are `image prepare --container` and `--project`.
+- `prepare` pulls the version of the base that the registry has at that moment and records it. When the registry does not answer it takes the tag, says
+  so in the log, and records no version.
+- `image prepare --linux` needs `--from` or `--iso`. Swift also makes a VM without a system, and has a menu of images.
+- With `--iso` the VM has a window, and the command waits until it is shut down.
+- The size of an image counts blocks in full that it shares with others, so removing one can free less.
+- `image prepare --image NAME` and `--all` make the images of `images:`, but the engine still refuses a config that starts VMs from them.
+- An image that is not on this Mac is looked for a second time, with a new list, before an alert says so: it may just have been replaced.
+
+There is no `rollback`, no `--runner-version` and no image of a project.
 
 ### Apple containers in Rust
 
@@ -100,17 +130,21 @@ Tart is refused by name.
 - **Pools:** one, from `image` and `vm`. A fleet has two macOS VMs at most, as many as macOS runs. VMs of others are not counted.
 - **Scripts:** `kinhin-bootstrap` has those of every forge for macOS and Linux guests, compared with the text of Swift's. Several
   runners in a VM (`runners_per_vm`) are separate users there, as in Swift.
-- **A missing image** holds the VMs, not the other runtimes: the alert `tart-image` and the doctor's row `image` say to prepare it with
-  the Swift engine. An image with a `/` in its name comes from its registry with the first VM.
+- **Several strict runners** share a VM only when it runs macOS, which Tart is asked in each pass, and when every account is one of
+  GitHub (without `scale_set`), Gitea or Forgejo. All others get one runner, also in containers and on the machine itself. In the
+  VM `pf` sends each local connection to a gatekeeper that runs as root and drops those between runners. The script tries that as
+  each user before any runner starts, and fails otherwise. When a job is over while others go on, its user is removed with
+  all it left; after three failures the VM is deleted. Only stand-ins have tested this. On a Mac,
+  `scripts/rust/tart-test.sh runners_that_share_a_strict_vm` tries it.
+- **A missing image** holds the VMs, not the other runtimes: the alert `tart-image` and the doctor's row `image` say to make it with
+  `kinhin image prepare`. An image with a `/` in its name comes from its registry with the first VM.
 
 Refused by name, or held to less than in Swift:
 
-- Several strict runners in one VM. Swift parts them on the network of a macOS VM; here each strict VM has one runner.
 - Bitbucket under `strict`, whose runner has to stay outside the VM.
 - Strict Gitea and Forgejo on a server that does not hold a runner to one job: a job in a VM can be root.
 - `images`, the images and the cache of `projects`, `toolchain_cache`, `tart_cache`, `warm_pool`, `vm.ephemeral: false`,
   `placement`, and the keys of `storage` but for `tart_home`.
-- Making images. `base_image`, `toolchains` and `tart` load, with a note that this version does not use them.
 
 What it does otherwise than Swift:
 
@@ -120,6 +154,9 @@ What it does otherwise than Swift:
 - The folder of the Softnet that was found comes first on the `PATH` of `tart run`.
 - `tart_home` on a disk that is not connected is an error. Tart would make the folder on the start disk.
 - VMs lend their places to other runtimes with `borrow_idle`, and never borrow.
+
+- What parts strict runners in a VM fails in more cases: in a Linux VM, without an address on `en0`, without a tool it needs, and
+  when a listener it tries ends too early. Swift warns, or does not notice.
 
 ## Suspected bugs in the Swift runtimes
 
@@ -135,6 +172,9 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `TartRuntime.swift:243` | A registration script that fails and prints "Connection refused" itself is run again until the time is up, because the exit code of `ssh` is not looked at. Rust looks at it |
 | `Tart.swift:210` | The folder of the Softnet that was found goes last on the `PATH`, so another `softnet` earlier on it is run. Rust puts it first |
 | `GuestHostKeyPinning.swift:189` | A stored host key that was changed is ignored with a warning. A VM that is not strict is then connected to without a check. Rust refuses |
+| `RunnerBootstrap+StrictGuestNetwork.swift:91` | In a Linux VM the script that has to part the runners only warns, and goes on. The engine asks for one runner there, so this matters only when the image changes in between. Rust fails |
+| `RunnerBootstrap+StrictGuestNetwork.swift:33`, `:168` | `set -e` is on, so a missing user, or no address on `en0`, ends the script before its own message. The warning in line 169 never appears. Rust names the problem |
+| `RunnerBootstrap+StrictGuestNetwork.swift:160` | The listeners that the check needs end after 40 seconds. With many runners the check can take longer, and a listener that is gone looks like one that is out of reach. Rust gives them 5 minutes and tries each own listener again afterwards |
 | `Tart+Launch.swift:20` | The errors of `tart run` go into a pipe to the daemon. After the daemon ended, the next word may end the VM. Not tried on a Mac |
 | `RunnerBootstrap.swift:37` | `shellQuote` may leave a `'` unescaped when a combining accent follows it, because Foundation compares whole characters. That would allow shell injection. Try `shellQuote("'\u{301}")` on a Mac. Rust always escapes it |
 | `HostRuntime+Gitea.swift:78` | Removing an instance ends only the agent, with one `SIGTERM`, and does not wait. Processes of the job can live on, and their folder goes under them. Rust ends all of them first |
@@ -142,6 +182,11 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `HostRuntime.swift:77` | An instance on the host counts as running while its folder exists, also after a reboot ended its processes. Rust looks at the processes |
 | `HostRuntime+Gitea.swift:36` | The work folder is written into the YAML without quotes, so a path with ` #` or `: ` breaks it. Rust quotes it |
 | `Shell.swift:163` | The agent inherits the daemon's environment. Where tokens come from `KINHIN_TOKEN_*`, a job on the host can read them. Rust removes them |
+| `ImagePreparer+ScratchVM.swift:267` | The old image is deleted before the new one is cloned. When the clone fails, for example on a full disk, there is none. Rust renames it first |
+| `ImagePreparer.swift:222` | A bake removes every scratch VM, also that of another bake that runs. Rust lets one run at a time |
+| `TartBaseImage.swift:253` | A `base_image` that is no published short name silently means the default macOS image, not the local VM that the guide promises |
+| `TartController+GuestSetup.swift:43` | `--linux --iso` starts the VM with `--no-graphics`, and then asks to finish the installation in its window |
+| `RunnerBootstrap.swift:200`, `RunnerBootstrap+TartLinux.swift:126` | `installdependencies.sh` of GitHub's agent wants root and does not get it, so on Linux the libraries are not installed. On macOS, where a failure ends the bake, it was not tried |
 | `ImageInventory.swift:302` | `kinhin image prune` offers every Docker image that nothing uses, also those that are not kinhin's |
 | `RunnerBootstrap+Toolchains.swift:355` | A toolchain that fails its check does not stop the bake |
 | `ToolchainCatalog+Resolution.swift` | On Linux, `brew:` entries that are npm or gem tools are checked but never installed |

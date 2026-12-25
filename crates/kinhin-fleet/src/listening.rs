@@ -80,6 +80,7 @@ impl Fleet {
             in_all.min(on_disk).min(cap.unwrap_or(i64::MAX))
         };
         let held = self.held_runtimes(self.now.get());
+        let guest = self.guest();
         let places = settings
             .runtimes()
             .filter(|runtime| !refusals.refuse(account, *runtime) && !held.contains(runtime))
@@ -87,7 +88,7 @@ impl Fleet {
         places
             .map(|(runtime, free)| {
                 let own = count(&|on, is_own| is_own && on == runtime);
-                let jobs = (own + free.max(0)).saturating_mul(settings.runners);
+                let jobs = (own + free.max(0)).saturating_mul(settings.density.on(runtime, guest));
                 (runtime, usize::try_from(jobs).unwrap_or(0))
             })
             .collect()

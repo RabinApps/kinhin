@@ -285,8 +285,8 @@ impl Refusals {
         let keys: Vec<_> = self.entries.iter().map(|(key, _)| key.as_str()).collect();
         (!keys.is_empty()).then(|| {
             format!(
-                "isolation: strict refuses {}; jobs that need strict wait there (kinhin doctor says why; isolation: \
-                 shared lets them run)",
+                "isolation: strict refuses {}; jobs that need strict wait there; isolation: shared lets them run \
+                 (`kinhin doctor` says why)",
                 keys.join(", ")
             )
         })
@@ -524,8 +524,8 @@ mod tests {
         let refusals = settings.refusals(|_| OneJob::Missing);
         assert_eq!(
             refusals.message().unwrap(),
-            "isolation: strict refuses accounts.main on host; jobs that need strict wait there (kinhin doctor says \
-             why; isolation: shared lets them run)"
+            "isolation: strict refuses accounts.main on host; jobs that need strict wait there; isolation: shared \
+             lets them run (`kinhin doctor` says why)"
         );
         assert_eq!(refusals.entries.len(), 1);
         let (_, refusal) = &refusals.entries[0];

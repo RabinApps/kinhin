@@ -100,9 +100,12 @@ pub use lock::DaemonLock;
 pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
-pub use service::{AccountToken, TokenKey};
+pub use service::{AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TokenKey, TransferError};
 pub use signals::EndRequests;
-pub use tools::Programs;
+pub use tools::{
+    FindProgram, InstallableTool, LinuxDockerPlan, LinuxDockerSteps, LinuxHost, Programs, Softnet, ToolInstallError,
+    ToolInstaller,
+};
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
 pub use kinhin_fleet::ImageSource;
@@ -111,7 +114,7 @@ pub use kinhin_fleet::healing::HealingTimings;
 // For `kinhin image`, which needs no daemon.
 pub use kinhin_images::{
     BaseImage, Candidate, DockerBake, ImageError, InstalledImage, Refusal as ImageRefusal, Registry, RunnerFeeds,
-    UpdateStatus, base_image_problem, is_installed, plan_prune,
+    TartBake, TartBase, UpdateStatus, base_image_problem, plan_prune,
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
@@ -121,12 +124,15 @@ pub use kinhin_outside as outside;
 // For the same program, which on Windows also has to be the process that looks after a task.
 #[cfg(windows)]
 pub use kinhin_features::tasks::{TASK_SUPERVISOR_ARGUMENT, supervise_task};
-// For the command that installs the runner agent of host mode, which needs no daemon.
+// For the commands that install the runner agent of host mode and make images, which need no daemon.
 pub use healing::host_agents;
-pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
+pub use kinhin_runtimes::{
+    HostAgentInstaller, HostAgentSource, InstallError, Launch, Launched, Launcher, Outcome, SwapGate, SystemLauncher,
+    VmSource,
+};
 pub use workshop::{
-    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, ImageFound, Images, Outside, SetupError, TartFindings,
-    TartImage, ThisMachine, Workshop,
+    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, Outside, SetupError,
+    TartFindings, TartImage, ThisMachine, Workshop,
 };
 
 /// The daemon's socket.

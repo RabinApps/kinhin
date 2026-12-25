@@ -4,6 +4,7 @@ mod claim;
 mod follow;
 mod guest;
 mod held;
+mod leavers;
 mod register;
 mod verdict;
 mod watch;
@@ -110,7 +111,7 @@ impl Fleet {
 
     /// The runners of the instance of `record`.
     pub(crate) fn runner_names(&self, record: &VmRecord) -> Vec<String> {
-        runner_names(record, self.parts.settings.runners)
+        runner_names(record, self.runners_on(runtime_of(record)))
     }
 }
 

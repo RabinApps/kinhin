@@ -354,7 +354,7 @@ fn strict_refuses_a_widened_pool_alone() {
         (None, "big", false),
         (None, "linux", true),
     ] {
-        let found = fleet.accepts(&record(account, pool), &one);
+        let found = fleet.accepts(&record(account, pool), &one, None);
         assert_eq!(found, fits, "{account:?} {pool}");
     }
 
@@ -404,7 +404,7 @@ fn a_new_container_is_built_as_its_pool_says() {
     let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
     let mut record = VmRecord::new("kinhin-1", VmPhase::Cloning, created);
     let big = fleet.pools.of(RuntimeId::AppleContainer, Some("big"));
-    fleet.stamp(&mut record, Some(big), &fleet.accounts[0]);
+    fleet.stamp(&mut record, Some(big), &fleet.accounts[0], None);
     assert_eq!(
         (record.pool.as_deref(), record.cpus, record.memory_gb),
         (Some("big"), Some(4), Some(12))
@@ -415,7 +415,6 @@ fn a_new_container_is_built_as_its_pool_says() {
         (route.image.as_str(), route.container_pool.as_deref()),
         ("ci", Some("big"))
     );
-    assert_eq!(fleet.docker_image(), "");
     let default = fleet.route(IsolationPolicy::default(), fleet.pools.default());
     assert_eq!(default.container_pool.as_deref(), Some("linux"));
 }
@@ -458,13 +457,23 @@ fn vms_are_a_pool_of_their_own() {
     );
     assert_eq!(linux.pools.default().disk_gb, 80);
     assert_eq!(settings("disk_gb: 7\nvm: {disk_gb: 80}").pools.default().disk_gb, 7);
-    assert_eq!(
-        linux.notes,
-        [
-            "base_image, toolchains and tart: only say how image base is made, and this version makes no Tart images. \
-             Prepare it with the Swift engine: kinhin image prepare"
-        ]
-    );
+    assert_eq!(linux.notes, [""; 0]);
+    let followed = |more: &str| {
+        let fleet = settings(&format!("{IMAGE}{more}"));
+        let images = fleet.followed.into_iter();
+        let shown = images.map(|followed| {
+            format!(
+                "{} {} {}",
+                followed.image.image,
+                followed.image.reference,
+                followed.mode.as_str()
+            )
+        });
+        shown.collect::<Vec<_>>()
+    };
+    assert_eq!(followed(LINUX), ["base ghcr.io/cirruslabs/ubuntu:latest notify"]);
+    assert_eq!(followed("image_updates: {mode: off}"), [""; 0]);
+    assert_eq!(followed("base_image: a-vm-of-mine"), [""; 0]);
 }
 
 /// The host has 8 cores and 32 GB to give, and macOS runs two VMs of its own kind.
@@ -578,7 +587,7 @@ fn a_vm_is_not_a_place_for_every_strict_job() {
     let stamped = |more: &str| {
         let fleet = settings(more);
         let mut record = VmRecord::new("kinhin-1", VmPhase::Ready, created);
-        fleet.stamp(&mut record, Some(fleet.pools.default()), &fleet.accounts[0]);
+        fleet.stamp(&mut record, Some(fleet.pools.default()), &fleet.accounts[0], None);
         (fleet, record)
     };
     let (open, plain) = stamped("isolation: shared");

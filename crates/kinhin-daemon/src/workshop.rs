@@ -39,7 +39,7 @@ use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
-use kinhin_images::{BakedImages, DockerImages};
+use kinhin_images::{BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
@@ -50,7 +50,7 @@ pub use apple::ContainerFindings;
 pub(crate) use apple::{images as container_images, usual as usual_container};
 pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
-pub use images::Images;
+pub use images::{FollowedImage, Images};
 pub use machine::ThisMachine;
 pub use tart::{TartFindings, TartImage};
 
@@ -195,6 +195,10 @@ pub trait Outside: Send + Sync {
 
     /// The images of the Docker that `docker` describes. The bakes are recorded in `baked`.
     fn images(&self, docker: &Docker, baked: BakedImages) -> DockerImages;
+
+    /// The images of the VMs that `config` describes, or of the usual ones without a config. The bakes are recorded in
+    /// `baked`. `None` on another system than a Mac's.
+    fn tart_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<TartImages>;
 
     /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;

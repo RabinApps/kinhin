@@ -73,6 +73,8 @@ How the store behaves:
 - It uses the entries of the Swift engine (`com.kinhin.runner`) and moves those of `com.orchard.runner` when they are first read.
 - macOS binds an entry to the signature of the program that made it. For a program with another one, every call fails at
   once and names `kinhin auth repair`, the only command that lets macOS ask. The entry stays as it was.
+- After the questions, `auth repair` starts `kinhin keychain-verify`, which reads every token without one. Only that shows
+  whether the answer was "Always Allow".
 - A call has 5 seconds, one with a question 60, as in Swift.
 - **A debug build has no code that opens these entries**, so no test and no daemon that is tried out can reach the tokens of the
   installed kinhin. It takes tokens from the environment (`KINHIN_TOKEN_STORE=env`).

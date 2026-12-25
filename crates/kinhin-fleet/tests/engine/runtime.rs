@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
-    InstanceId, InstanceState, IsolationMode, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime,
-    RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult, Timestamp,
+    HostOs, InstanceId, InstanceState, IsolationMode, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage,
+    Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult, Timestamp,
 };
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
@@ -17,6 +17,9 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::forge::TestForge;
+
+/// What the script says that removes a runner, before its number.
+pub const REMOVES: &str = "remove runner ";
 
 /// The testkit's runtime. A script that succeeds brings the runners of its instance online.
 pub struct TestRuntime {
@@ -39,6 +42,8 @@ pub struct TestRuntime {
     pub has_outside_runners: AtomicBool,
     /// The container pools without an image; `None` when the images cannot be listed.
     pub without_image: Mutex<Option<BTreeSet<String>>>,
+    /// The system in its VMs.
+    pub guest: Mutex<Option<HostOs>>,
     /// How often it was asked to clean up after its instances.
     pub leftovers: AtomicUsize,
     /// Cleaning up fails.
@@ -56,6 +61,26 @@ pub struct Teardowns {
 }
 
 impl TestRuntime {
+    /// One where everything works, with an image of macOS.
+    pub fn new(id: RuntimeId, forges: BTreeMap<String, Arc<TestForge>>) -> Self {
+        Self {
+            fake: Arc::new(FakeRuntime::new(id)),
+            forges,
+            registers: AtomicBool::new(true),
+            panics: Mutex::default(),
+            teardowns: Teardowns::default(),
+            modes: Mutex::default(),
+            keeps_streams: AtomicBool::new(true),
+            delivered: AtomicUsize::new(0),
+            streams: Mutex::default(),
+            has_outside_runners: AtomicBool::new(false),
+            without_image: Mutex::new(Some(BTreeSet::new())),
+            guest: Mutex::new(Some(HostOs::MacOs)),
+            leftovers: AtomicUsize::new(0),
+            is_untidy: AtomicBool::new(false),
+        }
+    }
+
     fn may_panic(&self, operation: RuntimeOperation) {
         let mut panics = self.panics.lock().unwrap_or_else(PoisonError::into_inner);
         if *panics == Some(operation) {
@@ -125,6 +150,19 @@ impl Runtime for TestRuntime {
         Ok(result)
     }
 
+    /// Runs `remove runner <number>`.
+    async fn remove_runner(
+        &self,
+        id: &InstanceId,
+        ip: Option<&str>,
+        number: usize,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        let script = Secret::new(format!("{REMOVES}{number}"));
+        self.fake.exec_registration(id, ip, script, timeout, cancel).await
+    }
+
     async fn stream_exec(
         &self,
         id: &InstanceId,
@@ -157,6 +195,10 @@ impl Runtime for TestRuntime {
     async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
         let pools = self.without_image.lock().unwrap().clone();
         pools.ok_or_else(|| FakeError::new("no list").into())
+    }
+
+    async fn guest_os(&self, _image: &str) -> Option<HostOs> {
+        *self.guest.lock().unwrap()
     }
 
     async fn sweep_leftovers(&self, _: Duration, _: Timestamp) -> Result<(), RuntimeError> {

@@ -238,11 +238,11 @@ impl Fleet {
         }
     }
 
-    /// The image was made again in `seconds`, or that failed.
-    pub(crate) fn count_bake(&self, seconds: f64, is_done: bool) {
+    /// The image `name` was made again in `seconds`, or that failed.
+    pub(crate) fn count_bake(&self, name: &str, seconds: f64, is_done: bool) {
         let outcome = if is_done { "success" } else { "failure" };
         let attributes = Attributes::from([
-            (attribute::IMAGE, self.parts.settings.docker_image().to_owned()),
+            (attribute::IMAGE, name.to_owned()),
             (attribute::OUTCOME, outcome.to_owned()),
         ]);
         self.telemetry()

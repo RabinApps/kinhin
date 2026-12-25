@@ -28,3 +28,4 @@ mod tasks;
 mod telemetry;
 mod template;
 mod toolchains;
+mod transfer;

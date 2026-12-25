@@ -202,3 +202,10 @@ fn a_vm_gets_the_path_of_a_login_and_one_that_is_shared_is_locked_first() {
     assert_golden("tart-login-path", vm::LOGIN_PATH);
     assert_golden("tart-before-several", &vm::shared_guest_script());
 }
+
+// StrictGuestNetworkScriptTests.testThePrefixCreatesUsersBeforeTheRulesAndKeepsThemOutOfDocker
+#[test]
+fn strict_runners_that_share_a_vm_are_parted_and_one_can_go_alone() {
+    assert_golden("tart-before-two-strict", &vm::strict_guest_script(2));
+    assert_golden("tart-remove-runner", &vm::remove_runner_script(2));
+}
