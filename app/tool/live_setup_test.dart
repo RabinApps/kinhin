@@ -51,7 +51,9 @@ final class _Gitea {
   Future<void> push(String repository) => call('POST', 'repos/$repository/contents/.gitea/workflows/ci.yml', {
     'message': 'ci',
     'content': base64Encode(
-      utf8.encode('on: push\njobs:\n  hello:\n    runs-on: kinhin-docker\n    steps:\n      - run: echo hello; sleep 15\n'),
+      utf8.encode(
+        'on: push\njobs:\n  hello:\n    runs-on: kinhin-docker\n    steps:\n      - run: echo hello; sleep 15\n',
+      ),
     ),
   });
 
