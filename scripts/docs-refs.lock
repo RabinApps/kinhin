@@ -57,8 +57,8 @@ docs/forges/gitea.mdGiteaForge.swift128self.account = account ?? id.rawValue
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift244"\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
 docs/forges/gitea.mdRunnerBootstrap+Linux.swift254: "nohup \"\(agentDirectory)/gitea-runner\" daemon --config config.yaml > daemon.log 2>&1 < /dev/null &"
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
-docs/forges/github.mdGitHubClient+Runs.swift166/// `steps[]`, so this costs no request beyond the runs/jobs reads the
-docs/forges/github.mdGitHubClient+Runs.swift168public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
+docs/forges/github.mdGitHubClient+Runs.swift170/// `steps[]`, so this costs no request beyond the runs/jobs reads the
+docs/forges/github.mdGitHubClient+Runs.swift172public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
 docs/forges/github.mdGitHubClient.swift190let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
 docs/forges/github.mdGitHubClient.swift276}
 docs/forges/github.mdGitHubClient.swift287let req = try request(method: "DELETE", path: "\(credentials.actionsBase)/runners/\(id)")
