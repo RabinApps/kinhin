@@ -18,6 +18,7 @@
 **Fixed**
 
 - `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
+- A starting daemon no longer takes over, and then deletes, a container or VM that kinhin did not create but whose name starts with `kinhin-`, such as a Gitea server in a container called `kinhin-gitea`. Without a record of an instance, it now takes over only names of the form kinhin generates (`kinhin-<time>-<hex>`).
 - Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
 
 ## v0.0.1-beta-10

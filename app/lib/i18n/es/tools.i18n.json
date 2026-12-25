@@ -42,14 +42,18 @@
     },
     "showFailed": "No se pudo abrir la carpeta",
     "imageNote": "Las compilaciones se ejecutan en un contenedor (contenedor de Apple o Docker); la primera descarga la imagen de video.",
+    "reach": "La compilación se ejecuta en un contenedor que ve todo {folder}, también .git y archivos como .env. Ejecuta los scripts del proyecto y puede acceder a internet, así que compila solo videos de confianza.",
     "make": "Crear video",
     "music": "Música",
     "searchHint": "Buscar música libre (CC0 y dominio público)",
+    "searchNote": "Las palabras de búsqueda se envían a Openverse.",
     "search": "Buscar",
     "addToVideo": "Agregar al video",
     "builtIn": "incluida",
+    "current": "Música de este video: {track}",
     "added": "Se agregó “{title}” a {video}.",
     "saved": "Se guardó “{title}”. Agrega esto a la configuración del video:\n{lines}",
+    "credit": "Menciona esta pista junto al video: {credit}",
     "license": "Las licencias son las declaradas por la fuente. Eres responsable del uso que hagas de una pista."
   }
 }

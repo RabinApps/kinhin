@@ -4,7 +4,6 @@ import '../../rpc/rpc_failure.dart';
 import '../../schema/background_job.dart';
 import '../../schema/pipeline.dart';
 import '../../schema/queue_eta.dart';
-import '../../schema/video.dart';
 import '../pipelines_client.dart';
 import 'fake_connection.dart';
 import 'fake_jobs_client.dart';
@@ -84,6 +83,12 @@ final class FakePipelinesClient implements PipelinesClient {
 
   /// What a search says beside its results.
   String? musicWarning;
+
+  /// How a video has to name the track that is added next.
+  String? musicCredit;
+
+  /// The track of each video that has one.
+  final Map<String, String> videoMusic = {};
 
   @override
   Future<Pipeline?> pipeline(String instance) async {
@@ -285,17 +290,21 @@ final class FakePipelinesClient implements PipelinesClient {
   }
 
   @override
-  Future<VideoFolder> videos(String repository) async {
+  Future<VideoProjectsReply> videos(String repository) async {
     connection.check();
-    return VideoFolder(
+    return VideoProjectsReply(
       repository: repository,
       videos: List.of(videoNames)..sort(),
       outputPath: '$repository/.kinhin/videos/out',
+      music: [
+        for (final MapEntry(key: video, value: track) in videoMusic.entries) VideoMusicUse(video: video, track: track),
+      ],
+      savedTracks: const [],
     );
   }
 
   @override
-  Future<VideoFolder> createVideo(String repository, String name) async {
+  Future<VideoProjectsReply> createVideo(String repository, String name) async {
     connection.check();
     if (videoNames.contains(name)) throw DaemonRefused('$name exists. kinhin will not overwrite it.');
     videoNames.add(name);
@@ -303,27 +312,29 @@ final class FakePipelinesClient implements PipelinesClient {
   }
 
   @override
-  Future<MusicSearch> searchMusic(String query) async {
+  Future<VideoMusicSearchReply> searchMusic(String query) async {
     connection.check();
-    return MusicSearch(
+    return VideoMusicSearchReply(
       warning: musicWarning,
       tracks: const [
-        MusicTrack(id: 'first-light', title: 'First Light', source: 'kinhin', license: 'CC0', builtIn: true),
-        MusicTrack(
+        VideoMusicTrack(id: 'first-light', title: 'First Light', source: 'kinhin', license: 'CC0', builtIn: true),
+        VideoMusicTrack(
           id: '2f5d351d',
           title: 'Lofi Loop',
           creator: 'holizna',
           source: 'freesound',
           license: 'CC0',
-          duration: Duration(seconds: 125),
+          builtIn: false,
+          durationSeconds: 125,
         ),
       ],
     );
   }
 
   @override
-  Future<String?> addMusic(String repository, String video, MusicTrack track) async {
+  Future<VideoMusicAddReply> addMusic(String repository, String video, VideoMusicTrack track) async {
     connection.check();
-    return canEditVideo ? null : 'music:\n  track: "${track.id}"';
+    if (canEditVideo) videoMusic[video] = track.title;
+    return VideoMusicAddReply(credit: musicCredit, lines: canEditVideo ? null : 'music:\n  track: "${track.id}"');
   }
 }

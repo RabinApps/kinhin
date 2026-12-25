@@ -13,6 +13,9 @@ abstract final class JobPlaces {
   /// The test of a workflow.
   static const Object workflow = #testWorkflow;
 
+  /// The build of a video.
+  static const Object video = #makeVideo;
+
   /// The install of [runtime]'s tool, or the start of its service.
   static Object install(RuntimeId runtime) => ('install', runtime);
 
@@ -26,6 +29,7 @@ abstract final class JobPlaces {
       JobKind.runCommand => command,
       JobKind.installSandbox => sandboxEngine,
       JobKind.testWorkflow => workflow,
+      JobKind.makeVideo => video,
       JobKind.buildImage => image(runtime, '${request.arguments['image']}'),
       _ => install(runtime),
     };

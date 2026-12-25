@@ -6,7 +6,6 @@ import 'package:kinhin_app/client/rpc_pipelines_client.dart';
 import 'package:kinhin_app/rpc/rpc_channel.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/queue_eta.dart';
-import 'package:kinhin_app/schema/video.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 final class _RecordingChannel implements RpcChannel {
@@ -136,14 +135,37 @@ void main() {
     expect((file.name, file.folder, file.jobs.single.unsupported), ('CI', '/web', 'needs a Mac'));
   });
 
-  test('the rest needs a newer daemon', () {
-    const track = MusicTrack(id: 'a', title: 'A', source: 'b', license: 'CC0');
-    for (final call in [
-      client.videos('/web'), //
-      client.createVideo('/web', 'launch'), client.searchMusic('lofi'), client.addMusic('/web', 'launch', track),
-    ]) {
-      expect(call, throwsA(isA<DaemonTooOld>()));
-    }
-    expect(channel.calls, isEmpty);
+  test('reads the videos of a repository, creates one and finds music for it', () async {
+    const folder = {
+      'repository': '/web',
+      'videos': ['launch'],
+      'outputPath': '/web/.kinhin/videos/out',
+      'music': [
+        {'video': 'launch', 'track': 'first-light'},
+      ],
+      'savedTracks': <Object>[],
+    };
+    channel.answers = {
+      'video_projects': folder,
+      'video_create': folder,
+      'video_music_search': {
+        'tracks': [
+          {'id': 'a', 'title': 'A', 'source': 'freesound', 'license': 'CC0', 'builtIn': false, 'durationSeconds': 12.5},
+        ],
+        'warning': 'slow',
+      },
+      'video_music_add': {'lines': 'music: a'},
+    };
+    expect((await client.videos('/web')).music.single.track, 'first-light');
+    expect((await client.createVideo('/web', 'launch')).videos, ['launch']);
+    final found = await client.searchMusic('lofi');
+    expect((found.warning, found.tracks.single.durationSeconds), ('slow', 12.5));
+    expect((await client.addMusic('/web', 'launch', found.tracks.single)).lines, 'music: a');
+    expect(channel.calls.map((call) => call.$2), [
+      {'repository': '/web'},
+      {'repository': '/web', 'video': 'launch'},
+      {'query': 'lofi'},
+      {'repository': '/web', 'video': 'launch', 'track': 'a'},
+    ]);
   });
 }

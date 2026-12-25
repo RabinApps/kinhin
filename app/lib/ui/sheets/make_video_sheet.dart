@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,8 +8,8 @@ import '../../desktop/desktop.dart';
 import '../../i18n/translations.g.dart';
 import '../../schema/background_job.dart';
 import '../../schema/host_info.dart';
-import '../../schema/video.dart';
 import '../../state/host_controller.dart';
+import '../../state/job_places.dart';
 import '../../state/jobs_controller.dart';
 import '../../state/sheet_controllers.dart';
 import '../../state/video_controller.dart';
@@ -47,12 +48,13 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
   String _newName = '';
   String _query = '';
 
-  bool get _isBuilding => _jobs[VideoController.place]?.isRunning ?? false;
+  bool get _isBuilding => _jobs[JobPlaces.video]?.isRunning ?? false;
 
   @override
   void initState() {
     super.initState();
     _jobs.addListener(_onJob);
+    unawaited(context.read<VideoController>().resume());
   }
 
   @override
@@ -64,7 +66,7 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
   void _onJob() {
     final ended = _building && !_isBuilding;
     setState(() => _building = _isBuilding);
-    if (ended && _showWhenDone && _jobs[VideoController.place]?.state == JobState.succeeded) unawaited(_showResult());
+    if (ended && _showWhenDone && _jobs[JobPlaces.video]?.state == JobState.succeeded) unawaited(_showResult());
   }
 
   Future<void> _showResult() async {
@@ -151,8 +153,9 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
           onChanged: (show) => setState(() => _showWhenDone = show),
         ),
         Note(words.imageNote),
-        const JobPanel(VideoController.place),
-        if (folder != null && _jobs[VideoController.place]?.state == JobState.succeeded)
+        if (folder != null) Note(words.reach(folder: folder.repository), color: context.colors.warn),
+        const JobPanel(JobPlaces.video),
+        if (folder != null && _jobs[JobPlaces.video]?.state == JobState.succeeded)
           _start(AppButton(onMac ? words.show.mac : words.show.other, onPressed: _showResult)),
         if (folder != null) ..._music(controller),
       ],
@@ -173,6 +176,8 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
         onChanged: (query) => setState(() => _query = query),
         onPressed: controller.busyWithMusic ? null : () => controller.search(_query),
       ),
+      if (controller.currentMusic case final track?) Note(words.current(track: track)),
+      Note(words.searchNote),
       if (controller.notice case final notice?)
         switch (notice) {
           MusicWarning(:final text) => Note(text, color: context.colors.warn),
@@ -180,6 +185,8 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
           MusicAdded(:final title, :final video) => Note(words.added(title: title, video: video)),
           MusicSaved(:final title, :final lines) => Note(words.saved(title: title, lines: lines)),
         },
+      if (controller.notice case MusicAdded(:final credit?) || MusicSaved(:final credit?))
+        Note(words.credit(credit: credit), color: context.colors.warn),
       if (controller.tracks.isNotEmpty) ...[
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,9 +212,9 @@ class _MakeVideoSheetState extends State<_MakeVideoSheet> {
     ];
   }
 
-  String _details(MusicTrack track) => [
+  String _details(VideoMusicTrack track) => [
     ?track.creator,
-    if (track.duration case final duration?) context.t.exactTime(duration),
+    if (track.durationSeconds case final seconds?) context.t.exactTime(Duration(seconds: seconds.round())),
     if (track.builtIn) context.t.tools.video.builtIn else track.source,
     track.license,
   ].join(' · ');

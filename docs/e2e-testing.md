@@ -1,7 +1,7 @@
 # End-to-end testing
 
 <!-- docs-sync:begin test-count-e2e -->
-`swift test` runs 7140 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+`swift test` runs 7142 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
 <!-- docs-sync:end test-count-e2e -->
 
 With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its

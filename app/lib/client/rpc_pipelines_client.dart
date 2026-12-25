@@ -4,11 +4,10 @@ import '../rpc/rpc_channel.dart';
 import '../rpc/rpc_failure.dart';
 import '../schema/pipeline.dart';
 import '../schema/queue_eta.dart';
-import '../schema/video.dart';
 import 'pipelines_client.dart';
 import 'rpc_ask.dart';
 
-/// The pipelines of a daemon. The methods that no daemon has yet throw [DaemonTooOld].
+/// The pipelines of a daemon.
 final class RpcPipelinesClient implements PipelinesClient {
   /// Creates a client that calls over [_channel].
   RpcPipelinesClient(this._channel);
@@ -65,16 +64,32 @@ final class RpcPipelinesClient implements PipelinesClient {
   );
 
   @override
-  Future<VideoFolder> videos(String repository) => _missing();
+  Future<VideoProjectsReply> videos(String repository) => _channel.ask(
+    RpcMethod.videoProjects,
+    VideoProjectsReply.fromJson,
+    payload: VideoProjectsRequest(repository: repository).toJson(),
+  );
 
   @override
-  Future<VideoFolder> createVideo(String repository, String name) => _missing();
+  Future<VideoProjectsReply> createVideo(String repository, String name) => _channel.ask(
+    RpcMethod.videoCreate,
+    VideoProjectsReply.fromJson,
+    payload: VideoCreateRequest(repository: repository, video: name).toJson(),
+  );
 
   @override
-  Future<MusicSearch> searchMusic(String query) => _missing();
+  Future<VideoMusicSearchReply> searchMusic(String query) => _channel.ask(
+    RpcMethod.videoMusicSearch,
+    VideoMusicSearchReply.fromJson,
+    payload: VideoMusicSearchRequest(query: query).toJson(),
+  );
 
   @override
-  Future<String?> addMusic(String repository, String video, MusicTrack track) => _missing();
-
-  Future<Never> _missing() async => throw const DaemonTooOld();
+  Future<VideoMusicAddReply> addMusic(String repository, String video, VideoMusicTrack track) => _channel.ask(
+    RpcMethod.videoMusicAdd,
+    VideoMusicAddReply.fromJson,
+    payload: VideoMusicAddRequest(repository: repository, video: video, track: track.id).toJson(),
+    // It may have to be downloaded.
+    deadline: const Duration(minutes: 5),
+  );
 }

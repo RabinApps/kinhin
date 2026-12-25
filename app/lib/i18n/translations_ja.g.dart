@@ -1304,8 +1304,7 @@ class _Translations$diagnostics$checks$ja extends Translations$diagnostics$check
   @override
   String imageReady({required Object image}) => '準備完了 — イメージ ${image}';
   @override
-  String containerImageMissing({required Object image}) =>
-      'イメージ ${image} はまだビルドされていません (kinhin image prepare --container)';
+  String containerImageMissing({required Object image}) => 'イメージ ${image} はまだビルドされていません';
   @override
   String dockerImageMissing({required Object image}) => 'イメージ ${image} はまだビルドされていません (kinhin image prepare --docker)';
   @override
@@ -1320,6 +1319,8 @@ class _Translations$diagnostics$checks$ja extends Translations$diagnostics$check
   String get images => 'イメージのディスク使用量';
   @override
   String get unusedImages => '未使用のイメージ';
+  @override
+  String unusedImagesDetail({required Object count, required Object size}) => '${count} 個、最大 ${size}';
   @override
   String get capacity => 'キャパシティ';
   @override
@@ -5474,11 +5475,16 @@ class _Translations$tools$video$ja extends Translations$tools$video$en {
   @override
   String get imageNote => 'ビルドはコンテナ (Apple コンテナまたは Docker) 内で実行されます。初回ビルドではビデオ用イメージをダウンロードします。';
   @override
+  String reach({required Object folder}) =>
+      'ビルドは ${folder} 全体 (.git や .env などのファイルを含む) が見えるコンテナで実行されます。プロジェクトのスクリプトを実行し、インターネットに接続できるため、信頼できるビデオだけをビルドしてください。';
+  @override
   String get make => 'ビデオを作成';
   @override
   String get music => '音楽';
   @override
   String get searchHint => '無料の音楽を検索 (CC0 とパブリックドメイン)';
+  @override
+  String get searchNote => '検索語は Openverse に送信されます。';
   @override
   String get search => '検索';
   @override
@@ -5486,9 +5492,13 @@ class _Translations$tools$video$ja extends Translations$tools$video$en {
   @override
   String get builtIn => '内蔵';
   @override
+  String current({required Object track}) => 'このビデオの音楽: ${track}';
+  @override
   String added({required Object title, required Object video}) => '「${title}」を ${video} に追加しました。';
   @override
   String saved({required Object title, required Object lines}) => '「${title}」を保存しました。次をビデオの設定に追加してください:\n${lines}';
+  @override
+  String credit({required Object credit}) => 'ビデオと一緒にこのトラックのクレジットを表示してください: ${credit}';
   @override
   String get license => 'ライセンスは提供元の表記に従います。トラックの利用方法はご自身の責任となります。';
 }

@@ -3,7 +3,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import '../../rpc/rpc_failure.dart';
 import '../../schema/pipeline.dart';
 import '../../schema/queue_eta.dart';
-import '../../schema/video.dart';
 import '../accounts_client.dart';
 import '../config_client.dart';
 import '../diagnostics_client.dart';
@@ -135,15 +134,15 @@ final class _ScriptedPipelines implements PipelinesClient {
   Future<WorkflowReadReply> workflow(String path) => _rest.workflow(path);
 
   @override
-  Future<VideoFolder> videos(String repository) => _rest.videos(repository);
+  Future<VideoProjectsReply> videos(String repository) => _rest.videos(repository);
 
   @override
-  Future<VideoFolder> createVideo(String repository, String name) => _rest.createVideo(repository, name);
+  Future<VideoProjectsReply> createVideo(String repository, String name) => _rest.createVideo(repository, name);
 
   @override
-  Future<MusicSearch> searchMusic(String query) => _rest.searchMusic(query);
+  Future<VideoMusicSearchReply> searchMusic(String query) => _rest.searchMusic(query);
 
   @override
-  Future<String?> addMusic(String repository, String video, MusicTrack track) =>
+  Future<VideoMusicAddReply> addMusic(String repository, String video, VideoMusicTrack track) =>
       _rest.addMusic(repository, video, track);
 }

@@ -11,7 +11,7 @@ function diagTabs(b, y, on) { y = subtitle(b, y, "Health, logs, benchmarks and t
 function doctorAnswers(w) { // Health on a Mac with Apple container, whose kernel is missing, and the sandbox users
   return page(w, {}, () => narrow("Diagnostics", {}, (b, y) => { y = diagTabs(b, y, 0);
     return nCard(b, y, "Health", "Checked 5:50 PM", (k, by) => { if (IW >= 480) headBtn(k, "Re-check");
-      for (const [t, s, d] of [["Host", "10 cores · 32 GB RAM · 210 GB free · Apple silicon", "ok"], ["Docker (Linux)", "installed", "ok"], ["Apple container", "installed, but it has no Linux kernel yet", "warn"], ["Capacity", "6 instances · 8 job slots — memory", "ok"], ["Sandbox users", "2 installed", "ok"]]) by = sRow(k, by, t, { sub: s, dot: d });
+      for (const [t, s, d] of [["Host", "10 cores · 32 GB RAM · 210 GB free · Apple silicon", "ok"], ["Docker (Linux)", "installed", "ok"], ["Tart (macOS VMs)", "healthy", "ok"], ["Base image (macOS VMs)", ["macos-tahoe-base", "⚠ tag is mutable — bakes may drift; pin a digest"], "warn"], ["Apple container (Linux)", ["image kinhin-linux not built yet", "Fix: kinhin image prepare --container --target kinhin-linux"], "err"], ["Container Linux kernel", "not installed — Linux containers can't start without it (a one-time download)", "err"], ["Image disk usage", "container 4 GB · tart 45 GB", "ok"], ["Unused images", ["2, up to 3 GB", "Fix: kinhin image prune"], "ok"], ["Room for a runner", "pool big needs 16 cores, and 10 can be used", "err"], ["Storage · tart_home", "/Volumes/Slow/tart — the volume is not mounted", "err"], ["Capacity", "6 instances · 8 job slots — memory", "ok"], ["Sandbox users", "2 installed", "ok"]]) by = sRow(k, by, t, { sub: s, dot: d });
       return by - 8; });
   }));
 }

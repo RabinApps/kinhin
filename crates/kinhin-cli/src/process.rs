@@ -60,6 +60,8 @@ pub type RunInTerminal = Arc<dyn Fn(&[String]) -> Result<(), String> + Send + Sy
 pub struct ToolHost {
     /// This machine.
     pub facts: HostFacts,
+    /// Its disk, where the programs of the runtimes are.
+    pub os: Arc<dyn Os>,
     /// Finds a program by its name.
     pub find: FindProgram,
     /// The root of the disk, below which Linux says what it is.
@@ -74,6 +76,7 @@ impl ToolHost {
     fn current() -> Self {
         Self {
             facts: host::facts(),
+            os: Arc::new(SystemOs),
             find: Arc::new(|name| find(&SystemOs, name, None, env::var_os("PATH").as_deref(), &[])),
             root: PathBuf::from("/"),
             is_root: SystemOs.effective_user() == 0,
@@ -601,7 +604,7 @@ impl Machine {
             launcher: self.launcher,
             supervisor,
             temporary_directory: self.temporary_directory,
-            os: Arc::clone(&os),
+            os: self.tools.os,
             clock: Arc::clone(&self.clock),
             log: log.clone(),
             redactor: Arc::clone(&redactor),

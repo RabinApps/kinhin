@@ -20,6 +20,12 @@ DoctorReply _reply({
   DoctorReplySandboxUser? sandboxUser,
   DoctorReplyToolchainCache? toolchainCache,
   List<DoctorReplyCheck> checks = const [],
+  DoctorReplyTart? tart,
+  DoctorReplyTartBaseImage? baseImage,
+  DoctorReplyContainer? container,
+  DoctorReplyImagePrune? prune,
+  Map<String, int>? images,
+  List<DoctorReplyStoragePath>? storage,
 }) => DoctorReply(
   auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
   blockedTasks: const [],
@@ -33,6 +39,12 @@ DoctorReply _reply({
   hostRuntime: hostRuntime,
   sandboxUser: sandboxUser,
   toolchainCache: toolchainCache,
+  tart: tart,
+  tartBaseImage: baseImage,
+  container: container,
+  imagePrune: prune,
+  imageTotalGb: images,
+  storage: storage == null ? null : DoctorReplyStorage(ok: storage.every((folder) => folder.ok), paths: storage),
 );
 
 DoctorReplySecurity _security({
@@ -40,6 +52,9 @@ DoctorReplySecurity _security({
   bool runnerSandbox = false,
   List<String> refused = const [],
   List<String> warnings = const [],
+  bool? softnet,
+  bool softnetRequired = false,
+  bool softnetInstalled = true,
 }) => DoctorReplySecurity(
   insecureHttpAccounts: const [],
   isolation: DoctorReplySecurityIsolation(
@@ -50,6 +65,9 @@ DoctorReplySecurity _security({
   ),
   ok: ok,
   refusedAccounts: refused,
+  softnetEnabled: softnet,
+  softnetRequired: softnet == null ? null : softnetRequired,
+  softnetInstalled: softnet == null ? null : softnetInstalled,
   warnings: warnings,
 );
 
@@ -118,16 +136,97 @@ void main() {
 
   test('a broken tool says how to repair it', () {
     final report = DoctorReport(
-      _reply(toolchainCache: const DoctorReplyToolchainCache(root: '/cache', sharedWithRunners: true, totalBytes: 0)),
+      _reply(
+        toolchainCache: const DoctorReplyToolchainCache(root: '/cache', sharedWithRunners: true, totalBytes: 0),
+        tart: const DoctorReplyTart(
+          ok: false,
+          state: 'killedOnLaunch',
+          reason: 'unsigned',
+          repairCommands: ['reinstall it'],
+        ),
+        baseImage: const DoctorReplyTartBaseImage(
+          ok: false,
+          pinned: false,
+          state: 'unknown',
+          reference: 'base',
+          warning: 'gone',
+          fix: 'pull it',
+        ),
+      ),
       commandLineTools: const ToolCheck(ok: false, state: 'missing', fix: 'xcode-select --install'),
-      tart: const ToolCheck(ok: false, state: 'unsigned', fix: 'reinstall it'),
-      baseImage: const BaseImageCheck(ok: false, reference: 'base', warning: 'gone', fix: 'pull it'),
     );
     final rows = health(report);
     expect(_row(rows, 'Command Line Tools'), 'bad | missing / xcode-select --install');
     expect(_row(rows, 'Tart (macOS VMs)'), r'bad | unsigned | $ reinstall it');
     expect(_row(rows, 'Base image (macOS VMs)'), 'bad | base — pull it | gone');
     expect(_row(rows, 'Toolchain cache'), 'bad | 0 KB cached — shared with runners but empty (run image prepare)');
+  });
+
+  test('a check is not said twice when the reply has a section for it', () {
+    DoctorReplyCheck check(String id, String detail) => DoctorReplyCheck(id: id, title: id, ok: false, detail: detail);
+    final checks = [
+      check('tart', 'only needed for macOS jobs'),
+      check('softnet', 'not found'),
+      check('image', 'not local yet'),
+      check('base-image', 'fine'),
+      check('container-cli', 'it runs'),
+      check('container-kernel', 'not installed'),
+      check('container-image', 'not local yet'),
+      check('room-docker', 'too big'),
+      check('storage-tart_home', 'not mounted'),
+    ];
+    final report = DoctorReport(
+      _reply(
+        checks: checks,
+        security: _security(softnet: true),
+        tart: const DoctorReplyTart(ok: false, state: 'missing', repairCommands: []),
+        baseImage: const DoctorReplyTartBaseImage(ok: true, pinned: true, state: 'local', reference: 'my-vm'),
+        container: const DoctorReplyContainer(ok: true, state: 'ready', image: 'a', imageFound: true),
+        notChecked: ['softnet'],
+      ),
+    );
+    final rows = health(report);
+    expect(rows.map((row) => row.title), [
+      'Host', 'Tart (macOS VMs)', 'image', 'Apple container (Linux)', 'container-kernel', 'Docker (Linux)', //
+      'room-docker', 'Isolation & transport',
+    ]);
+    expect(_row(rows, 'Tart (macOS VMs)'), 'bad | only needed for macOS jobs');
+    final silent = _reply(
+      tart: const DoctorReplyTart(ok: false, state: 'missing', repairCommands: []),
+    );
+    expect(_row(health(DoctorReport(silent)), 'Tart (macOS VMs)'), 'bad | missing');
+  });
+
+  test('says whether Apple container is ready, and what makes its image', () {
+    String container({required bool ok, bool found = false, String? fix, String state = 'ready'}) => _row(
+      health(
+        DoctorReport(
+          _reply(
+            container: DoctorReplyContainer(ok: ok, state: state, image: 'k', imageFound: found, fix: fix),
+          ),
+        ),
+      ),
+      'Apple container (Linux)',
+    );
+    expect(container(ok: true, found: true), 'ok | ready — image k');
+    expect(container(ok: true, fix: 'kinhin image prepare'), r'bad | image k not built yet | $ kinhin image prepare');
+    expect(container(ok: false, state: 'broken', fix: 'it sleeps'), 'bad | it sleeps');
+    expect(container(ok: false, state: 'broken'), 'bad | broken');
+  });
+
+  test('says what the images take, and which nobody uses', () {
+    List<CheckView> rows(int? reclaim) => health(
+      DoctorReport(
+        _reply(
+          images: {'docker': 7, 'tart': 0},
+          prune: DoctorReplyImagePrune(command: 'kinhin image prune', count: 2, reclaimGb: reclaim),
+        ),
+      ),
+    );
+    expect(_row(rows(3), 'Image disk usage'), 'ok | docker 7 GB · tart <1 GB');
+    expect(_row(rows(3), 'Unused images'), r'ok | 2, up to 3 GB | $ kinhin image prune');
+    expect(_row(rows(0), 'Unused images'), startsWith('ok | 2, up to <1 GB'));
+    expect(_row(rows(null), 'Unused images'), r'ok | 2 | $ kinhin image prune');
   });
 
   test('says whether Docker is ready, or could be', () {
@@ -182,14 +281,13 @@ void main() {
       final report = DoctorReport(
         _reply(
           toolchainCache: _cache,
-          security: _security(ok: false, warnings: ['one', 'two']),
-        ),
-        network: NetworkCheck(
-          softnetEnabled: enabled,
-          softnetRequired: required,
-          softnetInstalled: installed,
-          sharedCacheWritable: true,
-          fix: installed ? null : 'brew install softnet',
+          security: _security(
+            ok: false,
+            warnings: ['one', 'two'],
+            softnet: enabled,
+            softnetRequired: required,
+            softnetInstalled: installed,
+          ),
         ),
       );
       return (_row(health(report), 'Isolation & transport'), _row(t.isolationChecks(report, onMac: true), 'Softnet'));
@@ -208,8 +306,8 @@ void main() {
       'bad | off — runner VMs can reach each other and your LAN',
     ));
     expect(softnet(required: true, installed: false), (
-      'bad | Softnet is required but not installed — brew install softnet. Runner VMs will not boot. | one\ntwo',
-      'bad | required but not installed — VMs will not start | brew install softnet',
+      'bad | Softnet is required but not installed — kinhin setup repair tart. Runner VMs will not boot. | one\ntwo',
+      r'bad | required but not installed — VMs will not start | $ kinhin setup repair tart',
     ));
   });
 
@@ -222,15 +320,7 @@ void main() {
     expect(_row(rows, 'Runner sandbox'), 'ok | off');
     final open = t.isolationChecks(
       onMac: true,
-      DoctorReport(
-        _reply(security: _security(runnerSandbox: true)),
-        network: const NetworkCheck(
-          softnetEnabled: true,
-          softnetRequired: false,
-          softnetInstalled: true,
-          sharedCacheWritable: true,
-        ),
-      ),
+      DoctorReport(_reply(security: _security(runnerSandbox: true)), sharing: const SharingCheck(cacheWritable: true)),
     );
     expect(_row(open, 'Sandbox engine'), 'ok | not checked — nothing in the config uses the sandbox');
     expect(_row(open, 'Shared guests'), 'ok | none');
@@ -395,14 +485,17 @@ void main() {
   });
 
   test('says where a folder is and what is wrong with it', () {
-    String storage(StorageCheck check) =>
-        _row(health(DoctorReport(_reply(toolchainCache: _cache), storage: [check])), 'Storage · k');
-    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: true)), 'ok | /a ✓');
-    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: true, mount: '/V')), 'ok | /a · on /V ✓');
-    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: false)), 'bad | /a — not usable');
-    expect(storage(const StorageCheck(key: 'k', path: '/a', ok: false, problem: 'gone')), 'bad | /a — gone');
+    String storage(DoctorReplyStoragePath folder) =>
+        _row(health(DoctorReport(_reply(storage: [folder]))), 'Storage · k');
+    expect(storage(const DoctorReplyStoragePath(key: 'k', path: '/a', ok: true)), 'ok | /a ✓');
     expect(
-      storage(const StorageCheck(key: 'k', path: '/a', ok: false, problem: 'gone', fix: 'mount it')),
+      storage(const DoctorReplyStoragePath(key: 'k', path: '/a', ok: true, mountPoint: '/V')),
+      'ok | /a · on /V ✓',
+    );
+    expect(storage(const DoctorReplyStoragePath(key: 'k', path: '/a', ok: false)), 'bad | /a — not usable');
+    expect(storage(const DoctorReplyStoragePath(key: 'k', path: '/a', ok: false, problem: 'gone')), 'bad | /a — gone');
+    expect(
+      storage(const DoctorReplyStoragePath(key: 'k', path: '/a', ok: false, problem: 'gone', fix: 'mount it')),
       'bad | /a — gone / Fix: mount it',
     );
   });

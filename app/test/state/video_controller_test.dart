@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
+import 'package:kinhin_app/state/job_places.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
 import 'package:kinhin_app/state/video_controller.dart';
 
@@ -48,20 +49,33 @@ void main() {
       async.flushMicrotasks();
       expect(client.jobs.requests.single.arguments, {'repository': '/web', 'video': 'social/vertical', 'fast': false});
       video.dispose();
-      final again = VideoController(client.pipelines, jobs);
+      final again = VideoController(client.pipelines, jobs)..resume().ignore();
       async.flushMicrotasks();
       expect((again.folder!.repository, again.selected, again.fast), ('/web', 'social/vertical', false));
       client.failure = const DaemonNotRunning();
-      final offline = VideoController(client.pipelines, jobs);
+      final offline = VideoController(client.pipelines, jobs)..resume().ignore();
       async.flushMicrotasks();
       expect(offline.folder, isNull);
       client.failure = null;
       async.elapse(const Duration(seconds: 5));
-      expect(jobs[VideoController.place]!.state, JobState.succeeded);
+      expect(jobs[JobPlaces.video]!.state, JobState.succeeded);
       again.dispose();
       offline.dispose();
       jobs.dispose();
     });
+  });
+
+  test('shows a build from before the app was opened again, without its video', () async {
+    await client.jobs.start(const JobRequest(JobKind.makeVideo));
+    await video.resume();
+    expect((jobs[JobPlaces.video]!.isRunning, video.folder), (true, null));
+    final closed = VideoController(client.pipelines, jobs);
+    final resumed = closed.resume();
+    closed.dispose();
+    await resumed;
+    expect(closed.folder, isNull);
+    video.dispose();
+    jobs.dispose();
   });
 
   test('finds music and puts it into the selected video', () async {
@@ -77,9 +91,23 @@ void main() {
     expect((video.tracks.length, video.notice, video.busyWithMusic), (2, null, false));
     await video.addMusic(video.tracks.last);
     expect(video.notice, isA<MusicAdded>().having((it) => (it.title, it.video), 'track', ('Lofi Loop', 'launch')));
-    client.pipelines.canEditVideo = false;
+    expect(video.currentMusic, 'Lofi Loop');
+    final adding = video.addMusic(video.tracks.last);
+    // The daemon goes away after it added the track.
+    client.failure = const DaemonNotRunning();
+    await adding;
+    expect(video.notice, isA<MusicAdded>());
+    client.failure = null;
+    client.pipelines
+      ..canEditVideo = false
+      ..musicCredit = 'by holizna';
     await video.addMusic(video.tracks.last);
-    expect(video.notice, isA<MusicSaved>().having((it) => it.lines, 'lines', contains('track:')));
+    expect(
+      video.notice,
+      isA<MusicSaved>()
+          .having((it) => it.lines, 'lines', contains('track:'))
+          .having((it) => it.credit, 'credit', 'by holizna'),
+    );
     client.pipelines.musicWarning = 'Openverse is slow today';
     await video.search('lofi');
     expect(video.notice, isA<MusicWarning>().having((it) => it.text, 'text', 'Openverse is slow today'));
