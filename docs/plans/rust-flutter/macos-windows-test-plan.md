@@ -299,10 +299,19 @@ Still to do:
 
 Found, and open:
 
-- **A job that only a container pool fits boots macOS VMs.** Without a route or a `kinhin-container` label it goes to the default runtime. Its labels are asked for because the container pool has them, so a macOS VM starts that can never take it. **Fixed since**, tried with tests only: such a job goes to the pool that has its labels, and one that no pool can take starts nothing and says why in the queue and in the alert `unservable-jobs`.
-- **A container pool without room says nothing.** With `default: tart` and no `budget` for `appleContainer`, its jobs wait. Neither the log, nor `status`, nor `doctor` gives the reason. **Fixed since** in the log and the status, tried with tests only: the alert `no-room:appleContainer/POOL` (`no-room:docker`, `no-room:tart`) names the pool and the key that gives it room. `doctor` still says nothing.
-- **A VM that ends while it starts is noticed only after `boot_timeout`**, 5 minutes: `await_address` does not look whether `tart run` has ended, as the making of an image does. A third macOS VM ends like that. **Fixed since, with stand-ins; not yet run on a Mac:** the start fails within seconds with the last lines of `tart run`, and names the limit of two macOS VMs. To try: ask for a third macOS VM, kill a VM while it boots, and restart the daemon while one boots.
+- **A job that only a container pool fits boots macOS VMs.** Without a route or a `kinhin-container` label it goes to the default runtime. Its labels are asked for because the container pool has them, so a macOS VM starts that can never take it. **Fixed since**, and seen on the Mac: such a job goes to the pool that has its labels, and one that no pool can take starts nothing and says why in the queue and in the alert `unservable-jobs`.
+- **A container pool without room says nothing.** With `default: tart` and no `budget` for `appleContainer`, its jobs wait. Neither the log, nor `status`, nor `doctor` gives the reason. **Fixed since**, and seen on the Mac in the log, the status and `doctor`: the alert `no-room:appleContainer/POOL` (`no-room:docker`, `no-room:tart`) names the pool and the key that gives it room.
+- **A VM that ends while it starts is noticed only after `boot_timeout`**, 5 minutes: `await_address` does not look whether `tart run` has ended, as the making of an image does. A third macOS VM ends like that. **Fixed since, and seen on the Mac:** the start fails within seconds with the last lines of `tart run`, and names the limit of two macOS VMs.
 - **Without `tart_softnet` the VMs can get the addresses of the local network.** macOS gave them `192.168.68.0/24`, which the Wi-Fi had too. The internet still worked, but the way to other devices there led to the VMs. **Told since, not yet run on a Mac:** while a VM runs, `kinhin doctor` warns in its security part, names both networks and says to set `tart_softnet: true`. The default stays as it is.
+
+The fixes on the same Mac, 2026-12-25, with a debug build of `a15bb4f7`, `tart_softnet: true` and a throwaway Gitea:
+
+- A job for `[self-hosted, linux, boxes]` started no VM. Without a budget the reason was there. With one the job ran in a container and ended green.
+- A third macOS VM, beside two of another kinhin, failed within a second and named both. Those two went on.
+- A Linux VM whose `tart run` was killed while it booted was given up at once, and the next one was ready 19 s after the kill.
+- The daemon and the `tart run` of a VM that booted were killed together. The next daemon started the VM again, and it was ready 7 s after the restart. Its image had no runner, so it got no further.
+
+Not tried: a VM without `tart_softnet`, and so the warning about the addresses.
 
 ## 6. Windows
 
