@@ -38,7 +38,7 @@ Rules for every run:
 
 | # | System | Problem | Effect on testing |
 |---|---|---|---|
-| B1 | macOS | The Rust engine has no Keychain. A release build refuses every token (`crates/kinhin-core/src/credentials.rs`); `kinhin-macos-helper` has no Keychain yet, because [who may ask for a token](09-macos-helper.md#who-may-ask-for-a-token) is open | The packaged app cannot finish its setup or run a job. Only a debug build with tokens in its environment can |
+| B1 | macOS | The Rust engine had no Keychain. Solved on 2026-12-24: [it asks the Keychain itself](09-macos-helper.md#who-may-ask-for-a-token). A debug build still has none, on purpose | None |
 | B2 | macOS | The sandbox for tasks needs the same helper. Solved on 2026-12-24: `sandbox.check` and `detach` are made, and the hostile tests passed with them | None |
 | B3 | macOS | The Rust engine refuses Tart by name (`crates/kinhin-fleet/src/settings/unsupported.rs`) | No macOS VM jobs. Tart can only be tested with the Swift engine |
 | B4 | Windows | The app looks for a Unix socket (`app/lib/rpc/socket_channel.dart`), the daemon serves a named pipe | The app never reaches the daemon. Only the CLI can be tested end to end |
@@ -248,7 +248,7 @@ It also showed a bug: a Gitea job that asks for a label no runner has made kinhi
 
 Not done:
 
-- **Blocked by B1:** M5, M7, M16, M20, M34, and M11, M12 and M13 with a job.
+- **Were blocked by B1, not run since:** M5, M7, M16, M20, M34, and M11, M12 and M13 with a job. Only the daemon and the CLI were tried with the Keychain, in the VM, against a stand-in for Gitea.
 - **Need clicks in the app:** M4, M8, M23, M35, M38, M39, M41 to M45, M47, M48, M51 to M53, M55, M56, M60. The VM has no program that may click.
 - **Need a key, a signature or a feed:** M2, M28 to M33, M37.
 - **Need somebody at a Mac:** M26, M36, M46.
@@ -351,7 +351,7 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 
 In the order in which they hold up testing:
 
-1. **The Keychain on macOS** (B1). Without it no packaged app works on a Mac. [Who may ask for a token](09-macos-helper.md#who-may-ask-for-a-token) has to be decided first.
+1. **The Keychain on macOS** (B1). Done on 2026-12-24, apart from the entries of a signed Swift release.
 2. **The app's connection on Windows** (B4). CI does not notice today, because the package test asks only the CLI for the status. Add a check that the installed app reaches the daemon.
 3. **Two test machines** (B7): a Mac and a Windows 11 PC with Docker Desktop, both registered as runners and online.
 4. **End-to-end tests for the Rust daemon.** `scripts/e2e.sh` has no switch for the engine: `KINHIN_ENGINE` is only in documents. The Rust live tests are Unix only (`crates/kinhin-cli/tests/live`); `scripts/rust/live-test.sh` passed on a Mac on 2026-12-24, by hand, with the 8 of 18 scenarios that run there. Nothing exists for Windows.

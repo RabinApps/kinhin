@@ -24,7 +24,7 @@
 | Contract tests | One suite, two backends: every RPC method against the Swift and the Rust daemon | [01](01-contracts.md), [02](02-workspace-harness.md) |
 | Shadow decision diff | Rust `ScalePlan` and reconcile decisions versus Swift on recorded traces | [06](06-fleet-engine.md) |
 | State round-trip | Swift to Rust to Swift on the same state directory | [03](03-core-config-state.md), [06](06-fleet-engine.md) |
-| Credential-store conformance | One test list run against Keychain (helper), Credential Manager, Secret Service and sealed file | [03](03-core-config-state.md) |
+| Credential-store conformance | One test list run against Keychain, Credential Manager, Secret Service and sealed file | [03](03-core-config-state.md) |
 | Flutter golden screenshots | App versus `design/exports/flutter/` | [10](10-flutter-app.md) |
 | Packaging smoke tests | Install, upgrade and uninstall per OS | [11](11-packaging-release.md) |
 

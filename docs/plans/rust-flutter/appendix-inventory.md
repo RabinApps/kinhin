@@ -21,7 +21,7 @@
 | `Sources/KinhinKit/Images/` (preparers, baked images, bootstrap, project detection) | 12k | Replace logic; bootstrap scripts and image specs kept as assets | `kinhin-images` | [05](05-runtimes-images.md) |
 | `Sources/KinhinKit/Config/` (model, loader, migrator, editors, schema) | 8.7k | Replace; schema kept | `kinhin-config` | [03](03-core-config-state.md) |
 | `Sources/KinhinKit/Core/` (Paths, StateFile, FileLock, Log, redaction, SSH, SelfUpdate, probes) | 5.5k | Replace | `kinhin-core` | [03](03-core-config-state.md) |
-| `Sources/KinhinKit/Core/TokenStore*`, `TokenKeySeal`, Keychain repair | in Core | Helper on macOS; trait plus backends elsewhere | `kinhin-macos-helper`, `kinhin-core` | [09](09-macos-helper.md), [03](03-core-config-state.md) |
+| `Sources/KinhinKit/Core/TokenStore*`, `TokenKeySeal`, Keychain repair | in Core | A trait plus a backend per system | `kinhin-core` | [09](09-macos-helper.md), [03](03-core-config-state.md) |
 | `Sources/KinhinKit/Sandbox/`, `Sources/CKinhinSandbox/` | 4.2k | Apple calls: Helper. Policy, launcher and the Linux side: Replace | `kinhin-macos-helper`, `kinhin-features` | [09](09-macos-helper.md), [07](07-features.md) |
 | `Sources/KinhinKit/Tasks/` | 5.6k | Replace; `KeychainTaskSecrets` goes through the credential trait | `kinhin-features` | [07](07-features.md) |
 | `Sources/KinhinKit/Setup/` (doctor, setup status, reset, installers) | 4.1k | Replace | `kinhin-features` | [07](07-features.md) |
