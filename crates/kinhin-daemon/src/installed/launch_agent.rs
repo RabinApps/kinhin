@@ -3,11 +3,13 @@
 use std::collections::BTreeMap;
 use std::io::{Cursor, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use kinhin_core::Error;
 use kinhin_core::command::CommandError;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::ShellResult;
+use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
 use super::{InstalledDaemon, MAX_FILE_BYTES, ServiceError, ServiceHost};
@@ -19,6 +21,9 @@ const LAUNCHCTL: &str = "/bin/launchctl";
 const TIME_LIMIT: u64 = 30;
 /// As for a restart in Swift: launchd first waits for the old daemon to end.
 const RESTART_TIME_LIMIT: u64 = 60;
+/// How long launchd may take to turn the process it made into the daemon.
+const START_LIMIT: Duration = Duration::from_secs(10);
+const START_POLL: Duration = Duration::from_millis(100);
 const TART_HOME: &str = "TART_HOME";
 
 type Variables = BTreeMap<String, String>;
@@ -122,12 +127,22 @@ fn summary(output: &str) -> String {
     lines.join(", ")
 }
 
+/// Whether the daemon ended without an error, or never.
+fn never_failed(output: &str) -> bool {
+    let last_exit = line(output, LAST_EXIT_CODE).map(|line| line.trim_start_matches(LAST_EXIT_CODE));
+    // A code can come with its name, as in `78: EX_CONFIG`. One that cannot be read is no sign of health.
+    last_exit.is_none_or(|code| code == "(never exited)" || code.split(':').next() == Some("0"))
+}
+
 /// Whether the daemon runs. That launchd took the agent is not enough: the daemon may have ended at once.
 fn is_healthy(output: &str) -> bool {
-    let last_exit = line(output, LAST_EXIT_CODE).map(|line| line.trim_start_matches(LAST_EXIT_CODE));
-    line(output, STATE) == Some("state = running")
-        // A code can come with its name, as in `78: EX_CONFIG`. One that cannot be read is no sign of health.
-        && last_exit.is_none_or(|code| code == "(never exited)" || code.split(':').next() == Some("0"))
+    line(output, STATE) == Some("state = running") && never_failed(output)
+}
+
+/// Whether launchd is still at it: `bootstrap` returns before the process it makes, `xpcproxy`, has become the daemon.
+fn is_starting(output: &str) -> bool {
+    let state = line(output, STATE);
+    matches!(state, Some("state = spawn scheduled" | "state = xpcproxy")) && never_failed(output)
 }
 
 impl InstalledDaemon {
@@ -177,7 +192,14 @@ impl InstalledDaemon {
         if !bootstrap.succeeded() {
             return Err(ServiceError::BootstrapFailed(bootstrap.stderr));
         }
-        let status = self.launchctl(&["print", &job], cancel).await?;
+        let limit = Instant::now() + START_LIMIT;
+        let status = loop {
+            let status = self.launchctl(&["print", &job], cancel).await?;
+            if !is_starting(&status.stdout) || Instant::now() >= limit {
+                break status;
+            }
+            sleep(START_POLL).await;
+        };
         if status.succeeded() && is_healthy(&status.stdout) {
             return Ok(());
         }
