@@ -1,8 +1,10 @@
 //! A changed config file. `Daemon.reload` and `FleetEngine.handOver`.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kinhin_config::{Config, Fleet as FleetSection, Telemetry};
+use kinhin_domain::{VmRecord, counted};
 use kinhin_fleet::Engine;
 use kinhin_schema::rpc::{ConfigEditReply, ConfigEditReplyOutcome};
 use tokio::task::spawn_blocking;
@@ -88,6 +90,9 @@ impl Service {
             }
             return Ok(());
         }
+        if status.running || status.start_retry_at.is_some() {
+            keeps_every_instance(&status.records, &old.config, &new.config)?;
+        }
         if status.start_retry_at.is_some() {
             // No more attempts with the old config. Nothing runs that a new one could end, so it is taken in any case.
             old.engine.detach().await;
@@ -133,6 +138,44 @@ impl Service {
         }
         Ok(())
     }
+}
+
+/// Refuses a config without an account that still has instances, or with that account on another server or scope: the new
+/// engine could not follow their jobs and would remove them. A reload never ends a job.
+fn keeps_every_instance(records: &[VmRecord], old: &Config, new: &Config) -> Result<(), Refusal> {
+    let place = |config: &Config, name: &str| {
+        let mut accounts = config.accounts.iter();
+        let account = accounts.find(|account| account.name.as_str() == name)?;
+        Some((account.forge, account.scope.clone(), account.instance.clone()))
+    };
+    let is_left =
+        |account: &str| place(new, account).is_none_or(|new| place(old, account).is_some_and(|old| old != new));
+    let mut left = BTreeMap::<&str, usize>::new();
+    for record in records.iter().filter(|record| record.phase.is_active()) {
+        // One that lost its record can run a job of any account, and only that account's forge can tell.
+        let (account, is_left) = record.platform.as_deref().map_or_else(
+            || {
+                let is_any_left = old.accounts.iter().any(|account| is_left(account.name.as_str()));
+                ("account not known yet", is_any_left)
+            },
+            |account| (account, is_left(account)),
+        );
+        if is_left {
+            *left.entry(account).or_default() += 1;
+        }
+    }
+    if left.is_empty() {
+        return Ok(());
+    }
+    let left: Vec<_> = left
+        .into_iter()
+        .map(|(account, count)| format!("{account} ({})", counted(count, "instance", "instances")))
+        .collect();
+    Err(Refusal::new(format!(
+        "not reloaded: the new config removes or moves an account that still has runners: {}. They and their jobs go on with \
+         the old config. Reload again when they are gone, or stop the fleet first",
+        left.join(", ")
+    )))
 }
 
 /// The old engine worked a moment ago. If it does not start now, its status says why.

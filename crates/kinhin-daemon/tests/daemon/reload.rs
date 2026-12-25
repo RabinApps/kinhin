@@ -5,6 +5,8 @@ use std::sync::atomic::Ordering;
 use kinhin_daemon::Error;
 use kinhin_domain::Runtime;
 use kinhin_schema::rpc::{FleetStatus, RpcMethod, VmPhase};
+use kinhin_testkit::control::FakeError;
+use kinhin_testkit::forge::ForgeOperation;
 use kinhin_testkit::runtime::RuntimeOperation;
 
 use crate::world::{CONFIG, Running, World};
@@ -163,6 +165,66 @@ async fn a_changed_file_waits_for_the_reload_which_ends_no_runner() {
     assert_eq!((status.config_changed, status.poll_interval), (Some(false), Some(30)));
     assert_eq!(instances().await, before);
     assert_eq!(world.outside.runtime.control().count(RuntimeOperation::Teardown), 0);
+    daemon.end().await.unwrap();
+}
+
+/// A reload never ends a job: the new engine would remove the instances of an account that it does not know.
+#[tokio::test]
+async fn a_config_that_would_end_a_runner_is_refused() {
+    let mut world = World::new();
+    world
+        .environment
+        .push(("KINHIN_TOKEN_OTHER", "a-stored-token".to_owned()));
+    world.wait_for_jobs(1);
+    let daemon = world.start().await;
+    let is_there = |status: &FleetStatus| status.records.iter().any(|record| record.phase == VmPhase::Ready);
+    daemon.until_status("a runner", is_there).await;
+    let teardowns = || world.outside.runtime.control().count(RuntimeOperation::Teardown);
+    let changes = [
+        ("name: gitea,", "name: other,"),
+        ("scope: acme/api", "scope: acme/web"),
+        ("https://git.example.com", "https://git.example.org"),
+    ];
+    for (from, to) in changes {
+        assert!(CONFIG.contains(from), "{from}");
+        world.configure(&CONFIG.replace(from, to));
+        let why = reload(&daemon).await.unwrap_err();
+        assert!(
+            why.starts_with("not reloaded: ") && why.contains("gitea (1 instance)"),
+            "{why}"
+        );
+        let status = daemon.status().await;
+        assert!(status.running && is_there(&status), "{status:?}");
+        assert_eq!((status.config_changed, teardowns()), (Some(true), 0));
+    }
+    daemon.end().await.unwrap();
+
+    // Nor while the fleet waits to try its start again: the runner of the last daemon is still there.
+    world.configure(CONFIG);
+    world.refuse("the forge is down");
+    let daemon = world.start().await;
+    assert!(daemon.status().await.start_retry_at.is_some());
+    world.configure(&CONFIG.replace("name: gitea,", "name: other,"));
+    let why = reload(&daemon).await.unwrap_err();
+    assert!(why.contains("gitea (1 instance)"), "{why}");
+    assert_eq!(teardowns(), 0);
+    daemon.end().await.unwrap();
+
+    // Nor when nobody knows yet whose job is in it, because its record is lost.
+    std::fs::remove_file(world.paths().state().join("fleet.json")).unwrap();
+    world.configure(CONFIG);
+    let forge = world.outside.forge.control();
+    forge.fail_always(ForgeOperation::Runners, || FakeError::new("the forge is down").into());
+    let daemon = world.start().await;
+    let is_unknown = |status: &FleetStatus| status.records.iter().any(|record| record.platform.is_none());
+    daemon.until_status("an instance without a record", is_unknown).await;
+    world.configure(&CONFIG.replace("name: gitea,", "name: other,"));
+    let why = reload(&daemon).await.unwrap_err();
+    assert!(why.contains("account not known yet (1 instance)"), "{why}");
+    assert_eq!(teardowns(), 0);
+    // Who stops the fleet gives its instances up.
+    tell(&daemon, RpcMethod::Stop).await;
+    reload(&daemon).await.unwrap();
     daemon.end().await.unwrap();
 }
 
