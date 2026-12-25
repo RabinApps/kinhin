@@ -24,7 +24,6 @@ public enum ForgeID: String, Codable, Sendable, CaseIterable {
     /// machine and runs the GitHub Actions jobs Relay routes to it. The
     /// scope is the machine id, the instance the Relay server URL.
     case kinhinRelay = "kinhin-relay"
-
 }
 
 /// Unified credential set across forges: the forge, its token, the scope it
