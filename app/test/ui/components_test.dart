@@ -223,6 +223,50 @@ void main() {
     expect(lines(), hasLength(3));
   });
 
+  testWidgets('a dot and a checkbox are on the middle of the first line, at every text size', (tester) async {
+    for (final scale in const [1.0, 2.0]) {
+      await showWidget(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Builder(
+            builder: (context) {
+              final text = Theme.of(context).textTheme;
+              Widget row(TextStyle style, String word, {bool hasBadge = false}) => Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FirstLineMark(style: style, hasBadge: hasBadge, child: const StatusDot(Colors.red)),
+                  if (hasBadge) AppBadge(word) else Expanded(child: Text('$word\nmore\nand more', style: style)),
+                ],
+              );
+              return Column(
+                children: [
+                  row(text.labelLarge!, 'label'),
+                  row(text.titleMedium!, 'title'),
+                  row(text.labelLarge!, 'badge', hasBadge: true),
+                  AppCheckbox('Tick this', detail: 'More', value: true, onChanged: (_) {}),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      double middle(Finder finder) => tester.getCenter(finder).dy;
+      double firstLine(String word, double size) =>
+          tester.getTopLeft(find.textContaining(word)).dy + size * 1.35 * scale / 2;
+      final dots = find.byType(StatusDot);
+      expect(middle(dots.at(0)), moreOrLessEquals(firstLine('label', 13), epsilon: 1), reason: '$scale');
+      expect(middle(dots.at(1)), moreOrLessEquals(firstLine('title', 15), epsilon: 1), reason: '$scale');
+      expect(middle(dots.at(2)), moreOrLessEquals(middle(find.byType(AppBadge)), epsilon: 1), reason: '$scale');
+      expect(tester.getSize(dots.first), const Size.square(8));
+      expect(
+        middle(find.byType(Checkbox)),
+        moreOrLessEquals(middle(find.text('Tick this')), epsilon: 1.5),
+        reason: '$scale',
+      );
+    }
+  });
+
   testWidgets('switches, checkboxes, segments and boxes report the new choice', (tester) async {
     final flags = await control(
       tester,

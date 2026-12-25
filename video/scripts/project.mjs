@@ -8,6 +8,7 @@
 //      VIDEO_SOURCE  your repository: projects are read from <it>/.kinhin/videos/<name>.yml|.yaml|.json first, adapters from
 //        <it>/.kinhin/videos/adapters/<name>/adapter.yml|.json, themes from <it>/.kinhin/videos/themes/, and local music files relative to it
 //      VIDEO_CAPTIONS (on|off|all) / VIDEO_CAPTION_STYLE  override its captions
+//      VIDEO_CLIPS  <clip>=<other>[,...]: show another clip of the adapter wherever the project names the first (the output name gets -<other>)
 //      VIDEO_SCENES  comma-separated scene ids: build only those scenes (a preview; the output name gets -scene-<ids>)
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
@@ -108,6 +109,25 @@ export function loadThemes() {
 /** The names of your own themes (the ones that are not built in, plus built-in names you replaced). */
 export const userThemeNames = () => Object.keys(userThemeFiles());
 
+/**
+ * The scenes with the clips that `swaps` ("app=app-flutter,...") names exchanged, in clip scenes and in the panels of a split. A name that
+ * no scene shows is a mistake: the build would show the old clip and nobody would notice.
+ */
+export function swapClips(scenes, swaps) {
+  const pairs = (swaps || '').split(',').filter(Boolean).map((pair) => pair.split('=').map((name) => name.trim()));
+  for (const pair of pairs) if (pair.length !== 2 || !pair.every(Boolean)) throw new Error(`a clip swap is <clip>=<other clip>, not "${pair.join('=')}"`);
+  const to = new Map(pairs);
+  const used = new Set();
+  const swapped = (props) => {
+    if (!to.has(props?.clip)) return props;
+    used.add(props.clip);
+    return {...props, clip: to.get(props.clip)};
+  };
+  const out = scenes.map((s) => ({...s, props: {...swapped(s.props), ...(s.props.left && {left: swapped(s.props.left)}), ...(s.props.right && {right: swapped(s.props.right)})}}));
+  for (const name of to.keys()) if (!used.has(name)) throw new Error(`no scene shows the clip "${name}", so it cannot be swapped`);
+  return out;
+}
+
 export function loadProject(name = process.env.VIDEO_PROJECT || 'launch') {
   const file = projectFile(name);
   const project = readConfig(file);
@@ -119,14 +139,15 @@ export function loadProject(name = process.env.VIDEO_PROJECT || 'launch') {
   const format = resolveFormat(formatName);
   // VIDEO_SCENES (`--scene a,b`) builds only those scenes: the whole video was checked above, the build gets the part.
   const chosen = selectScenes(project.scenes, process.env.VIDEO_SCENES);
-  const scenes = chosen.map((s) => ({...s, ...SCENE_TYPES[s.type], props: s.props ?? {}, minLength: s.minLength ?? SCENE_TYPES[s.type].minLength}));
+  const scenes = swapClips(chosen.map((s) => ({...s, ...SCENE_TYPES[s.type], props: s.props ?? {}, minLength: s.minLength ?? SCENE_TYPES[s.type].minLength})), process.env.VIDEO_CLIPS);
   // The project's name relative to video/script/ ("launch", "examples/scene-types"); `slug` is safe in file names.
   const base = [join(root, 'script'), videosDir()].find((d) => d && file.startsWith(d + '/'));
   const stem = (base ? file.slice(base.length + 1) : file.replace(/^.*\//, '')).replace(/\.(json|ya?ml)$/, '');
   const slug = stem.replace(/\//g, '-');
   // out/<stem>.mp4 for the project's own look; a theme or format chosen on the command line is added to the name.
   const only = process.env.VIDEO_SCENES ? `scene-${chosen.map((s) => s.id).join('+').replace(/[^\w+-]/g, '_')}` : '';
-  const outName = [slug, process.env.VIDEO_PLATFORM, process.env.VIDEO_THEME, process.env.VIDEO_FORMAT?.replace(':', 'x'), only].filter(Boolean).join('-');
+  const otherClips = (process.env.VIDEO_CLIPS ?? '').split(',').filter(Boolean).map((pair) => pair.split('=')[1].trim().replace(/[^\w-]/g, '_'));
+  const outName = [slug, ...otherClips, process.env.VIDEO_PLATFORM, process.env.VIDEO_THEME, process.env.VIDEO_FORMAT?.replace(':', 'x'), only].filter(Boolean).join('-');
   const adapter = process.env.VIDEO_ADAPTER || project.adapter || null;
   const manifestFile = adapter && adapterFile(adapter);
   const adapterManifest = manifestFile ? readConfig(manifestFile) : {};

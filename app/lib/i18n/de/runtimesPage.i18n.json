@@ -15,12 +15,16 @@
     "title": "Kapazität der Flotte",
     "subtitle": "Gilt für jede Runtime. Änderungen werden erst mit „Anwenden“ übernommen.",
     "maxRunners": "Max. VMs gleichzeitig",
+    "maxRunnersMachine": "Max. Instanzen gleichzeitig",
     "minRunners": "Wenigste bereitgehalten",
     "runnersPerVm": "Jobs pro VM",
+    "runnersPerVmMachine": "Jobs pro Instanz",
     "pollInterval": "Nach Jobs suchen alle (s)",
     "autoResume": "Von selbst fortsetzen, sobald die Warteschlange leer ist",
     "ephemeral": "Frische VM für jeden Job (empfohlen)",
+    "ephemeralMachine": "Frische Instanz für jeden Job (empfohlen)",
     "eachVm": "Jede VM",
+    "eachVmMachine": "Jede Instanz",
     "cpuCores": "CPU-Kerne",
     "memory": "Arbeitsspeicher (GB)",
     "keepFreeMac": "Für deinen Mac frei halten",
@@ -29,7 +33,9 @@
     "disk": "Festplatte (GB)",
     "sharesMacOs": "Jobs teilen sich jede strict-macOS-VM als getrennte Gastbenutzer ohne sudo; zwischen ihnen gibt es keine VM-Grenze. Linux-VMs und Container übernehmen je einen Job.",
     "heldByAccounts": "Auf 1 begrenzt: {names} kann keine strict-VM teilen, daher übernimmt jede VM und jeder Container einen Job.",
+    "heldByAccountsMachine": "Auf 1 begrenzt: {names} kann keine strict-Instanz teilen, daher übernimmt jeder Container einen Job.",
     "noMacOsVm": "Auf 1 begrenzt: strict teilt nur macOS-VMs. Linux-VMs und Container übernehmen je einen Job.",
+    "noMacOsVmMachine": "Auf 1 begrenzt: Bei strict übernimmt jeder Container einen Job.",
     "pollIntervalShort": "Suchen alle (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "Gilt ohne Neustart",
     "exceedsMost": "Mehr als „Max. gleichzeitig“ ({n})",
     "exceedsFleet": "Mehr als „Max. VMs gleichzeitig“ ({n})",
+    "exceedsFleetMachine": "Mehr als „Max. Instanzen gleichzeitig“ ({n})",
     "totalExceedsFleet": "„Im Leerlauf halten“ ergibt zusammen {total}, mehr als „Max. VMs gleichzeitig“ ({n})",
+    "totalExceedsFleetMachine": "„Im Leerlauf halten“ ergibt zusammen {total}, mehr als „Max. Instanzen gleichzeitig“ ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {
@@ -191,7 +199,7 @@
     "image": "Image: {name}",
     "takesNone": "übernimmt keine Jobs, und seine Runner laufen aus.",
     "takesNoneMarked": "übernimmt keine Jobs, und die Standard-Markierung gilt wieder, wenn er zurück ist.",
-    "buildIt": "Noch nicht gebaut, daher warten seine Jobs. Bauen: kinhin image prepare --container --pool {name}",
+    "buildIt": "Noch nicht gebaut, daher warten seine Jobs. Diese Version von kinhin kann es nicht bauen, die Swift-Version für den Mac schon: kinhin image prepare --container --pool {name}",
     "removeTitle": "Container-Pool „{name}“ entfernen?",
     "removeMessage": "kinhin startet keine Runner mehr für diesen Pool, und Jobs, die seine Labels anfordern, warten. Sein Image bleibt auf der Festplatte."
   },
@@ -218,7 +226,7 @@
     "image": "Image",
     "baseImage": "Basis-Image",
     "flags": "Run-Flags (eines pro Zeile)",
-    "help": "Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>; baue sein Image mit kinhin image prepare --container --pool <name>.",
+    "help": "Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>. Diese Version von kinhin kann das Image eines Pools nicht bauen, die Swift-Version für den Mac schon: kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "Gib einen Pool-Namen ein.",
       "badName": "Ein Pool-Name besteht aus Kleinbuchstaben, Ziffern und inneren Bindestrichen, höchstens 32 Zeichen (er wird Teil eines Runner-Labels).",

@@ -9,6 +9,7 @@
 #   video/scripts/build.sh --project my-video              build video/script/my-video.json
 #   video/scripts/build.sh --source ~/code/acme --project promo   build ~/code/acme/.kinhin/videos/promo.yml (your own repository)
 #   video/scripts/build.sh --adapter my-product            use another adapter's clips (video/adapters/)
+#   video/scripts/build.sh --clip app=app-flutter        show another clip of the adapter in place of one; the output is out/<name>-app-flutter/
 #   video/scripts/build.sh --music off                     no music; or a catalog track, a file (music/my-track.mp3), or an https URL (with VIDEO_MUSIC_SHA256)
 #   video/scripts/build.sh --fast                          a preview: quicker encode, no WebM
 #   video/scripts/build.sh --scene app,outro               only these scenes (ids, in the video's order), as a quick preview: --fast, no music
@@ -38,6 +39,7 @@ while [ $# -gt 0 ]; do
     --source) export VIDEO_SOURCE="$(cd "$CALLER_DIR" && cd "${2:?--source needs the directory of your repository}" && pwd)"; shift ;;
     --music) export VIDEO_MUSIC="${2:?--music needs a track, a file, a URL, or off}"; shift ;;
     --adapter) export VIDEO_ADAPTER="${2:?--adapter needs a name (see video/adapters/)}"; shift ;;
+    --clip) export VIDEO_CLIPS="${VIDEO_CLIPS:+$VIDEO_CLIPS,}${2:?--clip needs <clip>=<other clip> (clips of the adapter)}"; shift ;;
     --fast) export VIDEO_FAST=1 ;;
     --scene) export VIDEO_SCENES="${2:?--scene needs scene ids, comma-separated (the scene ids of the video)}"; shift ;;
     --quality) export VIDEO_QUALITY="${2:?--quality needs draft, standard or high}"; shift ;;
@@ -108,7 +110,7 @@ if [ "$CONTAINER" = 1 ] && [ -z "${KINHIN_VIDEO_IN_CONTAINER:-}" ]; then
   "$RUNTIME" run --rm "${SIZE[@]}" ${SRCMOUNT[@]+"${SRCMOUNT[@]}"} ${NET[@]+"${NET[@]}"} \
     -v "$PWD":/src -v "$PWD/raw":/work/raw -v "$PWD/out":/work/out \
     -e NO_MUSIC="${NO_MUSIC:-}" -e VIDEO_MUSIC="${VIDEO_MUSIC:-}" -e VIDEO_MUSIC_SHA256="${VIDEO_MUSIC_SHA256:-}" -e VIDEO_MUSIC_VOLUME="${VIDEO_MUSIC_VOLUME:-}" -e NO_CAPTIONS="${NO_CAPTIONS:-}" -e VOICE_ENGINE="${VOICE_ENGINE:-}" -e VOICE="${VOICE:-}" \
-    -e VIDEO_THEME="${VIDEO_THEME:-}" -e VIDEO_FORMAT="${VIDEO_FORMAT:-}" -e VIDEO_PLATFORM="${VIDEO_PLATFORM:-}" -e VIDEO_PROJECT="${VIDEO_PROJECT:-}" -e VIDEO_ADAPTER="${VIDEO_ADAPTER:-}" -e VIDEO_FAST="${VIDEO_FAST:-}" -e VIDEO_QUALITY="${VIDEO_QUALITY:-}" -e VIDEO_FPS="${VIDEO_FPS:-}" -e VIDEO_CAPTIONS="${VIDEO_CAPTIONS:-}" -e VIDEO_CAPTION_STYLE="${VIDEO_CAPTION_STYLE:-}" -e VIDEO_SCENES="${VIDEO_SCENES:-}" -e RENDER_FORCE="${RENDER_FORCE:-}" -e VOICE_FORCE="${VOICE_FORCE:-}" \
+    -e VIDEO_THEME="${VIDEO_THEME:-}" -e VIDEO_FORMAT="${VIDEO_FORMAT:-}" -e VIDEO_PLATFORM="${VIDEO_PLATFORM:-}" -e VIDEO_PROJECT="${VIDEO_PROJECT:-}" -e VIDEO_ADAPTER="${VIDEO_ADAPTER:-}" -e VIDEO_CLIPS="${VIDEO_CLIPS:-}" -e VIDEO_FAST="${VIDEO_FAST:-}" -e VIDEO_QUALITY="${VIDEO_QUALITY:-}" -e VIDEO_FPS="${VIDEO_FPS:-}" -e VIDEO_CAPTIONS="${VIDEO_CAPTIONS:-}" -e VIDEO_CAPTION_STYLE="${VIDEO_CAPTION_STYLE:-}" -e VIDEO_SCENES="${VIDEO_SCENES:-}" -e RENDER_FORCE="${RENDER_FORCE:-}" -e VOICE_FORCE="${VOICE_FORCE:-}" \
     "$IMAGE" bash -c 'rsync -a --exclude node_modules --exclude raw --exclude out --exclude .venv-tts --exclude output --exclude .generated /src/ /work/ && cd /work && { cp -r fonts/. /usr/local/share/fonts/ 2>/dev/null; fc-cache -f; } && scripts/build.sh'
   echo "==> done: see video/out/<name>/"
   exit 0

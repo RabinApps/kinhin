@@ -56,12 +56,15 @@
     "starting": "Flotte wird gestartet… (Bedienelemente deaktiviert)",
     "stopping": "Flotte wird gestoppt… (Bedienelemente deaktiviert)",
     "startDaemon": "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` im Terminal.",
+    "startDaemonMachine": "Diese Version von kinhin kann den Hintergrund-Daemon nicht installieren. Starte ihn mit `kinhin daemon` in einem Terminal.",
     "configProblem": "Deine Konfigurationsänderung wurde gespeichert, konnte aber nicht angewendet werden: {reason}. Die Flotte verwendet weiterhin die vorherige Konfiguration.",
-    "updateDaemon": "Führe `kinhin daemon install` im Terminal aus, um die Version dieser App zu verwenden."
+    "updateDaemon": "Führe `kinhin daemon install` im Terminal aus, um die Version dieser App zu verwenden.",
+    "updateDaemonMachine": "Führe `kinhin daemon install` in einem Terminal aus, um die Version dieser App zu verwenden."
   },
   "deleteInstance": {
     "title": "{id} löschen?",
-    "message": "Dadurch wird die VM gestoppt und entfernt. Jeder darauf laufende Job wird abgebrochen."
+    "message": "Dadurch wird die VM gestoppt und entfernt. Jeder darauf laufende Job wird abgebrochen.",
+    "messageMachine": "Dadurch wird die Instanz gestoppt und entfernt. Jeder darauf laufende Job wird abgebrochen."
   },
   "summary": {
     "counters": "Warteschlange {queue} · Soll {desired} · Limit {cap}",
@@ -115,8 +118,11 @@
     "waiting": "wartet {time}",
     "more": "{n} weitere",
     "noForges": "Keine Forges verbunden – die Warteschlange bleibt immer leer.",
+    "none": "Keine wartenden Jobs.",
     "pinnedNote": "Vorgemerkte Jobs haben Vorrang beim nächsten freien VM-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
+    "pinnedNoteMachine": "Vorgemerkte Jobs haben Vorrang beim nächsten freien Instanz-Platz, wenn ihre Runtime einen aufnehmen kann. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
     "dragNote": "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien VM-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
+    "dragNoteMachine": "Vorgemerkte Jobs ziehen, um festzulegen, welche Runtime Vorrang beim nächsten freien Instanz-Platz hat. Welchen Job ein Runner nimmt, entscheidet weiterhin das Forge.",
     "move": "{name} verschieben"
   },
   "daemonBadge": "Hintergrund-Daemon",

@@ -56,6 +56,17 @@ void main() {
       check(TaskLogReply.fromJson, tasks, log);
     }
     check(TelemetryStatus.fromJson, tasks, 'telemetry_status');
+    for (final outcome in ['task_save', 'save_unchanged', 'save_conflict']) {
+      check(TaskSaveReply.fromJson, RecordedDaemon('task_save'), outcome);
+    }
+    final checks = RecordedDaemon('task_check');
+    for (final source in ['task_analyze', 'analyze_empty']) {
+      check(TaskAnalyzeReply.fromJson, checks, source);
+    }
+    check(TaskCheckReply.fromJson, checks, 'task_check');
+    for (final report in checks.answers.keys.where((it) => it.contains('report') && it != 'report_unknown')) {
+      check(TaskCheckReportReply.fromJson, checks, report);
+    }
     for (final outcome in ['saved', 'unchanged', 'conflict', 'not_reloaded']) {
       check(ConfigEditReply.fromJson, RecordedDaemon('edits'), outcome);
     }
@@ -89,6 +100,7 @@ void main() {
       'not_in_use': (true, null),
       'live': (true, null),
       'strict': (true, null),
+      'strict_accounts': (true, null),
       'sandbox_ready': (true, null),
       'host_route': (true, null),
     });

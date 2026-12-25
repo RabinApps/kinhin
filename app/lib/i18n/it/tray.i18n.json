@@ -25,8 +25,11 @@
     "apiBudget": "il budget API della forge si sta esaurendo; le interrogazioni sono rallentate finché non si ripristina alle {time}"
   },
   "instances": "VM",
+  "instancesMachine": "Istanze",
   "noInstances": "  (nessuna VM)",
+  "noInstancesMachine": "  (nessuna istanza)",
   "deleteHint": "(fai clic su una VM per eliminarla — prima chiede conferma)",
+  "deleteHintMachine": "(fai clic su un’istanza per eliminarla — prima chiede conferma)",
   "taskRunning": "  In esecuzione: {name} · {place}",
   "taskNext": "  Prossima: {name} · {when}",
   "taskFailed": "  Ultimo errore: {name} · {time}",

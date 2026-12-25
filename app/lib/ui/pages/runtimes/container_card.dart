@@ -13,6 +13,7 @@ import '../../components/app_dialog.dart';
 import '../../components/app_sheet.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
+import '../../components/on_mac.dart';
 import '../../theme/colors.dart';
 import '../../words/runtimes_text.dart';
 import 'capacity_card.dart';
@@ -125,7 +126,11 @@ class _Pool extends StatelessWidget {
           ),
           for (final line in t.poolLines(pool, takesUnmatched: takesUnmatched, built: built))
             Text(line, style: text.bodySmall),
-          if (issue != null) Text(t.idleProblem(issue), style: text.bodySmall!.copyWith(color: colors.error)),
+          if (issue != null)
+            Text(
+              t.idleProblem(issue, onMac: context.onMac),
+              style: text.bodySmall!.copyWith(color: colors.error),
+            ),
           Wrap(
             spacing: 8,
             runSpacing: 6,

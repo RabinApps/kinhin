@@ -27,7 +27,8 @@ final class _SlowDaemon implements TasksClient {
   }
 
   @override
-  Future<void> save(TaskSaveRequest request) => saved.future;
+  Future<ConfigEditReplyOutcome> save(TaskSaveRequest request) =>
+      saved.future.then((_) => ConfigEditReplyOutcome.saved);
 
   @override
   Future<Never> noSuchMethod(Invocation invocation) async => throw const DaemonTooOld();
@@ -126,27 +127,85 @@ void main() {
     });
   });
 
-  test('a task that changed in the file is saved only after the user knows', () {
-    fakeAsync((async) {
-      final task = client.saved.firstWhere((task) => task.name == 'nightly-backup');
-      final form = TaskFormController(client, TaskDraft.edit(task, host: host, timeZone: 'UTC'))
-        ..change((draft) => draft.retries = 4);
-      final other = ConfiguredTask.fromJson({
-        ...jsonDecode(jsonEncode(task)) as Map<String, Object?>,
-        'notify': !task.notify,
+  group('a task that someone else changes while its form is open', () {
+    ConfiguredTask stored([String name = 'nightly-backup']) => client.saved.firstWhere((it) => it.name == name);
+
+    /// Someone else saves the task [name] with [change].
+    void meanwhile(Map<String, Object?> change, {String name = 'nightly-backup'}) => unawaited(
+      client.save(
+        TaskSaveRequest(
+          task: ConfiguredTask.fromJson({...jsonDecode(jsonEncode(stored(name))) as Map<String, Object?>, ...change}),
+          replaces: name,
+        ),
+      ),
+    );
+
+    /// A form that sets four retries.
+    TaskFormController edit({String? revision}) => TaskFormController(
+      client,
+      TaskDraft.edit(stored(), host: host, timeZone: 'UTC'),
+      revision: revision,
+    )..change((draft) => draft.retries = 4);
+
+    bool? save(FakeAsync async, TaskFormController form) {
+      bool? result;
+      unawaited(form.save().then((it) => result = it));
+      async.flushMicrotasks();
+      return result;
+    }
+
+    Future<String?> revision() async => (await client.detail('nightly-backup')).revision;
+
+    for (final hasRevisions in [true, false]) {
+      test('is saved only after the user knows, ${hasRevisions ? 'by' : 'without'} the revision', () async {
+        client.hasRevisions = hasRevisions;
+        final read = await revision();
+        fakeAsync((async) {
+          final form = edit(revision: read);
+          final notify = stored().notify;
+          meanwhile({'notify': !notify});
+          expect((save(async, form), '${form.saveFailure}'), (false, 'ConfigChanged'));
+          expect(stored().retries, isNot(4));
+          expect(save(async, form), isTrue);
+          expect((stored().retries, stored().notify), (4, !notify));
+          form.dispose();
+        });
       });
-      unawaited(client.save(TaskSaveRequest(task: other, replaces: task.name)));
-      final results = <bool>[];
-      unawaited(form.save().then(results.add));
-      async.flushMicrotasks();
-      expect((results.single, '${form.saveFailure}'), (false, 'ConfigChanged'));
-      expect(client.saved.firstWhere((it) => it.name == task.name).retries, isNot(4));
-      unawaited(form.save().then(results.add));
-      async.flushMicrotasks();
-      expect(results.last, isTrue);
-      final saved = client.saved.firstWhere((it) => it.name == task.name);
-      expect((saved.retries, saved.notify), (4, !task.notify));
-      form.dispose();
+    }
+
+    test('is saved at once when the change was about something else', () async {
+      final read = await revision();
+      fakeAsync((async) {
+        final form = edit(revision: read);
+        meanwhile({'retries': 9}, name: 'db-vacuum');
+        expect((save(async, form), form.saveFailure), (true, null));
+        expect((stored().retries, stored('db-vacuum').retries), (4, 9));
+        form.dispose();
+      });
+    });
+
+    test('and changes again is not saved either', () async {
+      final read = await revision();
+      fakeAsync((async) {
+        final form = edit(revision: read);
+        meanwhile({'timeoutSeconds': 60});
+        expect(save(async, form), isFalse);
+        meanwhile({'timeoutSeconds': 120});
+        expect((save(async, form), '${form.saveFailure}'), (false, 'ConfigChanged'));
+        expect(stored().retries, isNot(4));
+        form.dispose();
+      });
+    });
+
+    test('and removes is not saved, and says so', () async {
+      final read = await revision();
+      fakeAsync((async) {
+        final form = edit(revision: read);
+        client.clear();
+        expect(save(async, form), isFalse);
+        expect(form.saveFailure, isA<DaemonRefused>());
+        form.dispose();
+      });
     });
   });
 
@@ -222,8 +281,10 @@ void main() {
       client.holdChecks = true;
       unawaited(form.check());
       async.flushMicrotasks();
-      expect((form.isFree, form.draft.secretRows.single.value), (false, ''));
-      expect(form.preview!.storedSecrets, ['report-TOKEN']);
+      expect(form.isFree, isFalse);
+      expect(client.checked!.secretValues!.single.secret, 'hunter2');
+      expect(client.secrets.containsKey('report-TOKEN'), isFalse, reason: 'a check stores nothing');
+      expect(form.draft.secretRows.single.value, 'hunter2', reason: 'saving needs it still');
       client.holdChecks = false;
       async.elapse(const Duration(seconds: 1));
       expect((form.isFree, form.checkIsCurrent, form.checker.report!.exitCode), (true, true, 127));
@@ -233,14 +294,32 @@ void main() {
     });
   });
 
+  test('closing the form stops its check', () {
+    withForm((async, form) {
+      client.holdChecks = true;
+      form.change(fill);
+      unawaited(form.check());
+      async.flushMicrotasks();
+      expect(client.checked!.secretValues, isNull);
+      form.dispose();
+      async.flushMicrotasks();
+      // It is over: the daemon has nothing left to cancel.
+      expect(client.cancel('check-1'), throwsA(isA<DaemonRefused>()));
+      async.flushMicrotasks();
+    });
+  });
+
   test('a chosen source fills the draft in, and the next one replaces it', () {
     withForm((async, form) {
       unawaited(form.analyze('/web'));
       expect((form.isAnalyzing, form.source), (true, '/web'));
       async.flushMicrotasks();
       expect((form.isAnalyzing, form.draft.name, form.analysis!.tools.length), (false, 'web-app', 3));
-      client.analysis = TaskAnalysis(
+      client.analysis = TaskAnalyzeReply(
         task: taskWith(name: 'api', run: 'go test'),
+        languages: const [],
+        tools: const [],
+        warnings: const [],
       );
       unawaited(form.analyze('/api'));
       async.flushMicrotasks();

@@ -9,7 +9,8 @@
   "needsNewer": "Las tareas se ejecutan en este daemon, pero para agregar, cambiar y comprobar una en la app se necesita uno más reciente. Hasta entonces, escribe las tareas en config.yaml.",
   "empty": {
     "title": "Aún no hay tareas",
-    "text": "Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves."
+    "text": "Programa un script o un comando. Cada ejecución obtiene una VM nueva o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves.",
+    "textMachine": "Programa un script o un comando. Cada ejecución obtiene un contenedor nuevo o un sandbox con su propia carpeta, que se elimina después, salvo los artefactos que conserves."
   },
   "caughtUp": "Se omitió una ejecución programada. {name} se ejecutó una vez para ponerse al día.",
   "missedRun": "{name} omitió una ejecución programada mientras kinhin no estaba en ejecución.",
@@ -104,6 +105,7 @@
       "other": "{n} tareas"
     },
     "places": "{sandboxed} en sandbox · {vm} en una VM · {unisolated} sin aislamiento",
+    "placesMachine": "{sandboxed} en sandbox · {unisolated} sin aislamiento",
     "docker": "{n} en Docker"
   },
   "list": {
@@ -226,8 +228,16 @@
     "subtitle": "Ejecuta la tarea una vez en su runner y enumera las herramientas que encuentra. Es una ejecución real, sin reintentos.",
     "button": "Comprobación",
     "running": "Comprobando en el runner…",
+    "silent": "El daemon no dice cómo va la comprobación, y puede que siga en curso: {reason}",
+    "cancel": "Cancelar comprobación",
+    "close": {
+      "title": "¿Detener la comprobación?",
+      "message": "Al cerrar el formulario se detiene la comprobación. Es una ejecución real, así que lo que ha hecho hasta ahora queda hecho.",
+      "confirm": "Detener y cerrar"
+    },
     "checked": "Comprobado: {time}",
     "never": "Aún no se ha comprobado. Una comprobación inicia una vez la VM, el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
+    "neverMachine": "Aún no se ha comprobado. Una comprobación inicia una vez el contenedor o el sandbox de la tarea y ejecuta el comando tal como está escrito.",
     "needsNewer": "Comprobar una tarea requiere un daemon más reciente.",
     "failed": "La comprobación no funcionó: {reason}",
     "found": "encontrado",
@@ -332,7 +342,9 @@
       "detected": "detectado",
       "called": "el script llama a {command}",
       "origin": "{spec} · {source}",
-      "noTools": "No se detectó ninguna herramienta; el comando de abajo es un punto de partida."
+      "noTools": "No se detectó ninguna herramienta; el comando de abajo es un punto de partida.",
+      "replaced": "La fuente reemplazó lo que habías puesto: {fields}.",
+      "putBack": "Recuperar lo mío"
     },
     "task": "Tarea",
     "masked": "Lo que parece una credencial está oculto aquí como [REDACTED]. Lo que dejes como está conserva su valor.",
@@ -365,6 +377,7 @@
     "image": "Imagen (opcional)",
     "vmHelp": "Una VM nueva de Tart o un contenedor de Apple por ejecución, que se eliminan después. La imagen debe ser una creada con `kinhin image prepare` y ya tener las herramientas que enumera la comprobación.",
     "dockerHelp": "Un contenedor de Docker nuevo y restringido por ejecución, que se elimina después. Protege menos que una VM: comparte un kernel de Linux con tus otros contenedores. Docker debe estar en marcha, y la imagen necesita bash y las herramientas que enumera la comprobación. Deja la imagen vacía para usar la de tus runners de Docker.",
+    "dockerHelpMachine": "Un contenedor de Docker nuevo y restringido por ejecución, que se elimina después. Comparte un kernel de Linux con tus otros contenedores. Docker debe estar en marcha, y la imagen necesita bash y las herramientas que enumera la comprobación. Deja la imagen vacía para usar la de tus runners de Docker.",
     "profile": "Perfil",
     "generic": "Genérico",
     "node": "Node",

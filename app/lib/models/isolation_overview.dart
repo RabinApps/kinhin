@@ -105,6 +105,18 @@ final class IsolationOverview {
     return account == null ? (fleetMode ?? IsolationMode.strict) == IsolationMode.strict : _needsStrict(account);
   }
 
+  /// Whether `shared` for the account called [name] would bring its runners back, when `strict` refuses it for [code];
+  /// null when nobody gave one. The daemon refuses nothing it knows to a `shared` account. A code of a newer daemon may
+  /// stand for something else, and a project or route that asks for strict keeps the account strict.
+  bool canLoosen(String name, IsolationRefusalCode? code) =>
+      (code == null || IsolationRefusalCode.known.contains(code)) && !isHeldStrict(name);
+
+  /// Whether a project or a route makes the account called [name] strict, whatever its own level is.
+  bool isHeldStrict(String name) => _accounts.any(
+    (account) =>
+        '${account.name?.value ?? ''}' == name && _runnerMode(account, own: IsolationMode.none) == IsolationMode.strict,
+  );
+
   /// The accounts of the file that get no runner: the [refusedServers], and those that the daemon named in [said]. Its
   /// word is a moment older than the file: an account that is no longer strict got its runners back.
   List<AccountIsolation> refusedAccounts(Set<String> said) => [
@@ -187,9 +199,10 @@ final class IsolationOverview {
       : [for (final account in _accounts) _runnerMode(account)];
 
   /// An instance can be handed any job of its account, so it is built for the strictest one.
-  IsolationMode _runnerMode(ConfigAccount account) {
+  /// Its [own] level is that of the file, unless another one is given.
+  IsolationMode _runnerMode(ConfigAccount account, {IsolationMode? own}) {
     final scope = '${account.scope?.value ?? ''}'.toLowerCase();
-    final own = IsolationMode.of(account.isolation) ?? fleetMode ?? IsolationMode.strict;
+    own ??= IsolationMode.of(account.isolation) ?? fleetMode ?? IsolationMode.strict;
     final modes = _isOneRepository(account.forge, scope)
         ? [
             _routeMode(scope) ?? _projectMode(scope) ?? own,

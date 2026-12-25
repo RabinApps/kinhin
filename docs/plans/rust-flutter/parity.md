@@ -47,7 +47,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 
 - `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
 - **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"
-  can now use `task_analyze` and `task_check`, which the Rust daemon has; the app was not tried with them yet. Neither app deletes a task; that is done in `config.yaml`.
+  use `task_analyze` and `task_check`, tried with folders, a script, checks on the machine itself, and a daemon that dies during one. A check in Docker is not tried. Neither app deletes a task; that is done in `config.yaml`.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
 
 ## 4. Isolation and sandboxes
@@ -64,7 +64,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Level of the fleet, each project and route (`isolation:`) | Shown, changed in the file | The same. The YAML editor can change it. Works | Has it, `projects` too | None |
 | Level of each account | Picker on Isolation | The same; also on Accounts and in the setup when strict refuses the account. Works | Has it | Nothing |
 | Runners per VM, and what holds it at 1 | Runtimes and Isolation | The same. Works for the setting | Keeps a strict container at one runner | Tart VMs ([05](05-runtimes-images.md)) |
-| An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the daemon's reason, also before the fleet runs. `shared` stands next to it and is never chosen for the user. Works | Sends the alert `isolation`, and says why in `strictRefusal` of `forge_probe` and in `doctor`. `isolation_status` names the accounts | See [what strict refuses](#what-strict-refuses) |
+| An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the daemon's reason, also before the fleet runs. `shared` stands next to it and is never chosen for the user. It is not offered when a project or route asks for `strict`, or when the app does not know the code. Works | Sends the alert `isolation`, and says why in `strictRefusal` of `forge_probe` and in `doctor`. `isolation_status` names the accounts, each with a code and the reason (`accountRefusals`) | See [what strict refuses](#what-strict-refuses) |
 | Pools that strict refuses: Docker on macOS and Windows, a container pool with Docker inside or with flags that widen it | The alert on Fleet, and `doctor` | The alert, with a button to Isolation | Docker: refused at the start of each instance. Not named in the alert | Name `docker` in the alert (X6) |
 | Jobs on the machine itself: consent, badge "unisolated", what a sandbox would block | Add route, Fleet, Runtimes, Isolation, Diagnostics | The same words, and the consent is never ticked for the user. It is `consent: true` on the route in `config.yaml`. On Linux and Windows the consent and its warnings also say that a job can read kinhin's tokens, and use Docker if the user can. Works | Refuses a route without consent, and one with `shared` or `strict`. A strict fleet starts no host runner (alert `host-sandbox`). GitHub, Gitea and Forgejo have host routes, GitLab too unless it is strict. For other forges the refusal names the account, and the app shows it as it is | Nothing in the app |
 | `runner_sandbox` | Shown | Shown | Reads it. Only Linux Tart VMs use it | Tart VMs ([05](05-runtimes-images.md)) |
@@ -73,10 +73,10 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Refuses `toolchain_cache` | [05](05-runtimes-images.md) |
 | Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux also in the sandbox, once its programs are there. A VM is `unavailable`: a run of it fails, and nothing starts | VMs (R2); the sandbox on a Mac (X6) |
 | Sandbox engine, profiles, read rules, hosts | Isolation: srt, Node.js, ripgrep | The same, on Linux with bubblewrap and socat. An older daemon: "Not checked". Works on Linux | `isolation_status`, with the command that installs what is missing | A Mac (X6) |
-| Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. Not on Linux, where these tasks always run as the own user | Linux needs no consent. On a Mac: none | `allow_own_user_sandbox` (X6, [09](09-macos-helper.md)) |
-| Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked" | No `kinhin sandbox` command | `kinhin sandbox setup`, `status`, `uninstall`, `allow-own-user` and the sudoers rule (X6, [09](09-macos-helper.md)) |
-| Remove the sandbox users | Settings, and a reset of everything after a question of its own | The same question whenever the plan names them | `reset --scope sandbox` is refused, and the plan of `--scope all` says that they stay | `reset` must remove them (X6) |
-| Health of the sandbox | Diagnostics → Isolation | The same. Health also shows jobs on the machine itself and the tasks that cannot run. What `doctor` lists in `notChecked`, or leaves out of `security`, shows "Not checked". Works | Checks `sandbox`, `security`, `hostRuntime` and `blockedTasks`. Not `sandboxUser`, Softnet, shared guests and the shared cache | X6 |
+| Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. It waits up to six minutes and says that macOS asks; "cancelled" is no error. Not on Linux, where these tasks always run as the own user. Tried with a fake only | Has it (X6, [09](09-macos-helper.md)). Linux needs no consent | Try it on a Mac |
+| Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked". Tried with a fake only | `kinhin sandbox setup`, `status`, `uninstall` (X6, [09](09-macos-helper.md)) | Try it on a Mac |
+| Remove the sandbox users | Settings, and a reset of everything after a question of its own | Settings, Isolation and the reset show the command for Terminal, with a button to copy it: `sudo "$(command -v kinhin)" sandbox uninstall` | `kinhin sandbox uninstall`, in a terminal. `reset` leaves them and says so | Try it on a Mac |
+| Health of the sandbox | Diagnostics → Isolation | The same. Health also shows the sandbox users (`sandboxUser`), jobs on the machine itself and the tasks that cannot run. What `doctor` lists in `notChecked`, or leaves out of `security`, shows "Not checked". Works; the sandbox users with a fake only | Checks `sandbox`, `sandboxUser`, `security`, `hostRuntime` and `blockedTasks`. Not Softnet, shared guests and the shared cache | X6 |
 | The hostile tests of the sandbox | "Tested live" on Isolation, a row on Diagnostics | The same for a Mac with sandbox users. On Linux both say that it held in a cloud container, and that no physical machine was tried | 18 of 18 held in a cloud container | Run them on a physical Linux machine (X6) |
 | Hardening of the daemon's own process, runs without `launchd`, putting `launchd` back after an `xcode` run | In the daemon | Not the app's work | None | X6, [09](09-macos-helper.md) |
 
@@ -94,7 +94,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| Strict jobs | Tart VM, Apple container. Not Docker. The Rust daemon has neither yet, so with it no strict job runs on a Mac | Docker, with the firewall | None: Docker there has one VM for all |
+| Strict jobs | Tart VM, Apple container. Not Docker. The Rust daemon has Apple container, which no Mac has run yet, and no Tart | Docker, with the firewall | None: Docker there has one VM for all |
 | Jobs on the machine itself | With consent | With consent | With consent; not tried |
 | Sandboxed tasks | Seatbelt; strict ones as a sandbox user | bubblewrap, as the own user only; `strict` is refused | None. The app shows no sandbox there |
 | Permission for tasks as your own user | A file that only root can write | Not needed: these tasks always run as the own user | None |
@@ -128,9 +128,9 @@ The app already takes a missing `engine`, `profiles` or `ownUserAllowed` for "No
 | `users?` | `installed`, `ok`, `users` (`name`, `uid`, `busy`), `problems`, `toolProblems`, `fix?`, `perTaskUsers?` | Only on a Mac. `fix` is the command to install or repair them; the app shows it as it is. Without `perTaskUsers` nobody checked |
 | `ownUserAllowed` | flag | On a Mac whether the file that only root can write is there. Always `true` on Linux |
 | `gvisorInstalled?` | flag | Left out when not checked |
-| `refusedAccounts` | list of names | Accounts that get no runner. Better with a `code` and a `reason` for each: `private_server`, `one_job_server`, `outside_runner` |
+| `accountRefusals` | list | Accounts that get no runner, each with a `code` and a `reason`. Without it the app takes the names from `refusedAccounts`. The Rust daemon has it |
 
-**`allow_own_user_sandbox`** with `allowed` (flag). It asks for an administrator each time and answers nothing. When the administrator refuses, it fails and changes nothing (code `cancelled`).
+**`allow_own_user_sandbox`** with `allowed` (flag). It asks for an administrator each time and answers nothing. It may take five minutes. When the administrator says no, nothing changes and the error starts with `cancelled: `. The Rust daemon has it.
 
 **Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. The Rust daemon has them all. For isolation these matter:
 
@@ -142,10 +142,10 @@ The app already takes a missing `engine`, `profiles` or `ownUserAllowed` for "No
 
 **`status`** has `runningTasks`, which every restart waits for. It must count each run, also those the scheduler starts.
 
-**`doctor`** has `sandbox`, `hostRuntime`, `security` and `blockedTasks` in the Rust daemon. Still missing: `sandboxUser`, and in `security` what Swift says about Softnet, the shared guests and the shared cache. The daemon does not name these
+**`doctor`** has `sandbox`, `sandboxUser`, `hostRuntime`, `security` and `blockedTasks` in the Rust daemon. Still missing: in `security` what Swift says about Softnet, the shared guests and the shared cache. The daemon does not name these
 last three in `notChecked`, so the app treats them as not checked.
 
-**The CLI** creates and removes the sandbox users, since that needs `sudo` in a terminal. The app runs only `kinhin reset --scope sandbox` and shows `fix` for the rest. For the Sandbox card in Settings, which must work without a daemon, it
+**The CLI** creates and removes the sandbox users, since that needs `sudo` in a terminal. The app runs neither: it shows `fix`, and the command that removes them. For the Sandbox card in Settings, which must work without a daemon, it
 needs `kinhin sandbox status --json`: `installed`, `ok`, `problems`, `fix`.
 
 ## 5. Small gaps in the app
@@ -154,7 +154,7 @@ None of these needs the daemon to change.
 
 **Outside the window**
 
-- The launch video is still recorded from the Swift app: `video/adapters/kinhin/record-app.sh` must start this app, which plays the same scripts, when it becomes the product.
+- The launch video still shows the Swift app. A recording of this app is ready beside it; [making-a-video.md](../../making-a-video.md#the-flutter-apps-clip) says how to switch when this app becomes the product.
 
 **In the window**
 

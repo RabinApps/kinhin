@@ -328,8 +328,11 @@ void main() {
       ]) {
         expect(find.text(text), findsAtLeast(1), reason: text);
       }
-      client.tasks.analysis = TaskAnalysis(
+      client.tasks.analysis = TaskAnalyzeReply(
         task: taskWith(name: 'x', run: 'make\nmake test'),
+        languages: const [],
+        tools: const [],
+        warnings: const [],
       );
       await _tap(tester, _button('Choose a File or Folder…'));
       await _tap(tester, find.text('Choose a File…'));

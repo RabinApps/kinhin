@@ -21,6 +21,7 @@ no Mac, no desktop session and no permission grant, so they are the easy path fo
 | Adapter | One product's recorders, tape and committed clips; kinhin's is `video/adapters/kinhin/`, a starting point is `adapters/template/` | `video/adapters/<name>/` |
 | Demo fleet (kinhin) | A debug-only `FleetServing` that replays a script; touches no config, Keychain, daemon or forge | `Sources/kinhin-app/Demo/` |
 | App clip | A screen recording of the product's window, from the adapter's `record-app.sh` (kinhin's: `kinhin video record` on a Mac, or in a throwaway Tart VM) | `video/adapters/kinhin/record-app.sh`, `record-app-in-tart.sh` |
+| App clip of the Flutter app | The same demo in the app that will replace the Swift one, recorded on Linux without a desktop. Not in the launch video yet: see [The Flutter app's clip](#the-flutter-apps-clip) | `video/adapters/kinhin/record-app-flutter.sh` |
 | Browser clip | Scripted Playwright session, in a container or locally; an adapter clip of kind `browser` | `video/sources/web/`, `video/adapters/<name>/scenarios/`, `video/scripts/record-web.sh` |
 | Terminal clip | A [VHS](https://github.com/charmbracelet/vhs) tape, recorded in four variants by `scripts/record-terminal.sh` (kinhin's runs the real CLI from a debug build in a throwaway support dir and hides the empty-config lines) | `video/adapters/kinhin/terminal/*.tape` |
 | Canvas scenes | [Motion Canvas](https://motioncanvas.io) (MIT), themed and sized by the project file | `video/src/` |
@@ -168,6 +169,33 @@ of the take whichever mode you use; the guest needs Screen Recording granted onc
 Both set `KINHIN_DEMO` the same way (`KINHIN_DEMO=path/in/repo.json video/adapters/kinhin/record-app.sh`). The pointer is
 left out of the take, so no cursor smoothing is needed; for auto-zoom, run the raw take through an editor such as
 OpenScreen or Screenize.
+
+## The Flutter app's clip
+
+The shipped app is the Swift one, and so is the app in the launch video. The clip of the Flutter app (`app/`) that will replace it is
+the adapter's clip `app-flutter`, next to `app`. Record it on Linux; it needs no desktop, no Mac and no permission:
+
+```bash
+video/adapters/kinhin/record-app-flutter.sh              # writes video/raw/kinhin/app-flutter.mov and .json
+video/scripts/make-reference.sh --adapter kinhin         # makes the small committed clip from it
+video/scripts/build.sh --container --clip app=app-flutter   # the launch cut with it: video/out/launch-app-flutter/
+```
+
+It needs Flutter, Xvfb, xdotool, `dbus-run-session` and ffmpeg. It takes the same argument and environment variables as `record-app.sh`. The app runs in
+an X server of its own with software rendering, in the light look and in English, 1000 x 785 at double size, with the pointer off the window.
+There is no title bar in the picture, and none is drawn: the window shows only what the app draws (`"cover": false` in `adapter.json`
+tells the laptop frame that there are no toolbar buttons to hide). The app asks for the fleet's state every 3 seconds, so two takes can
+differ by a moment in when a step appears.
+
+**At the cutover**, when the Flutter app is the product:
+
+1. In `video/script/launch.json`, change `"clip": "app"` to `"clip": "app-flutter"`. Do the same in `examples/kinhin-30s.json` and in any other
+   script with that clip and `"adapter": "kinhin"`. The targets have the same names, so a camera that uses them needs no change.
+2. Check every claim of the script against what the new app and daemon really do (see [Keep it honest](#keep-it-honest)).
+3. Record the clip again, build, and copy the result into `website/public/` as [The site](#the-site) says.
+4. Remove the clip `app` with its recorders, once no script uses it.
+
+Until then do not copy a build with `--clip` to the site.
 
 ## Build the launch video
 

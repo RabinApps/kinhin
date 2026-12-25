@@ -48,6 +48,8 @@ extension SetupWords on Translations {
 
   /// How far [tool] is.
   String toolState(SetupToolStatus tool) => switch (tool) {
+    // It is there and still cannot start a container, such as Apple container without a kernel.
+    SetupToolStatus(state: SetupToolState.installed, :final problem?) => setup.tools.stoppedBecause(reason: problem),
     SetupToolStatus(state: SetupToolState.installed) => setup.tools.installed,
     SetupToolStatus(state: SetupToolState.stopped, :final problem?) => setup.tools.stoppedBecause(reason: problem),
     SetupToolStatus(state: SetupToolState.stopped) => setup.tools.stopped,

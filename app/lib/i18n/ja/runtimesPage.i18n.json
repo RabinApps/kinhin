@@ -15,12 +15,16 @@
     "title": "フリートのキャパシティ",
     "subtitle": "すべてのランタイムに適用されます。変更は「適用」を押すまで保留されます。",
     "maxRunners": "同時に実行する最大 VM 数",
+    "maxRunnersMachine": "同時に実行する最大インスタンス数",
     "minRunners": "準備状態の最小数",
     "runnersPerVm": "VM あたりのジョブ数",
+    "runnersPerVmMachine": "インスタンスあたりのジョブ数",
     "pollInterval": "ジョブを確認する間隔 (秒)",
     "autoResume": "キューが空になったら自動で再開",
     "ephemeral": "ジョブごとに新しい VM (推奨)",
+    "ephemeralMachine": "ジョブごとに新しいインスタンス (推奨)",
     "eachVm": "各 VM",
+    "eachVmMachine": "各インスタンス",
     "cpuCores": "CPU コア数",
     "memory": "メモリ (GB)",
     "keepFreeMac": "Mac 用に空けておく量",
@@ -29,7 +33,9 @@
     "disk": "ディスク (GB)",
     "sharesMacOs": "ジョブは sudo を使えない別々のゲストユーザーとして各 strict macOS VM を共有し、ジョブ間に VM の境界はありません。Linux VM とコンテナが受け持つジョブは 1 つずつです。",
     "heldByAccounts": "1 に制限中: {names} は strict VM を共有できないため、各 VM とコンテナが受け持つジョブは 1 つです。",
+    "heldByAccountsMachine": "1 に制限中: {names} は strict インスタンスを共有できないため、各コンテナが受け持つジョブは 1 つです。",
     "noMacOsVm": "1 に制限中: strict で共有されるのは macOS VM だけです。Linux VM とコンテナが受け持つジョブは 1 つずつです。",
+    "noMacOsVmMachine": "1 に制限中: strict では、各コンテナが受け持つジョブは 1 つです。",
     "pollIntervalShort": "確認間隔 (秒)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "再起動せずに適用されます",
     "exceedsMost": "「同時実行の最大数」({n}) を超えています",
     "exceedsFleet": "「同時に実行する最大 VM 数」({n}) を超えています",
+    "exceedsFleetMachine": "「同時に実行する最大インスタンス数」({n}) を超えています",
     "totalExceedsFleet": "「待機させる数」の合計は {total} で、「同時に実行する最大 VM 数」({n}) を超えています",
+    "totalExceedsFleetMachine": "「待機させる数」の合計は {total} で、「同時に実行する最大インスタンス数」({n}) を超えています",
     "about": "{name}: {problem}"
   },
   "apply": {
@@ -189,7 +197,7 @@
     "image": "イメージ: {name}",
     "takesNone": "ジョブを受け付けず、ランナーは順次終了します。",
     "takesNoneMarked": "ジョブを受け付けず、「デフォルト」のマークは復帰時に再び適用されます。",
-    "buildIt": "まだビルドされていないため、ジョブは待機します。ビルド: kinhin image prepare --container --pool {name}",
+    "buildIt": "まだビルドされていないため、ジョブは待機します。このバージョンの kinhin ではビルドできません。Mac 用の Swift 版ではビルドできます: kinhin image prepare --container --pool {name}",
     "removeTitle": "コンテナプール「{name}」を削除しますか?",
     "removeMessage": "kinhin はこのプールのランナーを起動しなくなり、そのラベルを要求するジョブは待機します。イメージはディスクに残ります。"
   },
@@ -216,7 +224,7 @@
     "image": "イメージ",
     "baseImage": "ベースイメージ",
     "flags": "実行フラグ (1 行に 1 つ)",
-    "help": "空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。イメージは kinhin image prepare --container --pool <name> でビルドします。",
+    "help": "空欄のフィールドは container: セクションの値を使います。実行フラグは 1 行に 1 つの引数です。プールのランナーには kinhin-container-<name> ラベルも付きます。このバージョンの kinhin ではプールのイメージをビルドできません。Mac 用の Swift 版ではビルドできます: kinhin image prepare --container --pool <name>",
     "problem": {
       "noName": "プール名を入力してください。",
       "badName": "プール名は小文字、数字、途中のハイフンのみで、32 文字以内です（ランナーのラベルの一部になります）。",

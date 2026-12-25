@@ -12,6 +12,7 @@ import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
 import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
+import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/client/settings_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/state/shell_model.dart';
@@ -23,6 +24,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
+import '../support/recorded_daemon.dart';
 
 Finder _button(String label) => find.widgetWithText(AppButton, label);
 
@@ -292,6 +294,46 @@ void main() {
     await tester.tap(find.descendant(of: banner, matching: find.widgetWithText(AppButton, 'Isolation')));
     await tester.pumpAndSettle();
     expect(shellOf(tester).section, Section.isolation);
+  });
+
+  testWidgets('leads from an account without a token to the Accounts page', (tester) async {
+    // The words and the source of the Rust daemon's alert (kinhin-fleet, `board.rs`).
+    const missing = "account 'live' has no token stored — run: kinhin auth set --account live";
+    final daemon = RecordedDaemon('live');
+    daemon.payload('status').addAll({
+      'lastError': missing,
+      'alerts': [
+        {'source': 'credentials', 'message': missing},
+      ],
+      'queueByForge': {'live': 0},
+      'queueDepth': 0,
+      'queuedJobs': <Object?>[],
+    });
+    await openApp(tester, RpcKinhinClient(daemon));
+    await tester.pumpAndSettle();
+    expect(find.text('No jobs waiting.'), findsOneWidget);
+    expect(_button('Requeue'), findsNothing);
+    expect(_button('Skip'), findsNothing);
+    final banner = find.widgetWithText(AppBanner, missing);
+    await tester.tap(find.descendant(of: banner, matching: find.widgetWithText(AppButton, 'Accounts')));
+    await tester.pumpAndSettle();
+    expect(shellOf(tester).section, Section.accounts);
+  });
+
+  testLayout('A paused Fleet with an empty queue and an account without a token', () {
+    const missing = "account 'live' has no token stored — run: kinhin auth set --account live";
+    final daemon = RecordedDaemon('live');
+    daemon.payload('status').addAll({
+      'paused': true,
+      'lastError': missing,
+      'alerts': [
+        {'source': 'credentials', 'message': missing},
+      ],
+      'queueByForge': {'live': 0},
+      'queueDepth': 0,
+      'queuedJobs': <Object?>[],
+    });
+    return RpcKinhinClient(daemon);
   });
 
   testWidgets('hides the disk warning when the user dismisses it', (tester) async {

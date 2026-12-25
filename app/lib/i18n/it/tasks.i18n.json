@@ -9,7 +9,8 @@
   "needsNewer": "Le attività vengono eseguite su questo daemon, ma per aggiungerne, modificarne e verificarne una nell’app ne serve uno più recente. Fino ad allora, scrivi le attività in config.yaml.",
   "empty": {
     "title": "Nessuna attività per ora",
-    "text": "Pianifica uno script o un comando. Ogni esecuzione ottiene una VM nuova o una sandbox con una cartella propria, eliminata alla fine, tranne gli artefatti che conservi."
+    "text": "Pianifica uno script o un comando. Ogni esecuzione ottiene una VM nuova o una sandbox con una cartella propria, eliminata alla fine, tranne gli artefatti che conservi.",
+    "textMachine": "Pianifica uno script o un comando. Ogni esecuzione ottiene un container nuovo o una sandbox con una cartella propria, eliminata alla fine, tranne gli artefatti che conservi."
   },
   "caughtUp": "Un’esecuzione pianificata è andata persa. {name} è stata eseguita una volta per recuperare.",
   "missedRun": "{name} ha perso un’esecuzione pianificata mentre kinhin non era in esecuzione.",
@@ -104,6 +105,7 @@
       "other": "{n} attività"
     },
     "places": "{sandboxed} in sandbox · {vm} in una VM · {unisolated} senza isolamento",
+    "placesMachine": "{sandboxed} in sandbox · {unisolated} senza isolamento",
     "docker": "{n} in Docker"
   },
   "list": {
@@ -226,8 +228,16 @@
     "subtitle": "Esegue l’attività una volta sul suo runner ed elenca gli strumenti trovati. È un’esecuzione reale, senza nuovi tentativi.",
     "button": "Verifica",
     "running": "Verifica sul runner…",
+    "silent": "Il daemon non dice come procede la verifica, che forse è ancora in corso: {reason}",
+    "cancel": "Annulla verifica",
+    "close": {
+      "title": "Interrompere la verifica?",
+      "message": "Chiudendo il modulo la verifica si interrompe. È un’esecuzione reale, quindi ciò che ha fatto finora resta fatto.",
+      "confirm": "Interrompi e chiudi"
+    },
     "checked": "Controllato alle {time}",
     "never": "Non ancora verificato. Una verifica avvia una volta la VM, il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.",
+    "neverMachine": "Non ancora verificato. Una verifica avvia una volta il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.",
     "needsNewer": "Per verificare un’attività serve un daemon più recente.",
     "failed": "La verifica non ha funzionato: {reason}",
     "found": "trovato",
@@ -332,7 +342,9 @@
       "detected": "rilevato",
       "called": "lo script chiama {command}",
       "origin": "{spec} · {source}",
-      "noTools": "Nessuno strumento rilevato; il comando qui sotto è un punto di partenza."
+      "noTools": "Nessuno strumento rilevato; il comando qui sotto è un punto di partenza.",
+      "replaced": "L’origine ha sostituito ciò che avevi impostato: {fields}.",
+      "putBack": "Ripristina i miei valori"
     },
     "task": "Attività",
     "masked": "Ciò che sembra una credenziale è nascosto qui come [REDACTED]. Ciò che lasci com’è mantiene il suo valore.",
@@ -365,6 +377,7 @@
     "image": "Immagine (opzionale)",
     "vmHelp": "Una VM Tart nuova o un contenitore Apple per esecuzione, eliminati dopo. L’immagine deve essere una costruita con `kinhin image prepare` e avere già gli strumenti elencati dalla verifica.",
     "dockerHelp": "Un container Docker nuovo e blindato per esecuzione, eliminato dopo. Protegge meno di una VM: condivide un kernel Linux con gli altri tuoi container. Docker deve essere in esecuzione e l’immagine deve avere bash e gli strumenti elencati dalla verifica. Lascia vuota l’immagine per usare quella dei tuoi runner Docker.",
+    "dockerHelpMachine": "Un container Docker nuovo e blindato per esecuzione, eliminato dopo. Condivide un kernel Linux con gli altri tuoi container. Docker deve essere in esecuzione e l’immagine deve avere bash e gli strumenti elencati dalla verifica. Lascia vuota l’immagine per usare quella dei tuoi runner Docker.",
     "profile": "Profilo",
     "generic": "Generico",
     "node": "Node",

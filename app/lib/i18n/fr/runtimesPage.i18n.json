@@ -15,12 +15,16 @@
     "title": "Capacité de la flotte",
     "subtitle": "S’applique à tous les runtimes. Les modifications restent en attente jusqu’à ce que vous cliquiez sur Appliquer.",
     "maxRunners": "Nombre maximal de VM simultanées",
+    "maxRunnersMachine": "Nombre maximal d’instances simultanées",
     "minRunners": "Le moins gardés prêts",
     "runnersPerVm": "Jobs par VM",
+    "runnersPerVmMachine": "Jobs par instance",
     "pollInterval": "Chercher des jobs toutes les (s)",
     "autoResume": "Reprendre d’elle-même une fois la file vide",
     "ephemeral": "Une VM neuve pour chaque job (recommandé)",
+    "ephemeralMachine": "Une instance neuve pour chaque job (recommandé)",
     "eachVm": "Chaque VM",
+    "eachVmMachine": "Chaque instance",
     "cpuCores": "Cœurs CPU",
     "memory": "Mémoire (Go)",
     "keepFreeMac": "À garder libre pour votre Mac",
@@ -29,7 +33,9 @@
     "disk": "Disque (Go)",
     "sharesMacOs": "Les jobs partagent chaque VM macOS strict en tant qu'utilisateurs invités distincts sans sudo, sans frontière de VM entre eux. Chaque VM Linux et chaque conteneur prend un seul job.",
     "heldByAccounts": "Limité à 1 : {names} ne peut pas partager une VM strict, donc chaque VM et chaque conteneur prend un seul job.",
+    "heldByAccountsMachine": "Limité à 1 : {names} ne peut pas partager une instance strict, donc chaque conteneur prend un seul job.",
     "noMacOsVm": "Limité à 1 : strict ne partage que les VM macOS. Chaque VM Linux et chaque conteneur prend un seul job.",
+    "noMacOsVmMachine": "Limité à 1 : avec strict, chaque conteneur prend un seul job.",
     "pollIntervalShort": "Chercher toutes les (s)"
   },
   "idle": {
@@ -42,7 +48,9 @@
     "withoutRestart": "S’applique sans redémarrage",
     "exceedsMost": "Dépasse « Maximum simultané » ({n})",
     "exceedsFleet": "Dépasse « Nombre maximal de VM simultanées » ({n})",
+    "exceedsFleetMachine": "Dépasse « Nombre maximal d’instances simultanées » ({n})",
     "totalExceedsFleet": "« Garder inactifs » totalise {total}, plus que « Nombre maximal de VM simultanées » ({n})",
+    "totalExceedsFleetMachine": "« Garder inactifs » totalise {total}, plus que « Nombre maximal d’instances simultanées » ({n})",
     "about": "{name}: {problem}"
   },
   "apply": {
@@ -193,7 +201,7 @@
     "image": "image : {name}",
     "takesNone": "ne prend aucun job, et ses runners s’arrêtent.",
     "takesNoneMarked": "ne prend aucun job, et la marque Par défaut s'applique de nouveau quand il revient.",
-    "buildIt": "Pas encore construite, ses tâches attendent donc. Construisez-la : kinhin image prepare --container --pool {name}",
+    "buildIt": "Pas encore construite, ses tâches attendent donc. Cette version de kinhin ne peut pas la construire ; la version Swift pour Mac le peut : kinhin image prepare --container --pool {name}",
     "removeTitle": "Retirer le pool de conteneurs « {name} » ?",
     "removeMessage": "kinhin cesse de lancer des runners pour ce pool, et les tâches qui demandent ses labels attendent. Son image reste sur le disque."
   },
@@ -220,7 +228,7 @@
     "image": "Image",
     "baseImage": "Image de base",
     "flags": "Options d’exécution (une par ligne)",
-    "help": "Laissez un champ vide pour reprendre la valeur de la section container:. Les options d’exécution prennent un argument par ligne. Les runners du pool portent aussi le label kinhin-container-<name> ; construisez son image avec kinhin image prepare --container --pool <name>.",
+    "help": "Laissez un champ vide pour reprendre la valeur de la section container:. Les options d’exécution prennent un argument par ligne. Les runners du pool portent aussi le label kinhin-container-<name>. Cette version de kinhin ne peut pas construire l’image d’un pool ; la version Swift pour Mac le peut : kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "Saisissez un nom de pool.",
       "badName": "Un nom de pool se compose de minuscules, de chiffres et de tirets internes, 32 caractères au plus (il fait partie d’un label de runner).",

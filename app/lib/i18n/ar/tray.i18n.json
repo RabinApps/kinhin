@@ -31,8 +31,11 @@
     "apiBudget": "حصة API لدى المنصّة على وشك النفاد؛ أُبطئ الفحص إلى أن تتجدد عند {time}"
   },
   "instances": "VMs",
+  "instancesMachine": "النسخ",
   "noInstances": "  (لا توجد VMs)",
+  "noInstancesMachine": "  (لا توجد نسخ)",
   "deleteHint": "(انقر على VM لحذفه — مع طلب التأكيد أولًا)",
+  "deleteHintMachine": "(انقر على نسخة لحذفها — مع طلب التأكيد أولًا)",
   "taskRunning": "  قيد التشغيل: {name} · {place}",
   "taskNext": "  التالي: {name} · {when}",
   "taskFailed": "  آخر فشل: {name} · {time}",

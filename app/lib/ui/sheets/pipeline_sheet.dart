@@ -17,6 +17,7 @@ import '../components/basics.dart';
 import '../components/code_box.dart';
 import '../components/line_icon.dart';
 import '../components/live.dart';
+import '../components/on_mac.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import '../words/common_words.dart';
@@ -139,7 +140,7 @@ final class _View {
   Widget empty() => switch (controller) {
     PipelineController(:final failure?) => _problem(t.failureReason(failure)),
     PipelineController(value: null) => Note(t.pipeline.loading),
-    _ => Note(t.pipeline.none),
+    _ => Note(context.onMac ? t.pipeline.none : t.pipeline.noneMachine),
   };
 
   _Content jobs(Pipeline pipeline) {
@@ -160,7 +161,10 @@ final class _View {
               job.state,
               _timing(pipeline, job),
               lines: [
-                [t.stageState(job.state), if (job.isCurrent) t.pipeline.thisVm].join(' · '),
+                [
+                  t.stageState(job.state),
+                  if (job.isCurrent) context.onMac ? t.pipeline.thisVm : t.pipeline.thisVmMachine,
+                ].join(' · '),
               ],
               onTap: () => controller.openJob(job.id),
             ),

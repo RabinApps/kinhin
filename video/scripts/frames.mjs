@@ -70,7 +70,9 @@ function locate(id, label, spec) {
 function prepare(id, label, spec, found, length, {laptop = false, always = false} = {}) {
   let start = found.meta && existsSync(found.meta) ? JSON.parse(readFileSync(found.meta, 'utf8')).demoStartsAt ?? 0 : 0;
   let speed = spec.speed ?? 1;
-  if (!(wantsCamera(spec) || (always && (start > 0 || speed !== 1)))) return {file: found.file, start, speed: String(speed), covered: false};
+  // A recording without toolbar buttons (`cover: false` on the clip in its adapter) counts as covered.
+  const bare = adapter?.manifest.clips?.[spec.clip]?.cover === false;
+  if (!(wantsCamera(spec) || (always && (start > 0 || speed !== 1)))) return {file: found.file, start, speed: String(speed), covered: bare};
   // Only the laptop frame starts the clip late and changes its speed. The camera pass applies both, so what the frame gets
   // is a clip of exactly the scene's length (and, for the laptop, with the window's toolbar buttons already covered).
   const out = join('out/.work', `${id}${label ? `-${label.replace(/\W/g, '')}` : ''}-camera.mp4`);
@@ -79,7 +81,7 @@ function prepare(id, label, spec, found, length, {laptop = false, always = false
   const pace = Array.isArray(speed) ? speed : fromStory ? Number(speed) : 1;
   const withZoom = autoZoomSpec(spec, {file: found.file, cut, pace, length, where: `scene "${id}"${label}`});
   const props = resolveTargets(withZoom, adapter?.manifest.clips?.[spec.clip]?.targets, `scene "${id}"${label}: clip "${spec.clip}"`);
-  applyCamera({clip: found.file, out, props, start: cut, speed: fromStory && !Array.isArray(speed) ? Number(speed) : 1, length, cover: laptop ? env.BAR_COLOR : undefined});
+  applyCamera({clip: found.file, out, props, start: cut, speed: fromStory && !Array.isArray(speed) ? Number(speed) : 1, length, cover: laptop && !bare ? env.BAR_COLOR : undefined});
   return {file: out, start: 0, speed: '1', covered: laptop};
 }
 
@@ -140,6 +142,7 @@ function inputsOf(scene, length) {
     type: scene.type,
     props: scene.props,
     targets: specs.map((spec) => adapter?.manifest.clips?.[spec.clip]?.targets ?? null),
+    cover: specs.map((spec) => adapter?.manifest.clips?.[spec.clip]?.cover ?? true),
     length,
     look: shellEnv(p) + (env.VIDEO_PLATFORM ?? ''),
     files,

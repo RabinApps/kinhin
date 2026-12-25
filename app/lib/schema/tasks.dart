@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-// The daemon's own types say what a task and a run are: `ConfiguredTask`, `TaskListReply`, `TaskDetailReply`,
-// `TaskLogReply` and `TaskRunRecord`. Here is what they do not say themselves, and at the end what only a newer daemon can answer.
+// The daemon's own types say what a task, a run and a check are: `ConfiguredTask`, `TaskListReply`, `TaskDetailReply`,
+// `TaskLogReply`, `TaskRunRecord`, `TaskAnalyzeReply` and `TaskCheckResult`. Here is what they do not say themselves.
 
 /// The settings of a task as values that the app compares. A value that this version does not know stays as it is.
 extension TaskSettings on ConfiguredTask {
@@ -119,98 +119,4 @@ enum TaskWork {
 
   /// Try a task, and say which of its tools are there.
   check,
-}
-
-/// Whether a check found a tool.
-enum ToolState {
-  /// It is there.
-  found,
-
-  /// It is not there.
-  missing,
-
-  /// The run ended before the check came to it.
-  unknown,
-}
-
-/// A tool that a check looked for.
-final class CheckedTool {
-  /// Creates the entry.
-  const CheckedTool(this.command, this.state, {this.version});
-
-  /// The command.
-  final String command;
-
-  /// Whether it is there.
-  final ToolState state;
-
-  /// What it says its version is.
-  final String? version;
-}
-
-/// What a check found.
-final class TaskCheckReport {
-  /// Creates the report.
-  const TaskCheckReport({
-    required this.checkedAt,
-    required this.tools,
-    required this.runState,
-    this.exitCode,
-    this.logTail = const [],
-  });
-
-  /// When it ended.
-  final DateTime checkedAt;
-
-  /// The tools that the command uses.
-  final List<CheckedTool> tools;
-
-  /// How the run ended.
-  final TaskRunRecordStatus runState;
-
-  /// The exit code of the run, if it got that far.
-  final int? exitCode;
-
-  /// The last lines of the run.
-  final List<String> logTail;
-
-  /// Whether every tool was there and the run ended well.
-  bool get succeeded =>
-      runState == TaskRunRecordStatus.succeeded && tools.every((tool) => tool.state == ToolState.found);
-}
-
-/// A tool that a file or folder needs.
-final class NeededTool {
-  /// Creates the entry.
-  const NeededTool(this.command, {this.spec, this.verify, this.calledAs});
-
-  /// The command.
-  final String command;
-
-  /// What installs it, such as `node@22`; null when the catalog does not have it.
-  final String? spec;
-
-  /// The command that proves it is there.
-  final String? verify;
-
-  /// The word in the script that needs it; null when the folder's files do.
-  final String? calledAs;
-}
-
-/// The answer of `task_analyze`: a task made from a file or folder.
-final class TaskAnalysis {
-  /// Creates the answer.
-  const TaskAnalysis({required this.task, this.languages = const [], this.tools = const [], this.warnings = const []});
-
-  /// The task it proposes.
-  final ConfiguredTask task;
-
-  /// The languages in it.
-  final List<String> languages;
-
-  /// The tools it needs.
-  final List<NeededTool> tools;
-
-  /// What to know before adding the task, in the daemon's words.
-  final List<String> warnings;
 }

@@ -61,7 +61,7 @@
     "payload": {
       "alerts": [
         {
-          "message": "config.yaml is not in use: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine — the fleet goes on with the config it had",
+          "message": "config.yaml is not in use: the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine — the fleet goes on with the config it had",
           "source": "config"
         }
       ],
@@ -80,10 +80,10 @@
       },
       "host": {
         "memoryTotalGB": 15.7099609375,
-        "memoryUsedGB": 0.6484375
+        "memoryUsedGB": 0.55859375
       },
       "jobCapacity": 1,
-      "lastError": "config.yaml is not in use: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine — the fleet goes on with the config it had",
+      "lastError": "config.yaml is not in use: the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine — the fleet goes on with the config it had",
       "paused": false,
       "pollInterval": 20,
       "queueDepth": 0,
@@ -157,7 +157,7 @@
         "x64"
       ],
       "notes": [
-        "the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea and Forgejo accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: warm_pool. Remove these settings or use the Swift engine"
       ],
       "path": "/home/me/.local/share/kinhin/config.yaml",
       "runtimeRoutes": 0,
@@ -238,7 +238,7 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 47 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 44 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -290,7 +290,7 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 47,
+        "freeDiskGB": 44,
         "logicalCores": 4,
         "memoryGB": 15
       },
@@ -451,6 +451,7 @@
   },
   "isolation_status": {
     "payload": {
+      "accountRefusals": [],
       "engine": [
         {
           "detail": "22.24.0",

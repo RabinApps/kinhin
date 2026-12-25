@@ -4,6 +4,7 @@
 //
 // Not part of `flutter test`, because it needs the daemon. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -191,7 +192,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket',
+  'reload failed: the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for ',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -974,7 +975,7 @@ runtimes:
 
     await tasks.refresh();
     expect(tasks.failure, isNull);
-    expect((tasks.canSave, tasks.canAnalyze, tasks.canCheck), (true, false, false));
+    expect((tasks.canSave, tasks.canAnalyze, tasks.canCheck), (true, true, true));
     expect(
       {for (final task in tasks.value!.tasks) task.task.name: task.place},
       {
@@ -1095,6 +1096,25 @@ runtimes:
     expect(off.state, TelemetryState.off);
   });
 
+  test('strict has no place for Bitbucket on Linux, with a code of its own, and shared helps', () async {
+    final it = await _World.start('''
+autostart: false
+accounts:
+  - {name: work, forge: bitbucket, scope: "acme/web"}
+docker: {image: ci}
+isolation: strict
+''');
+    final refusal = (await it.client.isolation.sandbox()).refusalOf('work')!;
+    expect(refusal.code, IsolationRefusalCode.outsideRunner);
+    expect(refusal.reason, contains('or set isolation: shared to use it'));
+    final overview = IsolationOverview(it.config.value!.config!, hasTart: false);
+    expect(overview.canLoosen('work', refusal.code), isTrue);
+    await it.config.edit([levelEdit('work', IsolationMode.shared)]);
+    final after = await it.client.isolation.sandbox();
+    expect(after.refusedAccounts, isEmpty);
+    expect(after.refusalOf('work'), isNull);
+  }, skip: Platform.isLinux ? null : 'a Mac has places for it');
+
   test('GitLab has jobs on the machine itself, but not while it is strict, and Bitbucket has them too', () async {
     String file(String forge, {String isolation = 'strict'}) =>
         '''
@@ -1185,7 +1205,12 @@ tasks:
 
     TaskListReplyTask task(String name) => tasks.value!.tasks.firstWhere((it) => it.task.name == name);
     TaskFormController form({String? of, TaskTemplate? template}) {
-      final form = tasks.form(host: it.host.value!, task: of == null ? null : task(of).task, template: template);
+      final form = tasks.form(
+        host: it.host.value!,
+        task: of == null ? null : task(of).task,
+        revision: of == null ? null : tasks.value!.revision,
+        template: template,
+      );
       addTearDown(() => form.isDisposed ? null : form.dispose());
       return form;
     }
@@ -1416,6 +1441,192 @@ tasks:
       expect(some.draft.secretRows.single.value, 'hunter9 secret');
       some.dispose();
       expect(some.draft.secretRows.single.value, isEmpty);
+    });
+
+    /// A form of a harmless task on the machine itself, with the consent that this needs.
+    TaskFormController plain(String command) => form()
+      ..change(
+        (draft) => draft
+          ..name = 'try'
+          ..command = command
+          ..mode = TaskMode.none
+          ..consent = true,
+      );
+
+    Future<void> until(bool Function() done, {int seconds = 30}) async {
+      for (var tries = 0; !done() && tries < seconds * 10; tries++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(done(), isTrue);
+    }
+
+    /// Everything that the daemon wrote down.
+    String everythingWritten() => it.folder
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.statSync().type == FileSystemEntityType.file)
+        .map((file) => utf8.decode(file.readAsBytesSync(), allowMalformed: true))
+        .join('\n');
+
+    test('a change of another task is no conflict, and one without a zone gets none', () async {
+      await start(written);
+      final some = form(of: 'get')
+        ..change(
+          (draft) => draft
+            ..consent = true
+            ..retries = 1,
+        );
+      it.text = it.text.replaceFirst('notify: false', 'notify: true');
+      await save(some);
+      expect(it.text, allOf(contains('notify: true'), contains('schedule: {cron: "0 2 * * *"} # at night')));
+      expect((task('get').task.retries, task('get').task.schedule!.timeZone), (1, null));
+    });
+
+    test('a source fills the form in', () async {
+      await start('');
+      final sources = Directory('${it.folder.path}/src')..createSync();
+      void write(String path, String text) => File('${sources.path}/$path')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(text);
+      write('web/package.json', '{"name": "web", "scripts": {"test": "node --test"}}');
+      write('nightly.sh', '#!/bin/sh\nset -e\necho hello | gzip -c > /dev/null\n');
+      write('py/pyproject.toml', '[project]\nname = "py"\nrequires-python = ">=3.11"\n');
+      Directory('${sources.path}/empty').createSync();
+
+      Future<TaskFormController> read(String path) async {
+        final some = form();
+        await some.analyze('${sources.path}/$path');
+        return some;
+      }
+
+      for (final (path, command, language) in const [
+        ('web', 'npm test', 'JavaScript'),
+        ('nightly.sh', 'gzip -c', 'Shell'),
+        ('py', 'py', 'Python'),
+      ]) {
+        final some = await read(path);
+        expect(some.analysisFailure, isNull, reason: path);
+        expect(some.draft.command, contains(command));
+        expect(some.analysis!.languages, contains(language), reason: path);
+        expect((some.draft.consent, some.draft.name.isEmpty), (false, false));
+      }
+      final empty = await read('empty');
+      expect(empty.analysis!.warnings.first, startsWith('No build or test command was found'));
+      final gone = await read('gone');
+      expect('${gone.analysisFailure}', contains('there is no file or folder there'));
+      expect((gone.analysis, gone.draft.command), (null, ''));
+
+      // What it proposes can be saved.
+      final web = await read('web');
+      web.change((draft) => draft.consent = true);
+      expect((await preview(web)).problem, isNull);
+      await save(web);
+      expect(task('web').task.run, web.draft.command);
+    });
+
+    test('a check on the machine itself: it works, lacks a tool, fails, or is stopped', () async {
+      await start('');
+      final before = it.text;
+      final unsure = plain('true')..change((draft) => draft.consent = false);
+      await unsure.check();
+      expect(unsure.checker.report, isNull);
+      expect(unsure.problems, {DraftProblem.noConsent});
+
+      Future<TaskCheckResult> check(TaskFormController some) async {
+        await some.check();
+        expect(some.checker.failure, isNull);
+        return some.checker.report!;
+      }
+
+      final works = await check(plain('echo fine'));
+      expect((works.passed, works.exitCode, works.tools.single.command), (true, 0, 'echo'));
+      final lacks = await check(plain('no-such-tool --version'));
+      expect((lacks.passed, lacks.exitCode), (false, 127));
+      expect(lacks.tools.single.state, TaskCheckResultToolState.missing);
+      final fails = await check(plain('echo oh no; exit 3'));
+      expect((fails.passed, fails.exitCode, fails.logTail.last), (false, 3, 'oh no'));
+
+      // Two at once, of which one is stopped.
+      final long = plain('sleep 60');
+      final other = plain('sleep 1; echo two');
+      final done = [long.check(), other.check()];
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect((long.checker.isRunning, other.checker.isRunning), (true, true));
+      await long.checker.stop();
+      await Future.wait(done);
+      expect((long.checker.report!.runStatus, other.checker.report!.passed), (TaskRunRecordStatus.cancelled, true));
+
+      // Stopped before the daemon has said its id, and by closing the form.
+      final early = plain('sleep 60');
+      final ended = early.check();
+      await early.checker.stop();
+      await ended;
+      expect(early.checker.report!.runStatus, TaskRunRecordStatus.cancelled);
+      final marker = File('${it.folder.path}/closed');
+      final closed = plain('sleep 2; echo late > "${marker.path}"');
+      unawaited(closed.check());
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      closed.dispose();
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(marker.existsSync(), isFalse, reason: 'the run is stopped with the form');
+
+      expect(it.text, before, reason: 'a check saves nothing');
+      await tasks.look();
+      expect(tasks.value!.tasks, isEmpty);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('a check gets the typed secrets, and nobody keeps them', () async {
+      await start('');
+      final some = plain(r'cat "$KINHIN_SECRETS_DIR/TOKEN"; exit 4')
+        ..change((draft) => draft.secretRows.single.name = 'TOKEN');
+      await some.check();
+      expect(some.checker.report!.runReason!.message, startsWith('secrets not stored: TOKEN (try-TOKEN)'));
+      some.change((draft) => draft.secretRows.single.value = 'hunter9 secret');
+      await some.check();
+      final report = some.checker.report!;
+      expect(report.exitCode, 4);
+      expect(report.logTail.join('\n'), allOf(contains('[REDACTED]'), isNot(contains('hunter9'))));
+      expect((await preview(some..change((draft) => draft.retries = 1))).storedSecrets, isEmpty);
+      expect(everythingWritten(), isNot(contains('hunter9')));
+      some.dispose();
+      expect(some.draft.secretRows.single.value, isEmpty);
+    });
+
+    test('a daemon that dies during a check is said, and the next one knows nothing of it', () async {
+      await start('');
+      final some = plain('sleep 60');
+      final ended = some.check();
+      await until(() => some.checker.isRunning);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      it._daemon.kill(ProcessSignal.sigkill);
+      await it._daemon.exitCode;
+      await until(() => some.checker.silence != null);
+      expect(some.checker.silence, isA<DaemonNotRunning>());
+      expect(some.checker.isRunning, isTrue, reason: 'a daemon that comes back may know more');
+      await some.checker.stop();
+      await ended;
+      expect(some.checker.report, isNull);
+      expect(some.checker.failure, isA<DaemonNotRunning>());
+      expect(some.isFree, isTrue);
+    });
+
+    test('a daemon whose tokens are in its environment stores no secret', () async {
+      await start('', environment: const {});
+      final some = plain('true')
+        ..change(
+          (draft) => draft
+            ..secretRows.single.name = 'TOKEN'
+            ..secretRows.single.value = 'hunter9 secret',
+        );
+      expect(await refusal(some), allOf(contains('KINHIN_TOKEN_STORE'), isNot(contains('hunter9'))));
+      expect(some.draft.secretRows.single.value, 'hunter9 secret');
+    });
+
+    test('a config that does not load takes no task', () async {
+      await start('');
+      final some = plain('true');
+      it.text = '${it.text}max_runners: many\n';
+      expect(await refusal(some), contains('max_runners'));
     });
   });
 }

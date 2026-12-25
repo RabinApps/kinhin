@@ -43,6 +43,7 @@
     "unusedImages": "Imágenes sin usar",
     "capacity": "Capacidad",
     "capacityDetail": "{vms} VMs · {slots} slots de trabajo — {limit}",
+    "capacityDetailMachine": "{vms} instancias · {slots} slots de trabajo — {limit}",
     "diskPressure": "Presión de disco",
     "diskPressureDetail": "{free} GB libres; una instancia nueva de {runtime} necesita {disk} GB + {reserve} GB de reserva: la flota retiene los inicios",
     "isolation": "Aislamiento y transporte",
@@ -94,6 +95,13 @@
     "notChecked": "este daemon no lo comprueba",
     "engine": "Motor del sandbox",
     "engineUnused": "sin comprobar: nada en la configuración usa el sandbox",
+    "usersInstalled": {
+      "one": "{n} instalado",
+      "many": "{n} instalados",
+      "other": "{n} instalados"
+    },
+    "usersBroken": "instalados, con problemas",
+    "usersNeeded": "no instalados: una tarea los necesita",
     "sharedGuests": "Invitados compartidos",
     "sharedGuestsDetail": "los runners pueden leer las credenciales de los demás: {names}",
     "unisolated": "Rutas y tareas sin aislamiento",
@@ -171,6 +179,7 @@
       "one": "{n} línea",
       "other": "{n} líneas"
     },
+    "matching": "Líneas que coinciden: {n} de {total}",
     "empty": "Aún no hay líneas de registro.",
     "noMatch": "Ninguna línea coincide.",
     "output": "Salida del registro",
@@ -195,7 +204,7 @@
   "benchmarks": {
     "title": "Ejecutar un benchmark",
     "subtitleMac": "Mide la rapidez con que arrancan los entornos de ejecución, se ejecutan las cargas de trabajo y se instalan los toolchains en este Mac. Las VMs y contenedores temporales se eliminan después.",
-    "subtitleMachine": "Mide la rapidez con que arrancan los entornos de ejecución, se ejecutan las cargas de trabajo y se instalan los toolchains en este equipo. Las VMs y contenedores temporales se eliminan después.",
+    "subtitleMachine": "Mide la rapidez con que arrancan los entornos de ejecución, se ejecutan las cargas de trabajo y se instalan los toolchains en este equipo. Los contenedores temporales se eliminan después.",
     "lastRun": "Última ejecución {when} en {chip}",
     "quick": "Rápido",
     "thorough": "Exhaustivo",
@@ -207,7 +216,13 @@
       "one": "La flota tiene {n} VM activa. Se pausa mientras se ejecuta el benchmark y se reanuda después; las VMs ocupadas terminan antes sus trabajos.",
       "other": "La flota tiene {n} VMs activas. Se pausa mientras se ejecuta el benchmark y se reanuda después; las VMs ocupadas terminan antes sus trabajos."
     },
+    "confirmLiveMachine": {
+      "many": "La flota tiene {n} instancias activas. Se pausa mientras se ejecuta el benchmark y se reanuda después; las instancias ocupadas terminan antes sus trabajos.",
+      "one": "La flota tiene {n} instancia activa. Se pausa mientras se ejecuta el benchmark y se reanuda después; las instancias ocupadas terminan antes sus trabajos.",
+      "other": "La flota tiene {n} instancias activas. Se pausa mientras se ejecuta el benchmark y se reanuda después; las instancias ocupadas terminan antes sus trabajos."
+    },
     "confirmIdle": "El benchmark crea VMs y contenedores temporales y los elimina al terminar.",
+    "confirmIdleMachine": "El benchmark crea contenedores temporales y los elimina al terminar.",
     "confirm": "Ejecutar",
     "startFailed": "No se pudo iniciar el benchmark",
     "cancelFailed": "No se pudo detener el benchmark",
@@ -275,6 +290,7 @@
     "videoTitle": "Crear un video",
     "videoSubtitle": "Videos de lanzamiento creados en un contenedor",
     "makeVideo": "Crear un video…",
-    "videoHint": "La primera compilación descarga la imagen de video."
+    "videoHint": "La primera compilación descarga la imagen de video.",
+    "notInDaemon": "Este daemon aún no puede hacer esto."
   }
 }

@@ -76,8 +76,15 @@ account, the reason stands under that account's level picker.
 | Jobs on the machine itself on Linux: the consent and the warning | `Sheet / Add Route host on Linux`, `Runtimes / Host on Linux` |
 | Account refused by `strict`, in the daemon's words | `Accounts / Refused by the daemon` |
 | What `doctor` finds on Linux | `Diagnostics / Health on Linux`, `Diagnostics / Isolation tab on Linux` |
+| Apple container beside Docker, installed without its Linux kernel; the sandbox users in Health | `Runtimes / Apple container`, `Diagnostics / Health with Apple container` |
+| macOS waits for an administrator; a refused account for which another level changes nothing | `Isolation / Waiting and removal` |
+| The command that removes the sandbox users | `Isolation / Waiting and removal`, `Settings / Remove sandbox users`, `Confirm / Reset with sandbox users` |
+| A tool the daemon does not have; how many lines of the log match | `Diagnostics / Tools unavailable`, `Diagnostics / Logs matching` |
+| A paused fleet with a missing token and an empty queue | `Fleet / Paused and empty` |
+| A `config.yaml` that does not load, in the wizard | `Narrow 350 / Setup broken config` |
+| Words on Linux and Windows | `Settings / Words on Linux` |
 
-The Isolation, Accounts, Setup, Tasks, Add Route and Diagnostics frames for Linux and for a refused account are also drawn at 350 (`Narrow 350 / …`).
+Most of these frames are also drawn at 350 (`Narrow 350 / …`).
 
 ## 3. Navigation
 
@@ -225,7 +232,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Tasks | `cancel_tasks` (cancels all); Rust: `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check`, `task_check_report` | Nothing |
 | Runtimes, Isolation, most of Settings | `reload_config`; Rust: `config_get`, `config_edit`, `config_validate` | Nothing |
 | Runtimes | Rust: `runtimes_status` | `start_container_service`, `pin_image` |
-| Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` | `allow_own_user_sandbox`; in `isolation_status` why each account is refused, as a code ([fields](parity.md#methods-the-app-needs)) |
+| Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` with a code for each refused account, `allow_own_user_sandbox` | Nothing |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
 | Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
@@ -249,7 +256,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 - **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `runtimes_status` and
   `setup_status` offer the same ways to install a tool, so an install job can take the `runtime` and the `method` of one.
 - **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, every reset, and the health check while no daemon runs. The daemon cannot
-  finish a job that removes it, so the app runs the CLI for these. It asks the CLI for the plan of a reset of the sandbox users before it offers that: the Rust one refuses.
+  finish a job that removes it, so the app runs the CLI for these. It cannot remove the sandbox users, because `sudo` needs a terminal: Settings, Isolation and the reset show the command to copy.
 - **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.
 
 **They land in the Rust daemon only** (decided 2026-12-24). Until then Fleet and part of Diagnostics run against the Swift daemon and the other pages against the fake, so the
@@ -306,7 +313,7 @@ Where the app does not do what the Swift app does, on purpose:
   pressing Return still works.
 - **Install without Homebrew:** an option that needs a missing Homebrew offers "Get Homebrew" instead of starting an install that fails.
 - **VMs kept ready:** the stepper shows 0 instead of "Off", and saves with each press instead of 600 ms after the last one.
-- **Fleet counters:** "checking every 5s" always shows, not only when the daemon has slowed down. The line does not call the queue's age stale, because the age and
+- **Fleet counters:** "checking every 5s" shows whenever the fleet is not paused, not only when the daemon has slowed down. The line does not call the queue's age stale, because the age and
   the interval stand side by side.
 - **Spinner:** Pause and Resume show it too, not only Start and Stop.
 - **Webhooks:** a row also has the least severity ("warning+").
@@ -319,11 +326,18 @@ Where the app does not do what the Swift app does, on purpose:
 - **Jobs on the machine itself:** on Linux and Windows the consent, Runtimes and Isolation also say that a job can read kinhin's tokens, and use Docker if the user can. On a Mac the words are Swift's.
 - **Health:** it also has a row for jobs on the machine itself and one for tasks that cannot run. The Isolation pane counts every host route as unisolated.
 - **gVisor:** the switch shows `docker.runtime_sandbox`. Swift says that there is no such setting.
-- **Sandbox users in a reset of everything:** the question comes after the plan was made and whenever the plan names them, so a CLI that cannot remove them does not lead to it.
+- **Sandbox users in a reset of everything:** the question comes after the plan was made and whenever the plan names them, so a CLI that cannot remove them does not lead to it. The app shows the command that removes them instead of asking for a password.
+- **Consent for tasks as the own user:** while macOS asks for an administrator, the switch waits and says so, and the rest of the app goes on. Someone who says no sees no error.
+- **Empty queue:** no Requeue and Skip. Swift shows them all the time.
+- **A source in New Task:** when it replaces something that the user had set, the form names it and has "Put mine back". It also takes back the consent for a task without isolation. Swift replaces both without a word.
+- **Checks:** a running check has "Cancel check", and closing the form asks and then stops it. In Swift it goes on unseen. The values of secrets stay in the form after a check, because the daemon does not store them for one.
+- **Missing token:** the banner on Fleet has a button to Accounts.
+- **Words on Linux and Windows:** "instance", "container" or "machine" instead of "VM" and "Mac", "terminal" instead of the app Terminal, "system tray" instead of "menu bar". A Mac keeps Swift's words.
+  In the code these are the keys that end in `Machine`.
 - **Labels for screen readers:** buttons in rows that Swift leaves as "Remove" or "Edit" name their target.
 
 ## 8. Open questions
 
 | Question | Default until answered |
 |---|---|
-| Launch mode "Menu bar only" on Linux | Built: Settings asks the desktop whether it shows tray icons ([architecture](flutter-architecture.md#6-native-code)). Where it does not, as on GNOME without the AppIndicator extension, "Menu bar only" is not offered and a hint says why. A stored "Menu bar only" then shows as "Window + menu bar" and is kept |
+| Launch mode "Menu bar only" on Linux | Built: Settings asks the desktop whether it shows tray icons ([architecture](flutter-architecture.md#6-native-code)). Where it does not, as on GNOME without the AppIndicator extension, "Menu bar only" is not offered and a hint says why. A stored "Menu bar only" then shows as "Window + system tray" and is kept |

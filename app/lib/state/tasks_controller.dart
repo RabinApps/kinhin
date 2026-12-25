@@ -50,15 +50,15 @@ final class TasksController extends LiveController<TaskListReply> {
   /// A controller of the task [name] and its runs, for the page that opens it. The page disposes of it.
   TaskDetailController open(String name) => TaskDetailController(_client, name);
 
-  /// The form of a new task, filled in by [template] if there is one, or of a change to [task]. The sheet disposes of
-  /// it.
-  TaskFormController form({required HostInfo host, ConfiguredTask? task, TaskTemplate? template}) {
+  /// The form of a new task, filled in by [template] if there is one, or of a change to [task] as the config with
+  /// [revision] had it. The sheet disposes of it.
+  TaskFormController form({required HostInfo host, ConfiguredTask? task, String? revision, TaskTemplate? template}) {
     final zone = value?.localTimeZone ?? 'UTC';
     final draft = task == null
         ? TaskDraft(host: host, timeZone: zone)
         : TaskDraft.edit(task, host: host, timeZone: zone);
     if (template != null) draft.name = _freeName(template.taskName);
-    return TaskFormController(_client, draft, template: template, log: _log);
+    return TaskFormController(_client, draft, template: template, revision: revision, log: _log);
   }
 
   /// [name], with a number after it when a task has it already.

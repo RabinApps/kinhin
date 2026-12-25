@@ -20,7 +20,7 @@ void main() {
       client.runtimes, client.isolation, client.diagnostics, client.settings, client.pipelines,
     ];
     expect(areas, hasLength(9));
-    expect(client.tasks.analyze('/src'), throwsA(isA<DaemonTooOld>()));
+    expect(client.toolchains.overview(), throwsA(isA<DaemonTooOld>()));
     expect(client.jobs.canStart(JobKind.installTool), isFalse);
     expect('${const DaemonTooOld()} ${const ConfigChanged()}', 'DaemonTooOld ConfigChanged');
   });

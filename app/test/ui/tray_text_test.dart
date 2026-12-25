@@ -62,6 +62,13 @@ void main() {
     now: now,
   );
 
+  test('a paused fleet does not say how often it checks', () {
+    String age({required bool paused}) =>
+        lines(status(slowdown: 'idle', paused: paused)).firstWhere((line) => line.startsWith('⏱'));
+    expect(age(paused: true), '⏱ queue age: 4s old');
+    expect(age(paused: false), '⏱ queue age: 4s old · checking every 5s (idle)');
+  });
+
   test('says all that the Swift app says of a busy fleet', () {
     expect(
       lines(

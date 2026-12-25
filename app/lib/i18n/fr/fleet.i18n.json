@@ -56,12 +56,15 @@
     "starting": "Démarrage de la flotte… (commandes désactivées)",
     "stopping": "Arrêt de la flotte… (commandes désactivées)",
     "startDaemon": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans Terminal pour le démarrer.",
+    "startDaemonMachine": "Cette version de kinhin ne peut pas installer le daemon en arrière-plan. Lancez `kinhin daemon` dans un terminal pour le démarrer.",
     "configProblem": "Votre modification de config a été enregistrée mais n’a pas pu être appliquée : {reason}. La flotte utilise toujours la config précédente.",
-    "updateDaemon": "Lancez `kinhin daemon install` dans Terminal pour utiliser la version de cette app."
+    "updateDaemon": "Lancez `kinhin daemon install` dans Terminal pour utiliser la version de cette app.",
+    "updateDaemonMachine": "Lancez `kinhin daemon install` dans un terminal pour utiliser la version de cette app."
   },
   "deleteInstance": {
     "title": "Supprimer {id} ?",
-    "message": "Cela arrête la VM et la supprime. Tout job en cours dessus est annulé."
+    "message": "Cela arrête la VM et la supprime. Tout job en cours dessus est annulé.",
+    "messageMachine": "Cela arrête l’instance et la supprime. Tout job en cours dessus est annulé."
   },
   "summary": {
     "counters": "File {queue} · Souhaité {desired} · Cap {cap}",
@@ -117,8 +120,11 @@
     "waiting": "en attente depuis {time}",
     "more": "{n} de plus",
     "noForges": "Aucune forge reliée — la file sera toujours vide.",
+    "none": "Aucun job en attente.",
     "pinnedNote": "Les jobs épinglés sont prioritaires pour la prochaine VM libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.",
+    "pinnedNoteMachine": "Les jobs épinglés sont prioritaires pour la prochaine instance libre quand leur runtime peut en accueillir une. C’est toujours la forge qui choisit le job qu’un runner prend.",
     "dragNote": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine VM libre. C’est toujours la forge qui choisit le job qu’un runner prend.",
+    "dragNoteMachine": "Faites glisser les jobs épinglés pour choisir quel runtime est prioritaire pour la prochaine instance libre. C’est toujours la forge qui choisit le job qu’un runner prend.",
     "move": "Déplacer {name}"
   },
   "daemonBadge": "daemon en arrière-plan",

@@ -136,13 +136,14 @@ extension TaskText on Translations {
     null => runStateWord(run.status),
   };
 
-  /// When a task runs by itself.
-  String scheduleText(ConfiguredTaskSchedule? schedule) => switch (schedule) {
+  /// When a task runs by itself. A cron schedule without a zone follows the clock of the daemon's machine, which is in
+  /// [localZone].
+  String scheduleText(ConfiguredTaskSchedule? schedule, {required String? localZone}) => switch (schedule) {
     ConfiguredTaskSchedule(:final every?) => tasks.schedule.every(time: every),
-    ConfiguredTaskSchedule(:final cron?, :final timeZone) => tasks.schedule.inZone(
-      schedule: cronText(cron),
-      zone: timeZone ?? 'UTC',
-    ),
+    ConfiguredTaskSchedule(:final cron?, :final timeZone) => switch (timeZone ?? localZone) {
+      final zone? => tasks.schedule.inZone(schedule: cronText(cron), zone: zone),
+      null => cronText(cron),
+    },
     _ => tasks.schedule.byHand,
   };
 
@@ -226,26 +227,48 @@ extension TaskText on Translations {
     _ => value.raw,
   };
 
+  /// Why the run of a check did not work, where its summary does not say it already.
+  String? checkReason(TaskCheckResult report) => switch (report.runReason) {
+    null ||
+    TaskRunRecordReason(
+      kind: TaskRunRecordReasonKind.exited || TaskRunRecordReasonKind.timedOut || TaskRunRecordReasonKind.cancelled,
+    ) => null,
+    final reason => runReason(reason),
+  };
+
+  /// What a proposal fills in.
+  String proposedField(ProposedField field) => switch (field) {
+    ProposedField.command => tasks.settings.command,
+    ProposedField.isolation => tasks.settings.isolation,
+    ProposedField.image => runtimesPage.poolSheet.image,
+    ProposedField.profile => tasks.form.profile,
+    ProposedField.network => tasks.settings.network,
+    ProposedField.timeout => tasks.settings.timeout,
+  };
+
   /// Whether a check found a tool, with its version.
-  String toolText(CheckedTool tool) => switch (tool) {
-    CheckedTool(state: ToolState.found, :final version?) => tasks.check.foundVersion(version: version),
-    CheckedTool(state: ToolState.found) => tasks.check.found,
-    CheckedTool(state: ToolState.missing) => tasks.check.missing,
-    CheckedTool(state: ToolState.unknown) => tasks.check.unknown,
+  String toolText(TaskCheckResultTool tool) => switch (tool) {
+    TaskCheckResultTool(state: TaskCheckResultToolState.found, :final version?) => tasks.check.foundVersion(
+      version: version,
+    ),
+    TaskCheckResultTool(state: TaskCheckResultToolState.found) => tasks.check.found,
+    TaskCheckResultTool(state: TaskCheckResultToolState.missing) => tasks.check.missing,
+    TaskCheckResultTool(state: TaskCheckResultToolState.unchecked) => tasks.check.unknown,
+    TaskCheckResultTool(:final state) => state.raw,
   };
 
   /// What a check found, in one line.
-  String checkSummary(TaskCheckReport report) {
+  String checkSummary(TaskCheckResult report) {
     final t = tasks.check.summary;
-    List<String> having(ToolState state) => [
+    final missing = [
       for (final tool in report.tools)
-        if (tool.state == state) tool.command,
+        if (tool.state == TaskCheckResultToolState.missing) tool.command,
     ];
-    final missing = having(ToolState.missing);
-    final unknown = having(ToolState.unknown);
+    final found = report.tools.where((tool) => tool.state == TaskCheckResultToolState.found).length;
+    final unknown = report.tools.length - missing.length - found;
     final problems = [
       if (missing.isNotEmpty) t.missing(tools: missing.join(', ')),
-      if (unknown.isNotEmpty) t.notProbed(n: unknown.length),
+      if (unknown > 0) t.notProbed(n: unknown),
     ];
     return t.both(
       tools: switch (report.tools.length) {
@@ -254,7 +277,7 @@ extension TaskText on Translations {
         1 => t.oneFound,
         final count => t.allFound(n: count),
       },
-      run: switch (report.runState) {
+      run: switch (report.runStatus) {
         TaskRunRecordStatus.succeeded => t.succeeded,
         TaskRunRecordStatus.failed => t.failed(code: report.exitCode ?? '?'),
         TaskRunRecordStatus.timedOut => t.timedOut,
@@ -262,7 +285,7 @@ extension TaskText on Translations {
         TaskRunRecordStatus.skipped => t.skipped,
         TaskRunRecordStatus.running => t.running,
         TaskRunRecordStatus.missed => t.missed,
-        _ => runStateWord(report.runState),
+        _ => runStateWord(report.runStatus),
       },
     );
   }

@@ -13,12 +13,13 @@ import 'task_checker.dart';
 
 /// The form of a task: what is typed, what the daemon thinks of it, and the ways out of it.
 final class TaskFormController extends ChangeNotifier {
-  /// Creates the form of [draft]. It asks the daemon about it at once. A [template] fills it in.
-  TaskFormController(this._client, this.draft, {this.template, this._log})
+  /// Creates the form of [draft]. It asks the daemon about it at once. A [template] fills it in. The [_revision] is that
+  /// of the config that a changed task was read from.
+  TaskFormController(this._client, this.draft, {this.template, this._revision, this._log})
     : checker = TaskChecker(_client),
       _templateValues = template?.initialValues ?? {} {
     if (template case final template?) draft.fill(template.task(_templateValues, timeZone: draft.timeZone));
-    checker.addListener(notifyListeners);
+    checker.addListener(_notify);
     unawaited(_look());
   }
 
@@ -27,6 +28,7 @@ final class TaskFormController extends ChangeNotifier {
 
   final TasksClient _client;
   final AppLog? _log;
+  String? _revision;
 
   /// What is typed. Change it with [change].
   final TaskDraft draft;
@@ -51,7 +53,7 @@ final class TaskFormController extends ChangeNotifier {
   TaskPreviewReply? _preview;
   RpcFailure? _saveFailure;
   RpcFailure? _analysisFailure;
-  TaskAnalysis? _analysis;
+  TaskAnalyzeReply? _analysis;
   String? _source;
 
   /// Whether the form is closed.
@@ -73,7 +75,7 @@ final class TaskFormController extends ChangeNotifier {
   bool get isAnalyzing => _analyzing;
 
   /// What it read there.
-  TaskAnalysis? get analysis => _analysis;
+  TaskAnalyzeReply? get analysis => _analysis;
 
   /// Why it could not.
   RpcFailure? get analysisFailure => _analysisFailure;
@@ -145,9 +147,8 @@ final class TaskFormController extends ChangeNotifier {
     try {
       final analysis = await _client.analyze(path);
       if (_disposed) return;
-      final earlier = _analysis;
       _analysis = analysis;
-      change((draft) => draft.apply(analysis.task, earlier: earlier?.task));
+      change((draft) => draft.apply(analysis.task));
     } on RpcFailure catch (failure) {
       _analysis = null;
       _analysisFailure = failure;
@@ -156,18 +157,12 @@ final class TaskFormController extends ChangeNotifier {
     _notify();
   }
 
-  /// Runs the draft once, without saving it.
+  /// Runs the draft once, without saving it. The daemon gets the typed secrets for this run and does not store them, so
+  /// they stay in the form until the task is saved.
   Future<void> check() async {
     if (!_ready()) return;
     _checkedVersion = _version;
-    await checker.start(
-      draft.task,
-      secretValues: draft.secretValues,
-      onAccepted: () {
-        _forgetValues();
-        unawaited(_look());
-      },
-    );
+    await checker.start(TaskCheckRequest(task: draft.task, replaces: draft.original?.name, secretValues: _typedValues));
   }
 
   /// Saves the draft. True when the daemon took it. A task that someone else changed since the form was opened is saved
@@ -179,11 +174,12 @@ final class TaskFormController extends ChangeNotifier {
     _stopLooking();
     notifyListeners();
     try {
-      await _checkOriginal();
-      final values = draft.secretValues;
-      await _client.save(
-        TaskSaveRequest(task: draft.task, replaces: draft.original?.name, secretValues: values.isEmpty ? null : values),
-      );
+      // A daemon from before the revisions cannot tell.
+      if (_revision == null && await _hasChanged()) throw const ConfigChanged();
+      var outcome = await _send();
+      // The whole file has one revision, so the change may be about something else.
+      if (outcome == ConfigEditReplyOutcome.conflict && !await _hasChanged()) outcome = await _send();
+      if (outcome == ConfigEditReplyOutcome.conflict) throw const ConfigChanged();
       _forgetValues();
       return true;
     } on RpcFailure catch (failure) {
@@ -196,14 +192,25 @@ final class TaskFormController extends ChangeNotifier {
     }
   }
 
-  /// Throws when the task in the file is no longer the one that the form was filled in with.
-  Future<void> _checkOriginal() async {
+  Future<ConfigEditReplyOutcome> _send() => _client.save(
+    TaskSaveRequest(task: draft.task, replaces: draft.original?.name, revision: _revision, secretValues: _typedValues),
+  );
+
+  List<TaskSecretValue>? get _typedValues => switch (draft.secretValues) {
+    [] => null,
+    final values => values,
+  };
+
+  /// Reads the changed task again: whether it is no longer the one that the form was filled in with. The draft then goes
+  /// on from what it is now.
+  Future<bool> _hasChanged() async {
     final original = draft.original;
-    if (original == null) return;
-    final now = (await _client.detail(original.name)).summary.task;
-    if (now.isSameAs(original)) return;
-    draft.rebase(now);
-    throw const ConfigChanged();
+    if (original == null) return false;
+    final now = await _client.detail(original.name);
+    _revision = now.revision;
+    if (now.summary.task.isSameAs(original)) return false;
+    draft.rebase(now.summary.task);
+    return true;
   }
 
   bool _ready() {
@@ -219,7 +226,7 @@ final class TaskFormController extends ChangeNotifier {
     return draft.problems.isEmpty && !_templateValues.keys.any(isWrong);
   }
 
-  /// The app has no more use for the values: the daemon has them, or the form is closed.
+  /// The app has no more use for the values: the daemon has stored them, or the form is closed.
   void _forgetValues() {
     for (final row in draft.secretRows) {
       row.value = '';
@@ -234,6 +241,8 @@ final class TaskFormController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _stopLooking();
+    // Nobody could stop it later: a task that is not saved has no page.
+    unawaited(checker.stop());
     _forgetValues();
     checker.dispose();
     super.dispose();

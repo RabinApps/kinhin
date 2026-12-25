@@ -91,6 +91,7 @@
     "succeeded": "Fertig.",
     "failed": "Fehlgeschlagen: {reason}",
     "byHand": "\nDu kannst dies auch im Terminal ausführen: {command}",
+    "byHandMachine": "\nDu kannst dies auch in einem Terminal ausführen: {command}",
     "cancelled": "Abgebrochen.",
     "lost": "Im Moment keine Nachricht davon: {reason}",
     "cancelFailed": "Konnte nicht gestoppt werden"

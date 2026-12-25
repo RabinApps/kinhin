@@ -1,10 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/host_info.dart';
-import '../../../state/host_controller.dart';
 import '../../../state/live_controller.dart';
 import '../../components/live.dart';
 import '../../components/page_layout.dart';
@@ -56,9 +52,3 @@ class PaneFrame {
     body: body,
   );
 }
-
-/// Whether the daemon runs on a Mac. Until it says so, whether this app does.
-bool daemonOnMac(BuildContext context) => switch (context.select((HostController host) => host.value?.system)) {
-  final system? => system == HostSystem.macos,
-  null => defaultTargetPlatform == TargetPlatform.macOS,
-};

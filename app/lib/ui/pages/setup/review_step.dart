@@ -11,6 +11,7 @@ import '../../components/choices.dart';
 import '../../components/code_box.dart';
 import '../../components/fields.dart';
 import '../../components/line_icon.dart';
+import '../../components/on_mac.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';

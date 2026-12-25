@@ -3,12 +3,12 @@ import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/task_draft.dart';
-import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/ui/pages/tasks/task_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
+import '../support/task_examples.dart';
 
 TaskRunRecordReason _reason(
   TaskRunRecordReasonKind kind, {
@@ -104,11 +104,16 @@ void main() {
   });
 
   test('says when a task runs', () {
-    expect(t.scheduleText(null), 'Run by hand');
-    expect(t.scheduleText(const ConfiguredTaskSchedule(everySeconds: 21600)), 'Every 6h');
-    expect(t.scheduleText(const ConfiguredTaskSchedule(cron: '0 2 * * *')), 'Every day at 02:00 · UTC');
+    expect(t.scheduleText(null, localZone: null), 'Run by hand');
+    expect(t.scheduleText(const ConfiguredTaskSchedule(everySeconds: 21600), localZone: 'UTC'), 'Every 6h');
+    const cron = ConfiguredTaskSchedule(cron: '0 2 * * *');
+    expect(t.scheduleText(cron, localZone: 'Asia/Tokyo'), 'Every day at 02:00 · Asia/Tokyo');
+    expect(t.scheduleText(cron, localZone: null), 'Every day at 02:00', reason: 'an older daemon does not say');
     expect(
-      t.scheduleText(const ConfiguredTaskSchedule(cron: '0 2 * * *', timeZone: 'UTC')),
+      t.scheduleText(
+        const ConfiguredTaskSchedule(cron: '0 2 * * *', timeZone: 'UTC'),
+        localZone: 'Asia/Tokyo',
+      ),
       'Every day at 02:00 · UTC',
     );
     expect(const ['0 * * * *', '0 9 * * 1-5', '5 2 1 * *', '0 9 * * 0', '0 9 * * 6', '*/5 * * * *'].map(t.cronText), [
@@ -140,11 +145,11 @@ void main() {
   });
 
   test('sums up a check', () {
-    String sum(TaskRunRecordStatus state, List<CheckedTool> tools, {int? exitCode}) =>
-        t.checkSummary(TaskCheckReport(checkedAt: start, tools: tools, runState: state, exitCode: exitCode));
-    const node = CheckedTool('node', ToolState.found, version: 'v20');
-    const pnpm = CheckedTool('pnpm', ToolState.missing);
-    const jq = CheckedTool('jq', ToolState.unknown);
+    String sum(TaskRunRecordStatus state, List<TaskCheckResultTool> tools, {int? exitCode}) =>
+        t.checkSummary(checkResult(state, tools: tools, exitCode: exitCode));
+    const node = TaskCheckResultTool(command: 'node', state: TaskCheckResultToolState.found, version: 'v20');
+    const pnpm = TaskCheckResultTool(command: 'pnpm', state: TaskCheckResultToolState.missing);
+    const jq = TaskCheckResultTool(command: 'jq', state: TaskCheckResultToolState.unchecked);
     expect(sum(TaskRunRecordStatus.succeeded, const []), 'no tools named · the run succeeded');
     expect(sum(TaskRunRecordStatus.timedOut, const [node]), '1 tool found · the run timed out');
     expect(sum(TaskRunRecordStatus.cancelled, const [node, node]), 'all 2 tools found · the run was cancelled');
@@ -157,8 +162,37 @@ void main() {
     expect(sum(TaskRunRecordStatus.running, const [node]), endsWith('the run is still going'));
     expect(sum(TaskRunRecordStatus.missed, const [node]), endsWith('the run was missed'));
     expect(sum(const TaskRunRecordStatus('newer'), const [node]), endsWith('newer'));
-    expect([node, const CheckedTool('jq', ToolState.found), pnpm, jq].map(t.toolText), [
-      'found · v20', 'found', 'missing', 'unknown', //
+    expect(
+      [
+        node,
+        const TaskCheckResultTool(command: 'jq', state: TaskCheckResultToolState.found),
+        pnpm,
+        jq,
+        const TaskCheckResultTool(command: 'x', state: TaskCheckResultToolState('newer')),
+      ].map(t.toolText),
+      [
+        'found · v20', 'found', 'missing', 'unknown', 'newer', //
+      ],
+    );
+  });
+
+  test('gives the reason of a check where its summary does not', () {
+    String? reason(TaskRunRecordReasonKind? kind) => t.checkReason(
+      checkResult(
+        TaskRunRecordStatus.failed,
+        reason: kind == null ? null : TaskRunRecordReason(kind: kind, message: 'secrets not stored: T (t)'),
+      ),
+    );
+    expect(reason(null), isNull);
+    expect(reason(TaskRunRecordReasonKind.exited), isNull);
+    expect(reason(TaskRunRecordReasonKind.timedOut), isNull);
+    expect(reason(TaskRunRecordReasonKind.cancelled), isNull);
+    expect(reason(TaskRunRecordReasonKind.failed), 'secrets not stored: T (t)');
+  });
+
+  test('names what a proposal replaced', () {
+    expect(ProposedField.values.map(t.proposedField), [
+      'Command', 'Isolation', 'Image', 'Profile', 'Network', 'Timeout', //
     ]);
   });
 

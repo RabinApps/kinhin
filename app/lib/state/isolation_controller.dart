@@ -1,4 +1,5 @@
 import '../client/isolation_client.dart';
+import '../rpc/rpc_failure.dart';
 import '../schema/sandbox_status.dart';
 import 'live_controller.dart';
 
@@ -12,7 +13,14 @@ final class IsolationController extends LiveController<SandboxStatus> {
   @override
   Future<SandboxStatus> fetch() => _client.sandbox();
 
-  /// Allows or refuses sandboxed tasks as the user themselves, after an administrator agreed.
-  Future<void> allowOwnUser({required bool allowed}) =>
-      act(#allowOwnUser, () => _client.allowOwnUser(allowed: allowed));
+  /// Allows or refuses sandboxed tasks as the user themselves, after an administrator agreed. It is [pending] until they
+  /// answer. Whoever says no knows it, so that is no failure.
+  Future<void> allowOwnUser({required bool allowed}) async {
+    try {
+      await act(#allowOwnUser, () => _client.allowOwnUser(allowed: allowed));
+    } on DaemonRefused catch (refusal) {
+      // Its words in docs/rpc-protocol.md.
+      if (!refusal.message.startsWith('cancelled: ')) rethrow;
+    }
+  }
 }

@@ -109,6 +109,7 @@ void testLayout(
   KinhinClient Function() client, {
   Future<void> Function(WidgetTester tester)? open,
   SystemServices Function() services = SystemServices.new,
+  Desktop Function() desktop = FakeDesktop.new,
 }) {
   for (final (locale, brightness, textScale) in const [
     (AppLocale.en, Brightness.light, 1.0),
@@ -125,6 +126,7 @@ void testLayout(
         brightness: brightness,
         textScale: textScale,
         services: services(),
+        desktop: desktop(),
       );
       await open?.call(tester);
       for (final size in layoutSizes) {

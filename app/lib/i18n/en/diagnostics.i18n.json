@@ -43,6 +43,7 @@
     "unusedImages": "Unused images",
     "capacity": "Capacity",
     "capacityDetail": "{vms} VMs · {slots} job slots — {limit}",
+    "capacityDetailMachine": "{vms} instances · {slots} job slots — {limit}",
     "diskPressure": "Disk pressure",
     "diskPressureDetail": "{free} GB free, a new {runtime} instance needs {disk} GB + {reserve} GB reserve — the fleet holds spawns",
     "isolation": "Isolation & transport",
@@ -94,6 +95,12 @@
     "notChecked": "not checked by this daemon",
     "engine": "Sandbox engine",
     "engineUnused": "not checked — nothing in the config uses the sandbox",
+    "usersInstalled": {
+      "one": "{n} installed",
+      "other": "{n} installed"
+    },
+    "usersBroken": "installed, with problems",
+    "usersNeeded": "not installed — a task needs them",
     "sharedGuests": "Shared guests",
     "sharedGuestsDetail": "runners can read each other's credentials: {names}",
     "unisolated": "Unisolated routes and tasks",
@@ -170,6 +177,7 @@
       "one": "{n} line",
       "other": "{n} lines"
     },
+    "matching": "Matching lines: {n} of {total}",
     "empty": "No log lines yet.",
     "noMatch": "No lines match.",
     "output": "Log output",
@@ -194,7 +202,7 @@
   "benchmarks": {
     "title": "Run a benchmark",
     "subtitleMac": "Measure how fast runtimes boot, workloads run and toolchains install on this Mac. Temporary VMs and containers are removed afterwards.",
-    "subtitleMachine": "Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary VMs and containers are removed afterwards.",
+    "subtitleMachine": "Measure how fast runtimes boot, workloads run and toolchains install on this machine. Temporary containers are removed afterwards.",
     "lastRun": "Last run {when} on {chip}",
     "quick": "Quick",
     "thorough": "Thorough",
@@ -205,7 +213,12 @@
       "one": "The fleet has {n} live VM. It is paused while the benchmark runs and resumed afterwards; busy VMs finish their jobs first.",
       "other": "The fleet has {n} live VMs. It is paused while the benchmark runs and resumed afterwards; busy VMs finish their jobs first."
     },
+    "confirmLiveMachine": {
+      "one": "The fleet has {n} live instance. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first.",
+      "other": "The fleet has {n} live instances. It is paused while the benchmark runs and resumed afterwards; busy instances finish their jobs first."
+    },
     "confirmIdle": "The benchmark creates temporary VMs and containers and removes them when it ends.",
+    "confirmIdleMachine": "The benchmark creates temporary containers and removes them when it ends.",
     "confirm": "Run",
     "startFailed": "Couldn't start the benchmark",
     "cancelFailed": "Couldn't stop the benchmark",
@@ -272,6 +285,7 @@
     "videoTitle": "Make a video",
     "videoSubtitle": "Launch videos built in a container",
     "makeVideo": "Make a Video…",
-    "videoHint": "Builds download the video image on first run."
+    "videoHint": "Builds download the video image on first run.",
+    "notInDaemon": "This daemon can't do this yet."
   }
 }

@@ -1,0 +1,272 @@
+{
+  "ping": {
+    "payload": {
+      "capabilities": [
+        "status",
+        "start",
+        "stop",
+        "pause",
+        "resume",
+        "drain",
+        "undrain",
+        "cancel_tasks",
+        "delete_vm",
+        "pipeline_detail",
+        "pipeline_log",
+        "requeue_queued_jobs",
+        "skip_queued_jobs",
+        "pin_queued_job",
+        "unpin_queued_job",
+        "replace_token",
+        "replace_gitea_token",
+        "replace_forgejo_token",
+        "replace_account_token",
+        "reload_config",
+        "logs",
+        "ping",
+        "healing_status",
+        "healing_approve",
+        "healing_dismiss",
+        "telemetry_status",
+        "config_edit",
+        "config_get",
+        "config_validate",
+        "credential_delete",
+        "credential_set",
+        "credential_status",
+        "doctor",
+        "eta_clear",
+        "eta_rebuild",
+        "eta_status",
+        "forge_probe",
+        "host_info",
+        "isolation_status",
+        "runtimes_status",
+        "setup_status",
+        "task_analyze",
+        "task_cancel",
+        "task_check",
+        "task_check_report",
+        "task_detail",
+        "task_list",
+        "task_log",
+        "task_preview",
+        "task_run",
+        "task_save",
+        "task_set_enabled"
+      ],
+      "pong": true,
+      "protocol": 1,
+      "version": "0.0.0"
+    }
+  },
+  "task_analyze": {
+    "payload": {
+      "languages": [
+        "JavaScript"
+      ],
+      "task": {
+        "allowRead": [],
+        "artifacts": [],
+        "concurrency": "forbid",
+        "env": {},
+        "inspectTLS": false,
+        "isolation": "none",
+        "masked": false,
+        "missed": "skip",
+        "name": "web",
+        "network": [],
+        "notify": true,
+        "profile": "generic",
+        "retries": 0,
+        "run": "cd '/home/me/src/web' && npm ci && npm test",
+        "secrets": {},
+        "timeoutSeconds": 1800
+      },
+      "tools": [
+        {
+          "command": "node",
+          "spec": "node@20",
+          "verify": "node --version && npm --version"
+        }
+      ],
+      "warnings": [
+        "A Docker container cannot see a folder on this Linux host, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container."
+      ]
+    }
+  },
+  "analyze_empty": {
+    "payload": {
+      "languages": [],
+      "task": {
+        "allowRead": [],
+        "artifacts": [],
+        "concurrency": "forbid",
+        "env": {},
+        "inspectTLS": false,
+        "isolation": "none",
+        "masked": false,
+        "missed": "skip",
+        "name": "empty",
+        "network": [],
+        "notify": true,
+        "profile": "generic",
+        "retries": 0,
+        "run": "cd '/home/me/src/empty' && true",
+        "secrets": {},
+        "timeoutSeconds": 1800
+      },
+      "tools": [],
+      "warnings": [
+        "No build or test command was found in the folder; edit run before adding the task.",
+        "A Docker container cannot see a folder on this Linux host, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container."
+      ]
+    }
+  },
+  "analyze_gone": {
+    "error": "cannot build a task from /home/me/src/gone: there is no file or folder there"
+  },
+  "task_check": {
+    "payload": {
+      "id": "9da65905"
+    }
+  },
+  "report_running": {
+    "payload": {}
+  },
+  "report_cancelled": {
+    "payload": {
+      "report": {
+        "checkedAt": "2026-12-25T01:12:31Z",
+        "logTail": [
+          "KINHIN_CHECK tool=sleep state=found version=sleep (GNU coreutils) 9.4",
+          "KINHIN_CHECK run=started"
+        ],
+        "passed": false,
+        "runReason": {
+          "kind": "cancelled",
+          "message": "cancelled"
+        },
+        "runStatus": "cancelled",
+        "summary": "1 tool found · the run was cancelled",
+        "tools": [
+          {
+            "command": "sleep",
+            "state": "found",
+            "version": "sleep (GNU coreutils) 9.4"
+          }
+        ]
+      }
+    }
+  },
+  "task_check_report": {
+    "payload": {
+      "report": {
+        "checkedAt": "2026-12-25T01:12:31Z",
+        "exitCode": 0,
+        "logTail": [
+          "KINHIN_CHECK tool=echo state=found",
+          "KINHIN_CHECK run=started",
+          "all good",
+          "KINHIN_CHECK run=exit code=0"
+        ],
+        "passed": true,
+        "runStatus": "succeeded",
+        "summary": "1 tool found · the run succeeded",
+        "tools": [
+          {
+            "command": "echo",
+            "state": "found"
+          }
+        ]
+      }
+    }
+  },
+  "report_missing": {
+    "payload": {
+      "report": {
+        "checkedAt": "2026-12-25T01:12:31Z",
+        "exitCode": 127,
+        "logTail": [
+          "KINHIN_CHECK tool=no-such-tool state=missing",
+          "KINHIN_CHECK run=started",
+          "/bin/sh: 16: no-such-tool: not found",
+          "KINHIN_CHECK run=exit code=127"
+        ],
+        "passed": false,
+        "runReason": {
+          "code": 127,
+          "kind": "exited",
+          "message": "exited with code 127"
+        },
+        "runStatus": "failed",
+        "summary": "missing no-such-tool · the run failed (exit 127)",
+        "tools": [
+          {
+            "command": "no-such-tool",
+            "state": "missing"
+          }
+        ]
+      }
+    }
+  },
+  "report_failed": {
+    "payload": {
+      "report": {
+        "checkedAt": "2026-12-25T01:12:31Z",
+        "exitCode": 3,
+        "logTail": [
+          "KINHIN_CHECK tool=echo state=found",
+          "KINHIN_CHECK tool=exit state=found",
+          "KINHIN_CHECK run=started",
+          "oh no"
+        ],
+        "passed": false,
+        "runReason": {
+          "code": 3,
+          "kind": "exited",
+          "message": "exited with code 3"
+        },
+        "runStatus": "failed",
+        "summary": "all 2 tools found · the run failed (exit 3)",
+        "tools": [
+          {
+            "command": "echo",
+            "state": "found"
+          },
+          {
+            "command": "exit",
+            "state": "found"
+          }
+        ]
+      }
+    }
+  },
+  "report_no_secret": {
+    "payload": {
+      "report": {
+        "checkedAt": "2026-12-25T01:12:32Z",
+        "logTail": [],
+        "passed": false,
+        "runReason": {
+          "kind": "failed",
+          "message": "secrets not stored: TOKEN (nowhere); store each with `kinhin task set-secret ITEM`"
+        },
+        "runStatus": "failed",
+        "summary": "1 tool not probed · the run failed (exit ?)",
+        "tools": [
+          {
+            "command": "true",
+            "state": "unchecked"
+          }
+        ]
+      }
+    }
+  },
+  "report_unknown": {
+    "error": "there is no report of a check 'none': it broke off, or the daemon was restarted"
+  },
+  "check_refused": {
+    "error": "config: task.name must be letters, digits, '.', '_' or '-' (at most 64 characters, not starting with '.'), got 'a b'"
+  }
+}

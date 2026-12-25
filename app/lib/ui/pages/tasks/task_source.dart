@@ -1,16 +1,17 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../desktop/desktop.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../schema/host_info.dart';
-import '../../../schema/tasks.dart';
 import '../../../state/task_form_controller.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
 import '../../theme/colors.dart';
 import '../../words/common_words.dart';
 import 'task_rows.dart';
+import 'task_text.dart';
 
 /// The file or folder that fills the form in, and what the daemon found there.
 class TaskSource extends StatelessWidget {
@@ -80,12 +81,28 @@ class TaskSource extends StatelessWidget {
           if (analysis.tools.isEmpty) Note(t.noTools),
           for (final warning in analysis.warnings) Note(warning, color: colors.warn),
         ],
+        if (form.draft.overwritten case final fields when fields.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Note(t.replaced(fields: fields.map(context.t.proposedField).join(', ')), color: colors.warn),
+              ),
+              AppButton(
+                t.putBack,
+                small: true,
+                onPressed: form.isFree ? () => form.change((draft) => draft.restore()) : null,
+              ),
+            ],
+          ),
       ],
     );
   }
 
   /// Where the need for [tool] comes from, after what installs it.
-  static String _origin(BuildContext context, NeededTool tool) {
+  static String _origin(BuildContext context, TaskAnalyzeReplyTool tool) {
     final t = context.t.tasks.form.source;
     final source = switch (tool.calledAs) {
       final command? => t.called(command: command),

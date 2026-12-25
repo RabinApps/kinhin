@@ -1,3 +1,6 @@
+import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 /// The start of a config.yaml with a forge that nothing asks, because the fleet stays stopped.
 const quietFleet = '''
 version: 1
@@ -26,3 +29,20 @@ tasks:
     schedule: {cron: "0 2 * * *", timezone: Europe/Berlin}
     env: {PLACE: "https://me:hunter3secret@example.com/y", PLAIN: a}
 ''';
+
+/// What a check found: a run that ended with [status].
+TaskCheckResult checkResult(
+  TaskRunRecordStatus status, {
+  List<TaskCheckResultTool> tools = const [],
+  int? exitCode,
+  TaskRunRecordReason? reason,
+}) => TaskCheckResult(
+  checkedAt: reportDate(DateTime.utc(2026, 7)),
+  tools: tools,
+  runStatus: status,
+  runReason: reason,
+  exitCode: exitCode,
+  passed: status == TaskRunRecordStatus.succeeded,
+  summary: '',
+  logTail: const [],
+);

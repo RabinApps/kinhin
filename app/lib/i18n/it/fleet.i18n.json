@@ -56,12 +56,15 @@
     "starting": "Avvio della flotta… (controlli disattivati)",
     "stopping": "Arresto della flotta… (controlli disattivati)",
     "startDaemon": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` nel Terminale per avviarlo.",
+    "startDaemonMachine": "Questa build di kinhin non può installare il daemon in background. Esegui `kinhin daemon` in un terminale per avviarlo.",
     "configProblem": "La modifica alla configurazione è stata salvata ma non applicata: {reason}. La flotta usa ancora la configurazione precedente.",
-    "updateDaemon": "Esegui `kinhin daemon install` nel Terminale per usare la versione di questa app."
+    "updateDaemon": "Esegui `kinhin daemon install` nel Terminale per usare la versione di questa app.",
+    "updateDaemonMachine": "Esegui `kinhin daemon install` in un terminale per usare la versione di questa app."
   },
   "deleteInstance": {
     "title": "Eliminare {id}?",
-    "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato."
+    "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato.",
+    "messageMachine": "Questo arresta l’istanza e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato."
   },
   "summary": {
     "counters": "Coda {queue} · Desiderati {desired} · Limite {cap}",
@@ -117,8 +120,11 @@
     "waiting": "in attesa da {time}",
     "more": "altri {n}",
     "noForges": "Nessun forge collegato — la coda sarà sempre vuota.",
+    "none": "Nessun job in attesa.",
     "pinnedNote": "I job fissati hanno la priorità sul prossimo slot VM libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.",
+    "pinnedNoteMachine": "I job fissati hanno la priorità sul prossimo slot di istanza libero quando il loro runtime può accoglierlo. È sempre la forge a scegliere quale job prende un runner.",
     "dragNote": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot VM libero. È sempre la forge a scegliere quale job prende un runner.",
+    "dragNoteMachine": "Trascina i job fissati per scegliere quale runtime ha la priorità sul prossimo slot di istanza libero. È sempre la forge a scegliere quale job prende un runner.",
     "move": "Sposta {name}"
   },
   "daemonBadge": "daemon in background",

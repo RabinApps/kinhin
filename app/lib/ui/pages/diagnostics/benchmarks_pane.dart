@@ -13,6 +13,7 @@ import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
 import '../../components/live.dart';
+import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
@@ -72,6 +73,7 @@ class _SetupCard extends StatelessWidget {
   /// Asks first, because a benchmark pauses the fleet.
   Future<void> _run(BuildContext context) async {
     final t = context.t.diagnostics.benchmarks;
+    final onMac = context.isOnMac;
     final controller = context.read<BenchmarksController>();
     final fleet = context.read<FleetController>();
     await fleet.refresh();
@@ -84,7 +86,10 @@ class _SetupCard extends StatelessWidget {
       context,
       title: t.confirmTitle,
       message: [
-        if (live > 0) t.confirmLive(n: live) else t.confirmIdle,
+        if (live > 0)
+          (onMac ? t.confirmLive(n: live) : t.confirmLiveMachine(n: live))
+        else
+          (onMac ? t.confirmIdle : t.confirmIdleMachine),
         if (controller.isLong) t.toolchainsWarning,
       ].join('\n\n'),
       confirm: t.confirm,
@@ -111,7 +116,7 @@ class _SetupCard extends StatelessWidget {
     return AppCard(
       widthClass: widthClass,
       title: t.benchmarks.title,
-      subtitle: daemonOnMac(context) ? t.benchmarks.subtitleMac : t.benchmarks.subtitleMachine,
+      subtitle: context.onMac ? t.benchmarks.subtitleMac : t.benchmarks.subtitleMachine,
       children: [
         if (report != null)
           Note(

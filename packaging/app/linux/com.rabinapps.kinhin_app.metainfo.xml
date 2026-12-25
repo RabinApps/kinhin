@@ -27,7 +27,6 @@
   <icon type="stock">com.RabinApps.kinhin_app</icon>
   <url type="homepage">https://kinhin.dev</url>
   <url type="bugtracker">https://github.com/RabinApps/kinhin/issues</url>
-  <url type="vcs-browser">https://github.com/RabinApps/kinhin</url>
   <provides>
     <binary>kinhin</binary>
   </provides>

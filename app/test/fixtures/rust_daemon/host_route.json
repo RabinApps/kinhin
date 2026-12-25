@@ -74,7 +74,7 @@
       },
       "host": {
         "memoryTotalGB": 15.7099609375,
-        "memoryUsedGB": 0.669921875
+        "memoryUsedGB": 0.572265625
       },
       "jobCapacity": 1,
       "paused": false,
@@ -230,7 +230,7 @@
       },
       "checks": [
         {
-          "detail": "4 cores · 15 GB RAM · 47 GB free disk",
+          "detail": "4 cores · 15 GB RAM · 44 GB free disk",
           "id": "arch",
           "ok": true,
           "title": "Linux host"
@@ -282,7 +282,7 @@
       },
       "host": {
         "arm64": false,
-        "freeDiskGB": 47,
+        "freeDiskGB": 44,
         "logicalCores": 4,
         "memoryGB": 15
       },
@@ -491,6 +491,7 @@
   },
   "isolation_status": {
     "payload": {
+      "accountRefusals": [],
       "engine": [
         {
           "detail": "22.24.0",
