@@ -150,6 +150,35 @@ async fn what_a_crash_left_behind_is_removed_and_nothing_else() {
     );
 }
 
+/// A VM of a killed benchmark kept one of the two places of a real Mac until the next one.
+#[tokio::test(start_paused = true)]
+async fn a_daemon_that_starts_removes_only_what_its_own_runs_left() {
+    let rig = rig();
+    let docker = &rig.guests.docker;
+    let (own, foreign) = (id("kinhin-bench-beef-1"), id("kinhin-bench-cafe-1"));
+    for id in [&own, &foreign] {
+        docker.set_state(id, InstanceState::Running);
+    }
+    let removed = || docker.control().subjects(RuntimeOperation::Teardown);
+    rig.bench.clear_up().await;
+    assert_eq!(removed(), [""; 0], "no run of this kinhin is unfinished");
+
+    let killed = rig.bench.folder.join("bench-20261225-180000-beef");
+    let kept = rig.bench.folder.join("bench-20261225-170000-0001");
+    for folder in [&killed, &kept] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::create_dir_all(rig.bench.lock.parent().unwrap()).unwrap();
+    let held = FileLock::acquire(&*rig.os, &rig.bench.lock, IfHeld::Fail).unwrap();
+    rig.bench.clear_up().await;
+    assert_eq!(removed(), [""; 0], "one goes on");
+
+    drop(held);
+    rig.bench.clear_up().await;
+    assert_eq!(removed(), [own.as_str()]);
+    assert!(!killed.exists() && kept.exists());
+}
+
 #[tokio::test(start_paused = true)]
 async fn waiting_for_the_fleet_can_be_cancelled() {
     let mut rig = rig();

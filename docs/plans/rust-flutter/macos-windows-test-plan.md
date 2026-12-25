@@ -317,10 +317,10 @@ Benchmarks, containers and `cleanup` on the same Mac, 2026-12-25, with a debug b
 
 - `bench boot` and `bench casual` measured a macOS VM (ready after about 20 s) and Apple container (0.7 s). `large` ran in Apple container. `xcode` was skipped, because the image has no Xcode.
 - With jobs running, a benchmark without `--yes` was refused. With it, a job that came meanwhile waited and ended green afterwards. A second benchmark was refused.
-- Ctrl-C removed the VM. After the daemon was killed, the next benchmark removed the VM that was left. Until then that VM runs on and has one of the two places for macOS VMs, also when a daemon starts again.
+- Ctrl-C removed the VM. After the daemon was killed, the next benchmark removed the VM that was left. Until then that VM runs on and has one of the two places for macOS VMs, also when a daemon starts again. **Fixed since**, not yet seen on a Mac: a daemon that starts removes it.
 - `container_stop`, `container_restart` and `container_delete` refused the container of a running job. A container and a volume that kinhin did not make were stopped, started and deleted.
-- `cleanup` left the instances of a daemon alone. **Open:** with another support folder, `cleanup --image` lists the `kinhin-firewall-init` images of the kinhin beside it, because it knows them by name only. Only a
-  dry run was done.
+- `cleanup` left the instances of a daemon alone. With another support folder, `cleanup --image` lists the `kinhin-firewall-init` images of the kinhin beside it, because it knows them by name only. Only a
+  dry run was done. That stays so: the image is named after its content, all of them share it, and whoever needs it next builds it again.
 - `status`, `watch`, `jobs`, `queue`, `pipeline`, `runtimes` and `mcp` answered with real jobs.
 
 ## 6. Windows

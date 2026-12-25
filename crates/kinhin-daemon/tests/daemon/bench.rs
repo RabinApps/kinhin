@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use kinhin_daemon::Client;
-use kinhin_domain::RuntimeId;
+use kinhin_domain::{InstanceNaming, InstanceState, RuntimeId};
 use kinhin_features::bench::default_options;
 use kinhin_schema::rpc::{
     BenchmarkOptions, BenchmarkOutcome, BenchmarkRunStatus, BenchmarkRunStatusState as State, FleetStatus,
@@ -186,5 +186,19 @@ async fn a_fleet_with_instances_is_only_paused_when_that_was_agreed() {
     let error = run.error.unwrap();
     assert!(error.contains("1 live"), "{error}");
     assert!(!daemon.status().await.paused);
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_daemon_removes_what_a_killed_one_measured() {
+    let world = with_images(World::new());
+    std::fs::create_dir_all(world.file("bench/bench-20261225-180000-beef")).unwrap();
+    let left = InstanceNaming::default().instance_id("kinhin-bench-beef-1").unwrap();
+    world.outside.runtime.set_state(&left, InstanceState::Running);
+    let daemon = world.start().await;
+    let is_gone = async || !world.file("bench/bench-20261225-180000-beef").exists();
+    until("the leftovers are gone", is_gone).await;
+    let removed = world.outside.runtime.control().subjects(RuntimeOperation::Teardown);
+    assert_eq!(removed, ["kinhin-bench-beef-1"]);
     daemon.end().await.unwrap();
 }

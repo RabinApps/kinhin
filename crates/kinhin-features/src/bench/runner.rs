@@ -1,6 +1,7 @@
 //! A run from its first question to its report. It takes away what it made however it ends. `BenchmarkRunner.swift`.
 
 use std::io::ErrorKind;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
@@ -10,7 +11,7 @@ use kinhin_domain::bench::{
     BenchmarkOptions, BenchmarkOptionsSuite as Suite, BenchmarkReport, BenchmarkReportHost, BenchmarkReportSetup,
     BenchmarkSuiteResult,
 };
-use kinhin_domain::{HostArch, HostOs, RuntimeId, Timestamp};
+use kinhin_domain::{HostArch, HostOs, Runtime, RuntimeId, Timestamp};
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
@@ -24,6 +25,9 @@ use super::store::{short, stamp};
 use super::{Bench, BenchError, COMPONENT, FleetLoad, on_disk};
 use crate::tasks::random_id;
 
+/// What the names of runs begin with.
+const RUN: &str = "bench-";
+
 impl Bench {
     /// A name for the next run: `bench-20261008-142530-a3f1`. Its end is in the names of its instances.
     ///
@@ -34,7 +38,7 @@ impl Bench {
             what: "the name of the run",
             why: error.to_string(),
         })?;
-        Ok(format!("bench-{}-{end}", stamp(self.now(), &TimeZone::system())))
+        Ok(format!("{RUN}{}-{end}", stamp(self.now(), &TimeZone::system())))
     }
 
     fn now(&self) -> Timestamp {
@@ -121,7 +125,7 @@ impl Bench {
         progress.phase("cleaning up");
         run.instances.release_all(&self.log).await;
         if !options.keep {
-            self.remove_scratch(&run).await;
+            self.remove_files(run.scratch.clone()).await;
         }
         hold.resume(self).await;
         let suites = suites?;
@@ -145,26 +149,66 @@ impl Bench {
         })
     }
 
-    /// Removes the instances of a benchmark that did not get to do that itself.
-    async fn sweep(&self, statuses: &Statuses) {
-        let prefix = self.prefix();
-        for guests in statuses.values().filter_map(|status| status.place()?.runtime()) {
-            for id in guests.existing_instance_ids().await.unwrap_or_default() {
-                if !id.as_str().starts_with(&prefix) {
-                    continue;
-                }
-                self.log
-                    .warn(COMPONENT, &format!("removing leftover benchmark instance {id}"));
-                if let Err(error) = guests.teardown(&id).await {
-                    let text = format!("removing leftover benchmark instance failed: {error}");
-                    self.log.warn(id.as_str(), &text);
-                }
+    /// Removes what is left of the benchmarks of this kinhin that were killed: a VM would keep one of the two places of a Mac
+    /// until the next benchmark. Another kinhin on this machine can measure right now, with instances that are named alike.
+    /// So only those count that belong to a run whose files are here.
+    pub async fn clear_up(&self) {
+        let runs = self.unfinished_runs();
+        if runs.is_empty() {
+            return;
+        }
+        // One that goes on removes its own, and has files here too.
+        let Ok(_only_one) = self.lock() else { return };
+        let runtimes = [RuntimeId::Docker, RuntimeId::AppleContainer, RuntimeId::Tart];
+        let places: Vec<_> = runtimes
+            .into_iter()
+            .filter_map(|runtime| self.place(runtime, &self.folder).ok())
+            .collect();
+        for run_id in runs {
+            let prefix = format!("{}{}-", self.prefix(), short(&run_id));
+            let mut found = 0;
+            for guests in places.iter().filter_map(Place::runtime) {
+                found += self.remove_leftovers(guests, &prefix).await;
+            }
+            // The files of a run without instances were kept for the user.
+            if found > 0 {
+                self.remove_files(self.folder.join(run_id)).await;
             }
         }
     }
 
-    async fn remove_scratch(&self, run: &Run<'_>) {
-        let (os, folder) = (Arc::clone(&self.os), run.scratch.clone());
+    /// The names of the runs whose files are still here.
+    fn unfinished_runs(&self) -> Vec<String> {
+        // Before the first run there is no folder.
+        let names = self.os.read_dir(&self.folder).unwrap_or_default();
+        let names = names.into_iter().filter_map(|name| name.into_string().ok());
+        names.filter(|name| name.starts_with(RUN)).collect()
+    }
+
+    /// Removes the instances of a benchmark that did not get to do that itself.
+    async fn sweep(&self, statuses: &Statuses) {
+        for guests in statuses.values().filter_map(|status| status.place()?.runtime()) {
+            self.remove_leftovers(guests, &self.prefix()).await;
+        }
+    }
+
+    /// Removes the instances whose names begin with `prefix`, and says how many there were.
+    async fn remove_leftovers(&self, guests: &dyn Runtime, prefix: &str) -> usize {
+        let ids = guests.existing_instance_ids().await.unwrap_or_default();
+        let ids: Vec<_> = ids.into_iter().filter(|id| id.as_str().starts_with(prefix)).collect();
+        for id in &ids {
+            self.log
+                .warn(COMPONENT, &format!("removing leftover benchmark instance {id}"));
+            if let Err(error) = guests.teardown(id).await {
+                let text = format!("removing leftover benchmark instance failed: {error}");
+                self.log.warn(id.as_str(), &text);
+            }
+        }
+        ids.len()
+    }
+
+    async fn remove_files(&self, folder: PathBuf) {
+        let os = Arc::clone(&self.os);
         // It fails only when the process ends.
         let removed = on_disk(move || super::host::remove_folder(&*os, &folder)).await;
         if let Some(Err(error)) = removed {

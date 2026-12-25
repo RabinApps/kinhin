@@ -163,6 +163,26 @@ fn sweep<L>(workshop: &Workshop, what: &'static str, marker: &str, look: L) -> S
     }
 }
 
+/// Starts what clears up now and then, until `end` is cancelled.
+fn start_sweeping(workshop: &Workshop, service: &Arc<Service>, end: &CancellationToken) -> JoinSet<()> {
+    let mut sweeping = JoinSet::new();
+    let look = Arc::clone(service);
+    let pulled = sweep(workshop, "Tart's OCI cache", "tart-cache-sweep", move || {
+        look.pulled_images()
+    });
+    sweeping.spawn(pulled.run(end.clone()));
+    let look = Arc::clone(service);
+    let downloads = sweep(workshop, "the toolchain cache", "toolchain-cache-sweep", move || {
+        look.toolchain_downloads()
+    });
+    sweeping.spawn(downloads.run(end.clone()));
+    let (look, end) = (Arc::clone(service), end.clone());
+    sweeping.spawn(async move {
+        end.run_until_cancelled(look.clear_up_benchmarks()).await;
+    });
+    sweeping
+}
+
 /// Writes out the log. Nothing is left to say when that breaks down: it is where one would say it.
 async fn close_log(log: &Log, writing: JoinHandle<()>) {
     log.close();
@@ -220,17 +240,7 @@ async fn serve(
     // the instances ends it.
     let _ = stop.run_until_cancelled(service.open()).await;
     // Not before the fleet had its chance to start: the first look comes at once.
-    let mut sweeping = JoinSet::new();
-    let look = Arc::clone(&service);
-    let pulled = sweep(&workshop, "Tart's OCI cache", "tart-cache-sweep", move || {
-        look.pulled_images()
-    });
-    sweeping.spawn(pulled.run(end_tasks.clone()));
-    let look = Arc::clone(&service);
-    let downloads = sweep(&workshop, "the toolchain cache", "toolchain-cache-sweep", move || {
-        look.toolchain_downloads()
-    });
-    sweeping.spawn(downloads.run(end_tasks.clone()));
+    let mut sweeping = start_sweeping(&workshop, &service, &end_tasks);
     let served = match doorway.open().await {
         Ok(listener) => {
             log.info("daemon", &format!("serving RPC on {}", socket.display()));
@@ -255,7 +265,7 @@ async fn serve(
         timeout(DETACH, tasks_end),
         timeout(DETACH, jobs.end()),
         timeout(DETACH, benchmarks.end()),
-        timeout(DETACH, sweeping.join_next()),
+        timeout(DETACH, async { while sweeping.join_next().await.is_some() {} }),
     );
     if detached.is_err() {
         log.warn(

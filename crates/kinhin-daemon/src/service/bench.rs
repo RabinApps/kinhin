@@ -37,6 +37,17 @@ impl Service {
         Answer::with(&BenchStartReply { run_id })
     }
 
+    /// Removes what a benchmark of a daemon left that was killed. Without a config there is nothing to look with.
+    pub(crate) async fn clear_up_benchmarks(&self) {
+        let made = self.workshop.away(|workshop| {
+            let config = workshop.config().ok()?;
+            workshop.bench(config, None).ok()
+        });
+        if let Ok(Some(bench)) = made.await {
+            bench.clear_up().await;
+        }
+    }
+
     /// The runs that left a report, the newest first.
     pub(super) async fn bench_reports(&self) -> Result<Answer, Refusal> {
         let reports = self.workshop.away(|workshop| workshop.bench_reports().list()).await;

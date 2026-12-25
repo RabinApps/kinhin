@@ -78,3 +78,12 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   the engine's look and its cleanup. Now it passes 600 times in a row.
 - *Found on the way:* reading the Swift code this closely turned up dozens of its bugs, listed in [swift-bugs.md](swift-bugs.md).
 - *Not tried yet:* Tart and Apple container with the new commands on a Mac, and a Windows PC of a real user.
+
+### 2026-12-25: what a real Mac and a real Windows said to it
+
+- **The daemon as a Windows task works with the real Task Scheduler** (`4adc4bd4`): on GitHub's Windows machine the installer's test installed,
+  restarted and removed it. *Not tried yet:* a logon on somebody's own PC.
+- **A killed benchmark no longer blocks a Mac.** On a real Mac the VM of a benchmark stayed when its daemon was killed, and kept one of the two places
+  that Apple allows until the next benchmark. Now the next daemon removes it.
+  *Learned:* the names alone would have been the wrong guide, because another kinhin on the same Mac can be measuring at that moment. So only
+  instances count that belong to a run whose files are in kinhin's own folder.
