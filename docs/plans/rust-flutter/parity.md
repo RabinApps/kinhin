@@ -46,7 +46,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 
 - `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
 - **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"
-  can now use `task_analyze` and `task_check`, which the Rust daemon has; the app was not tried with them yet. Neither app deletes a task; that is done in `config.yaml`.
+  use `task_analyze` and `task_check`, tried with folders, a script, checks on the machine itself, and a daemon that dies during one. A check in Docker is not tried. Neither app deletes a task; that is done in `config.yaml`.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
 
 ## 4. Isolation and sandboxes
