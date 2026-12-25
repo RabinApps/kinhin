@@ -228,10 +228,15 @@ impl Cleanup {
         let clear = move |workshop: &Workshop| {
             let folder = workshop.toolchain_cache(config.as_ref());
             let is_own = folder == workshop.paths.default_toolchain_cache();
-            ToolchainCache::new(folder).clear(|name| is_own || is_project_key(name), is_dry)
+            ToolchainCache::new(folder).clear(|name| may_go(is_own, name), is_dry)
         };
         self.workshop.away(clear).await
     }
+}
+
+/// Whether the part `name` of a cache folder may go, which kinhin's own folder is or not.
+fn may_go(is_own: bool, name: &str) -> bool {
+    is_own || is_project_key(name)
 }
 
 fn files_left(count: usize) -> Option<String> {
@@ -245,6 +250,12 @@ fn busy() -> Refusal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_of_the_user_gives_only_what_kinhin_names() {
+        assert!(may_go(true, "npm") && may_go(false, "p0123456789abcdef"));
+        assert!(!may_go(false, "photos"));
+    }
 
     #[test]
     fn files_that_stay_are_counted() {

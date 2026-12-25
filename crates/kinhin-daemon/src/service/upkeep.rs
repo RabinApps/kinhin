@@ -6,7 +6,7 @@ use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::Repaired;
 use kinhin_core::log::Log;
 use kinhin_schema::rpc::CredentialRepairReply;
-use tokio::sync::{Mutex, MutexGuard};
+use tokio::sync::Mutex;
 
 use super::Service;
 use crate::fleet_status::number;
@@ -30,20 +30,27 @@ impl Service {
                 ..outcome(&[], None)
             });
         }
-        let _turn = turn(&self.repair)?;
-        let tokens = self.workshop.repair_tokens().await;
-        let (kinhin, commands) = (
-            self.workshop.outside.task_supervisor(),
-            self.workshop.outside.task_commands(),
-        );
-        Answer::with(&confirmed(tokens, &kinhin, &*commands, self.log()).await?)
+        let work = async {
+            let tokens = self.workshop.repair_tokens().await;
+            let (kinhin, commands) = (
+                self.workshop.outside.task_supervisor(),
+                self.workshop.outside.task_commands(),
+            );
+            confirmed(tokens, &kinhin, &*commands, self.log()).await
+        };
+        alone(&self.repair, work).await
     }
 }
 
-/// A second round would only ask the user the same questions again.
-fn turn(repair: &Mutex<()>) -> Result<MutexGuard<'_, ()>, Refusal> {
+/// Answers with what comes of `work`, unless another repair goes on: a second round would only ask the user the same
+/// questions again.
+async fn alone(
+    repair: &Mutex<()>,
+    work: impl Future<Output = Result<CredentialRepairReply, Refusal>>,
+) -> Result<Answer, Refusal> {
     let text = "the tokens are being read already: answer the question of the system first, if there is one";
-    repair.try_lock().map_err(|_| Refusal::new(text))
+    let _turn = repair.try_lock().map_err(|_| Refusal::new(text))?;
+    Answer::with(&work.await?)
 }
 
 /// What came of a repair that found `tokens`, after a new process of the command `kinhin` read them too.
@@ -136,6 +143,16 @@ mod tests {
         assert_eq!(found, expected);
     }
 
+    #[tokio::test]
+    async fn one_repair_goes_on_at_a_time() {
+        let repair = Mutex::new(());
+        let work = async || Ok(outcome(&[token("a", false, true)], None));
+        assert!(alone(&repair, work()).await.is_ok());
+        let _goes_on = repair.try_lock().unwrap();
+        let why = alone(&repair, work()).await.unwrap_err();
+        assert!(why.reason().contains("already"));
+    }
+
     /// No test may touch the store of Windows, so what comes after it is tried by itself.
     #[tokio::test]
     async fn the_tokens_are_read_again_in_a_new_process() {
@@ -168,15 +185,5 @@ mod tests {
         let locked = Refusal::new("locked");
         assert_eq!(ask(Err(locked.clone())).await, Err(locked));
         assert_eq!(runner.calls().len(), 3);
-    }
-
-    #[test]
-    fn the_user_is_asked_once_at_a_time() {
-        let repair = Mutex::new(());
-        let first = turn(&repair);
-        assert!(first.is_ok());
-        assert!(turn(&repair).unwrap_err().reason().contains("already"));
-        drop(first);
-        assert!(turn(&repair).is_ok());
     }
 }

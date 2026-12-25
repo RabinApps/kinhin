@@ -91,3 +91,5 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   removed while its file was still open, which Windows refuses. The update's lock was also let go before the folder was gone.
   *Learned:* taking a value apart in Rust turns the order around in which its parts go. The order of the fields, which was right, did not count any more.
   *Not run at the time of writing:* the fix on Windows itself; the next CI run shows it.
+- **Windows has run the fix**: all 4,305 tests passed on GitHub's Windows machine (`b27593b0`), the one for the cancelled update among them.
+  The coverage check then named four small spots that no test reaches on Windows. They are functions of their own now, with tests for every system.
