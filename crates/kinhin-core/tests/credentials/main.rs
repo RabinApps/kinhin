@@ -2,8 +2,8 @@
 //! store), `KeychainAccountNameTests` and `KeychainRepairAccountsTests` in Swift.
 //!
 //! No test reaches a real store: files are in a temporary directory, and `PATH` leads only to a stand-in for
-//! `systemd-creds`, never to the one of this host. Entries in the Windows Credential Manager belong to a service of the
-//! test's own.
+//! `systemd-creds`, never to the one of this host. Entries in the Windows Credential Manager and in the login keychain
+//! belong to a service of the test's own.
 #![cfg(test)]
 
 #[cfg(unix)]
@@ -18,6 +18,8 @@ mod fake_creds;
 mod fake_keyring;
 #[cfg(unix)]
 mod faults;
+#[cfg(target_os = "macos")]
+mod keychain;
 mod keyring;
 #[cfg(unix)]
 mod keys;

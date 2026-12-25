@@ -100,7 +100,7 @@ async fn a_token_is_needed() {
     let mut world = World::new();
     world.environment.clear();
     world.platform = Platform::MacOs;
-    assert_reason(world, SetupProblem::Other, "cannot keep tokens on macOS yet").await;
+    assert_reason(world, SetupProblem::Other, "cannot keep tokens on macOS").await;
 }
 
 #[tokio::test]
