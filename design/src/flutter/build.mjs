@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const design = resolve(here, "../..");
 const FIG = join(design, "kinhin-flutter.fig");
 const OUT = join(design, "exports/flutter");
-const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js", "unchecked.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+const src = ["lib.js", "screens.js", "tokens.js", "sheets.js", "narrow.js", "wide.js", "launch.js", "updates.js", "daemon.js", "setup.js", "unchecked.js", "answers.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
 
 // [frame name, call expression, theme, width, height, row]. Only pages that exist in the app (see design/kinhin-app.fig): Fleet, Tasks,
 // Runtimes, Accounts, Toolchains, Isolation, Diagnostics (6 tabs), Settings, the setup wizard, sheets and the menu bar.
@@ -75,6 +75,11 @@ for (const theme of ["light", "dark"]) {
   add("Accounts / Refused by the daemon", "forgeRefusal(1000)", 1000, 700, 36); add("Diagnostics / Health on Linux", "doctorLinux(1000, 0)", 1000, 1100, 36); add("Diagnostics / Isolation tab on Linux", "doctorLinux(1000, 1)", 1000, 800, 36);
   add("Runtimes / Docker on Intel", "dockerOnIntel(1000)", 1000, 420, 36);
   n("Isolation Linux sandbox missing", "isolationLinux(350, false)", 2400, 37); n("Add Route host on Linux", "hostRoute(350)", 520, 37); n("Accounts refused by the daemon", "forgeRefusal(350)", 900, 37); n("Diagnostics Health on Linux", "doctorLinux(350, 0)", 1600, 37); n("Diagnostics Isolation tab on Linux", "doctorLinux(350, 1)", 1200, 37);
+  // What newer daemons answer, and words where the daemon or an administrator decides. Rows 38 and 39, after everything else.
+  const answers = [["Diagnostics / Health with Apple container", "doctorAnswers", 700], ["Diagnostics / Logs matching", "logsFound", 560], ["Diagnostics / Tools unavailable", "toolsUnavailable", 560], ["Isolation / Waiting and removal", "isolationAnswers", 1300],
+    ["Settings / Remove sandbox users", "settingsRemoval", 560], ["Fleet / Paused and empty", "fleetQuiet", 560], ["Runtimes / Apple container", "appleContainer", 560], ["Settings / Words on Linux", "settingsLinux", 560]];
+  for (const [name, fn, h] of answers) { add(name, `${fn}(1000)`, 1000, h, 38); n(name.replace(" / ", " "), `${fn}(350)`, h, 39); }
+  add("Confirm / Reset with sandbox users", "resetByHand(480)", 480, 420, 38); n("Confirm reset with sandbox users", "resetByHand(330)", 480, 39); n("Setup broken config", "setupBroken()", 560, 39);
 }
 const filter = process.argv.slice(2);
 const only = (n) => !filter.length || filter.some((f) => n.toLowerCase().startsWith(f.toLowerCase()));
