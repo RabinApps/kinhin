@@ -175,6 +175,8 @@ fn a_file_with_hardly_anything_has_the_defaults() {
         ]
     );
     assert_eq!(notes("image: mine"), <[&str; 0]>::default());
+    let without_tart = "docker: {image: runner}\nruntimes: {default: docker, tart: {enabled: false}}";
+    assert_eq!(notes(without_tart), <[&str; 0]>::default());
     // Nothing else runs macOS.
     for os in [HostOs::Linux, HostOs::Windows] {
         let loaded = load_with("labels: [x]\ndocker: {image: runner}", os, &Disk::default());

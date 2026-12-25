@@ -134,8 +134,8 @@ fn examine(text: &str, facts: &Facts) -> std::result::Result<(Loaded, Findings),
     let warnings = check_schema(&written, &document, &mut findings);
     let config = read(&written, facts, &mut findings);
     let mut notes = Vec::new();
-    // Swift says so on Linux too, where there are no macOS runners.
-    if written.image.is_none() && facts.host.os == HostOs::MacOs {
+    // Swift says so on Linux too, and with Tart switched off, where there are no macOS runners.
+    if written.image.is_none() && config.tart_enabled && facts.host.os == HostOs::MacOs {
         notes.push(format!(
             "image: is not set, so macOS runners use the default image '{DEFAULT_IMAGE}'; set image: to name the image \
              you prepared"
