@@ -153,6 +153,7 @@ void main() {
   test('a broken tool says how to repair it', () {
     final report = DoctorReport(
       _reply(
+        checks: const [DoctorReplyCheck(id: 'clt', title: 'clt', ok: false, detail: 'not installed')],
         toolchainCache: const DoctorReplyToolchainCache(root: '/cache', sharedWithRunners: true, totalBytes: 0),
         tart: const DoctorReplyTart(
           ok: false,
@@ -169,10 +170,9 @@ void main() {
           fix: 'pull it',
         ),
       ),
-      commandLineTools: const ToolCheck(ok: false, state: 'missing', fix: 'xcode-select --install'),
     );
     final rows = health(report);
-    expect(_row(rows, 'Command Line Tools'), 'bad | missing / xcode-select --install');
+    expect(_row(rows, 'Command Line Tools'), 'bad | not installed');
     expect(_row(rows, 'Tart (macOS VMs)'), r'bad | unsigned | $ reinstall it');
     expect(_row(rows, 'Base image (macOS VMs)'), 'bad | base — pull it | gone');
     expect(_row(rows, 'Toolchain cache'), 'bad | 0 KB cached — shared with runners but empty (run image prepare)');
@@ -203,7 +203,7 @@ void main() {
     );
     final rows = health(report);
     expect(rows.map((row) => row.title), [
-      'Host', 'Tart (macOS VMs)', 'image', 'Apple container (Linux)', 'container-kernel', 'Docker (Linux)', //
+      'Host', 'storage-tart_home', 'Tart (macOS VMs)', 'image', 'Apple container (Linux)', 'container-kernel', 'Docker (Linux)', //
       'room-docker', 'Isolation & transport',
     ]);
     expect(_row(rows, 'Tart (macOS VMs)'), 'bad | only needed for macOS jobs');
@@ -211,6 +211,46 @@ void main() {
       tart: const DoctorReplyTart(ok: false, state: 'missing', repairCommands: []),
     );
     expect(_row(health(DoctorReport(silent)), 'Tart (macOS VMs)'), 'bad | missing');
+  });
+
+  test('a failing check that nothing else is about is shown in its own words', () {
+    DoctorReplyCheck check(String id, {bool ok = false}) =>
+        DoctorReplyCheck(id: id, title: id, ok: ok, detail: 'run `it`', action: 'an_action_of_tomorrow');
+    List<String> titles(DoctorReply reply) => [for (final problem in DoctorReport(reply).otherProblems) problem.title];
+    const scripts = ['docker-provision-script', 'container-provision-script-own', 'image-provision-script-web'];
+    const unknown = ['daemon-task', 'arch', ...scripts, 'something-new'];
+    final rows = health(DoctorReport(_reply(checks: [for (final id in unknown) check(id)])));
+    for (final id in unknown) {
+      expect(rows.where((row) => row.title == id), hasLength(1), reason: id);
+      expect(_row(rows, id), 'bad | run it');
+    }
+    expect(titles(_reply(checks: [for (final id in unknown) check(id, ok: true)])), isEmpty);
+
+    // These have a row of their own, or a page.
+    final known = [
+      'clt',
+      'daemon',
+      'docker-cli',
+      'docker-image',
+      'tart',
+      'tart-rollback',
+      'softnet',
+      'image',
+      'image-a',
+    ].followedBy(['room-a', 'container-cli', 'account-token-a', 'config']);
+    expect(titles(_reply(checks: [for (final id in known) check(id)])), isEmpty);
+    // And these have one only with a section, or a reason.
+    final some = [
+      for (final id in ['config', 'base-image', 'host-agent', 'storage-tart_home']) check(id),
+    ];
+    expect(titles(_reply(checks: some)), ['config', 'base-image', 'host-agent', 'storage-tart_home']);
+    final sections = _reply(
+      checks: [...some, check('daemon')],
+      baseImage: const DoctorReplyTartBaseImage(ok: true, pinned: true, state: 'local', reference: 'my-vm'),
+      hostRuntime: const DoctorReplyHostRuntime(ok: false, routes: ['a'], state: 'missing', warning: ''),
+      storage: const [],
+    );
+    expect(titles(sections), isEmpty);
   });
 
   test('says whether Apple container is ready, and what makes its image', () {

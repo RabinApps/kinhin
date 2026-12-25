@@ -55,11 +55,9 @@ extension HealthText on Translations {
       // Why there is no fleet, in the daemon's words.
       for (final check in report.reply.checks)
         if (check.id == 'daemon' && !check.ok) _inItsWords(check),
-      if (report.commandLineTools case final tools?)
-        CheckView(t.clt, [
-          [tools.state, ?tools.version].join(' · '),
-          if (!tools.ok) ?tools.fix,
-        ], ok: tools.ok),
+      for (final check in report.otherProblems) _inItsWords(check),
+      for (final check in report.reply.checks)
+        if (check.id == 'clt') CheckView(t.clt, [check.detail.withoutTicks], ok: check.ok),
       if (tart != null) _tart(tart, report.reply.checks),
       for (final check in report.tartChecks) _inItsWords(check),
       // One that is pinned and there has nothing to say.

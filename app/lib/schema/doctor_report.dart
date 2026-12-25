@@ -5,7 +5,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 /// that nobody looked at it.
 final class DoctorReport {
   /// Creates the report.
-  const DoctorReport(this.reply, {this.commandLineTools, this.sharing, this.registryCache});
+  const DoctorReport(this.reply, {this.sharing, this.registryCache});
 
   /// The daemon's answer to `doctor`. Its `ready` and `checks` say nothing about what [skips].
   final DoctorReply reply;
@@ -18,7 +18,10 @@ final class DoctorReport {
 
   /// What the daemon's list of checks says about Apple container. The section of the reply has all of it but the kernel.
   Iterable<DoctorReplyCheck> get containerChecks => reply.checks.where(
-    (check) => check.id.startsWith('container-') && (reply.container == null || check.id == 'container-kernel'),
+    (check) =>
+        check.id.startsWith('container-') &&
+        !_isScript(check) &&
+        (reply.container == null || check.id == 'container-kernel'),
   );
 
   /// What the daemon's list of checks says about Tart: its program, Softnet and the images of the VMs. What a section of
@@ -27,15 +30,31 @@ final class DoctorReport {
     (check) => switch (check.id) {
       'tart' || 'tart-rollback' => reply.tart == null,
       'softnet' => !hasSoftnet,
-      final id => id == 'image' || id.startsWith('image-'),
+      final id => id == 'image' || (id.startsWith('image-') && !_isScript(check)),
     },
   );
 
   /// The runners that are too big for this machine.
   Iterable<DoctorReplyCheck> get roomChecks => reply.checks.where((check) => check.id.startsWith('room-'));
 
-  /// Apple's Command Line Tools.
-  final ToolCheck? commandLineTools;
+  /// The checks that failed and that nothing else on the page is about, such as one that only a newer daemon has. The
+  /// Accounts page has those of the tokens.
+  Iterable<DoctorReplyCheck> get otherProblems => reply.checks.where((check) => !check.ok && !_hasPlace(check));
+
+  bool _hasPlace(DoctorReplyCheck check) => switch (check.id) {
+    'clt' || 'daemon' || 'docker-cli' || 'docker-image' => true,
+    'tart' || 'tart-rollback' || 'softnet' || 'image' => true,
+    // Then the daemon says it as the reason that there is no fleet.
+    'config' => reply.checks.any((other) => other.id == 'daemon' && !other.ok),
+    'base-image' => reply.tartBaseImage != null,
+    'host-agent' => reply.hostRuntime != null,
+    _ when _isScript(check) => false,
+    final id when id.startsWith('storage-') => reply.storage != null,
+    final id => const ['account-token-', 'container-', 'image-', 'room-'].any(id.startsWith),
+  };
+
+  /// Whether [check] is about a provision script of the config: `docker-provision-script`, or `image-provision-script-NAME`.
+  static bool _isScript(DoctorReplyCheck check) => check.id.contains('-provision-script');
 
   /// What jobs share. The rest of what weakens isolation is in [reply].
   final SharingCheck? sharing;
@@ -94,24 +113,6 @@ extension type const DoctorPart(String raw) {
 
   /// Whether only a Mac can have it.
   bool get isMacOnly => const {commandLineTools, appleContainer, softnet, tart, baseImage}.contains(this);
-}
-
-/// Whether a tool works.
-final class ToolCheck {
-  /// Creates the check.
-  const ToolCheck({required this.ok, required this.state, this.version, this.fix});
-
-  /// Whether it works.
-  final bool ok;
-
-  /// Its state or what is wrong with it, in the daemon's words.
-  final String state;
-
-  /// Its version.
-  final String? version;
-
-  /// The command that repairs it.
-  final String? fix;
 }
 
 /// What jobs share.

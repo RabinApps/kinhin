@@ -89,7 +89,7 @@ void main() {
     behind.settings,
     daemon,
     cli: CliRunner(cli),
-    service: service,
+    service: service ?? FakeDaemonService(null),
     link: link,
     supportDirectory: support.path,
     version: '2.0.0',
