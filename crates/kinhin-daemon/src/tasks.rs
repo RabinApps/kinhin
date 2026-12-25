@@ -18,12 +18,13 @@ use std::time::Duration;
 use kinhin_config::{Docker, Machine};
 use kinhin_core::clock::Clock;
 use kinhin_core::credentials::{self, Account};
+use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::{executable, host};
 use kinhin_domain::{LinuxPlatform, Secret};
 use kinhin_features::alerts::Situation;
 use kinhin_features::sandbox::{
-    HelperProcess, LaunchdKeeper, MacParts, OWN_USER_FILE, Sandbox, SandboxPolicy, exposed_variables,
+    HelperProcess, LaunchdKeeper, Locate, MacParts, OWN_USER_FILE, Sandbox, SandboxPolicy, exposed_variables,
 };
 use kinhin_features::tasks::{
     DockerExecutor, HostExecutor, PlacedExecutor, SandboxExecutor, Scheduler, TaskRunner, TaskSecrets, TaskStore,
@@ -99,10 +100,15 @@ impl Tasks {
     }
 }
 
+/// Finds programs in the folders of `path`.
+fn locate(os: Arc<dyn Os>, path: Option<OsString>) -> Locate {
+    Arc::new(move |name| executable::find(&*os, name, None, path.as_deref(), &[]))
+}
+
 /// The sandbox for tasks on this machine. Doctor and `isolation_status` ask the same one.
 pub(crate) fn sandbox(workshop: &Workshop) -> Sandbox {
     let environment = &workshop.credentials.environment;
-    let (os, path) = (Arc::clone(&workshop.os), environment.value("PATH").map(OsString::from));
+    let path = environment.value("PATH").map(OsString::from);
     let inherited = SandboxPolicy::ENVIRONMENT.into_iter().filter_map(|name| {
         let value = environment.value(name)?;
         Some((name.to_owned(), value.to_string_lossy().into_owned()))
@@ -126,7 +132,7 @@ pub(crate) fn sandbox(workshop: &Workshop) -> Sandbox {
         os: Arc::clone(&workshop.os),
         system: host::OS,
         arch: host::ARCH,
-        locate: Arc::new(move |name| executable::find(&*os, name, None, path.as_deref(), &[])),
+        locate: locate(Arc::clone(&workshop.os), path),
         home: workshop.home.clone(),
         support: workshop.paths.support().to_owned(),
         work: work_folder(workshop),
@@ -223,5 +229,23 @@ struct StoredSecrets(credentials::Settings);
 impl TaskSecrets for StoredSecrets {
     fn read(&self, item: &str) -> Result<Option<Secret<String>>, String> {
         stored(self.0.clone(), &Account::task(item))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kinhin_core::os::SystemOs;
+
+    use super::*;
+
+    /// No sandbox looks for a program on Windows.
+    #[test]
+    fn a_program_is_found_in_the_path() {
+        let program = std::env::current_exe().unwrap();
+        let name = program.file_stem().unwrap().to_str().unwrap();
+        let folder = program.parent().unwrap().as_os_str().to_owned();
+        let found = locate(Arc::new(SystemOs), Some(folder));
+        assert_eq!(found(name), Some(program.clone()));
+        assert_eq!(found("kinhin-has-no-such-program"), None);
     }
 }

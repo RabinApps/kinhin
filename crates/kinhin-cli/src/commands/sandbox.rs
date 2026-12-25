@@ -28,25 +28,25 @@ pub(super) async fn run(machine: Machine, command: SandboxCommand, output: &mut 
         SandboxCommand::Install { .. } | SandboxCommand::Uninstall { .. } | SandboxCommand::Ephemeral { .. } => {
             Err(crate::process::NO_SANDBOX_USERS.to_owned())
         }
-        SandboxCommand::AllowOwnUser => change_own_user(&machine, true),
-        SandboxCommand::RefuseOwnUser => change_own_user(&machine, false),
+        SandboxCommand::AllowOwnUser => change_own_user(&machine, true, output),
+        SandboxCommand::RefuseOwnUser => change_own_user(&machine, false, output),
     };
-    let told = done.map(|text| output.print(text));
     let failure = |message| Failure::new(message, NEEDS_ATTENTION);
-    told.map(|()| 0).map_err(failure)
+    done.map(|()| 0).map_err(failure)
 }
 
 #[cfg(unix)]
-fn change_own_user(machine: &Machine, is_allowed: bool) -> Result<&'static str, String> {
+fn change_own_user(machine: &Machine, is_allowed: bool, output: &mut Output) -> Result<(), String> {
     let os = match machine.platform {
         Platform::MacOs => HostOs::MacOs,
         Platform::Linux | Platform::Windows => HostOs::Linux,
     };
-    kinhin_features::sandbox::change_own_user(&machine.root, os, is_allowed)
+    let changed = kinhin_features::sandbox::change_own_user(&machine.root, os, is_allowed);
+    changed.map(|text| output.print(text))
 }
 
 #[cfg(not(unix))]
-fn change_own_user(_: &Machine, _: bool) -> Result<&'static str, String> {
+fn change_own_user(_: &Machine, _: bool, _: &mut Output) -> Result<(), String> {
     let why = kinhin_features::sandbox::no_own_user_choice(HostOs::Windows);
     Err(why.unwrap_or_default().to_owned())
 }

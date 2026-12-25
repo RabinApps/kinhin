@@ -39,14 +39,15 @@ fn uses_docker(task: &Task) -> bool {
     placement(task, host::OS) == Ok(Placement::Docker)
 }
 
-fn profile(reach: ProfileReach) -> IsolationProfile {
-    IsolationProfile {
+fn profiles(all: Vec<ProfileReach>) -> Vec<IsolationProfile> {
+    let profile = |reach: ProfileReach| IsolationProfile {
         hosts: reach.hosts,
         name: reach.profile.as_str().to_owned(),
         opens_shared_temp: reach.opens_shared_temp,
         unreadable: reach.unreadable,
         writable: reach.writable,
-    }
+    };
+    all.into_iter().map(profile).collect()
 }
 
 fn refused_account(refused: RefusedAccount) -> IsolationRefusedAccount {
@@ -92,7 +93,7 @@ impl Workshop {
             // The containers of another system cannot use it.
             gvisor_installed: (host::OS == HostOs::Linux).then_some(has_gvisor),
             own_user_allowed: status.own_user_allowed,
-            profiles: status.profiles.map(|all| all.into_iter().map(profile).collect()),
+            profiles: status.profiles.map(profiles),
             users: self.users_status(host::OS, asks_root).await,
         })
     }
@@ -204,6 +205,8 @@ impl Workshop {
 
 #[cfg(test)]
 mod tests {
+    use kinhin_config::SandboxProfile;
+
     use super::*;
     use crate::doctor::tests::config_with;
 
@@ -218,6 +221,27 @@ mod tests {
         assert_eq!(image(&format!("{off}\n{task}")).as_deref(), Some("runner"));
         // Nobody needs `docker:` for a task in a container.
         assert_eq!(image(task), Some(usual_docker().image));
+    }
+
+    /// Not every system has a sandbox, whose status would show it.
+    #[test]
+    fn a_client_gets_what_each_profile_reaches() {
+        let list = |name: &str| vec![name.to_owned()];
+        let told = profiles(vec![ProfileReach {
+            profile: SandboxProfile::Node,
+            writable: list("<run>"),
+            unreadable: list("~/.ssh"),
+            hosts: list("registry.npmjs.org"),
+            opens_shared_temp: true,
+        }]);
+        let expected = IsolationProfile {
+            hosts: list("registry.npmjs.org"),
+            name: "node".to_owned(),
+            opens_shared_temp: true,
+            unreadable: list("~/.ssh"),
+            writable: list("<run>"),
+        };
+        assert_eq!(told, [expected]);
     }
 
     #[test]

@@ -78,6 +78,23 @@ fn it_is_also_what_looks_after_a_task() {
     assert_eq!(output.status.code(), Some(1));
 }
 
+/// Also one that does not fit into a byte, as those of Windows itself.
+#[cfg(windows)]
+#[test]
+fn a_task_ends_with_the_exit_code_of_its_script() {
+    use std::io::Write;
+
+    // `exit 3` and `exit 70000`, as the daemon hands a script over.
+    for (script, expected) in [("ZXhpdCAz", 3), ("ZXhpdCA3MDAwMA==", 70_000)] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut task = command(folder.path(), &["__task"]);
+        let mut task = task.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        task.stdin.take().unwrap().write_all(script.as_bytes()).unwrap();
+        let output = task.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(expected), "{output:?}");
+    }
+}
+
 /// Over the socket, or the named pipe on Windows. `e2e.rs` has more, on Unix.
 #[test]
 fn a_daemon_and_its_clients_talk() {

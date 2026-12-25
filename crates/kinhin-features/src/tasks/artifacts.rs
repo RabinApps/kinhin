@@ -281,6 +281,42 @@ mod tests {
             rig.os.fail(call, nth, io::ErrorKind::PermissionDenied);
             assert!(rig.copy("*").is_err());
         }
+        let rig = Rig::new(&[("folder/a", "A")]);
+        rig.os.fail(Call::Write, 1, io::ErrorKind::PermissionDenied);
+        assert!(rig.copy("*").is_err());
+    }
+
+    /// The task still changes its folder while kinhin looks at it.
+    struct Changing;
+
+    impl Folder for Changing {
+        fn names(&self) -> Vec<OsString> {
+            vec!["file".into(), "folder".into()]
+        }
+
+        fn kind(&self, name: &OsStr) -> io::Result<FileKind> {
+            Ok(if name == "folder" {
+                FileKind::Directory
+            } else {
+                FileKind::Regular
+            })
+        }
+
+        fn folder(&self, _: &OsStr) -> io::Result<Box<dyn Folder + '_>> {
+            Err(io::ErrorKind::NotFound.into())
+        }
+
+        fn file(&self, _: &OsStr) -> io::Result<Option<File>> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn what_changed_since_it_was_looked_at_is_left_out() {
+        let rig = Rig::new(&[]);
+        let copied = copy(&rig.os, &["*".to_owned()], Some(&Changing), &rig.at("kept"), 10);
+        assert_eq!(copied.unwrap(), Copied::default());
+        assert!(!rig.at("kept").exists());
     }
 
     #[cfg(unix)]

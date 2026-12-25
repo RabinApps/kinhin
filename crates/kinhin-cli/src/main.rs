@@ -27,8 +27,11 @@ fn main() -> ExitCode {
         .nth(1)
         .is_some_and(|argument| argument == kinhin_daemon::TASK_SUPERVISOR_ARGUMENT)
     {
-        // An exit code of Windows can be larger than an `ExitCode` holds.
-        std::process::exit(kinhin_daemon::supervise_task());
+        let code = kinhin_daemon::supervise_task();
+        // An exit code of Windows can be larger than an `ExitCode` holds. Only then: `exit` skips the end of a program, where
+        // the coverage tool writes what ran.
+        let Ok(code) = u8::try_from(code).or(Err(code)).map_err(std::process::exit);
+        return ExitCode::from(code);
     }
     #[cfg(target_os = "linux")]
     if let Some(command) = kinhin_cli::OutsideCommand::of(env::args_os()) {
