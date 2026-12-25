@@ -215,6 +215,7 @@ impl World {
             releases: ReleaseSource::new("http://127.0.0.1:1", "a key"),
             tools: ToolHost {
                 facts: kinhin_core::host::facts(),
+                os: Arc::new(kinhin_core::os::SystemOs),
                 find: Arc::new(|_| None),
                 root: folder.path().join("root"),
                 is_root: false,

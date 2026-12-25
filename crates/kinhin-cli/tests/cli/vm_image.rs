@@ -2,9 +2,11 @@
 //! neighbours.
 
 use std::env::consts::EXE_SUFFIX;
+use std::sync::Arc;
 
 use kinhin_domain::HostOs;
 use kinhin_testkit::command::Reply;
+use kinhin_testkit::os::FaultyOs;
 use serde_json::json;
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -17,6 +19,10 @@ pub fn mac(names: &[&str], more: &str) -> World {
                   {image: kinhin-ci-linux}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\n";
     let mut world = crate::image::world(config);
     world.tools.facts.os = HostOs::MacOs;
+    // Whatever this machine has installed, like Apple's `container`, is not found.
+    let files = FaultyOs::new();
+    files.serve_below(world.folder.path());
+    world.tools.os = Arc::new(files);
     let tart = world.folder.path().join(format!("tart{EXE_SUFFIX}"));
     std::fs::write(&tart, "").unwrap();
     #[cfg(unix)]
