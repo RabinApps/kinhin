@@ -142,8 +142,9 @@ impl Timestamp {
     /// As ISO 8601 in UTC with whole seconds (a fraction is dropped), such as `2026-12-11T14:40:00Z`.
     #[must_use]
     pub fn to_iso8601(self) -> String {
+        // The sum of a large number and a fraction can round up to the next second, so the fraction goes first.
         // In range by construction, so the conversion cannot fail and the default is never used.
-        let whole = Duration::try_from_secs_f64((self.0 + REFERENCE_AFTER_YEAR_ONE).floor()).unwrap_or_default();
+        let whole = Duration::try_from_secs_f64(self.0.floor() + REFERENCE_AFTER_YEAR_ONE).unwrap_or_default();
         let (days, second) = (whole.as_secs() / 86_400, whole.as_secs() % 86_400);
         let (year, month, day) = civil_date(days);
         format!(
@@ -471,6 +472,13 @@ mod tests {
         ] {
             assert_eq!(parsed(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn a_fraction_never_rounds_up_to_the_next_second() {
+        let date = Timestamp::from_reference_seconds(215_226_726_411.999_97).unwrap();
+        let back = Timestamp::parse_iso8601(&date.to_iso8601()).unwrap();
+        assert_eq!(back.reference_seconds().to_bits(), 215_226_726_411_f64.to_bits());
     }
 
     proptest! {
