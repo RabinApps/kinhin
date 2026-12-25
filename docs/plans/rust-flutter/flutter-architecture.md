@@ -203,16 +203,36 @@ Not run on a Mac yet. `app-check.sh --build` checks there that the metadata and 
 say a phrase to Siri; and open a shortcut that was made with the Swift app.
 
 **Updates.** On macOS Sparkle does the work, as in the Swift app: a check a day, its own prompt, the signature, the installation and the relaunch. `macos/Runner/UpdaterChannel.swift` holds it and speaks
-over the channel `kinhin/updates`; `UpdateController` keeps where things stand for the Updates card, the badge in the navigation and the tray.
+over the channel `kinhin/updates`; `ui/system/native_updates.dart` keeps where things stand for the Updates card, the badge in the navigation and the tray.
 
 - A build without `KINHIN_SPARKLE_PUBLIC_KEY` never starts Sparkle, and the card then says that this copy does not update itself. `KINHIN_UPDATE_FEED` replaces the feed, to try an update.
-- Linux and Windows show the same card without a button until the app runs `kinhin update`, which exists; [11](11-packaging-release.md#linux-and-windows) says what it prints.
+- Linux and Windows have no Sparkle; see [below](#updates-on-linux-and-windows).
 - Sparkle ends the app through `NSApp.terminate`, like "Quit", so `WindowHost` stores the window's place. It waits for the old process to end before it installs and relaunches, so `app.lock`
   is free by then.
 - Nothing of the macOS side was built or run yet: the project file was only checked for consistency, on Linux. Try on a Mac: that it builds with the pinned Sparkle; a check with nothing newer, offline, and one that
   finds a release in a local feed; the installation and the relaunch in each launch mode; and that Sparkle's windows come to the front in "Menu bar only".
 
 **Icons** come from `assets/brand/`; `app/tool/make_icons.sh` makes the files for each system.
+
+### Updates on Linux and Windows
+The CLI beside the app does the work ([what it prints](11-packaging-release.md#linux-and-windows)). The app never runs a `kinhin` that it finds on the `PATH`. Without a CLI, or when the CLI does not know how it was installed,
+the card shows the version only.
+
+| Part | Does |
+|---|---|
+| `client/update_client.dart` | Runs `kinhin update` and reads its answers. The types are in `schema/app_update.dart` |
+| `state/update_controller.dart` | The states that Sparkle and the CLI share |
+| `state/command_updates.dart` | When to check, the installation and its cancellation |
+| `ui/system/restart_app.dart`, `desktop/app_restart.dart` | "Restart kinhin": starts the new copy with `--after <process id>` and quits |
+
+- **Checks** run once a day, and by hand. "Check for updates automatically" is on at first, as on a Mac. A notification names each version once. The CLI has no choice of a channel, so the app has none.
+- **Installing.** The user agrees first, and reads how many task runs the daemon waits for. The download can be cancelled; the installation cannot. After a failure the card gives the reason and the old version stays.
+  For a deb or rpm the card shows the command with Copy and a link to the release, and installs nothing.
+- **Restart.** The app restarts only when the user asks, and asks back when it does work of its own. The new copy waits up to 10 seconds for `app.lock`. After that it asks over `app.sock` who holds
+  it. If another copy answers, the user opened one meanwhile, and the new one ends itself. Otherwise the old one hangs, and the new one ends the process named in `--after`.
+
+Tried on Linux (2026-12-24) with a stand-in for the CLI: from the check to the restart, also with an old copy that hangs. The real CLI was only asked without a key, which it refuses. Not tried: a real release, a deb or
+rpm, and all of Windows. Try there: the MSI and its question for permission, cancelling a download, and a restart from the installed folder.
 
 ### The daemon on this machine
 What a daemon cannot do for itself, the CLI in the app's bundle does: install, restart, remove and reset it, and check the machine while it is down.
@@ -286,7 +306,7 @@ session, on macOS or on Windows, or with the Swift CLI.
    the recordings are of a machine whose Docker is stopped. Run the daemon and the tool as the same ordinary user, because the task sandbox refuses root; for the tool that takes `dart compile exe`.
    `no_config` and `no_token` have no `KINHIN_TOKEN_GITEA`. `strict` has `isolation: strict`, a server at a private address and a task with `runtime: sandboxed`; `strict_accounts` has
    `isolation: strict`, a Gitea at a private address and a Bitbucket account (with `KINHIN_TOKEN_BITBUCKET=x`); `host_route` has a route with
-   `runtime: host` and `consent: true`, and no `isolation:`. `sandbox_ready` is `ready` with a task that has `runtime: sandboxed`, on a machine with bubblewrap, socat and srt. The sandbox hides `/tmp`, so these
+   `runtime: host` and `consent: true`, and no `isolation:`. `signals` (with `--signals`) needs `autostart: true`, a forge that is down and a full Docker; the test "a task in a container waits" of `tool/real_daemon_test.dart` has a stand-in for that Docker. `sandbox_ready` is `ready` with a task that has `runtime: sandboxed`, on a machine with bubblewrap, socat and srt. The sandbox hides `/tmp`, so these
    programs must not be there.
 
 `KINHIN_RS=<path of the Rust kinhin> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
@@ -367,6 +387,9 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   `allow_insecure_http: true` in the file, which only the user writes.
 - **Installs and image builds** wait for `job_*`. Until then the wizard and Runtimes give the command to run in a terminal, or the guide of the tool, and see by themselves when it is done. The setup can be finished
   without the image; a job then waits for it.
+- **What the daemon says about itself:** `startRetryAt`, `configChanged`, `waitingFor` and the code of `forge_probe` were tried with the Rust daemon on Linux. An older daemon leaves them out, and the app then says what it said before.
+  A changed `config.yaml` is used only when the user presses "Use the new settings" (`reload_config`). The app asks with `withoutCommands: true` and shows the commands itself, in a box with Copy.
+- **Tart:** the app says that this version makes no Tart images, and offers none. It was tried with a fake only.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them. What the answer has (`sandbox`, `security`, `hostRuntime`, `blockedTasks`) comes from the generated types.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `isolation_status`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, `task_analyze`, `task_check` on the machine itself, every level of isolation, a host route with consent, and what it refuses), also with
@@ -378,7 +401,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
 - **After a reset of the config** the Rust daemon ends its fleet and waits: `host_info` says `setupComplete: false` at once, so the wizard can come without a restart.
-- **Settings:** updates on Linux and Windows wait for the app to run `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
+- **Settings:** no update of a real release was tried on any system. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).
