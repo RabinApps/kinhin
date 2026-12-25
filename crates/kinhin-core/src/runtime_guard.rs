@@ -19,6 +19,12 @@ pub const REFUSED: i32 = 70;
 
 /// Call this before starting `program`. It ends this process when that is a real runtime and this is a test.
 pub fn check_start(program: &Path, arguments: &[String]) {
+    refuse_real(program, arguments, process::exit);
+}
+
+/// Calls `end` with the exit code when `program` starts a real runtime. By itself, because on Windows a process that ends
+/// this way leaves no record of the lines that it ran.
+fn refuse_real<T>(program: &Path, arguments: &[String], end: impl FnOnce(i32) -> T) {
     let started = started(program, arguments);
     if is_hidden(started) {
         eprintln!(
@@ -26,7 +32,7 @@ pub fn check_start(program: &Path, arguments: &[String]) {
              ignored when it needs the real one.",
             started.display()
         );
-        process::exit(REFUSED);
+        end(REFUSED);
     }
 }
 
@@ -92,6 +98,17 @@ mod tests {
         assert_eq!(started(env, &[]), env);
         // Its arguments are not programs.
         assert_eq!(started(Path::new("/bin/ls"), &words("docker")), Path::new("/bin/ls"));
+    }
+
+    #[test]
+    fn a_real_one_ends_the_process() {
+        let ended_with = |program: &str| {
+            let mut code = None;
+            refuse_real(Path::new(program), &[], |refused| code = Some(refused));
+            code
+        };
+        assert_eq!(ended_with("docker"), Some(REFUSED));
+        assert_eq!(ended_with("git"), None);
     }
 
     #[test]

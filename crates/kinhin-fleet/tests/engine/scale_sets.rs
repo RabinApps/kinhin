@@ -75,6 +75,8 @@ async fn a_job_that_was_handed_out_gets_a_runner_made_for_it(mode: Mode) {
     assert_eq!(world.forge().scale_set.room(), [Some(2), None]);
 
     world.forge().queue(0);
+    // Whoever still had the job from the list, and then missed its runner, would make another one.
+    world.passes(1).await;
     world.forge().remove_runner(&name);
     world.until_phase(VmPhase::Ready, 0).await;
     assert!(world.logged("jobs finished"));

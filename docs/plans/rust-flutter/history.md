@@ -93,3 +93,9 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   *Not run at the time of writing:* the fix on Windows itself; the next CI run shows it.
 - **Windows has run the fix**: all 4,305 tests passed on GitHub's Windows machine (`b27593b0`), the one for the cancelled update among them.
   The coverage check then named four small spots that no test reaches on Windows. They are functions of their own now, with tests for every system.
+- **Tests cannot touch the Docker or the VMs of whoever runs them** (`632ff5d3`). With that guard, all 18 scenarios with real jobs still pass on Linux.
+  GitHub's Mac has no Docker, so a line of the guard never ran there; its test now brings a tool of its own.
+  On Windows the lines that end the test process counted as never run, because a process that ends itself there leaves no record of its lines.
+  What it decides is now tried without ending anything.
+- **One more test that depended on luck**: it took a runner away while the engine could still have its job in hand, and then a second runner came.
+  29 of 1,500 runs failed under load on Linux, and 0 of 6,000 after the test waits for the engine to see that the job is gone.

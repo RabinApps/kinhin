@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kinhin_core::executable::{find, installer_directories};
 use kinhin_core::os::{Os, SystemOs};
-use tempfile::tempdir;
+use tempfile::{tempdir, tempdir_in};
 
 fn tool(directory: &Path, name: &str) -> PathBuf {
     let path = directory.join(format!("{name}{EXE_SUFFIX}"));
@@ -47,6 +47,18 @@ fn installer_locations_come_last() {
         find(&SystemOs, "kinhin-dup-tool", None, Some(path), &directories),
         Some(preferred)
     );
+}
+
+/// The target folder is not one for temporary files, so this one looks as if somebody had installed it.
+#[test]
+fn a_test_finds_no_runtime_that_is_installed() {
+    let installed = tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    tool(installed.path(), "docker");
+    let other = tool(installed.path(), "kinhin-tool");
+    let directories = [installed.path().to_path_buf()];
+    let search = |name: &str| find(&SystemOs, name, None, None, &directories);
+    assert_eq!(search("docker"), None);
+    assert_eq!(search("kinhin-tool"), Some(other));
 }
 
 #[test]
