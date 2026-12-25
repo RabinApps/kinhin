@@ -236,11 +236,12 @@ void main() {
     expect((app.read<SetupController>().isNeeded, fleet.value?.running ?? false), (true, false));
 
     // The file changes by hand while the wizard is open.
-    daemon.config.writeAsStringSync(daemon.config.readAsStringSync().replaceFirst('max_slots: 4', 'max_slots: 3'));
+    daemon.config.writeAsStringSync(daemon.config.readAsStringSync().replaceFirst('max_runners: 2', 'max_runners: 3'));
     await tester.pump(const Duration(seconds: 4));
     await press(tester, buttonNamed('Continue'));
     await see(find.text('Step 2 of 3 — Get this ${Platform.isMacOS ? 'Mac' : 'machine'} ready'));
-    expect(tester.widget<AppCheckbox>(find.byType(AppCheckbox).first).value, isTrue);
+    final docker = find.byWidgetPredicate((it) => it is AppCheckbox && it.label.startsWith('Docker'));
+    expect(tester.widget<AppCheckbox>(docker).value, isTrue);
     final status = app.read<SetupController>().value!.tools.map((it) => it.toJson());
     expect(find.textContaining('kinhin image prepare'), findsNothing, reason: '$status');
     await press(tester, buttonNamed('Continue'));
@@ -250,7 +251,7 @@ void main() {
     expect(fleet.state, FleetState.running);
     expect(fleet.value!.forges!.map((it) => it.account), ['gitea']);
     final file = daemon.config.readAsStringSync();
-    expect((file.contains('autostart: true'), file.contains('max_slots: 3')), (true, true), reason: file);
+    expect((file.contains('autostart: true'), file.contains('max_runners: 3')), (true, true), reason: file);
 
     // A real job, as the Fleet page shows it.
     await gitea.push(repository);
