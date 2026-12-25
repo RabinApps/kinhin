@@ -1,10 +1,10 @@
 {
   "app": {
-    "about": "kinhin について",
-    "hide": "kinhin を隠す",
+    "about": "Kinhin について",
+    "hide": "Kinhin を隠す",
     "hideOthers": "ほかを隠す",
     "showAll": "すべてを表示",
-    "quit": "kinhin を終了"
+    "quit": "Kinhin を終了"
   },
   "edit": {
     "title": "編集",

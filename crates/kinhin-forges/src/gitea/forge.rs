@@ -25,8 +25,7 @@ pub struct GiteaSettings {
     pub account: AccountName,
     /// The labels jobs are matched against.
     pub labels: Vec<String>,
-    /// Every label some pool registers runners with. Forgejo returns only the waiting jobs that fit the labels it is asked
-    /// about.
+    /// Every label some pool registers runners with. A waiting job that asks for another one is not the fleet's.
     pub pool_labels: Vec<String>,
     /// How many jobs to report as waiting when a server that has no real queue reports none.
     pub demand_floor: usize,
@@ -92,6 +91,14 @@ impl GiteaForge {
 
     fn forgejo_as_gitea(&self) -> Error {
         Error::ForgejoAsGitea(self.settings.account.clone())
+    }
+
+    /// The labels the runners have.
+    fn served_labels(&self) -> &[String] {
+        let GiteaSettings {
+            labels, pool_labels, ..
+        } = &self.settings;
+        if pool_labels.is_empty() { labels } else { pool_labels }
     }
 
     /// The labels the queue is asked about.
@@ -291,10 +298,10 @@ impl Forge for GiteaForge {
             self.shared.one_job.recheck(supported, now);
         }
         // Servers without a queue fail here, each in its own way. An empty queue may also be one that was not filled in.
-        let queue = client.queued_jobs(&self.demand_labels()).await;
+        let queue = client.queued_jobs(&self.demand_labels(), self.served_labels()).await;
         let has_no_queue = matches!(queue, Err(Error::NotFound { .. }));
-        let queued = queue.unwrap_or_default();
-        if !queued.is_empty() {
+        // When none of the listed jobs is for these runners, that is the answer: the tasks do not say what they ask for.
+        if let Ok(Some(queued)) = queue {
             return Ok(queued);
         }
         let tasks = client.queued_tasks().await?;

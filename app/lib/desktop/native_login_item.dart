@@ -33,7 +33,7 @@ final class _WindowsLoginItem implements LoginItem {
   }
 
   // The app's id, as on Linux.
-  final _item = native.LaunchAtLogin.createWithIdAndDisplayName('com.RabinApps.kinhin_app', 'kinhin');
+  final _item = native.LaunchAtLogin.createWithIdAndDisplayName('com.RabinApps.kinhin_app', 'Kinhin');
 
   @override
   bool get isSupported => kReleaseMode && _item != null;

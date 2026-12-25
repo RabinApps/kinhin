@@ -49,8 +49,8 @@ impl CategorizedError for CredentialError {
 /// Why the store refused.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    /// This version of kinhin cannot keep tokens on this system.
-    #[error("kinhin's Rust engine cannot keep tokens on {} yet", system_name(*.platform))]
+    /// This build of kinhin cannot keep tokens on this system.
+    #[error("this build of kinhin cannot keep tokens on {}", system_name(*.platform))]
     Unavailable {
         /// The system.
         platform: Platform,
@@ -140,6 +140,21 @@ pub enum StoreError {
     /// The entry holds something that kinhin did not store, or it is damaged.
     #[error("its entry in the Windows Credential Manager is damaged: it is not a text")]
     NotText,
+    /// macOS wants to ask the user first, or was told no.
+    #[error(
+        "macOS refused: the Keychain is locked, or the entry is from another build of kinhin. Unlock it, then run \
+         `kinhin auth repair` in Terminal and answer with Always Allow"
+    )]
+    KeychainRefused,
+    /// macOS did not answer in time.
+    #[error("the Keychain did not answer within {} seconds", .0.as_secs())]
+    KeychainSilent(Duration),
+    /// The entry holds something that kinhin did not store, or it is damaged.
+    #[error("its entry in the Keychain is damaged: it is not a text")]
+    KeychainNotText,
+    /// macOS refused anything else.
+    #[error("the Keychain failed: {0}")]
+    Keychain(String),
     /// Windows refused anything else.
     #[error("the Windows Credential Manager failed: {0}")]
     CredentialManager(String),
@@ -236,6 +251,14 @@ mod tests {
         }
         let error = StoreError::from(io::Error::from(io::ErrorKind::PermissionDenied));
         assert_eq!(format!("{error:?}"), "Denied(Os(Kind(PermissionDenied)))");
+    }
+
+    #[test]
+    fn the_keychain_says_what_to_do() {
+        let text = StoreError::KeychainRefused.to_string();
+        assert!(text.contains("`kinhin auth repair`"), "{text}");
+        let silent = StoreError::KeychainSilent(Duration::from_secs(5)).to_string();
+        assert_eq!(silent, "the Keychain did not answer within 5 seconds");
     }
 
     #[test]

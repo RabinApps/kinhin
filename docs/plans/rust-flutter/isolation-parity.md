@@ -58,7 +58,7 @@ warnings and [the guide](../../runtimes.md#host-mode-on-a-linux-host) say so.
 | `isolation` and `runtime` | Swift (`Tasks/`) | Rust (`features/tasks/placement.rs`) | On | Mac |
 |---|---|---|---|---|
 | `none` on the host | `HostTaskExecutor` | Same on L, M. On W with PowerShell in a job object, see `features/tasks/host/powershell.rs` | L M W | no |
-| `shared`, no runtime or `sandboxed` | `SandboxTaskExecutor` | Same, `features/tasks/sandbox.rs`. On M refused by name until the [helper](09-macos-helper.md) is there | L M | try on M |
+| `shared`, no runtime or `sandboxed` | `SandboxTaskExecutor` | Same, `features/tasks/sandbox.rs`. On M with the [helper](09-macos-helper.md) | L M | attacks tried on M 2026-12-24 |
 | `strict` and `sandboxed` | `EphemeralUserTaskExecutor`, M only | L refused as in Swift. M: `features/tasks/sandbox_user.rs`, refused by name until the helper is there | M | try |
 | `shared` and `docker` | `VMTaskExecutor`, hardened | Same | L M W | no |
 | `tart`, `container` | `VMTaskExecutor` | By name on M, unavailable on L | M | try |
@@ -70,7 +70,7 @@ Both accept `profile` together with `docker` or a VM and ignore it without a wor
 
 ## 4. The task sandbox and sandbox users
 
-The rules are in `features/sandbox/`, for both systems. **No Mac has run a task with them yet.** The code for a Mac is
+The rules are in `features/sandbox/`, for both systems. The attack tests passed on a Mac (a VM) on 2026-12-24. The code for a Mac is
 there and tested with stand-ins, and every such run is refused by name until `kinhin-macos-helper` is beside kinhin: only
 that can end what a run leaves behind and take `launchd` from it. How a Mac proves the rest is in
 [09](09-macos-helper.md#the-sandbox-tests-on-a-mac). On Linux the attacks of `crates/kinhin-features/tests/sandbox_live` ran on 2026-12-24 as `nobody` on Ubuntu 24.04, in a cloud container, with
@@ -121,8 +121,8 @@ use on Linux. On a Mac it does: Tart and Apple container are on the list.
 
 ## 6. Tart and Apple container
 
-Rust runs jobs in Apple containers on a Mac, with one or several pools. **No Mac has run this yet**: fakes test the
-commands and the order of the checks, and `scripts/rust/container-test.sh` is there to try the rest. On Linux and Windows
+Rust runs jobs in Apple containers on a Mac, with one or several pools. Fakes test the commands and the order of the checks,
+and `scripts/rust/container-test.sh` passed on a Mac on 2026-12-24. **No Mac has run a real job this way yet.** On Linux and Windows
 `container:` stays refused.
 
 It runs them in Tart VMs too, macOS and Linux ones. Stand-ins for `tart` and `ssh` tested that. **No Mac has run it either**,

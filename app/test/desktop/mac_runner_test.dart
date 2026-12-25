@@ -37,14 +37,21 @@ void main() {
 
   group('Info.plist', () {
     String? value(String text, String key) =>
-        RegExp('<key>$key</key>\\s*(<true/>|<string>[^<]*</string>)').firstMatch(text)?[1];
+        RegExp('<key>$key</key>\\s*(?:<!--.*?-->\\s*)?(<true/>|<string>[^<]*</string>)').firstMatch(text)?[1];
     final ours = File('macos/Runner/Info.plist').readAsStringSync();
 
     test('says the same as in the SwiftUI app', () {
-      for (final key in ['CFBundleDisplayName', 'NSLocalNetworkUsageDescription', 'NSHighResolutionCapable']) {
+      for (final key in ['NSLocalNetworkUsageDescription', 'NSHighResolutionCapable']) {
         expect(value(ours, key), isNotNull, reason: key);
         expect(value(ours, key), value(script, key), reason: key);
       }
+    });
+
+    test('shows the name with a capital, unlike the SwiftUI app', () {
+      expect([
+        value(ours, 'CFBundleDisplayName'),
+        value(ours, 'CFBundleName'),
+      ], everyElement('<string>Kinhin</string>'));
     });
 
     test('names every language of the app', () {

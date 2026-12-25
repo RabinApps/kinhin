@@ -7,7 +7,7 @@
 |---|---|---|---|
 | R1 | Rust or Go for the core (fake `Runtime`, Windows named pipe, Hyper-V/WSL2 call in each) | [README open question](../README.md#9-risks-and-open-questions), gate G1 | Not started |
 | R2 | Is Flutter desktop good enough: tray on three OSes, Wayland, multi-window, login item, a11y, RTL, memory and startup versus SwiftUI | [10](../10-flutter-app.md) step 1 | Not started |
-| R3 | Helper transport (stdio versus XPC) and Keychain "Always Allow" behavior with a Rust daemon plus helper | [09](../09-macos-helper.md) | Not started |
+| R3 | Helper transport (stdio versus XPC). The Keychain is [settled](../09-macos-helper.md#who-may-ask-for-a-token), apart from "Always Allow" with the real signature | [09](../09-macos-helper.md) | Not started |
 | R4 | Rust YAML crate that preserves comments and order like Yams, against the 40 YAML fixtures in `Tests/`, `examples/`, `templates/` | [03](../03-core-config-state.md) step 5 | **Done:** [port the line edits, no round-trip library](R4-yaml.md) |
 | R5 | Can Swift record deterministic traces for shadow diffs | [02](../02-workspace-harness.md) step 4, [06](../06-fleet-engine.md) | **Partial, see below** |
 | R6 | Remote and Windows RPC security model | [14](../14-windows-host.md), [06](../06-fleet-engine.md) | Not started; see the note below |

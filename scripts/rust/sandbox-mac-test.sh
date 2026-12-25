@@ -1,7 +1,6 @@
 #!/bin/bash
 # Attacks the real sandbox for tasks on a Mac (crates/kinhin-features/tests/sandbox_live/mac.rs), with decoys that it makes
-# itself. It removes them again. Nobody has run it yet: see "The sandbox tests on a Mac" in docs/plans/rust-flutter/
-# 09-macos-helper.md.
+# itself. It removes them again. See "The sandbox tests on a Mac" in docs/plans/rust-flutter/09-macos-helper.md.
 #
 #   scripts/rust/sandbox-mac-test.sh [test options]    such as `keychain` (only tests with that in their name)
 #

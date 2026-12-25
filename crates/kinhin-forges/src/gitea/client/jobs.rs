@@ -27,6 +27,12 @@ struct Jobs<T> {
 }
 
 #[derive(Deserialize)]
+struct QueuedPage {
+    total_count: Option<usize>,
+    jobs: Option<Vec<QueuedJob>>,
+}
+
+#[derive(Deserialize)]
 struct RunningPage {
     total_count: i64,
     jobs: Option<Vec<ListedJob>>,
@@ -40,25 +46,53 @@ pub(in crate::gitea) struct InProgress {
 }
 
 impl GiteaClient {
-    /// The jobs no runner has taken yet, from the server's own queue. An error when the server has none: the caller then
-    /// asks for the waiting tasks.
+    /// The jobs no runner has taken yet, from the server's own queue. `None` when it lists nothing at all, and an error
+    /// when the server has no queue: the caller then asks for the waiting tasks.
     ///
-    /// `labels` are those the fleet's runners register with. Forgejo returns only jobs whose `runs-on` fits inside them.
-    pub(in crate::gitea) async fn queued_jobs(&self, labels: &[String]) -> Result<Vec<ForgeJob>, Error> {
+    /// `asked` are the labels Forgejo is asked about: it returns only jobs whose `runs-on` fits inside them. Gitea returns
+    /// every job, also those for other runners. Of these only the ones that a runner with the labels `served` can take are
+    /// in the answer.
+    pub(in crate::gitea) async fn queued_jobs(
+        &self,
+        asked: &[String],
+        served: &[String],
+    ) -> Result<Option<Vec<ForgeJob>>, Error> {
         let jobs = match self.credentials.server {
-            GiteaServer::Gitea => self.gitea_queue().await?,
-            GiteaServer::Forgejo => self.forgejo_queue(labels).await?,
+            GiteaServer::Gitea => self.gitea_queue(served).await?,
+            GiteaServer::Forgejo => Some(self.forgejo_queue(asked).await?).filter(|jobs| !jobs.is_empty()),
         };
         let repository = self.credentials.repository();
-        Ok(jobs.into_iter().map(|job| job.into_forge_job(repository)).collect())
+        let named = |jobs: Vec<QueuedJob>| jobs.into_iter().map(|job| job.into_forge_job(repository)).collect();
+        Ok(jobs.map(named))
     }
 
-    /// Waiting jobs have the status `queued` here; `waiting` matches none.
-    async fn gitea_queue(&self) -> Result<Vec<QueuedJob>, Error> {
+    /// Waiting jobs have the status `queued` here; `waiting` matches none. Reads on until it has a page of jobs that fit,
+    /// so that those for other runners do not hide them.
+    async fn gitea_queue(&self, served: &[String]) -> Result<Option<Vec<QueuedJob>>, Error> {
         let path = format!("{}/jobs", self.actions);
-        let body = self.get(&path, Some("status=queued&page=1&limit=50")).await?;
-        let answer: Jobs<QueuedJob> = decode(FORGE, "jobs", &body)?;
-        Ok(answer.jobs.unwrap_or_default())
+        let served: BTreeSet<_> = served.iter().map(|label| name_of(label)).collect();
+        let (mut fitting, mut seen, mut read) = (Vec::new(), BTreeSet::new(), 0);
+        for page in pagination::PAGES {
+            let query = format!("status=queued&page={page}&limit={PAGE_SIZE}");
+            let body = match self.get(&path, Some(&query)).await {
+                Ok(body) => body,
+                // What was read is still true.
+                Err(_) if read > 0 => break,
+                Err(error) => return Err(error),
+            };
+            let answer: QueuedPage = decode(FORGE, "jobs", &body)?;
+            let jobs = answer.jobs.unwrap_or_default();
+            let count = jobs.len();
+            read += count;
+            // Pages shift when a job starts, so one can be on two of them.
+            let new = jobs.into_iter().filter(|job| job.id.is_none_or(|id| seen.insert(id)));
+            fitting.extend(new.filter(|job| job.fits(&served)));
+            let is_last = answer.total_count.map_or(count < PAGE_SIZE, |total| total <= read);
+            if is_last || count == 0 || fitting.len() >= PAGE_SIZE {
+                break;
+            }
+        }
+        Ok((read > 0).then_some(fitting))
     }
 
     async fn forgejo_queue(&self, labels: &[String]) -> Result<Vec<QueuedJob>, Error> {
@@ -164,13 +198,18 @@ impl GiteaClient {
     }
 }
 
+/// What the server compares with `runs-on`: the label without Gitea's `:host` or `:docker://…`.
+fn name_of(label: &str) -> &str {
+    label.split(':').find(|part| !part.is_empty()).unwrap_or(label)
+}
+
 /// What the fleet's runners answer to, as the server compares it with `runs-on`: the labels without Gitea's `:host` or
 /// `:docker://…`, and the markers of kinhin's pools.
 fn runner_labels(labels: &[String]) -> String {
     let labels = labels.iter().map(String::as_str).chain(POOL_MARKERS);
     let mut names: Vec<&str> = Vec::new();
     for label in labels {
-        let name = label.split(':').find(|part| !part.is_empty()).unwrap_or(label);
+        let name = name_of(label);
         if !name.is_empty() && !names.contains(&name) {
             names.push(name);
         }

@@ -10,7 +10,7 @@ kinhin: unknown option '--nope' for 'image prepare'
 usage: kinhin image prepare [--provision-script FILE] [--image NAME] [--all] [--project OWNER/NAME]
            [--ref REF] [--container] [--pool NAME] [--clean-builder] [--docker] [--platform P]
            [--container-image REF] [--docker-image REF] [--linux] [--target NAME] [--iso FILE]
-           [--from [REF]] [--runner-version V]
+           [--from [REF]] [--runner-version V] [--timeout DURATION]
 See: kinhin image prepare --help
 
 $ kinhin image --nope

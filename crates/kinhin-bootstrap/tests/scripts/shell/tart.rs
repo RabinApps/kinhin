@@ -246,17 +246,15 @@ fn a_bitbucket_runner_needs_the_system_it_was_made_for() {
 fn a_vm_has_the_directories_of_its_user_first_in_the_path() {
     let guest = guest(&[]);
     fs::create_dir_all(guest.path("home/.local/share/mise/shims")).unwrap();
+    let say = |file: &str| format!("printf '%s' \"$PATH\" > {file}\n");
+    // Only the first time counts for the order: macOS puts its own directories first again whenever it is asked.
+    let twice = [vm::LOGIN_PATH, &say("first"), vm::LOGIN_PATH, &say("path")].concat();
+    let output = guest.run(&twice, &[]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let (first, path) = (guest.read("first"), guest.read("path"));
     let shims = guest.path("home/.local/share/mise/shims").display().to_string();
-    let path = |preludes: &[&str]| {
-        let output = guest.run(&(preludes.concat() + "printf '%s' \"$PATH\" > path"), &[]);
-        assert!(output.status.success(), "{}", stderr(&output));
-        guest.read("path")
-    };
-    let once = path(&[vm::LOGIN_PATH]);
-    assert!(once.starts_with(&shims), "{once}");
-    // The second time, macOS's `path_helper` puts the directories of the system before the others.
-    let twice = path(&[vm::LOGIN_PATH; 2]);
-    assert_eq!(twice.matches(&shims).count(), 1, "{twice}");
+    assert!(first.starts_with(&shims), "{first}");
+    assert_eq!(path.matches(&shims).count(), 1, "{path}");
 }
 
 /// Runs the script before several runners, in a guest whose `sudo` does what it is asked.

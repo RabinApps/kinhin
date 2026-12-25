@@ -267,6 +267,13 @@ void main() {
     expect((_isOn(tester, 'Docker'), canPress(tester, 'Continue')), (false, false));
   });
 
+  testWidgets('does not say that tart is missing when the engine knows nothing about it', (tester) async {
+    final client = _client(docker: SetupToolState.installed)..accounts.tools.remove(RuntimeId.tart);
+    await _open(tester, client, step: 2);
+    expect(find.text('Docker is installed, so it is on for Linux jobs. Change it any time.'), findsOneWidget);
+    expect(find.textContaining("tart isn't installed"), findsNothing);
+  });
+
   testWidgets('helps to choose a Linux runtime', (tester) async {
     final client = _client(container: SetupToolState.stopped, tart: SetupToolState.installed);
     await _open(tester, client, step: 2);

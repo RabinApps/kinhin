@@ -1,5 +1,6 @@
-//! What every store does alike: the token file of Linux, the store of Windows over a stand-in, and that store over the
-//! real Windows Credential Manager (in `credential_manager.rs`).
+//! What every store does alike: the token file of Linux, the store of Windows over a stand-in, that store over the
+//! real Windows Credential Manager (in `credential_manager.rs`), and that of macOS over the login keychain (in
+//! `keychain.rs`).
 
 use std::sync::Arc;
 

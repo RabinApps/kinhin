@@ -270,6 +270,25 @@ async fn the_daemon_has_to_run_and_never_have_failed() {
     }
 }
 
+/// What a real launchd says right after `bootstrap`.
+#[tokio::test(start_paused = true)]
+async fn the_daemon_gets_time_to_start() {
+    let starting = || Reply::says("state = xpcproxy\nlast exit code = (never exited)");
+    let world = World::new(Platform::MacOs);
+    let scheduled = Reply::says("state = spawn scheduled\nlast exit code = (never exited)");
+    world
+        .runner
+        .on("print", [scheduled, starting(), starting(), Reply::says(HEALTHY)]);
+    world.install(BINARY, NO_TART_HOME).await.unwrap();
+
+    let world = World::new(Platform::MacOs);
+    world.runner.on("print", [starting()]);
+    let error = world.install(BINARY, NO_TART_HOME).await.unwrap_err();
+    let why =
+        "launchctl bootstrapped the daemon but it is not healthy: state = xpcproxy, last exit code = (never exited)";
+    assert_eq!(error.to_string(), why);
+}
+
 #[tokio::test]
 async fn without_launchctl_nothing_is_installed() {
     for step in ["bootout", "print", "bootstrap"] {

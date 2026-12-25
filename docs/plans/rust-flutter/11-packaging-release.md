@@ -55,7 +55,6 @@ Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another vers
 - **`make-dmg.sh` is not reused**, because it builds the Swift app. `notarize.sh` and `bundle-version.sh` are.
 
 **Missing**
-- `scripts/app-package/common.sh` still takes the old name `kinhin-rs` of the CLI as well, which nothing builds any more.
 - Certificates for Windows, signed repositories for apt and dnf, arm64 packages for Linux and Windows, and winget.
 - `release.yml`, `checksums.txt`, npm and Homebrew know nothing of these files yet. `kinhin update` finds a deb, rpm, tar archive or MSI only when the signed `checksums.txt` lists it.
 - The CLI needs `KINHIN_SPARKLE_PUBLIC_KEY` in the environment while it is built, or it refuses every update.

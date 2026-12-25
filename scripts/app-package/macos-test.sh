@@ -1,6 +1,10 @@
 #!/bin/bash
 # Tries the disk image that scripts/app-package.sh made: its signature, its CLI, the refusal to install a daemon from an
-# image, and that the app starts beside whatever kinhin this Mac has. It installs nothing.
+# image, and that the app starts.
+#
+# It needs a Mac without a kinhin daemon, such as a VM or a CI runner, and refuses any other. An app that finds no daemon in
+# its support folder installs one, under the one name that launchd has for it on a Mac: that would stop the daemon that runs.
+# The one that the app installs here stays, so take a machine that is thrown away.
 #
 #   scripts/app-package/macos-test.sh <disk image> <version>
 set -euo pipefail
@@ -8,6 +12,11 @@ set -euo pipefail
 usage="usage: $0 <disk image> <version>"
 DMG="${1:?$usage}"
 VERSION="${2:?$usage}"
+AGENT="gui/$(id -u)/com.kinhin.daemon"
+if launchctl print "$AGENT" >/dev/null 2>&1; then
+    echo "FAIL: this Mac has a kinhin daemon ($AGENT), and the app would replace it. Use another Mac or a VM." >&2
+    exit 1
+fi
 T="$(mktemp -d)"
 MOUNT="$T/mount"
 PID=""
@@ -27,6 +36,10 @@ image="$(find "$MOUNT" -maxdepth 1 -name '*.app')"
 [[ "$(readlink "$MOUNT/Applications")" == /Applications ]] || fail "no link to Applications"
 codesign --verify --deep --strict --verbose=2 "$image" || fail "the signature of the app"
 codesign --verify --strict "$image/Contents/Resources/bin/kinhin" || fail "the signature of the CLI"
+helper="$image/Contents/Resources/bin/kinhin-macos-helper"
+codesign --verify --strict "$helper" || fail "the signature of the helper"
+said="$(echo '{"protocol":1,"id":1,"method":"ping","params":{}}' | "$helper" rpc)"
+[[ "$said" == *'"result":{"version":'* ]] || fail "the helper says '$said'"
 codesign -dv "$image/Contents/Resources/bin/kinhin" 2>&1 | grep -qx 'Identifier=kinhin' || fail "the identifier of the CLI"
 ok "the signatures are good"
 

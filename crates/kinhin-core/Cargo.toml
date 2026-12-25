@@ -42,8 +42,11 @@ tar.workspace = true
 
 # Foundation is what the Swift engine asks about the Mac, and has the only figure for disk space that macOS can clear.
 [target.'cfg(target_os = "macos")'.dependencies]
+# The login keychain, without unsafe code of our own.
+apple-native-keyring-store.workspace = true
 objc2.workspace = true
 objc2-foundation.workspace = true
+security-framework.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # The Windows Credential Manager, without unsafe code of our own.

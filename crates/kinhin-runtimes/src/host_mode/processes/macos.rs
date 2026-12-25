@@ -10,38 +10,33 @@ use crate::host_mode::processes::Identity;
 
 const PS: &str = "/bin/ps";
 
-/// Every process there is, without the `ps` that lists them: a supervisor would take it for a part of the job it ends,
-/// and find a new one each time it looks.
+/// Every process there is, without the `ps` that lists them. It is a child of this process: a supervisor that looks whether
+/// anything it looks after is left would always find that one, and never end by itself.
 pub(super) fn read() -> io::Result<Vec<Process>> {
     // The names of days and the time zone would change with the user's settings.
-    let answer = ask(PS, &["-A", "-o", "pid=,ppid=,stat=,lstart="]);
-    answer.map(|Answer { asked, text }| {
-        let table = text.lines().filter_map(parse);
-        table.filter(|process| process.identity.pid != asked).collect()
+    let table = ask(PS, &["-A", "-o", "pid=,ppid=,stat=,lstart="]);
+    table.map(|(ps, table)| {
+        let processes = table.lines().filter_map(parse);
+        processes.filter(|process| process.identity.pid != ps).collect()
     })
 }
 
-struct Answer {
-    /// The process that gave it.
-    asked: u32,
-    text: String,
-}
-
-fn ask(program: &str, arguments: &[&str]) -> io::Result<Answer> {
+/// Returns the number that `program` had, and what it printed.
+fn ask(program: &str, arguments: &[&str]) -> io::Result<(u32, String)> {
     let mut command = Command::new(program);
     command.args(arguments).env("LC_ALL", "C").env("TZ", "UTC0");
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let child = command.spawn()?;
-    let asked = child.id();
-    child.wait_with_output().and_then(|output| {
-        // An empty table would say that every process is gone.
-        let text = Some(output).filter(|output| output.status.success() && !output.stdout.is_empty());
-        text.map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
-            .map(|text| Answer { asked, text })
-            .ok_or(io::Error::other("ps does not list the processes"))
+        .stderr(Stdio::null());
+    command.spawn().and_then(|child| {
+        let pid = child.id();
+        child.wait_with_output().and_then(|output| {
+            // An empty table would say that every process is gone.
+            let text = Some(output).filter(|output| output.status.success() && !output.stdout.is_empty());
+            text.map(|output| (pid, String::from_utf8_lossy(&output.stdout).into_owned()))
+                .ok_or(io::Error::other("ps does not list the processes"))
+        })
     })
 }
 
@@ -69,9 +64,8 @@ fn session(pid: u32) -> u32 {
 
 /// The command line of the process `pid`.
 pub(super) fn command(pid: u32) -> Option<String> {
-    ask(PS, &["-p", &pid.to_string(), "-o", "command="])
-        .ok()
-        .map(|answer| answer.text)
+    let answer = ask(PS, &["-p", &pid.to_string(), "-o", "command="]).ok();
+    answer.map(|(_, command)| command)
 }
 
 /// Only Linux can do that.
@@ -80,6 +74,16 @@ pub(super) const fn adopt_orphans() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_program_that_lists_them_is_not_listed() {
+        let own = std::process::id();
+        let table = read().unwrap();
+        assert!(table.iter().any(|process| process.identity.pid == own));
+        // Other tests of this process may run one meanwhile, but not here: nextest gives each test a process.
+        let children: Vec<_> = table.iter().filter(|process| process.parent == own).collect();
+        assert_eq!(children, Vec::<&Process>::new());
+    }
 
     #[test]
     fn a_line_is_one_process() {
@@ -101,14 +105,6 @@ mod tests {
         for program in ["/usr/bin/true", "/usr/bin/false", "/no/such/ps"] {
             assert!(ask(program, &[]).is_err(), "{program}");
         }
-    }
-
-    /// Otherwise nothing that looks after its own children would ever see the last of them end.
-    #[test]
-    fn the_program_that_lists_them_is_not_one_of_them() {
-        let own = std::process::id();
-        let children = read().unwrap().into_iter().filter(|process| process.parent == own);
-        assert_eq!(children.count(), 0);
     }
 
     /// Otherwise the same process would seem to be another one after the clocks change.

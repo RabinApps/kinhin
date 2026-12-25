@@ -96,7 +96,7 @@ void main() {
     await open(tester);
     expect((tray.menu.title, tray.menu.label), ('4', 'kinhin, 4 runners'));
     expect(tray.texts, [
-      'kinhin',
+      'Kinhin',
       'Running — queue 4 · desired 4 · cap 6 · 8 job slots',
       allOf(startsWith('⏱ queue age: 4'), endsWith('s old (stale — a forge poll failed or the engine is stopped)')),
       '↳ acme/web ×2, acme/api ×1',
@@ -119,7 +119,7 @@ void main() {
       'db-vacuum',
       'legacy-script',
       'Open Tasks…',
-      'Open kinhin',
+      'Open Kinhin',
       'Settings…',
       'Stop Fleet',
       'Pause Fleet',
@@ -127,7 +127,7 @@ void main() {
       'Support kinhin…',
       'Quit',
     ]);
-    expect([isGrey('kinhin'), isGrey('VMs'), isGrey('Stop Fleet'), isGrey('Quit')], [true, true, false, false]);
+    expect([isGrey('Kinhin'), isGrey('VMs'), isGrey('Stop Fleet'), isGrey('Quit')], [true, true, false, false]);
   });
 
   testWidgets('follows the fleet while the window is hidden, and only then gives a new menu', (tester) async {
@@ -151,7 +151,7 @@ void main() {
     await open(tester);
     tray.choose('Stop Fleet');
     expect((tray.menu.title, tray.menu.label, isGrey('Stop Fleet')), ('⟳', 'kinhin, stopping', true));
-    expect(tray.texts.take(3), ['kinhin', 'Stopping…', 'VMs']);
+    expect(tray.texts.take(3), ['Kinhin', 'Stopping…', 'VMs']);
     await tester.pumpAndSettle();
     expect((tray.menu.title, tray.menu.label), ('', 'kinhin, not running'));
     expect(tray.texts, containsAll([startsWith('Stopped — queue '), 'Start Fleet', 'VMs', '  (no VMs)']));
@@ -289,7 +289,7 @@ void main() {
     expect(shellOf(tester).section, Section.tasks);
     await choose(tester, 'Open Logs');
     expect((shellOf(tester).section, shellOf(tester).diagnosticsPane), (Section.diagnostics, DiagnosticsPane.logs));
-    await choose(tester, 'Open kinhin');
+    await choose(tester, 'Open Kinhin');
     expect(window.opened, 4);
     await choose(tester, 'Support kinhin…');
     expect(window.opened, 5);
@@ -321,7 +321,7 @@ void main() {
   testWidgets('an app that is not set up leads to the wizard', (tester) async {
     await open(tester, DemoFleet.setup);
     expect(find.byType(SetupWizard), findsOneWidget);
-    expect(tray.texts.take(4), ['kinhin', 'Needs setup — open the Setup tab', 'VMs', '  (no VMs)']);
+    expect(tray.texts.take(4), ['Kinhin', 'Needs setup — open the Setup tab', 'VMs', '  (no VMs)']);
     expect(tray.texts, isNot(contains('Stop Fleet')));
     tray.turnMenu(isOpen: true);
     final section = shellOf(tester).section;

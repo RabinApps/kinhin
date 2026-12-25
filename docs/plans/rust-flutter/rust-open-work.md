@@ -43,8 +43,8 @@ At most three agents work at once: each needs its own share of four cores and of
 - The pipe of W3 has only been linted on Linux. Its tests run on Windows in CI, where they still have to pass for the first time.
 - Docker on macOS and Windows needs a real machine: GitHub's hosted ones cannot run Linux containers there. W1 has to run on
   both before [G6 and G7](README.md#7-gates).
-- The macOS Keychain comes with [the helper](09-macos-helper.md), which is Swift. Until then a debug build can take tokens from
-  the environment.
+- The macOS Keychain is [done](09-macos-helper.md#who-may-ask-for-a-token), in Rust. A debug build still takes tokens from the
+  environment only.
 
 ## 4. Wave 2: forges and runtimes
 

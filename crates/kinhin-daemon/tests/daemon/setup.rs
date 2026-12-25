@@ -62,12 +62,16 @@ async fn the_status_says_what_is_in_the_way() {
         "asks for more: max_project_images, warm_pool.",
     )
     .await;
-    let without_docker = CONFIG.replace("docker: {image: runner, max_slots: 20}\n", "");
-    let in_vms = without_docker.replace("default: docker", "default: tart");
-    // Only a Mac has Tart.
-    if !cfg!(target_os = "macos") {
+    // A Mac can have Tart.
+    #[cfg(not(target_os = "macos"))]
+    {
         let world = World::empty();
-        world.configure(&in_vms.replace("false", "true"));
+        let without_docker = CONFIG.replace("docker: {image: runner, max_slots: 20}\n", "");
+        world.configure(
+            &without_docker
+                .replace("default: docker", "default: tart")
+                .replace("false", "true"),
+        );
         assert_reason(world, SetupProblem::ConfigInvalid, "config").await;
     }
 
@@ -94,7 +98,7 @@ async fn a_token_is_needed() {
     let mut world = World::new();
     world.environment.clear();
     world.platform = Platform::MacOs;
-    assert_reason(world, SetupProblem::Other, "cannot keep tokens on macOS yet").await;
+    assert_reason(world, SetupProblem::Other, "cannot keep tokens on macOS").await;
 }
 
 #[tokio::test]

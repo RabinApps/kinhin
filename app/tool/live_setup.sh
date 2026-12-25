@@ -1,23 +1,27 @@
 #!/bin/bash
 # Sets kinhin up for real, from a machine with nothing to a job that ran: the app's own wizard (tool/live_setup_test.dart),
-# the real `kinhin-rs`, a throwaway Gitea and this machine's Docker.
+# the real `kinhin` of the Rust workspace, a throwaway Gitea and this machine's Docker.
 #
-#   KINHIN_RS=…/target/debug/kinhin-rs app/tool/live_setup.sh
+#   KINHIN_RS=…/target/debug/kinhin app/tool/live_setup.sh
 #
-#   KINHIN_LIVE_ADDRESS   an address of this machine that containers reach too, default that of Docker's bridge
+#   KINHIN_LIVE_ADDRESS   an address of this machine that containers reach too, default see
+#                         scripts/rust/live-test/address.sh
 #   KINHIN_LIVE_PORT      the server's port there, default 3002
 #
 # It removes every container and image that it made, also when it fails; only Docker's build cache stays.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-: "${KINHIN_RS:?the kinhin-rs to test}"
+: "${KINHIN_RS:?the kinhin to test}"
 export KINHIN_RS
+# The test takes the socket of Docker from it.
+DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}"
+export DOCKER_HOST
 
 # Never kinhin-*: a kinhin that runs on this machine takes such a container for one of its own.
 server=setup-live-server
 export KINHIN_LIVE_IMAGE=setup-live-runner:latest
-address="${KINHIN_LIVE_ADDRESS:-$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')}"
+address="${KINHIN_LIVE_ADDRESS:-$(../scripts/rust/live-test/address.sh)}"
 port="${KINHIN_LIVE_PORT:-3002}"
 export KINHIN_LIVE_URL="http://$address:$port"
 

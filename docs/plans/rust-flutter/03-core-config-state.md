@@ -7,7 +7,7 @@
 ## Goal
 Port paths, state files, locks, logging, redaction and the whole config model so Rust reads and writes exactly what Swift does.
 
-**Non-goals:** forges, runtimes, engine logic; Keychain access itself ([09](09-macos-helper.md)).
+**Non-goals:** forges, runtimes, engine logic.
 
 ## Keep / replace
 | Swift | Fate | Destination |

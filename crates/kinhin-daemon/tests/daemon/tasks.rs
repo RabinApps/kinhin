@@ -177,10 +177,8 @@ async fn a_task_never_runs_without_its_sandbox() {
         let run = newest(&daemon, "closed", TaskRunRecordStatus::Failed).await;
         assert_eq!(run.exit_code, None);
         let why = run.reason.unwrap().message;
-        assert!(
-            why.contains("the sandbox is not available, so nothing was run: "),
-            "{why}"
-        );
+        // A Mac also says whether an administrator allows it.
+        assert!(why.contains("so nothing was run"), "{why}");
     } else {
         let why = refusal(&daemon.client, RpcMethod::TaskRun, &named("closed")).await;
         assert!(
@@ -329,8 +327,8 @@ async fn nothing_starts_during_a_drain() {
         })
         .await;
         newest(&daemon, "report", TaskRunRecordStatus::Succeeded).await;
-        // The history has the end a moment before the place is free again.
-        until("nothing runs", async || daemon.status().await.running_tasks == Some(0)).await;
+        // The result is there a moment before the task can run again.
+        until("it has ended", async || daemon.status().await.running_tasks == Some(0)).await;
     }
     daemon.end().await.unwrap();
 }
@@ -496,7 +494,7 @@ async fn the_webhooks_hear_of_a_task_that_fails() {
 async fn a_secret_that_cannot_be_read_is_a_problem() {
     let mut world = world(&[&format!("{REPORT}, secrets: {{KEY: {{keychain: api}}}}}}")]);
     world.environment.retain(|(name, _)| *name != "KINHIN_TOKEN_STORE");
-    // Its Keychain is not there yet, on a Mac either.
+    // A debug build never opens the Keychain, on a Mac either.
     world.platform = kinhin_core::paths::Platform::MacOs;
     let daemon = world.start().await;
     let shown = detail(&daemon.client, "report").await;

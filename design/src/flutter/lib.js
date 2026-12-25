@@ -222,10 +222,10 @@ function shell(name, w, h, o = {}) {
   const os = o.os || "macOS", compact = w < 860;
   const win = figma.createFrame(); win.name = name; win.resize(w, h); win.fills = [P(K.bg)]; win.clipsContent = true; win.cornerRadius = os === "Windows" ? 8 : 12; win.strokes = [LINE()]; win.strokeWeight = 1;
   figma.currentPage.appendChild(win);
-  const th = chrome(win, os, w, "kinhin"), sw = compact ? 56 : (o.sbw || 208);
+  const th = chrome(win, os, w, "Kinhin"), sw = compact ? 56 : (o.sbw || 208);
   const sb = frame(win, "Sidebar", 0, th, sw, h - th, { fill: P(K.surf2) }); rect(sb, sw - 1, 0, 1, h - th, { fill: LINE(), name: "edge" });
   // The rail has the button in place of the ring, as the Swift app has; from 650 to 859 it is disabled and its tooltip says why.
-  if (!compact) { oval(sb, 14, 14, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); text(sb, "kinhin", 40, 13, { size: 16, weight: 600 }); }
+  if (!compact) { oval(sb, 14, 14, 18, 18, { stroke: P(K.accT), sw: 2.6, name: "kinhin ring" }); text(sb, "Kinhin", 40, 13, { size: 16, weight: 600 }); }
   { const b = frame(sb, compact ? "Icon button/Show sidebar (disabled)" : "Icon button/Hide sidebar", compact ? 14 : sw - 40, 9, 28, 28, { r: 8 }); icon(b, "sidebar", 4, 4, compact ? K.dim : K.mut); }
   SECTIONS.forEach(([lab, ic], i) => { const y = 52 + i * 36, on = lab === o.section;
     if (on) frame(sb, "nav selected", 8, y, sw - 16, 32, { r: 8, fill: P(K.acc, 0.14) });

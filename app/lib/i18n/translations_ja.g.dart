@@ -943,7 +943,7 @@ class _Translations$tray$ja extends Translations$tray$en {
   @override
   String get openTasks => 'タスクを開く…';
   @override
-  String get open => 'kinhin を開く';
+  String get open => 'Kinhin を開く';
   @override
   String get setup => 'セットアップ…';
   @override
@@ -2715,15 +2715,15 @@ class _Translations$menu$app$ja extends Translations$menu$app$en {
 
   // Translations
   @override
-  String get about => 'kinhin について';
+  String get about => 'Kinhin について';
   @override
-  String get hide => 'kinhin を隠す';
+  String get hide => 'Kinhin を隠す';
   @override
   String get hideOthers => 'ほかを隠す';
   @override
   String get showAll => 'すべてを表示';
   @override
-  String get quit => 'kinhin を終了';
+  String get quit => 'Kinhin を終了';
 }
 
 // Path: menu.edit
