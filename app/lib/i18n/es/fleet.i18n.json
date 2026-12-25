@@ -72,6 +72,16 @@
     "message": "La flota está en marcha. Sus trabajos e instancias continúan; no se detiene nada.",
     "confirm": "Usar ahora"
   },
+  "stopFleet": {
+    "title": "¿Detener la flota?",
+    "message": "Esto elimina todos los runners y cancela cualquier trabajo que se esté ejecutando en ellos. Para dejar que terminen los trabajos en curso, pausa la flota en su lugar.",
+    "confirm": "Detener flota"
+  },
+  "pauseFleet": {
+    "title": "¿Pausar la flota?",
+    "message": "Los trabajos en curso terminan, pero no empieza ninguno nuevo hasta que reanudes la flota.",
+    "confirm": "Pausar flota"
+  },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",
     "message": "Esto detiene la VM y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella.",

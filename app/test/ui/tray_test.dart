@@ -137,22 +137,65 @@ void main() {
     final before = tray.menus.length;
     await tester.pump(const Duration(seconds: 40));
     expect(tray.menus, hasLength(before));
-    tray.choose('Pause Fleet');
+    unawaited(tester.element(find.byType(AppShell)).read<FleetController>().pause());
     await tester.pump(const Duration(seconds: 1));
     expect((tray.menu.title, tray.menu.label), ('⏸', 'kinhin, 4 runners, paused'));
     expect(tray.texts, contains('Resume Fleet'));
-    expect(window.opened, 0);
     tray.choose('Resume Fleet');
     await tester.pump(const Duration(seconds: 1));
     expect(tray.texts, contains('Pause Fleet'));
+    expect(window.opened, 0);
+  });
+
+  testWidgets('asks in the window before it stops or pauses the fleet', (tester) async {
+    await open(tester);
+    for (final (index, (row, question)) in [
+      ('Stop Fleet', 'Stop the fleet?'),
+      ('Pause Fleet', 'Pause the fleet?'),
+    ].indexed) {
+      await choose(tester, row);
+      expect(window.opened, index + 1);
+      expect(find.text(question), findsOneWidget);
+      await tester.tap(_button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(tray.menu.label, 'kinhin, 4 runners');
+    }
+    await choose(tester, 'Pause Fleet');
+    await tester.tap(_button('Pause Fleet'));
+    await tester.pumpAndSettle();
+    expect(tray.menu.label, 'kinhin, 4 runners, paused');
+    await choose(tester, 'Resume Fleet');
+    expect(find.byType(AppDialog), findsNothing);
+    expect(tray.menu.label, 'kinhin, 4 runners');
+  });
+
+  testWidgets('never asks a second question about the fleet on top of the first', (tester) async {
+    await open(tester);
+    await choose(tester, 'Stop Fleet');
+    for (final row in ['Stop Fleet', 'Pause Fleet', '  vm-a2 — warm']) {
+      await choose(tester, row);
+      expect(find.byType(AppDialog), findsOneWidget, reason: row);
+      expect(find.text('Stop the fleet?'), findsOneWidget, reason: row);
+    }
+    // After the answer it asks again.
+    await tester.tap(_button('Cancel'));
+    await tester.pumpAndSettle();
+    await choose(tester, '  vm-a2 — warm');
+    expect(find.text('Delete vm-a2?'), findsOneWidget);
+    await choose(tester, 'Stop Fleet');
+    expect(find.text('Stop the fleet?'), findsNothing);
   });
 
   testWidgets('stops and starts the fleet', (tester) async {
     await open(tester);
-    tray.choose('Stop Fleet');
-    expect((tray.menu.title, tray.menu.label, isGrey('Stop Fleet')), ('⟳', 'kinhin, stopping', true));
-    expect(tray.texts.take(3), ['Kinhin', 'Stopping…', 'VMs']);
+    await choose(tester, 'Stop Fleet');
+    await tester.tap(_button('Stop Fleet'));
     await tester.pumpAndSettle();
+    final stopping = tray.menus.firstWhere((menu) => menu.label == 'kinhin, stopping');
+    final rows = [...stopping.rows.whereType<TrayAction>()];
+    expect(stopping.title, '⟳');
+    expect(rows.take(3).map((row) => row.text), ['Kinhin', 'Stopping…', 'VMs']);
+    expect(rows.firstWhere((row) => row.text == 'Stop Fleet').onChosen, isNull);
     expect((tray.menu.title, tray.menu.label), ('', 'kinhin, not running'));
     expect(tray.texts, containsAll([startsWith('Stopped — queue '), 'Start Fleet', 'VMs', '  (no VMs)']));
     tray.choose('Start Fleet');
@@ -172,6 +215,8 @@ void main() {
     final client = await open(tester);
     client.failure = const DaemonNotRunning();
     await choose(tester, 'Pause Fleet');
+    await tester.tap(_button('Pause Fleet'));
+    await tester.pumpAndSettle();
     expect(window.opened, 1);
     expect(
       find.descendant(of: find.byType(AppDialog), matching: find.text("Couldn't pause the fleet")),

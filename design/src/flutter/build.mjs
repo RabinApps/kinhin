@@ -91,6 +91,8 @@ for (const theme of ["light", "dark"]) {
   add("Setup wizard / Step 2 without images", "setupWithoutImages(720)", 720, 520, 42); n("Setup step 2 without images", "setupWithoutImages(350)", 560, 43);
   add("Updates by command / States 1000", "updatesSteps(1000)", 1584, 1300, 44); add("Updates by command / States 350", "updatesSteps(350)", 1106, 1300, 44);
   add("Confirm / Install an update", 'confirm("Install kinhin 0.9.3?", "The daemon restarts with the new version. Jobs of the fleet go on. " + UPD_LOSE, "Install", false)', 360, 240, 44); add("Confirm / Restart kinhin", 'confirm("Restart kinhin?", "Work that the app does itself is still going, such as installing a tool. It would stop.", "Restart kinhin", false)', 360, 220, 44);
+  // The two questions before a command that is about every runner. Row 45, after everything else.
+  add("Confirm / Stop fleet", 'confirm("Stop the fleet?", "This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead.", "Stop Fleet", true)', 360, 240, 45); add("Confirm / Pause fleet", 'confirm("Pause the fleet?", "Running jobs finish, but no new ones start until you resume.", "Pause Fleet", false)', 360, 220, 45);
 }
 const filter = process.argv.slice(2);
 const only = (n) => !filter.length || filter.some((f) => n.toLowerCase().startsWith(f.toLowerCase()));

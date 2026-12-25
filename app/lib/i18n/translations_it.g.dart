@@ -425,6 +425,10 @@ class _Translations$fleet$it extends Translations$fleet$en {
   @override
   late final _Translations$fleet$reloadConfig$it reloadConfig = _Translations$fleet$reloadConfig$it._(_root);
   @override
+  late final _Translations$fleet$stopFleet$it stopFleet = _Translations$fleet$stopFleet$it._(_root);
+  @override
+  late final _Translations$fleet$pauseFleet$it pauseFleet = _Translations$fleet$pauseFleet$it._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$it deleteInstance = _Translations$fleet$deleteInstance$it._(_root);
   @override
   late final _Translations$fleet$summary$it summary = _Translations$fleet$summary$it._(_root);
@@ -2060,6 +2064,37 @@ class _Translations$fleet$reloadConfig$it extends Translations$fleet$reloadConfi
   String get message => 'La flotta è in esecuzione. I suoi job e le sue istanze continuano; nulla viene interrotto.';
   @override
   String get confirm => 'Usa ora';
+}
+
+// Path: fleet.stopFleet
+class _Translations$fleet$stopFleet$it extends Translations$fleet$stopFleet$en {
+  _Translations$fleet$stopFleet$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Arrestare la flotta?';
+  @override
+  String get message =>
+      'Questo rimuove tutti i runner e annulla qualsiasi job in esecuzione su di essi. Per lasciare terminare i job in esecuzione, mettere invece in pausa la flotta.';
+  @override
+  String get confirm => 'Arresta flotta';
+}
+
+// Path: fleet.pauseFleet
+class _Translations$fleet$pauseFleet$it extends Translations$fleet$pauseFleet$en {
+  _Translations$fleet$pauseFleet$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Mettere in pausa la flotta?';
+  @override
+  String get message => 'I job in esecuzione terminano, ma non ne partono di nuovi finché non si riprende la flotta.';
+  @override
+  String get confirm => 'Pausa flotta';
 }
 
 // Path: fleet.deleteInstance

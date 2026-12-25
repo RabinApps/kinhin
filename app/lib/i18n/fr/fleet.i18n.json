@@ -72,6 +72,16 @@
     "message": "La flotte est en cours d’exécution. Ses jobs et ses instances continuent ; rien n’est arrêté.",
     "confirm": "Utiliser maintenant"
   },
+  "stopFleet": {
+    "title": "Arrêter la flotte ?",
+    "message": "Cela supprime tous les runners et annule tout job en cours sur l’un d’eux. Pour laisser les jobs en cours se terminer, mettez plutôt la flotte en pause.",
+    "confirm": "Arrêter la flotte"
+  },
+  "pauseFleet": {
+    "title": "Mettre la flotte en pause ?",
+    "message": "Les jobs en cours se terminent, mais aucun nouveau ne démarre jusqu’à la reprise de la flotte.",
+    "confirm": "Mettre la flotte en pause"
+  },
   "deleteInstance": {
     "title": "Supprimer {id} ?",
     "message": "Cela arrête la VM et la supprime. Tout job en cours dessus est annulé.",

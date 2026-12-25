@@ -423,6 +423,10 @@ class _Translations$fleet$ja extends Translations$fleet$en {
   @override
   late final _Translations$fleet$reloadConfig$ja reloadConfig = _Translations$fleet$reloadConfig$ja._(_root);
   @override
+  late final _Translations$fleet$stopFleet$ja stopFleet = _Translations$fleet$stopFleet$ja._(_root);
+  @override
+  late final _Translations$fleet$pauseFleet$ja pauseFleet = _Translations$fleet$pauseFleet$ja._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$ja deleteInstance = _Translations$fleet$deleteInstance$ja._(_root);
   @override
   late final _Translations$fleet$summary$ja summary = _Translations$fleet$summary$ja._(_root);
@@ -2002,6 +2006,36 @@ class _Translations$fleet$reloadConfig$ja extends Translations$fleet$reloadConfi
   String get message => 'フリートは実行中です。ジョブとインスタンスはそのまま続き、停止されるものはありません。';
   @override
   String get confirm => '今すぐ使う';
+}
+
+// Path: fleet.stopFleet
+class _Translations$fleet$stopFleet$ja extends Translations$fleet$stopFleet$en {
+  _Translations$fleet$stopFleet$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'フリートを停止しますか?';
+  @override
+  String get message => 'すべてのランナーを削除し、ランナー上で実行中のジョブをキャンセルします。実行中のジョブを完了させるには、代わりにフリートを一時停止してください。';
+  @override
+  String get confirm => 'フリートを停止';
+}
+
+// Path: fleet.pauseFleet
+class _Translations$fleet$pauseFleet$ja extends Translations$fleet$pauseFleet$en {
+  _Translations$fleet$pauseFleet$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'フリートを一時停止しますか?';
+  @override
+  String get message => '実行中のジョブは完了しますが、再開するまで新しいジョブは開始されません。';
+  @override
+  String get confirm => 'フリートを一時停止';
 }
 
 // Path: fleet.deleteInstance

@@ -460,6 +460,8 @@ class Translations$fleet$en {
   late final Translations$fleet$actionFailed$en actionFailed = Translations$fleet$actionFailed$en.internal(_root);
   late final Translations$fleet$notes$en notes = Translations$fleet$notes$en.internal(_root);
   late final Translations$fleet$reloadConfig$en reloadConfig = Translations$fleet$reloadConfig$en.internal(_root);
+  late final Translations$fleet$stopFleet$en stopFleet = Translations$fleet$stopFleet$en.internal(_root);
+  late final Translations$fleet$pauseFleet$en pauseFleet = Translations$fleet$pauseFleet$en.internal(_root);
   late final Translations$fleet$deleteInstance$en deleteInstance = Translations$fleet$deleteInstance$en.internal(_root);
   late final Translations$fleet$summary$en summary = Translations$fleet$summary$en.internal(_root);
   late final Translations$fleet$lane$en lane = Translations$fleet$lane$en.internal(_root);
@@ -2447,6 +2449,43 @@ class Translations$fleet$reloadConfig$en {
 
   /// en: 'Use now'
   String get confirm => 'Use now';
+}
+
+// Path: fleet.stopFleet
+class Translations$fleet$stopFleet$en {
+  Translations$fleet$stopFleet$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Stop the fleet?'
+  String get title => 'Stop the fleet?';
+
+  /// en: 'This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead.'
+  String get message =>
+      'This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead.';
+
+  /// en: 'Stop Fleet'
+  String get confirm => 'Stop Fleet';
+}
+
+// Path: fleet.pauseFleet
+class Translations$fleet$pauseFleet$en {
+  Translations$fleet$pauseFleet$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Pause the fleet?'
+  String get title => 'Pause the fleet?';
+
+  /// en: 'Running jobs finish, but no new ones start until you resume.'
+  String get message => 'Running jobs finish, but no new ones start until you resume.';
+
+  /// en: 'Pause Fleet'
+  String get confirm => 'Pause Fleet';
 }
 
 // Path: fleet.deleteInstance

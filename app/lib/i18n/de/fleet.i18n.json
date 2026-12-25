@@ -72,6 +72,16 @@
     "message": "Die Flotte läuft. Ihre Jobs und Instanzen laufen weiter; nichts wird gestoppt.",
     "confirm": "Jetzt verwenden"
   },
+  "stopFleet": {
+    "title": "Flotte stoppen?",
+    "message": "Dadurch wird jeder Runner entfernt und jeder darauf laufende Job abgebrochen. Sollen laufende Jobs noch fertig werden, stattdessen die Flotte pausieren.",
+    "confirm": "Flotte stoppen"
+  },
+  "pauseFleet": {
+    "title": "Flotte pausieren?",
+    "message": "Laufende Jobs werden beendet, aber bis zum Fortsetzen starten keine neuen.",
+    "confirm": "Flotte pausieren"
+  },
   "deleteInstance": {
     "title": "{id} löschen?",
     "message": "Dadurch wird die VM gestoppt und entfernt. Jeder darauf laufende Job wird abgebrochen.",

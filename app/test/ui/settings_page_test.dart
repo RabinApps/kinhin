@@ -314,6 +314,20 @@ void main() {
       expect(find.text('No webhooks yet. Add one to start receiving alerts.'), findsOneWidget);
     });
 
+    testWidgets('the event types of a webhook are in columns, each name on one line', (tester) async {
+      await open(tester);
+      await _tap(tester, _button('Add webhook…'));
+      await _tap(tester, find.text('All event types'));
+      Rect box(String label) => tester.getRect(find.widgetWithText(AppCheckbox, label));
+      for (final width in [350.0, 1000.0]) {
+        await resize(tester, Size(width, 900));
+        final line = box('All event types').height;
+        final boxes = [for (final event in ConfigAlertsWebhookEvent.known) box(event.raw)];
+        expect(boxes.map((it) => it.height), everyElement(moreOrLessEquals(line)), reason: 'at $width');
+        expect({for (final it in boxes) it.left}, hasLength(greaterThan(1)), reason: 'at $width');
+      }
+    });
+
     testWidgets('a new webhook goes to the file, and its token does not', (tester) async {
       await open(tester);
       await _tap(tester, _button('Add webhook…'));

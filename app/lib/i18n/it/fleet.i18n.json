@@ -72,6 +72,16 @@
     "message": "La flotta è in esecuzione. I suoi job e le sue istanze continuano; nulla viene interrotto.",
     "confirm": "Usa ora"
   },
+  "stopFleet": {
+    "title": "Arrestare la flotta?",
+    "message": "Questo rimuove tutti i runner e annulla qualsiasi job in esecuzione su di essi. Per lasciare terminare i job in esecuzione, mettere invece in pausa la flotta.",
+    "confirm": "Arresta flotta"
+  },
+  "pauseFleet": {
+    "title": "Mettere in pausa la flotta?",
+    "message": "I job in esecuzione terminano, ma non ne partono di nuovi finché non si riprende la flotta.",
+    "confirm": "Pausa flotta"
+  },
   "deleteInstance": {
     "title": "Eliminare {id}?",
     "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato.",

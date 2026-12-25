@@ -424,6 +424,10 @@ class _Translations$fleet$ar extends Translations$fleet$en {
   @override
   late final _Translations$fleet$reloadConfig$ar reloadConfig = _Translations$fleet$reloadConfig$ar._(_root);
   @override
+  late final _Translations$fleet$stopFleet$ar stopFleet = _Translations$fleet$stopFleet$ar._(_root);
+  @override
+  late final _Translations$fleet$pauseFleet$ar pauseFleet = _Translations$fleet$pauseFleet$ar._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$ar deleteInstance = _Translations$fleet$deleteInstance$ar._(_root);
   @override
   late final _Translations$fleet$summary$ar summary = _Translations$fleet$summary$ar._(_root);
@@ -2069,6 +2073,37 @@ class _Translations$fleet$reloadConfig$ar extends Translations$fleet$reloadConfi
   String get message => 'الأسطول قيد التشغيل. تستمر مهامه ومثيلاته؛ ولا يتوقف أي منها.';
   @override
   String get confirm => 'استخدام الآن';
+}
+
+// Path: fleet.stopFleet
+class _Translations$fleet$stopFleet$ar extends Translations$fleet$stopFleet$en {
+  _Translations$fleet$stopFleet$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'إيقاف الأسطول؟';
+  @override
+  String get message =>
+      'يؤدي هذا إلى إزالة كل المشغّلات وإلغاء أي مهمة تعمل عليها. للسماح للمهام الجارية بالانتهاء، أوقف الأسطول مؤقتًا بدلًا من ذلك.';
+  @override
+  String get confirm => 'إيقاف الأسطول';
+}
+
+// Path: fleet.pauseFleet
+class _Translations$fleet$pauseFleet$ar extends Translations$fleet$pauseFleet$en {
+  _Translations$fleet$pauseFleet$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'إيقاف الأسطول مؤقتًا؟';
+  @override
+  String get message => 'تنتهي المهام الجارية، لكن لن تبدأ مهام جديدة حتى تستأنف الأسطول.';
+  @override
+  String get confirm => 'إيقاف الأسطول مؤقتًا';
 }
 
 // Path: fleet.deleteInstance

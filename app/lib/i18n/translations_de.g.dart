@@ -426,6 +426,10 @@ class _Translations$fleet$de extends Translations$fleet$en {
   @override
   late final _Translations$fleet$reloadConfig$de reloadConfig = _Translations$fleet$reloadConfig$de._(_root);
   @override
+  late final _Translations$fleet$stopFleet$de stopFleet = _Translations$fleet$stopFleet$de._(_root);
+  @override
+  late final _Translations$fleet$pauseFleet$de pauseFleet = _Translations$fleet$pauseFleet$de._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$de deleteInstance = _Translations$fleet$deleteInstance$de._(_root);
   @override
   late final _Translations$fleet$summary$de summary = _Translations$fleet$summary$de._(_root);
@@ -2052,6 +2056,37 @@ class _Translations$fleet$reloadConfig$de extends Translations$fleet$reloadConfi
   String get message => 'Die Flotte läuft. Ihre Jobs und Instanzen laufen weiter; nichts wird gestoppt.';
   @override
   String get confirm => 'Jetzt verwenden';
+}
+
+// Path: fleet.stopFleet
+class _Translations$fleet$stopFleet$de extends Translations$fleet$stopFleet$en {
+  _Translations$fleet$stopFleet$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Flotte stoppen?';
+  @override
+  String get message =>
+      'Dadurch wird jeder Runner entfernt und jeder darauf laufende Job abgebrochen. Sollen laufende Jobs noch fertig werden, stattdessen die Flotte pausieren.';
+  @override
+  String get confirm => 'Flotte stoppen';
+}
+
+// Path: fleet.pauseFleet
+class _Translations$fleet$pauseFleet$de extends Translations$fleet$pauseFleet$en {
+  _Translations$fleet$pauseFleet$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Flotte pausieren?';
+  @override
+  String get message => 'Laufende Jobs werden beendet, aber bis zum Fortsetzen starten keine neuen.';
+  @override
+  String get confirm => 'Flotte pausieren';
 }
 
 // Path: fleet.deleteInstance

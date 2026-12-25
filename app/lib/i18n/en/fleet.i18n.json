@@ -72,6 +72,16 @@
     "message": "The fleet is running. Its jobs and instances go on; none is stopped.",
     "confirm": "Use now"
   },
+  "stopFleet": {
+    "title": "Stop the fleet?",
+    "message": "This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead.",
+    "confirm": "Stop Fleet"
+  },
+  "pauseFleet": {
+    "title": "Pause the fleet?",
+    "message": "Running jobs finish, but no new ones start until you resume.",
+    "confirm": "Pause Fleet"
+  },
   "deleteInstance": {
     "title": "Delete {id}?",
     "message": "This stops the VM and removes it. Any job running on it is cancelled.",

@@ -74,6 +74,9 @@ final class FleetController extends LiveController<FleetStatus> {
   bool _windowShown = true;
   bool _menuOpen = false;
 
+  /// Whether a question about the fleet is on screen. There is never a second one.
+  bool isConfirming = false;
+
   /// Whether the window is on screen. It counts as [watched] then, and also while the [menuOpen].
   bool get windowShown => _windowShown;
   set windowShown(bool shown) {

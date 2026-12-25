@@ -194,10 +194,16 @@ class _TrayHostState extends State<TrayHost> implements TrayActions {
   }
 
   @override
-  void stop() => unawaited(_run(_fleet.stop, _words.fleet.actionFailed.stop));
+  void stop() {
+    open();
+    unawaited(fleet_actions.stopFleet(context));
+  }
 
   @override
-  void pause() => unawaited(_run(_fleet.pause, _words.fleet.actionFailed.pause));
+  void pause() {
+    open();
+    unawaited(fleet_actions.pauseFleet(context));
+  }
 
   @override
   void resume() => unawaited(_run(_fleet.resume, _words.fleet.actionFailed.resume));

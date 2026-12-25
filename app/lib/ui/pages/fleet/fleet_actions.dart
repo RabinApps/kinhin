@@ -24,7 +24,6 @@ List<Widget> fleetActions(BuildContext context) {
     Future<void> Function() act, {
     required (String label, String spoken) idle,
     required (String label, String spoken) working,
-    required String failureTitle,
   }) {
     final busy = pending == action;
     final (label, spoken) = busy ? working : idle;
@@ -33,7 +32,7 @@ List<Widget> fleetActions(BuildContext context) {
       semanticLabel: spoken,
       busy: busy,
       kind: action == FleetAction.start || action == FleetAction.resume ? ButtonKind.primary : ButtonKind.plain,
-      onPressed: canAct ? () => runAction(context, act, failureTitle: failureTitle) : null,
+      onPressed: canAct ? act : null,
     );
   }
 
@@ -41,18 +40,17 @@ List<Widget> fleetActions(BuildContext context) {
     return [
       button(
         FleetAction.start,
-        controller.start,
+        () => runAction(context, controller.start, failureTitle: t.actionFailed.start),
         idle: (t.actions.start, words.start),
         working: (t.state.starting, words.starting),
-        failureTitle: t.actionFailed.start,
       ),
       if (startRetry(status) != null)
         button(
           FleetAction.stop,
-          controller.stop,
+          // It has no instances and no jobs yet, so there is nothing to ask about.
+          () => runAction(context, controller.stop, failureTitle: t.actionFailed.stop),
           idle: (t.actions.stopTrying, words.stopTrying),
           working: (t.state.stopping, words.stopping),
-          failureTitle: t.actionFailed.stop,
         ),
     ];
   }
@@ -60,24 +58,93 @@ List<Widget> fleetActions(BuildContext context) {
   final resume = (t.actions.resume, words.resume);
   return [
     if (status.paused)
-      button(FleetAction.resume, controller.resume, idle: resume, working: resume, failureTitle: t.actionFailed.resume)
+      button(
+        FleetAction.resume,
+        () => runAction(context, controller.resume, failureTitle: t.actionFailed.resume),
+        idle: resume,
+        working: resume,
+      )
     else
-      button(FleetAction.pause, controller.pause, idle: pause, working: pause, failureTitle: t.actionFailed.pause),
+      button(FleetAction.pause, () => pauseFleet(context), idle: pause, working: pause),
     button(
       FleetAction.stop,
-      controller.stop,
+      () => stopFleet(context),
       idle: (t.actions.stop, words.stop),
       working: (t.state.stopping, words.stopping),
-      failureTitle: t.actionFailed.stop,
     ),
   ];
+}
+
+/// Stops the fleet once the user has confirmed it. The actions of Shortcuts do not ask, because they run unattended.
+Future<void> stopFleet(BuildContext context) {
+  final t = context.t.fleet;
+  return _askThenAct(
+    context,
+    context.read<FleetController>().stop,
+    title: t.stopFleet.title,
+    message: t.stopFleet.message,
+    confirm: t.stopFleet.confirm,
+    kind: ButtonKind.danger,
+    failureTitle: t.actionFailed.stop,
+  );
+}
+
+/// Pauses the fleet once the user has confirmed it. A resume takes it back, so that one does not ask.
+Future<void> pauseFleet(BuildContext context) {
+  final t = context.t.fleet;
+  return _askThenAct(
+    context,
+    context.read<FleetController>().pause,
+    title: t.pauseFleet.title,
+    message: t.pauseFleet.message,
+    confirm: t.pauseFleet.confirm,
+    kind: ButtonKind.primary,
+    failureTitle: t.actionFailed.pause,
+  );
+}
+
+Future<void> _askThenAct(
+  BuildContext context,
+  Future<void> Function() act, {
+  required String title,
+  required String message,
+  required String confirm,
+  required ButtonKind kind,
+  required String failureTitle,
+}) async {
+  final confirmed = await _confirmOnce(context, title: title, message: message, confirm: confirm, kind: kind);
+  if (!confirmed || !context.mounted) return;
+  if (context.read<FleetController>().pending != null) {
+    // A shortcut was quicker. The controller would drop this action, and the user said yes, so say why nothing happens.
+    return showFailure(context, title: failureTitle, message: context.t.intents.failed.busy);
+  }
+  await runAction(context, act, failureTitle: failureTitle);
+}
+
+/// [confirmDanger], but a no without asking while another question about the fleet is open: the menu of the tray can
+/// still be used then, and must not open a second one on top.
+Future<bool> _confirmOnce(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirm,
+  ButtonKind kind = ButtonKind.danger,
+}) async {
+  final controller = context.read<FleetController>();
+  if (controller.isConfirming) return false;
+  controller.isConfirming = true;
+  try {
+    return await confirmDanger(context, title: title, message: message, confirm: confirm, kind: kind);
+  } finally {
+    controller.isConfirming = false;
+  }
 }
 
 /// Removes the instance [id] once the user has confirmed it.
 Future<void> deleteInstance(BuildContext context, String id) async {
   final t = context.t;
   final controller = context.read<FleetController>();
-  final confirmed = await confirmDanger(
+  final confirmed = await _confirmOnce(
     context,
     title: t.fleet.deleteInstance.title(id: id),
     message: context.isOnMac ? t.fleet.deleteInstance.message : t.fleet.deleteInstance.messageMachine,

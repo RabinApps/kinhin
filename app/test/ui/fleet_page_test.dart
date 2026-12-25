@@ -16,13 +16,17 @@ import 'package:kinhin_app/client/pipelines_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/client/settings_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_banner.dart';
+import 'package:kinhin_app/ui/components/app_dialog.dart';
 import 'package:kinhin_app/ui/components/app_sheet.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
+import 'package:kinhin_app/ui/pages/fleet/fleet_actions.dart';
 import 'package:kinhin_app/ui/pages/fleet/fleet_page.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../support/app_driver.dart';
 import '../support/not_in_daemon.dart';
@@ -41,6 +45,12 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// Presses [label] on the page, and then [confirm] in the question that follows.
+Future<void> _tapAndConfirm(WidgetTester tester, String label, String confirm) async {
+  await _tap(tester, _button(label));
+  await tester.tap(_button(confirm));
 }
 
 /// A daemon that takes its time to pause and stop, and says how often it looks at the queue.
@@ -126,13 +136,76 @@ void main() {
     expect(find.text('Running'), findsOneWidget);
     expect(find.text('No jobs running.'), findsOneWidget);
     expect(find.text('idle'), findsNWidgets(3));
-    await _tap(tester, _button('Pause'));
+    await _tapAndConfirm(tester, 'Pause', 'Pause Fleet');
+    await tester.pumpAndSettle();
     expect(find.text('Paused'), findsOneWidget);
     expect(find.textContaining('Auto-resume is on — the fleet releases itself'), findsOneWidget);
+    // To resume takes nothing away, so it does not ask.
     await _tap(tester, _button('Resume'));
-    await _tap(tester, _button('Stop'));
+    expect(find.byType(AppDialog), findsNothing);
+    expect(find.text('Running'), findsOneWidget);
+    await _tapAndConfirm(tester, 'Stop', 'Stop Fleet');
+    await tester.pumpAndSettle();
     expect(find.text('Stopped'), findsOneWidget);
   });
+
+  testWidgets('says what a stop and a pause do, and a no leaves the fleet alone', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    for (final (button, title, message, confirm, kind) in [
+      (
+        'Stop',
+        'Stop the fleet?',
+        'This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet '
+            'instead.',
+        'Stop Fleet',
+        ButtonKind.danger,
+      ),
+      (
+        'Pause',
+        'Pause the fleet?',
+        'Running jobs finish, but no new ones start until you resume.',
+        'Pause Fleet',
+        ButtonKind.primary,
+      ),
+    ]) {
+      await _tap(tester, _button(button));
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(tester.widget<AppButton>(_button(confirm)).kind, kind);
+      await tester.tap(_button('Cancel'));
+      await tester.pumpAndSettle();
+      await _tap(tester, _button(button));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDialog), findsNothing);
+      expect(find.text('Running'), findsOneWidget);
+    }
+  });
+
+  testWidgets('Return says yes to a pause, and nothing to a stop', (tester) async {
+    await openApp(tester, FakeKinhinClient(DemoFleet.running));
+    await _tap(tester, _button('Stop'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Stop the fleet?'), findsOneWidget);
+    await _tap(tester, _button('Cancel'));
+    await _tap(tester, _button('Pause'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Paused'), findsOneWidget);
+  });
+
+  for (final (what, ask) in [('stop', stopFleet), ('pause', pauseFleet)]) {
+    testLayout(
+      'The question before a $what',
+      () => FakeKinhinClient(DemoFleet.running),
+      open: (tester) async {
+        unawaited(ask(tester.element(find.byType(FleetPage))));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppDialog), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets('the button of the action under way turns a spinner, and no other can be pressed', (tester) async {
     final client = _SlowClient();
@@ -141,8 +214,10 @@ void main() {
       find.text("Auto-resume is on — the engine re-checks the queue every 5s and resumes once it's empty."),
       findsNothing,
     );
-    await tester.tap(find.bySemanticsLabel('Pause the fleet'));
+    await _tapAndConfirm(tester, 'Pause', 'Pause Fleet');
+    // The dialog fades, and the spinner never settles.
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     final spinner = find.byType(CircularProgressIndicator);
     expect(find.descendant(of: _button('Pause'), matching: spinner), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Working')), findsOneWidget);
@@ -155,12 +230,30 @@ void main() {
       findsOneWidget,
     );
     client.answer = Completer();
-    await tester.tap(find.bySemanticsLabel('Stop the fleet'));
+    await _tapAndConfirm(tester, 'Stop', 'Stop Fleet');
     await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.descendant(of: find.widgetWithText(AppButton, 'Stopping…'), matching: spinner), findsOneWidget);
     client.answer.complete();
     await tester.pumpAndSettle();
     expect(find.text('Stopped'), findsOneWidget);
+  });
+
+  testWidgets('says why nothing happens when a shortcut was quicker than the answer', (tester) async {
+    final client = _SlowClient();
+    await openApp(tester, client);
+    await _tap(tester, _button('Pause'));
+    final fleet = tester.element(find.byType(FleetPage)).read<FleetController>();
+    final stopping = fleet.stop();
+    await tester.tap(_button('Pause Fleet'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Couldn't pause the fleet"), findsOneWidget);
+    expect(find.text('The fleet is already starting or stopping. Try again in a moment.'), findsOneWidget);
+    client.answer.complete();
+    await stopping;
+    await _tap(tester, _button('OK'));
+    expect(fleet.state, FleetState.stopped);
   });
 
   testWidgets('a click on a busy instance opens its pipeline, on another one nothing', (tester) async {
@@ -212,7 +305,8 @@ void main() {
     final client = FakeKinhinClient(DemoFleet.running);
     await openApp(tester, client);
     client.failure = const DaemonRefused('the engine is busy');
-    await _tap(tester, _button('Pause'));
+    await _tapAndConfirm(tester, 'Pause', 'Pause Fleet');
+    await tester.pumpAndSettle();
     expect(find.text("Couldn't pause the fleet"), findsOneWidget);
     expect(find.text('the engine is busy'), findsOneWidget);
     await _tap(tester, _button('OK'));
@@ -223,7 +317,7 @@ void main() {
     final client = FakeKinhinClient(DemoFleet.running);
     await openApp(tester, client);
     client.failure = const DaemonNotRunning();
-    await tester.tap(_button('Pause'));
+    await _tapAndConfirm(tester, 'Pause', 'Pause Fleet');
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
