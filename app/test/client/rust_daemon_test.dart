@@ -181,8 +181,9 @@ void main() {
     expect(report.reply.toolchainCache, isNull);
   });
 
-  test('a method that was not ported means that the daemon is too old', () {
-    final client = RpcKinhinClient(RecordedDaemon('ready'));
+  test('a method that it does not know means that the daemon is too old', () {
+    // The recordings are older than the last methods, and refuse those in words that no daemon uses any more.
+    final client = RpcKinhinClient(RecordedDaemon('ready')..answers.remove('bench_status'));
     expect(client.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
   });
 
