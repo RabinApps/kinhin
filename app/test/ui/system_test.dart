@@ -111,6 +111,10 @@ void main() {
       final client = await open(tester);
       for (final action in ['Stop', 'Start']) {
         await tester.tap(find.widgetWithText(AppButton, action));
+        if (action == 'Stop') {
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(AppButton, 'Stop Fleet'));
+        }
         await tester.pumpAndSettle();
         await tester.pump(_nextLook);
       }
