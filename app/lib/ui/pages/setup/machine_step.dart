@@ -27,6 +27,7 @@ import '../runtimes/docker_card.dart';
 import '../runtimes/linux_image_box.dart';
 import '../runtimes/named_images.dart';
 import '../runtimes/save_settings.dart';
+import '../runtimes/tart_card.dart';
 import 'install_question.dart';
 import 'setup_words.dart';
 
@@ -113,15 +114,16 @@ class MacJobsCard extends StatelessWidget {
               t.mac.imageMissing(image: image),
           ],
           buttons: [
-            AppButton(
-              ready ? t.mac.rebuild : t.mac.prepare,
-              small: true,
-              semanticLabel: context.t.common.about(
-                action: ready ? t.mac.rebuild : t.mac.prepare,
-                name: t.mac.baseImage,
+            if (form.canBuild)
+              AppButton(
+                ready ? t.mac.rebuild : t.mac.prepare,
+                small: true,
+                semanticLabel: context.t.common.about(
+                  action: ready ? t.mac.rebuild : t.mac.prepare,
+                  name: t.mac.baseImage,
+                ),
+                onPressed: free && installed && !plan.buildingImage ? () => _build(context) : null,
               ),
-              onPressed: free && form.canBuild && installed && !plan.buildingImage ? () => _build(context) : null,
-            ),
           ],
         ),
         if (plan.tartRunsLinux)
@@ -136,7 +138,10 @@ class MacJobsCard extends StatelessWidget {
               onChanged: free ? (reference) => _saveTartBase(context, reference) : null,
             ),
           ),
-        if (!ready) Note(t.mac.cost(gb: imageGigabytes, time: t.mac.costTime)),
+        if (installed && !form.canBuild)
+          const TartImagesByHand()
+        else if (!ready && form.canBuild)
+          Note(t.mac.cost(gb: imageGigabytes, time: t.mac.costTime)),
         if (form.workedOn == RuntimeId.tart) JobPanel(SetupForm.work, commandOf: plan.installCommand),
         if (installed)
           WhileShown(

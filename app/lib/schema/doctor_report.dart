@@ -29,6 +29,16 @@ final class DoctorReport {
   /// config does not use it.
   Iterable<DoctorReplyCheck> get containerChecks => reply.checks.where((check) => check.id.startsWith('container-'));
 
+  /// What the daemon's list of checks says about Tart: its program, Softnet and the image of the VMs. It is empty when the
+  /// config does not use it, or when the daemon has the sections [tart] and [baseImage].
+  Iterable<DoctorReplyCheck> get tartChecks =>
+      tart == null ? reply.checks.where((check) => _tart.contains(check.id)) : const [];
+
+  static const _tart = {'tart', 'tart-rollback', 'softnet', imageCheck};
+
+  /// The id of the check that looks for the image of Tart's VMs.
+  static const imageCheck = 'image';
+
   /// Apple's Command Line Tools.
   final ToolCheck? commandLineTools;
 
@@ -96,6 +106,9 @@ extension type const DoctorPart(String raw) {
   /// The folders that the config places somewhere else.
   static const storage = DoctorPart('storage');
 
+  /// What keeps VMs from the network of the Mac.
+  static const softnet = DoctorPart('softnet');
+
   /// Tart.
   static const tart = DoctorPart('tart');
 
@@ -106,7 +119,7 @@ extension type const DoctorPart(String raw) {
   static const toolchainCache = DoctorPart('toolchainCache');
 
   /// Whether only a Mac can have it.
-  bool get isMacOnly => const {commandLineTools, appleContainer, tart, baseImage}.contains(this);
+  bool get isMacOnly => const {commandLineTools, appleContainer, softnet, tart, baseImage}.contains(this);
 }
 
 /// Whether a tool works.

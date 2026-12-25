@@ -67,6 +67,7 @@ String _row(List<CheckView> rows, String title) {
     },
     row.details.join(' / '),
     ?row.warning,
+    if (row.command case final command?) '\$ $command',
   ].join(' | ');
 }
 
@@ -123,7 +124,7 @@ void main() {
     );
     final rows = health(report);
     expect(_row(rows, 'Command Line Tools'), 'bad | missing / xcode-select --install');
-    expect(_row(rows, 'Tart (macOS VMs)'), 'bad | unsigned / Fix: reinstall it');
+    expect(_row(rows, 'Tart (macOS VMs)'), r'bad | unsigned | $ reinstall it');
     expect(_row(rows, 'Base image (macOS VMs)'), 'bad | base — pull it | gone');
     expect(_row(rows, 'Toolchain cache'), 'bad | 1 MB cached — shared with runners but empty (run image prepare)');
   });
@@ -316,11 +317,11 @@ void main() {
       users(
         status: sandboxUsers(ok: false, problems: ['no sudoers rule'], fix: 'sudo kinhin sandbox setup'),
       ),
-      'bad | installed, with problems / no sudoers rule / Fix: sudo kinhin sandbox setup',
+      'bad | installed, with problems / no sudoers rule | \$ sudo kinhin sandbox setup',
     );
     final missing = sandboxUsers(installed: false, ok: false, toolProblems: ['no srt'], fix: 'sudo kinhin');
-    expect(users(status: missing), 'bad | not installed — a task needs them / no srt / Fix: sudo kinhin');
-    expect(users(required: false, status: missing), 'unknown | Not installed / no srt / Fix: sudo kinhin');
+    expect(users(status: missing), 'bad | not installed — a task needs them / no srt | \$ sudo kinhin');
+    expect(users(required: false, status: missing), 'unknown | Not installed / no srt | \$ sudo kinhin');
 
     List<CheckView> skipped({required bool onMac}) =>
         t.isolationChecks(DoctorReport(_reply(notChecked: ['sandboxUser'])), onMac: onMac);
@@ -336,7 +337,8 @@ void main() {
       expect(
         _row(rows, 'Jobs on the machine itself'),
         allOf(
-          startsWith('bad | acme/api / Fix: kinhin setup repair host-agent | host routes run repo code directly on'),
+          startsWith('bad | acme/api | host routes run repo code directly on'),
+          endsWith(r' | $ kinhin setup repair host-agent'),
           contains("it can read all files of that user, also kinhin's tokens, and use Docker if that user can"),
         ),
       );

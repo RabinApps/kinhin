@@ -74,7 +74,7 @@ class _InstallSheetState extends State<_InstallSheet> {
     final text = Theme.of(context).textTheme;
     final tool = t.toolName(widget.runtime);
     final manualUrl = _option.manualUrl;
-    final canInstall = context.read<RuntimesController>().canInstall;
+    final RuntimesController(:canInstall, :canBuild) = context.read<RuntimesController>();
     final lacksHomebrew = _option.needsHomebrew && !widget.hasHomebrew;
     return AppSheet(
       title: words.title(tool: tool),
@@ -117,7 +117,7 @@ class _InstallSheetState extends State<_InstallSheet> {
             ),
           ),
         Text(_option.detail, style: text.bodySmall),
-        if (widget.runtime == RuntimeId.tart && canInstall)
+        if (widget.runtime == RuntimeId.tart && canInstall && canBuild)
           AppCheckbox(
             words.prepareImage,
             detail: words.prepareImageCost,

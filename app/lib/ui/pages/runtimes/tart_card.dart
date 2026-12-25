@@ -13,7 +13,9 @@ import '../../components/basics.dart';
 import '../../components/choices.dart';
 import '../../components/fields.dart';
 import '../../components/job_panel.dart';
+import '../../components/terminal_command.dart';
 import '../../theme/colors.dart';
+import '../../words/common_words.dart';
 import 'base_image_field.dart';
 import 'build_image_button.dart';
 import 'capacity_card.dart';
@@ -21,6 +23,18 @@ import 'named_images.dart';
 import 'runtime_card.dart';
 import 'save_settings.dart';
 import 'setting_box.dart';
+
+/// That this daemon makes no image for Tart, and the command that lists those it can use.
+class TartImagesByHand extends StatelessWidget {
+  /// Creates the part.
+  const TartImagesByHand({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.runtimesPage.image;
+    return TerminalCommand(tartList, why: t.noTartImages, name: t.base);
+  }
+}
 
 /// The images of Tart and how many VMs wait on each.
 class TartSettings extends StatelessWidget {
@@ -51,6 +65,7 @@ class TartSettings extends StatelessWidget {
     final built = tool?.status.builtImages?.contains(settings.image) ?? false;
     final macOsIssue = context.watch<CapacityController>().issueOf(const {IdleFloor.macOs});
     final linux = settings.tartRunsLinux;
+    final canBuild = context.select((RuntimesController runtimes) => runtimes.canBuild);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -68,7 +83,7 @@ class TartSettings extends StatelessWidget {
               ),
           ],
           buttons: [
-            if (installed)
+            if (installed && canBuild)
               BuildImageButton(
                 RuntimeId.tart,
                 settings.image,
@@ -89,7 +104,9 @@ class TartSettings extends StatelessWidget {
                 savedNote: words.image.saved,
                 onChanged: enabled ? (reference) => _saveBase(context, reference) : null,
               ),
-            if (installed && !built && !linux)
+            if (installed && !canBuild)
+              const TartImagesByHand()
+            else if (installed && !built && !linux)
               Text(
                 words.image.cost(gb: _imageGb, time: words.image.costTime),
                 style: Theme.of(context).textTheme.bodySmall,

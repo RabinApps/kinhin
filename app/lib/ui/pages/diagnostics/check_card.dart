@@ -5,6 +5,8 @@ import '../../../i18n/translations.g.dart';
 import '../../../state/health_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/basics.dart';
+import '../../components/code_box.dart';
+import '../../components/copy_button.dart';
 import '../../components/on_mac.dart';
 import '../../components/selectable.dart';
 import '../../theme/colors.dart';
@@ -72,17 +74,27 @@ class _CheckRow extends StatelessWidget {
             }),
           ),
           Expanded(
-            // It may hold a command to copy.
-            child: Selectable(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 3,
-                children: [
-                  Text(check.title, style: text.labelLarge),
-                  if (check.details.isNotEmpty) line(check.details.join('\n'), warns: check.ok == false),
-                  if (check.warning case final warning?) line('⚠ $warning', warns: true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // It may hold something to copy.
+                Selectable(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      Text(check.title, style: text.labelLarge),
+                      if (check.details.isNotEmpty) line(check.details.join('\n'), warns: check.ok == false),
+                      if (check.warning case final warning?) line('⚠ $warning', warns: true),
+                    ],
+                  ),
+                ),
+                if (check.command case final command?) ...[
+                  CodeBox(command),
+                  const SizedBox(height: 8),
+                  CopyButton(command, name: check.title),
                 ],
-              ),
+              ],
             ),
           ),
         ],
