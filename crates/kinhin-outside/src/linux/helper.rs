@@ -1,5 +1,10 @@
 //! The process behind one outside runner, `kinhin __outside-runner <folder>`: it runs Atlassian's runner in its sandbox and
 //! serves its shims. It ends with the runner, and the other way round. `OutsideRunnerHelper.swift`.
+//!
+//! Each step gets a runner of its own. When one is over, the helper ends that runner and deletes the guest and the disk,
+//! and starts another one, with the same credential, in a new sandbox on a new disk. So a step finds nothing of the one
+//! before, whatever that left, and the instance stays: Bitbucket fails a step at once when no runner is online, and
+//! another instance takes longer to come. The Swift engine keeps the runner, whose next step it then has to refuse.
 
 use std::fs;
 use std::io;
@@ -8,6 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::TryFutureExt as _;
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
 use kinhin_core::file_lock::{FileLock, IfHeld};
@@ -21,15 +27,16 @@ use tokio::net::UnixStream;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
-use super::host::{Host, Place, blocking};
+use super::host::{Host, blocking};
+use super::machine::{self, SystemFiles};
 use super::runner::Runner;
 use super::shares::Shares;
 use super::sockets::{Service, listen, serve};
 use super::volume::{Mounts, Volume, VolumeTools};
-use super::{links, machine, processes};
+use super::{links, processes};
 use crate::Error;
 use crate::broker::{self, Broker};
-use crate::bubblewrap::Tools;
+use crate::bubblewrap::{Sandbox, Tools};
 use crate::credential::Credential;
 use crate::disk::DiskLimit;
 use crate::front_end::{FrontEnd, Parts};
@@ -195,46 +202,50 @@ impl Helper {
         write_private_file(self.services.os.as_ref(), &text, Path::new(&path)).map_err(Error::from)
     }
 
-    /// Makes the disk and the folders, and starts everything on them.
+    /// Runs one runner after the other, a new one for each step.
     async fn serve(&self, volume: &Volume, helper: ProcessIdentity, asked: &CancellationToken) -> Result<(), Error> {
-        let limit = DiskLimit::new(&self.spec);
-        let program = fs::canonicalize(&self.spec.program).ok();
-        let program = program.and_then(|program| program.into_os_string().into_string().ok());
-        let program = program.ok_or_else(|| Error::unavailable(&self.spec.id, "the Bitbucket runner is missing"))?;
-        volume.create(limit.image_bytes()).await?;
-        // The sandbox of an earlier helper that was killed.
-        let earlier = processes::end_sandbox(&self.layout).await;
-        let folder = self.credential.folder().to_owned();
-        let (os, cli) = (Arc::clone(&self.services.os), self.services.cli.clone());
-        let (layout, runner_folder) = (self.layout.clone(), folder.clone());
+        let (os, cli, layout) = (
+            Arc::clone(&self.services.os),
+            self.services.cli.clone(),
+            self.layout.clone(),
+        );
         let logs = format!("{}/{}", layout.root(), self.name);
         blocking(move || {
-            let made = || create_private_directory(os.as_ref(), Path::new(&logs)).map_err(Error::from);
-            earlier
-                .and_then(|()| made())
-                .and_then(|()| machine::prepare(os.as_ref(), &layout, &runner_folder, &cli))
+            let made = create_private_directory(os.as_ref(), Path::new(&logs)).map_err(Error::from);
+            made.and_then(|()| machine::prepare(os.as_ref(), &layout, &cli))
         })
         .await?;
+        while self.serve_step(volume, helper, asked).await? == End::StepOver && !asked.is_cancelled() {
+            let text = "a step is over; starting another runner on a new disk";
+            self.services.log.info(&self.spec.id, text);
+        }
+        Ok(())
+    }
 
-        let place = Arc::new(Place {
-            layout: self.layout.clone(),
-            program,
-            tools: Tools {
-                bubblewrap: self.services.bubblewrap.clone(),
-                socat: self.services.socat.clone(),
-                cli: format!("{}/{RELAY}", self.layout.shims()),
-            },
-            runner_folder: folder.clone(),
-        });
+    /// Makes a new disk with the folders, and runs one runner on them. Nothing of it runs afterwards.
+    async fn serve_step(
+        &self,
+        volume: &Volume,
+        helper: ProcessIdentity,
+        asked: &CancellationToken,
+    ) -> Result<End, Error> {
+        let limit = DiskLimit::new(&self.spec);
+        let (os, layout) = (Arc::clone(&self.services.os), self.layout.clone());
+        let folder = self.credential.folder().to_owned();
+        // First the sandbox of the runner before, or of an earlier helper that was killed: it could write to the disk.
+        // Then the disk, which deletes the one before first, and fails when that stays.
+        processes::end_sandbox(&self.layout)
+            .and_then(|()| volume.create(limit.image_bytes()))
+            .and_then(|()| blocking(move || machine::prepare_disk(os.as_ref(), &layout, &folder)))
+            .await?;
         let front_end = FrontEnd::new(Parts {
             instance: self.spec.id.clone(),
             environment: Arc::clone(&self.services.environment),
             host: Arc::new(Host {
-                place: Arc::clone(&place),
-                shares: Shares::new(self.layout.clone(), &folder),
+                layout: self.layout.clone(),
+                shares: Shares::new(self.layout.clone(), self.credential.folder()),
                 mounts: Arc::clone(&self.services.mounts),
                 os: Arc::clone(&self.services.os),
-                commands: Arc::clone(&self.services.commands),
             }),
             limit,
             pairings: self.services.pairings.clone(),
@@ -260,7 +271,7 @@ impl Helper {
         });
         let (user, relay_ends) = (geteuid().as_raw(), CancellationToken::new());
         let served = async {
-            let ended = self.run_runner(&place, &front_end, helper, asked, &calls_end).await;
+            let ended = self.run_runner(&front_end, helper, asked, &calls_end).await;
             // Also when it did not start.
             calls_end.cancel();
             // After the runner has ended, so that it could still tell Bitbucket.
@@ -276,54 +287,91 @@ impl Helper {
         ended
     }
 
-    /// Runs the runner until it ends or the helper is told to.
+    /// The arguments of bubblewrap for a new runner.
+    fn sandbox_arguments(&self) -> Result<Vec<String>, Error> {
+        let program = fs::canonicalize(&self.spec.program).ok();
+        let program = program.and_then(|program| program.into_os_string().into_string().ok());
+        let program = program.ok_or_else(|| Error::unavailable(&self.spec.id, "the Bitbucket runner is missing"))?;
+        let java = java_arguments(&self.layout, &program, &self.credential, RELAY_PORT);
+        let tools = Tools {
+            bubblewrap: self.services.bubblewrap.clone(),
+            socat: self.services.socat.clone(),
+            cli: format!("{}/{RELAY}", self.layout.shims()),
+        };
+        let sandbox = Sandbox {
+            layout: &self.layout,
+            program: &program,
+            runner_folder: self.credential.folder(),
+            tools: &tools,
+            files: &SystemFiles,
+        };
+        sandbox.runner_arguments(java, RELAY_PORT)
+    }
+
+    /// Runs a runner until it ends, its step is over or the helper is told to end.
     async fn run_runner(
         &self,
-        place: &Place,
         front_end: &FrontEnd,
         helper: ProcessIdentity,
         asked: &CancellationToken,
         calls_end: &CancellationToken,
-    ) -> Result<(), Error> {
-        let java = java_arguments(&self.layout, &place.program, &self.credential, RELAY_PORT);
-        let arguments = place.sandbox().runner_arguments(java, RELAY_PORT)?;
+    ) -> Result<End, Error> {
+        let arguments = self.sandbox_arguments()?;
         let path = PathBuf::from(self.layout.runner_log(&self.name));
         let log = RotatingLogFile::open(Arc::clone(&self.services.os), path, RUNNER_LOG, 1)?;
         let outputs = (log, self.services.log.clone(), Arc::clone(&self.services.redactor));
         let secret = (self.credential.secret_argument(), self.services.times.secret);
-        let mut runner = Runner::start(&self.layout, &place.tools.bubblewrap, &arguments, secret, outputs)?;
+        let mut runner = Runner::start(&self.layout, &self.services.bubblewrap, &arguments, secret, outputs)?;
 
         // Noted, so that it ends whatever becomes of this helper.
         let sandbox = processes::sandbox_of(runner.identity(), self.services.times.sandbox).await;
         let since = ReferenceDate::from(Timestamp::from(self.services.clock.wall()));
-        let started = sandbox
-            .ok_or_else(|| {
-                let why = "the runner's sandbox did not start its first process";
-                Error::unavailable(&self.spec.id, why)
-            })
-            .and_then(|sandbox| processes::note_sandbox(self.services.os.as_ref(), &self.layout, &sandbox))
-            .and_then(|()| self.note(helper, Some(since), None));
-        if started.is_err() {
+        let started = sandbox.map(|sandbox| {
+            processes::note_sandbox(self.services.os.as_ref(), &self.layout, &sandbox)
+                .and_then(|()| self.note(helper, Some(since), None))
+        });
+        let Some(started) = started else {
+            runner.end(None).await;
+            return Err(self.no_sandbox());
+        };
+        if let Err(error) = started {
             runner.end(sandbox.as_ref()).await;
-            return started;
+            return Err(error);
         }
         let text = format!("started Atlassian's runner '{}' outside the VM", self.name);
         self.services.log.info(&self.spec.id, &text);
 
-        let by_itself = tokio::select! {
-            status = runner.ended() => Some(status),
-            _ = asked.run_until_cancelled(self.keep_link()) => None,
+        let step_over = runner.step_over();
+        let end = tokio::select! {
+            status = runner.ended() => End::ByItself(status),
+            () = step_over.cancelled() => End::StepOver,
+            _ = asked.run_until_cancelled(self.keep_link()) => End::Asked,
         };
         calls_end.cancel();
-        if let Some(status) = by_itself {
+        if let End::ByItself(status) = end {
             self.warn(&format!("Atlassian's runner ended by itself (exit {status})"));
             // Without the note the helper's own end says the same, a little later.
             drop(self.note(helper, Some(since), Some(true)));
-            // Nobody stops such a runner soon, and its step would go on.
-            front_end.remove_everything().await;
         }
+        // Before the guest goes, which takes longer: it must not be handed another step.
         runner.end(sandbox.as_ref()).await;
-        Ok(())
+        if end == End::Asked {
+            // Whoever asked deletes the guest.
+            return Ok(end);
+        }
+        front_end.remove_everything().await.map(|()| end)
+    }
+
+    /// Why bubblewrap made no sandbox. The log of the runner ends with what it said, which nobody would look for there.
+    fn no_sandbox(&self) -> Error {
+        let log = fs::read(self.layout.runner_log(&self.name)).unwrap_or_default();
+        let log = String::from_utf8_lossy(&log);
+        let said: String = log.lines().next_back().unwrap_or_default().chars().take(200).collect();
+        let why = format!(
+            "bubblewrap did not start the runner's sandbox: '{said}'. An ordinary user needs user namespaces for it; \
+             Ubuntu 23.10 and later allow them with an AppArmor profile, which docs/tasks.md has"
+        );
+        Error::unavailable(&self.spec.id, why)
     }
 
     /// Renews the link to the instance's folder for as long as it is polled.
@@ -335,6 +383,17 @@ impl Helper {
             }
         }
     }
+}
+
+/// Why a runner is no longer there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum End {
+    /// The helper was told to end.
+    Asked,
+    /// It ended, with this exit status.
+    ByItself(i32),
+    /// It has done its one step.
+    StepOver,
 }
 
 /// Answers the shims.

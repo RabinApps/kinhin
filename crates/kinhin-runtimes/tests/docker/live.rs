@@ -2,7 +2,7 @@
 //! small image, so it only runs when asked to:
 //!
 //! ```text
-//! cargo test -p kinhin-runtimes --test docker -- --ignored --skip apple
+//! cargo test -p kinhin-runtimes --test docker -- --ignored --skip apple --skip tart
 //! ```
 
 use std::env;

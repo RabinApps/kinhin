@@ -62,13 +62,48 @@ impl Requirement {
 
 /// A tool of the catalog. Every one installs on macOS and on Linux.
 #[derive(Debug)]
-pub(crate) struct Tool {
+pub struct Tool {
     pub(crate) id: &'static str,
     pub(crate) installer: Installer,
     pub(crate) requires: Option<Requirement>,
+    verify: &'static str,
+    default_spec: Option<&'static str>,
 }
 
 impl Tool {
+    /// Its name in `specs:`.
+    #[must_use]
+    pub const fn id(&self) -> &'static str {
+        self.id
+    }
+
+    /// A command that works once it is installed.
+    #[must_use]
+    pub const fn verify(&self) -> &'static str {
+        self.verify
+    }
+
+    /// The program that a script calls.
+    #[must_use]
+    pub fn command(&self) -> &'static str {
+        self.verify.split(' ').next().unwrap_or(self.id)
+    }
+
+    /// The `specs:` entry for whoever names no version. `None` for a tool that takes none.
+    #[must_use]
+    pub const fn default_spec(&self) -> Option<&'static str> {
+        self.default_spec
+    }
+
+    /// The `specs:` entry for `version`, or without one the usual entry.
+    pub(crate) fn spec(&self, version: Option<&str>) -> String {
+        match (self.installer, version) {
+            (Installer::Versioned | Installer::Release, Some(version)) => format!("{}@{version}", self.id),
+            (Installer::Versioned | Installer::Release, None) => self.default_spec.unwrap_or(self.id).to_owned(),
+            (Installer::System | Installer::SystemOnMac, _) => self.id.to_owned(),
+        }
+    }
+
     /// Whether an image on `platform` gets the version its config names.
     pub(crate) fn honors_version(&self, platform: ToolchainPlatform) -> bool {
         match self.installer {
@@ -89,11 +124,13 @@ pub(crate) struct Stack {
 }
 
 macro_rules! tool {
-    ($id:literal, $installer:expr, $requires:expr) => {
+    ($id:literal, $installer:expr, $requires:expr, $verify:literal, $default_spec:expr) => {
         Tool {
             id: $id,
             installer: $installer,
             requires: $requires,
+            verify: $verify,
+            default_spec: $default_spec,
         }
     };
 }
@@ -112,68 +149,134 @@ use Installer::{Release, System, SystemOnMac, Versioned};
 use Requirement::{Erlang, Java, Node};
 
 static TOOLS: &[Tool] = &[
-    tool!("node", Versioned, None),
-    tool!("go", Versioned, None),
-    tool!("rust", Versioned, None),
-    tool!("python", Versioned, None),
-    tool!("ruby", Versioned, None),
-    tool!("java", Versioned, None),
-    tool!("bun", Versioned, None),
-    tool!("deno", Versioned, None),
-    tool!("uv", Versioned, None),
-    tool!("zig", Versioned, None),
-    tool!("erlang", Versioned, None),
-    tool!("elixir", Versioned, Some(Erlang)),
-    tool!("kotlin", Versioned, Some(Java)),
-    tool!("scala", Versioned, Some(Java)),
-    tool!("clojure", Versioned, Some(Java)),
-    tool!("dart", Versioned, None),
-    tool!("swift", Versioned, None),
-    tool!("lua", Versioned, None),
-    tool!("julia", Versioned, None),
-    tool!("php", System, None),
-    tool!("dotnet", System, None),
-    tool!("pnpm", Versioned, Some(Node)),
-    tool!("yarn", Versioned, Some(Node)),
-    tool!("playwright", Versioned, Some(Node)),
-    tool!("cypress", Versioned, Some(Node)),
-    tool!("netlify-cli", Versioned, Some(Node)),
-    tool!("firebase-tools", Versioned, Some(Node)),
-    tool!("typescript", Versioned, Some(Node)),
-    tool!("eslint", Versioned, Some(Node)),
-    tool!("prettier", Versioned, Some(Node)),
-    tool!("turbo", Versioned, Some(Node)),
-    tool!("nx", Versioned, Some(Node)),
-    tool!("cmake", Versioned, None),
-    tool!("ninja", Versioned, None),
-    tool!("maven", Versioned, Some(Java)),
-    tool!("gradle", Versioned, Some(Java)),
-    tool!("sbt", Versioned, Some(Java)),
-    tool!("trimtest", Release, None),
-    tool!("just", Versioned, None),
-    tool!("task", Versioned, None),
-    tool!("jq", Versioned, None),
-    tool!("yq", Versioned, None),
-    tool!("direnv", Versioned, None),
-    tool!("shellcheck", Versioned, None),
-    tool!("hadolint", Versioned, None),
-    tool!("yamllint", System, None),
-    tool!("composer", System, None),
-    tool!("fastlane", System, None),
-    tool!("terraform", Versioned, None),
-    tool!("opentofu", Versioned, None),
-    tool!("kubectl", Versioned, None),
-    tool!("helm", Versioned, None),
-    tool!("kustomize", Versioned, None),
-    tool!("k9s", Versioned, None),
-    tool!("pulumi", Versioned, None),
-    tool!("packer", Versioned, None),
-    tool!("vault", Versioned, None),
-    tool!("gh", Versioned, None),
-    tool!("awscli", SystemOnMac, None),
-    tool!("gcloud", SystemOnMac, None),
-    tool!("supabase", SystemOnMac, None),
-    tool!("flyctl", SystemOnMac, None),
+    tool!(
+        "node",
+        Versioned,
+        None,
+        "node --version && npm --version",
+        Some("node@22.23.3")
+    ),
+    tool!("go", Versioned, None, "go version", Some("go@1.27.2")),
+    tool!("rust", Versioned, None, "cargo --version", Some("rust@stable")),
+    tool!("python", Versioned, None, "python --version", Some("python@3.13.16")),
+    tool!("ruby", Versioned, None, "ruby --version", Some("ruby@4.0.7")),
+    tool!("java", Versioned, None, "java -version", Some("java@temurin-21")),
+    tool!("bun", Versioned, None, "bun --version", Some("bun@latest")),
+    tool!("deno", Versioned, None, "deno --version", Some("deno@2")),
+    tool!("uv", Versioned, None, "uv --version", Some("uv@latest")),
+    tool!("zig", Versioned, None, "zig version", Some("zig@latest")),
+    tool!(
+        "erlang",
+        Versioned,
+        None,
+        "erl -noshell -eval 'halt().'",
+        Some("erlang@latest")
+    ),
+    tool!(
+        "elixir",
+        Versioned,
+        Some(Erlang),
+        "elixir --version",
+        Some("elixir@latest")
+    ),
+    tool!(
+        "kotlin",
+        Versioned,
+        Some(Java),
+        "kotlin -version",
+        Some("kotlin@latest")
+    ),
+    tool!("scala", Versioned, Some(Java), "scala --version", Some("scala@latest")),
+    tool!(
+        "clojure",
+        Versioned,
+        Some(Java),
+        "clojure --version",
+        Some("clojure@latest")
+    ),
+    tool!("dart", Versioned, None, "dart --version", Some("dart@latest")),
+    tool!("swift", Versioned, None, "swift --version", Some("swift@6.4.0")),
+    tool!("lua", Versioned, None, "lua -v", Some("lua@latest")),
+    tool!("julia", Versioned, None, "julia --version", Some("julia@latest")),
+    tool!("php", System, None, "php --version", None),
+    tool!("dotnet", System, None, "dotnet --list-sdks", None),
+    tool!("pnpm", Versioned, Some(Node), "pnpm --version", None),
+    tool!("yarn", Versioned, Some(Node), "yarn --version", None),
+    tool!("playwright", Versioned, Some(Node), "playwright --version", None),
+    tool!("cypress", Versioned, Some(Node), "cypress --version", None),
+    tool!("netlify-cli", Versioned, Some(Node), "netlify --version", None),
+    tool!("firebase-tools", Versioned, Some(Node), "firebase --version", None),
+    tool!("typescript", Versioned, Some(Node), "tsc --version", None),
+    tool!("eslint", Versioned, Some(Node), "eslint --version", None),
+    tool!("prettier", Versioned, Some(Node), "prettier --version", None),
+    tool!("turbo", Versioned, Some(Node), "turbo --version", None),
+    tool!("nx", Versioned, Some(Node), "nx --version", None),
+    tool!("cmake", Versioned, None, "cmake --version", Some("cmake@latest")),
+    tool!("ninja", Versioned, None, "ninja --version", Some("ninja@latest")),
+    tool!("maven", Versioned, Some(Java), "mvn --version", Some("maven@latest")),
+    tool!(
+        "gradle",
+        Versioned,
+        Some(Java),
+        "gradle --version",
+        Some("gradle@latest")
+    ),
+    tool!("sbt", Versioned, Some(Java), "sbt --version", Some("sbt@latest")),
+    tool!("trimtest", Release, None, "trimtest --version", Some("trimtest@latest")),
+    tool!("just", Versioned, None, "just --version", Some("just@latest")),
+    tool!("task", Versioned, None, "task --version", Some("task@latest")),
+    tool!("jq", Versioned, None, "jq --version", Some("jq@latest")),
+    tool!("yq", Versioned, None, "yq --version", Some("yq@latest")),
+    tool!("direnv", Versioned, None, "direnv version", Some("direnv@latest")),
+    tool!(
+        "shellcheck",
+        Versioned,
+        None,
+        "shellcheck --version",
+        Some("shellcheck@latest")
+    ),
+    tool!(
+        "hadolint",
+        Versioned,
+        None,
+        "hadolint --version",
+        Some("hadolint@latest")
+    ),
+    tool!("yamllint", System, None, "yamllint --version", None),
+    tool!("composer", System, None, "composer --version", None),
+    tool!("fastlane", System, None, "fastlane --version", None),
+    tool!(
+        "terraform",
+        Versioned,
+        None,
+        "terraform version",
+        Some("terraform@latest")
+    ),
+    tool!("opentofu", Versioned, None, "tofu --version", Some("opentofu@latest")),
+    tool!(
+        "kubectl",
+        Versioned,
+        None,
+        "kubectl version --client",
+        Some("kubectl@latest")
+    ),
+    tool!("helm", Versioned, None, "helm version --short", Some("helm@latest")),
+    tool!(
+        "kustomize",
+        Versioned,
+        None,
+        "kustomize version",
+        Some("kustomize@latest")
+    ),
+    tool!("k9s", Versioned, None, "k9s version --short", Some("k9s@latest")),
+    tool!("pulumi", Versioned, None, "pulumi version", Some("pulumi@latest")),
+    tool!("packer", Versioned, None, "packer --version", Some("packer@latest")),
+    tool!("vault", Versioned, None, "vault version", Some("vault@latest")),
+    tool!("gh", Versioned, None, "gh --version", Some("gh@latest")),
+    tool!("awscli", SystemOnMac, None, "aws --version", None),
+    tool!("gcloud", SystemOnMac, None, "gcloud --version", None),
+    tool!("supabase", SystemOnMac, None, "supabase --version", None),
+    tool!("flyctl", SystemOnMac, None, "flyctl version", None),
 ];
 
 static STACKS: &[Stack] = &[
@@ -184,8 +287,15 @@ static STACKS: &[Stack] = &[
     stack!("cloudflare", Some(Node), true),
 ];
 
+/// The tools that kinhin can install.
+#[must_use]
+pub fn catalog() -> &'static [Tool] {
+    TOOLS
+}
+
 /// The tool with this id.
-pub(crate) fn find_tool(id: &str) -> Option<&'static Tool> {
+#[must_use]
+pub fn find_tool(id: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.id == id)
 }
 
@@ -203,7 +313,7 @@ pub(crate) fn stack_ids() -> impl Iterator<Item = &'static str> {
 mod tests {
     use super::*;
 
-    /// The Swift catalog is the source until it is ported: the same ids, in the same order.
+    /// The Swift catalog is the source until it is ported: the same entries, in the same order.
     #[test]
     fn the_catalog_has_the_tools_and_stacks_of_the_swift_one() {
         let path = concat!(
@@ -211,12 +321,29 @@ mod tests {
             "/../../Sources/KinhinKit/Images/ToolchainCatalog/ToolchainCatalog+Data.swift"
         );
         let source = std::fs::read_to_string(path).unwrap();
-        let ids: Vec<&str> = source
-            .lines()
-            .filter_map(|line| line.trim_start().strip_prefix("id: \"")?.split('"').next())
+        let quoted = |entry: &str, key: &str| {
+            let value = entry.split_once(&format!("{key}: \"")).map(|(_, rest)| rest);
+            value
+                .and_then(|rest| rest.split('"').next())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        // Each entry goes from its id to the next one.
+        let entries = source.split("\n            id: \"").skip(1);
+        let theirs: Vec<_> = entries
+            .map(|entry| {
+                let id = entry.split('"').next().unwrap_or_default().to_owned();
+                (id, quoted(entry, "verify"), quoted(entry, "defaultSpec"))
+            })
             .collect();
-        let ours: Vec<&str> = TOOLS.iter().map(|tool| tool.id).chain(stack_ids()).collect();
-        assert_eq!(ours, ids);
+        let tools = TOOLS.iter().map(|tool| {
+            let spec = tool.default_spec().unwrap_or_default();
+            (tool.id().to_owned(), tool.verify().to_owned(), spec.to_owned())
+        });
+        let (their_tools, their_stacks) = theirs.split_at(TOOLS.len());
+        assert_eq!(tools.collect::<Vec<_>>(), their_tools);
+        let stacks: Vec<_> = their_stacks.iter().map(|(id, ..)| id.as_str()).collect();
+        assert_eq!(stack_ids().collect::<Vec<_>>(), stacks);
     }
 
     #[test]

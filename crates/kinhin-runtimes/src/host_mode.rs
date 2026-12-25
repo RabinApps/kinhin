@@ -26,6 +26,7 @@ pub fn end_all_with_this_process() -> io::Result<()> {
     processes::enter()
 }
 
+pub(crate) use supervisor::own_variables;
 pub use supervisor::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 
 use std::collections::BTreeMap;

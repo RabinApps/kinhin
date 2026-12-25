@@ -1,0 +1,361 @@
+//! macOS and Linux VMs in Tart, on a Mac with Apple silicon. Ported from `TartRuntime.swift`, `Tart.swift` and their
+//! siblings.
+//!
+//! An instance is a clone of an image. `tart run` carries it, in a process that outlives kinhin, so a job goes on while
+//! kinhin restarts. Scripts run over SSH, after the VM got a host key of its own over Tart's guest agent, which no other
+//! VM can reach.
+//!
+//! Not here yet, and refused: the shared toolchain cache, several runners in one VM, and runners that stay outside it.
+//! Images are not made here either: the one of a route has to be there, or in a registry.
+
+mod health;
+mod launch;
+mod list;
+mod network;
+mod pins;
+mod provision;
+mod prune;
+mod ssh;
+mod usage;
+
+pub use health::TART_INSTALL_COMMAND;
+pub use launch::{Launch, Launched, Launcher, Outcome, SystemLauncher};
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use kinhin_core::executable::find;
+use kinhin_domain::{
+    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationGuest, RegistrationRequest,
+    RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+};
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+use crate::apple::outside_runner;
+use crate::tool::{Tool, says};
+use crate::{Error, Host, Services};
+use launch::Runs;
+use list::{ListCache, Vm};
+use pins::Pins;
+
+/// What the VMs are, and where Tart is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TartSettings {
+    /// The `tart` command, when it is not to be looked for (`tart_path`).
+    pub binary: Option<PathBuf>,
+    /// Every VM reaches the internet only (`tart_softnet`). A strict one always does.
+    pub softnet: bool,
+    /// The CPUs of each VM.
+    pub cpus: u32,
+    /// The memory of each VM, in GB.
+    pub memory_gb: u32,
+    /// The least size of the disk of each VM, in GB. Without it, it is that of the image.
+    pub disk_gb: Option<u32>,
+    /// How long a VM may take until it answers over SSH.
+    pub boot_timeout: Duration,
+    /// Where kinhin keeps its state.
+    pub state: PathBuf,
+    /// Where Tart keeps its VMs, when `TART_HOME` moves it.
+    pub tart_home: Option<PathBuf>,
+}
+
+impl TartSettings {
+    /// The defaults: 4 CPUs, 8 GB, the disk of the image, on the network of the Mac.
+    #[must_use]
+    pub const fn new(state: PathBuf) -> Self {
+        Self {
+            binary: None,
+            softnet: false,
+            cpus: 4,
+            memory_gb: 8,
+            disk_gb: None,
+            boot_timeout: Duration::from_mins(5),
+            state,
+            tart_home: None,
+        }
+    }
+}
+
+/// What the runtime needs from the rest of the process.
+#[derive(Clone)]
+pub struct TartServices {
+    /// What every runtime needs.
+    pub common: Services,
+    /// Starts the VMs.
+    pub launcher: Arc<dyn Launcher>,
+}
+
+/// The Tart runtime.
+pub struct TartRuntime {
+    settings: TartSettings,
+    naming: InstanceNaming,
+    host: Host,
+    services: Services,
+    pins: Pins,
+    list: ListCache,
+    runs: Runs,
+    /// The CPU time each VM had used when it was last measured, in seconds. Held only to compare and replace it.
+    cpu: Mutex<BTreeMap<InstanceId, (f64, Instant)>>,
+}
+
+impl TartRuntime {
+    /// A runtime whose instances `naming` tells from other VMs.
+    #[must_use]
+    pub fn new(settings: TartSettings, naming: InstanceNaming, host: Host, services: TartServices) -> Self {
+        let TartServices { common, launcher } = services;
+        Self {
+            pins: Pins::new(Arc::clone(&host.files), settings.state.clone()),
+            list: ListCache::default(),
+            runs: Runs::new(launcher, settings.state.join("tart-runs")),
+            cpu: Mutex::new(BTreeMap::new()),
+            services: common,
+            settings,
+            naming,
+            host,
+        }
+    }
+
+    /// Where the `tart` command is, if it is installed. Looked up at every use, so one installed later is found.
+    #[must_use]
+    pub fn binary(&self) -> Option<PathBuf> {
+        self.find("tart", self.settings.binary.as_ref())
+    }
+
+    /// Where Softnet is, which keeps VMs off the network of the Mac, if it is installed.
+    #[must_use]
+    pub fn softnet(&self) -> Option<PathBuf> {
+        self.find("softnet", None)
+    }
+
+    /// Those of `images` that are not on this machine.
+    ///
+    /// # Errors
+    /// When Tart does not say which there are.
+    pub async fn missing_images<'a>(&self, images: &[&'a str]) -> Result<Vec<&'a str>, RuntimeError> {
+        let vms = self.vms(&CancellationToken::new()).await?;
+        let is_missing = |image: &&&str| !vms.iter().any(|vm| vm.name == **image);
+        Ok(images.iter().filter(is_missing).copied().collect())
+    }
+
+    /// Whether the VM or image `name` runs macOS, of which a Mac runs two at most. One that cannot be read counts as one
+    /// that does.
+    pub async fn is_macos(&self, name: &str) -> bool {
+        let cancel = CancellationToken::new();
+        let answer = self.tart(["get", name, "--format", "json"], SHORT, &cancel).await;
+        let system = answer.ok().and_then(|answer| list::system(&answer.stdout));
+        system.is_none_or(|system| system != "linux")
+    }
+
+    fn find(&self, name: &str, configured: Option<&PathBuf>) -> Option<PathBuf> {
+        let configured = configured.map(PathBuf::as_path);
+        find(&*self.host.files, name, configured, self.host.path.as_deref(), &[])
+    }
+
+    fn tool(&self) -> Result<Tool, RuntimeError> {
+        if self.host.os != HostOs::MacOs {
+            return Err(Error::TartNeedsMac.into());
+        }
+        let missing = Error::NotInstalled {
+            title: "Tart",
+            binary: "tart",
+        };
+        let program = self.binary().ok_or(missing)?;
+        Ok(Tool::new(program, self.services.clone()))
+    }
+
+    /// Runs `tart` with `arguments`, which has to succeed.
+    async fn tart<const N: usize>(
+        &self,
+        arguments: [&str; N],
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        let tool = self.tool()?;
+        let result = tool.run(&tool.command(arguments, timeout), cancel).await?;
+        // The rest of the arguments can be a script.
+        let what: Vec<_> = arguments.iter().take(3).copied().collect();
+        tool.require(result, format!("tart {}", what.join(" ")))
+    }
+
+    /// The same for what changes the VMs: an older listing is not used any more, also when it failed.
+    async fn change<const N: usize>(
+        &self,
+        arguments: [&str; N],
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        let result = self.tart(arguments, timeout, cancel).await;
+        self.list.invalidate();
+        result
+    }
+
+    /// Every VM and image of Tart, as it was a moment ago at most.
+    async fn vms(&self, cancel: &CancellationToken) -> Result<Arc<[Vm]>, RuntimeError> {
+        if self.runs.note_ended(&*self.host.files, &self.services) {
+            self.list.invalidate();
+        }
+        self.list.get(|| self.read_list(cancel)).await
+    }
+
+    /// Stops the VM and removes it. One that is not there is fine.
+    async fn remove(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        let tool = self.tool()?;
+        let cancel = CancellationToken::new();
+        let stopped = tool.run(&tool.command(["stop", id.as_str()], COMMAND), &cancel).await;
+        self.list.invalidate();
+        match stopped {
+            Ok(result) if result.succeeded() || says(&result, &["not running"]) => {}
+            Ok(result) if says(&result, GONE) => return Ok(()),
+            // Removing it mostly works all the same.
+            Ok(result) => self.note_not_stopped(id, &tool.excerpt(&result)),
+            Err(error) => self.note_not_stopped(id, &error.to_string()),
+        }
+        let deleted = tool.run(&tool.command(["delete", id.as_str()], COMMAND), &cancel).await;
+        self.list.invalidate();
+        let deleted = deleted?;
+        if !says(&deleted, GONE) {
+            tool.require(deleted, format!("tart delete {id}"))?;
+        }
+        Ok(())
+    }
+
+    fn note_not_stopped(&self, id: &InstanceId, why: &str) {
+        let text = format!("stopping VM failed: {why}");
+        self.services.log.warn(id.as_str(), &text);
+    }
+}
+
+/// How Tart says that there is no such VM.
+const GONE: &[&str] = &["does not exist", "not found", "no such"];
+/// How long a command may take that changes something small.
+const COMMAND: Duration = Duration::from_mins(2);
+/// How long a command may take that only asks.
+const SHORT: Duration = Duration::from_secs(30);
+
+fn state_of(vms: &[Vm], id: &InstanceId) -> InstanceState {
+    match vms.iter().find(|vm| vm.name == id.as_str()) {
+        None => InstanceState::Gone,
+        Some(vm) if vm.is_running() => InstanceState::Running,
+        Some(_) => InstanceState::Stopped,
+    }
+}
+
+#[async_trait]
+impl Runtime for TartRuntime {
+    fn id(&self) -> RuntimeId {
+        RuntimeId::Tart
+    }
+
+    async fn health(&self) -> RuntimeHealth {
+        self.check_health().await
+    }
+
+    async fn provision(
+        &self,
+        id: &InstanceId,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        self.provision_vm(id, route, cancel).await
+    }
+
+    async fn await_ready(
+        &self,
+        id: &InstanceId,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError> {
+        let address = self.await_address(id, timeout, cancel).await?;
+        // Before any SSH: the registration, which holds a credential, only goes to the VM that was started here.
+        self.pin_host_key(id, timeout, cancel).await?;
+        Ok(Some(address))
+    }
+
+    fn require_verified_connections(&self, id: &InstanceId) {
+        self.pins.require(id);
+    }
+
+    async fn exec_registration(
+        &self,
+        id: &InstanceId,
+        ip: Option<&str>,
+        script: Secret<String>,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        self.exec(id, ip, script.expose(), timeout, cancel).await
+    }
+
+    async fn stream_exec(
+        &self,
+        id: &InstanceId,
+        ip: Option<&str>,
+        script: &str,
+        timeout: Duration,
+        cancel: &CancellationToken,
+        out: &dyn OutputSink,
+    ) -> Result<(), RuntimeError> {
+        self.stream(id, ip, script, timeout, cancel, out).await
+    }
+
+    async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
+        let vms = self.vms(&CancellationToken::new()).await?;
+        let ours = vms
+            .iter()
+            .filter_map(|vm| self.naming.existing_instance_id(&vm.name).ok());
+        Ok(ours.collect())
+    }
+
+    async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        let vms = self.vms(&CancellationToken::new()).await?;
+        Ok(state_of(&vms, id))
+    }
+
+    async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
+        let vms = self.vms(&CancellationToken::new()).await?;
+        Ok(ids.iter().map(|id| (id.clone(), state_of(&vms, id))).collect())
+    }
+
+    async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
+        self.measure(cancel).await
+    }
+
+    async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
+        let (id, route) = (request.instance, request.route);
+        if route.outside_runner {
+            return Err(outside_runner(id, "no script registers it"));
+        }
+        if route.cache_access() != CacheAccess::Off {
+            return Err(Error::CacheUnsupported(id.clone()).into());
+        }
+        // The user of the VM has `sudo` and a password that everybody knows. Swift locks that user, the guest agent and the
+        // network between the runners first.
+        if request.runner_count > 1 {
+            return Err(Error::SharedVm(id.clone()).into());
+        }
+        Ok(kinhin_bootstrap::registration_script(
+            &request,
+            RegistrationGuest::TartVm,
+        )?)
+    }
+
+    /// The pin of its host key goes last: until the VM is gone, a log that is still followed must not connect without it.
+    async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        self.remove(id).await?;
+        let leftovers = [
+            ("the pinned SSH host key", self.pins.forget(id)),
+            ("the log of its start", self.runs.forget(&*self.host.files, id)),
+        ];
+        for (what, removed) in leftovers {
+            if let Err(error) = removed {
+                let text = format!("removing {what} failed: {error}");
+                self.services.log.warn(id.as_str(), &text);
+            }
+        }
+        Ok(())
+    }
+}

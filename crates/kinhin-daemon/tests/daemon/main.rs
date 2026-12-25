@@ -18,6 +18,7 @@ mod reload;
 mod reset;
 mod setup;
 mod starting;
+mod task_check;
 mod task_edit;
 mod tasks;
 mod telemetry;

@@ -94,6 +94,7 @@ tasks:
         schedule: Some(TaskSchedule::Cron {
             expression: CronExpression::parse("0 3 * * *").unwrap(),
             time_zone: "Europe/London".to_owned(),
+            is_zone_written: true,
         }),
         runtime: Some(TaskRuntime::Docker),
         image: Some("alpine:3.20".to_owned()),
@@ -153,6 +154,7 @@ fn a_schedule_without_a_zone_is_in_that_of_the_host() {
     let expected = TaskSchedule::Cron {
         expression: CronExpression::parse("@daily").unwrap(),
         time_zone: "Europe/Paris".to_owned(),
+        is_zone_written: false,
     };
     assert_eq!(task("schedule: {cron: '@daily'}").schedule, Some(expected));
 }

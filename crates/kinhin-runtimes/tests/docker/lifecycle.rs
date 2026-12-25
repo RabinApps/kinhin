@@ -183,8 +183,8 @@ async fn what_this_version_cannot_do_is_refused_before_anything_runs() {
         let error = runtime.provision(&id("kinhin-a"), &cached, &cancel).await.unwrap_err();
         assert_eq!(
             error.to_string(),
-            "kinhin-a was not started: share_cache is on, and this version cannot mount the toolchain cache in a \
-             container. Turn share_cache off for this project"
+            "kinhin-a was not started: share_cache is on, and this version cannot mount the toolchain cache. \
+             Turn share_cache off for this project"
         );
     }
     assert_eq!(bench.docker.verbs(), ["ps", "ps"]);

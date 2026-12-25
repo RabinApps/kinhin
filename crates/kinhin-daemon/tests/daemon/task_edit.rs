@@ -13,6 +13,7 @@ use kinhin_schema::rpc::{
     TaskPreviewReply, TaskPreviewRequest, TaskSaveRequest, TaskSecretValue,
 };
 use kinhin_testkit::os::Call;
+use serde_json::json;
 
 use crate::calls::refusal;
 use crate::world::{CONFIG, World, ask, read};
@@ -20,7 +21,7 @@ use crate::world::{CONFIG, World, ask, read};
 const SECRET: &str = "a-value-that-nobody-sees";
 
 /// A task as the app sends one: every field, with the defaults.
-fn task(name: &str) -> ConfiguredTask {
+pub fn task(name: &str) -> ConfiguredTask {
     ConfiguredTask {
         allow_read: Vec::new(),
         artifacts: Vec::new(),
@@ -47,6 +48,7 @@ fn task(name: &str) -> ConfiguredTask {
 fn save(task: ConfiguredTask, replaces: Option<&str>) -> TaskSaveRequest {
     TaskSaveRequest {
         replaces: replaces.map(str::to_owned),
+        revision: None,
         secret_values: None,
         task,
     }
@@ -149,7 +151,7 @@ async fn what_cannot_be_saved_changes_nothing() {
         assert!(why.starts_with(expected), "{why}");
     }
     world.os.fail(Call::Rename, 1, ErrorKind::PermissionDenied);
-    let why = refusal(client, RpcMethod::TaskSave, &with_secret("a", "api", SECRET)).await;
+    let why = refusal(client, RpcMethod::TaskSave, &save(task("a"), None)).await;
     assert!(why.starts_with("config could not be written"), "{why}");
     assert_eq!(on_disk(&world), before);
 
@@ -162,15 +164,58 @@ async fn what_cannot_be_saved_changes_nothing() {
     daemon.end().await.unwrap();
 }
 
+/// The environment keeps nothing, so the value would be lost.
+#[tokio::test]
+async fn a_store_that_keeps_nothing_refuses_the_secret_and_the_task() {
+    let world = World::new();
+    world.configure(&format!("{CONFIG}tasks: [{{name: old, run: x}}]\n"));
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let before = on_disk(&world);
+    let mut asked = with_secret("new", "api", SECRET);
+    asked.replaces = Some("old".to_owned());
+    let why = refusal(client, RpcMethod::TaskSave, &asked).await;
+    assert!(why.contains("KINHIN_TOKEN_STORE=env"), "{why}");
+    assert_eq!(on_disk(&world), before);
+    assert!(!world.paths().state().join("tasks/disabled.json").exists());
+    // Without a value there is nothing to keep.
+    asked.secret_values = None;
+    client.command_with(RpcMethod::TaskSave, &asked).await.unwrap();
+    assert!(on_disk(&world).contains("KEY: \"api\""), "{}", on_disk(&world));
+    daemon.end().await.unwrap();
+    assert!(!on_disk(&world).contains(SECRET) && !world.log_file().contains(SECRET));
+}
+
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_secret_goes_in_and_never_comes_back() {
-    let world = World::new();
+    let mut world = World::new();
+    world.environment.clear();
     let daemon = world.start().await;
     let asked = with_secret("report", "api", &format!(" {SECRET}\n"));
     daemon.client.command_with(RpcMethod::TaskSave, &asked).await.unwrap();
     assert!(on_disk(&world).contains("KEY: \"api\""), "{}", on_disk(&world));
+    let told = preview(&daemon.client, asked.task, Some("report")).await;
+    assert_eq!(told.stored_secrets, ["api"]);
     daemon.end().await.unwrap();
     assert!(!on_disk(&world).contains(SECRET) && !world.log_file().contains(SECRET));
+}
+
+/// The tasks of such a file are not in use, so the new one would not show up either.
+#[tokio::test]
+async fn a_file_that_does_not_load_takes_no_task() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    world.configure(&format!("{CONFIG}nope: 1\n"));
+    let before = on_disk(&world);
+    let why = refusal(client, RpcMethod::TaskSave, &save(task("new"), None)).await;
+    assert!(why.contains("unknown key 'nope'"), "{why}");
+    assert_eq!(on_disk(&world), before);
+    let told = preview(client, task("new"), None).await;
+    assert!(told.problem.unwrap().contains("unknown key 'nope'"));
+    assert_eq!(names(client).await, [""; 0]);
+    daemon.end().await.unwrap();
 }
 
 /// Nobody can look into the store of a Mac here.
@@ -276,5 +321,45 @@ async fn what_was_hidden_stays_as_it_was() {
         assert!(why.contains("cannot be a new value"), "{why}");
     }
     assert_eq!(on_disk(&world), text);
+    daemon.end().await.unwrap();
+}
+
+/// A form that was open while someone changed the file by hand.
+#[tokio::test]
+async fn a_change_made_meanwhile_is_not_written_over() {
+    let world = World::new();
+    world.configure(&format!("{CONFIG}tasks: [{{name: old, run: x, isolation: shared}}]\n"));
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let revision = async || serde_json::to_value(list(client).await).unwrap()["revision"].clone();
+    let seen = revision().await;
+    let save = async |name: &str, revision: &serde_json::Value| {
+        let asked = json!({"task": task(name), "replaces": "old", "revision": revision});
+        client.command_with(RpcMethod::TaskSave, &asked).await
+    };
+    let by_hand = on_disk(&world).replace("run: x", "run: y");
+    world.configure(&by_hand);
+    let answer: serde_json::Value = read(save("new", &seen).await.unwrap());
+    assert_eq!(answer, json!({"outcome": "conflict"}));
+    assert_eq!(on_disk(&world), by_hand);
+    assert_eq!(names(client).await, ["old"]);
+
+    let detail = client
+        .command_with(RpcMethod::TaskDetail, &json!({"name": "old"}))
+        .await;
+    let detail: serde_json::Value = read(detail.unwrap());
+    let seen = revision().await;
+    assert_eq!(detail["revision"], seen);
+    let answer: serde_json::Value = read(save("new", &seen).await.unwrap());
+    assert_eq!(answer, json!({"outcome": "saved"}));
+    assert_eq!(names(client).await, ["new"]);
+
+    // Why the file is of no use matters more than that it changed.
+    let seen = revision().await;
+    world.configure("nope: 1\n");
+    assert_eq!(revision().await, seen, "that of the tasks that are shown");
+    let asked = json!({"task": task("more"), "revision": seen});
+    let why = refusal(client, RpcMethod::TaskSave, &asked).await;
+    assert!(why.contains("unknown key 'nope'"), "{why}");
     daemon.end().await.unwrap();
 }

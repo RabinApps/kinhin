@@ -152,12 +152,27 @@ fn calls_about_tokens() -> [(RpcMethod, Option<Value>, Call); 5] {
 }
 
 /// The ones about tasks and their runs.
-fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 7] {
+fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 10] {
     let named = Some(json!({"id": "vm"}));
     let nightly = Some(json!({"name": "nightly"}));
     [
         (RpcMethod::TaskLog, named.clone(), Call::TaskLog { id: id("vm") }),
+        (
+            RpcMethod::TaskCheckReport,
+            named.clone(),
+            Call::TaskCheckReport { id: id("vm") },
+        ),
         (RpcMethod::TaskCancel, named, Call::TaskCancel { id: id("vm") }),
+        (
+            RpcMethod::TaskAnalyze,
+            Some(json!({"path": "/work/web"})),
+            Call::TaskAnalyze { path: id("/work/web") },
+        ),
+        (
+            RpcMethod::TaskCheck,
+            Some(json!({"task": typed(), "replaces": "old", "secretValues": [{"item": "api", "secret": "s"}]})),
+            Call::TaskCheck(change(vec![(id("api"), token("s"))])),
+        ),
         (
             RpcMethod::TaskDetail,
             nightly.clone(),
@@ -229,6 +244,7 @@ fn change(secret_values: Vec<(String, SecretText)>) -> Box<TaskChange> {
         task,
         replaces: Some(id("old")),
         secret_values,
+        revision: None,
     })
 }
 
@@ -384,6 +400,12 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
         (RpcMethod::HealingDismiss, NEEDS_ID),
         (RpcMethod::TaskLog, NEEDS_ID),
         (RpcMethod::TaskCancel, NEEDS_ID),
+        (RpcMethod::TaskCheckReport, NEEDS_ID),
+        (RpcMethod::TaskAnalyze, r#"expected {"path": "..."}"#),
+        (
+            RpcMethod::TaskCheck,
+            r#"expected {"task": {"name": "...", "run": "...", ...}}"#,
+        ),
         (RpcMethod::TaskDetail, r#"expected {"name": "..."}"#),
         (RpcMethod::TaskRun, r#"expected {"name": "..."}"#),
         (
@@ -407,7 +429,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        21,
+        24,
         "one line per wrong payload, none for a missing one"
     );
 }

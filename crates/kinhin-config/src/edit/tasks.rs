@@ -110,10 +110,15 @@ fn keys(task: &Task) -> [(&'static str, Option<Value>); 18] {
 
 fn schedule(schedule: &TaskSchedule) -> Value {
     let entries = match schedule {
-        TaskSchedule::Cron { expression, time_zone } => vec![
-            ("cron".to_owned(), Value::Text(expression.source().to_owned())),
-            ("timezone".to_owned(), Value::Text(time_zone.clone())),
-        ],
+        TaskSchedule::Cron {
+            expression,
+            time_zone,
+            is_zone_written,
+        } => {
+            let zone = ("timezone".to_owned(), Value::Text(time_zone.clone()));
+            let cron = ("cron".to_owned(), Value::Text(expression.source().to_owned()));
+            [cron].into_iter().chain(is_zone_written.then_some(zone)).collect()
+        }
         TaskSchedule::Every(seconds) => vec![("every".to_owned(), Value::Plain(duration_text(*seconds)))],
     };
     Value::Map(entries)

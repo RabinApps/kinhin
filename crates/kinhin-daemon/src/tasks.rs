@@ -4,6 +4,7 @@
 //! secrets, Docker and the folders.
 
 mod answers;
+mod check;
 mod config;
 mod edit;
 mod room;
@@ -34,6 +35,7 @@ use tokio_util::sync::CancellationToken;
 use crate::Workshop;
 use crate::workshop::stored;
 
+pub(crate) use answers::{named, on_the_wire};
 pub(crate) use config::ConfigFile;
 
 /// How long `cancel_tasks` waits for the runs to end. Whoever restarts the daemon goes on after that.
@@ -87,7 +89,7 @@ impl Tasks {
 
     /// The tasks for the webhooks, unless no config was ever good.
     pub(crate) fn situation(&self) -> Option<Situation> {
-        let config = self.config.last_good()?;
+        let config = self.config.last_good()?.config;
         let problems = self.scheduler.alerts().borrow().clone();
         Some(Situation {
             alerts: config.alerts.clone(),

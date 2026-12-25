@@ -7,14 +7,17 @@
 #
 #   KINHIN_OUTSIDE_TOOLS     folders, with `:` between them, where the packages were unpacked that this machine lacks, such as
 #                            the `usr` of `dpkg-deb --extract`. They lie over /usr for this run only; nobody else sees them
+#   KINHIN_OUTSIDE_USER      an ordinary user to run the tests as, such as `nobody`; default root. It gets the group of
+#                            Docker's socket for this run
+#   KINHIN_OUTSIDE_SYSTEMD   1: the helpers start in units of that user's systemd, which this starts for the run
 #   KINHIN_OUTSIDE_PORT      a free port of this machine for the server, default 3002
 #
 # It needs Linux, root, Docker, iptables, bubblewrap, socat, e2fsprogs, fuse2fs and fuse3. The firewall image of kinhin is
 # built when it is missing; scripts/rust/live-test.sh says what to do where a proxy opens TLS connections.
 #
-# This is a trial of normal operation: steps run, their output and exit codes arrive, the disk has its size, and a crash is
-# cleaned up. It attacks nothing. It removes everything it made, also when it fails; only Docker's build cache and the
-# firewall image stay.
+# This is a trial of normal operation: steps run, their output and exit codes arrive, the disk has its size, a step finds
+# nothing of the one before, and a crash is cleaned up. It attacks nothing. It removes everything it made, also when it
+# fails; only Docker's build cache and the firewall image stay.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -39,11 +42,12 @@ fi
 
 # Short, because the path of a socket has to be.
 folder="$(mktemp -d /tmp/kh-out.XXXXXX)"
+user="${KINHIN_OUTSIDE_USER:-root}"
 has_rule=0
 tests=
 
 cleanup() {
-    local status=$? containers
+    local status=$? containers number
     trap - EXIT
     set +e
     if [[ -n "$tests" ]]; then
@@ -63,7 +67,11 @@ cleanup() {
     [[ $has_rule -eq 0 ]] || iptables --wait --table nat -D $rule
     docker image rm --force "$image" >/dev/null 2>&1
     # The short links to the folders of the instances.
-    find "${XDG_RUNTIME_DIR:-/run/user/0}" /run/user/0 /tmp/kinhin-0 -maxdepth 1 -lname "$folder/*" -delete 2>/dev/null
+    number="$(id -u "$user")"
+    find "/run/user/$number" "/tmp/kinhin-$number" -maxdepth 1 -lname "$folder/*" -delete 2>/dev/null
+    rmdir "/tmp/kinhin-$number" 2>/dev/null
+    # The control group of a user's systemd, once nothing is in it.
+    find /sys/fs/cgroup -depth -type d -path "*/$prefix*" -exec rmdir {} + 2>/dev/null
     rm -rf "$folder"
     exit "$status"
 }
@@ -79,24 +87,16 @@ has_rule=1
 # Docker's daemon has to see the disks that are mounted below the folder, also from a mount namespace of ours.
 mount --bind "$folder" "$folder"
 mount --make-shared "$folder"
+chown "$user" "$folder"
 
 export KINHIN_OUTSIDE_FOLDER="$folder" KINHIN_OUTSIDE_PREFIX="$prefix" KINHIN_OUTSIDE_IMAGE="$image" \
     KINHIN_OUTSIDE_PORT="$port"
 # They share the port of the server.
 export RUST_TEST_THREADS=1
-command=(cargo test --locked --package kinhin-cli --test outside -- --ignored --nocapture "$@")
-if [[ -n "${KINHIN_OUTSIDE_TOOLS:-}" ]]; then
-    mkdir "$folder/etc"
-    echo user_allow_other >"$folder/etc/fuse.conf"
-    export KINHIN_OUTSIDE_TOOLS
-    # shellcheck disable=SC2016  # The inner shell expands it.
-    command=(unshare --mount --propagation unchanged bash -c '
-        set -e
-        mount --make-private /
-        mount -t overlay overlay -o "lowerdir=$KINHIN_OUTSIDE_TOOLS:/usr" /usr
-        mount -t overlay overlay -o "lowerdir=$KINHIN_OUTSIDE_FOLDER/etc:/etc" /etc
-        exec "$@"' sh "${command[@]}")
-fi
+# As root it builds; the script starts the tests as whom and where they are to run.
+runner="$PWD/scripts/rust/outside-test-machine.sh"
+command=(cargo test --config "target.'cfg(unix)'.runner = '$runner'" --locked --package kinhin-cli --test outside --
+    --ignored --nocapture "$@")
 # In a process group of their own and waited for, so that a signal to this script ends them at once.
 set -m
 "${command[@]}" &

@@ -410,6 +410,14 @@ async fn the_config_is_read_again_when_it_changes() {
     assert!(why.contains("config not found"), "{why}");
     let why = refusal(client, RpcMethod::TaskLog, &with_id("00000001")).await;
     assert!(why.contains("config not found"), "{why}");
+    let why = refusal(client, RpcMethod::TaskRun, &named("report")).await;
+    assert!(why.contains("config not found"), "{why}");
+    let enable = TaskEnabledRequest {
+        name: "report".to_owned(),
+        enabled: true,
+    };
+    let why = refusal(client, RpcMethod::TaskSetEnabled, &enable).await;
+    assert!(why.contains("config not found"), "{why}");
     world.configure(&with(&[&format!("{REPORT}}}")]));
     assert_eq!(list().await, 1);
     client.command(RpcMethod::ReloadConfig, None).await.unwrap();
@@ -478,4 +486,15 @@ async fn the_containers_of_tasks_are_no_runners() {
         .run(&nobody, &cancel)
         .await;
     assert!(ran.is_err());
+}
+
+/// The client would write it down with the next change, and the task would no longer go with the machine.
+#[tokio::test]
+async fn a_time_zone_that_the_file_does_not_name_is_left_out() {
+    let world = world(&["{name: t, run: 'true', isolation: none, schedule: {cron: '0 4 * * *'}}"]);
+    let daemon = world.start().await;
+    let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
+    let schedule = serde_json::to_value(&list.tasks[0].task.schedule).unwrap();
+    assert_eq!(schedule, json!({"cron": "0 4 * * *"}));
+    daemon.end().await.unwrap();
 }

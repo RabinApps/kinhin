@@ -46,7 +46,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 
 - `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
 - **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"
-  wait for `task_analyze` and `task_check` (X2). Neither app deletes a task; that is done in `config.yaml`.
+  can now use `task_analyze` and `task_check`, which the Rust daemon has; the app was not tried with them yet. Neither app deletes a task; that is done in `config.yaml`.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
 
 ## 4. Isolation and sandboxes
@@ -70,7 +70,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | gVisor for strict containers (`docker.runtime_sandbox`) | A switch that cannot be used; it says that there is no such setting, though there is one | The switch shows what the file says, and whether `runsc` is there. Works | Uses it, starts no strict container without `runsc`, and says whether it is there | Nothing |
 | Network of a strict container | `docs/isolation.md` | The same | Firewall for strict Docker, probed from inside. Linux only | Softnet for Tart ([05](05-runtimes-images.md)) |
 | Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Refuses `toolchain_cache` | [05](05-runtimes-images.md) |
-| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux also in the sandbox, once its programs are there. A VM is `unavailable`: a run of it fails, and nothing starts | `task_check` (X2); VMs (R2); the sandbox on a Mac (X6) |
+| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux also in the sandbox, once its programs are there. A VM is `unavailable`: a run of it fails, and nothing starts | VMs (R2); the sandbox on a Mac (X6) |
 | Sandbox engine, profiles, read rules, hosts | Isolation: srt, Node.js, ripgrep | The same, on Linux with bubblewrap and socat. An older daemon: "Not checked". Works on Linux | `isolation_status`, with the command that installs what is missing | A Mac (X6) |
 | Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. It waits up to six minutes and says that macOS asks; "cancelled" is no error. Not on Linux, where these tasks always run as the own user. Tried with a fake only | Has it (X6, [09](09-macos-helper.md)). Linux needs no consent | Try it on a Mac |
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked". Tried with a fake only | `kinhin sandbox setup`, `status`, `uninstall` (X6, [09](09-macos-helper.md)) | Try it on a Mac |
@@ -131,7 +131,7 @@ The app already takes a missing `engine`, `profiles` or `ownUserAllowed` for "No
 
 **`allow_own_user_sandbox`** with `allowed` (flag). It asks for an administrator each time and answers nothing. It may take five minutes. When the administrator says no, nothing changes and the error starts with `cancelled: `. The Rust daemon has it.
 
-**Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. The Rust daemon has the first eight. For isolation these matter:
+**Tasks:** `task_list`, `task_detail`, `task_log`, `task_run`, `task_cancel`, `task_set_enabled`, `task_save`, `task_preview`, `task_analyze`, `task_check` and `task_check_report`. The Rust daemon has them all. For isolation these matter:
 
 | Method | Field | Meaning |
 |---|---|---|

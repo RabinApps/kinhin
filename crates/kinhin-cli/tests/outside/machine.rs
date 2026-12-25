@@ -190,12 +190,31 @@ impl Machine {
         Pid::from_raw(state["helper"]["pid"].as_i64().unwrap().try_into().unwrap()).unwrap()
     }
 
+    /// The control group of the helper: that of a unit where a systemd of the user's started it.
+    pub fn group_of_helper(&self, id: &InstanceId) -> String {
+        let groups = fs::read_to_string(format!("/proc/{}/cgroup", self.helper(id))).unwrap();
+        let own = groups.lines().find_map(|line| line.strip_prefix("0::"));
+        own.unwrap_or_default().to_owned()
+    }
+
+    /// Whether the script started a systemd of this user's.
+    pub fn has_systemd() -> bool {
+        env::var_os("KINHIN_OUTSIDE_SYSTEMD").is_some()
+    }
+
     pub fn is_helper_alive(&self, id: &InstanceId) -> bool {
         test_kill_process(self.helper(id)).is_ok()
     }
 
     pub fn kill_helper(&self, id: &InstanceId) {
         kill_process(self.helper(id), Signal::KILL).unwrap();
+    }
+
+    /// Where this machine has the file `name` of the folders of the step that runs.
+    pub fn file_of_step(&self, id: &InstanceId, name: &str) -> PathBuf {
+        let runner = "0a1b2c3d-0000-4000-8000-000000000003";
+        let folder = self.support.join("outside-runners").join(id.as_str());
+        folder.join("disk/work").join(runner).join(name)
     }
 
     /// The logs of the helper and the runner, for a test that fails.

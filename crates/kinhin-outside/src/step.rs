@@ -34,8 +34,6 @@ pub struct SharedFolder {
     pub name: String,
     /// The real folder that the guest gets.
     pub path: String,
-    /// Which folder it is, whatever its name is later. The next step must not have the same one.
-    pub inode: u64,
 }
 
 /// A running environment.
@@ -97,17 +95,11 @@ pub trait StepHost: Send + Sync {
     /// The real folders behind `shares`. Refuses any that is not the one place it belongs to.
     async fn share(&self, shares: &[Share]) -> Result<Vec<SharedFolder>, Error>;
 
-    /// Which folder is there now under `name`.
-    async fn inode(&self, name: &str) -> Option<u64>;
-
     /// Gives the runner what the guest wrote for it to read, and takes the guest's copies away.
     async fn take_back(&self) -> Result<(), Error>;
 
     /// Empties what a step left in the folders that its guest could write to.
     async fn discard(&self) -> Result<(), Error>;
-
-    /// Empties what one step could leave for the next outside the shared folders.
-    async fn sweep(&self) -> Result<(), Error>;
 
     /// What the disks have left.
     async fn look(&self) -> Result<DiskLook, Error>;

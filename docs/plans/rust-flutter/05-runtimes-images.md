@@ -32,7 +32,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 2. Port the shared process runner and CLI wrappers with output parsing. Exit: parsing matches Swift on recorded CLI output. Test: CLI-output fixtures.
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path. The runtime is ported with its pools and `isolation: strict`, and tested with a fake `container`. No Mac has run it ([what is refused](isolation-parity.md#6-tart-and-apple-container)). Still to do: `scripts/rust/container-test.sh` and a real job on a Mac, its images, the Docker caches and the outside runner.
-5. Port Tart and image preparation (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
+5. Port Tart and image preparation. The runtime is written, but not used yet ([what is left](#tart-in-rust)) (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo, GitHub and GitLab on macOS, Linux and Windows and for Bitbucket on macOS and Linux, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub, GitLab or Bitbucket has run a job of a real server this way. `kinhin setup repair host-agent` installs the agent. Buildkite and Azure DevOps cannot run there, in Swift neither ([why](04-forges.md#the-other-forges-in-rust)). Still to do: a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
@@ -90,6 +90,26 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - The networks that strict containers left are removed by the same sweep as the containers, and only after the containers were listed.
 - A `container` that the config does not use is only asked for what an earlier config left. When it is not installed, nothing is said.
 
+### Tart in Rust
+
+`kinhin-runtimes::tart` makes, starts, adopts, measures and removes VMs, registers in them over SSH and prunes Tart's cache. A fake
+`tart` tested it. No Mac has run it, nor `scripts/rust/tart-test.sh`.
+
+What is left, in this order:
+
+1. `kinhin-bootstrap`: the scripts for `RegistrationGuest::TartVm`. Without them no VM can register, so the fleet refuses Tart.
+2. The fleet: pools, the limit of two macOS VMs (`TartRuntime::is_macos` tells which count), and the keys that
+   `settings/unsupported.rs` names. Then the daemon: workshop, rows of the doctor and of the tools.
+3. Several runners in one VM, the toolchain cache, and runners and steps outside the VM. The runtime refuses each by name.
+4. Making images. The one of a route has to be there, or in a registry that `tart clone` reaches.
+
+What it does otherwise than Swift:
+
+- `tart run` writes its errors to `tart-runs/<VM>.log` in the state folder and not into a pipe, and has a process group of its own.
+- A start behind Softnet that fails at once is an error at once, and not only after the wait for an address.
+- `ssh` is tried again only when `ssh` itself failed. There is no look at port 22 before.
+- The folder of the Softnet that was found comes first on the `PATH` of `tart run`.
+
 ## Suspected bugs in the Swift runtimes
 
 The Rust code behaves the same until Alex decides, except where the table says otherwise. Rust has none of the bugs about images.
@@ -100,7 +120,11 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `Runtime.swift:200` | Docker uses the default `states(of:)`, which counts a stopped container as running, while `state` says stopped |
 | `StrictRefusal.swift` | The list of flags that widen a container (`wideningLong`) lacks `-e NAME` and `--env NAME` without a value. If `container` then takes the value from the daemon, a strict job gets a variable of the daemon. Not tried on a Mac. Rust has the same list |
 | `RuntimeCapacity+Config.swift` (`partitionedCaps`) | Docker without a share in `runtimes.budget`, beside another default, ignores its `max_slots`. Rust applies it |
-| `HostAddresses.swift:33` | When the machine's addresses cannot be read, its public LAN ranges are not blocked, and nothing says so. Rust logs a warning |
+| `HostAddresses.swift:33` | When the machine's addresses cannot be read, its public LAN ranges are not blocked, and nothing says so. Rust logs a warning, and does not start a strict Tart VM |
+| `TartRuntime.swift:243` | A registration script that fails and prints "Connection refused" itself is run again until the time is up, because the exit code of `ssh` is not looked at. Rust looks at it |
+| `Tart.swift:210` | The folder of the Softnet that was found goes last on the `PATH`, so another `softnet` earlier on it is run. Rust puts it first |
+| `GuestHostKeyPinning.swift:189` | A stored host key that was changed is ignored with a warning. A VM that is not strict is then connected to without a check. Rust refuses |
+| `Tart+Launch.swift:20` | The errors of `tart run` go into a pipe to the daemon. After the daemon ended, the next word may end the VM. Not tried on a Mac |
 | `RunnerBootstrap.swift:37` | `shellQuote` may leave a `'` unescaped when a combining accent follows it, because Foundation compares whole characters. That would allow shell injection. Try `shellQuote("'\u{301}")` on a Mac. Rust always escapes it |
 | `HostRuntime+Gitea.swift:78` | Removing an instance ends only the agent, with one `SIGTERM`, and does not wait. Processes of the job can live on, and their folder goes under them. Rust ends all of them first |
 | `HostRuntime.swift:108` | A folder that cannot be removed, such as Go's read-only module cache, is only logged. Rust makes it writable, tries again and reports an error |

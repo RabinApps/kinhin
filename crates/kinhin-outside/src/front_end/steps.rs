@@ -23,12 +23,19 @@ const PREPARE_TIME: Duration = Duration::from_mins(2);
 /// How often the guest of a step that was ended is deleted before that is given up. Nothing watches it any more.
 const DELETE_ATTEMPTS: usize = 5;
 const DELETE_PAUSE: Duration = Duration::from_secs(1);
+/// What a runner that begins another step is told.
+const SECOND_STEP: &str = "a second step of the same runner, which would find the folders of the first. Run it again: \
+                           kinhin starts another runner after each step";
 /// The most of a guest's answer that a reason shows.
 const EXCERPT: usize = 500;
 
 impl Inner {
     /// A step has the VM that clones and the one that builds, or without a clone only the latter. Any other name begins
     /// the next step, also when the runner never deleted the VM of the one before.
+    ///
+    /// A runner gets one step. Its sandbox has the step's folders mounted, so it can empty them but not make them anew,
+    /// and nobody can tell whether it removed all that a hostile step left there. The helper starts another runner with a
+    /// new disk after each step; this refuses one that was handed the next step before that.
     pub(super) async fn register(&self, name: String) -> Result<(), Error> {
         let is_next = {
             let state = self.state();
@@ -37,7 +44,9 @@ impl Inner {
         };
         if is_next {
             self.forget_step().await?;
-            self.require_fresh_folders().await?;
+            if std::mem::replace(&mut self.state().has_had_step, true) {
+                return Err(Error::refused(SECOND_STEP));
+            }
         }
         let mut state = self.state();
         if std::mem::take(&mut state.has_listed) {
@@ -61,21 +70,6 @@ impl Inner {
         self.changed.notify_waiters();
         self.delete(&turn).await?;
         self.state().ended = None;
-        Ok(())
-    }
-
-    /// Atlassian's runner deletes and makes its folders at both ends of a step. This is the check that it did: the same
-    /// folder as before holds files of the guest before.
-    async fn require_fresh_folders(&self) -> Result<(), Error> {
-        let shared = self.state().shared.clone();
-        for (name, inode) in shared {
-            if self.parts.host.inode(&name).await == Some(inode) {
-                let what = format!("a step that would find the '{name}' folder of the one before");
-                return Err(Error::refused(what));
-            }
-        }
-        self.parts.host.sweep().await?;
-        self.state().shared.clear();
         Ok(())
     }
 
@@ -148,8 +142,6 @@ impl Inner {
         self.require_served()?;
         environment.prepare(cancel).await?;
         let folders = self.parts.host.share(shares).await?;
-        let used = folders.iter().map(|folder| (folder.name.clone(), folder.inode));
-        self.state().shared.extend(used);
         if let Some(excess) = self.look().await {
             go_on()?;
             return Err(Error::Step(self.end_step(&excess, cancel)));
@@ -234,8 +226,8 @@ impl Inner {
 
     /// Ends the step: its commands, its guest and its files. Returns what its calls fail with.
     ///
-    /// Without a live guest the step is over and its guest is being deleted. The runner has its files, and may be making
-    /// those of the next step, so only the guest goes then. Nothing happens when `seen_by` was cancelled: who saw this
+    /// Without a live guest the step is over and its guest is being deleted. The runner has its files, and may be
+    /// uploading them, so only the guest goes then. Nothing happens when `seen_by` was cancelled: who saw this
     /// speaks of a guest that is gone.
     fn end_step(self: &Arc<Self>, excess: &Excess, seen_by: &CancellationToken) -> String {
         let why = self.unavailable(format!("stopped, because {excess}")).to_string();

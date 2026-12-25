@@ -112,7 +112,7 @@ what the other wrote. What differs:
 | `runner_sandbox` scripts | `Images/RunnerBootstrap/` | Same, `bootstrap/` | L M | try |
 | In Docker it has no `SYS_ADMIN`, so it fails | `DockerRuntime` | Same | L M W | no |
 | Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | Made for L in `outside/`, wired in `daemon/workshop/outside.rs`. Runs only in a trial | L M | try on M |
-| Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Same, `outside/linux/`. Tried with `scripts/rust/outside-test.sh`, but not systemd | L | no |
+| Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Same, `outside/linux/`. Tried with `scripts/rust/outside-test.sh`. A new runner, sandbox and disk for each step, where Swift keeps the runner | L | no |
 | Steps in a guest of their own | `Runtimes/StepEnvironment/` | Docker: `outside/docker.rs`, `runtimes/docker/step.rs`. Tart and Apple missing | L M | try on M |
 | Only pairs that were tried live | `StepPairings` | Same, `domain/step.rs`, asked by `fleet/refusals.rs` | all | no |
 
@@ -125,15 +125,17 @@ Rust runs jobs in Apple containers on a Mac, with one or several pools. **No Mac
 commands and the order of the checks, and `scripts/rust/container-test.sh` is there to try the rest. On Linux and Windows
 `container:` stays refused.
 
-Tart is refused by name everywhere, in `fleet/settings/unsupported.rs`. So are, for Apple containers: `docker:` with a
+The runtime for Tart is written and tested with a fake `tart`. **No Mac has run it either**, `scripts/rust/tart-test.sh` is there
+for that. The fleet still refuses Tart by name everywhere, in `fleet/settings/unsupported.rs`, because nothing registers a
+runner in a VM yet ([what is left](05-runtimes-images.md#tart-in-rust)). Also refused are, for Apple containers: `docker:` with a
 cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust does not
 make or follow their images: `kinhin image prepare --container` of Swift does.
 
 | Rule | Swift (`Runtimes/`) | Rust | On | Mac |
 |---|---|---|---|---|
-| Tart strict: sealed network, only DNS, DHCP | `TartNetwork` | Missing | M | try |
-| Tart strict: pinned SSH host key | `TartRuntime` | Missing | M | try |
-| Tart strict: runners as separate users | `FleetLifecycle+StrictGuest` | Missing | M | try |
+| Tart strict: sealed network, only DNS, DHCP | `TartNetwork` | Same, `runtimes/tart/network.rs`. Stronger: no start when the addresses of the Mac cannot be read. Not used by the fleet yet | M | try |
+| Tart strict: pinned SSH host key | `TartRuntime` | Same, `runtimes/tart/pins.rs`. Stronger: a stored key that was changed stops the connection, also when not strict. Not used by the fleet yet | M | try |
+| Tart strict: runners as separate users | `FleetLifecycle+StrictGuest` | Missing. The runtime refuses more than one runner in a VM | M | try |
 | Apple strict: firewall in the init image, probed from inside before a job | `GuestFirewall/` | Same, `runtimes/firewall/init_image.rs`, `runtimes/firewall.rs` | M | try |
 | Apple strict: kernel arguments, own network | `StrictKernelSurface` | Same, `runtimes/firewall/kernel.rs`, `runtimes/networks.rs` | M | try |
 | Apple strict: no `docker: true`, no wider flags | `StrictRefusal` | Same, `runtimes/apple/refusal.rs`, asked by the fleet and again by the runtime | M | try |
@@ -200,21 +202,40 @@ In this order. "Tried here" means on this Linux machine. Sizes: S, M, L.
 A Bitbucket account under strict is refused by name, with the code `outsideRunner`, and the other accounts run. A debug build
 with `KINHIN_TRIAL_BITBUCKET_DOCKER=1` serves it on Linux, for the live run.
 
-`scripts/rust/outside-test.sh` ran on 2026-12-24 as root on Ubuntu 24.04, with the real bubblewrap 0.9.0, Landlock,
-`fuse2fs` 1.47 and Docker, and stand-ins for Bitbucket's server and runner. Its 4 tests passed: the output and the exit
-code of a step arrive, `docker.disk_gb` is the size of its disk, a full disk fails the step, a daemon that starts again
-finds the runner, and after a killed helper the next removal takes everything away.
+`scripts/rust/outside-test.sh` ran on 2026-12-24 on Ubuntu 24.04, with the real bubblewrap 0.9.0, Landlock, `fuse2fs` 1.47
+and Docker, and stand-ins for Bitbucket's server and runner. Its 5 tests passed as root and as `nobody`, each with and
+without a real `systemd --user`:
+
+- The output and the exit code of a step arrive. `docker.disk_gb` is the size of its disk, and a full disk fails the step.
+- Of three steps one failed, one was cancelled and one passed. None found a file, process or variable of the one before.
+- A daemon that starts again finds the runner. After a killed helper the next removal takes everything away.
+
+**One step per runner.** The sandbox mounts each folder of the runner onto itself, so that none can become a link. The runner
+then cannot delete and remake it between two steps, and a second step was refused. Now the helper ends the runner after each
+step, deletes its container and disk, and starts another with the same registration. The instance stays, because Bitbucket
+fails a step at once when no runner is online. The next step started about 5 seconds later in the trial. If anything cannot
+be deleted, the helper ends and the fleet replaces the instance. Swift still refuses the second step.
+
+**Rules of the unit** (`outside/systemd.rs`), which `systemd-run --user --collect` makes for each instance:
+
+- Its name is `kinhin-outside-<id>.service`, with `KillMode=control-group`, so nothing of a helper outlives it. It has a
+  control group of its own, so a restart of the daemon does not end it.
+- The credential comes over a FIFO as its standard input, never in the unit, a variable or the journal. Its output is dropped
+  and its errors go to the helper's log. Of the daemon's variables it gets a fixed list.
+- No `NoNewPrivileges`: an ordinary user mounts the disk with `fusermount3`, which is setuid.
+- An ordinary user needs `loginctl enable-linger`, else systemd ends the units at logout, and may use Docker.
+- Ubuntu 23.10 and later need the AppArmor profile for bubblewrap in [tasks](../../tasks.md). Without it the start fails
+  with what bubblewrap said.
 
 Left, in this order:
 
-1. **A second step of the same runner always fails on Linux, in Swift too.** The sandbox mounts each folder of the runner onto
-   itself, so the runner cannot make it anew. `require_fresh_folders` in `outside/front_end/steps.rs` then takes it for the folder
-   with the files of the step before. A runner usually serves one step, but it can take another before it is replaced.
-2. A start through the systemd of a user. The machine of the trial has none, so the helper was started without it.
-3. The trial as an ordinary user, who mounts the disk with `fusermount3`.
-4. Attacks from a hostile step and from a runner that was taken over. `OutsideRunnerHostileLiveTests.swift` and
-   `OutsideRunnerBubblewrapLiveTests.swift` have them for Swift. They are not written for Rust yet.
-5. A real Bitbucket run. Only that run may put the pair on the list.
+1. A real Bitbucket run with Atlassian's runner. Only that run may put the pair on the list. It has to show that the runner
+   accepts folders it cannot remove, that Bitbucket has the result before `Finished executing step.` is logged, and that no
+   step is lost that Bitbucket hands over just before the runner ends.
+2. Attacks from a hostile step and from a runner that was taken over. `OutsideRunnerHostileLiveTests.swift` and
+   `OutsideRunnerBubblewrapLiveTests.swift` have them for Swift. They are not written for Rust yet; a person has to approve
+   them first.
+3. A run on a machine that booted with systemd, with a restart of the daemon and a logout, and with AppArmor's limit on.
 
 ## What this Linux machine can try
 

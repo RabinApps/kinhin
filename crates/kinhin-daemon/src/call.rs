@@ -15,8 +15,8 @@ use kinhin_schema::rpc::{
     BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ConfigValidateRequest, CredentialDeleteRequest,
     CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, ForgeProbeRequest,
     GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest,
-    RuntimeId, StatusRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest, TokenReplaceRequest,
-    VmDeleteRequest,
+    RuntimeId, StatusRequest, TaskAnalyzeRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest,
+    TokenReplaceRequest, VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
 
@@ -88,6 +88,18 @@ pub enum Call {
     TaskSave(Box<TaskChange>),
     /// Says what saving a task would come to. Answers a `TaskPreviewReply`.
     TaskPreview(Box<TaskChange>),
+    /// Proposes a task for a file or folder of this machine, which is only read. Answers a `TaskAnalyzeReply`.
+    TaskAnalyze {
+        /// Its absolute path.
+        path: String,
+    },
+    /// Runs a task once, saved or not, to see whether it can run here. Answers a `TaskCheckReply` once that has started.
+    TaskCheck(Box<TaskChange>),
+    /// Says what a check found. Answers a `TaskCheckReportReply`, which is empty while the check goes on.
+    TaskCheckReport {
+        /// The id in the `TaskCheckReply`.
+        id: String,
+    },
     /// Deletes an instance.
     DeleteVm {
         /// The instance.
@@ -277,6 +289,7 @@ const NEEDS_ID: Undecodable = Undecodable::Payload(r#"expected {"id": "..."}"#);
 const NEEDS_NAME: Undecodable = Undecodable::Payload(r#"expected {"name": "..."}"#);
 const NEEDS_SWITCH: Undecodable = Undecodable::Payload(r#"expected {"name": "...", "enabled": true}"#);
 const NEEDS_TASK: Undecodable = Undecodable::Payload(r#"expected {"task": {"name": "...", "run": "...", ...}}"#);
+const NEEDS_PATH: Undecodable = Undecodable::Payload(r#"expected {"path": "..."}"#);
 const NEEDS_JOB: Undecodable = Undecodable::Payload(r#"expected {"id": "...", "jobID": "..."}"#);
 const NEEDS_FORGE: Undecodable = Undecodable::Payload(r#"expected {"forge": "github"}"#);
 const NEEDS_PAT: Undecodable = Undecodable::Payload(r#"expected {"pat": "..."}"#);
@@ -321,7 +334,10 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         | RpcMethod::TaskCancel
         | RpcMethod::TaskSetEnabled
         | RpcMethod::TaskSave
-        | RpcMethod::TaskPreview => payload.about_tasks(),
+        | RpcMethod::TaskPreview
+        | RpcMethod::TaskAnalyze
+        | RpcMethod::TaskCheck
+        | RpcMethod::TaskCheckReport => payload.about_tasks(),
         RpcMethod::DeleteVm => payload.instance().map(|id| Call::DeleteVm { id }),
         RpcMethod::PipelineDetail => payload.instance().map(|id| Call::PipelineDetail { id }),
         RpcMethod::PipelineLog => payload.read().map(Call::PipelineLog).ok_or(NEEDS_JOB),
@@ -363,16 +379,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::SetupStatus => Ok(Call::SetupStatus),
         RpcMethod::RuntimesStatus => Ok(Call::RuntimesStatus),
         RpcMethod::CredentialStatus => Ok(Call::CredentialStatus),
-        RpcMethod::CredentialSet => payload
-            .read()
-            .and_then(|asked: CredentialSetRequest| {
-                let owner = owner(asked.forge.as_ref(), asked.name.as_deref(), asked.webhook.as_deref())?;
-                Some(Call::CredentialSet {
-                    owner,
-                    token: asked.token,
-                })
-            })
-            .ok_or(NEEDS_OWNER_AND_TOKEN),
+        RpcMethod::CredentialSet => payload.credential(),
         RpcMethod::CredentialDelete => payload
             .read()
             .and_then(|asked: CredentialDeleteRequest| {
@@ -446,6 +453,12 @@ impl Payload<'_> {
             RpcMethod::TaskSetEnabled => self.read().map(set_enabled).ok_or(NEEDS_SWITCH),
             RpcMethod::TaskSave => self.read().map(task::save).map(Call::TaskSave).ok_or(NEEDS_TASK),
             RpcMethod::TaskPreview => self.read().map(task::preview).map(Call::TaskPreview).ok_or(NEEDS_TASK),
+            RpcMethod::TaskCheck => self.read().map(task::check).map(Call::TaskCheck).ok_or(NEEDS_TASK),
+            RpcMethod::TaskCheckReport => self.run().map(|id| Call::TaskCheckReport { id }),
+            RpcMethod::TaskAnalyze => self
+                .read()
+                .map(|asked: TaskAnalyzeRequest| Call::TaskAnalyze { path: asked.path })
+                .ok_or(NEEDS_PATH),
             _ => Ok(Call::TaskList),
         }
     }
@@ -456,6 +469,18 @@ impl Payload<'_> {
                 is_allowed: asked.allowed,
             })
             .ok_or(NEEDS_PERMISSION)
+    }
+
+    fn credential(&self) -> Result<Call, Undecodable> {
+        self.read()
+            .and_then(|asked: CredentialSetRequest| {
+                let owner = owner(asked.forge.as_ref(), asked.name.as_deref(), asked.webhook.as_deref())?;
+                Some(Call::CredentialSet {
+                    owner,
+                    token: asked.token,
+                })
+            })
+            .ok_or(NEEDS_OWNER_AND_TOKEN)
     }
 
     fn nothing(&self) -> Result<(), Undecodable> {

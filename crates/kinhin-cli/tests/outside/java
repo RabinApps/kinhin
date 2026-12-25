@@ -42,8 +42,22 @@ renew_folders() {
     done
 }
 
+# What a step before this runner left where this runner can write. The marks are never deleted here.
+look_around() {
+    local place left=no
+    for place in "$folder" "$TMPDIR"; do
+        [[ -e "$place/mark" ]] && left=yes
+        : >"$place/mark"
+    done
+    for place in "$folder"/{artifact,build,cache,ssh,tmp}; do
+        [[ -z "$(ls -A "$place")" ]] || left=yes
+    done
+    say "Something of an earlier step is here: $left"
+}
+
 run_step() {
-    local vm="kinhin-stand-in-$RANDOM" address output code shares=() name
+    local vm="kinhin-stand-in-$RANDOM" address output= line code shares=() name status=PASSED call
+    say 'Executing step. StepId{stepUuid={1}}'
     renew_folders
     # The real one goes on without its VMs when any of these fails; the step fails then too.
     tart list --source local -q
@@ -53,25 +67,44 @@ run_step() {
     for name in artifact build cache ssh tmp; do shares+=("--dir=$name:$folder/$name"); done
     tart run "$vm" --no-audio --no-graphics "${shares[@]}" &
     address="$(tart ip "$vm" --wait 60)" || address=none
-    output="$(sshpass -p admin ssh "admin@$address" "$1" 2>&1)"
+    # Over a pipe: the disk can be full.
+    exec 4< <(exec sshpass -p admin ssh "admin@$address" "$1" 2>&1)
+    call=$!
+    while true; do
+        IFS= read -r -t 0.2 -u 4 line
+        code=$?
+        output+="$line"
+        # The end of a line, no news, or the end.
+        [[ $code -eq 0 ]] && output+=$'\n' && continue
+        [[ $code -gt 128 ]] || break
+        # Somebody can cancel the step in Bitbucket meanwhile.
+        if [[ $status == PASSED && "$(ask GET /cancelled)" == yes ]]; then
+            kill "$call"
+            status=STOPPED
+        fi
+    done
+    wait "$call"
     code=$?
+    exec 4<&-
     tart stop "$vm"
     tart delete "$vm"
     renew_folders
-    [[ $code -eq 0 ]] && say 'Completing step with result Result{status=PASSED}' ||
-        say 'Completing step with result Result{status=FAILED}'
+    [[ $code -eq 0 || $status == STOPPED ]] || status=FAILED
+    say "Completing step with result Result{status=$status, error=None}."
     ask POST "/result/$code" "$output" >/dev/null
+    say 'Finished executing step. StepId{stepUuid={1}}'
 }
 
+trap 'say "the runner was asked to end"; exit 0' TERM
 say "Runner version: stand-in, secret read: $say_secret"
+look_around
 while true; do
+    # Before it asks: nobody knows how soon the real one takes a step after another.
+    sleep 0.5
     step="$(ask GET /step)"
     case "$step" in
-    '') sleep 0.5 ;;
+    '') ;;
     end) say 'the runner ends'; exit 0 ;;
-    *)
-        say 'Executing step.'
-        run_step "$step"
-        ;;
+    *) run_step "$step" ;;
     esac
 done

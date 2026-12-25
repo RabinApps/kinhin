@@ -1,6 +1,8 @@
 //! Scheduled scripts and checks: `tasks:` in the config. Ported from `Sources/KinhinKit/Tasks`.
 
+mod analyze;
 mod artifacts;
+mod check;
 mod docker;
 mod executor;
 mod glob;
@@ -19,6 +21,8 @@ mod scheduler;
 mod store;
 mod timetable;
 
+pub use analyze::{Images, NeededTool, Proposal, ProposalWarning, SourceError, SourceProblem, analyze};
+pub use check::{CHECK_TIMEOUT, CheckReport, CheckedTool, GivenSecrets, ToolState};
 pub use docker::{DockerExecutor, DockerPlace, DockerSource, image_reference};
 pub use executor::{Attempt, Execution, Executor, LostError, StartError, TaskSecrets};
 #[cfg(windows)]
@@ -34,7 +38,7 @@ pub use sandbox::SandboxExecutor;
 #[cfg(unix)]
 pub use sandbox_user::SandboxUserExecutor;
 pub use schedule::{count_runs, describe_schedule, describe_seconds, local_time, next_run};
-pub use scheduler::{Schedule, Scheduler, TaskSource};
+pub use scheduler::{CheckProgress, Schedule, Scheduler, TaskSource};
 pub(crate) use store::random_id;
 pub use store::{StoreError, TaskStore};
 pub use timetable::RunRefusal;

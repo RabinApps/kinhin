@@ -161,8 +161,11 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `task_run` | `{"name"}` | none | Runs a task now, or lines it up. Answers once that is decided. A task that is running and has `concurrency: forbid` is an error, and so is one that is `unavailable` here, with its `placeProblem` and without a run |
 | `task_cancel` | `{"id"}` | none | Stops a run of this daemon and does not wait for its end. Any other id is an error |
 | `task_set_enabled` | `{"name", "enabled"}` | none | Lets the schedule start a task, or not |
-| `task_save` | `{"task", "replaces"?, "secretValues"?}` | none | Adds a task to `config.yaml`, or puts it in the place of the one that `replaces` names ([below](#saving-a-task)) |
+| `task_save` | `{"task", "replaces"?, "secretValues"?, "revision"?}` | `TaskSaveReply`: `{"outcome"}` | Adds a task to `config.yaml`, or puts it in the place of the one that `replaces` names ([below](#saving-a-task)) |
 | `task_preview` | `{"task", "replaces"?}` | `TaskPreviewReply`: `{"problem"?, "nextRuns", "storedSecrets", "secretsProblem"?, "placeProblem"?}` | What saving it would come to. Changes nothing |
+| `task_analyze` | `{"path"}` | `TaskAnalyzeReply`: `{"task", "languages", "tools", "warnings"}` | Proposes a task for the project in a folder of this machine. Reads files only and runs nothing, not even git. Saves nothing |
+| `task_check` | `{"task", "replaces"?, "secretValues"?}` | `TaskCheckReply`: `{"id"}` | Tries a task that is not saved, isolated as a run of it would be. `task_cancel` stops it |
+| `task_check_report` | `{"id"}` | `TaskCheckReportReply`: `{"report"?}` | How a check went. No `report` while it goes on. This daemon keeps the last 32 |
 
 - **Tasks:** they need no engine, only a config that loads. While it does not load, the tasks of the last good one go on. A change of `tasks:` counts within seconds, without
   `reload_config`. `masked` in a task is true when something in `run` or `env` looked like a credential and is hidden, so do not save those texts back.
@@ -246,6 +249,8 @@ A token goes in and never comes out: no answer, error or log line has one, not e
 `task` has the shape of a task in `task_list`, with every field that is required there.
 
 - **All or nothing:** the task is checked first, then the values of its secrets are stored, then the file is written. When one step fails, the values that were there before are back.
+- **`revision`:** the one of the last `task_list` or `task_detail`. When `config.yaml` has changed since, `outcome` is `conflict` and nothing was saved: read the tasks again and ask the user.
+  Without it, a change that someone made meanwhile is overwritten. The other outcomes are `saved` and `unchanged`.
 - **`secretValues`:** `{"item", "secret"}` for each value, by the name of its Keychain item. The task has to name the item. A value is never sent back; `storedSecrets` says which items have one.
 - **What was hidden:** a `run` or a value in `env` that comes back just as `task_list` showed it, with `[REDACTED]`, keeps what the file has. Anywhere else the mask is an error.
 - **The file:** only the keys that say something else now are written, so comments stay. `reload_config` is not needed.

@@ -1,4 +1,4 @@
-//! Tart, Apple container, Docker and host runtimes. Tart is not ported yet.
+//! Tart, Apple container, Docker and host runtimes.
 //!
 //! Every runtime implements [`kinhin_domain::Runtime`] on top of a command line tool, which it runs through a
 //! [`CommandRunner`](kinhin_core::command::CommandRunner). The host has no such tool: there a process of kinhin's own
@@ -16,6 +16,7 @@ mod ledger;
 mod networks;
 mod outside;
 mod sandbox;
+mod tart;
 mod tool;
 
 pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, strict_refusal};
@@ -35,6 +36,9 @@ pub use ledger::{
     TASK_INSTANCE_PREFIX, Ticket,
 };
 pub use networks::{ContainerNetworks, OrphanSweep};
-pub use outside::{OutsidePlan, OutsideRunning, OutsideSteps};
+pub use outside::{OutsidePlan, OutsideRunning, OutsideSteps, ends_step};
 pub use sandbox::ContainerSandbox;
+pub use tart::{
+    Launch, Launched, Launcher, Outcome, SystemLauncher, TART_INSTALL_COMMAND, TartRuntime, TartServices, TartSettings,
+};
 pub use tool::{Services, Tool};

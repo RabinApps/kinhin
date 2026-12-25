@@ -33,9 +33,11 @@ pub(super) async fn run(machine: Machine, asked: AddTask, output: &mut Output) -
 }
 
 fn draft(asked: AddTask) -> Result<TaskDraft, Failure> {
+    // Written down, so that the task keeps its times when this machine moves to another time zone.
+    let usual_zone = asked.cron.is_some().then(kinhin_config::Machine::time_zone);
     let schedule = ScheduleDraft {
         cron: asked.cron,
-        time_zone: asked.timezone,
+        time_zone: asked.timezone.or(usual_zone),
         every: asked.every,
     };
     Ok(TaskDraft {
@@ -143,7 +145,9 @@ enum SecretDocument<'a> {
 impl<'a> TaskDocument<'a> {
     fn new(task: &'a Task) -> Self {
         let schedule = task.schedule.as_ref().map(|schedule| match schedule {
-            TaskSchedule::Cron { expression, time_zone } => ScheduleDocument::Cron {
+            TaskSchedule::Cron {
+                expression, time_zone, ..
+            } => ScheduleDocument::Cron {
                 cron: expression.source(),
                 timezone: time_zone,
             },

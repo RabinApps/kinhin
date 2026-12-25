@@ -54,7 +54,16 @@ pub struct Check {
     pub minimum: Option<&'static str>,
 }
 
+/// The checks that [`install_command`] can help with.
+const INSTALLABLE: [&str; 6] = ["node", "ripgrep", "srt", "bubblewrap", "socat", "seccomp"];
+
 impl Check {
+    /// Whether it fails because something has to be installed, which [`install_command`] does.
+    #[must_use]
+    pub fn needs_install(&self) -> bool {
+        !self.is_ok && INSTALLABLE.contains(&self.name)
+    }
+
     pub(super) fn new(name: &'static str, found: Result<String, String>) -> Self {
         let is_ok = found.is_ok();
         let (Ok(detail) | Err(detail)) = found;

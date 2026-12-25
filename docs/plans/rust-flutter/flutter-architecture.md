@@ -336,7 +336,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   - `safety_words_test.dart` compares warnings and consents with the Swift app's texts. A new one belongs in its list.
 - **Tasks:** the list, an open task with its log, run, cancel and the switch use the real daemon, and so do the tray and the notifications. `schema/tasks.dart` only adds to the generated types.
   - `TasksController.canSave`, `canAnalyze` and `canCheck` come from the capabilities in `ping`, and no method is tried to find out. Without `task_save` the page leads to the YAML editor.
-    The Rust daemon saves tasks. It has no `task_analyze` and `task_check`, so in the form these two are off and say why. There is no method to delete a task.
+    The Rust daemon has all three. With an older one, a check and a source are off in the form and say why. There is no method to delete a task.
   - The form asks `task_preview` when the user rests, and drops an answer that a newer question overtook. While the name or the command is missing it asks with something in their place, to have the next runs.
   - What the daemon hid (`masked`) is shown hidden and sent back as it was shown. The daemon then keeps the real value, and refuses a mask anywhere else. `masked` is always false in what the app sends.
   - The values of secrets go only into `secretValues`. The form forgets them when they are saved or when it closes; after a refusal they stay for the next try.

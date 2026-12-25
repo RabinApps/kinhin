@@ -1656,9 +1656,183 @@
         "users"
       ]
     },
+    "TaskAnalyzeReply": {
+      "type": "object",
+      "properties": {
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "task": {
+          "$ref": "#/$defs/ConfiguredTask"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskAnalyzeReplyTool"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "languages",
+        "task",
+        "tools",
+        "warnings"
+      ]
+    },
+    "TaskAnalyzeReplyTool": {
+      "type": "object",
+      "properties": {
+        "calledAs": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "string"
+        },
+        "verify": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ]
+    },
+    "TaskAnalyzeRequest": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "TaskCheckReply": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "TaskCheckReportReply": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "#/$defs/TaskCheckResult"
+        }
+      }
+    },
+    "TaskCheckRequest": {
+      "type": "object",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "secretValues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskSecretValue"
+          }
+        },
+        "task": {
+          "$ref": "#/$defs/ConfiguredTask"
+        }
+      },
+      "required": [
+        "task"
+      ]
+    },
+    "TaskCheckResult": {
+      "type": "object",
+      "properties": {
+        "checkedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "exitCode": {
+          "type": "integer"
+        },
+        "logTail": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "runReason": {
+          "$ref": "#/$defs/TaskRunRecordReason"
+        },
+        "runStatus": {
+          "$ref": "#/$defs/TaskRunRecordStatus"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskCheckResultTool"
+          }
+        }
+      },
+      "required": [
+        "checkedAt",
+        "logTail",
+        "passed",
+        "runStatus",
+        "summary",
+        "tools"
+      ]
+    },
+    "TaskCheckResultTool": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/TaskCheckResultToolState"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "state"
+      ]
+    },
+    "TaskCheckResultToolState": {
+      "enum": [
+        "found",
+        "missing",
+        "unchecked"
+      ],
+      "type": "string"
+    },
     "TaskDetailReply": {
       "type": "object",
       "properties": {
+        "revision": {
+          "type": "string"
+        },
         "runs": {
           "type": "array",
           "items": {
@@ -1713,6 +1887,9 @@
         },
         "missedRun": {
           "$ref": "#/$defs/TaskRunRecord"
+        },
+        "revision": {
+          "type": "string"
         },
         "succeeded": {
           "type": "integer"
@@ -1988,10 +2165,24 @@
       ],
       "type": "string"
     },
+    "TaskSaveReply": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/ConfigEditReplyOutcome"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
     "TaskSaveRequest": {
       "type": "object",
       "properties": {
         "replaces": {
+          "type": "string"
+        },
+        "revision": {
           "type": "string"
         },
         "secretValues": {
@@ -2142,9 +2333,24 @@
       "gated": false,
       "response": "SetupStatusReply"
     },
+    "task_analyze": {
+      "gated": false,
+      "request": "TaskAnalyzeRequest",
+      "response": "TaskAnalyzeReply"
+    },
     "task_cancel": {
       "gated": false,
       "request": "TaskRunIDRequest"
+    },
+    "task_check": {
+      "gated": false,
+      "request": "TaskCheckRequest",
+      "response": "TaskCheckReply"
+    },
+    "task_check_report": {
+      "gated": false,
+      "request": "TaskRunIDRequest",
+      "response": "TaskCheckReportReply"
     },
     "task_detail": {
       "gated": false,
@@ -2171,7 +2377,8 @@
     },
     "task_save": {
       "gated": true,
-      "request": "TaskSaveRequest"
+      "request": "TaskSaveRequest",
+      "response": "TaskSaveReply"
     },
     "task_set_enabled": {
       "gated": true,

@@ -19,6 +19,7 @@ mod setup;
 mod start;
 mod status;
 mod task;
+mod task_check;
 mod telemetry;
 mod texts;
 mod world;

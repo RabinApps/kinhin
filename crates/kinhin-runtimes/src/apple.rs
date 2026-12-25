@@ -223,7 +223,7 @@ impl AppleContainerRuntime {
     }
 }
 
-fn outside_runner(id: &InstanceId, reason: &str) -> RuntimeError {
+pub(crate) fn outside_runner(id: &InstanceId, reason: &str) -> RuntimeError {
     let instance = id.clone();
     let reason = reason.to_owned();
     Error::OutsideRunner { instance, reason }.into()

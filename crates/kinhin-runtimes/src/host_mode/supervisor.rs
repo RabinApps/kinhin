@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::env;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -154,7 +154,7 @@ pub(super) async fn request(supervisor: &Path, order: &Order, limit: Duration) -
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    for (name, _) in env::vars_os().filter(|(name, _)| is_private(name)) {
+    for name in own_variables() {
         command.env_remove(name);
     }
     processes::start_apart(&mut command);
@@ -166,6 +166,11 @@ pub(super) async fn request(supervisor: &Path, order: &Order, limit: Duration) -
         let _ = child.start_kill();
     }
     answer.and_then(|answer| (answer == STARTED).then_some(()).ok_or(io::Error::other(answer)))
+}
+
+/// The variables of this process that nothing it starts for long may have.
+pub(crate) fn own_variables() -> impl Iterator<Item = OsString> {
+    env::vars_os().map(|(name, _)| name).filter(|name| is_private(name))
 }
 
 /// Whether a variable is for kinhin alone. Jobs get the environment of kinhin, and its tokens can be in there.

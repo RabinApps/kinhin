@@ -9,7 +9,7 @@
 //!
 //! The helper hands `work`, the runner's folder and the five shares to the step, so none of them may turn into a link
 //! after it has looked: each is bound onto itself, and a mount point cannot be renamed, removed or replaced. A hard link
-//! cannot cross a mount.
+//! cannot cross a mount. So the runner cannot make those folders anew for another step either, and gets only one.
 
 mod mounts;
 
@@ -129,16 +129,7 @@ impl Sandbox<'_> {
         let script =
             format!("{SOCAT} TCP-LISTEN:{relay_port},bind=127.0.0.1,fork,reuseaddr {relay} & exec {program} \"$@\"");
         let command = ["/bin/sh".to_owned(), "-c".to_owned(), script, "sh".to_owned()];
-        self.arguments(command.into_iter().chain(java), Some(relay_port))
-    }
-
-    /// The arguments of bubblewrap for a bash `script` in the same sandbox, without the relay.
-    ///
-    /// # Errors
-    /// As [`Sandbox::runner_arguments`].
-    pub fn script_arguments(&self, script: &str, arguments: Vec<String>) -> Result<Vec<String>, Error> {
-        let command = ["/bin/bash", "-c", script, "bash"].map(str::to_owned);
-        self.arguments(command.into_iter().chain(arguments), None)
+        self.arguments(command.into_iter().chain(java), relay_port)
     }
 
     fn java_home(&self) -> String {
@@ -153,11 +144,11 @@ impl Sandbox<'_> {
         folders.chain([self.layout.temporary()]).collect()
     }
 
-    fn arguments(&self, command: impl Iterator<Item = String>, port: Option<u16>) -> Result<Vec<String>, Error> {
+    fn arguments(&self, command: impl Iterator<Item = String>, port: u16) -> Result<Vec<String>, Error> {
         let (layout, cli) = (self.layout, &self.tools.cli);
         let mut mounts = Mounts::new(self.files);
         mounts.system();
-        mounts.commands(port.map(|_| self.tools.socat.as_str()))?;
+        mounts.commands(&self.tools.socat)?;
         for (name, _) in etc_files(0, 0, "") {
             mounts.read_only(&format!("{}/{name}", layout.sandbox_etc()), &format!("/etc/{name}"));
         }
@@ -191,7 +182,7 @@ impl Sandbox<'_> {
             execute,
             write: vec![layout.work(), layout.temporary(), "/dev/null".to_owned()],
             read,
-            ports: port.into_iter().collect(),
+            ports: vec![port],
         };
         let named = rules.execute.iter().chain(&rules.write).chain(&rules.read);
         if !mounts.paths.iter().chain(named).all(|path| is_plain_path(path)) {

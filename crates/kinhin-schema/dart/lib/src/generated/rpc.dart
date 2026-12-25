@@ -52,13 +52,16 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.start, gated: true),
   MethodSpec(RpcMethod.status, gated: false, request: PayloadSpec('StatusRequest', optional: true), response: PayloadSpec('FleetStatus', optional: false)),
   MethodSpec(RpcMethod.stop, gated: true),
+  MethodSpec(RpcMethod.taskAnalyze, gated: false, request: PayloadSpec('TaskAnalyzeRequest', optional: false), response: PayloadSpec('TaskAnalyzeReply', optional: false)),
   MethodSpec(RpcMethod.taskCancel, gated: false, request: PayloadSpec('TaskRunIDRequest', optional: false)),
+  MethodSpec(RpcMethod.taskCheck, gated: false, request: PayloadSpec('TaskCheckRequest', optional: false), response: PayloadSpec('TaskCheckReply', optional: false)),
+  MethodSpec(RpcMethod.taskCheckReport, gated: false, request: PayloadSpec('TaskRunIDRequest', optional: false), response: PayloadSpec('TaskCheckReportReply', optional: false)),
   MethodSpec(RpcMethod.taskDetail, gated: false, request: PayloadSpec('TaskNameRequest', optional: false), response: PayloadSpec('TaskDetailReply', optional: false)),
   MethodSpec(RpcMethod.taskList, gated: false, response: PayloadSpec('TaskListReply', optional: false)),
   MethodSpec(RpcMethod.taskLog, gated: false, request: PayloadSpec('TaskRunIDRequest', optional: false), response: PayloadSpec('TaskLogReply', optional: false)),
   MethodSpec(RpcMethod.taskPreview, gated: false, request: PayloadSpec('TaskPreviewRequest', optional: false), response: PayloadSpec('TaskPreviewReply', optional: false)),
   MethodSpec(RpcMethod.taskRun, gated: false, request: PayloadSpec('TaskNameRequest', optional: false)),
-  MethodSpec(RpcMethod.taskSave, gated: true, request: PayloadSpec('TaskSaveRequest', optional: false)),
+  MethodSpec(RpcMethod.taskSave, gated: true, request: PayloadSpec('TaskSaveRequest', optional: false), response: PayloadSpec('TaskSaveReply', optional: false)),
   MethodSpec(RpcMethod.taskSetEnabled, gated: true, request: PayloadSpec('TaskEnabledRequest', optional: false)),
   MethodSpec(RpcMethod.telemetryStatus, gated: false, response: PayloadSpec('TelemetryStatus', optional: false)),
   MethodSpec(RpcMethod.undrain, gated: true),
@@ -4856,8 +4859,14 @@ extension type const RpcMethod(String raw) {
   static const runtimesStatus = RpcMethod('runtimes_status');
   /// `setup_status`.
   static const setupStatus = RpcMethod('setup_status');
+  /// `task_analyze`.
+  static const taskAnalyze = RpcMethod('task_analyze');
   /// `task_cancel`.
   static const taskCancel = RpcMethod('task_cancel');
+  /// `task_check`.
+  static const taskCheck = RpcMethod('task_check');
+  /// `task_check_report`.
+  static const taskCheckReport = RpcMethod('task_check_report');
   /// `task_detail`.
   static const taskDetail = RpcMethod('task_detail');
   /// `task_list`.
@@ -4874,7 +4883,7 @@ extension type const RpcMethod(String raw) {
   static const taskSetEnabled = RpcMethod('task_set_enabled');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, runtimesStatus, setupStatus, taskCancel, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -5585,10 +5594,334 @@ final class StoredCredential {
   };
 }
 
+/// `TaskAnalyzeReply`.
+final class TaskAnalyzeReply {
+  /// Creates the value from its fields.
+  const TaskAnalyzeReply({
+    required this.languages,
+    required this.task,
+    required this.tools,
+    required this.warnings,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskAnalyzeReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskAnalyzeReply(
+      languages: readField(object, 'languages', listOf(readString)),
+      task: readField(object, 'task', ConfiguredTask.fromJson),
+      tools: readField(object, 'tools', listOf(TaskAnalyzeReplyTool.fromJson)),
+      warnings: readField(object, 'warnings', listOf(readString)),
+    );
+  }
+
+  /// `languages`.
+  final List<String> languages;
+
+  /// `task`.
+  final ConfiguredTask task;
+
+  /// `tools`.
+  final List<TaskAnalyzeReplyTool> tools;
+
+  /// `warnings`.
+  final List<String> warnings;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'languages': languages,
+    'task': task,
+    'tools': tools,
+    'warnings': warnings,
+  };
+}
+
+/// `TaskAnalyzeReplyTool`.
+final class TaskAnalyzeReplyTool {
+  /// Creates the value from its fields.
+  const TaskAnalyzeReplyTool({
+    this.calledAs,
+    required this.command,
+    this.spec,
+    this.verify,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskAnalyzeReplyTool.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskAnalyzeReplyTool(
+      calledAs: readOptional(object, 'calledAs', readString),
+      command: readField(object, 'command', readString),
+      spec: readOptional(object, 'spec', readString),
+      verify: readOptional(object, 'verify', readString),
+    );
+  }
+
+  /// `calledAs`.
+  final String? calledAs;
+
+  /// `command`.
+  final String command;
+
+  /// `spec`.
+  final String? spec;
+
+  /// `verify`.
+  final String? verify;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'calledAs': ?calledAs,
+    'command': command,
+    'spec': ?spec,
+    'verify': ?verify,
+  };
+}
+
+/// `TaskAnalyzeRequest`.
+final class TaskAnalyzeRequest {
+  /// Creates the value from its fields.
+  const TaskAnalyzeRequest({
+    required this.path,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskAnalyzeRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskAnalyzeRequest(
+      path: readField(object, 'path', readString),
+    );
+  }
+
+  /// `path`.
+  final String path;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'path': path,
+  };
+}
+
+/// `TaskCheckReply`.
+final class TaskCheckReply {
+  /// Creates the value from its fields.
+  const TaskCheckReply({
+    required this.id,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskCheckReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskCheckReply(
+      id: readField(object, 'id', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+  };
+}
+
+/// `TaskCheckReportReply`.
+final class TaskCheckReportReply {
+  /// Creates the value from its fields.
+  const TaskCheckReportReply({
+    this.report,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskCheckReportReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskCheckReportReply(
+      report: readOptional(object, 'report', TaskCheckResult.fromJson),
+    );
+  }
+
+  /// `report`.
+  final TaskCheckResult? report;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'report': ?report,
+  };
+}
+
+/// `TaskCheckRequest`.
+final class TaskCheckRequest {
+  /// Creates the value from its fields.
+  const TaskCheckRequest({
+    this.replaces,
+    this.secretValues,
+    required this.task,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskCheckRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskCheckRequest(
+      replaces: readOptional(object, 'replaces', readString),
+      secretValues: readOptional(object, 'secretValues', listOf(TaskSecretValue.fromJson)),
+      task: readField(object, 'task', ConfiguredTask.fromJson),
+    );
+  }
+
+  /// `replaces`.
+  final String? replaces;
+
+  /// `secretValues`.
+  final List<TaskSecretValue>? secretValues;
+
+  /// `task`.
+  final ConfiguredTask task;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'replaces': ?replaces,
+    'secretValues': ?secretValues,
+    'task': task,
+  };
+}
+
+/// `TaskCheckResult`.
+final class TaskCheckResult {
+  /// Creates the value from its fields.
+  const TaskCheckResult({
+    required this.checkedAt,
+    this.exitCode,
+    required this.logTail,
+    required this.passed,
+    this.runReason,
+    required this.runStatus,
+    required this.summary,
+    required this.tools,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskCheckResult.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskCheckResult(
+      checkedAt: readField(object, 'checkedAt', Iso8601Date.fromJson),
+      exitCode: readOptional(object, 'exitCode', readInt),
+      logTail: readField(object, 'logTail', listOf(readString)),
+      passed: readField(object, 'passed', readBool),
+      runReason: readOptional(object, 'runReason', TaskRunRecordReason.fromJson),
+      runStatus: readField(object, 'runStatus', TaskRunRecordStatus.fromJson),
+      summary: readField(object, 'summary', readString),
+      tools: readField(object, 'tools', listOf(TaskCheckResultTool.fromJson)),
+    );
+  }
+
+  /// `checkedAt`.
+  final Iso8601Date checkedAt;
+
+  /// `exitCode`.
+  final int? exitCode;
+
+  /// `logTail`.
+  final List<String> logTail;
+
+  /// `passed`.
+  final bool passed;
+
+  /// `runReason`.
+  final TaskRunRecordReason? runReason;
+
+  /// `runStatus`.
+  final TaskRunRecordStatus runStatus;
+
+  /// `summary`.
+  final String summary;
+
+  /// `tools`.
+  final List<TaskCheckResultTool> tools;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'checkedAt': checkedAt,
+    'exitCode': ?exitCode,
+    'logTail': logTail,
+    'passed': passed,
+    'runReason': ?runReason,
+    'runStatus': runStatus,
+    'summary': summary,
+    'tools': tools,
+  };
+}
+
+/// `TaskCheckResultTool`.
+final class TaskCheckResultTool {
+  /// Creates the value from its fields.
+  const TaskCheckResultTool({
+    required this.command,
+    required this.state,
+    this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskCheckResultTool.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskCheckResultTool(
+      command: readField(object, 'command', readString),
+      state: readField(object, 'state', TaskCheckResultToolState.fromJson),
+      version: readOptional(object, 'version', readString),
+    );
+  }
+
+  /// `command`.
+  final String command;
+
+  /// `state`.
+  final TaskCheckResultToolState state;
+
+  /// `version`.
+  final String? version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'command': command,
+    'state': state,
+    'version': ?version,
+  };
+}
+
+/// `TaskCheckResultToolState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const TaskCheckResultToolState(String raw) {
+  /// Reads the JSON form.
+  factory TaskCheckResultToolState.fromJson(Object? json) => TaskCheckResultToolState(readString(json));
+
+  /// `found`.
+  static const found = TaskCheckResultToolState('found');
+  /// `missing`.
+  static const missing = TaskCheckResultToolState('missing');
+  /// `unchecked`.
+  static const unchecked = TaskCheckResultToolState('unchecked');
+
+  /// Every value this version knows.
+  static const List<TaskCheckResultToolState> known = [found, missing, unchecked];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
 /// `TaskDetailReply`.
 final class TaskDetailReply {
   /// Creates the value from its fields.
   const TaskDetailReply({
+    this.revision,
     required this.runs,
     this.secretsProblem,
     required this.storedSecrets,
@@ -5600,12 +5933,16 @@ final class TaskDetailReply {
   factory TaskDetailReply.fromJson(Object? json) {
     final object = readObject(json);
     return TaskDetailReply(
+      revision: readOptional(object, 'revision', readString),
       runs: readField(object, 'runs', listOf(TaskRunRecord.fromJson)),
       secretsProblem: readOptional(object, 'secretsProblem', readString),
       storedSecrets: readField(object, 'storedSecrets', listOf(readString)),
       summary: readField(object, 'summary', TaskListReplyTask.fromJson),
     );
   }
+
+  /// `revision`.
+  final String? revision;
 
   /// `runs`.
   final List<TaskRunRecord> runs;
@@ -5621,6 +5958,7 @@ final class TaskDetailReply {
 
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
+    'revision': ?revision,
     'runs': runs,
     'secretsProblem': ?secretsProblem,
     'storedSecrets': storedSecrets,
@@ -5667,6 +6005,7 @@ final class TaskListReply {
     required this.localTimeZone,
     required this.missed,
     this.missedRun,
+    this.revision,
     required this.succeeded,
     required this.tasks,
     required this.timeZones,
@@ -5681,6 +6020,7 @@ final class TaskListReply {
       localTimeZone: readField(object, 'localTimeZone', readString),
       missed: readField(object, 'missed', readInt),
       missedRun: readOptional(object, 'missedRun', TaskRunRecord.fromJson),
+      revision: readOptional(object, 'revision', readString),
       succeeded: readField(object, 'succeeded', readInt),
       tasks: readField(object, 'tasks', listOf(TaskListReplyTask.fromJson)),
       timeZones: readField(object, 'timeZones', listOf(readString)),
@@ -5699,6 +6039,9 @@ final class TaskListReply {
   /// `missedRun`.
   final TaskRunRecord? missedRun;
 
+  /// `revision`.
+  final String? revision;
+
   /// `succeeded`.
   final int succeeded;
 
@@ -5714,6 +6057,7 @@ final class TaskListReply {
     'localTimeZone': localTimeZone,
     'missed': missed,
     'missedRun': ?missedRun,
+    'revision': ?revision,
     'succeeded': succeeded,
     'tasks': tasks,
     'timeZones': timeZones,
@@ -6217,11 +6561,37 @@ extension type const TaskRunRecordTrigger(String raw) {
   bool get isKnown => known.contains(this);
 }
 
+/// `TaskSaveReply`.
+final class TaskSaveReply {
+  /// Creates the value from its fields.
+  const TaskSaveReply({
+    required this.outcome,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskSaveReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskSaveReply(
+      outcome: readField(object, 'outcome', ConfigEditReplyOutcome.fromJson),
+    );
+  }
+
+  /// `outcome`.
+  final ConfigEditReplyOutcome outcome;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'outcome': outcome,
+  };
+}
+
 /// `TaskSaveRequest`.
 final class TaskSaveRequest {
   /// Creates the value from its fields.
   const TaskSaveRequest({
     this.replaces,
+    this.revision,
     this.secretValues,
     required this.task,
   });
@@ -6232,6 +6602,7 @@ final class TaskSaveRequest {
     final object = readObject(json);
     return TaskSaveRequest(
       replaces: readOptional(object, 'replaces', readString),
+      revision: readOptional(object, 'revision', readString),
       secretValues: readOptional(object, 'secretValues', listOf(TaskSecretValue.fromJson)),
       task: readField(object, 'task', ConfiguredTask.fromJson),
     );
@@ -6239,6 +6610,9 @@ final class TaskSaveRequest {
 
   /// `replaces`.
   final String? replaces;
+
+  /// `revision`.
+  final String? revision;
 
   /// `secretValues`.
   final List<TaskSecretValue>? secretValues;
@@ -6249,6 +6623,7 @@ final class TaskSaveRequest {
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'replaces': ?replaces,
+    'revision': ?revision,
     'secretValues': ?secretValues,
     'task': task,
   };
