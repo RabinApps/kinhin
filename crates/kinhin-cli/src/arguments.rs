@@ -315,6 +315,15 @@ pub(crate) enum ConfigCommand {
         #[arg(long)]
         yes: bool,
     },
+    /// Have the daemon use the config file as it is now
+    ///
+    /// It asks first when the fleet runs. Jobs and their instances go on. A config that would end one is refused, and so is
+    /// one that does not load: the daemon then goes on with the config it has. Exits 1 when no daemon runs.
+    Reload {
+        /// Do not ask
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 /// What to set up. So far only the repairs.

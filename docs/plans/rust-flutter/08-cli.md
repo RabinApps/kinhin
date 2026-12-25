@@ -68,9 +68,12 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - The value of `task set-secret` comes from a hidden prompt or a pipe; `--from-file` is gone, because `--token-stdin < FILE` does the same. `secrets check` exits with 1 when
   there is no value.
 - `sandbox status` works on every system and is about the [task sandbox](isolation-parity.md#4-the-task-sandbox-and-sandbox-users). The other `sandbox` commands are about the sandbox users of a Mac and refuse.
-- Of `config` there are `init`, `export` and `import`. The starter file ends with a line break, and the one for Windows talks about Windows.
+- Of `config` there are `init`, `export`, `import` and `reload`. The starter file ends with a line break, and the one for Windows talks about Windows.
 - `config export` has no secret. Tokens are never in a config, and what else is one in it, such as the address of a webhook, is cut out as `[REDACTED]`, with one more
   line in the header and a warning on standard error. Swift writes it as it is. It does not overwrite the config file itself, also not with `--force`.
+- `config reload` asks first while the fleet runs (`--yes` leaves the question out, and a script needs it), and says afterwards what still runs. Swift does not ask. It never
+  ends a job: the daemon refuses a config that removes an account with instances, or moves it to another server or scope, and goes on with the old one. That holds for
+  every reload, also after an edit in the app. Swift removes those instances.
 - `config import` writes `config.yaml` and `config.yaml.bak` in the support folder and nothing else. It checks everything first, and refuses more than 1 MiB, text that is not UTF-8, a file
   that is a link or no regular file, a config that does not load on this machine, one that still has `[REDACTED]` (it names the lines), and a `config.yaml` that is a link or changed
   meanwhile. When it fails, the old config stays. Its review also lists the servers of webhooks, telemetry and Ollama, which Swift leaves out. Its last line names `kinhin doctor`,
