@@ -34,6 +34,7 @@ import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/config_file.dart';
+import 'package:kinhin_app/schema/container_action.dart';
 import 'package:kinhin_app/schema/queue_eta.dart';
 import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/schema/tasks.dart';
@@ -675,6 +676,58 @@ jobs:
     expect(row.single.title, 'Storage · toolchain_cache_path');
     expect(row.single.details.single, contains('/mnt/none/cache'));
     expect(row.single.ok, report.reply.storage!.ok);
+  });
+
+  test('containers of Docker that kinhin did not make, and a volume', () async {
+    final it = await _World.start(_start);
+    final diagnostics = it.client.diagnostics;
+    final listing = await diagnostics.containers(null);
+    if (!listing.installed.contains(RuntimeId.docker) || Process.runSync('docker', ['info']).exitCode != 0) {
+      return markTestSkipped('Docker does not run here');
+    }
+    // Not `kinhin-…`, which a daemon would take for its own.
+    const name = 'app-test-container';
+    void docker(List<String> arguments) =>
+        expect(Process.runSync('docker', arguments).exitCode, 0, reason: '$arguments');
+    docker(['volume', 'create', name]);
+    addTearDown(() => Process.runSync('docker', ['volume', 'rm', '-f', name]));
+    docker(['run', '--init', '-d', '--name', name, 'debian:12-slim', 'sleep', '600']);
+    addTearDown(() => Process.runSync('docker', ['rm', '-f', name]));
+    Future<ContainersListReplyContainer?> found() async =>
+        (await diagnostics.containers(RuntimeId.docker)).containers.where((one) => one.name == name).firstOrNull;
+    final one = (await found())!;
+    expect((one.managed, one.state, one.image), (false, 'running', 'debian:12-slim'));
+    expect(one.usage, isNotNull);
+    await diagnostics.changeContainer(RuntimeId.docker, one.id, ContainerAction.stop);
+    expect((await found())!.state, 'exited');
+    await diagnostics.changeContainer(RuntimeId.docker, one.id, ContainerAction.start);
+    await diagnostics.changeContainer(RuntimeId.docker, one.id, ContainerAction.restart);
+    expect((await found())!.state, 'running');
+    await diagnostics.changeContainer(RuntimeId.docker, one.id, ContainerAction.delete);
+    expect(await found(), isNull);
+    await expectLater(
+      diagnostics.changeContainer(RuntimeId.docker, one.id, ContainerAction.start),
+      throwsA(isA<DaemonRefused>()),
+    );
+    expect((await diagnostics.containers(RuntimeId.docker)).volumes, contains(name));
+    await diagnostics.deleteVolume(RuntimeId.docker, name);
+    expect((await diagnostics.containers(RuntimeId.docker)).volumes, isNot(contains(name)));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('saved benchmarks, a repair of the tokens, and a test message that does not arrive', () async {
+    final it = await _World.start(
+      '${_start}alerts:\n  enabled: false\n  webhooks:\n    - {name: ops, url: "http://127.0.0.1:9/hush", format: slack}\n',
+    );
+    final diagnostics = it.client.diagnostics;
+    expect(await diagnostics.benchmarkHistory(), isEmpty);
+    await expectLater(diagnostics.benchmarkReport('../config'), throwsA(isA<DaemonRefused>()));
+    final repair = await diagnostics.repairCredentials();
+    expect(repair.environmentMode, isTrue, reason: 'these daemons have their tokens there');
+    for (final name in ['ops', 'none']) {
+      final refusal = await it.refusal(() => it.client.settings.testAlert(name));
+      expect(refusal, contains(name == 'ops' ? 'cannot be reached' : "no alert webhook named 'none'"));
+      expect(refusal, isNot(contains('hush')));
+    }
   });
 
   test('the choices of the wizard', () async {

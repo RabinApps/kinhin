@@ -201,12 +201,12 @@ class _HistoryCard extends StatelessWidget {
       title: t.history,
       subtitle: t.historyHint,
       children: [
-        for (final MapEntry(key: runId, value: startedAt) in controller.history.entries.take(_shown))
+        for (final BenchReportEntry(:runId, :startedAt) in controller.history.take(_shown))
           AppRow(
             title:
-                '${words.formatMediumDate(startedAt.toLocal())}, '
-                '${TimeOfDay.fromDateTime(startedAt.toLocal()).format(context)}',
-            value: context.t.ago(startedAt, DateTime.now()),
+                '${words.formatMediumDate(startedAt.toDateTime().toLocal())}, '
+                '${TimeOfDay.fromDateTime(startedAt.toDateTime().toLocal()).format(context)}',
+            value: context.t.ago(startedAt.toDateTime(), DateTime.now()),
             highlighted: runId == controller.report?.runId,
             onTap: () => runAction(context, () => controller.show(runId), failureTitle: t.readFailed),
           ),

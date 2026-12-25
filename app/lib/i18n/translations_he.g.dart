@@ -1794,6 +1794,8 @@ class _Translations$diagnostics$containers$he extends Translations$diagnostics$c
   @override
   String get noVolumes => 'אין נפחים.';
   @override
+  String get managed => 'נוצר על ידי kinhin, לכן אפשר רק למחוק אותו.';
+  @override
   String notInstalledMac({required Object tool}) =>
       '${tool} לא מותקן ב-Mac הזה. התקינו Docker Desktop, OrbStack או colima, או את container CLI של Apple.';
   @override
@@ -1817,26 +1819,12 @@ class _Translations$diagnostics$containers$he extends Translations$diagnostics$c
   @override
   String deleteVolumeNamed({required Object name}) => 'מחיקת הנפח ${name}';
   @override
-  String stopTitle({required Object name}) => 'לעצור את הקונטיינר “${name}”?';
-  @override
-  String get stopMessage => 'נראה שזה runner של kinhin CI — עצירתו תבטל כל משימה שהוא מריץ.';
-  @override
-  String restartTitle({required Object name}) => 'להפעיל מחדש את הקונטיינר “${name}”?';
-  @override
-  String get restartMessage => 'נראה שזה runner של kinhin CI — הפעלתו מחדש תבטל כל משימה שהוא מריץ.';
-  @override
   String deleteTitle({required Object name}) => 'למחוק את הקונטיינר “${name}”?';
   @override
   String deleteMessage({required Object name}) => '“${name}” יימחק לצמיתות. אי אפשר לבטל פעולה זו.';
   @override
   String deleteRunning({required Object name}) =>
       '“${name}” יימחק לצמיתות. הוא פועל ויופסק קודם. אי אפשר לבטל פעולה זו.';
-  @override
-  String deleteRunner({required Object name}) =>
-      '“${name}” יימחק לצמיתות. נראה שזה runner של kinhin CI — מחיקתו תבטל כל משימה שהוא מריץ. אי אפשר לבטל פעולה זו.';
-  @override
-  String deleteRunningRunner({required Object name}) =>
-      '“${name}” יימחק לצמיתות. הוא פועל ויופסק קודם. נראה שזה runner של kinhin CI — מחיקתו תבטל כל משימה שהוא מריץ. אי אפשר לבטל פעולה זו.';
   @override
   String deleted({required Object name}) => 'הקונטיינר “${name}” נמחק.';
   @override

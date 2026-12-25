@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 import '../client/diagnostics_client.dart';
 import '../rpc/rpc_failure.dart';
 import '../schema/doctor_report.dart';
@@ -15,7 +17,7 @@ final class HealthController extends LiveController<DoctorReport> {
   DateTime? _checkedAt;
   bool _isChecking = false;
   bool _isRepairing = false;
-  CredentialRepair? _repair;
+  CredentialRepairReply? _repair;
 
   /// When the last answer came.
   DateTime? get checkedAt => _checkedAt;
@@ -27,7 +29,7 @@ final class HealthController extends LiveController<DoctorReport> {
   bool get isRepairing => _isRepairing;
 
   /// What came of the last [repairCredentials].
-  CredentialRepair? get repair => _repair;
+  CredentialRepairReply? get repair => _repair;
 
   @override
   Future<DoctorReport> fetch() async {

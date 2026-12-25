@@ -5,8 +5,7 @@ import '../rpc/rpc_failure.dart';
 import 'rpc_ask.dart';
 import 'settings_client.dart';
 
-/// The Settings page of a daemon. It has only `telemetry_status` yet, and stores the tokens of webhooks. What is installed on this machine is no
-/// daemon's to say: `LocalSettingsClient` does that.
+/// The Settings page of a daemon. What is installed on this machine is no daemon's to say: `LocalSettingsClient` does that.
 final class RpcSettingsClient implements SettingsClient {
   /// Creates a client that calls over [_channel].
   const RpcSettingsClient(this._channel);
@@ -21,6 +20,10 @@ final class RpcSettingsClient implements SettingsClient {
     RpcMethod.credentialSet,
     payload: CredentialSetRequest(webhook: account, token: token).toJson(),
   );
+
+  @override
+  Future<void> testAlert(String name) =>
+      _channel.call(RpcMethod.alertsTest, payload: AlertsTestRequest(name: name).toJson());
 
   /// Nothing runs that it could stop.
   @override

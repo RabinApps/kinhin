@@ -1,6 +1,5 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../../schema/container_listing.dart';
 import '../../schema/doctor_report.dart';
 
 /// The checks of the design's Health and Isolation frames.
@@ -296,21 +295,30 @@ BenchmarkReport demoBenchmark(String runId, DateTime startedAt, List<BenchmarkSu
 );
 
 /// The containers of the design's Containers frame, by tool.
-Map<RuntimeId, List<ContainerItem>> demoContainers() => {
+Map<RuntimeId, List<ContainersListReplyContainer>> demoContainers() => {
   RuntimeId.appleContainer: [
-    const ContainerItem(
+    const ContainersListReplyContainer(
       id: 'c1',
-      name: 'kinhin-runner-b1',
+      managed: true,
+      name: 'ctr-a1',
       image: 'kinhin-linux',
       state: 'running',
       pool: 'big',
       usage: ResourceUsage(cpuPercent: 80, memoryUsedMb: 2048, memoryLimitMb: 4096),
     ),
-    const ContainerItem(id: 'c2', name: 'postgres-dev', image: 'postgres:16', state: 'running', status: 'up 3 days'),
+    const ContainersListReplyContainer(
+      id: 'c2',
+      managed: false,
+      name: 'postgres-dev',
+      image: 'postgres:16',
+      state: 'running',
+      status: 'up 3 days',
+    ),
   ],
   RuntimeId.docker: [
-    const ContainerItem(
+    const ContainersListReplyContainer(
       id: 'd1',
+      managed: false,
       name: 'redis-test',
       image: 'redis:7',
       state: 'exited',

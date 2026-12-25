@@ -168,34 +168,3 @@ final class RegistryCacheCheck {
   /// Some of the broken entries.
   final List<String> brokenExamples;
 }
-
-/// What came of giving this build access to the stored tokens again.
-final class CredentialRepair {
-  /// Creates the outcome.
-  const CredentialRepair({
-    this.environmentMode = false,
-    this.total = 0,
-    this.restored = 0,
-    this.blocked = const [],
-    this.gone = const [],
-    this.verified = false,
-  });
-
-  /// Whether the tokens come from environment variables, so there is nothing to repair.
-  final bool environmentMode;
-
-  /// The tokens that are stored.
-  final int total;
-
-  /// The tokens that can be read.
-  final int restored;
-
-  /// The accounts whose token still cannot be read.
-  final List<String> blocked;
-
-  /// The accounts whose token was removed in the meantime.
-  final List<String> gone;
-
-  /// Whether a new process read the tokens too. Only that shows that the access stays.
-  final bool verified;
-}

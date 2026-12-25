@@ -502,48 +502,60 @@ void main() {
   });
 
   group('containers', () {
-    testWidgets('stops, starts and restarts; a runner only after a question', (tester) async {
+    testWidgets('stops, starts and restarts', (tester) async {
       await open(tester, DiagnosticsPane.containers);
-      expect(find.text('kinhin-linux · pool big · running'), findsOneWidget);
-      expect(find.text('CPU 80% · RAM 2/4 GB'), findsOneWidget);
       await _tap(tester, _buttonIn('postgres-dev', 'Stop'));
       expect(find.text('postgres:16 · stopped'), findsOneWidget);
       await _tap(tester, _buttonIn('postgres-dev', 'Start'));
       expect(find.text('postgres:16 · running'), findsOneWidget);
-      await _tap(tester, _buttonIn('kinhin-runner-b1', 'Restart'));
-      expect(find.text('Restart container “kinhin-runner-b1”?'), findsOneWidget);
-      await _tap(tester, _button('Cancel'));
-      await _tap(tester, _buttonIn('kinhin-runner-b1', 'Stop'));
-      expect(find.textContaining('stopping it cancels any job'), findsOneWidget);
       client.connection.failOnce = _busy;
-      await _tap(tester, _button('Stop').last);
-      await _expectFailure(tester, "Couldn't do that with “kinhin-runner-b1”", 'busy');
+      await _tap(tester, _buttonIn('postgres-dev', 'Restart'));
+      await _expectFailure(tester, "Couldn't do that with “postgres-dev”", 'busy');
+    });
+
+    testWidgets('one of the fleet can only be deleted, which the fleet does', (tester) async {
+      await open(tester, DiagnosticsPane.containers);
+      expect(find.text('kinhin-linux · pool big · running'), findsOneWidget);
+      expect(find.text('CPU 80% · RAM 2/4 GB'), findsOneWidget);
+      expect(find.text('kinhin made it, so it can only be deleted.'), findsOneWidget);
+      expect(_buttonIn('ctr-a1', 'Stop'), findsNothing);
+      expect(_buttonIn('ctr-a1', 'Start'), findsNothing);
+      await _tap(tester, _buttonIn('ctr-a1', 'Delete…'));
+      await _tap(tester, _button('Cancel'));
+      expect(find.text('ctr-a1'), findsOneWidget);
+      await _tap(tester, _buttonIn('ctr-a1', 'Delete…'));
+      await _tap(tester, _button('Delete'));
+      expect(find.text('Deleted container “ctr-a1”.'), findsOneWidget);
+      expect(find.text('ctr-a1'), findsNothing);
+      expect((await client.status(includeUsage: false)).records.map((record) => record.id), isNot(contains('ctr-a1')));
+    });
+
+    testWidgets('one that kinhin left behind goes like any other', (tester) async {
+      await client.deleteVm('ctr-a1');
+      client.diagnostics.containersOf[RuntimeId.appleContainer] = [
+        const ContainersListReplyContainer(id: 'c9', managed: true, name: 'task-9', image: 'debian', state: 'stopped'),
+      ];
+      await open(tester, DiagnosticsPane.containers);
+      expect(_buttonIn('task-9', 'Start'), findsNothing);
+      await _tap(tester, _buttonIn('task-9', 'Delete…'));
+      expect(find.textContaining('“task-9” will be permanently removed. This'), findsOneWidget);
+      await _tap(tester, _button('Delete'));
+      expect(find.text('No containers.'), findsOneWidget);
     });
 
     testWidgets('deletes after a question that fits the container', (tester) async {
       await open(tester, DiagnosticsPane.containers);
-      Future<void> delete(String name, String says) async {
-        await _tap(tester, _buttonIn(name, 'Delete…'));
-        expect(find.textContaining(says), findsOneWidget);
-      }
-
-      await delete('postgres-dev', 'It is running and will be stopped first. This can’t');
+      await _tap(tester, _buttonIn('postgres-dev', 'Delete…'));
+      expect(find.textContaining('It is running and will be stopped first. This can’t'), findsOneWidget);
       await _tap(tester, _button('Cancel'));
       expect(find.text('postgres-dev'), findsOneWidget);
-      await delete('kinhin-runner-b1', 'stopped first. This looks like a kinhin CI runner');
-      await _tap(tester, _button('Cancel'));
-      await _tap(tester, _buttonIn('kinhin-runner-b1', 'Stop'));
-      await _tap(tester, _button('Stop').last);
-      await delete('kinhin-runner-b1', 'removed. This looks like a kinhin CI runner');
       client.connection.failOnce = _busy;
-      await _tap(tester, _button('Delete'));
-      await _expectFailure(tester, "Couldn't do that with “kinhin-runner-b1”", 'busy');
-      await delete('kinhin-runner-b1', 'removed. This looks like a kinhin CI runner');
-      await _tap(tester, _button('Delete'));
-      expect(find.text('Deleted container “kinhin-runner-b1”.'), findsOneWidget);
       await _tap(tester, _buttonIn('postgres-dev', 'Delete…'));
       await _tap(tester, _button('Delete'));
-      expect(find.text('No containers.'), findsOneWidget);
+      await _expectFailure(tester, "Couldn't do that with “postgres-dev”", 'busy');
+      await _tap(tester, _buttonIn('postgres-dev', 'Delete…'));
+      await _tap(tester, _button('Delete'));
+      expect(find.text('Deleted container “postgres-dev”.'), findsOneWidget);
     });
 
     testWidgets('has the volumes of Docker', (tester) async {

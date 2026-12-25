@@ -81,14 +81,12 @@ void main() {
     );
   });
 
-  test('a daemon without the method is too old, in the words of both daemons', () async {
-    // The Rust daemon's sentence comes from its source, so that a change there is noticed here.
-    final source = File('../crates/kinhin-daemon/src/service.rs').readAsStringSync();
-    final sentence = RegExp(r'fn not_ported.*?"([^"]+)"', dotAll: true).firstMatch(source)![1]!;
-    for (final reason in ['undecodable request', sentence.replaceFirst('{feature}', 'benchmarks')]) {
-      final path = await serve((client, request) => answer(client, request['id'], ok: false, error: reason));
-      await expectLater(channel(path).call(RpcMethod.start), throwsA(isA<DaemonTooOld>()), reason: reason);
-    }
+  test('a daemon without the method is too old, in the words of the Rust daemon', () async {
+    const sentence = 'undecodable request';
+    // A change there is noticed here.
+    expect(File('../crates/kinhin-daemon/src/dispatch.rs').readAsStringSync(), contains('Some("$sentence"'));
+    final path = await serve((client, request) => answer(client, request['id'], ok: false, error: sentence));
+    await expectLater(channel(path).call(RpcMethod.start), throwsA(isA<DaemonTooOld>()));
   });
 
   test('gives up at the deadline', () async {

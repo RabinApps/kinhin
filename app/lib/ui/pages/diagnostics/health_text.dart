@@ -234,7 +234,7 @@ extension HealthText on Translations {
   }
 
   /// The line under the Keychain button after a repair.
-  String repairOutcome(CredentialRepair repair) {
+  String repairOutcome(CredentialRepairReply repair) {
     final t = diagnostics.keychain;
     if (repair.environmentMode) return t.environment;
     if (repair.total == 0) return t.empty;

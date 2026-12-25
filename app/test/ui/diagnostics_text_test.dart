@@ -71,6 +71,22 @@ DoctorReplySecurity _security({
   warnings: warnings,
 );
 
+CredentialRepairReply _repair({
+  bool environmentMode = false,
+  int total = 0,
+  int restored = 0,
+  List<String> blocked = const [],
+  List<String> gone = const [],
+  bool verified = false,
+}) => CredentialRepairReply(
+  environmentMode: environmentMode,
+  total: total,
+  restored: restored,
+  blocked: blocked,
+  gone: gone,
+  verified: verified,
+);
+
 /// What the daemon on Linux found, recorded as [name].
 DoctorReport _recorded(String name) => DoctorReport(DoctorReply.fromJson(RecordedDaemon(name).payload('doctor')));
 
@@ -540,22 +556,22 @@ void main() {
   });
 
   test('says what came of the Keychain repair', () {
-    expect(t.repairOutcome(const CredentialRepair(environmentMode: true)), startsWith('Environment mode'));
-    expect(t.repairOutcome(const CredentialRepair()), 'No Keychain items found.');
+    expect(t.repairOutcome(_repair(environmentMode: true)), startsWith('Environment mode'));
+    expect(t.repairOutcome(_repair()), 'No Keychain items found.');
     expect(
-      t.repairOutcome(const CredentialRepair(total: 3, restored: 3, verified: true, gone: ['old'])),
+      t.repairOutcome(_repair(total: 3, restored: 3, verified: true, gone: ['old'])),
       'Restored access to 3 of 3 item(s). Verified in a new process. No longer in the Keychain: old.',
     );
     expect(
-      t.repairOutcome(const CredentialRepair(total: 3, restored: 2, verified: true, blocked: ['github'])),
+      t.repairOutcome(_repair(total: 3, restored: 2, verified: true, blocked: ['github'])),
       startsWith('Restored 2 of 3; still blocked: github.'),
     );
     expect(
-      t.repairOutcome(const CredentialRepair(total: 3, restored: 3)),
+      t.repairOutcome(_repair(total: 3, restored: 3)),
       'Prompt read 3 of 3 item(s). Could not verify in a new process.',
     );
     expect(
-      t.repairOutcome(const CredentialRepair(total: 3, restored: 2, blocked: ['github'])),
+      t.repairOutcome(_repair(total: 3, restored: 2, blocked: ['github'])),
       startsWith('Prompt read 2 of 3 item(s); prompt failed for: github.'),
     );
   });
