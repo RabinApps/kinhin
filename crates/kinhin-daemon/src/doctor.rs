@@ -17,6 +17,7 @@ use kinhin_core::host::HostResources;
 use kinhin_domain::{HostArch, HostOs};
 use kinhin_schema::rpc::{
     DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplySandboxUser, DoctorReplyTokenCheck,
+    DoctorReplyToolchainCache,
 };
 
 pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
@@ -29,7 +30,7 @@ use crate::workshop::{Gap, labels};
 use crate::{ContainerFindings, DockerFindings, TartFindings};
 
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
-const NOT_CHECKED: &[&str] = &["imagePrune", "imageTotalGB", "install", "storage", "toolchainCache"];
+const NOT_CHECKED: &[&str] = &["imagePrune", "imageTotalGB", "install", "storage"];
 /// Those that only a Mac has. The ones about Apple's `container`, Tart and Softnet say more than whether they work; what
 /// is in the way of the runners is in the list of checks.
 const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "softnet", "tart", "tartBaseImage"];
@@ -71,6 +72,10 @@ pub(crate) struct Exam {
     pub(crate) container: Option<ContainerFindings>,
     /// Tart, on a Mac whose config uses it.
     pub(crate) tart: Option<TartFindings>,
+    /// The bytes of the toolchain cache, if there is one.
+    pub(crate) toolchain_cache: Option<u64>,
+    /// Where that is.
+    pub(crate) toolchain_cache_path: String,
     pub(crate) isolation: IsolationFindings,
     pub(crate) tokens: TokenFindings,
     /// What the forges said about the tokens, if they were asked.
@@ -105,7 +110,12 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     });
     // Nobody can look at the settings of a config that is not there, nor at a host mode whose settings are refused.
     let lacks_host = config.is_none_or(|config| config.uses_host() && exam.isolation.host.is_none());
-    let unknown = [(config.is_none(), "security"), (lacks_host, "hostRuntime")];
+    let toolchain_cache = config.and_then(|config| toolchain_cache(&exam, config));
+    let unknown = [
+        (config.is_none(), "security"),
+        (lacks_host, "hostRuntime"),
+        (toolchain_cache.is_none(), "toolchainCache"),
+    ];
     let unknown = unknown
         .iter()
         .filter(|(is_unknown, _)| *is_unknown)
@@ -157,7 +167,18 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         security,
         setup_problem: exam.no_fleet.map(|gap| gap.problem),
         token_checks: exam.token_checks,
+        toolchain_cache,
     }
+}
+
+/// The downloads of toolchains that projects share. Only VMs have them.
+fn toolchain_cache(exam: &Exam, config: &Config) -> Option<DoctorReplyToolchainCache> {
+    let has_vms = exam.os == HostOs::MacOs && config.uses_tart();
+    has_vms.then(|| DoctorReplyToolchainCache {
+        root: exam.toolchain_cache_path.clone(),
+        shared_with_runners: config.projects.iter().any(|project| project.share_cache),
+        total_bytes: i64::try_from(exam.toolchain_cache.unwrap_or(0)).unwrap_or(i64::MAX),
+    })
 }
 
 /// One row of the list. `action` is what Swift's app offers to repair it with.

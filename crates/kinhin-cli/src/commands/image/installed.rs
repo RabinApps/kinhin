@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use kinhin_config::LINUX_IMAGE;
 use kinhin_daemon::{ImageError, ImageRefusal, Images, InstalledImage, plan_prune};
-use kinhin_domain::RuntimeId;
+use kinhin_domain::{RuntimeId, counted};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
@@ -175,7 +175,7 @@ impl Section {
                 .total()
                 .map(|total| format!(", {total} GB total"))
                 .unwrap_or_default();
-            output.print(&format!("  {} image(s){total}", self.installed.len()));
+            output.print(&format!("  {}{total}", images_of(self.installed.len())));
         }
         let names = self.installed.iter().map(|image| &image.name).chain(&self.missing);
         let width = names.map(|name| name.chars().count()).max().unwrap_or_default();
@@ -279,11 +279,16 @@ fn row(image: &InstalledImage, width: usize) -> String {
     row.trim_end().to_owned()
 }
 
+fn images_of(count: usize) -> String {
+    counted(count, "image", "images")
+}
+
 fn users(image: &InstalledImage) -> String {
     let count = image.used_by.len();
     let shown: Vec<_> = image.used_by.iter().take(SHOWN_USERS).map(String::as_str).collect();
     let more = if count > SHOWN_USERS { ", …" } else { "" };
-    format!("in use by {count} runner(s): {}{more}", shown.join(", "))
+    let runners = counted(count, "runner", "runners");
+    format!("in use by {runners}: {}{more}", shown.join(", "))
 }
 
 /// Removes the images `names`, or none when one of them cannot go. Without `is_confirmed` it only says what would go.
@@ -313,7 +318,7 @@ pub(super) async fn delete(
         ));
     }
     let verb = if is_confirmed { "deleting" } else { "would delete" };
-    output.print(&format!("{verb} {} image(s):", targets.len()));
+    output.print(&format!("{verb} {}:", images_of(targets.len())));
     for image in &targets {
         output.print(&format!(
             "  {}  ({}, {})",
@@ -348,7 +353,10 @@ pub(super) async fn prune(
         let total = total
             .map(|total| format!(" (up to ~{total} GB allocated)"))
             .unwrap_or_default();
-        output.print(&format!("{verb} {} unused image(s){total}:", chosen.len()));
+        output.print(&format!(
+            "{verb} {}{total}:",
+            counted(chosen.len(), "unused image", "unused images")
+        ));
     }
     for image in &chosen {
         let size = image.size_gb.map(|size| format!("  up to {size} GB allocated"));
@@ -384,6 +392,6 @@ async fn remove(
 ) -> Result<u8, Halt> {
     images.remove(chosen, cancel).await?;
     let names: Vec<_> = chosen.iter().map(|image| image.name.as_str()).collect();
-    output.print(&format!("deleted {} image(s): {}", names.len(), names.join(", ")));
+    output.print(&format!("deleted {}: {}", images_of(names.len()), names.join(", ")));
     Ok(0)
 }

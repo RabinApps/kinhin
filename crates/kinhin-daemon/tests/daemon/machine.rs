@@ -536,6 +536,46 @@ async fn what_tart_pulled_is_kept_within_the_bounds_of_the_config() {
     assert_eq!(done.as_deref(), Some(expected));
 }
 
+/// `CacheSweepLaunchTests`
+#[tokio::test]
+async fn the_downloads_of_toolchains_are_kept_within_the_bounds_of_the_config() {
+    let world = World::new();
+    let (workshop, _writer) = world.workshop();
+    let cache = world.folder.path().join("toolchain-cache");
+    std::fs::create_dir_all(cache.join("p1")).unwrap();
+    std::fs::write(cache.join("p1/old"), "old").unwrap();
+    let copy = cache.with_file_name("toolchain-layers").join("kinhin-gone");
+    std::fs::create_dir_all(&copy).unwrap();
+    let runner = Arc::new(FakeRunner::new());
+    runner.on("list", [Reply::says("[]"), Reply::fails(1, "no")]);
+    let machine = this_machine(&world, &workshop, runner);
+    let mut config = workshop.config().unwrap();
+    config.guest.tart_path = Some(install(world.folder.path(), "tart").to_string_lossy().into_owned());
+    assert!(machine.downloads_on(HostOs::MacOs, &config).is_none(), "it has no VMs");
+    config.tart_enabled = true;
+    config.toolchain_cache.auto_prune = false;
+    assert!(machine.downloads_on(HostOs::MacOs, &config).is_none());
+    config.toolchain_cache.auto_prune = true;
+    assert!(machine.downloads_on(HostOs::Linux, &config).is_none());
+    assert_eq!(
+        machine.toolchain_downloads(&config).is_some(),
+        cfg!(target_os = "macos")
+    );
+    let downloads = machine.downloads_on(HostOs::MacOs, &config).unwrap();
+    let cancel = CancellationToken::new();
+    // So far from now that every file is old.
+    let now = Timestamp::from_unix_seconds(4_000_000_000.0).unwrap();
+    let done = downloads.prune(now, &cancel).await.unwrap();
+    assert_eq!(
+        done.as_deref(),
+        Some("removed 1 old download(s) of toolchains (0.0 MB)")
+    );
+    assert!(!copy.exists() && !cache.join("p1/old").exists());
+    assert_eq!(downloads.prune(now, &cancel).await.unwrap(), None);
+    std::fs::create_dir(&copy).unwrap();
+    assert!(downloads.prune(now, &cancel).await.is_err());
+}
+
 /// Nothing has to be configured for it.
 #[tokio::test]
 async fn a_forge_lists_what_a_token_sees() {

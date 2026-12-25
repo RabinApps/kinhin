@@ -388,10 +388,10 @@ async fn the_images_are_listed() {
     assert_eq!(empty, expected);
 
     stock(&world);
-    let expected = "docker images:\n  4 image(s), 5 GB total\n  mine:latest   base     1 GB       baked go, node@22\n  \
+    let expected = "docker images:\n  4 images, 5 GB total\n  mine:latest   base     1 GB       baked go, node@22\n  \
                     old:latest    local    3 GB       baked go, node@22\n  busy:latest   local    1 GB       baked go, \
-                    node@22 · in use by 4 runner(s): one, two, three, …\n  nginx:latest  local    —          in use by \
-                    1 runner(s): five\n\ndelete one with: \
+                    node@22 · in use by 4 runners: one, two, three, …\n  nginx:latest  local    —          in use by \
+                    1 runner: five\n\ndelete one with: \
                     kinhin image delete <name>\n";
     assert_eq!(world.run(&["image", "list"]).await, printed(expected));
     let listed = world
@@ -410,7 +410,7 @@ async fn images_are_deleted_by_name() {
     let world = world(&config("", ""));
     stock(&world);
     let shown = world.run(&["image", "delete", "mine", "nginx"]).await;
-    let expected = "would delete 2 image(s):\n  mine:latest  (docker, base)\n  nginx:latest  (docker, local)\n\nnothing was \
+    let expected = "would delete 2 images:\n  mine:latest  (docker, base)\n  nginx:latest  (docker, local)\n\nnothing was \
                     deleted; re-run with --yes to remove the above (stop the fleet first: kinhin stop)\n";
     assert_eq!((shown.code, shown.stdout.as_str()), (0, expected));
     let warning = "warning: 'mine:latest' is a configured image — rebuild it with `kinhin image prepare --docker \
@@ -426,7 +426,7 @@ async fn images_are_deleted_by_name() {
     assert!(!has_call(&world, "image rm"));
 
     let deleted = world.run(&["image", "delete", "nginx", "--yes"]).await;
-    let expected = "deleting 1 image(s):\n  nginx:latest  (docker, local)\ndeleted 1 image(s): nginx:latest\n";
+    let expected = "deleting 1 image:\n  nginx:latest  (docker, local)\ndeleted 1 image: nginx:latest\n";
     assert_eq!(deleted, printed(expected));
     assert!(has_call(&world, "image rm nginx:latest"));
     world.runner.on("rm", [Reply::fails(1, "conflict")]);
@@ -441,12 +441,12 @@ async fn only_what_kinhin_made_is_pruned() {
     assert_eq!(world.run(&["image", "prune"]).await, printed("nothing to prune\n"));
     stock(&world);
     is_idle(&world);
-    let what = "1 unused image(s) (up to ~3 GB allocated):\n  old:latest  (docker, local)  up to 3 GB allocated\n  kept \
-                busy:latest (docker) — in use by 4 runner(s): one, two, three, …\n";
+    let what = "1 unused image (up to ~3 GB allocated):\n  old:latest  (docker, local)  up to 3 GB allocated\n  kept \
+                busy:latest (docker) — in use by 4 runners: one, two, three, …\n";
     let expected = format!("would prune {what}\nnothing was pruned; re-run with --yes to remove the above\n");
     assert_eq!(world.run(&["image", "prune"]).await, printed(&expected));
     assert!(!has_call(&world, "image rm"));
-    let expected = format!("pruning {what}deleted 1 image(s): old:latest\n");
+    let expected = format!("pruning {what}deleted 1 image: old:latest\n");
     assert_eq!(world.run(&["image", "prune", "--yes"]).await, printed(&expected));
     assert!(has_call(&world, "image rm old:latest"));
 }

@@ -71,7 +71,16 @@ pub enum Error {
         /// Why not.
         reason: String,
     },
-    /// The route shares the toolchain cache, which this crate does not mount yet.
+    /// The part of the toolchain cache that a VM should get has no usable name.
+    #[error("its image has no toolchain cache")]
+    CacheScope,
+    /// A folder of the toolchain cache cannot be made.
+    #[error("making the folder of the toolchain cache failed: {0}")]
+    CacheFolder(#[source] kinhin_core::Error),
+    /// The copy of the toolchain cache cannot be made or removed.
+    #[error("the copy of the toolchain cache: {0}")]
+    CacheCopy(#[source] std::io::Error),
+    /// The route shares the toolchain cache, which only VMs get.
     #[error(
         "{0} was not started: share_cache is on, and this version cannot mount the toolchain cache. \
          Turn share_cache off for this project"

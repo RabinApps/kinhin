@@ -1,12 +1,14 @@
 //! The images of the containers, over a scripted `docker` command. `ImageBuildServiceUpdateTests`.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use kinhin_daemon::{
     Candidate, ImageError, ImageSource, InstalledImage, NoRollback, SetupError, UpdateStatus, VmSource,
 };
-use kinhin_domain::{CategorizedError, ErrorCategory, HostOs, LinuxPlatform, RuntimeId};
+use kinhin_domain::{CategorizedError, ErrorCategory, HostOs, LinuxPlatform, RuntimeId, Timestamp, ToolchainsConfig};
+use kinhin_images::{CacheOwner, ProjectBake, ProjectImageLimits};
 use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::FaultyOs;
 use serde_json::json;
@@ -92,8 +94,30 @@ async fn an_image_is_followed_and_made_again() {
     assert!(has("mine:latest"));
 }
 
+/// Notes that kinhin made the image `name` for projects.
+pub fn made_for_projects(world: &World, name: &str) {
+    let folder = world.file("state");
+    std::fs::create_dir_all(&folder).unwrap();
+    let record = json!([{
+        "name": name, "key": "0123456789abcdef", "base": "vm", "summary": "go", "createdAt": "2026-01-01T00:00:00Z",
+        "lastUsedAt": "2026-01-01T00:00:00Z", "toolchains": {"specs": ["go"], "brew": [], "stacks": []}, "shareCache": false
+    }]);
+    std::fs::write(folder.join("project-images.json"), record.to_string()).unwrap();
+}
+
 /// `world` gets a Mac with a Tart, which has the VMs `names`. `more` is added to the config.
 pub fn with_tart(world: &World, names: &[&str], more: &str) -> Arc<FakeRunner> {
+    with_vms(world, [vms(names)], more)
+}
+
+/// What Tart says when it has the VMs `names`.
+pub fn vms(names: &[&str]) -> Reply {
+    let vm = |name: &&str| json!({"Name": name, "Source": "local", "State": "stopped"});
+    Reply::says(json!(names.iter().map(vm).collect::<Vec<_>>()).to_string())
+}
+
+/// The same with an answer for each time that it is asked for its VMs. The last one counts from then on.
+pub fn with_vms(world: &World, answers: impl IntoIterator<Item = Reply>, more: &str) -> Arc<FakeRunner> {
     let runner = Arc::new(FakeRunner::new());
     let (workshop, _writer) = world.workshop();
     let folder = world.folder.path();
@@ -110,9 +134,7 @@ pub fn with_tart(world: &World, names: &[&str], more: &str) -> Arc<FakeRunner> {
 
     let tart = install(folder, "tart").display().to_string();
     world.configure(&format!("{CONFIG}tart_path: '{tart}'\n{more}"));
-    let vm = |name: &&str| json!({"Name": name, "Source": "local", "State": "stopped"});
-    let vms = json!(names.iter().map(vm).collect::<Vec<_>>());
-    runner.on("list", [Reply::says(vms.to_string())]);
+    runner.on("list", answers);
     runner.on("ip", [Reply::says("192.168.64.3\n")]);
     runner.on(
         "exec",
@@ -318,6 +340,17 @@ async fn only_a_mac_has_images_of_vms() {
         images.update("tahoe-base", &cancel).await,
         images.create_linux_vm("mine", VmSource::Image("a/b"), &cancel).await,
         images.installed(RuntimeId::Tart, &cancel).await.map(drop),
+        images.project_images(&cancel).await.map(drop),
+        images.bake_project(&go_bake(), &cancel).await,
+        images
+            .prune_projects(
+                A_MONTH,
+                &BTreeSet::new(),
+                Timestamp::from_unix_seconds(1_800_000_000.0).unwrap(),
+                &cancel,
+            )
+            .await
+            .map(drop),
     ] {
         assert_eq!(result.unwrap_err().to_string(), "Tart VMs only run on a Mac");
     }
@@ -460,4 +493,65 @@ async fn an_image_goes_back_to_the_version_before() {
     }
     assert!(has_call(&runner, &["pull", "ghcr.io/me/base@sha256:aa"]));
     assert!(has_call(&runner, &["build", "--tag", "apple"]));
+}
+
+/// 0 images is no limit.
+const A_MONTH: ProjectImageLimits = ProjectImageLimits {
+    most: 0,
+    max_age_days: 30,
+};
+
+fn go_bake() -> ProjectBake {
+    ProjectBake {
+        base: "vm".to_owned(),
+        toolchains: ToolchainsConfig {
+            specs: Some(vec!["go@1.22.5".to_owned()]),
+            ..ToolchainsConfig::default()
+        },
+        cache: None,
+    }
+}
+
+/// The engine makes them, and removes them when nobody asks for them any more.
+#[tokio::test]
+async fn an_image_for_projects_is_made_and_removed() {
+    let world = World::empty();
+    let bake = go_bake();
+    let name = bake.name();
+    let runner = with_tart(&world, &["vm", &name], "image: vm\n");
+    let images = world.workshop().0.images().await.unwrap();
+    let cancel = CancellationToken::new();
+    images.bake_project(&bake, &cancel).await.unwrap();
+    let expected = BTreeSet::from([name.clone()]);
+    assert_eq!(images.project_images(&cancel).await.unwrap(), expected);
+    assert_eq!(images.project_cache(&name).await, None);
+
+    let now = Timestamp::from_unix_seconds(1_800_000_000.0).unwrap();
+    images.used_projects(expected.clone(), now).await;
+    let record = std::fs::read_to_string(world.file("state/project-images.json")).unwrap();
+    assert!(record.contains(&name), "{record}");
+    let now = Timestamp::from_unix_seconds(2_000_000_000.0).unwrap();
+    let nothing = images.prune_projects(A_MONTH, &expected, now, &cancel).await.unwrap();
+    assert_eq!(nothing, [""; 0]);
+    let gone = images
+        .prune_projects(A_MONTH, &BTreeSet::new(), now, &cancel)
+        .await
+        .unwrap();
+    assert_eq!(gone, std::slice::from_ref(&name));
+    assert!(has_call(&runner, &["delete", &name]));
+}
+
+#[tokio::test]
+async fn an_image_with_a_cache_tells_its_vms() {
+    let world = World::empty();
+    with_tart(&world, &["vm"], "image: vm\n");
+    let images = world.workshop().0.images().await.unwrap();
+    let cancel = CancellationToken::new();
+    let cached = ProjectBake {
+        cache: Some(CacheOwner::new("github", "acme/api")),
+        ..go_bake()
+    };
+    images.bake_project(&cached, &cancel).await.unwrap();
+    let cache = images.project_cache(&cached.name()).await.unwrap();
+    assert_eq!(cache.key, cached.key());
 }

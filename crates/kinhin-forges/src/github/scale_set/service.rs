@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_domain::{ForgeId, Secret, Timestamp};
+use kinhin_domain::{ForgeId, Secret, Timestamp, counted};
 use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Method, StatusCode, Url};
 use serde::de::DeserializeOwned;
@@ -221,8 +221,8 @@ impl Service {
         Ok(acquired.map_or_else(
             |error| {
                 // GitHub took the request, so the jobs are this scale set's as far as anyone can tell.
-                let count = numbers.len();
-                let text = format!("acquired {count} job(s) but could not read the reply: {error}");
+                let jobs = counted(numbers.len(), "job", "jobs");
+                let text = format!("acquired {jobs} but could not read the reply: {error}");
                 self.services().log.warn("scaleset", &text);
                 numbers.clone()
             },

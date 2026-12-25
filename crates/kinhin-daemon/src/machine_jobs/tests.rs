@@ -215,7 +215,7 @@ async fn a_clock_without_a_date_starts_nothing() {
     assert_eq!((clock.awake(), clock.elapsed()), (Duration::ZERO, Duration::ZERO));
     let fixture = Fixture::new(clock);
     let error = fixture.start(IMAGE, succeeds).unwrap_err();
-    assert!(!error.to_string().is_empty(), "{error}");
+    assert_ne!(error.to_string(), "");
     assert_eq!(fixture.jobs.running(), None);
 }
 

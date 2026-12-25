@@ -80,7 +80,12 @@ impl Fixture {
     }
 
     async fn connect(&self, name: &str, more: &str) -> Result<Arc<dyn Forge>, ConnectError> {
-        let settings = settings_of(&format!("{{name: {name}, scope: acme/api, {more}}}"), "labels: [mine]");
+        self.connect_in("labels: [mine]", name, more).await
+    }
+
+    /// Connects an account of a fleet that has `fleet` in its config.
+    async fn connect_in(&self, fleet: &str, name: &str, more: &str) -> Result<Arc<dyn Forge>, ConnectError> {
+        let settings = settings_of(&format!("{{name: {name}, scope: acme/api, {more}}}"), fleet);
         self.connector.connect(&settings.accounts[0], &settings, None).await
     }
 }
@@ -175,6 +180,51 @@ async fn a_github_account_is_connected_with_the_labels_of_the_fleet() {
         text.starts_with("invalid GitHub enterprise instance URL: https://git.example.com/sub"),
         "{text}"
     );
+}
+
+/// `PlacementTests.testGitHubCountsAGeneralJobWithoutTheFleetLabels`, from the config to the queue
+#[tokio::test]
+async fn github_is_asked_for_the_jobs_of_a_general_name() {
+    let server = MockServer::start().await;
+    for (at, status, body) in [
+        (
+            "runners/registration-token",
+            201,
+            r#"{"token": "registration", "expires_at": "2099-01-01T00:00:00Z"}"#,
+        ),
+        (
+            "runs",
+            200,
+            r#"{"total_count": 1, "workflow_runs": [{"id": 1, "status": "queued"}]}"#,
+        ),
+        (
+            "runs/1/jobs",
+            200,
+            r#"{"total_count": 3, "jobs": [
+                {"id": 1, "run_id": 1, "name": "general", "status": "queued", "labels": ["kinhin"]},
+                {"id": 2, "run_id": 1, "name": "sized", "status": "queued", "labels": ["kinhin-linux-small", "gpu"]},
+                {"id": 3, "run_id": 1, "name": "other", "status": "queued", "labels": ["ubuntu-latest"]}]}"#,
+        ),
+    ] {
+        let mock = Mock::given(path(format!("/api/v3/repos/acme/api/actions/{at}")));
+        let answer = ResponseTemplate::new(status).set_body_string(body);
+        mock.respond_with(answer).mount(&server).await;
+    }
+    let fixture = Fixture::new();
+    let more = format!("forge: github, instance: '{}'", server.uri());
+    for (placement, expected) in [
+        ("", &[][..]),
+        (
+            "placement: {enabled: true, sizes: {small: {cpus: 1}}}",
+            &["general", "sized"],
+        ),
+    ] {
+        let fleet = format!("labels: [mine]\n{placement}");
+        let connected = fixture.connect_in(&fleet, "main", &more).await.unwrap();
+        let queued = connected.queued_jobs().await.unwrap();
+        let names: Vec<_> = queued.iter().map(|job| job.name.as_str()).collect();
+        assert_eq!(names, expected, "{placement}");
+    }
 }
 
 // `MultiAccountEngineTests`, for GitLab

@@ -1,16 +1,19 @@
-//! Installing toolchains in a Linux container image: the catalog, the script for a `toolchains:` section, and the
+//! Installing toolchains in an image, of Linux or of macOS: the catalog, the script for a `toolchains:` section, and the
 //! `kinhin-toolchain` command that every image has for the steps of a job. Ported from `ToolchainCatalog`,
-//! `ReleaseInstaller` and the Linux halves of `RunnerBootstrap+Toolchains` and `RunnerBootstrap+ToolchainHelper`.
+//! `ReleaseInstaller`, `RunnerBootstrap+Toolchains` and the Linux half of `RunnerBootstrap+ToolchainHelper`.
 //!
 //! The scripts are Swift's, but for one thing: a tool that does not run fails the script. Swift joins the checks with
 //! `&&` and goes on after them, and `set -e` only counts the last command of such a list.
 
 mod catalog;
 mod helper;
+mod mac;
 mod script;
 mod selection;
+mod vm_cache;
 
 pub use helper::helper_install_script;
+pub use vm_cache::{VM_CACHE_SHARE, vm_cache_prefix};
 
 use kinhin_domain::ToolchainsConfig;
 
@@ -42,6 +45,17 @@ impl ToolchainsInstall {
         Self::by(Privilege::Job, toolchains)
     }
 
+    /// The same for a VM with macOS, with Homebrew and mise, which its base image must have. Nothing is skipped: whatever
+    /// the catalog does not know is a formula of Homebrew or a tool of mise.
+    #[must_use]
+    pub fn in_mac(toolchains: &ToolchainsConfig) -> Self {
+        Self {
+            script: mac::install(&mac::Selection::new(toolchains)),
+            skipped: Vec::new(),
+            is_unpinned: selection::is_unpinned(toolchains),
+        }
+    }
+
     fn by(privilege: Privilege, toolchains: &ToolchainsConfig) -> Self {
         let selection = Selection::new(toolchains);
         Self {
@@ -54,3 +68,6 @@ impl ToolchainsInstall {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod mac_tests;

@@ -50,6 +50,9 @@ pub trait Repairs: Send + Sync {
 
     /// Removes what Tart pulled and `tart_cache:` does not allow. Returns what it did. `run` ends it.
     async fn prune_pulled_images(&self, now: Timestamp, run: &CancellationToken) -> Result<String, Setback>;
+
+    /// Removes the downloads of toolchains that `toolchain_cache:` does not allow. Returns what it did. `run` ends it.
+    async fn prune_toolchain_cache(&self, now: Timestamp, run: &CancellationToken) -> Result<String, Setback>;
 }
 
 /// Why a repair did not do what it is for.

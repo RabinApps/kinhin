@@ -180,7 +180,7 @@ async fn the_images_are_listed_and_removed() {
     world.write("state/baked-images.json", &records.to_string());
     world.runner.on("--quiet", [Reply::says(NAMES)]);
     let shown = world.run(&["image", "list", "--runtime", "container"]).await;
-    let text = "container images:\n  3 image(s)\n  kinhin-ci-linux:latest  local    —\n  old:latest              local    \
+    let text = "container images:\n  3 images\n  kinhin-ci-linux:latest  local    —\n  old:latest              local    \
                 —\n  one:latest              base     —\n  two                     base     not built  run: kinhin image \
                 prepare --container --pool b\n\ndelete one with: kinhin image delete <name>\n";
     assert_eq!(shown, printed(text));
@@ -197,7 +197,7 @@ async fn the_images_are_listed_and_removed() {
                   a` before the fleet runs again\n";
     assert!(shown.stderr.ends_with(warned), "{shown:?}");
     let pruned = world.run(&["image", "prune", "--yes"]).await;
-    let text = "pruning 1 unused image(s):\n  old:latest  (container, local)\ndeleted 1 image(s): old:latest\n";
+    let text = "pruning 1 unused image:\n  old:latest  (container, local)\ndeleted 1 image: old:latest\n";
     assert_eq!((pruned.code, pruned.stdout.as_str()), (0, text), "{pruned:?}");
     assert!(has_call(&world, "image delete old:latest"));
 }

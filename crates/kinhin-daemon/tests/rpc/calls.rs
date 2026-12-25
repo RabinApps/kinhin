@@ -8,8 +8,8 @@ use std::time::{Duration, SystemTime};
 use kinhin_config::{Edit, EntryList, ScheduleDraft, Setting, TaskDraft, TaskSecret};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_daemon::{
-    Answer, Call, ConfigChange, DRAIN_LEASE, Handler, InstallableTool, MachineJob, ProbeTarget, Refusal, TaskChange,
-    TokenOwner,
+    Answer, Call, ConfigChange, DRAIN_LEASE, Handler, InstallableTool, MachineJob, ProbeTarget, Refusal, ResetScope,
+    SandboxPart, TaskChange, TokenOwner,
 };
 use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use crate::support::{Daemon, Engine, Setup, done, lines, log_with, refused, shown};
 
 const NEEDS_ID: &str = r#"expected {"id": "..."}"#;
-const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"} or {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}"#;
+const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800} or {"kind": "reset", "scope": "config", "confirmation"?: "..."}"#;
 
 fn id(text: &str) -> String {
     text.to_owned()
@@ -109,6 +109,13 @@ fn own_user() -> (RpcMethod, Option<Value>, Call) {
     (RpcMethod::AllowOwnUserSandbox, Some(json!({"allowed": true})), call)
 }
 
+fn pinned_image() -> (RpcMethod, Option<Value>, Call) {
+    let call = Call::PinImage {
+        reference: id("ubuntu:24.04"),
+    };
+    (RpcMethod::PinImage, Some(json!({"reference": "ubuntu:24.04"})), call)
+}
+
 /// The ones about long work on the machine.
 fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
     let install = |tool, method: Option<&str>| MachineJob::Install {
@@ -144,6 +151,34 @@ fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
             json!({"kind": "prepare_image", "runtime": "docker"}),
             image(kinhin_domain::RuntimeId::Docker, None),
         ),
+        (
+            json!({"kind": "install_sandbox"}),
+            MachineJob::InstallSandbox {
+                part: SandboxPart::Engine,
+            },
+        ),
+        (
+            json!({"kind": "install_sandbox", "part": "users"}),
+            MachineJob::InstallSandbox {
+                part: SandboxPart::Users,
+            },
+        ),
+        (
+            json!({"kind": "run_command", "arguments": ["echo", "a b"], "timeoutSeconds": 5}),
+            MachineJob::RunCommand {
+                arguments: vec![id("echo"), id("a b")],
+                timeout: Some(5),
+            },
+        ),
+        (
+            json!({"kind": "reset", "scope": "config", "confirmation": "reset"}),
+            MachineJob::Reset {
+                scope: ResetScope::Config,
+                confirmation: Some(id("reset")),
+            },
+        ),
+        // The refusal names it.
+        (json!({"kind": "make_video"}), MachineJob::Unknown(id("make_video"))),
     ];
     let starts = starts.map(|(asked, job)| (RpcMethod::JobStart, Some(asked), Call::JobStart(job)));
     let status = |asked, id: Option<&str>, after_line| {
@@ -426,6 +461,7 @@ async fn every_method_reaches_the_engine_with_its_parameters() {
     cases.extend(calls_about_tokens());
     cases.extend(calls_about_work());
     cases.push(own_user());
+    cases.push(pinned_image());
     cases.extend(calls_about_tasks());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
@@ -466,6 +502,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
         (RpcMethod::BenchStart, "expected benchmark options"),
         (RpcMethod::JobStart, NEEDS_WORK),
         (RpcMethod::JobCancel, NEEDS_ID),
+        (RpcMethod::PinImage, r#"expected {"reference": "..."}"#),
         (RpcMethod::HealingApprove, NEEDS_ID),
         (RpcMethod::HealingDismiss, NEEDS_ID),
         (RpcMethod::TaskLog, NEEDS_ID),
@@ -499,7 +536,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        26,
+        27,
         "one line per wrong payload, none for a missing one"
     );
 }
@@ -525,7 +562,11 @@ async fn a_value_this_version_does_not_know_is_a_wrong_parameter() {
         json!({"kind": "install", "runtime": "podman"}),
         json!({"kind": "prepare_image"}),
         json!({"kind": "prepare_image", "runtime": "host"}),
-        json!({"kind": "run", "command": "true"}),
+        json!({"kind": "install_sandbox", "part": "kernel"}),
+        json!({"kind": "run_command", "command": "true"}),
+        json!({"kind": "run_command", "arguments": "true"}),
+        json!({"kind": "reset"}),
+        json!({"kind": "reset", "scope": "disk"}),
     ] {
         let response = daemon.call(RpcMethod::JobStart, Some(wrong.clone())).await.unwrap();
         assert_eq!(shown(&response), refused(NEEDS_WORK), "{wrong}");

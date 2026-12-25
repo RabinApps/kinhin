@@ -75,18 +75,24 @@ pub struct CacheVariable {
 /// and [`cache_access`](kinhin_domain::RepoRoute::cache_access).
 #[must_use]
 pub fn cache_prefix(variables: &[CacheVariable]) -> String {
+    cache_exports(variables, "/var/kinhin-cache")
+}
+
+/// The same for a cache that is mounted at `mount`, which goes into the script between double quotes as it is.
+pub(crate) fn cache_exports(variables: &[CacheVariable], mount: &str) -> String {
     if variables.is_empty() {
         return "\n\n".to_owned();
     }
     let export = |variable: &CacheVariable| {
-        let values = [("variable", variable.name), ("subdirectory", variable.subdirectory)];
+        let (name, subdirectory) = (("variable", variable.name), ("subdirectory", variable.subdirectory));
+        let values = [("mount", mount), name, subdirectory];
         render(CACHE_VARIABLE, &values)
     };
     let exports: Vec<String> = variables.iter().map(export).collect();
     let names: Vec<&str> = variables.iter().map(|variable| variable.name).collect();
     format!(
         "# Shared toolchain cache (skipped gracefully when the host share is absent)\n{}\n\
-         KINHIN_FORWARD_ENV=\"${{KINHIN_FORWARD_ENV:-}} {}\"\nKINHIN_CACHE_MOUNT=\"/var/kinhin-cache\"\n\n",
+         KINHIN_FORWARD_ENV=\"${{KINHIN_FORWARD_ENV:-}} {}\"\nKINHIN_CACHE_MOUNT=\"{mount}\"\n\n",
         exports.join("\n"),
         names.join(" ")
     )

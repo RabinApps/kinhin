@@ -1,6 +1,7 @@
 //! What the doctor found, for a person. `DoctorReport+Text.swift`, for what this version looks at.
 
-use kinhin_domain::{HostFacts, HostOs, LinuxPlatform};
+use kinhin_daemon::megabytes;
+use kinhin_domain::{HostFacts, HostOs, LinuxPlatform, counted};
 use kinhin_schema::rpc::{
     DoctorReply, DoctorReplyAlertsWebhook, DoctorReplyCapacity, DoctorReplyDocker, DoctorReplySecurity,
 };
@@ -45,6 +46,15 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
             "  WARNING: disk pressure — {} GB free, a new {} instance needs {} GB + {} GB reserve — the fleet holds spawns",
             disk.free_gb, disk.runtime, disk.instance_disk_gb, disk.reserve_gb
         ));
+    }
+    if let Some(cache) = &found.toolchain_cache {
+        let size = megabytes(u64::try_from(cache.total_bytes).unwrap_or(0));
+        let used = if cache.shared_with_runners {
+            ""
+        } else {
+            " (no project has share_cache)"
+        };
+        text.row("cache", &format!("{size} of toolchains at {}{used}", cache.root));
     }
     if let Some(found) = &found.security {
         security(found, &mut text);
@@ -216,8 +226,10 @@ fn tokens(found: &DoctorReply, text: &mut Text) {
 
 fn capacity(room: &DoctorReplyCapacity, text: &mut Text) {
     let (most, limit) = (room.max_concurrent, &room.binding_constraint);
-    text.row("capacity", &format!("up to {most} concurrent VM(s) (binding: {limit})"));
-    text.row("job slots", &format!("up to {} concurrent jobs", room.job_slots));
+    let machines = counted(most, "concurrent VM", "concurrent VMs");
+    text.row("capacity", &format!("up to {machines} (binding: {limit})"));
+    let jobs = counted(room.job_slots, "concurrent job", "concurrent jobs");
+    text.row("job slots", &format!("up to {jobs}"));
     if room.runners_per_vm_ignored {
         let note = "  note: runners_per_vm has no effect here: strict isolation (the default) keeps one runner per \
                     instance (docs/isolation.md#several-strict-runners-in-one-vm)";

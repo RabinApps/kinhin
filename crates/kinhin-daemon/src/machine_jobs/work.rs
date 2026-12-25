@@ -3,16 +3,21 @@
 use std::sync::Arc;
 
 use kinhin_config::Config;
+use kinhin_core::host;
 use kinhin_domain::RuntimeId;
+use kinhin_features::sandbox::Sandbox;
+use kinhin_features::tasks::{OneCommand, TaskRunner};
 use kinhin_schema::rpc::MachineJobKind;
 use tokio_util::sync::CancellationToken;
 
-use super::{Halt, JobOutput, Subject};
+use super::output::OutputWriter;
+use super::reset::Erasure;
+use super::{Halt, JobOutput, SandboxPart, Subject, command, sandbox};
 use crate::tools::{ContainerSurvey, Installation};
 use crate::workshop::usual_container;
 use crate::{
-    AppleBake, ImageError, Images, InstallableTool, MachineJob, Refusal, TartBake, ToolInstallError, ToolInstaller,
-    Workshop,
+    AppleBake, Client, ImageError, Images, InstallableTool, MachineJob, Refusal, TartBake, ToolInstallError,
+    ToolInstaller, Workshop,
 };
 
 /// Starts the service of Apple's `container`. It asks for no kernel, but gets the one that its makers recommend.
@@ -29,6 +34,10 @@ enum Task {
     Install(ToolInstaller, Installation),
     StartContainer(ToolInstaller, Box<Workshop>),
     Image(Box<Images>, ImageOrder),
+    Sandbox(Box<Sandbox>, ToolInstaller),
+    SandboxUsers,
+    Command(Box<TaskRunner>, OneCommand),
+    Reset(Box<Erasure>),
 }
 
 /// What makes an image.
@@ -39,17 +48,40 @@ enum ImageOrder {
 }
 
 impl Workshop {
-    /// Finds out what `job` comes to on this machine, with the config as it is now.
+    /// Finds out what `job` comes to on this machine, with the config as it is now. `daemon` reaches this daemon.
     ///
     /// # Errors
     /// Why it cannot be done here.
-    pub(crate) async fn prepare(&self, job: MachineJob) -> Result<Work, Refusal> {
+    pub(crate) async fn prepare(&self, job: MachineJob, daemon: &Client) -> Result<Work, Refusal> {
         let output = Arc::new(JobOutput::new(Arc::clone(&self.redactor)));
         match job {
             MachineJob::Install { tool, method } => self.install(output, tool, method.as_deref()).await,
             MachineJob::StartContainerService => self.start_container(output).await,
             MachineJob::PrepareImage { runtime, image } => self.make_image(output, runtime, image).await,
+            MachineJob::InstallSandbox { part } => self.install_sandbox(output, part).await,
+            MachineJob::RunCommand { arguments, timeout } => {
+                let command = OneCommand::new(&arguments, timeout)?;
+                let task = Task::Command(Box::new(self.task_runner()), command);
+                Ok(Work::of(MachineJobKind::RunCommand, output, task))
+            }
+            MachineJob::Reset { scope, confirmation } => {
+                let erasure = Erasure::plan(self, daemon, scope, confirmation.as_deref()).await?;
+                let task = Task::Reset(Box::new(erasure));
+                Ok(Work::of(MachineJobKind::Reset, output, task))
+            }
+            MachineJob::Unknown(kind) => Err(Refusal::new(not_there(&kind))),
         }
+    }
+
+    async fn install_sandbox(&self, output: Arc<JobOutput>, part: SandboxPart) -> Result<Work, Refusal> {
+        let task = match part {
+            SandboxPart::Engine => {
+                let (installer, _) = self.installer(&output).await?;
+                Task::Sandbox(Box::new(crate::tasks::sandbox(self)), installer)
+            }
+            SandboxPart::Users => Task::SandboxUsers,
+        };
+        Ok(Work::of(MachineJobKind::InstallSandbox, output, task))
     }
 
     /// What installs tools, with its output in `output`, and the config. Both come from the disk.
@@ -160,7 +192,27 @@ fn order(images: &Images, runtime: RuntimeId, name: Option<&str>) -> Result<(Ima
     })
 }
 
+/// Why this version does no work of this `kind`.
+fn not_there(kind: &str) -> String {
+    let why = match kind {
+        "test_workflow" => "it cannot run a workflow file by itself",
+        "make_video" => "it makes no videos",
+        _ => "it does not know such work",
+    };
+    format!("this version of kinhin has no job '{kind}': {why}")
+}
+
 impl Work {
+    /// Work that is about no runtime.
+    const fn of(kind: MachineJobKind, output: Arc<JobOutput>, task: Task) -> Self {
+        let subject = Subject {
+            kind,
+            runtime: None,
+            image: None,
+        };
+        Self { subject, output, task }
+    }
+
     /// Does it.
     pub(crate) async fn carry_out(self, cancel: CancellationToken) -> Result<(), Halt> {
         let output = self.output;
@@ -188,6 +240,23 @@ impl Work {
                 output.say("the image is ready");
                 Ok(())
             }
+            Task::Sandbox(it, installer) => {
+                let look = || {
+                    let sandbox = it.clone();
+                    async move { sandbox.status().await }
+                };
+                Box::pin(sandbox::install_engine(look, &installer, &output, &cancel)).await
+            }
+            Task::SandboxUsers => Err(sandbox::install_users(host::OS)),
+            Task::Command(runner, asked) => {
+                let mut writer = OutputWriter::new(&output);
+                let mut on_text = command::show(&mut writer);
+                let ended = Box::pin(runner.run_command(&asked, &cancel, &mut on_text)).await;
+                drop(on_text);
+                writer.finish();
+                ended.map_err(Halt::from)
+            }
+            Task::Reset(erasure) => Box::pin(erasure.carry_out(&output, &cancel)).await,
         }
     }
 }
@@ -202,7 +271,7 @@ impl Workshop {
     }
 }
 
-fn halt(error: &ToolInstallError, command: Option<String>) -> Halt {
+pub(super) fn halt(error: &ToolInstallError, command: Option<String>) -> Halt {
     match error {
         ToolInstallError::Cancelled => Halt::Cancelled,
         error => Halt::Failed {

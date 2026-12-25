@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use kinhin_bootstrap::toolchains::ToolchainsInstall;
+use kinhin_bootstrap::toolchains::{ToolchainsInstall, vm_cache_prefix};
 use kinhin_bootstrap::vm_image::{VmSystem, prepare_script, toolchain_helper_script, user_script};
 use kinhin_core::log::Log;
 use kinhin_domain::{ForgeId, InstanceId, Runtime as _, Secret};
@@ -90,23 +90,35 @@ impl Bake<'_> {
     async fn make(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
         self.get_base(cancel).await?;
         self.log().info(COMPONENT, "booting scratch VM");
-        self.work.start(self.source, &self.scratch, cancel).await?;
+        let cache = self.order.cache.as_deref();
+        self.work.start(self.source, &self.scratch, cache, cancel).await?;
         let (address, key_problem) = self.work.connect(&self.scratch, cancel).await?;
         let vm = Vm { bake: self, address };
         let system = vm.system(key_problem.as_deref(), cancel).await?;
-        self.order.check_toolchains(Some(system))?;
 
         self.log().info(COMPONENT, "installing runner agents");
         for script in self.agents(system).await {
             vm.run("", &script, cancel).await?;
         }
         if let Some(toolchains) = &self.order.toolchains {
-            let install = ToolchainsInstall::in_vm(toolchains);
-            let skipped = install.skipped.len();
-            let text = format!("installing managed toolchains ({skipped} macOS-only entries skipped)");
-            self.log().info(COMPONENT, &text);
+            let (install, note) = match system {
+                VmSystem::MacOs => (ToolchainsInstall::in_mac(toolchains), String::new()),
+                VmSystem::Linux => {
+                    let install = ToolchainsInstall::in_vm(toolchains);
+                    let note = format!(" ({} macOS-only entries skipped)", install.skipped.len());
+                    (install, note)
+                }
+            };
+            let prefix = self.order.cache.as_ref().map(|_| vm_cache_prefix(toolchains));
+            let prefix = prefix.unwrap_or_default();
+            self.log()
+                .info(COMPONENT, &format!("installing managed toolchains{note}"));
             let output = vm
-                .run("managed toolchain install failed: ", &install.script, cancel)
+                .run(
+                    "managed toolchain install failed: ",
+                    &format!("{prefix}{}", install.script),
+                    cancel,
+                )
                 .await?;
             log_output(&self.images.services, COMPONENT, "managed toolchain output", &output);
         }

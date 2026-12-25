@@ -165,20 +165,26 @@ fn sections(config: &Config, served: Served) -> Vec<String> {
         // Images of single projects, and the cache that comes with them, are only for VMs. Docker's runners do follow the
         // `isolation` of a project, which is all that is left.
         (
-            config
-                .projects
-                .iter()
-                .any(|project| project.toolchains.is_some() || project.repo_file || project.share_cache),
-            "projects with toolchains, repo_file or share_cache",
+            !served.tart
+                && config
+                    .projects
+                    .iter()
+                    .any(|project| project.toolchains.is_some() || project.repo_file),
+            "projects with toolchains or repo_file",
         ),
-        (config.max_project_images != MAX_PROJECT_IMAGES, "max_project_images"),
-        (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
-        (config.tart_cache != TartCache::default() && !served.tart, "tart_cache"),
         (
-            // Its queue is asked for the labels of the fleet and of the pools alone, so it would hide such a job.
-            config.placement.enabled && config.accounts.iter().any(|account| account.forge == ForgeId::GitHub),
-            "placement with a GitHub account",
+            !served.tart && config.projects.iter().any(|project| project.share_cache),
+            "projects with share_cache",
         ),
+        (
+            config.max_project_images != MAX_PROJECT_IMAGES && !served.tart,
+            "max_project_images",
+        ),
+        (
+            config.toolchain_cache != ToolchainCache::default() && !served.tart,
+            "toolchain_cache",
+        ),
+        (config.tart_cache != TartCache::default() && !served.tart, "tart_cache"),
         (
             // A clone has the disk of its image, which this engine does not look up.
             config.placement.enabled && has_disks && served.tart && !config.images.is_empty(),

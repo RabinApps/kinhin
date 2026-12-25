@@ -104,7 +104,7 @@ async fn it_waits_for_the_tasks_that_run() {
     restart(&world, &daemon, Some(DRAIN)).await.unwrap();
     assert_eq!(daemon.sent(), ["drain", "drain", "drain"]);
     assert_eq!(world.commands(), [RESTART]);
-    assert!(world.logged("waiting for 1 running task(s); --force restarts without waiting"));
+    assert!(world.logged("waiting for 1 running task; --force restarts without waiting"));
 }
 
 #[tokio::test(start_paused = true)]
@@ -114,7 +114,7 @@ async fn a_task_that_outlasts_the_drain_stops_the_restart() {
     let error = restart(&world, &daemon, Some(DRAIN)).await.unwrap_err();
     assert_eq!(
         error.to_string(),
-        "1 task run(s) are still going, so the daemon was not restarted — try again when they end, or `kinhin daemon \
+        "1 task run is still going, so the daemon was not restarted — try again when they end, or `kinhin daemon \
          restart --force` to cancel them"
     );
     assert_eq!(error.category(), ErrorCategory::Runtime);

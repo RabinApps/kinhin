@@ -1,6 +1,7 @@
 //! The Tart runtime over a scripted `tart`, `ssh`, `ps` and `lsof`: `FakeTart.swift` and the tests of `Runtimes/Tart*`. It is
 //! the same fake as for Docker, with other verbs.
 
+mod cache;
 mod image;
 mod lifecycle;
 mod live;
@@ -219,6 +220,9 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
     if call.program.ends_with("ssh-keygen") {
         return keygen(&words);
     }
+    if call.program.ends_with("cp") {
+        return copy(&words);
+    }
     if call.program.ends_with("pgrep") {
         return failure("");
     }
@@ -264,6 +268,17 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
         }
         _ => failure("Error: unknown"),
     }
+}
+
+/// `cp -R`, for a folder with files alone.
+fn copy(words: &[&str]) -> ShellResult {
+    let [.., from, to] = words else { return failure("usage") };
+    std::fs::create_dir(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::copy(entry.path(), PathBuf::from(to).join(entry.file_name())).unwrap();
+    }
+    ok("")
 }
 
 /// A new pair of keys, or the public half of one.

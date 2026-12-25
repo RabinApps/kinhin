@@ -74,6 +74,10 @@ impl Repairs for TestRepairs {
         }
         Ok("pruned Tart's OCI cache".to_owned())
     }
+
+    async fn prune_toolchain_cache(&self, _now: Timestamp, _run: &CancellationToken) -> Result<String, Setback> {
+        Ok("pruned the toolchain cache".to_owned())
+    }
 }
 
 /// A model that says what it is told to.

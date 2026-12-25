@@ -182,6 +182,11 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Keep the downloads that projects with `share_cache` use small
+    Toolchains {
+        #[command(subcommand)]
+        command: ToolchainsCommand,
+    },
     /// Check in a new process which stored tokens a daemon can read
     ///
     /// The answer is JSON. No token is shown and macOS does not ask you. Exits 0 when all can be read, 1 when one cannot, and
@@ -212,6 +217,19 @@ pub(crate) enum Decision {
     Dismiss {
         /// The id of the event
         id: String,
+    },
+}
+
+/// What to do with the downloads of toolchains.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum ToolchainsCommand {
+    /// Remove the downloads that `toolchain_cache:` in config.yaml does not allow
+    ///
+    /// The daemon does so once a day, unless that says `auto_prune: false`. No image and no VM is touched.
+    Prune {
+        /// Only show what would go
+        #[arg(long)]
+        dry_run: bool,
     },
 }
 
@@ -445,6 +463,7 @@ impl Command {
             | Self::Config { .. }
             | Self::Reset { .. }
             | Self::KeychainVerify
+            | Self::Toolchains { .. }
             | Self::Version
             | Self::Setup {
                 command: SetupCommand::Repair { .. },

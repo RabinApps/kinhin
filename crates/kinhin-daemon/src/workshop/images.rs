@@ -9,11 +9,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use kinhin_config::{Config, Container, DEFAULT_IMAGE, Docker, Guest, Image, ImageUpdateMode, LINUX_IMAGE};
 use kinhin_core::credentials::CredentialError;
-use kinhin_domain::{ForgeId, InstanceNaming, LinuxPlatform, RuntimeError, RuntimeId};
+use kinhin_domain::{ForgeId, InstanceNaming, LinuxPlatform, RuntimeError, RuntimeId, Timestamp};
 use kinhin_fleet::ImageSource;
 use kinhin_images::{
-    AppleBake, AppleImages, BakedImages, Candidate, DockerBake, DockerImages, ImageError, ImageUpdates, InstalledImage,
-    Refusal, Registry, TartBake, TartImages, UpdateStatus, container_image_key, plan_deletion,
+    AppleBake, AppleImages, BakedImages, Candidate, DockerBake, DockerImages, ImageCache, ImageError, ImageUpdates,
+    InstalledImage, ProjectBake, ProjectImageLimits, Refusal, Registry, TartBake, TartImages, UpdateStatus,
+    container_image_key, plan_deletion,
 };
 use kinhin_runtimes::VmSource;
 use tokio::task::spawn_blocking;
@@ -286,6 +287,35 @@ impl ImageSource for Images {
             Some(bake) => self.tart()?.update(bake, Registry, &forges, cancel).await,
             None => self.docker().update(self.bake.clone(), Registry, &forges, cancel).await,
         }
+    }
+
+    async fn project_images(&self, cancel: &CancellationToken) -> Result<BTreeSet<String>, ImageError> {
+        let images = self.tart()?.project_images(cancel).await?;
+        Ok(images.into_iter().map(|image| image.name).collect())
+    }
+
+    async fn bake_project(&self, bake: &ProjectBake, cancel: &CancellationToken) -> Result<(), ImageError> {
+        let (tart, forges) = (self.tart()?, self.forges().await?);
+        // `image_bake_timeout` is for every image.
+        tart.prepare_project(bake, self.vm.step_timeout, &forges, cancel).await
+    }
+
+    async fn project_cache(&self, name: &str) -> Option<ImageCache> {
+        self.baked.projects().cache_of(name).await
+    }
+
+    async fn used_projects(&self, names: BTreeSet<String>, now: Timestamp) {
+        self.baked.projects().used(names, now).await;
+    }
+
+    async fn prune_projects(
+        &self,
+        limits: ProjectImageLimits,
+        in_use: &BTreeSet<String>,
+        now: Timestamp,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<String>, ImageError> {
+        self.tart()?.prune_projects(limits, in_use, now, cancel).await
     }
 
     async fn sweep(&self) {

@@ -152,7 +152,7 @@ fn the_room_and_the_webhooks_come_last() {
         added(json!({"capacity": capacity}))
     };
     let expected = [
-        "  capacity:   up to 2 concurrent VM(s) (binding: memory)",
+        "  capacity:   up to 2 concurrent VMs (binding: memory)",
         "  job slots:  up to 3 concurrent jobs",
     ];
     assert_eq!(capacity(true, false), expected);
@@ -170,6 +170,18 @@ fn the_room_and_the_webhooks_come_last() {
     let expected = "  WARNING: disk pressure — 5 GB free, a new docker instance needs 10 GB + 20 GB reserve — the fleet \
                     holds spawns";
     assert_eq!(added(json!({"diskPressure": pressure})), [expected]);
+
+    for (bytes, is_shared, expected) in [
+        (1_572_864, true, "  cache:      1.5 MB of toolchains at /cache"),
+        (
+            0,
+            false,
+            "  cache:      0.0 MB of toolchains at /cache (no project has share_cache)",
+        ),
+    ] {
+        let cache = json!({"root": "/cache", "sharedWithRunners": is_shared, "totalBytes": bytes});
+        assert_eq!(added(json!({"toolchainCache": cache})), [expected]);
+    }
 
     let webhooks = json!([
         {"name": "ops", "endpoint": "https://a.example", "format": "slack", "ok": true, "events": ["disk", "queue"]},

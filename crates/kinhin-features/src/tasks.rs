@@ -8,6 +8,7 @@ mod executor;
 mod glob;
 mod host;
 mod log_buffer;
+mod one_command;
 mod placement;
 mod reason;
 mod record;
@@ -29,6 +30,7 @@ pub use executor::{Attempt, Execution, Executor, LostError, Note, StartError, Ta
 pub use host::supervise_task;
 pub use host::{HostExecutor, TASK_SUPERVISOR_ARGUMENT};
 pub(crate) use host::{OWNER, SECRETS_VARIABLE, quoted};
+pub use one_command::{CommandProblem, InvalidCommand, OneCommand};
 pub use placement::{PlacedExecutor, Placement, placement};
 pub use reason::{Failure, MissingSecret, RunReason, RuntimeProblem, SandboxProblem, Seconds, SkipReason, TaskProblem};
 pub use record::{PendingRun, RunRecord, RunRequest, RunStatus, RunTrigger, ScheduleState};

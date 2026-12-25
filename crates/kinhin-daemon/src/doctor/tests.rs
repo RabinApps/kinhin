@@ -74,6 +74,8 @@ pub(super) fn healthy() -> Exam {
         },
         container: None,
         tart: None,
+        toolchain_cache: None,
+        toolchain_cache_path: "/cache".to_owned(),
         isolation: IsolationFindings::default(),
         tokens: tokens(TokenState::Stored),
         token_checks: None,
@@ -186,9 +188,11 @@ fn a_webhook_without_its_token_is_not_ready() {
 #[test]
 fn what_is_not_checked_is_named() {
     let names = |os| report(Exam { os, ..healthy() }).not_checked;
-    assert_eq!(names(HostOs::Linux), NOT_CHECKED);
-    assert_eq!(names(HostOs::Windows), NOT_CHECKED);
-    assert_eq!(names(HostOs::MacOs), [NOT_CHECKED, NOT_CHECKED_ON_A_MAC].concat());
+    let cache = &["toolchainCache"][..];
+    assert_eq!(names(HostOs::Linux), [NOT_CHECKED, cache].concat());
+    assert_eq!(names(HostOs::Windows), [NOT_CHECKED, cache].concat());
+    let on_a_mac = [NOT_CHECKED, NOT_CHECKED_ON_A_MAC, cache].concat();
+    assert_eq!(names(HostOs::MacOs), on_a_mac);
 }
 
 #[test]
@@ -761,4 +765,27 @@ fn host_mode_that_nobody_could_look_at_is_named() {
     };
     let is_named = |more| report(exam(more)).not_checked.contains(&"hostRuntime".to_owned());
     assert_eq!([is_named(route), is_named("")], [true, false]);
+}
+
+/// `ToolchainCacheSection`, for the machine and the config that can have one.
+#[test]
+fn the_toolchain_cache_is_shown_where_vms_can_share_it() {
+    let cached = "projects: [{pattern: acme/api, share_cache: true}]";
+    let section = |more: &str, toolchain_cache| {
+        let reply = report(Exam {
+            os: HostOs::MacOs,
+            config: ConfigFound::Good(Box::new(apple_config(more))),
+            toolchain_cache,
+            ..healthy()
+        });
+        let is_unknown = reply.not_checked.iter().any(|name| name == "toolchainCache");
+        assert_eq!(is_unknown, reply.toolchain_cache.is_none());
+        let found = reply.toolchain_cache;
+        found.map(|cache| (cache.root, cache.shared_with_runners, cache.total_bytes))
+    };
+    let root = || "/cache".to_owned();
+    assert_eq!(section("image: base", None), Some((root(), false, 0)));
+    assert_eq!(section(cached, Some(7)), Some((root(), true, 7)));
+    assert_eq!(section(cached, Some(u64::MAX)), Some((root(), true, i64::MAX)));
+    assert_eq!(section("docker: {image: runner}", Some(7)), None);
 }

@@ -74,7 +74,8 @@ The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, 
 | Tokens, Docker images, stuck instances | Shown to the user, as in Swift |
 | Remove unused Docker images | Not available as a repair. `kinhin image prune` does it |
 | A newer version of what the Docker image is made from | Makes the image again once the user agrees, with `image_updates.mode: approve` |
-| Install Docker, everything for Tart and Apple container, the toolchain cache | Not available. An event says so when it would have been the repair |
+| Prune the cache of Tart, and that of toolchains | Works, on a Mac with Tart VMs. The second one needs a project with `share_cache` |
+| Install Docker, everything else for Tart and Apple container | Not available. An event says so when it would have been the repair |
 
 - The pressure on CPU and memory is not measured, so it is no signal.
 - Apple's on-device model needs the Swift helper. Until then `healing.ai: auto` means the rules alone.

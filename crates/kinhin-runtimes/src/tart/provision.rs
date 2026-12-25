@@ -6,10 +6,11 @@ use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use kinhin_domain::{CacheAccess, InstanceId, IsolationMode, RepoRoute, RuntimeError};
+use kinhin_domain::{InstanceId, IsolationMode, RepoRoute, RuntimeError};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
+use super::cache::share_arguments;
 use super::launch::Order;
 use super::list::Vm;
 use super::network::Network;
@@ -34,9 +35,6 @@ impl TartRuntime {
     ) -> Result<(), RuntimeError> {
         if route.outside_runner {
             return Err(outside_runner(id, "this version cannot run one yet"));
-        }
-        if route.cache_access() != CacheAccess::Off {
-            return Err(Error::CacheUnsupported(id.clone()).into());
         }
         if route.isolation.mode == IsolationMode::Strict {
             self.pins.require(id);
@@ -63,7 +61,8 @@ impl TartRuntime {
             self.change(["clone", &route.image, id.as_str()], CLONE, cancel).await?;
         }
         self.resize(id, cancel).await?;
-        self.boot(tart.program(), id, &network, cancel).await
+        let share = self.cache_share(id, route, cancel).await;
+        self.boot(tart.program(), id, &network, share.as_deref(), cancel).await
     }
 
     /// Tart makes its folder where there is none. On a disk that is away that would fill the start disk.
@@ -103,11 +102,13 @@ impl TartRuntime {
         program: &Path,
         id: &InstanceId,
         network: &Network,
+        share: Option<&Path>,
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         let mut arguments = vec!["run".to_owned(), "--no-graphics".to_owned()];
         arguments.extend(self.device_refusals(network, cancel).await?.map(str::to_owned));
         arguments.extend(network.arguments());
+        arguments.extend(share.into_iter().flat_map(share_arguments));
         arguments.push(id.as_str().to_owned());
         let order = Order {
             program: program.to_path_buf(),

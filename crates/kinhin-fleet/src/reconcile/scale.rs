@@ -152,29 +152,43 @@ impl Fleet {
         if vms().next().is_none() {
             return;
         }
-        let linux = vms().filter(|pool| !pool.is_macos);
+        // Each image for projects is counted like one of `images:`.
+        let keys = demand.by_pool.values().flat_map(BTreeMap::keys);
+        let keys = keys.filter(|key| key.on() == RuntimeId::Tart);
+        let projects: BTreeSet<&str> = keys
+            .filter_map(|key| settings.pools.project_image(key.name()))
+            .collect();
+        let used = input.records.iter().map(|record| record.image.as_deref());
+        let used = used.filter_map(|image| settings.pools.project_image(image));
+        let names = vms().map(|pool| (pool.vm_name().unwrap_or_default(), pool));
+        let clones = projects.iter().copied().chain(used);
+        let clones = clones.map(|image| (image, settings.pools.of(RuntimeId::Tart, Some(image))));
+        let linux = names.chain(clones.clone()).filter(|(_, pool)| !pool.is_macos);
         input.macos_vms = Some(MacosVms {
-            most: MACOS_VMS,
-            linux_images: linux
-                .map(|pool| pool.vm_name().unwrap_or_default().to_owned())
-                .collect(),
+            most: MACOS_VMS - self.vms_for_images(),
+            linux_images: linux.map(|(image, _)| image.to_owned()).collect(),
         });
-        if !settings.pools.has_images() {
+        // A clone is shared like its image.
+        let shared = input.single_runner.macos_images.as_mut();
+        if let Some(shared) = shared.filter(|shared| shared.contains("")) {
+            shared.extend(clones.map(|(image, _)| image.to_owned()));
+        }
+        if !settings.pools.has_images() && projects.is_empty() {
             return;
         }
         for (account, by_pool) in &demand.by_pool {
             let mut jobs = BTreeMap::new();
             let all_dates = input.per_account.dates.entry(account.clone()).or_default();
             let mut has_jobs = false;
-            for pool in vms() {
-                let key = pool.key();
+            let keys = vms().map(Pool::key);
+            for key in keys.chain(projects.iter().copied().map(IdleKey::image)) {
                 let Some((count, dates)) = by_pool.get(&key) else {
                     continue;
                 };
                 has_jobs = true;
-                all_dates.insert(key, dates.clone());
+                all_dates.insert(key.clone(), dates.clone());
                 // Those of the default image are the ones that no other has.
-                if let Some(image) = pool.vm_name() {
+                if let Some(image) = key.name() {
                     *input.image_demand.entry(image.to_owned()).or_default() += count;
                     jobs.insert(image.to_owned(), *count);
                 }
@@ -310,6 +324,8 @@ impl Fleet {
         let pool = Some(slot).filter(|slot| slot.runtime != RuntimeId::Host);
         let pool = pool.map(|slot| settings.pools.of(slot.runtime, pool_of(slot)));
         settings.stamp(&mut record, pool, account, &self.systems());
+        let project = settings.pools.project_image(slot.image.as_deref());
+        record.image = project.map(str::to_owned).or(record.image);
         // Before the instance exists, so that it is never without a record.
         self.store.upsert(record.clone());
         self.board.touch();

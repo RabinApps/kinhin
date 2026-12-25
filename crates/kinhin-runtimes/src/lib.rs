@@ -18,6 +18,7 @@ mod outside;
 mod sandbox;
 mod tart;
 mod tool;
+mod toolchain_cache;
 
 pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, strict_refusal};
 pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
@@ -43,3 +44,4 @@ pub use tart::{
     TartImage, TartRuntime, TartServices, TartSettings, VmSource,
 };
 pub use tool::{Services, Tool};
+pub use toolchain_cache::{CacheBounds, CachePrune, ToolchainCache};

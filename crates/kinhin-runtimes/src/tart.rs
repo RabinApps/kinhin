@@ -8,9 +8,10 @@
 //! Several strict runners share a macOS VM only, where scripts of `kinhin-bootstrap` part them. In a Linux one those
 //! scripts fail.
 //!
-//! Not here yet, and refused: the shared toolchain cache, and runners that stay outside their VM.
+//! Not here yet, and refused: runners that stay outside their VM.
 //! [`TartRuntime::image_work`] has what `kinhin-images` makes an image with.
 
+mod cache;
 mod gate;
 mod guest_key;
 mod health;
@@ -37,6 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kinhin_bootstrap::toolchains::vm_cache_prefix;
 use kinhin_bootstrap::vm::{LOGIN_PATH, remove_runner_script, shared_guest_script, strict_guest_script};
 use kinhin_core::executable::find;
 use kinhin_core::state_file::read_bounded;
@@ -77,12 +79,14 @@ pub struct TartSettings {
     pub state: PathBuf,
     /// Where Tart keeps its VMs, when that is not the usual place (`tart_home`).
     pub tart_home: Option<PathBuf>,
+    /// Where the downloads of toolchains are kept.
+    pub toolchain_cache: PathBuf,
 }
 
 impl TartSettings {
-    /// The defaults: 4 CPUs, 8 GB, the disk of the image, on the network of the Mac.
+    /// The defaults: 4 CPUs, 8 GB, the disk of the image, on the network of the Mac. The toolchain cache is beside `state`.
     #[must_use]
-    pub const fn new(state: PathBuf) -> Self {
+    pub fn new(state: PathBuf) -> Self {
         Self {
             binary: None,
             softnet: false,
@@ -90,6 +94,7 @@ impl TartSettings {
             memory_gb: 8,
             disk_gb: None,
             boot_timeout: Duration::from_mins(5),
+            toolchain_cache: state.with_file_name("toolchain-cache"),
             state,
             tart_home: None,
         }
@@ -394,9 +399,6 @@ impl Runtime for TartRuntime {
         if route.outside_runner {
             return Err(outside_runner(id, "no script registers it"));
         }
-        if route.cache_access() != CacheAccess::Off {
-            return Err(Error::CacheUnsupported(id.clone()).into());
-        }
         let is_shared = request.runner_count > 1;
         let is_parted = is_shared && route.isolation.mode == IsolationMode::Strict;
         if is_parted && route.runner_user_sudo {
@@ -411,7 +413,13 @@ impl Runtime for TartRuntime {
         if is_parted {
             guard += &strict_guest_script(request.runner_count);
         }
-        Ok(Secret::new(format!("{LOGIN_PATH}{guard}{}", script.expose())))
+        // The guest looks for the share itself, as a VM can start without one.
+        let cache = route
+            .toolchains
+            .as_ref()
+            .filter(|_| route.cache_access() != CacheAccess::Off);
+        let cache = cache.map(vm_cache_prefix).unwrap_or_default();
+        Ok(Secret::new(format!("{LOGIN_PATH}{guard}{cache}{}", script.expose())))
     }
 
     async fn guest_os(&self, image: &str) -> Option<HostOs> {
@@ -446,7 +454,9 @@ impl Runtime for TartRuntime {
     /// The pin of its host key goes last: until the VM is gone, a log that is still followed must not connect without it.
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
         self.remove(id).await?;
+        let copy = self.drop_cache_copy(id).await;
         let leftovers = [
+            ("its copy of the toolchain cache", copy),
             ("the pinned SSH host key", self.pins.forget(id)),
             ("the log of its start", self.runs.forget(&*self.host.files, id)),
         ];

@@ -150,6 +150,18 @@ fn open_log(workshop: &Workshop, mut writer: LogWriter) -> JoinHandle<()> {
     writing
 }
 
+/// The daily sweep of the cache that `look` finds. `what` is it for the log, and `marker` the file that says when it was.
+fn sweep<L>(workshop: &Workshop, what: &'static str, marker: &str, look: L) -> Sweep<L> {
+    Sweep {
+        what,
+        look,
+        os: Arc::clone(&workshop.os),
+        clock: Arc::clone(&workshop.clock),
+        log: workshop.log.clone(),
+        marker: workshop.paths.state().join(marker),
+    }
+}
+
 /// Writes out the log. Nothing is left to say when that breaks down: it is where one would say it.
 async fn close_log(log: &Log, writing: JoinHandle<()>) {
     log.close();
@@ -186,7 +198,14 @@ async fn serve(
     let (tasks, tasks_end) = Tasks::start(&workshop, end_tasks.clone());
     let (clock, redactor) = (Arc::clone(&workshop.clock), Arc::clone(&workshop.redactor));
     let jobs = MachineJobs::new(log.clone(), clock, redactor, stop.child_token());
-    let service = Service::new(workshop.clone(), tasks.clone(), jobs.clone(), handoff, version.clone());
+    let service = Service::new(
+        workshop.clone(),
+        tasks.clone(),
+        jobs.clone(),
+        doorway.client(),
+        handoff,
+        version.clone(),
+    );
     let service = Arc::new(service);
     let look = Arc::clone(&service);
     let mut telling = tell_webhooks(&workshop, move || look.situation()).await;
@@ -195,16 +214,17 @@ async fn serve(
     // the instances ends it.
     let _ = stop.run_until_cancelled(service.open()).await;
     // Not before the fleet had its chance to start: the first look comes at once.
-    let look = Arc::clone(&service);
-    let sweep = Sweep {
-        look: move || look.pulled_images(),
-        os: Arc::clone(&workshop.os),
-        clock: Arc::clone(&workshop.clock),
-        log: log.clone(),
-        marker: workshop.paths.state().join("tart-cache-sweep"),
-    };
     let mut sweeping = JoinSet::new();
-    sweeping.spawn(sweep.run(end_tasks.clone()));
+    let look = Arc::clone(&service);
+    let pulled = sweep(&workshop, "Tart's OCI cache", "tart-cache-sweep", move || {
+        look.pulled_images()
+    });
+    sweeping.spawn(pulled.run(end_tasks.clone()));
+    let look = Arc::clone(&service);
+    let downloads = sweep(&workshop, "the toolchain cache", "toolchain-cache-sweep", move || {
+        look.toolchain_downloads()
+    });
+    sweeping.spawn(downloads.run(end_tasks.clone()));
     let served = match doorway.open().await {
         Ok(listener) => {
             log.info("daemon", &format!("serving RPC on {}", socket.display()));

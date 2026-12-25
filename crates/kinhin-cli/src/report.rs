@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use kinhin_domain::counted;
 use kinhin_schema::rpc::{FleetStatus, HostUsage, ResourceUsage, RunningJobStamp, VmPhase, VmRecord};
 use kinhin_schema::{ReferenceDate, Timestamp};
 
@@ -41,8 +42,8 @@ pub(crate) fn report(status: &FleetStatus, now: Timestamp) -> String {
             status.queue_depth, status.desired, status.capacity_cap
         )),
         Some(format!(
-            "job slots: {} concurrent jobs (VM cap × runners_per_vm, where isolation allows it)",
-            status.job_capacity
+            "job slots: {} (VM cap × runners_per_vm, where isolation allows it)",
+            counted(status.job_capacity, "concurrent job", "concurrent jobs")
         )),
         status
             .queue_by_repo

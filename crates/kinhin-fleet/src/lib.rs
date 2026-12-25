@@ -29,6 +29,8 @@ mod pacer;
 mod parts;
 mod pins;
 mod pipeline;
+mod project_files;
+mod project_images;
 mod reconcile;
 mod refusals;
 mod run_stamp;

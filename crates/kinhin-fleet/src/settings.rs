@@ -14,13 +14,13 @@ mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdateMode, ImageUpdates, Route};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdateMode, ImageUpdates, Project, Route};
 use kinhin_core::host::{HostResources, OS};
 use kinhin_domain::{
     BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, LinuxPlatform, RepoRoute, RuntimeId, StepFrontEnd,
     StepPairings, VmRecord,
 };
-use kinhin_images::{AppleBake, Candidate};
+use kinhin_images::{AppleBake, Candidate, ProjectImageLimits};
 use kinhin_plan::scale::Bounds;
 
 use crate::image_updates::Followed;
@@ -91,10 +91,16 @@ pub struct Settings {
     pub(crate) healing: Healing,
     /// Whether `tart_cache:` limits what Tart pulled.
     pub(crate) has_tart_bounds: bool,
+    /// Whether a project fills the toolchain cache and `toolchain_cache:` lets kinhin prune it by itself.
+    pub(crate) prunes_toolchain_cache: bool,
     pub(crate) eta: Eta,
     pub(crate) image_updates: ImageUpdates,
     /// The images to look for newer bases of.
     pub(crate) followed: Vec<Followed>,
+    /// What single repositories need in their VMs. Empty without VMs.
+    pub(crate) projects: Vec<Project>,
+    /// How many images there may be for them, and for how long.
+    pub(crate) project_limits: ProjectImageLimits,
     /// For the log, when the engine starts.
     pub(crate) notes: Vec<String>,
 }
@@ -154,9 +160,16 @@ impl Settings {
             auto_resume: config.fleet.auto_resume,
             healing: config.healing.clone(),
             has_tart_bounds: config.tart_cache.is_bounded(),
+            prunes_toolchain_cache: config.toolchain_cache.auto_prune
+                && config.projects.iter().any(|project| project.share_cache),
             eta: config.eta.clone(),
             followed: followed(config, &pools),
             image_updates: config.image_updates.clone(),
+            projects: config.projects.iter().filter(|_| has_vms).cloned().collect(),
+            project_limits: ProjectImageLimits {
+                most: usize::try_from(config.max_project_images).unwrap_or_default(),
+                max_age_days: u32::try_from(config.toolchain_cache.max_age_days).unwrap_or_default(),
+            },
             notes: notes(config, &pools, &shares, host.arch),
             accounts,
             pools,
@@ -200,7 +213,14 @@ impl Settings {
 
     /// What the runtime needs to know to build `record`'s instance and its runners.
     pub(crate) fn route_of(&self, record: &VmRecord) -> RepoRoute {
-        self.route(policy(record), self.pool_of(record))
+        let route = self.route(policy(record), self.pool_of(record));
+        match self.pools.project_image(pool_name(record)) {
+            Some(image) => RepoRoute {
+                image: image.to_owned(),
+                ..route
+            },
+            None => route,
+        }
     }
 
     /// The same for a new instance from `pool`.

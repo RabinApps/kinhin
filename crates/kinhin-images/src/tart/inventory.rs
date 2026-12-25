@@ -25,6 +25,7 @@ impl TartImages {
     ) -> Result<Vec<InstalledImage>, ImageError> {
         let vms = self.tart.images(cancel).await?;
         let records = self.bench.baked.all().await;
+        let projects = self.bench.baked.projects().all().await;
         let targets: BTreeSet<&str> = configured.iter().map(|bake| bake.target.as_str()).collect();
         let newest = |bake: &TartBake| {
             let mut records = records.iter();
@@ -53,12 +54,14 @@ impl TartImages {
         let runners: Vec<String> = runners.collect();
         let installed = images.into_iter().map(|vm| {
             let record = records.iter().find(|record| record.image == vm.name);
-            let is_target = targets.contains(vm.name.as_str());
+            // The engine makes such an image and removes it, so it is no leftover, although the config does not name it.
+            let is_for_projects = projects.iter().any(|project| project.name == vm.name);
+            let is_target = targets.contains(vm.name.as_str()) || is_for_projects;
             InstalledImage {
                 runtime: RuntimeId::Tart,
                 size_gb: vm.size_gb.and_then(|size| u64::try_from(size).ok()),
                 is_configured: is_target || bases.contains(&vm.name),
-                is_owned: record.is_some() || pulled.contains(&vm.name),
+                is_owned: record.is_some() || is_for_projects || pulled.contains(&vm.name),
                 is_required: false,
                 used_by: if is_target { runners.clone() } else { Vec::new() },
                 toolchains: record.and_then(|record| record.toolchains.clone()).unwrap_or_default(),
@@ -80,7 +83,10 @@ impl TartImages {
                 return Err(RuntimeError::Cancelled.into());
             }
             match work.remove(name).await {
-                Ok(()) => self.bench.baked.forget(name).await,
+                Ok(()) => {
+                    self.bench.baked.forget(name).await;
+                    self.bench.baked.projects().forget(name).await;
+                }
                 Err(error) => failures.push(format!("tart/{name}: {error}")),
             }
         }

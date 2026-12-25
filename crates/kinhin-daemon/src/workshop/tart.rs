@@ -17,7 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::ThisMachine;
 use super::machine::size;
-use crate::PulledImages;
+use crate::BoundedCache;
 use crate::tools::tart_blocked;
 
 /// Tart on a Mac.
@@ -57,14 +57,14 @@ struct Pulled {
 }
 
 #[async_trait]
-impl PulledImages for Pulled {
+impl BoundedCache for Pulled {
     async fn prune(&self, now: Timestamp, cancel: &CancellationToken) -> Result<Option<String>, RuntimeError> {
         self.tart.prune_cache(self.max_gb, self.max_age_days, now, cancel).await
     }
 }
 
 impl ThisMachine {
-    fn tart(&self, os: HostOs, settings: TartSettings) -> TartRuntime {
+    pub(super) fn tart(&self, os: HostOs, settings: TartSettings) -> TartRuntime {
         let services = TartServices {
             common: self.services(),
             launcher: Arc::clone(&self.launcher),
@@ -82,7 +82,7 @@ impl ThisMachine {
         }
     }
 
-    fn tart_settings(&self, config: &Config) -> TartSettings {
+    pub(super) fn tart_settings(&self, config: &Config) -> TartSettings {
         let (guest, vm, usual) = (&config.guest, &config.vm, self.usual_tart());
         TartSettings {
             binary: guest.tart_path.as_ref().map(PathBuf::from),
@@ -92,6 +92,7 @@ impl ThisMachine {
             disk_gb: vm.disk_gb.map(size),
             boot_timeout: Duration::from_secs(u64::try_from(guest.boot_timeout).unwrap_or(0)),
             tart_home: config.storage.tart_home.as_ref().map(PathBuf::from).or(usual.tart_home),
+            toolchain_cache: usual.toolchain_cache,
             state: usual.state,
         }
     }
@@ -104,8 +105,8 @@ impl ThisMachine {
 
     /// What Tart pulled on a machine with `os`. `None` when that is no Mac, or `tart_cache:` in `config` has no bound.
     #[must_use]
-    pub fn pulled_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn PulledImages>> {
-        (os == HostOs::MacOs && config.tart_cache.is_bounded()).then(|| -> Arc<dyn PulledImages> {
+    pub fn pulled_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn BoundedCache>> {
+        (os == HostOs::MacOs && config.tart_cache.is_bounded()).then(|| -> Arc<dyn BoundedCache> {
             Arc::new(Pulled {
                 tart: self.tart(os, self.tart_settings(config)),
                 max_gb: size(config.tart_cache.max_gb),

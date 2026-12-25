@@ -25,6 +25,7 @@ mod task;
 mod task_check;
 mod telemetry;
 mod texts;
+mod toolchains;
 mod update;
 mod vm_image;
 mod world;

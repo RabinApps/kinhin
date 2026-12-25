@@ -120,6 +120,23 @@ impl TestForge {
         self.change(|state| state.queue = labels.iter().enumerate().map(job).collect());
     }
 
+    /// These jobs wait.
+    pub fn queue_jobs(&self, jobs: Vec<ForgeJob>) {
+        self.change(|state| state.queue = jobs);
+    }
+
+    pub fn set_project_file(&self, version: &str, text: &str) {
+        let key = format!("{}@{version}", self.fake.scope());
+        self.fake.set_project_file(key, text);
+    }
+
+    /// The versions whose file was asked for.
+    pub fn read_files(&self) -> Vec<String> {
+        let files = self.control().subjects(ForgeOperation::ProjectFile);
+        let version = |file: &String| file.rsplit_once('@').unwrap().1.to_owned();
+        files.iter().map(version).collect()
+    }
+
     /// Jobs with these names wait, with the ids `0`, `1` and so on.
     pub fn queue_named(&self, names: &[&str]) {
         let job = |(index, name): (usize, &&str)| self.job(index, name);
@@ -363,6 +380,10 @@ impl Forge for TestForge {
     async fn running_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
         self.fake.running_jobs().await?;
         Ok(self.change(|state| state.running.clone()))
+    }
+
+    async fn project_file(&self, repository: &str, git_ref: Option<&str>) -> Result<Option<Vec<u8>>, ForgeError> {
+        self.fake.project_file(repository, git_ref).await
     }
 
     fn rate_limit(&self) -> Option<ForgeRateLimit> {

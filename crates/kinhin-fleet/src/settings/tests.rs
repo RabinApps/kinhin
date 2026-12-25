@@ -65,7 +65,7 @@ pub(crate) fn settings_on(os: HostOs, entries: &str, more: &str) -> Settings {
     Settings::on(os, &config(&text, HostOs::Linux), &host()).unwrap()
 }
 
-const PROJECTS: &str = "projects with toolchains, repo_file or share_cache";
+const PROJECTS: &str = "projects with toolchains or repo_file";
 
 #[test]
 fn everything_this_engine_cannot_do_is_named() {
@@ -83,7 +83,7 @@ fn everything_this_engine_cannot_do_is_named() {
         ("projects: [{pattern: acme/*, repo_file: true}]", PROJECTS),
         (
             "projects: [{pattern: acme/web}, {pattern: acme/api, share_cache: true}]",
-            PROJECTS,
+            "projects with share_cache",
         ),
         ("max_project_images: 3", "max_project_images"),
         ("toolchain_cache: {max_gb: 5}", "toolchain_cache"),
@@ -272,6 +272,12 @@ fn each_place_where_jobs_run_has_a_scale_set() {
     let to_host = "runtimes: {routes: [{pattern: acme/api, runtime: host, consent: true}]}";
     let on_host = ("ci-host".to_owned(), RuntimeId::Host, "mine kinhin-host".to_owned());
     assert_eq!(sets(to_host), [docker("ci-docker"), on_host]);
+    // Its runners also have the general names, but a job of the set asks for none.
+    let placed = "placement: {enabled: true, sizes: {small: {cpus: 1}}}";
+    assert_eq!(sets(placed), [docker("ci")]);
+    let general = settings(&format!("{DOCKER}{placed}"));
+    let registered = general.labels_on(RuntimeId::Docker, None);
+    assert!(registered.contains(&"kinhin-linux-small".to_owned()), "{registered:?}");
 }
 
 /// `RuntimeRoutingTests` on `labelsFor`.

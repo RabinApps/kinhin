@@ -57,7 +57,7 @@ macro_rules! golden {
     };
 }
 
-// The golden files are what Swift's linuxManagedToolchainsInstallScript returned for these configs.
+// These golden files are what Swift's linuxManagedToolchainsInstallScript returned for these configs.
 #[test]
 fn the_scripts_are_the_ones_of_swift() {
     let mise = install(

@@ -334,7 +334,7 @@ async fn health_says_what_to_do() {
     assert_eq!(mac.runtime().health().await, broken("Tart VMs only run on a Mac"));
 }
 
-async fn script(route: &RepoRoute, runner_count: usize) -> String {
+pub(super) async fn script(route: &RepoRoute, runner_count: usize) -> String {
     let request = RegistrationRequest {
         forge: &FakeForge::gitea(),
         token: &Secret::new("GT".to_owned()),
@@ -355,27 +355,12 @@ async fn what_is_not_here_yet_is_refused_by_name() {
         outside_runner: true,
         ..shared()
     };
-    let cached = RepoRoute {
-        cache_mount: true,
-        ..shared()
-    };
-    let no_cache = "kinhin-1 was not started: share_cache is on, and this version cannot mount the toolchain cache. Turn \
-                    share_cache off for this project";
     let keeps = "kinhin-1 keeps its runner outside the VM: ";
-    for (route, at_start, in_script) in [
-        (
-            outside,
-            format!("{keeps}this version cannot run one yet"),
-            format!("{keeps}no script registers it"),
-        ),
-        (cached, no_cache.to_owned(), no_cache.to_owned()),
-    ] {
-        let mac = Mac::new();
-        let error = provision(&mac.runtime(), "kinhin-1", &route).await.unwrap_err();
-        assert_eq!(error.to_string(), at_start);
-        assert_eq!(mac.lines(), [""; 0]);
-        assert_eq!(script(&route, 1).await, in_script);
-    }
+    let mac = Mac::new();
+    let error = provision(&mac.runtime(), "kinhin-1", &outside).await.unwrap_err();
+    assert_eq!(error.to_string(), format!("{keeps}this version cannot run one yet"));
+    assert_eq!(mac.lines(), [""; 0]);
+    assert_eq!(script(&outside, 1).await, format!("{keeps}no script registers it"));
     let sudo = RepoRoute {
         runner_user_sudo: true,
         ..route(IsolationMode::Strict)

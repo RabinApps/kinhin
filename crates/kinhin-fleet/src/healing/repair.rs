@@ -33,6 +33,8 @@ enum Repair {
     UpdateImage(String),
     /// Remove what Tart pulled beyond the bounds of the config.
     PruneTartCache,
+    /// Remove the downloads of toolchains beyond the bounds of the config.
+    PruneToolchainCache,
 }
 
 impl Repair {
@@ -45,6 +47,7 @@ impl Repair {
             (RemediationKind::ReclaimIdleInstances, _) => Some(Self::Reclaim),
             (RemediationKind::UpdateImage, Some(image)) => Some(Self::UpdateImage(image.to_owned())),
             (RemediationKind::PruneTartCache, _) => Some(Self::PruneTartCache),
+            (RemediationKind::PruneToolchainCache, _) => Some(Self::PruneToolchainCache),
             _ => None,
         }
     }
@@ -53,8 +56,10 @@ impl Repair {
 impl Fleet {
     /// What the rules may propose.
     pub(super) fn abilities(&self) -> Abilities {
-        // A config with this cache is refused, so there is nothing in it.
-        let mut ruled_out = BTreeSet::from([RemediationKind::PruneToolchainCache]);
+        let mut ruled_out = BTreeSet::new();
+        if !self.parts.settings.prunes_toolchain_cache {
+            ruled_out.insert(RemediationKind::PruneToolchainCache);
+        }
         if !self.parts.settings.has_tart_bounds {
             ruled_out.insert(RemediationKind::PruneTartCache);
         }
@@ -120,11 +125,12 @@ impl Fleet {
             Repair::Reclaim => self.reclaim(run).await,
             Repair::UpdateImage(image) => self.update_image(&image, run).await.map_err(Setback::Failed),
             Repair::PruneTartCache => {
-                self.parts
-                    .healing
-                    .repairs
-                    .prune_pulled_images(self.now.get(), run)
-                    .await
+                let repairs = &self.parts.healing.repairs;
+                repairs.prune_pulled_images(self.now.get(), run).await
+            }
+            Repair::PruneToolchainCache => {
+                let repairs = &self.parts.healing.repairs;
+                repairs.prune_toolchain_cache(self.now.get(), run).await
             }
         }
     }

@@ -37,6 +37,7 @@ scenarios!(
     a_problem_without_a_possible_repair_is_shown,
     a_full_disk_is_left_to_the_user,
     what_tart_pulled_goes_first_when_the_disk_is_full,
+    old_downloads_of_toolchains_go_when_the_disk_is_full,
     a_look_that_breaks_down_is_followed_by_the_next,
     a_recycled_instance_is_recorded,
     the_journal_outlives_the_engine,
@@ -397,6 +398,27 @@ async fn what_tart_pulled_goes_first_when_the_disk_is_full(mode: Mode) {
         let fix = Remediation::new(RemediationKind::PruneTartCache, None);
         assert_eq!((event.remediation, event.detail.as_str()), (Some(fix), detail));
         assert!(world.repairs.prunes.load(Ordering::SeqCst) > 0);
+        world.engine.stop().await;
+    }
+}
+
+async fn old_downloads_of_toolchains_go_when_the_disk_is_full(mode: Mode) {
+    const CACHED: &str = "runtimes: {default: tart}\nprojects: [{pattern: acme/api, share_cache: true}]";
+    const KEPT: &str = "runtimes: {default: tart}\nprojects: [{pattern: acme/api, share_cache: true}]\ntoolchain_cache: \
+                        {auto_prune: false, max_age_days: 5, max_gb: 5}";
+    for (vms, is_done) in [(CACHED, true), (KEPT, false)] {
+        let world = setup(mode)
+            .config("isolation: shared\nmax_runners: 1\nreserve: {disk_gb: 20}\ndisk_gb: 10")
+            .tart(vms)
+            .build();
+        world.disk_gb.store(5, Ordering::SeqCst);
+        world.engine.start().await.unwrap();
+        world.forge().queue(1);
+        let outcome = if is_done { Outcome::Succeeded } else { Outcome::Surfaced };
+        let event = world.until_event(SignalKind::DiskPressure, outcome).await;
+        let fix = is_done.then(|| Remediation::new(RemediationKind::PruneToolchainCache, None));
+        assert_eq!(event.remediation, fix);
+        assert_eq!(event.detail == "pruned the toolchain cache", is_done);
         world.engine.stop().await;
     }
 }

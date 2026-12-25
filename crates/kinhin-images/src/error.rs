@@ -12,12 +12,6 @@ pub enum ImageError {
     /// The same for an image of Tart.
     #[error("image provisioning failed: {0}")]
     VmProvisioning(String),
-    /// The config wants toolchains in an image with macOS.
-    #[error(
-        "the image '{0}' has macOS, and this version of kinhin installs `toolchains:` in Linux images only — take them out \
-         and install them with a `provision_script`"
-    )]
-    MacToolchains(String),
     /// Nobody could use it: there is no token for any forge.
     #[error("no platform credentials: store at least one platform token first (kinhin auth set --account NAME)")]
     NoCredentials,

@@ -141,7 +141,7 @@ async fn what_is_left_behind_is_said() {
         "{stderr}"
     );
     assert!(
-        stderr.contains("\nwarning: this version cannot remove Tart VMs and images; "),
+        stderr.contains("\nwarning: this version cannot remove Tart VMs that an earlier daemon left, "),
         "{stderr}"
     );
     // The app looks for this.

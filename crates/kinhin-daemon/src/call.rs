@@ -15,8 +15,8 @@ use kinhin_schema::rpc::{
     AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, BenchStatusRequest, BenchmarkOptions,
     BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ConfigValidateRequest, CredentialDeleteRequest,
     CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, ForgeProbeRequest,
-    GiteaTokenReplaceRequest, HealingEventRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod, RpcRequest,
-    RuntimeId, StatusRequest, TaskAnalyzeRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest,
+    GiteaTokenReplaceRequest, HealingEventRequest, PinImageRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod,
+    RpcRequest, RuntimeId, StatusRequest, TaskAnalyzeRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest,
     TokenReplaceRequest, VmDeleteRequest,
 };
 use serde::de::DeserializeOwned;
@@ -191,6 +191,11 @@ pub enum Call {
     SetupStatus,
     /// Answers a `RuntimesStatusReply`.
     RuntimesStatus,
+    /// Asks a registry which version an image has now. Answers a `PinImageReply`.
+    PinImage {
+        /// The image, without a digest.
+        reference: String,
+    },
     /// Starts long work. Answers a `JobStartReply` at once.
     JobStart(MachineJob),
     /// Answers a `JobStatusReply`, or nothing when there was no job yet.
@@ -317,11 +322,12 @@ const NEEDS_OWNER_AND_TOKEN: Undecodable = Undecodable::Payload(
     r#"expected {"forge": "github", "name": "...", "token": "..."} or {"webhook": "...", "token": "..."}"#,
 );
 const NEEDS_TARGET: Undecodable = Undecodable::Payload(r#"expected {"forge": "github", "name": "..."}"#);
+const NEEDS_REFERENCE: Undecodable = Undecodable::Payload(r#"expected {"reference": "..."}"#);
 const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
 const NEEDS_WORK: Undecodable = Undecodable::Payload(
-    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"} or {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}"#,
+    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800} or {"kind": "reset", "scope": "config", "confirmation"?: "..."}"#,
 );
 const NEEDS_PLACE: Undecodable = Undecodable::Payload(r#"expected {"id"?: "...", "afterLine"?: 0}"#);
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
@@ -398,6 +404,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::AllowOwnUserSandbox => payload.permission(),
         RpcMethod::SetupStatus => Ok(Call::SetupStatus),
         RpcMethod::RuntimesStatus => Ok(Call::RuntimesStatus),
+        RpcMethod::PinImage => payload.read().map(pin_image).ok_or(NEEDS_REFERENCE),
         RpcMethod::JobStart => payload.read().and_then(job::start).ok_or(NEEDS_WORK),
         // Wrong parameters are no reason to show another job than the client meant.
         RpcMethod::JobStatus if request.payload.is_some() => payload.read().map(job::status).ok_or(NEEDS_PLACE),
@@ -538,6 +545,12 @@ fn set_enabled(asked: TaskEnabledRequest) -> Call {
     Call::TaskSetEnabled {
         name: asked.name,
         is_enabled: asked.enabled,
+    }
+}
+
+fn pin_image(asked: PinImageRequest) -> Call {
+    Call::PinImage {
+        reference: asked.reference,
     }
 }
 

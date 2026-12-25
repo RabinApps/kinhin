@@ -87,6 +87,8 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - `setup status`, also as `setup-status`, shows the checks of `kinhin doctor` as Swift's list, with the same marks, words and commands. It creates no starter config, and has one more row, `daemon`: whether a
   fleet can start. `ready` is that of `doctor`, so an isolation that this machine cannot give counts too; when every row is good, the last line names `kinhin doctor`. Rows that Swift has and nobody can fill in
   yet are named, as `not checked:` and in `notChecked`: `host-agent`, `docker-provision-script` and `toolchain-cache`, and on a Mac also `clt`, `base-image` and `image-provision-script`.
+- `toolchains prune [--dry-run]` works ([what it does](05-runtimes-images.md#images-for-single-projects-in-rust)). Still missing: `toolchains` without a subcommand, with `--json` or `--project`,
+  `toolchains add`, `list-images`, `helper`, `detect` and `inspect`, and `image prepare --project`.
 
 ### The daemon on Windows
 

@@ -13,7 +13,7 @@ impl Service {
         if self.tasks.scheduler.is_draining() {
             return Err(Refusal::new("the daemon is about to restart, so it starts nothing new"));
         }
-        let work = self.workshop.prepare(job).await?;
+        let work = self.workshop.prepare(job, &self.daemon).await?;
         let (subject, output) = (work.subject.clone(), Arc::clone(&work.output));
         let id = self.jobs.start(subject, output, |cancel| work.carry_out(cancel))?;
         Answer::with(&JobStartReply { id })

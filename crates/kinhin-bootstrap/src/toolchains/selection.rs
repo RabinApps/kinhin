@@ -7,8 +7,9 @@ use crate::container::CacheVariable;
 
 /// The version that asks for whatever is newest.
 pub(super) const LATEST: &str = "latest";
-const FLUTTER_CHANNEL: &str = "stable";
-const MISE_CACHE: CacheVariable = CacheVariable {
+/// What Flutter is installed from when no version is named.
+pub(super) const FLUTTER_CHANNEL: &str = "stable";
+pub(super) const MISE_CACHE: CacheVariable = CacheVariable {
     name: "MISE_CACHE_DIR",
     subdirectory: "mise",
 };
@@ -20,6 +21,22 @@ pub(super) struct Release {
     pub(super) version: String,
     pub(super) repository: &'static str,
     pub(super) settings: ReleaseSettings,
+}
+
+impl Release {
+    pub(super) fn new(
+        id: &'static str,
+        version: Option<&str>,
+        repository: &'static str,
+        settings: ReleaseSettings,
+    ) -> Self {
+        Self {
+            id,
+            version: version.unwrap_or(LATEST).to_owned(),
+            repository,
+            settings,
+        }
+    }
 }
 
 /// Everything to install, each thing once and in the order of the config.
@@ -40,10 +57,7 @@ pub(super) struct Selection {
 impl Selection {
     pub(super) fn new(toolchains: &ToolchainsConfig) -> Self {
         let mut selection = Self::default();
-        let settings = |id: &str| {
-            let settings = toolchains.releases.as_ref().and_then(|releases| releases.get(id));
-            settings.cloned().unwrap_or_default()
-        };
+        let settings = |id: &str| release_settings(toolchains, id);
         for spec in toolchains.specs.iter().flatten() {
             let (id, version) = split(spec);
             match catalog::find_tool(id) {
@@ -72,9 +86,8 @@ impl Selection {
 
     fn add_tool(&mut self, tool: &'static Tool, version: Option<&str>, settings: ReleaseSettings) {
         match tool.installer {
-            Installer::Mise(newest) => {
-                let spec = version.map_or_else(|| newest.to_owned(), |version| format!("{}@{version}", tool.id));
-                add(&mut self.mise, spec);
+            Installer::Mise(newest) | Installer::MiseOrBrew(newest, _) => {
+                add(&mut self.mise, pinned(tool.id, newest, version));
             }
             Installer::Npm(package) => self.add_npm(package, version),
             Installer::Gem(gem) => {
@@ -84,16 +97,9 @@ impl Selection {
                     add(&mut self.packages, package);
                 }
             }
-            Installer::Apt(package) => add(&mut self.packages, package),
+            Installer::AptOrBrew(package, _) => add(&mut self.packages, package),
             Installer::Release(repository) => {
-                if !self.releases.iter().any(|release| release.id == tool.id) {
-                    self.releases.push(Release {
-                        id: tool.id,
-                        version: version.unwrap_or(LATEST).to_owned(),
-                        repository,
-                        settings,
-                    });
-                }
+                add_release(&mut self.releases, Release::new(tool.id, version, repository, settings));
             }
         }
         for package in tool.libraries {
@@ -114,7 +120,7 @@ impl Selection {
                 self.flutter = Some(version.unwrap_or(FLUTTER_CHANNEL).to_owned());
             }
             Recipe::Npm(package) => self.add_npm(package, version),
-            Recipe::MacOs => {
+            Recipe::ReactNative => {
                 add(&mut self.skipped, stack.id.to_owned());
                 return;
             }
@@ -123,9 +129,26 @@ impl Selection {
     }
 
     fn add_npm(&mut self, package: &str, version: Option<&str>) {
-        let package = version.map_or_else(|| package.to_owned(), |version| format!("{package}@{version}"));
-        add(&mut self.npm, package);
+        add(&mut self.npm, pinned(package, package, version));
     }
+}
+
+/// What the config says about the releases of the tool `id`.
+pub(super) fn release_settings(toolchains: &ToolchainsConfig, id: &str) -> ReleaseSettings {
+    let settings = toolchains.releases.as_ref().and_then(|releases| releases.get(id));
+    settings.cloned().unwrap_or_default()
+}
+
+/// Adds `release` unless there is one of that tool: the first that the config names counts.
+pub(super) fn add_release(releases: &mut Vec<Release>, release: Release) {
+    if !releases.iter().any(|known| known.id == release.id) {
+        releases.push(release);
+    }
+}
+
+/// `name` in this version, or what `newest` says without one.
+pub(super) fn pinned(name: &str, newest: &str, version: Option<&str>) -> String {
+    version.map_or_else(|| newest.to_owned(), |version| format!("{name}@{version}"))
 }
 
 /// Whether an entry names no version. A formula of Homebrew never does.
@@ -136,12 +159,12 @@ pub(super) fn is_unpinned(toolchains: &ToolchainsConfig) -> bool {
 }
 
 /// `go@1.27` is `go` and `1.27`. An empty version is none.
-fn split(spec: &str) -> (&str, Option<&str>) {
+pub(super) fn split(spec: &str) -> (&str, Option<&str>) {
     let (id, version) = spec.split_once('@').unwrap_or((spec, ""));
     (id, Some(version).filter(|version| !version.is_empty()))
 }
 
-fn add<T: PartialEq>(list: &mut Vec<T>, item: T) {
+pub(super) fn add<T: PartialEq>(list: &mut Vec<T>, item: T) {
     if !list.contains(&item) {
         list.push(item);
     }

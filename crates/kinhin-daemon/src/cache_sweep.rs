@@ -1,8 +1,8 @@
-//! Keeps what Tart pulled within `tart_cache:`, once a day while the fleet runs. The part of `runCacheSweep` in
-//! `FleetEngine+Control.swift` that is about Tart.
+//! Keeps what Tart pulled within `tart_cache:` and the downloads of toolchains within `toolchain_cache:`, once a day while
+//! the fleet runs. `runCacheSweep` in `FleetEngine+Control.swift`.
 //!
-//! Swift does it when it sweeps the toolchain cache. Here it has a day of its own. Swift also waits a day when something is
-//! being pulled; here it is tried again an hour later.
+//! Swift does both at once. Here each has a day of its own. Swift also waits a day when something is being pulled; here it
+//! is tried again an hour later.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,14 +31,14 @@ const DAY: f64 = 86_400.0;
 /// More than a number takes.
 const MARKER_BYTES: u64 = 256;
 
-/// What Tart pulled, with the bounds of a config.
+/// Something on the disk that can be had again, with the bounds of a config.
 #[async_trait]
-pub trait PulledImages: Send + Sync {
+pub trait BoundedCache: Send + Sync {
     /// Removes what is beyond the bounds, and says what it did. `None` when it did nothing.
     async fn prune(&self, now: Timestamp, cancel: &CancellationToken) -> Result<Option<String>, RuntimeError>;
 }
 
-/// Whether a prune did nothing because something is being pulled.
+/// Whether a prune did nothing because this is not the time.
 pub(crate) fn is_deferred(error: &RuntimeError) -> bool {
     match error {
         RuntimeError::Provider(error) => matches!(error.downcast_ref(), Some(Error::PruneDeferred(_))),
@@ -48,6 +48,8 @@ pub(crate) fn is_deferred(error: &RuntimeError) -> bool {
 
 /// The daily sweep.
 pub(crate) struct Sweep<L> {
+    /// What it is about, for the log.
+    pub(crate) what: &'static str,
     /// What to sweep now. `None` while no fleet runs that wants it.
     pub(crate) look: L,
     pub(crate) os: Arc<dyn Os>,
@@ -57,7 +59,7 @@ pub(crate) struct Sweep<L> {
     pub(crate) marker: PathBuf,
 }
 
-impl<L: Fn() -> Option<Arc<dyn PulledImages>> + Send + Sync> Sweep<L> {
+impl<L: Fn() -> Option<Arc<dyn BoundedCache>> + Send + Sync> Sweep<L> {
     /// Sweeps until `stop` is cancelled.
     pub(crate) async fn run(self, stop: CancellationToken) {
         let mut last = self.read_marker().await;
@@ -82,11 +84,11 @@ impl<L: Fn() -> Option<Arc<dyn PulledImages>> + Send + Sync> Sweep<L> {
             Ok(done) => done.iter().for_each(|done| self.log.info("engine", done)),
             Err(RuntimeError::Cancelled) => return LOOK,
             Err(error) if is_deferred(&error) => {
-                self.log.info("engine", &format!("Tart's OCI cache prune {error}"));
+                self.log.info("engine", &format!("{} prune {error}", self.what));
                 return AGAIN;
             }
             Err(error) => {
-                let text = format!("could not prune Tart's OCI cache: {error}");
+                let text = format!("could not prune {}: {error}", self.what);
                 self.log.warn("engine", &text);
             }
         }
@@ -105,13 +107,11 @@ impl<L: Fn() -> Option<Arc<dyn PulledImages>> + Send + Sync> Sweep<L> {
 
     async fn write_marker(&self, now: Timestamp) {
         let (os, marker, log) = (Arc::clone(&self.os), self.marker.clone(), self.log.clone());
+        let what = self.what;
         let write = move || {
             let text = now.unix_seconds().to_string();
             if let Err(error) = write_private_file(&*os, text.as_bytes(), &marker) {
-                log.warn(
-                    "engine",
-                    &format!("noting the prune of Tart's OCI cache failed: {error}"),
-                );
+                log.warn("engine", &format!("noting the prune of {what} failed: {error}"));
             }
         };
         // It fails only when the process ends.

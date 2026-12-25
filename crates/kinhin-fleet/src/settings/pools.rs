@@ -8,6 +8,7 @@ use std::iter::once;
 use kinhin_config::{Config, Container, Docker, Image, MACOS_VMS, ToolchainPlatform, tool_labels};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{LinuxPlatform, RuntimeId, ToolchainsConfig};
+use kinhin_images::project_image_base;
 use kinhin_plan::labels::{Target, best_target, unservable_reason};
 use kinhin_plan::scale::{Borrow, Budget, IdleKey};
 use kinhin_runtimes::strict_refusal;
@@ -155,9 +156,16 @@ impl Pool {
         named.unwrap_or_else(|| "container".to_owned())
     }
 
-    /// Whether a record or a slot means this pool with `name`. The default image can also be called by its own name.
+    /// Whether a record or a slot means this pool with `name`. The default image can also be called by its own name, and an
+    /// image for projects is a clone of it.
     fn is_called(&self, name: Option<&str>) -> bool {
-        self.name.as_deref() == name || (self.runtime == RuntimeId::Tart && name == Some(&self.image))
+        let is_own_image = || self.runtime == RuntimeId::Tart && name == Some(&self.image);
+        self.name.as_deref() == name || is_own_image() || name.is_some_and(|name| self.is_base_of(name))
+    }
+
+    /// Whether `image` is one for projects that is made from the image of this pool.
+    fn is_base_of(&self, image: &str) -> bool {
+        self.runtime == RuntimeId::Tart && self.name.is_none() && project_image_base(image) == Some(&self.image)
     }
 
     fn target(&self) -> Target {
@@ -253,13 +261,22 @@ impl Pools {
     /// The pool `name` on `runtime`. A record can name one that is gone, or be from a runtime that is: then it counts for
     /// the default.
     pub(crate) fn of(&self, runtime: RuntimeId, name: Option<&str>) -> &Pool {
-        let named = self.on(runtime).find(|pool| pool.is_called(name));
+        let is_named = |pool: &&Pool| pool.name.is_some() && pool.name.as_deref() == name;
+        let named = self.on(runtime).find(is_named);
+        let named = named.or_else(|| self.on(runtime).find(|pool| pool.is_called(name)));
         named.or_else(|| self.on(runtime).next()).unwrap_or(&self.default)
     }
 
     /// Whether VMs of the image `name` are made, or with `None` of the default one.
     pub(crate) fn has_image(&self, name: Option<&str>) -> bool {
         self.on(RuntimeId::Tart).any(|pool| pool.is_called(name)) || name.is_none()
+    }
+
+    /// `image`, if it is one for projects that is a clone of the default image.
+    pub(crate) fn project_image<'a>(&self, image: Option<&'a str>) -> Option<&'a str> {
+        let is_other = |name: &&str| self.on(RuntimeId::Tart).any(|pool| pool.name.as_deref() == Some(*name));
+        let image = image.filter(|image| !is_other(image));
+        image.filter(|image| self.on(RuntimeId::Tart).any(|pool| pool.is_base_of(image)))
     }
 
     /// The pools of `container.pools`.

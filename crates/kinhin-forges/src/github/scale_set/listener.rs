@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_domain::{ForgeJob, ForgeListener, Secret};
+use kinhin_domain::{ForgeJob, ForgeListener, Secret, counted};
 use tokio::sync::{oneshot, watch};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::timeout;
@@ -338,9 +338,8 @@ impl Work {
         } = message;
         let log = &self.service.services().log;
         if unknown > 0 {
-            self.warn(&format!(
-                "message {id} has {unknown} part(s) that kinhin does not know; skipped"
-            ));
+            let parts = counted(unknown, "part", "parts");
+            self.warn(&format!("message {id} has {parts} that kinhin does not know; skipped"));
         }
         if !events.is_empty() {
             let kinds = events
@@ -381,7 +380,8 @@ impl Work {
             }
             acquired => acquired?,
         };
-        let text = format!("acquired {} of {} available job(s)", acquired.len(), wanted.len());
+        let available = counted(wanted.len(), "available job", "available jobs");
+        let text = format!("acquired {} of {available}", acquired.len());
         self.service.services().log.info("scaleset", &text);
         self.change(|state| state.jobs.acquired(&wanted, &acquired));
         Ok(())

@@ -57,10 +57,7 @@ pub(super) fn install(selection: &Selection, privilege: Privilege) -> String {
         parts.extend(mise(&selection.mise));
     }
     if !selection.npm.is_empty() {
-        let note = "# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)";
-        parts.push(note.to_owned());
-        let packages = selection.npm.iter();
-        parts.extend(packages.map(|package| render(NPM, &[("package", &shell_quote(package)), sudo])));
+        parts.extend(npm(&selection.npm, privilege.sudo()));
     }
     if !selection.gems.is_empty() {
         parts.push(render(GEMS, &[("gems", &words(&selection.gems)), sudo]));
@@ -97,22 +94,35 @@ fn caches(variables: &[CacheVariable], privilege: Privilege) -> String {
 }
 
 /// Rust does not install with the shared cache: its installer cannot run from there on every system.
-fn mise(specs: &[String]) -> Vec<String> {
+pub(super) fn mise(specs: &[String]) -> Vec<String> {
     let is_rust = |spec: &&String| spec.split('@').next() == Some("rust");
     let (rust, others): (Vec<_>, Vec<_>) = specs.iter().partition(is_rust);
     let mut parts = Vec::new();
     if !others.is_empty() {
-        parts.push("# mise pins — installed AND set globally so every runner shell sees them".to_owned());
-        parts.push(format!("mise use --global {}", words(&others)));
+        let note = "# mise pins — installed AND set globally so every runner shell sees them";
+        parts.push(format!("{note}\nmise use --global {}", words(&others)));
     }
     if !rust.is_empty() {
-        parts.push("# rust: guest-local mise cache (see above)".to_owned());
-        parts.push(format!("env -u MISE_CACHE_DIR mise use --global {}", words(&rust)));
+        let note = "# rust: guest-local mise cache (see above)";
+        parts.push(format!(
+            "{note}\nenv -u MISE_CACHE_DIR mise use --global {}",
+            words(&rust)
+        ));
     }
     parts
 }
 
-fn release(release: &Release) -> String {
+/// `sudo` stands before what needs root.
+pub(super) fn npm(packages: &[String], sudo: &str) -> Vec<String> {
+    let note = "# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)";
+    let install = |package: &String| render(NPM, &[("package", &shell_quote(package)), ("sudo", sudo)]);
+    [note.to_owned()]
+        .into_iter()
+        .chain(packages.iter().map(install))
+        .collect()
+}
+
+pub(super) fn release(release: &Release) -> String {
     let Release {
         id, version, settings, ..
     } = release;
@@ -140,7 +150,7 @@ fn repository(release: &Release) -> &str {
     release.settings.repository.as_deref().unwrap_or(release.repository)
 }
 
-fn words<T: AsRef<str>>(values: &[T]) -> String {
+pub(super) fn words<T: AsRef<str>>(values: &[T]) -> String {
     let words: Vec<String> = values.iter().map(|value| shell_quote(value.as_ref())).collect();
     words.join(" ")
 }

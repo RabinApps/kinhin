@@ -205,7 +205,7 @@ async fn a_request_to_end_ends_tart() {
 #[tokio::test]
 async fn the_images_of_both_runtimes_are_listed() {
     let enabled = mac(&["vm", "kinhin-0a1b2c"], IMAGES);
-    let text = "tart images:\n  1 image(s), 20 GB total\n  vm  base     20 GB      in use by 1 runner(s): kinhin-0a1b2c\ndocker images:\n  kinhin-ci-linux  base     not \
+    let text = "tart images:\n  1 image, 20 GB total\n  vm  base     20 GB      in use by 1 runner: kinhin-0a1b2c\ndocker images:\n  kinhin-ci-linux  base     not \
                 built  run: kinhin image prepare --docker\n\ndelete one with: kinhin image delete <name>\n";
     assert_eq!(enabled.run(&["image", "list"]).await, printed(text));
     let only = enabled.run(&["image", "list", "--runtime", "docker"]).await;
@@ -230,7 +230,7 @@ async fn an_image_of_each_runtime_goes() {
     let world = mac(&["vm", "other"], IMAGES);
     world.runner.on("images", [Reply::says("vm:latest\t650MB\n")]);
     let shown = world.run(&["image", "delete", "vm", "other"]).await;
-    let text = "would delete 3 image(s):\n  other  (tart, base)\n  vm  (tart, base)\n  vm:latest  (docker, local)\n";
+    let text = "would delete 3 images:\n  other  (tart, base)\n  vm  (tart, base)\n  vm:latest  (docker, local)\n";
     assert!(shown.stdout.starts_with(text), "{shown:?}");
     let warned = "warning: 'other' is a configured image — rebuild it with `kinhin image prepare --image other` before the \
                   fleet runs again\nwarning: 'vm' is a configured image — rebuild it with `kinhin image prepare` before \
@@ -238,7 +238,7 @@ async fn an_image_of_each_runtime_goes() {
     assert_eq!(shown.stderr, warned);
     let deleted = world.run(&["image", "delete", "vm", "--yes"]).await;
     assert!(
-        deleted.stdout.ends_with("deleted 2 image(s): vm, vm:latest\n"),
+        deleted.stdout.ends_with("deleted 2 images: vm, vm:latest\n"),
         "{deleted:?}"
     );
     assert!(has_call(&world, "delete vm") && has_call(&world, "image rm vm:latest"));
@@ -252,8 +252,8 @@ async fn a_runtime_that_does_not_answer_is_left_out() {
     world.write("state/baked-images.json", &record.to_string());
     world.runner.on("images", [Reply::fails(1, "it sleeps")]);
     let pruned = world.run(&["image", "prune", "--yes"]).await;
-    let text = "pruning 1 unused image(s) (up to ~20 GB allocated):\n  old  (tart, local)  up to 20 GB allocated\ndeleted 1 \
-                image(s): old\n";
+    let text = "pruning 1 unused image (up to ~20 GB allocated):\n  old  (tart, local)  up to 20 GB allocated\ndeleted 1 \
+                image: old\n";
     assert_eq!((pruned.code, pruned.stdout.as_str()), (0, text));
     assert!(
         pruned

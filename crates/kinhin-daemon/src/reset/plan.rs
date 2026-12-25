@@ -74,8 +74,8 @@ impl ResetScope {
                  /private/var/kinhin-sandbox. Everything else is kept; `kinhin sandbox setup` recreates them."
             }
             Self::All => {
-                "A factory reset: config, tokens, logs, state, the daemon, the toolchain cache, and the kinhin sandbox \
-                 users of a Mac."
+                "A factory reset: config, tokens, logs, state, the daemon, the toolchain cache, the images of \
+                 VMs that kinhin made, and the kinhin sandbox users of a Mac."
             }
         }
     }
@@ -108,6 +108,8 @@ pub struct ResetPlan {
     pub(super) service: Option<&'static str>,
     /// Whether the sandbox users go.
     pub(super) has_sandbox_users: bool,
+    /// The images of VMs that kinhin made.
+    pub(super) images: Vec<String>,
     pub(super) cache_bytes: Option<u64>,
     /// Why nobody knows which `tart` the fleet used.
     pub(super) config_error: Option<String>,
@@ -128,6 +130,7 @@ impl ResetPlan {
             running_jobs: 0,
             service: None,
             has_sandbox_users: false,
+            images: Vec::new(),
             cache_bytes: None,
             config_error: None,
             problems: Vec::new(),
@@ -154,6 +157,10 @@ impl ResetPlan {
         if self.has_sandbox_users {
             let text = "remove the kinhin sandbox users (_kinhinsb*) and their home directories, as an administrator";
             say(text.to_owned());
+        }
+        if !self.images.is_empty() {
+            let images = counted(self.images.len(), "image of VMs", "images of VMs");
+            say(format!("remove {images}: {}", self.images.join(", ")));
         }
         if let Some(bytes) = self.cache_bytes {
             say(format!("removing the toolchain cache ({})", size_text(bytes)));

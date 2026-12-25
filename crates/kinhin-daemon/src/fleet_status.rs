@@ -39,7 +39,7 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
         forges: Some(status.forges.into_iter().map(forge).collect()),
         healing: Some(healing::on_the_wire(status.healing)),
         host: None,
-        image_notice: None,
+        image_notice: status.image_notice,
         job_capacity: status.job_capacity,
         last_error,
         paused: status.paused,
@@ -292,6 +292,7 @@ mod tests {
                     message: RedactedText::new(message, &Unmasked),
                 })
                 .into(),
+            image_notice: Some("baking an image".to_owned()),
             disk_pressure_notice: Some("the disk is full".to_owned()),
             healing: HealingStatus {
                 enabled: true,
@@ -323,7 +324,8 @@ mod tests {
                 {"source": "about the first", "message": "the first"},
                 {"source": "about the last", "message": "the last"},
             ],
-            "lastError": "the last", "diskPressureNotice": "the disk is full", "updatedAt": 6.0, "startRetryAt": 7.0,
+            "lastError": "the last", "imageNotice": "baking an image",
+            "diskPressureNotice": "the disk is full", "updatedAt": 6.0, "startRetryAt": 7.0,
             "healing": {"enabled": true, "automatic": true, "events": []},
         });
         assert_eq!(status, expected);

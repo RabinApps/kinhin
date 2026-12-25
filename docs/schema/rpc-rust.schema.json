@@ -394,6 +394,9 @@
           "items": {
             "$ref": "#/$defs/DoctorReplyTokenCheck"
           }
+        },
+        "toolchainCache": {
+          "$ref": "#/$defs/DoctorReplyToolchainCache"
         }
       },
       "required": [
@@ -1301,6 +1304,32 @@
         "broken"
       ]
     },
+    "PinImageReply": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "reference"
+      ]
+    },
+    "PinImageRequest": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference"
+      ]
+    },
     "RuntimesStatusReply": {
       "type": "object",
       "properties": {
@@ -1411,6 +1440,15 @@
     "JobStartRequest": {
       "type": "object",
       "properties": {
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confirmation": {
+          "type": "string"
+        },
         "image": {
           "type": "string"
         },
@@ -1420,8 +1458,17 @@
         "method": {
           "type": "string"
         },
+        "part": {
+          "$ref": "#/$defs/SandboxPart"
+        },
         "runtime": {
           "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "timeoutSeconds": {
+          "type": "integer"
         }
       },
       "required": [
@@ -1496,7 +1543,17 @@
       "enum": [
         "install",
         "start_container_service",
-        "prepare_image"
+        "prepare_image",
+        "install_sandbox",
+        "run_command",
+        "reset"
+      ],
+      "type": "string"
+    },
+    "SandboxPart": {
+      "enum": [
+        "engine",
+        "users"
       ],
       "type": "string"
     },
@@ -2388,6 +2445,25 @@
         "name",
         "reason"
       ]
+    },
+    "DoctorReplyToolchainCache": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "sharedWithRunners": {
+          "type": "boolean"
+        },
+        "totalBytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "root",
+        "sharedWithRunners",
+        "totalBytes"
+      ]
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -2502,6 +2578,11 @@
       "requestOptional": true,
       "response": "JobStatusReply",
       "responseOptional": true
+    },
+    "pin_image": {
+      "gated": false,
+      "request": "PinImageRequest",
+      "response": "PinImageReply"
     },
     "runtimes_status": {
       "gated": false,

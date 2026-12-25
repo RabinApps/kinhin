@@ -210,17 +210,30 @@ impl ImageWork<'_> {
         pulled.map(drop)
     }
 
-    /// Makes and starts the scratch VM `id` from `source`, with the size and the network of the fleet's VMs.
+    /// Makes and starts the scratch VM `id` from `source`, with the size and the network of the fleet's VMs. It writes
+    /// into the toolchain cache of the image with the key `cache`, if there is one; without it, everything is downloaded.
     /// [`Runtime::teardown`](kinhin_domain::Runtime::teardown) removes it, also when this fails.
     ///
     /// # Errors
     /// When Tart fails.
-    pub async fn start(&self, source: &str, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
+    pub async fn start(
+        &self,
+        source: &str,
+        id: &InstanceId,
+        cache: Option<&str>,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
         let tart = self.tart;
         let network = tart.network(&IsolationPolicy::default())?;
         tart.change(["clone", source, id.as_str()], CLONE, cancel).await?;
         tart.resize(id, cancel).await?;
-        tart.boot(self.tool.program(), id, &network, cancel).await
+        let share = cache.map(|key| tart.cache_folder(key)).transpose();
+        let share = share.unwrap_or_else(|error| {
+            tart.note("sharing the toolchain cache", Err(error));
+            None
+        });
+        tart.boot(self.tool.program(), id, &network, share.as_deref(), cancel)
+            .await
     }
 
     /// Waits for the scratch VM, lets the key of kinhin in and passwords out, and pins its host key. Returns its address, and

@@ -24,6 +24,15 @@ pub struct Project {
 }
 
 impl Project {
+    /// The entry of `projects` for `repository` (`owner/name`): the one that names it, or else the first for its owner.
+    #[must_use]
+    pub fn of<'a>(projects: &'a [Self], repository: &str) -> Option<&'a Self> {
+        let matching = || projects.iter().filter(|project| project.matches(repository));
+        matching()
+            .find(|project| project.is_exact())
+            .or_else(|| matching().next())
+    }
+
     /// Whether this is about `repository` (`owner/name`). Case does not matter.
     #[must_use]
     pub fn matches(&self, repository: &str) -> bool {
@@ -38,14 +47,6 @@ impl Project {
     fn is_exact(&self) -> bool {
         !self.pattern.ends_with('*')
     }
-}
-
-/// The entry for `repository`: the one that names it, or else the one for its owner.
-pub(crate) fn find<'a>(projects: &'a [Project], repository: &str) -> Option<&'a Project> {
-    let matching = || projects.iter().filter(|project| project.matches(repository));
-    matching()
-        .find(|project| project.is_exact())
-        .or_else(|| matching().next())
 }
 
 pub(crate) fn read(written: &[written::Project]) -> Result<Vec<Project>> {

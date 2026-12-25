@@ -5341,7 +5341,12 @@
           "message": "text / \"quoted\" 🦀",
           "ok": true
         }
-      ]
+      ],
+      "toolchainCache": {
+        "root": "text / \"quoted\" 🦀",
+        "sharedWithRunners": true,
+        "totalBytes": -3
+      }
     },
     "future": {
       "alerts": {
@@ -5661,7 +5666,18 @@
           "message": "text / \"quoted\" 🦀",
           "ok": true
         }
-      ]
+      ],
+      "toolchainCache": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "root": "text / \"quoted\" 🦀",
+        "sharedWithRunners": true,
+        "totalBytes": -3
+      }
     },
     "futureRead": {
       "alerts": {
@@ -5843,7 +5859,12 @@
           "message": "text / \"quoted\" 🦀",
           "ok": true
         }
-      ]
+      ],
+      "toolchainCache": {
+        "root": "text / \"quoted\" 🦀",
+        "sharedWithRunners": true,
+        "totalBytes": -3
+      }
     },
     "minimal": {
       "auth": {
@@ -6816,6 +6837,34 @@
       "forge": "text / \"quoted\" 🦀",
       "message": "text / \"quoted\" 🦀",
       "ok": true
+    }
+  },
+  "DoctorReplyToolchainCache": {
+    "filled": {
+      "root": "text / \"quoted\" 🦀",
+      "sharedWithRunners": true,
+      "totalBytes": -3
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "root": "text / \"quoted\" 🦀",
+      "sharedWithRunners": true,
+      "totalBytes": -3
+    },
+    "futureRead": {
+      "root": "text / \"quoted\" 🦀",
+      "sharedWithRunners": true,
+      "totalBytes": -3
+    },
+    "minimal": {
+      "root": "text / \"quoted\" 🦀",
+      "sharedWithRunners": true,
+      "totalBytes": -3
     }
   },
   "DoctorRequest": {
@@ -8675,12 +8724,23 @@
   },
   "JobStartRequest": {
     "filled": {
+      "arguments": [
+        "text / \"quoted\" 🦀"
+      ],
+      "confirmation": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
       "kind": "install",
       "method": "text / \"quoted\" 🦀",
-      "runtime": "tart"
+      "part": "engine",
+      "runtime": "tart",
+      "scope": "text / \"quoted\" 🦀",
+      "timeoutSeconds": -3
     },
     "future": {
+      "arguments": [
+        "text / \"quoted\" 🦀"
+      ],
+      "confirmation": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
       "keyFromTheFuture": {
         "nested": [
@@ -8690,13 +8750,23 @@
       },
       "kind": "value-from-the-future",
       "method": "text / \"quoted\" 🦀",
-      "runtime": "value-from-the-future"
+      "part": "value-from-the-future",
+      "runtime": "value-from-the-future",
+      "scope": "text / \"quoted\" 🦀",
+      "timeoutSeconds": -3
     },
     "futureRead": {
+      "arguments": [
+        "text / \"quoted\" 🦀"
+      ],
+      "confirmation": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
       "kind": "value-from-the-future",
       "method": "text / \"quoted\" 🦀",
-      "runtime": "value-from-the-future"
+      "part": "value-from-the-future",
+      "runtime": "value-from-the-future",
+      "scope": "text / \"quoted\" 🦀",
+      "timeoutSeconds": -3
     },
     "minimal": {
       "kind": "install"
@@ -8871,6 +8941,50 @@
     "future": "value-from-the-future",
     "futureRead": "value-from-the-future",
     "minimal": "running"
+  },
+  "PinImageReply": {
+    "filled": {
+      "message": "text / \"quoted\" 🦀",
+      "reference": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "message": "text / \"quoted\" 🦀",
+      "reference": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "message": "text / \"quoted\" 🦀",
+      "reference": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "message": "text / \"quoted\" 🦀",
+      "reference": "text / \"quoted\" 🦀"
+    }
+  },
+  "PinImageRequest": {
+    "filled": {
+      "reference": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "reference": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "reference": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "reference": "text / \"quoted\" 🦀"
+    }
   },
   "PingReply": {
     "filled": {
@@ -9844,6 +9958,12 @@
       "homebrew": true,
       "tools": []
     }
+  },
+  "SandboxPart": {
+    "filled": "engine",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "engine"
   },
   "SetupProblem": {
     "filled": "config_missing",

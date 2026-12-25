@@ -102,7 +102,9 @@ What it does otherwise than Swift:
 
 - A `base_image` without a `/` that is not the short name of a published image is a VM on this Mac, as the guide says. Swift takes the
   default macOS image.
-- `toolchains` in an image with macOS are refused by name. So is `image prepare --project`.
+- `toolchains` in an image with macOS are installed with mise, Homebrew, npm and gem, as in Swift. A tool of npm or a gem that `brew:`
+  names is installed too, a failed check ends the bake, and Flutter comes without a mounted cache.
+- `image prepare --project` is refused by name. The engine makes those images itself ([below](#images-for-single-projects-in-rust)).
 - `prepare` pulls the version of the base that the registry has at that moment and records it. When the registry does not answer it takes the tag, says
   so in the log, and records no version.
 - `image prepare --linux` needs `--from` or `--iso`. Swift also makes a VM without a system, and has a menu of images.
@@ -111,7 +113,65 @@ What it does otherwise than Swift:
 - `image prepare --image NAME` and `--all` make the images of `images:`, from which the engine starts VMs ([below](#tart-in-rust)).
 - An image that is not on this Mac is looked for a second time, with a new list, before an alert says so: it may just have been replaced.
 
-There is no `--runner-version` and no image of a project.
+There is no `--runner-version`.
+
+### Images for single projects in Rust
+
+`projects[].toolchains` gives the VMs of some repositories an image of their own: a clone of the default image with these toolchains
+(`kinhin-images/src/project.rs`, `tart/project.rs`, `kinhin-fleet/src/project_images.rs`). No Mac has run it yet. Stand-ins tested it.
+
+- **Name and record** are those of Swift: `IMAGE-p` and 16 hex digits of a hash over the base and the toolchains, so two repositories
+  with the same toolchains share one, and `state/project-images.json`. Swift and Rust find each other's images.
+- **A job** gets that image when it would run in a VM of the default image. An image of `images:` has what its own `toolchains:` say.
+  Until the image is made, its jobs run in the default one. `status` says so in `imageNotice`, also why one could not be made.
+- **One is made at a time**, and there is no list of those that wait: each look at the queue says which is wanted. One that failed is
+  tried again after 10 minutes.
+- **It is removed** when `max_project_images` has no place for it, or nobody asked for it in 30 days: once a day, and after each bake. The one
+  used last stays longest. One that a VM was cloned from always stays, and so does any image without a record or a name of this form.
+- `kinhin image list` shows them, `image delete NAME` removes one, `image prune` leaves them to the engine, and `reset --scope all`
+  removes them with the other images that kinhin made.
+
+**The file of a repository.** With `repo_file: true` a job gets what `.kinhin/config.yml` of its repository asks for, else what
+`toolchains:` of the project says (`kinhin-fleet/src/project_files.rs`, `kinhin-config/src/project_file.rs`). Anybody who can push writes
+that file, so:
+
+- It may hold `toolchains:` with `specs:` and `stacks:` only, tools of the catalog, and versions of letters, digits and `. _ + -`. It has at
+  most 16 KB and 2000 nodes. Nothing in it becomes a path, and each word is quoted in the script. There is no approval step, in Swift neither.
+- It is read at the commit of the job. A job from a fork, or one whose forge does not say, gets the file of the default branch.
+- That of a commit is read once, that of a branch again after 2 minutes, and so is one that could not be read. 256 files are remembered,
+  and one pass asks for 32 at most, 4 at a time.
+- One that cannot be used does not stop the job. `imageNotice` and the log say why, in one line of 300 characters.
+- Whoever pushes different sets of tools can still make kinhin make image after image, one at a time, and push others out of the
+  `max_project_images`. That is so in Swift too. Turn it on only for repositories whose writers you trust.
+
+**The cache of a project.** With `share_cache: true` what a bake downloads stays on the Mac, in `toolchain-cache/<KEY>` of the support
+folder, one folder for each repository (`kinhin-runtimes/src/toolchain_cache.rs`, `tart/cache.rs`). A VM gets it by `tart run --dir`:
+
+| Isolation of the job | What its VM gets |
+|---|---|
+| `none` | `<KEY>-jobs`, writable, shared by the jobs of this repository. Bakes never read it |
+| `shared` | A copy of `<KEY>` of its own, writable, removed with the VM |
+| `strict` | Nothing |
+
+- A job from a fork, or one whose forge does not say, never makes an image that fills the cache.
+- When the folder cannot be prepared, the VM starts without it and the log says so.
+- Once a day, and as the repair `prune_toolchain_cache`, files go that are older than `max_age_days`, then those used longest ago until
+  `max_gb` is kept. A file younger than an hour stays, and no link is followed. `toolchain_cache.auto_prune: false` turns that off.
+- `kinhin toolchains prune [--dry-run]` does it at once. It exits with 1 when a file could not be removed.
+- `kinhin doctor` shows the folder and its size, and says when no project uses it.
+- Under `none` the jobs of a repository can change what its later jobs read there. That is so in Swift too.
+
+What it does otherwise than Swift:
+
+- Swift does not remember a failed read and asks again with every pass, and it asks for the files of all jobs that wait.
+- An image whose base was made again since is not used any more, and is made again. Swift does that only after `kinhin image prepare` and
+  `image update`, not when the engine makes the base again.
+- macOS runs two VMs at once, and a bake needs one of them. The image that is wanted keeps a place free and waits for it. In Swift the
+  bake fails while two jobs run.
+- A job that names the label of the default image itself gets the image of its project too.
+- The cache is pruned daily, not after each bake too. Copies that a VM left behind go at the same time.
+- `kinhin toolchains prune` leaves the images for projects to the engine, and prints sums for each folder and no names of files: guests chose those.
+- A default image with a `/` in its name comes from a registry and cannot have such clones. Its jobs run in it.
 
 ### Apple container images in Rust
 
@@ -186,15 +246,12 @@ Refused by name, or held to less than in Swift:
 - Strict Gitea and Forgejo on a server that does not hold a runner to one job: a job in a VM can be root.
 - `scale_set` together with `images`: a set is for one runtime, and its jobs do not say which image they need.
 - `vm.ephemeral: false`: in Swift nothing watches such a VM once it is ready, and here every VM ends with its runner.
-- `placement` with a GitHub account: `github/demand.rs` in `kinhin-forges` counts only jobs with the labels of the fleet or of a pool, so a
-  job that asks for `kinhin` alone would not be seen. Swift adds the general names there (`Placement.generalNames`).
 - `placement.sizes` with a `disk_gb`, next to `images`: a named image counts with the disk that `tart list` shows, which `Runtime` does not
   tell the engine yet. Without `images`, `disk_gb` and `vm.disk_gb` decide.
-- `toolchain_cache`: nothing here fills that cache, because `share_cache` of `projects` is refused and no image is made with it. The daily prune,
-  `prune_toolchain_cache`, `kinhin toolchains prune` and the part `toolchainCache` of the doctor are missing too.
-- The images and the cache of `projects`, and the keys of `storage` but for `tart_home`.
+- The keys of `storage` but for `tart_home`, so `toolchain_cache_path` too.
 
-Without Tart, `images`, `tart_cache`, `warm_pool` and `warm_max_age_minutes` are refused by name too.
+Without Tart, `images`, `tart_cache`, `warm_pool`, `warm_max_age_minutes`, `max_project_images`, `toolchain_cache`, and `toolchains`, `repo_file` and
+`share_cache` of `projects` are refused by name too.
 
 What it does otherwise than Swift:
 
@@ -252,7 +309,10 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `RunnerBootstrap.swift:200`, `RunnerBootstrap+TartLinux.swift:126` | `installdependencies.sh` of GitHub's agent wants root and does not get it, so on Linux the libraries are not installed. On macOS, where a failure ends the bake, it was not tried |
 | `ImageInventory.swift:302` | `kinhin image prune` offers every Docker image that nothing uses, also those that are not kinhin's |
 | `RunnerBootstrap+Toolchains.swift:355` | A toolchain that fails its check does not stop the bake |
-| `ToolchainCatalog+Resolution.swift` | On Linux, `brew:` entries that are npm or gem tools are checked but never installed |
+| `ToolchainCatalog+Resolution.swift:88` | `brew:` entries that are npm or gem tools are checked but never installed, on Linux and on macOS |
+| `ProjectImageBuilder.swift` | A bake of an image for a project does not count towards the two VMs of macOS, so it fails while two jobs run |
+| `ImageCommand.swift:350`, `ImageUpdateCommand.swift:81` | Only the command drops the images for projects when their base is made again. When the engine does it, jobs go on with the old runner agents |
+| `CleanupPlan.swift:91` | `kinhin cleanup --image` and `reset --scope all` forget the images for projects. The reset deletes their records too, so nobody removes them later |
 | `RegistryDigestResolver.swift:77` | A registry with a port, such as `localhost:5000/runner:1`, is misread |
 | `LinuxImageBaker.swift` | A Docker base with an entrypoint or another user than root cannot be used, each bake leaves the old image without a name, and `prepare` records no version of the base |
 | `ImageCommand.swift` | `image prepare --docker` without `docker:` in the config makes an arm64 image, also on x86 |

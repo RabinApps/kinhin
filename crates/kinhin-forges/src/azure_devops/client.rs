@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use kinhin_domain::ForgeId;
+use kinhin_domain::{ForgeId, counted};
 use percent_encoding::utf8_percent_encode;
 use reqwest::{Method, Url};
 use serde::de::DeserializeOwned;
@@ -167,7 +167,8 @@ impl AzureDevOpsClient {
             .await?;
         let (requests, skipped) = readable(list);
         if skipped > 0 {
-            let text = format!("skipped {skipped} job request(s) kinhin could not read");
+            let requests = counted(skipped, "job request", "job requests");
+            let text = format!("skipped {requests} kinhin could not read");
             self.services().log.warn(FORGE.as_str(), &text);
         }
         Ok(requests)

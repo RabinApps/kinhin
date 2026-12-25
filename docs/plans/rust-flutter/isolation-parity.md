@@ -26,7 +26,9 @@ How to read the tables:
 | One job for each strict container | `Fleet/FleetEngine+Isolation` | Same, `fleet/lifecycle.rs` | L | no |
 | Private forge under strict | `StrictRefusal`, not with a host route | Only Docker refused with a host route: `fleet/refusals.rs` | L | no |
 | `isolation` of `projects` | `IsolationPolicy` | Same, `config/isolation.rs` | all | no |
-| Toolchain cache and images of `projects` | Only for Tart VMs: `FleetEngine+ProjectImages`. Docker ignores them | By name, `fleet/settings/unsupported.rs` | M | yes |
+| Images of `projects` | Only for Tart VMs: `FleetEngine+ProjectImages`. Docker ignores them | Same, `fleet/project_images.rs`. Without Tart refused by name | M | no |
+| `repo_file` of `projects` | Read at the commit; for a fork or an unknown origin from the default branch | Same, `fleet/project_files.rs` | M | no |
+| Toolchain cache of `projects` | Only for Tart VMs: shared under `none`, a private copy under `shared`, nothing under `strict` | Same, `runtimes/tart/cache.rs`. Without Tart refused by name | M | no |
 
 By forge, under strict in Docker: GitHub, Gitea, Forgejo, GitLab, Azure DevOps and Buildkite have the rules of Swift
 (one job, and a credential the job cannot read). The scripts are tested against `crates/kinhin-bootstrap/tests/golden/`.

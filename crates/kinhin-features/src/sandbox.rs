@@ -54,7 +54,9 @@ pub use own_user::{
     own_user_command,
 };
 pub use policy::{SandboxHost, SandboxPolicy, Wishes};
-pub use requirements::{Check, LinuxTools, MINIMUM_NODE, SRT_VERSION, Tools, USERS_TOOLS, install_command};
+pub use requirements::{
+    Check, INSTALL_USERS, LinuxTools, MINIMUM_NODE, SRT_VERSION, Tools, USERS_TOOLS, install_command,
+};
 #[cfg(unix)]
 pub use root_files::{RootHost, UsersError};
 pub(crate) use seatbelt::Identity;
@@ -64,8 +66,8 @@ pub use status::{ProfileReach, SandboxStatus};
 pub use tool_roots::tool_roots;
 #[cfg(unix)]
 pub use users::{
-    Ephemeral, EphemeralCommand, EphemeralEnd, INSTALL_USERS, InstallOptions, Installer, PoolUser, SandboxUsers,
-    USERS_ROOT, UsersMachine, UsersStatus,
+    Ephemeral, EphemeralCommand, EphemeralEnd, InstallOptions, Installer, PoolUser, SandboxUsers, USERS_ROOT,
+    UsersMachine, UsersStatus,
 };
 #[cfg(unix)]
 pub(crate) use users::{PerTaskUser, Provisioner, UserRun};

@@ -9,6 +9,7 @@ mod credentials;
 mod examine;
 mod isolation;
 mod jobs;
+mod pin;
 mod probe;
 mod reload;
 mod task_check;
@@ -20,6 +21,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kinhin_config::Config;
 use kinhin_core::host;
 use kinhin_core::log::Log;
 use kinhin_domain::{ForgeId, HostOs, Redactor, Secret};
@@ -38,7 +40,8 @@ use crate::machine_jobs::MachineJobs;
 use crate::tasks::{Tasks, sandbox};
 use crate::workshop::{Built, Gap};
 use crate::{
-    Answer, Call, Handler, PulledImages, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry,
+    Answer, BoundedCache, Call, Client, Handler, Outside, Refusal, SetupError, Workshop, eta, fleet_status, healing,
+    telemetry,
 };
 
 pub use accounts::{AccountToken, TokenKey};
@@ -63,6 +66,8 @@ pub(crate) struct Service {
     workshop: Workshop,
     tasks: Tasks,
     jobs: MachineJobs,
+    /// Reaches this daemon, for work that is one of its clients.
+    daemon: Client,
     telemetry: Telemetry,
     /// Of kinhin, for clients.
     version: String,
@@ -123,6 +128,7 @@ impl Service {
         workshop: Workshop,
         tasks: Tasks,
         jobs: MachineJobs,
+        daemon: Client,
         handoff: Option<Handoff>,
         version: String,
     ) -> Self {
@@ -131,6 +137,7 @@ impl Service {
             workshop,
             tasks,
             jobs,
+            daemon,
             version,
             fleet: Mutex::new(Fleet::Missing(Gap {
                 problem: SetupProblem::Other,
@@ -275,11 +282,22 @@ impl Service {
     }
 
     /// What to keep within `tart_cache:`, while a fleet runs that has bounds for it.
-    pub(crate) fn pulled_images(&self) -> Option<Arc<dyn PulledImages>> {
+    pub(crate) fn pulled_images(&self) -> Option<Arc<dyn BoundedCache>> {
+        self.outside_of_running(|outside, config| outside.pulled_images(config))
+    }
+
+    /// The same for `toolchain_cache:`.
+    pub(crate) fn toolchain_downloads(&self) -> Option<Arc<dyn BoundedCache>> {
+        self.outside_of_running(|outside, config| outside.toolchain_downloads(config))
+    }
+
+    /// The cache that `find` finds for the config of the fleet, while it runs.
+    fn outside_of_running(
+        &self,
+        find: fn(&dyn Outside, &Config) -> Option<Arc<dyn BoundedCache>>,
+    ) -> Option<Arc<dyn BoundedCache>> {
         match self.fleet() {
-            Fleet::Present(built) if built.engine.status().running => {
-                self.workshop.outside.pulled_images(&built.config)
-            }
+            Fleet::Present(built) if built.engine.status().running => find(&*self.workshop.outside, &built.config),
             Fleet::Present(_) | Fleet::Missing(_) => None,
         }
     }
@@ -422,6 +440,7 @@ impl Handler for Service {
             Call::AllowOwnUserSandbox { is_allowed } => sandbox(&self.workshop).choose_own_user(is_allowed).await?,
             Call::SetupStatus => return self.setup_status().await,
             Call::RuntimesStatus => return self.runtimes_status().await,
+            Call::PinImage { reference } => return pin::pin_image(&reference).await,
             Call::JobStart(job) => return self.start_job(job).await,
             Call::JobStatus { id, after_line } => {
                 return payload(self.jobs.status(id.as_deref(), after_line)?.as_ref());

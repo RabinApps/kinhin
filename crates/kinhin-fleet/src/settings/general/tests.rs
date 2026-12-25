@@ -137,7 +137,16 @@ fn what_placement_cannot_do_yet_is_refused_by_name() {
         ["placement.sizes with disk_gb, next to images"]
     );
     assert!(load(&format!("{}{IMAGES}", disks.replace("true", "false"))).is_ok());
+}
+
+/// testGitHubCountsAGeneralJobWithoutTheFleetLabels, the names that the forge is given
+#[test]
+fn a_github_account_is_told_every_general_name() {
     let hub = format!("accounts: [{{name: hub, forge: github, scope: acme/web}}]\n{HEAD}{ENABLED}");
-    assert_eq!(refused(&hub), ["placement with a GitHub account"]);
-    assert!(load(&hub.replace("enabled: true", "enabled: false")).is_ok());
+    let told = load(&hub).unwrap().all_labels();
+    for name in ["kinhin", "kinhin-linux", "kinhin-macos-large", "kinhin-container-big"] {
+        assert!(told.contains(&name.to_owned()), "{name}: {told:?}");
+    }
+    let off = load(&hub.replace("enabled: true", "enabled: false")).unwrap();
+    assert!(!off.all_labels().contains(&"kinhin".to_owned()));
 }

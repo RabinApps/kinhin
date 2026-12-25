@@ -1,6 +1,8 @@
 //! `ImagePreparerTests`, `ImagePreparerCancellationTests`, `ImagePreparerBakedDigestTests` and the Tart parts of
 //! `ImageInventoryTests` in Swift. The `tart` and `ssh` here only know which VMs there are; no real one ran these.
 
+mod projects;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
@@ -276,6 +278,7 @@ fn order() -> TartBake {
         provision_script: None,
         macos_provision_script: None,
         linux_provision_script: None,
+        cache: None,
         step_timeout: Duration::from_mins(45),
     }
 }
@@ -467,14 +470,6 @@ async fn a_bake_that_cannot_work_starts_nothing() {
         };
         assert!(mac.failure(&linux).await.contains(why));
     }
-    let published = TartBake {
-        base: TartBase::configured(None),
-        toolchains: Some(toolchains()),
-        ..order()
-    };
-    let text =
-        "the image 'tahoe-base' has macOS, and this version of kinhin installs `toolchains:` in Linux images only";
-    assert!(mac.failure(&published).await.starts_with(text));
     let nowhere = TartBake {
         base: TartBase::new("nowhere"),
         ..order()
@@ -565,11 +560,17 @@ async fn the_system_decides_what_goes_into_the_image() {
         toolchains: Some(toolchains()),
         ..order()
     };
+    mac.prepare(&order).await.unwrap();
+    let scripts = mac.fake.scripts();
+    let tools = scripts
+        .iter()
+        .find(|script| script.contains("mise use --global"))
+        .unwrap();
     assert!(
-        mac.failure(&order)
-            .await
-            .starts_with("the image 'tahoe-base' has macOS")
+        tools.contains("/opt/homebrew/bin") && !tools.contains("apt-get"),
+        "{tools}"
     );
+    assert!(mac.logged().contains("installing managed toolchains\n"));
 }
 
 // ImagePreparerTests.testProvisioningFailureHintsAtTheVPN and testAKeyThatWasNotInstalledIsNamed

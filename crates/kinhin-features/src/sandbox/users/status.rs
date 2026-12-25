@@ -10,9 +10,9 @@ use kinhin_core::os::FileKind;
 use tokio::task::spawn_blocking;
 
 use super::super::root_files::{Done, UsersError};
-use super::super::{Sandbox, Tools, text};
+use super::super::{INSTALL_USERS, Sandbox, Tools, text};
 use super::installer::missing_parts;
-use super::layout::{Account, INSTALL_USERS, Manifest, SUDOERS};
+use super::layout::{Account, Manifest, SUDOERS};
 use super::machine::{Record, UsersMachine};
 use super::provisioner::Provisioner;
 use super::tools::{ADVICE, MOST_FILES, Reach, locate_for_users};

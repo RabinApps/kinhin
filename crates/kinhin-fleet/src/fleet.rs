@@ -29,6 +29,8 @@ use crate::one_job::{MARKS, OneJobMarks};
 use crate::pacer::Pacer;
 use crate::parts::Parts;
 use crate::pipeline::PipelineCache;
+use crate::project_files::ProjectFiles;
+use crate::project_images::ProjectBuilds;
 use crate::reconcile::Unbuilt;
 use crate::refusals::Refusal;
 use crate::runners::Directory;
@@ -66,7 +68,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `systems` | the system in the VMs of each image, at the last look | to copy or replace it |
 /// | `warm` | what is known about the VMs of the warm pool | to read or change it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
-/// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
+/// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `builds`, `files`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
 /// `attaching` is no such lock: whoever puts another forge in the place of one holds it until it listens to the new one.
 ///
@@ -85,6 +87,8 @@ pub(crate) struct Fleet {
     pub(crate) hold: DrainHold,
     pub(crate) healer: Healer,
     pub(crate) follower: ImageFollower,
+    pub(crate) builds: ProjectBuilds,
+    pub(crate) files: ProjectFiles,
     pub(crate) eta: Eta,
     pub(crate) jobs: Jobs,
     pub(crate) usage: Sampler,
@@ -144,6 +148,8 @@ impl Fleet {
             hold: DrainHold::default(),
             healer: Healer::new(&parts, now.clone()),
             follower: ImageFollower::default(),
+            builds: ProjectBuilds::default(),
+            files: ProjectFiles::default(),
             eta: Eta::new(&parts.settings.eta, parts.eta_file.clone()),
             jobs: Jobs::default(),
             usage: Sampler::default(),

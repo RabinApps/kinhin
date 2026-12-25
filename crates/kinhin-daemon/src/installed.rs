@@ -24,7 +24,7 @@ use kinhin_core::paths::{Paths, Platform};
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
-use kinhin_domain::{CategorizedError, ErrorCategory, ShellResult};
+use kinhin_domain::{CategorizedError, ErrorCategory, ShellResult, counted};
 use tokio_util::sync::CancellationToken;
 
 pub use crate::handoff::HandoffError;
@@ -82,8 +82,9 @@ pub enum ServiceError {
     },
     /// The drain ended with tasks that a restart would lose.
     #[error(
-        "{0} task run(s) are still going, so the daemon was not restarted — try again when they end, or `kinhin daemon \
-         restart --force` to cancel them"
+        "{} still going, so the daemon was not restarted — try again when they end, or `kinhin daemon restart --force` to \
+         cancel them",
+        counted(*.0, "task run is", "task runs are")
     )]
     TasksStillRunning(i64),
     /// The drain ended while the daemon still did long work on the machine. Holds what.

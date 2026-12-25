@@ -71,7 +71,7 @@ impl Worker {
             self.conceal(&token);
             (token, BTreeMap::new())
         };
-        let mut route = self.route();
+        let mut route = self.route().await;
         if self.needs_one_job_server() {
             // Its job can read the credential, so the runner registers for that job alone.
             route.isolation = IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown);
@@ -144,10 +144,10 @@ impl Worker {
         Err(ForgeError::registration_failed(&self.id, self.fleet.redacted(&problem)))
     }
 
-    pub(super) fn route(&self) -> RepoRoute {
+    pub(super) async fn route(&self) -> RepoRoute {
         RepoRoute {
             outside_runner: is_outside(&self.record),
-            ..self.fleet.parts.settings.route_of(&self.record)
+            ..self.fleet.route_of(&self.record).await
         }
     }
 

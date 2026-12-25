@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use kinhin_config::LINUX_IMAGE;
 use kinhin_daemon::{Client, ContainerFindings};
 use kinhin_domain::{HostOs, RuntimeHealth};
-use kinhin_schema::rpc::{JobStartReply, JobStatusReply, MachineJobKind, MachineJobState, RpcMethod};
+use kinhin_schema::rpc::{HostInfoReply, JobStartReply, JobStatusReply, MachineJobKind, MachineJobState, RpcMethod};
 use kinhin_testkit::command::{FakeRunner, Reply};
 use serde_json::{Value, json};
 
@@ -377,5 +377,135 @@ async fn a_machine_that_cannot_be_looked_at_starts_nothing() {
         assert!(error.contains("panicked"), "{error}");
     }
     world.outside.panics.store(false, Ordering::SeqCst);
+    daemon.end().await.unwrap();
+}
+
+/// Nothing of the sandbox is on the search path of this daemon.
+#[tokio::test]
+async fn a_command_never_runs_without_a_sandbox() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let command = |arguments: Value| json!({"kind": "run_command", "arguments": arguments});
+    let id = start(client, command(json!(["echo", "hunter2"]))).await;
+    let ended = end_of(client, &id).await;
+    assert_eq!(
+        (ended.kind, ended.state),
+        (MachineJobKind::RunCommand, MachineJobState::Failed)
+    );
+    assert!(ended.problem.unwrap().contains("sandbox"));
+    assert_eq!((ended.lines, ended.runtime), (Vec::new(), None));
+    let calls = lines(&world.outside.task_commands);
+    assert!(!calls.iter().any(|line| line.contains("echo")), "{calls:?}");
+    assert!(!daemon.logged("hunter2"));
+
+    let error = refusal(client, RpcMethod::JobStart, &command(json!([]))).await;
+    assert_eq!(error, "the command is empty: its first argument is the program");
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_sandbox_is_not_installed_with_a_password() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    for part in ["engine", "users"] {
+        let id = start(client, json!({"kind": "install_sandbox", "part": part})).await;
+        let ended = end_of(client, &id).await;
+        assert_eq!(
+            (ended.kind, ended.state),
+            (MachineJobKind::InstallSandbox, MachineJobState::Failed)
+        );
+        assert!(!ended.problem.unwrap().is_empty());
+        // Windows has no sandbox, and Linux no users for it.
+        let has_command = match part {
+            "engine" => !cfg!(windows),
+            _ => cfg!(target_os = "macos"),
+        };
+        assert_eq!(ended.command.is_some(), has_command, "{part}");
+    }
+    let calls = lines(&world.outside.task_commands);
+    assert!(!calls.iter().any(|line| line.contains("sudo")), "{calls:?}");
+    world.outside.panics.store(true, Ordering::SeqCst);
+    let error = refusal(client, RpcMethod::JobStart, &json!({"kind": "install_sandbox"})).await;
+    assert!(error.contains("panicked"), "{error}");
+    world.outside.panics.store(false, Ordering::SeqCst);
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn work_that_is_not_there_yet_is_named() {
+    let world = World::new();
+    let daemon = world.start().await;
+    for (kind, why) in [
+        ("test_workflow", "it cannot run a workflow file by itself"),
+        ("make_video", "it makes no videos"),
+        ("dance", "it does not know such work"),
+    ] {
+        let error = refusal(&daemon.client, RpcMethod::JobStart, &json!({"kind": kind})).await;
+        assert_eq!(error, format!("this version of kinhin has no job '{kind}': {why}"));
+    }
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_reset_takes_the_word_and_leaves_the_daemon() {
+    let world = World::new();
+    world.write("eta.sqlite", "x");
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    let reset = |scope: &str| json!({"kind": "reset", "scope": scope});
+    for (scope, why) in [
+        ("daemon", "the daemon cannot remove itself"),
+        ("all", "the daemon cannot remove itself"),
+        ("sandbox", "removing the sandbox users takes an administrator"),
+    ] {
+        let mut asked = reset(scope);
+        asked["confirmation"] = json!("reset");
+        let error = refusal(client, RpcMethod::JobStart, &asked).await;
+        assert_eq!(
+            error,
+            format!("{why}: run `kinhin reset --scope {scope}` in a terminal")
+        );
+    }
+    let mut asked = reset("config");
+    for word in ["", "yes", "Reset", "reset "] {
+        asked["confirmation"] = json!(word);
+        let error = refusal(client, RpcMethod::JobStart, &asked).await;
+        assert_eq!(
+            error,
+            "nothing was changed: the confirmation has to be the word 'reset'"
+        );
+    }
+
+    // Without the word it only says what would go.
+    let id = start(client, reset("config")).await;
+    let plan = end_of(client, &id).await;
+    assert_eq!(
+        (plan.kind, plan.state),
+        (MachineJobKind::Reset, MachineJobState::Succeeded)
+    );
+    assert_eq!(plan.lines[0], "kinhin reset — Config & credentials");
+    assert_eq!(plan.lines.last().unwrap(), "nothing was changed");
+    assert!(world.file("config.yaml").exists());
+
+    asked["confirmation"] = json!("reset");
+    let id = start(client, asked).await;
+    let ended = end_of(client, &id).await;
+    assert!(!world.file("config.yaml").exists() && world.file("eta.sqlite").exists());
+    // The tokens of this test are variables, which nobody can delete.
+    let said = ended.lines.join("\n");
+    assert!(
+        said.starts_with(&plan.lines[..plan.lines.len() - 1].join("\n")),
+        "{said}"
+    );
+    assert!(
+        said.contains("stopped the fleet\nremoved config, logs and state"),
+        "{said}"
+    );
+    assert_eq!(ended.command, None);
+    assert_eq!((ended.state, ended.problem), (MachineJobState::Succeeded, None));
+    let host: HostInfoReply = ask(client, RpcMethod::HostInfo).await;
+    assert!(!host.setup_complete);
     daemon.end().await.unwrap();
 }

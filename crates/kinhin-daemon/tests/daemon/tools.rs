@@ -6,10 +6,15 @@ use kinhin_config::{DEFAULT_IMAGE, LINUX_IMAGE};
 use kinhin_daemon::{ContainerFindings, ImageFound, Programs, TartFindings, TartImage};
 use kinhin_domain::RuntimeHealth;
 use kinhin_schema::rpc::{
-    RpcMethod, RunnerImageState, RuntimeId, RuntimeToolHealth, RuntimesStatusReply, SetupStatusReply, SetupToolState,
+    PinImageReply, PinImageRequest, RpcMethod, RunnerImageState, RuntimeId, RuntimeToolHealth, RuntimesStatusReply,
+    SetupStatusReply, SetupToolState,
 };
 
-use crate::world::{CONFIG, World, ask};
+use wiremock::matchers::path;
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+use crate::calls::refusal;
+use crate::world::{CONFIG, World, ask, read};
 
 #[tokio::test]
 async fn the_tools_are_shown_before_there_is_a_config() {
@@ -113,5 +118,59 @@ async fn the_tools_are_those_of_the_config_also_while_it_is_refused() {
     for method in [RpcMethod::SetupStatus, RpcMethod::RuntimesStatus] {
         daemon.client.command(method, None).await.unwrap_err();
     }
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_base_image_is_pinned_to_what_its_registry_has() {
+    let registry = MockServer::start().await;
+    let token = ResponseTemplate::new(200).set_body_string(r#"{"token": "t"}"#);
+    Mock::given(path("/token")).respond_with(token).mount(&registry).await;
+    let digest = format!("sha256:{}", "a".repeat(64));
+    for (tag, answer) in [
+        (
+            "1",
+            ResponseTemplate::new(200).insert_header("Docker-Content-Digest", digest.as_str()),
+        ),
+        ("private", ResponseTemplate::new(401)),
+        ("broken", ResponseTemplate::new(500)),
+    ] {
+        let manifest = Mock::given(path(format!("/v2/me/base/manifests/{tag}")));
+        manifest.respond_with(answer).mount(&registry).await;
+    }
+    // It needs no config: a setup asks for it too.
+    let world = World::empty();
+    let daemon = world.start().await;
+    let host = registry.address().to_string();
+    let of = |tag: &str| PinImageRequest {
+        reference: format!("{host}/me/base:{tag}"),
+    };
+    let answer = daemon.client.command_with(RpcMethod::PinImage, &of("1")).await;
+    let pinned: PinImageReply = read(answer.unwrap());
+    assert_eq!(pinned.reference, format!("{host}/me/base:1@{digest}"));
+    assert_eq!(pinned.message, format!("Pinned to {digest}"));
+
+    let why = async |asked: PinImageRequest| refusal(&daemon.client, RpcMethod::PinImage, &asked).await;
+    let expected = format!("could not resolve a digest for {host}/me/base:broken: registry answered HTTP 500");
+    assert_eq!(why(of("broken")).await, expected);
+    let private = why(of("private")).await;
+    let expected = format!("'{host}/me/base:private' is not a public image on {host}");
+    assert!(private.starts_with(&expected), "{private}");
+    let pinned = why(PinImageRequest {
+        reference: pinned.reference,
+    })
+    .await;
+    assert!(
+        pinned.ends_with("already digest-pinned — there is nothing to resolve"),
+        "{pinned}"
+    );
+    let option = why(PinImageRequest {
+        reference: "--privileged".to_owned(),
+    })
+    .await;
+    assert_eq!(
+        option,
+        "'--privileged' is not a usable image reference: must not start with '-'"
+    );
     daemon.end().await.unwrap();
 }

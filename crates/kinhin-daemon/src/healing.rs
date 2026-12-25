@@ -18,12 +18,15 @@ use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{self, DoctorReplyCheck};
 use tokio_util::sync::CancellationToken;
 
-use crate::cache_sweep::is_deferred;
+use crate::cache_sweep::{BoundedCache, is_deferred};
 use crate::doctor::{check, container_checks, docker_checks, tart_checks};
 use crate::{ContainerFindings, Outside, TartFindings, Workshop};
 
 /// What a prune of Tart's cache says when the config wants none.
 const NO_BOUNDS: &str = "Tart's cache is not bounded";
+
+/// The same of the toolchain cache when all of it may stay.
+const NOTHING_OLD: &str = "the toolchain cache has nothing to remove";
 
 /// The setup of the fleet that a config describes.
 struct Setup {
@@ -124,14 +127,28 @@ impl Repairs for Setup {
     }
 
     async fn prune_pulled_images(&self, now: Timestamp, run: &CancellationToken) -> Result<String, Setback> {
-        let Some(images) = self.outside.pulled_images(&self.config) else {
-            return Ok(NO_BOUNDS.to_owned());
-        };
-        match images.prune(now, run).await {
-            Ok(done) => Ok(done.unwrap_or_else(|| NO_BOUNDS.to_owned())),
-            Err(error) if is_deferred(&error) => Err(Setback::Deferred(error.to_string())),
-            Err(error) => Err(Setback::Failed(error.to_string())),
-        }
+        prune(self.outside.pulled_images(&self.config), NO_BOUNDS, now, run).await
+    }
+
+    async fn prune_toolchain_cache(&self, now: Timestamp, run: &CancellationToken) -> Result<String, Setback> {
+        prune(self.outside.toolchain_downloads(&self.config), NOTHING_OLD, now, run).await
+    }
+}
+
+/// Prunes `cache`. `nothing` is the answer when that removes nothing.
+async fn prune(
+    cache: Option<Arc<dyn BoundedCache>>,
+    nothing: &str,
+    now: Timestamp,
+    run: &CancellationToken,
+) -> Result<String, Setback> {
+    let Some(cache) = cache else {
+        return Ok(nothing.to_owned());
+    };
+    match cache.prune(now, run).await {
+        Ok(done) => Ok(done.unwrap_or_else(|| nothing.to_owned())),
+        Err(error) if is_deferred(&error) => Err(Setback::Deferred(error.to_string())),
+        Err(error) => Err(Setback::Failed(error.to_string())),
     }
 }
 

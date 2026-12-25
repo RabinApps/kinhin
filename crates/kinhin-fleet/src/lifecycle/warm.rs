@@ -37,7 +37,7 @@ impl Fleet {
         let turn = cancel.run_until_cancelled(turn).await;
         turn.ok_or(LifecycleError::Cancelled)?;
         self.note_version(&id, &record).await;
-        let route = self.parts.settings.route_of(&record);
+        let route = self.route_of(&record).await;
         self.boot(&id, &record, &route, &cancel).await?;
         self.enter(&id, VmPhase::Warm);
         self.info(id.as_str(), "warm: it waits for a job");

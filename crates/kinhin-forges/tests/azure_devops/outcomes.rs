@@ -46,7 +46,7 @@ async fn a_job_is_found_by_its_request_or_by_its_agent() {
     let asked = connected.requests().await;
     assert_eq!(asked, vec![format!("{REQUESTS}?completedRequestCount=100"); 3]);
     let log = connected.rig.log();
-    let skipped = "warn azuredevops: skipped 1 job request(s) kinhin could not read";
+    let skipped = "warn azuredevops: skipped 1 job request kinhin could not read";
     assert!(log.contains(&skipped.to_owned()), "{log:?}");
 
     let of = async |name| connected.forge.job_outcome_of_instance(&instance(name)).await.unwrap();

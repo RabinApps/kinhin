@@ -38,6 +38,7 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.jobStatus, gated: false, request: PayloadSpec('JobStatusRequest', optional: true), response: PayloadSpec('JobStatusReply', optional: true)),
   MethodSpec(RpcMethod.logs, gated: false, response: PayloadSpec('LogEntries', optional: false)),
   MethodSpec(RpcMethod.pause, gated: true),
+  MethodSpec(RpcMethod.pinImage, gated: false, request: PayloadSpec('PinImageRequest', optional: false), response: PayloadSpec('PinImageReply', optional: false)),
   MethodSpec(RpcMethod.pinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
   MethodSpec(RpcMethod.ping, gated: false, response: PayloadSpec('PingReply', optional: false)),
   MethodSpec(RpcMethod.pipelineDetail, gated: false, request: PayloadSpec('VMDeleteRequest', optional: false), response: PayloadSpec('PipelineDetail', optional: true)),
@@ -1638,6 +1639,7 @@ final class DoctorReply {
     this.security,
     this.setupProblem,
     this.tokenChecks,
+    this.toolchainCache,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -1662,6 +1664,7 @@ final class DoctorReply {
       security: readOptional(object, 'security', DoctorReplySecurity.fromJson),
       setupProblem: readOptional(object, 'setupProblem', SetupProblem.fromJson),
       tokenChecks: readOptional(object, 'tokenChecks', listOf(DoctorReplyTokenCheck.fromJson)),
+      toolchainCache: readOptional(object, 'toolchainCache', DoctorReplyToolchainCache.fromJson),
     );
   }
 
@@ -1716,6 +1719,9 @@ final class DoctorReply {
   /// `tokenChecks`.
   final List<DoctorReplyTokenCheck>? tokenChecks;
 
+  /// `toolchainCache`.
+  final DoctorReplyToolchainCache? toolchainCache;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'alerts': ?alerts,
@@ -1735,6 +1741,7 @@ final class DoctorReply {
     'security': ?security,
     'setupProblem': ?setupProblem,
     'tokenChecks': ?tokenChecks,
+    'toolchainCache': ?toolchainCache,
   };
 }
 
@@ -2630,6 +2637,43 @@ final class DoctorReplyTokenCheck {
     'forge': forge,
     'message': message,
     'ok': ok,
+  };
+}
+
+/// `DoctorReplyToolchainCache`.
+final class DoctorReplyToolchainCache {
+  /// Creates the value from its fields.
+  const DoctorReplyToolchainCache({
+    required this.root,
+    required this.sharedWithRunners,
+    required this.totalBytes,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyToolchainCache.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyToolchainCache(
+      root: readField(object, 'root', readString),
+      sharedWithRunners: readField(object, 'sharedWithRunners', readBool),
+      totalBytes: readField(object, 'totalBytes', readInt),
+    );
+  }
+
+  /// `root`.
+  final String root;
+
+  /// `sharedWithRunners`.
+  final bool sharedWithRunners;
+
+  /// `totalBytes`.
+  final int totalBytes;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'root': root,
+    'sharedWithRunners': sharedWithRunners,
+    'totalBytes': totalBytes,
   };
 }
 
@@ -4282,10 +4326,15 @@ final class JobStartReply {
 final class JobStartRequest {
   /// Creates the value from its fields.
   const JobStartRequest({
+    this.arguments,
+    this.confirmation,
     this.image,
     required this.kind,
     this.method,
+    this.part,
     this.runtime,
+    this.scope,
+    this.timeoutSeconds,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -4293,12 +4342,23 @@ final class JobStartRequest {
   factory JobStartRequest.fromJson(Object? json) {
     final object = readObject(json);
     return JobStartRequest(
+      arguments: readOptional(object, 'arguments', listOf(readString)),
+      confirmation: readOptional(object, 'confirmation', readString),
       image: readOptional(object, 'image', readString),
       kind: readField(object, 'kind', MachineJobKind.fromJson),
       method: readOptional(object, 'method', readString),
+      part: readOptional(object, 'part', SandboxPart.fromJson),
       runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
+      scope: readOptional(object, 'scope', readString),
+      timeoutSeconds: readOptional(object, 'timeoutSeconds', readInt),
     );
   }
+
+  /// `arguments`.
+  final List<String>? arguments;
+
+  /// `confirmation`.
+  final String? confirmation;
 
   /// `image`.
   final String? image;
@@ -4309,15 +4369,29 @@ final class JobStartRequest {
   /// `method`.
   final String? method;
 
+  /// `part`.
+  final SandboxPart? part;
+
   /// `runtime`.
   final RuntimeId? runtime;
 
+  /// `scope`.
+  final String? scope;
+
+  /// `timeoutSeconds`.
+  final int? timeoutSeconds;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
+    'arguments': ?arguments,
+    'confirmation': ?confirmation,
     'image': ?image,
     'kind': kind,
     'method': ?method,
+    'part': ?part,
     'runtime': ?runtime,
+    'scope': ?scope,
+    'timeoutSeconds': ?timeoutSeconds,
   };
 }
 
@@ -4508,9 +4582,15 @@ extension type const MachineJobKind(String raw) {
   static const startContainerService = MachineJobKind('start_container_service');
   /// `prepare_image`.
   static const prepareImage = MachineJobKind('prepare_image');
+  /// `install_sandbox`.
+  static const installSandbox = MachineJobKind('install_sandbox');
+  /// `run_command`.
+  static const runCommand = MachineJobKind('run_command');
+  /// `reset`.
+  static const reset = MachineJobKind('reset');
 
   /// Every value this version knows.
-  static const List<MachineJobKind> known = [install, startContainerService, prepareImage];
+  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -4537,6 +4617,62 @@ extension type const MachineJobState(String raw) {
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
+}
+
+/// `PinImageReply`.
+final class PinImageReply {
+  /// Creates the value from its fields.
+  const PinImageReply({
+    required this.message,
+    required this.reference,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PinImageReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return PinImageReply(
+      message: readField(object, 'message', readString),
+      reference: readField(object, 'reference', readString),
+    );
+  }
+
+  /// `message`.
+  final String message;
+
+  /// `reference`.
+  final String reference;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'message': message,
+    'reference': reference,
+  };
+}
+
+/// `PinImageRequest`.
+final class PinImageRequest {
+  /// Creates the value from its fields.
+  const PinImageRequest({
+    required this.reference,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory PinImageRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return PinImageRequest(
+      reference: readField(object, 'reference', readString),
+    );
+  }
+
+  /// `reference`.
+  final String reference;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'reference': reference,
+  };
 }
 
 /// `PingReply`.
@@ -5180,6 +5316,8 @@ extension type const RpcMethod(String raw) {
   static const jobStart = RpcMethod('job_start');
   /// `job_status`.
   static const jobStatus = RpcMethod('job_status');
+  /// `pin_image`.
+  static const pinImage = RpcMethod('pin_image');
   /// `runtimes_status`.
   static const runtimesStatus = RpcMethod('runtimes_status');
   /// `setup_status`.
@@ -5208,7 +5346,7 @@ extension type const RpcMethod(String raw) {
   static const taskSetEnabled = RpcMethod('task_set_enabled');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -5719,6 +5857,25 @@ final class RuntimesStatusReply {
     'homebrew': homebrew,
     'tools': tools,
   };
+}
+
+/// `SandboxPart`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const SandboxPart(String raw) {
+  /// Reads the JSON form.
+  factory SandboxPart.fromJson(Object? json) => SandboxPart(readString(json));
+
+  /// `engine`.
+  static const engine = SandboxPart('engine');
+  /// `users`.
+  static const users = SandboxPart('users');
+
+  /// Every value this version knows.
+  static const List<SandboxPart> known = [engine, users];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
 }
 
 /// `SetupProblem`.

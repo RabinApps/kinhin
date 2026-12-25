@@ -962,6 +962,9 @@ pub struct DoctorReply {
     /// `tokenChecks`.
     #[serde(rename = "tokenChecks", skip_serializing_if = "Option::is_none")]
     pub token_checks: Option<Vec<DoctorReplyTokenCheck>>,
+    /// `toolchainCache`.
+    #[serde(rename = "toolchainCache", skip_serializing_if = "Option::is_none")]
+    pub toolchain_cache: Option<DoctorReplyToolchainCache>,
 }
 
 /// `DoctorReplyAlerts`.
@@ -1274,6 +1277,19 @@ pub struct DoctorReplyTokenCheck {
     pub message: String,
     /// `ok`.
     pub ok: bool,
+}
+
+/// `DoctorReplyToolchainCache`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyToolchainCache {
+    /// `root`.
+    pub root: String,
+    /// `sharedWithRunners`.
+    #[serde(rename = "sharedWithRunners")]
+    pub shared_with_runners: bool,
+    /// `totalBytes`.
+    #[serde(rename = "totalBytes")]
+    pub total_bytes: i64,
 }
 
 /// `DoctorRequest`.
@@ -2389,6 +2405,12 @@ pub struct JobStartReply {
 /// `JobStartRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct JobStartRequest {
+    /// `arguments`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Vec<String>>,
+    /// `confirmation`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub confirmation: Option<String>,
     /// `image`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
@@ -2397,9 +2419,18 @@ pub struct JobStartRequest {
     /// `method`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
+    /// `part`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<SandboxPart>,
     /// `runtime`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeId>,
+    /// `scope`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    /// `timeoutSeconds`.
+    #[serde(rename = "timeoutSeconds", skip_serializing_if = "Option::is_none")]
+    pub timeout_seconds: Option<i64>,
 }
 
 /// `JobStatusReply`.
@@ -2478,13 +2509,26 @@ pub enum MachineJobKind {
     StartContainerService,
     /// `prepare_image`.
     PrepareImage,
+    /// `install_sandbox`.
+    InstallSandbox,
+    /// `run_command`.
+    RunCommand,
+    /// `reset`.
+    Reset,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
 
 impl MachineJobKind {
     /// Every value this version knows.
-    pub const KNOWN: &[Self] = &[Self::Install, Self::StartContainerService, Self::PrepareImage];
+    pub const KNOWN: &[Self] = &[
+        Self::Install,
+        Self::StartContainerService,
+        Self::PrepareImage,
+        Self::InstallSandbox,
+        Self::RunCommand,
+        Self::Reset,
+    ];
 
     /// The value as it is written.
     #[must_use]
@@ -2493,6 +2537,9 @@ impl MachineJobKind {
             Self::Install => "install",
             Self::StartContainerService => "start_container_service",
             Self::PrepareImage => "prepare_image",
+            Self::InstallSandbox => "install_sandbox",
+            Self::RunCommand => "run_command",
+            Self::Reset => "reset",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2504,6 +2551,9 @@ impl From<String> for MachineJobKind {
             "install" => Self::Install,
             "start_container_service" => Self::StartContainerService,
             "prepare_image" => Self::PrepareImage,
+            "install_sandbox" => Self::InstallSandbox,
+            "run_command" => Self::RunCommand,
+            "reset" => Self::Reset,
             _ => Self::Unknown(raw),
         }
     }
@@ -2564,6 +2614,22 @@ impl From<MachineJobState> for String {
     fn from(value: MachineJobState) -> Self {
         value.as_str().to_owned()
     }
+}
+
+/// `PinImageReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PinImageReply {
+    /// `message`.
+    pub message: String,
+    /// `reference`.
+    pub reference: String,
+}
+
+/// `PinImageRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PinImageRequest {
+    /// `reference`.
+    pub reference: String,
 }
 
 /// `PingReply`.
@@ -2994,6 +3060,8 @@ pub enum RpcMethod {
     JobStart,
     /// `job_status`.
     JobStatus,
+    /// `pin_image`.
+    PinImage,
     /// `runtimes_status`.
     RuntimesStatus,
     /// `setup_status`.
@@ -3073,6 +3141,7 @@ impl RpcMethod {
         Self::JobCancel,
         Self::JobStart,
         Self::JobStatus,
+        Self::PinImage,
         Self::RuntimesStatus,
         Self::SetupStatus,
         Self::TaskAnalyze,
@@ -3138,6 +3207,7 @@ impl RpcMethod {
             Self::JobCancel => "job_cancel",
             Self::JobStart => "job_start",
             Self::JobStatus => "job_status",
+            Self::PinImage => "pin_image",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
             Self::TaskAnalyze => "task_analyze",
@@ -3205,6 +3275,7 @@ impl From<String> for RpcMethod {
             "job_cancel" => Self::JobCancel,
             "job_start" => Self::JobStart,
             "job_status" => Self::JobStatus,
+            "pin_image" => Self::PinImage,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
             "task_analyze" => Self::TaskAnalyze,
@@ -3620,6 +3691,49 @@ pub struct RuntimesStatusReply {
     pub homebrew: bool,
     /// `tools`.
     pub tools: Vec<RuntimeToolStatus>,
+}
+
+/// `SandboxPart`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum SandboxPart {
+    /// `engine`.
+    Engine,
+    /// `users`.
+    Users,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl SandboxPart {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Engine, Self::Users];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Engine => "engine",
+            Self::Users => "users",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for SandboxPart {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "engine" => Self::Engine,
+            "users" => Self::Users,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<SandboxPart> for String {
+    fn from(value: SandboxPart) -> Self {
+        value.as_str().to_owned()
+    }
 }
 
 /// `SetupProblem`.
@@ -4846,6 +4960,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: true,
         request: None,
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::PinImage,
+        gated: false,
+        request: Some(PayloadSpec::required("PinImageRequest")),
+        response: Some(PayloadSpec::required("PinImageReply")),
     },
     MethodSpec {
         method: RpcMethod::PinQueuedJob,

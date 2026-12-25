@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use kinhin_domain::Redactor;
+use kinhin_domain::{Redactor, counted};
 use kinhin_schema::rpc::{FleetStatus, RpcMethod, VmPhase};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
@@ -196,7 +196,8 @@ impl Restart<'_> {
             };
             let running = status.running_tasks.unwrap_or_default();
             if running != tasks && running > 0 {
-                let text = format!("waiting for {running} running task(s); --force restarts without waiting");
+                let runs = counted(running, "running task", "running tasks");
+                let text = format!("waiting for {runs}; --force restarts without waiting");
                 log.info("daemon", &text);
             }
             tasks = running;

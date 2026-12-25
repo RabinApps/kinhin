@@ -1,8 +1,9 @@
-//! Removes what kinhin keeps on this machine, for ever. `ResetEverything.swift`, without what this version does not make:
-//! Tart VMs and their images. The plan says so when there may be some.
+//! Removes what kinhin keeps on this machine, for ever. `ResetEverything.swift`, but it removes only the images
+//! of VMs that kinhin made, and no VM that an earlier daemon left. The plan says so when there may be some.
 //!
 //! [`Reset::plan`] only reads. Whoever calls [`Reset::execute`] has shown the user that plan and asked twice.
 
+mod images;
 mod plan;
 mod sandbox;
 
@@ -22,6 +23,9 @@ pub use plan::{ResetPlan, ResetScope};
 pub use sandbox::UsersUninstall;
 
 use crate::{Client, Error, InstalledDaemon, ServiceError, SetupError, Workshop};
+
+/// What the user types in the end, exactly. A client of the daemon sends it.
+pub const RESET_WORD: &str = "reset";
 
 /// Why nothing was reset, or not all of it.
 #[derive(Debug, thiserror::Error)]
@@ -109,15 +113,19 @@ impl Reset {
             if scope.includes_config() {
                 look_at_files(&workshop, &mut plan)?;
             }
-            if scope == ResetScope::All && plan.platform == Platform::MacOs {
-                look_at_virtual_machines(&workshop, path.as_deref(), &mut plan);
-            }
+            let may_have_vms = scope == ResetScope::All
+                && plan.platform == Platform::MacOs
+                && look_at_virtual_machines(&workshop, path.as_deref(), &mut plan);
             let may_have_users = [ResetScope::All, ResetScope::Sandbox].contains(&scope);
             plan.has_sandbox_users =
                 may_have_users && plan.platform == Platform::MacOs && workshop.os.metadata(&sandbox).is_ok();
-            Ok(plan)
+            Ok((plan, may_have_vms))
         });
-        look.await.map_err(ResetError::Broken).and_then(|plan| plan)
+        let (mut plan, may_have_vms) = look.await.map_err(ResetError::Broken).and_then(|found| found)?;
+        if may_have_vms {
+            self.look_at_images(&mut plan).await;
+        }
+        Ok(plan)
     }
 
     /// Removes what `plan` says. What cannot be removed does not end the reset, and is in the report.
@@ -148,6 +156,8 @@ impl Reset {
         } else if plan.scope == ResetScope::Sandbox {
             report.completed.push("no sandbox users installed".to_owned());
         }
+        // Before the config and the state go, which say where Tart is and which images kinhin made.
+        self.remove_images(&plan.images, &mut report).await;
         let (workshop, files) = (self.workshop.clone(), plan.config_files.clone());
         let kept = spawn_blocking(move || delete(&workshop, &files)).await;
         // The files go in two steps, and one line says whether both worked.
@@ -234,8 +244,8 @@ fn look_at_files(workshop: &Workshop, plan: &mut ResetPlan) -> Result<(), ResetE
     Ok(())
 }
 
-/// What a Mac may have that only the Swift command removes.
-fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, plan: &mut ResetPlan) {
+/// Whether a Mac may have VMs and images. Some of them only the Swift command removes.
+fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, plan: &mut ResetPlan) -> bool {
     let configured = match workshop.config() {
         Ok(config) => config.guest.tart_path,
         Err(SetupError::NoConfig(_)) => None,
@@ -245,10 +255,13 @@ fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, plan: &mu
         }
     };
     let configured = configured.as_deref().map(Path::new);
-    if configured.is_some() || executable::find(&*workshop.os, "tart", None, path, &[]).is_some() {
-        let text = "this version cannot remove Tart VMs and images; they stay (`kinhin cleanup --yes` removes them)";
+    let has_tart = configured.is_some() || executable::find(&*workshop.os, "tart", None, path, &[]).is_some();
+    if has_tart {
+        let text = "this version cannot remove Tart VMs that an earlier daemon left, nor images that kinhin did not make; \
+                    they stay (`kinhin cleanup --yes` removes them)";
         plan.problems.push(text.to_owned());
     }
+    has_tart
 }
 
 /// Whether `folder` can be emptied: it must not hold the user's home, as a wrong `KINHIN_SUPPORT_DIR` might. Not in Swift.

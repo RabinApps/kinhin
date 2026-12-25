@@ -95,15 +95,15 @@ use std::path::PathBuf;
 use kinhin_core::paths::Paths;
 
 pub use alerting::{AlertTestError, Tested};
-pub use cache_sweep::PulledImages;
+pub use cache_sweep::BoundedCache;
 pub use call::{Call, ConfigChange, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner};
 pub use client::{Client, document};
 pub use error::Error;
 pub use handler::{Answer, Handler, Refusal};
 pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
 pub use lock::DaemonLock;
-pub use machine_jobs::JobOutput;
-pub use reset::{Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
+pub use machine_jobs::{JobOutput, SandboxPart};
+pub use reset::{RESET_WORD, Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use service::{AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TokenKey, TransferError};
@@ -123,7 +123,7 @@ pub use kinhin_images::{
     RunnerFeeds, TartBake, TartBase, UpdateStatus, base_image_problem, plan_prune,
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
-pub use kinhin_runtimes::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+pub use kinhin_runtimes::{CachePrune, HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
 // For the same program, which on Linux also looks after a runner that stays outside its containers.
 #[cfg(target_os = "linux")]
 pub use kinhin_outside as outside;
@@ -138,7 +138,7 @@ pub use kinhin_runtimes::{
 };
 pub use workshop::{
     ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, NoRollback, Outside,
-    Rollback, SetupError, TartFindings, TartImage, ThisMachine, Workshop,
+    Rollback, SetupError, TartFindings, TartImage, ThisMachine, Workshop, megabytes,
 };
 
 /// The daemon's socket.

@@ -1,18 +1,23 @@
-//! What kinhin can install in Linux containers, and how. Everything else in `toolchains.specs` goes to mise as it is.
+//! What kinhin can install, and how. Everything else in `toolchains.specs` goes to mise as it is.
 
 use crate::container::CacheVariable;
+
+/// The name of a formula or a cask of Homebrew.
+pub(super) type Formula = &'static str;
 
 /// How a tool gets into an image.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Installer {
     /// With mise. This is what is installed when no version is named.
     Mise(&'static str),
+    /// With mise on Linux and with Homebrew on macOS.
+    MiseOrBrew(&'static str, Formula),
     /// A global npm package.
     Npm(&'static str),
     /// A Ruby gem.
     Gem(&'static str),
-    /// A Debian package.
-    Apt(&'static str),
+    /// A Debian package on Linux, and Homebrew's on macOS.
+    AptOrBrew(&'static str, Formula),
     /// The releases of this GitHub repository.
     Release(&'static str),
 }
@@ -63,8 +68,8 @@ impl Tool {
     /// Whether a version can be asked for.
     pub(super) const fn has_version(&self) -> bool {
         match self.installer {
-            Installer::Mise(_) | Installer::Npm(_) | Installer::Release(_) => true,
-            Installer::Gem(_) | Installer::Apt(_) => false,
+            Installer::Mise(_) | Installer::MiseOrBrew(..) | Installer::Npm(_) | Installer::Release(_) => true,
+            Installer::Gem(_) | Installer::AptOrBrew(..) => false,
         }
     }
 }
@@ -76,8 +81,8 @@ pub(super) enum Recipe {
     Flutter,
     /// A global npm package.
     Npm(&'static str),
-    /// Not at all: it is for macOS.
-    MacOs,
+    /// Not at all: React Native without Expo builds for iOS.
+    ReactNative,
 }
 
 /// Several tools under one name.
@@ -111,12 +116,20 @@ pub(super) fn find_tool(id: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.id == id)
 }
 
+/// The tool that is this formula of Homebrew.
+pub(super) fn find_formula(name: &str) -> Option<&'static Tool> {
+    TOOLS.iter().find(|tool| match tool.installer {
+        Installer::MiseOrBrew(_, formula) | Installer::AptOrBrew(_, formula) => formula == name,
+        _ => false,
+    })
+}
+
 /// The stack with this id.
 pub(super) fn find_stack(id: &str) -> Option<&'static Stack> {
     STACKS.iter().find(|stack| stack.id == id)
 }
 
-const fn cache(name: &'static str, subdirectory: &'static str) -> CacheVariable {
+pub(super) const fn cache(name: &'static str, subdirectory: &'static str) -> CacheVariable {
     CacheVariable { name, subdirectory }
 }
 
@@ -228,13 +241,13 @@ pub(super) static TOOLS: &[Tool] = &[
     Tool::new(
         "php",
         "PHP runtime: Homebrew on macOS, apt on Linux (no @version)",
-        Installer::Apt("php-cli"),
+        Installer::AptOrBrew("php-cli", "php"),
         "php --version",
     ),
     Tool::new(
         "dotnet",
         ".NET SDK (C#/F#/VB): brew cask on macOS, apt on Linux; no @version",
-        Installer::Apt("dotnet-sdk-10.0"),
+        Installer::AptOrBrew("dotnet-sdk-10.0", "dotnet-sdk"),
         "dotnet --list-sdks",
     )
     .caching(&[cache("NUGET_PACKAGES", "nuget")]),
@@ -365,13 +378,13 @@ pub(super) static TOOLS: &[Tool] = &[
     Tool::new(
         "yamllint",
         "YAML linter: Homebrew on macOS, apt on Linux (no @version)",
-        Installer::Apt("yamllint"),
+        Installer::AptOrBrew("yamllint", "yamllint"),
         "yamllint --version",
     ),
     Tool::new(
         "composer",
         "PHP dependency manager: Homebrew on macOS, apt on Linux (no @version)",
-        Installer::Apt("composer"),
+        Installer::AptOrBrew("composer", "composer"),
         "composer --version",
     ),
     Tool::new(
@@ -443,25 +456,25 @@ pub(super) static TOOLS: &[Tool] = &[
     Tool::new(
         "awscli",
         "AWS CLI v2: Homebrew on macOS, mise on Linux (no @version on macOS)",
-        Installer::Mise("awscli@latest"),
+        Installer::MiseOrBrew("awscli@latest", "awscli"),
         "aws --version",
     ),
     Tool::new(
         "gcloud",
         "Google Cloud SDK: Homebrew on macOS, mise on Linux (no @version on macOS)",
-        Installer::Mise("gcloud@latest"),
+        Installer::MiseOrBrew("gcloud@latest", "google-cloud-sdk"),
         "gcloud --version",
     ),
     Tool::new(
         "supabase",
         "Supabase CLI: Homebrew on macOS, mise on Linux (no @version on macOS)",
-        Installer::Mise("supabase@latest"),
+        Installer::MiseOrBrew("supabase@latest", "supabase"),
         "supabase --version",
     ),
     Tool::new(
         "flyctl",
         "Fly.io deploy CLI: Homebrew on macOS, mise on Linux (no @version on macOS)",
-        Installer::Mise("flyctl@latest"),
+        Installer::MiseOrBrew("flyctl@latest", "flyctl"),
         "flyctl version",
     ),
 ];
@@ -484,7 +497,7 @@ pub(super) static STACKS: &[Stack] = &[
     Stack {
         id: "react-native",
         summary: "Direct React Native (no Expo): watchman, CocoaPods, JDK 17 — add node yourself",
-        recipe: Recipe::MacOs,
+        recipe: Recipe::ReactNative,
         check: "watchman --version && pod --version && java -version",
         requires: None,
     },

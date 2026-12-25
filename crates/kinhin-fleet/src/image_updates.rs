@@ -19,7 +19,7 @@ use kinhin_core::os::Os;
 use kinhin_core::private_file::write_private_file;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{Timestamp, VmPhase};
-use kinhin_images::{Candidate, ImageError, UpdateStatus};
+use kinhin_images::{Candidate, ImageCache, ImageError, ProjectBake, ProjectImageLimits, UpdateStatus};
 use kinhin_plan::healing::{Signal, SignalKind};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
@@ -54,6 +54,28 @@ pub trait ImageSource: Send + Sync {
     /// Makes the image with the key `image` again from the base as the registry has it. When `cancel` is cancelled it
     /// leaves nothing behind, so the call must not be dropped.
     async fn update(&self, image: &str, cancel: &CancellationToken) -> Result<(), ImageError>;
+
+    /// The names of the images for projects from which a VM can start now.
+    async fn project_images(&self, cancel: &CancellationToken) -> Result<BTreeSet<String>, ImageError>;
+
+    /// Makes the image of `bake`. When `cancel` is cancelled it leaves nothing behind, so the call must not be dropped.
+    async fn bake_project(&self, bake: &ProjectBake, cancel: &CancellationToken) -> Result<(), ImageError>;
+
+    /// What the VMs of the image `name` get of the toolchain cache, if it was made with one.
+    async fn project_cache(&self, name: &str) -> Option<ImageCache>;
+
+    /// Notes that jobs ask for the images `names` at `now`.
+    async fn used_projects(&self, names: BTreeSet<String>, now: Timestamp);
+
+    /// Removes the images for projects that `limits` leave no place for, but none of `in_use`. Returns their names. The call
+    /// must not be dropped.
+    async fn prune_projects(
+        &self,
+        limits: ProjectImageLimits,
+        in_use: &BTreeSet<String>,
+        now: Timestamp,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<String>, ImageError>;
 
     /// Removes what an earlier kinhin left behind that was killed while it made an image. What fails is only logged.
     async fn sweep(&self);

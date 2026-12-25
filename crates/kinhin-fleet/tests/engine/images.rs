@@ -1,18 +1,20 @@
 //! Newer versions of what the image is made from. `FleetEngineImageUpdatesTests`.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_domain::{RuntimeError, VmPhase};
+use kinhin_domain::{RuntimeError, Timestamp, VmPhase};
 use kinhin_fleet::ImageSource;
 use kinhin_fleet::healing::{Outcome, SignalKind};
-use kinhin_images::{Candidate, ImageError, UpdateStatus};
+use kinhin_images::{Candidate, ImageCache, ImageError, ProjectBake, ProjectImageLimits, UpdateStatus};
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::healing::setup;
+use crate::project_images::TestProjects;
 use crate::scenarios;
 use crate::world::{Mode, Setup, World};
 
@@ -33,7 +35,7 @@ const NOTIFY: &str = "image_updates: {mode: notify}";
 const AUTO: &str = "image_updates: {mode: auto}";
 const AUTO_HOURLY: &str = "image_updates: {mode: auto, check_interval_hours: 1}";
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -56,6 +58,7 @@ pub struct TestImages {
     pub is_held: AtomicBool,
     /// A bake makes one image new, not all of them.
     pub is_one_by_one: AtomicBool,
+    pub projects: TestProjects,
 }
 
 impl Default for TestImages {
@@ -73,6 +76,7 @@ impl Default for TestImages {
             panics: AtomicBool::default(),
             is_held: AtomicBool::default(),
             is_one_by_one: AtomicBool::default(),
+            projects: TestProjects::default(),
         }
     }
 }
@@ -114,6 +118,40 @@ impl ImageSource for TestImages {
             return Some("sha256:old".to_owned());
         }
         lock(&self.baked).map(str::to_owned)
+    }
+
+    async fn project_images(&self, _cancel: &CancellationToken) -> Result<BTreeSet<String>, ImageError> {
+        match *lock(&self.projects.hidden) {
+            Some(why) => Err(ImageError::VmProvisioning(why.to_owned())),
+            None => Ok(lock(&self.projects.ready).clone()),
+        }
+    }
+
+    async fn bake_project(&self, bake: &ProjectBake, cancel: &CancellationToken) -> Result<(), ImageError> {
+        self.projects.bake(bake, cancel).await
+    }
+
+    async fn project_cache(&self, name: &str) -> Option<ImageCache> {
+        let bakes = lock(&self.projects.cached);
+        let bake = bakes.iter().find(|bake| bake.name() == name)?;
+        Some(ImageCache {
+            key: bake.key(),
+            toolchains: bake.toolchains.clone(),
+        })
+    }
+
+    async fn used_projects(&self, names: BTreeSet<String>, _now: Timestamp) {
+        *lock(&self.projects.used) = names;
+    }
+
+    async fn prune_projects(
+        &self,
+        limits: ProjectImageLimits,
+        in_use: &BTreeSet<String>,
+        _now: Timestamp,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<String>, ImageError> {
+        self.projects.prune(limits, in_use, cancel).await
     }
 
     async fn sweep(&self) {

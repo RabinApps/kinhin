@@ -4,6 +4,7 @@
 mod apple;
 mod config_file;
 mod docker;
+mod downloads;
 mod images;
 mod machine;
 #[cfg(not(target_os = "linux"))]
@@ -44,12 +45,13 @@ use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
-use crate::{JobOutput, Programs, PulledImages, ToolInstaller};
+use crate::{BoundedCache, JobOutput, Programs, ToolInstaller};
 
 pub use apple::ContainerFindings;
 pub(crate) use apple::{images as container_images, usual as usual_container};
 pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
+pub use downloads::megabytes;
 pub use images::{FollowedImage, Images, NoRollback, Rollback};
 pub use machine::ThisMachine;
 pub use tart::{TartFindings, TartImage};
@@ -181,7 +183,11 @@ pub trait Outside: Send + Sync {
 
     /// What Tart pulled, with the bounds of `tart_cache:` in `config`. `None` without any, and on another system than a
     /// Mac's.
-    fn pulled_images(&self, config: &Config) -> Option<Arc<dyn PulledImages>>;
+    fn pulled_images(&self, config: &Config) -> Option<Arc<dyn BoundedCache>>;
+
+    /// The downloads of toolchains that the VMs of `config` share, with the bounds of `toolchain_cache:`. `None` when it has no
+    /// VMs or `auto_prune: false`, and on another system than a Mac's.
+    fn toolchain_downloads(&self, config: &Config) -> Option<Arc<dyn BoundedCache>>;
 
     /// What is missing here for a runner that stays outside its Docker containers, with the command that helps. `None` when
     /// all is there.

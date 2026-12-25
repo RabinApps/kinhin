@@ -23,6 +23,8 @@ pub const MINIMUM_NODE: &str = "22.12";
 pub const USERS_TOOLS: &str = "/opt/homebrew/bin/brew install node ripgrep && PATH=\"/opt/homebrew/bin:$PATH\" \
                                /opt/homebrew/bin/npm install -g --prefix /opt/homebrew \
                                @anthropic-ai/sandbox-runtime@0.0.83";
+/// Installs or repairs the sandbox users of a Mac.
+pub const INSTALL_USERS: &str = r#"sudo "$(command -v kinhin)" sandbox setup"#;
 /// How long a program may take to tell its version.
 const ANSWER: Duration = Duration::from_secs(20);
 /// A manifest is no larger.

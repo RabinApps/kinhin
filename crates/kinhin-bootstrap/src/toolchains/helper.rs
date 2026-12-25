@@ -92,7 +92,9 @@ fn entries() -> Vec<Entry> {
             caches,
         }
     });
-    let stacks = STACKS.iter().filter(|stack| !matches!(stack.recipe, Recipe::MacOs));
+    let stacks = STACKS
+        .iter()
+        .filter(|stack| !matches!(stack.recipe, Recipe::ReactNative));
     let stacks = stacks.map(|stack| {
         let (body, caches) = script(&stacks_of(stack.id));
         Entry {

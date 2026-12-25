@@ -11,8 +11,6 @@ use super::super::root_files::{Done, ROOT, RootFiles, refused};
 
 /// Holds the list of what was installed, the locks and the home of each user.
 pub const USERS_ROOT: &str = "/private/var/kinhin-sandbox";
-/// Installs or repairs the sandbox users.
-pub const INSTALL_USERS: &str = r#"sudo "$(command -v kinhin)" sandbox setup"#;
 
 pub(super) const MANIFEST: &str = "/private/var/kinhin-sandbox/manifest.json";
 pub(super) const LOCKS: &str = "/private/var/kinhin-sandbox/locks";

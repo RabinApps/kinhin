@@ -479,7 +479,7 @@ impl TaskRunner {
     }
 
     /// Waits, and counts the time that the machine is asleep.
-    async fn wait(&self, time: Duration) {
+    pub(super) async fn wait(&self, time: Duration) {
         let start = self.clock.elapsed();
         loop {
             let left = time.saturating_sub(self.clock.elapsed().saturating_sub(start));

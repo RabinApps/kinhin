@@ -4,13 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp};
+use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp, ToolchainsConfig};
+use kinhin_images::{CacheOwner, ProjectBake};
 use kinhin_plan::scale::{IdleKey, Pins as PlannedPins};
+use tokio_util::sync::CancellationToken;
 
 use super::general::no_target;
 use super::queue::{Answer, Place, by_repo, merge, planned_date, queue_key, unassigned, waiting};
 use crate::fleet::{Fleet, Forges};
 use crate::pins::Pins;
+use crate::project_files::FileKey;
+use crate::project_images::{Order, Orders};
 use crate::refusals::Refusals;
 use crate::settings::{Settings, no_runner};
 use crate::status::QueuedJob;
@@ -38,6 +42,8 @@ struct Places<'a> {
     pins: Pins,
     /// The keys of the jobs that ask for a general name which no target can serve.
     nowhere: BTreeSet<String>,
+    /// The image for its project that each job gets, by its key.
+    projects: BTreeMap<String, String>,
 }
 
 impl Places<'_> {
@@ -67,11 +73,16 @@ impl Places<'_> {
             return nowhere(runtime, why);
         }
         let image = pools.image_for(asked).filter(|_| is_vm);
+        let project = self.project_image(account, job).filter(|_| is_vm);
         Place {
             runtime,
-            image: image.map(|pool| pool.image.clone()),
+            image: project.cloned().or_else(|| image.map(|pool| pool.image.clone())),
             unservable: None,
         }
+    }
+
+    fn project_image(&self, account: &str, job: &ForgeJob) -> Option<&String> {
+        self.projects.get(&queue_key(account, job))
     }
 
     /// What the plan needs to know about `jobs`, which are pinned: where each runs that can.
@@ -82,9 +93,16 @@ impl Places<'_> {
                 continue;
             }
             pins.runtimes.push(job.pool);
-            let pool = job.image.map(|image| self.settings.pools.of(job.pool, Some(&image)));
-            pins.images
-                .extend(pool.map(|pool| pool.vm_name().unwrap_or_default().to_owned()));
+            let pools = &self.settings.pools;
+            let name = |image: String| match pools.project_image(Some(&image)) {
+                Some(_) => image,
+                None => pools
+                    .of(job.pool, Some(&image))
+                    .vm_name()
+                    .unwrap_or_default()
+                    .to_owned(),
+            };
+            pins.images.extend(job.image.map(name));
         }
         pins
     }
@@ -108,7 +126,8 @@ impl Demand {
                     demand.unservable.insert(why);
                     continue;
                 }
-                let key = settings.key_for(job, runtime);
+                let project = places.project_image(account, job).map(IdleKey::image);
+                let key = project.or_else(|| settings.key_for(job, runtime));
                 let Some(key) = key.filter(|_| settings.runs(runtime) && !refusals.refuse(account, runtime)) else {
                     continue;
                 };
@@ -132,18 +151,26 @@ fn count((jobs, dates): &mut (i64, Vec<Timestamp>), job: &ForgeJob) {
 
 impl Fleet {
     /// What the forges ask for now. During a pause that is nothing, whatever waits.
-    pub(super) async fn poll_demand(self: &Arc<Self>, is_paused: bool) -> Demand {
+    pub(super) async fn poll_demand(self: &Arc<Self>, is_paused: bool, run: &CancellationToken) -> Demand {
         let forges = self.forges();
         if is_paused && !self.parts.settings.auto_resume {
             self.clear_attribution();
+            self.find_project_images(&Orders::default(), run).await;
             return Demand::default();
         }
         let (mut answers, failed) = self.read_queues(&forges).await;
         let nowhere = self.place_general_jobs(&mut answers);
+        let orders = if is_paused {
+            Orders::default()
+        } else {
+            self.orders(&forges, &answers).await
+        };
+        let projects = self.find_project_images(&orders, run).await;
         let places = Places {
             settings: &self.parts.settings,
             pins: self.board.pins(),
             nowhere,
+            projects,
         };
         let mut demand = Demand::new(&answers, failed, &places, &self.refusals());
         demand.pins = self.publish_queue(&answers, &demand, &places, is_paused);
@@ -160,6 +187,45 @@ impl Fleet {
         }
         self.attribute(&forges).await;
         demand
+    }
+
+    /// The images that the jobs in `answers` need for their projects. What the file of a repository asks for counts more than
+    /// the `toolchains:` of its project.
+    async fn orders(&self, forges: &Forges, answers: &[Answer]) -> Orders {
+        let settings = &self.parts.settings;
+        let served = answers.iter().filter(|answer| !answer.is_refused);
+        let jobs = served.flat_map(|answer| answer.jobs.iter().map(move |job| (answer, job)));
+        let jobs = jobs.filter_map(|(answer, job)| Some((answer, job, settings.project_of(&answer.account, job)?)));
+        let jobs: Vec<_> = jobs
+            .map(|(answer, job, (repository, project, base))| {
+                let file = project.repo_file.then(|| FileKey::of(&answer.account, repository, job));
+                // Whoever is not trusted must not write into a cache that others read.
+                let has_cache = project.share_cache && !job.is_untrusted();
+                let cache = has_cache.then(|| CacheOwner::new(&answer.server, repository));
+                let bake = move |toolchains: &ToolchainsConfig| ProjectBake {
+                    base: base.to_owned(),
+                    toolchains: toolchains.clone(),
+                    cache,
+                };
+                (queue_key(&answer.account, job), repository, project, bake, file)
+            })
+            .collect();
+        let wanted = jobs.iter().filter_map(|(_, _, _, _, file)| file.clone()).collect();
+        let files = self.project_files(forges, wanted).await;
+        let mut orders = Orders::default();
+        for (job, repository, project, bake, file) in jobs {
+            let file = file.and_then(|key| files.get(&key));
+            orders.problems.extend(file.and_then(|file| file.problem.clone()));
+            let asked = file.and_then(|file| file.toolchains.as_ref());
+            if let Some(toolchains) = asked.or(project.toolchains.as_ref()) {
+                orders.images.push(Order {
+                    job,
+                    repository: repository.to_owned(),
+                    bake: bake(toolchains),
+                });
+            }
+        }
+        orders
     }
 
     /// Asks every forge the same, a few at a time. The answers are in the order of the accounts.

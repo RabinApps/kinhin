@@ -20,6 +20,7 @@ mod buildkite;
 mod gitlab;
 mod strict;
 mod tart;
+mod toolchains;
 mod vm_image;
 
 /// Runs `script` over standard input, as the runtimes do.

@@ -8,6 +8,7 @@ use kinhin_core::credentials;
 use kinhin_core::host::{self, HostResources};
 use kinhin_domain::{AccountName, HostOs, Redactor};
 use kinhin_fleet::ForgeConnector;
+use kinhin_runtimes::ToolchainCache;
 use kinhin_schema::rpc::{self, DoctorReply, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem};
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
@@ -25,6 +26,7 @@ struct OnDisk {
     config: ConfigFound,
     tokens: TokenFindings,
     isolation: Option<isolation::OnDisk>,
+    toolchain_cache: Option<u64>,
 }
 
 impl Service {
@@ -136,6 +138,7 @@ impl Workshop {
             config,
             tokens,
             isolation,
+            toolchain_cache,
         } = found;
         let docker = self
             .outside
@@ -166,6 +169,8 @@ impl Workshop {
             docker,
             container,
             tart,
+            toolchain_cache,
+            toolchain_cache_path: self.paths.default_toolchain_cache().display().to_string(),
             isolation,
             tokens,
             token_checks,
@@ -185,6 +190,7 @@ impl Workshop {
             isolation: ours.map(|config| self.isolation_on_disk(config, &host)),
             host,
             tokens: self.examine_tokens(config.config()),
+            toolchain_cache: ToolchainCache::new(self.paths.default_toolchain_cache()).size(),
             config,
         }
     }

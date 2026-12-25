@@ -30,7 +30,7 @@ fn token() -> CancellationToken {
 /// A scratch VM that runs, and its address and what its key ran into.
 async fn started(runtime: &TartRuntime) -> Result<(String, Option<String>), RuntimeError> {
     let work = runtime.image_work()?;
-    work.start("ghcr.io/x/base:latest", &scratch(), &token()).await?;
+    work.start("ghcr.io/x/base:latest", &scratch(), None, &token()).await?;
     work.connect(&scratch(), &token()).await
 }
 
@@ -53,7 +53,9 @@ async fn a_scratch_vm_trusts_kinhin_and_no_password_before_anything_connects() {
         .parse()
         .unwrap();
     assert!(ended > 1_700_000_000, "{ended}");
-    work.start("ghcr.io/x/base:latest", &scratch(), &token()).await.unwrap();
+    work.start("ghcr.io/x/base:latest", &scratch(), None, &token())
+        .await
+        .unwrap();
     let connected = work.connect(&scratch(), &token()).await.unwrap();
     assert_eq!(connected, ("192.168.64.3".to_owned(), None));
     // Where nothing is started with the options of a sealed VM: this one downloads what goes into the image.
@@ -209,7 +211,7 @@ async fn each_step_can_be_cancelled() {
         mac.tool().next(fragment, [Answer::Hangs]);
         let runtime = mac.runtime();
         let work = runtime.image_work().unwrap();
-        work.start(IMAGE, &scratch(), &token()).await.unwrap();
+        work.start(IMAGE, &scratch(), None, &token()).await.unwrap();
         let (cancel, vm) = (token(), scratch());
         let (connected, ()) = tokio::join!(work.connect(&vm, &cancel), async {
             tokio::time::sleep(Duration::from_secs(3)).await;
@@ -543,7 +545,7 @@ async fn a_bake_that_ends_while_the_agent_is_silent_waits_no_longer() {
     mac.tool().always("authorized_keys", failure("no agent"));
     let runtime = mac.runtime();
     let work = runtime.image_work().unwrap();
-    work.start(IMAGE, &scratch(), &token()).await.unwrap();
+    work.start(IMAGE, &scratch(), None, &token()).await.unwrap();
     let (cancel, vm) = (token(), scratch());
     let (connected, ()) = tokio::join!(work.connect(&vm, &cancel), async {
         // Between two of its attempts.

@@ -10,7 +10,7 @@ use crate::accounts::Account;
 use crate::config::Config;
 use crate::error::Result;
 use crate::images::Image;
-use crate::projects;
+use crate::projects::Project;
 use crate::value::listed;
 
 impl Config {
@@ -38,7 +38,7 @@ impl Config {
     fn repository_isolation(&self, repository: &str) -> Option<IsolationMode> {
         let mut routes = self.runtimes.iter().flat_map(|runtimes| &runtimes.routes);
         let route = routes.find(|route| route.pattern.to_lowercase() == repository.to_lowercase());
-        let project = || projects::find(&self.projects, repository)?.isolation;
+        let project = || Project::of(&self.projects, repository)?.isolation;
         route.and_then(|route| route.isolation).or_else(project)
     }
 

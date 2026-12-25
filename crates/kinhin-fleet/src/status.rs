@@ -59,6 +59,8 @@ pub struct FleetStatus {
     pub records: Vec<VmRecord>,
     /// What needs attention, the newest last.
     pub alerts: Vec<Alert>,
+    /// Which images for projects are being made or could not be, while their jobs run in the usual one.
+    pub image_notice: Option<String>,
     /// Why the disk holds back new instances, if it does.
     pub disk_pressure_notice: Option<String>,
     /// What healing is doing: the open events, and the newest others.

@@ -31,6 +31,7 @@ async fn changes_run_one_after_another_and_nothing_else_waits_for_them() {
             RpcMethod::PipelineDetail
                 | RpcMethod::PipelineLog
                 | RpcMethod::ForgeProbe
+                | RpcMethod::PinImage
                 | RpcMethod::TaskDetail
                 | RpcMethod::TaskPreview
                 | RpcMethod::TaskLog

@@ -22,7 +22,7 @@ mod tools;
 pub(crate) use ephemeral::PerTaskUser;
 pub use ephemeral::{Ephemeral, EphemeralCommand, EphemeralEnd};
 pub use installer::{InstallOptions, Installer};
-pub use layout::{INSTALL_USERS, USERS_ROOT};
+pub use layout::USERS_ROOT;
 pub use machine::UsersMachine;
 pub(crate) use provisioner::Provisioner;
 pub(crate) use script::UserRun;

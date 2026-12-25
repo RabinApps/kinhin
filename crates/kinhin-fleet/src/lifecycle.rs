@@ -184,7 +184,7 @@ impl Worker {
             if entry != Entry::Claimed {
                 address = self
                     .fleet
-                    .boot(&self.id, &self.record, &self.route(), &self.cancel)
+                    .boot(&self.id, &self.record, &self.route().await, &self.cancel)
                     .await?;
             }
             self.fleet.follow_new(&self.id);

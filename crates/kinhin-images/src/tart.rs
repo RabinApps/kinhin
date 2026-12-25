@@ -4,12 +4,12 @@
 mod bake;
 mod base;
 mod inventory;
+mod project;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use kinhin_bootstrap::vm_image::VmSystem;
 use kinhin_config::{Guest, Image};
 use kinhin_domain::{ForgeId, InstanceNaming, RuntimeError, Timestamp, ToolchainsConfig};
 use kinhin_runtimes::{Error, Services, TartRuntime, VmSource};
@@ -31,7 +31,7 @@ pub struct TartBake {
     pub base: TartBase,
     /// Its name.
     pub target: String,
-    /// What else is installed, in Linux only.
+    /// What else is installed.
     pub toolchains: Option<ToolchainsConfig>,
     /// The path of a script that runs last, whatever the system. It replaces the two others.
     pub provision_script: Option<String>,
@@ -39,6 +39,8 @@ pub struct TartBake {
     pub macos_provision_script: Option<String>,
     /// The one for Linux.
     pub linux_provision_script: Option<String>,
+    /// The key of the image whose toolchain cache the install uses. Without it, everything is downloaded.
+    pub cache: Option<String>,
     /// How long each step may take.
     pub step_timeout: Duration,
 }
@@ -54,16 +56,9 @@ impl TartBake {
             provision_script: image.provision_script.clone(),
             macos_provision_script: guest.tart.macos_provision_script.clone(),
             linux_provision_script: guest.tart.linux_provision_script.clone(),
+            cache: None,
             step_timeout: step_timeout(guest.image_bake_timeout),
         }
-    }
-
-    fn check_toolchains(&self, system: Option<VmSystem>) -> Result<(), ImageError> {
-        let is_empty = self.toolchains.as_ref().is_none_or(|wanted| entries(wanted).is_empty());
-        if !is_empty && system == Some(VmSystem::MacOs) {
-            return Err(ImageError::MacToolchains(self.target.clone()));
-        }
-        Ok(())
     }
 }
 
@@ -189,7 +184,6 @@ impl TartImages {
         }
         // First, so that a wrong path does not come up after half an hour.
         let scripts = self.scripts(order).await?;
-        order.check_toolchains(order.base.system())?;
         if order.target.contains('/') {
             return Err(ImageError::VmProvisioning(format!(
                 "'{}' is the name of an image in a registry. An image that is made here needs a name without a '/'",

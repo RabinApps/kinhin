@@ -110,7 +110,7 @@ async fn an_answer_that_cannot_be_read_counts_as_acquired() {
     fake.forge.start_listeners().await;
     fake.until_seen("lastMessageId=0").await;
     assert_eq!(fake.names().await, ["job-11"]);
-    assert!(fake.logged("acquired 1 job(s) but could not read the reply"));
+    assert!(fake.logged("acquired 1 job but could not read the reply"));
     fake.forge.stop_listeners().await;
 }
 
@@ -144,7 +144,7 @@ async fn a_message_with_unknown_parts_does_not_come_again() {
     fake.forge.start_listeners().await;
     fake.until_seen("DELETE /queue/0").await;
     assert_eq!(fake.names().await, ["job-2"]);
-    let text = "warn scaleset: kinhin: message 0 has 1 part(s) that kinhin does not know; skipped";
+    let text = "warn scaleset: kinhin: message 0 has 1 part that kinhin does not know; skipped";
     assert!(
         fake.rig.log().iter().any(|line| line.eq_ignore_ascii_case(text)),
         "{:?}",

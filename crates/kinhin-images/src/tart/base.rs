@@ -1,7 +1,5 @@
 //! What an image for Tart is made from. `TartBaseImage.swift` and `ImagePreparer+BakedDigest.swift`.
 
-use kinhin_bootstrap::vm_image::VmSystem;
-
 /// Cirrus Labs publishes images for Tart with macOS and with Linux. Each has a user `admin` whom kinhin can reach.
 const REPOSITORY: &str = "ghcr.io/cirruslabs/";
 /// The base when the config names none.
@@ -45,12 +43,6 @@ impl TartBase {
     /// Whether it is another VM on this Mac.
     pub(crate) fn is_local(&self) -> bool {
         !self.reference.contains('/')
-    }
-
-    /// Its system, if the name tells.
-    pub(crate) fn system(&self) -> Option<VmSystem> {
-        let name = self.reference.strip_prefix(REPOSITORY)?;
-        name.starts_with("macos-").then_some(VmSystem::MacOs)
     }
 
     /// What Tart is told: the version `digest`, if that is known. Tart takes no name with both a tag and a digest.
@@ -121,18 +113,5 @@ mod tests {
         let pinned = TartBase::new("ghcr.io/x/base:latest@sha256:bb");
         assert_eq!(pinned.reference, "ghcr.io/x/base:latest");
         assert_eq!(pinned.digest.as_deref(), Some("sha256:bb"));
-    }
-
-    #[test]
-    fn only_the_name_of_a_published_mac_tells_its_system() {
-        let system = |name: &str| TartBase::new(name).system();
-        assert_eq!(system("ghcr.io/cirruslabs/macos-x:latest"), Some(VmSystem::MacOs));
-        for name in [
-            "ghcr.io/cirruslabs/ubuntu:latest",
-            "ghcr.io/me/macos-x:latest",
-            "macos-x",
-        ] {
-            assert_eq!(system(name), None);
-        }
     }
 }

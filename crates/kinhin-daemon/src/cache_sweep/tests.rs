@@ -50,7 +50,7 @@ struct Cache {
 }
 
 #[async_trait]
-impl PulledImages for Cache {
+impl BoundedCache for Cache {
     async fn prune(&self, _now: Timestamp, cancel: &CancellationToken) -> Result<Option<String>, RuntimeError> {
         self.calls.lock().unwrap().push(self.begin.elapsed().as_secs() / 60);
         match self.answer {
@@ -103,8 +103,9 @@ impl Bench {
     fn start(&self, stop: &CancellationToken) -> JoinHandle<()> {
         let (cache, runs) = (Arc::clone(&self.cache), Arc::clone(&self.runs));
         let sweep = Sweep {
+            what: "Tart's OCI cache",
             look: move || {
-                let cache: Arc<dyn PulledImages> = cache.clone();
+                let cache: Arc<dyn BoundedCache> = cache.clone();
                 runs.load(Ordering::SeqCst).then_some(cache)
             },
             os: self.os.clone(),

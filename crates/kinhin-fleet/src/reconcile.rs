@@ -64,10 +64,12 @@ impl Fleet {
         self.retire_warm().await;
         self.clean_up().await;
         self.offer_room();
+        // Before the queue is asked for, so that no job is sent to an image that goes.
+        self.prune_project_images(run).await;
         // A job that may run anywhere goes where an image is.
         self.find_unbuilt_pools().await;
         let is_paused = self.board.is_paused();
-        let demand = self.poll_demand(is_paused).await;
+        let demand = self.poll_demand(is_paused, run).await;
         // Asking for the queue may have shown what a server can do now.
         self.show_refusals();
         if !is_paused {

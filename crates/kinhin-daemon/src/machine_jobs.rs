@@ -1,10 +1,14 @@
 //! Long work on this machine that a client starts, follows and cancels: installing what runs jobs, starting the service of
-//! Apple's `container`, making an image. `InstallCoordinator.swift`, which does it in the app.
+//! Apple's `container`, making an image, running a command in the sandbox. `InstallCoordinator.swift`, which does the first
+//! three in the app.
 //!
 //! One goes on at a time, and it ends with the daemon. [`MachineJobs`] keeps what is known of the last few. What the work is
 //! comes from [`work`].
 
+mod command;
 mod output;
+mod reset;
+mod sandbox;
 mod watched;
 mod work;
 
@@ -23,6 +27,7 @@ use tokio_util::task::TaskTracker;
 use crate::dispatch::date;
 
 pub use output::JobOutput;
+pub use sandbox::SandboxPart;
 
 /// How many are remembered, for a client that asks for one after the next has started.
 const REMEMBERED: usize = 8;
@@ -268,6 +273,9 @@ pub(crate) const fn name(kind: &MachineJobKind) -> &'static str {
         MachineJobKind::Install => "installing a tool",
         MachineJobKind::StartContainerService => "starting the container service",
         MachineJobKind::PrepareImage => "making an image",
+        MachineJobKind::InstallSandbox => "setting up the sandbox",
+        MachineJobKind::RunCommand => "running a command",
+        MachineJobKind::Reset => "a reset",
         MachineJobKind::Unknown(_) => "long work",
     }
 }

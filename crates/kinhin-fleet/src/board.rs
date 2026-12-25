@@ -90,6 +90,7 @@ impl Board {
             forges: Vec::new(),
             records: Vec::new(),
             alerts: Vec::new(),
+            image_notice: None,
             disk_pressure_notice: None,
             // The engine fills it in.
             healing: HealingStatus {

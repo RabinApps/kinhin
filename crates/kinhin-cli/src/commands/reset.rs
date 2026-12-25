@@ -1,15 +1,12 @@
 //! `reset`. `ResetCommand.swift`.
 
 use kinhin_core::paths::Platform;
-use kinhin_daemon::{ResetPlan, ResetScope};
+use kinhin_daemon::{RESET_WORD, ResetPlan, ResetScope};
 use tokio::task::spawn_blocking;
 
 use crate::failure::{Failure, NEEDS_ATTENTION, USAGE};
 use crate::output::Output;
 use crate::process::{Input, Machine};
-
-/// What the user types in the end, exactly.
-const WORD: &str = "reset";
 
 /// Shows what goes, asks twice unless `is_confirmed`, and removes it. Exits with 1 when something was left behind.
 pub(super) async fn run(
@@ -103,8 +100,10 @@ async fn confirm(plan: &ResetPlan, input: &Input, output: &mut Output) -> bool {
     if !["y", "yes"].contains(&answer.as_str()) {
         return false;
     }
-    output.ask(&format!("Type {WORD} to erase the above (anything else cancels): "));
-    input.line().await.is_some_and(|answer| answer == WORD)
+    output.ask(&format!(
+        "Type {RESET_WORD} to erase the above (anything else cancels): "
+    ));
+    input.line().await.is_some_and(|answer| answer == RESET_WORD)
 }
 
 const fn next_steps(scope: ResetScope) -> &'static str {

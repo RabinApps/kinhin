@@ -20,12 +20,13 @@ mod start;
 mod status;
 mod task;
 mod telemetry;
+mod toolchains;
 mod update;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
 
-use crate::arguments::{AuthCommand, Command, ConfigCommand, SetupCommand, TelemetryCommand};
+use crate::arguments::{AuthCommand, Command, ConfigCommand, SetupCommand, TelemetryCommand, ToolchainsCommand};
 use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
@@ -71,6 +72,9 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
         Command::Sandbox { command } => sandbox::run(machine, command, output).await,
         Command::Task { command } => task::run(machine, command, output).await,
+        Command::Toolchains {
+            command: ToolchainsCommand::Prune { dry_run },
+        } => toolchains::prune(machine, dry_run, output).await,
         Command::Update(asked) => update::run(machine, asked, output).await,
         Command::KeychainVerify => keychain::verify(machine, output).await,
         Command::Version => {

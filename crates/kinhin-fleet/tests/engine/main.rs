@@ -27,6 +27,8 @@ mod outside;
 mod own_tokens;
 mod pipelines;
 mod placement;
+mod project_files;
+mod project_images;
 mod reclaim;
 mod runtime;
 mod scale_sets;

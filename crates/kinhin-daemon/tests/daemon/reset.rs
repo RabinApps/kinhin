@@ -17,6 +17,7 @@ use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, duplex, split};
 
+use crate::images::{has_call, made_for_projects, vms, with_tart, with_vms};
 use crate::world::{CONFIG, Door, World, ask};
 
 /// Where the unit is, below the folder of the configs.
@@ -226,17 +227,68 @@ async fn a_mac_can_have_more_than_this_version_removes() {
     let text = plan.describe();
     for part in [
         "\n  note: the config could not be read (config: ",
-        "\n  warning: this version cannot remove Tart VMs and images",
+        "\n  warning: this version cannot remove Tart VMs that an earlier daemon left",
+        "\n  warning: could not list the images of VMs (config: ",
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }
     assert!(plan.notes()[0].contains("the tart path came from the defaults"));
     let report = reset.execute(plan).await.unwrap();
-    assert_eq!(report.left_behind.len(), 1, "{report:?}");
+    assert_eq!(report.left_behind.len(), 2, "{report:?}");
 
     // A config that is not there is nothing to worry about.
     let plan = reset.plan(ResetScope::All).await.unwrap();
     assert_eq!(plan.notes(), [""; 0]);
+}
+
+/// Those for projects too, which Swift forgets. An image that kinhin did not make stays.
+#[tokio::test]
+async fn the_images_of_vms_that_kinhin_made_go_with_everything() {
+    let project = "vm-p0123456789abcdef";
+    let world = used();
+    let tart = with_tart(&world, &["vm", project], "image: vm\n");
+    made_for_projects(&world, project);
+    let reset = fresh(&world, Platform::MacOs);
+    let plan = reset.plan(ResetScope::All).await.unwrap();
+    let line = format!("\n  remove 1 image of VMs: {project}\n");
+    assert!(plan.describe().contains(&line), "{}", plan.describe());
+    let report = reset.execute(plan).await.unwrap();
+    assert!(
+        report.completed.contains(&"removed 1 image of VMs".to_owned()),
+        "{report:?}"
+    );
+    assert!(has_call(&tart, &["delete", project]) && !has_call(&tart, &["delete", "vm"]));
+
+    let used_by = ["vm", project, "kinhin-1797000000-00000001"];
+    for (answers, expected) in [
+        (
+            vec![vms(&used_by)],
+            "the image vm-p0123456789abcdef stays, because there are VMs of it: kinhin-",
+        ),
+        (
+            vec![vms(&used_by[..2]), Reply::fails(1, "no answer")],
+            "could not remove the images of VMs (",
+        ),
+    ] {
+        let world = used();
+        let tart = with_vms(&world, answers, "image: vm\n");
+        made_for_projects(&world, project);
+        let reset = fresh(&world, Platform::MacOs);
+        let report = run(&reset, ResetScope::All).await;
+        let is_said = report.left_behind.iter().any(|line| line.starts_with(expected));
+        assert!(is_said, "{report:?}");
+        assert!(!has_call(&tart, &["delete", project]));
+    }
+    let world = used();
+    let tart = with_tart(&world, &["vm", project], "image: vm\n");
+    made_for_projects(&world, project);
+    tart.on("delete", [Reply::fails(1, "busy")]);
+    let report = run(&fresh(&world, Platform::MacOs), ResetScope::All).await;
+    let is_said = report
+        .left_behind
+        .iter()
+        .any(|line| line.contains(project) && line.contains("busy"));
+    assert!(is_said, "{report:?}");
 }
 
 /// `SandboxUninstallTests`.

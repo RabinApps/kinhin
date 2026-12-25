@@ -174,6 +174,7 @@ impl Engine {
         lock(&self.fleet.held).clear();
         self.fleet.end_healing();
         self.fleet.end_following();
+        self.fleet.end_project_builds();
         self.fleet.board.change(|status| {
             status.running = false;
             status.start_retry_at = None;

@@ -1,18 +1,17 @@
 //! `baked-images.json`: what each image was made from. Ported from `BakedImageStore.swift`; both engines and the command
 //! write it, so it is read again before every use.
 
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::UNIX_EPOCH;
+use std::path::Path;
+use std::sync::Arc;
 
 use kinhin_core::clock::Clock;
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
-use kinhin_core::private_file::{create_private_directory, write_private_file};
-use kinhin_core::state_file::{Load, MAX_BYTES, load};
-use kinhin_domain::{Iso8601Date, Timestamp};
+use kinhin_domain::Iso8601Date;
 use serde::{Deserialize, Serialize};
-use tokio::task::spawn_blocking;
+
+use crate::project::ProjectImages;
+use crate::records::Records;
 
 /// How many versions of a base are remembered.
 const HISTORY: usize = 3;
@@ -38,38 +37,31 @@ pub struct BakedImage {
 /// The records.
 #[derive(Clone)]
 pub struct BakedImages {
-    parts: Arc<Parts>,
-}
-
-struct Parts {
-    os: Arc<dyn Os>,
-    clock: Arc<dyn Clock>,
-    log: Log,
-    file: PathBuf,
-    /// Held from reading to writing, so that two bakes in this process do not lose each other's record.
-    turn: Mutex<()>,
+    records: Records<BakedImage>,
+    projects: ProjectImages,
 }
 
 impl BakedImages {
     /// The records in the directory `state`.
     #[must_use]
     pub fn new(state: &Path, os: Arc<dyn Os>, clock: Arc<dyn Clock>, log: Log) -> Self {
+        let projects = ProjectImages::new(state, Arc::clone(&os), Arc::clone(&clock), log.clone());
         let file = state.join("baked-images.json");
-        let turn = Mutex::default();
         Self {
-            parts: Arc::new(Parts {
-                os,
-                clock,
-                log,
-                file,
-                turn,
-            }),
+            records: Records::new(file, "baked image", os, clock, log),
+            projects,
         }
+    }
+
+    /// The records of the images for single projects, which are in a file of their own.
+    #[must_use]
+    pub const fn projects(&self) -> &ProjectImages {
+        &self.projects
     }
 
     /// All of them. A file that cannot be read is moved aside, and counts as empty.
     pub async fn all(&self) -> Vec<BakedImage> {
-        self.blocking(Parts::read).await
+        self.records.all().await
     }
 
     /// The record of the image with this key.
@@ -105,13 +97,8 @@ impl BakedImages {
     /// Forgets `image`, which is gone.
     pub(crate) async fn forget(&self, image: &str) {
         let image = image.to_owned();
-        self.blocking(move |parts| {
-            let _turn = parts.turn.lock().unwrap_or_else(PoisonError::into_inner);
-            let mut records = parts.read();
-            records.retain(|record| record.image != image);
-            parts.write(&records);
-        })
-        .await;
+        let forget = move |records: &mut Vec<BakedImage>, _| records.retain(|record| record.image != image);
+        self.records.change(forget).await;
     }
 
     /// Replaces the record of `image` by the digests and toolchains that `change` makes of the one before. The digests of
@@ -123,9 +110,7 @@ impl BakedImages {
         change: impl FnOnce(Option<BakedImage>) -> (Vec<String>, Option<Vec<String>>) + Send + 'static,
     ) {
         let (image, source) = (image.to_owned(), source.to_owned());
-        self.blocking(move |parts| {
-            let _turn = parts.turn.lock().unwrap_or_else(PoisonError::into_inner);
-            let mut records = parts.read();
+        let replace = move |records: &mut Vec<BakedImage>, baked_at| {
             let place = records.iter().position(|record| record.image == image);
             let before = place.and_then(|place| records.get(place)).cloned().map(|mut before| {
                 if before.source != source {
@@ -134,7 +119,6 @@ impl BakedImages {
                 before
             });
             let (digests, toolchains) = change(before);
-            let Some(baked_at) = parts.now() else { return };
             let record = BakedImage {
                 image,
                 source,
@@ -146,54 +130,8 @@ impl BakedImages {
                 Some(before) => *before = record,
                 None => records.push(record),
             }
-            parts.write(&records);
-        })
-        .await;
-    }
-
-    /// Does `work`, which waits for the disk, where it holds up nothing else.
-    async fn blocking<T: Default + Send + 'static>(&self, work: impl FnOnce(&Parts) -> T + Send + 'static) -> T {
-        let parts = Arc::clone(&self.parts);
-        // It fails only when the process ends.
-        spawn_blocking(move || work(&parts)).await.unwrap_or_default()
-    }
-}
-
-impl Parts {
-    fn read(&self) -> Vec<BakedImage> {
-        let decode = |bytes: &[u8]| serde_json::from_slice(bytes);
-        match load(&*self.os, &self.file, self.clock.wall(), MAX_BYTES, decode) {
-            Load::Missing => Vec::new(),
-            Load::Loaded(records) => records,
-            Load::Corrupt(corrupt) => {
-                self.log.error("images", &corrupt.to_string());
-                if let Some(warning) = &corrupt.not_moved {
-                    self.log.warn("images", &warning.to_string());
-                }
-                Vec::new()
-            }
-        }
-    }
-
-    /// A record that is lost costs a baseline, not an image, so a failure is only logged.
-    fn write(&self, records: &[BakedImage]) {
-        // Everything in a record has a JSON form.
-        let bytes = serde_json::to_vec(records).unwrap_or_default();
-        // The first record can come before anything else has made the directory.
-        let folder = self.file.parent().unwrap_or(&self.file);
-        let written = create_private_directory(&*self.os, folder)
-            .and_then(|()| write_private_file(&*self.os, &bytes, &self.file));
-        if let Err(error) = written {
-            let text = format!("persisting {} baked image record(s) failed: {error}", records.len());
-            self.log.warn("images", &text);
-        }
-    }
-
-    /// The time, unless the clock is set to a year that no record can hold.
-    fn now(&self) -> Option<Iso8601Date> {
-        let since_1970 = self.clock.wall().duration_since(UNIX_EPOCH).unwrap_or_default();
-        let now = Timestamp::from_unix_seconds(since_1970.as_secs_f64()).ok();
-        now.map(Iso8601Date::from)
+        };
+        self.records.change(replace).await;
     }
 }
 

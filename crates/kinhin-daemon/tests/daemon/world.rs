@@ -17,8 +17,8 @@ use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram, HealingTimings,
-    ImageFound, Incoming, JobOutput, Listen, Outside, Programs, PulledImages, Stream, TartFindings, Terminal,
+    BoundedCache, Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram,
+    HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Stream, TartFindings, Terminal,
     ThisMachine, ToolInstaller, Workshop,
 };
 use kinhin_domain::{
@@ -70,7 +70,9 @@ pub struct TestOutside {
     /// What it finds of Tart, on a Mac.
     pub tart: Mutex<Option<TartFindings>>,
     /// What Tart pulled, with the bounds for it.
-    pub pulled: Mutex<Option<Arc<dyn PulledImages>>>,
+    pub pulled: Mutex<Option<Arc<dyn BoundedCache>>>,
+    /// The downloads of toolchains.
+    pub downloads: Mutex<Option<Arc<dyn BoundedCache>>>,
     pub panics: AtomicBool,
     /// Whether the runner agent of host mode is there, or why nobody knows.
     pub agent: Mutex<Result<bool, String>>,
@@ -159,8 +161,12 @@ impl Outside for TestOutside {
         None
     }
 
-    fn pulled_images(&self, _config: &Config) -> Option<Arc<dyn PulledImages>> {
+    fn pulled_images(&self, _config: &Config) -> Option<Arc<dyn BoundedCache>> {
         self.pulled.lock().unwrap().clone()
+    }
+
+    fn toolchain_downloads(&self, _config: &Config) -> Option<Arc<dyn BoundedCache>> {
+        self.downloads.lock().unwrap().clone()
     }
 
     async fn examine_tart(&self, _config: Option<&Config>) -> Option<TartFindings> {
@@ -442,6 +448,7 @@ impl World {
                 container: Mutex::default(),
                 tart: Mutex::default(),
                 pulled: Mutex::default(),
+                downloads: Mutex::default(),
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),
