@@ -1,9 +1,9 @@
 import KinhinKit
 
 // The user-facing fleet actions shared by every UI entry point (status-bar
-// menu, Fleet tab buttons): pending-state bookkeeping plus the failure alert.
-// App Intents use the throwing `perform`/`setPaused`/`deleteVM` directly,
-// since Shortcuts reports errors itself.
+// menu, Fleet tab buttons): the confirmation, pending-state bookkeeping and the
+// failure alert. App Intents use the throwing `perform`/`setPaused`/`deleteVM`
+// directly: a shortcut must run unattended, and Shortcuts reports errors itself.
 @MainActor
 extension FleetController {
     /// Starts the fleet. With nothing configured yet, Setup is the answer,
@@ -20,12 +20,25 @@ extension FleetController {
                 comment: "Alert title when starting the fleet fails"))
     }
 
+    /// Confirms, then stops the fleet.
     func userStop() {
-        run(
-            .stop,
-            failureTitle: String(
-                localized: "Couldn't stop the fleet", bundle: .l10n,
-                comment: "Alert title when stopping the fleet fails"))
+        let failureTitle = String(
+            localized: "Couldn't stop the fleet", bundle: .l10n,
+            comment: "Alert title when stopping the fleet fails")
+        guard
+            confirmCommand(
+                title: String(
+                    localized: "Stop the fleet?", bundle: .l10n, comment: "Confirmation title for stopping the fleet"),
+                message: String(
+                    localized:
+                        "This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead.",
+                    bundle: .l10n, comment: "Confirmation body for stopping the fleet"),
+                confirmTitle: String(
+                    localized: "Stop Fleet", bundle: .l10n, comment: "Destructive confirm button for stopping the fleet"
+                ),
+                destructive: true, failureTitle: failureTitle)
+        else { return }
+        run(.stop, failureTitle: failureTitle)
     }
 
     func userRequeueQueuedJobs(for forge: ForgeID) {
@@ -62,11 +75,26 @@ extension FleetController {
         }
     }
 
+    /// Confirms, then pauses the fleet. Resuming is the reversal, so it does not ask.
     func userSetPaused(_ paused: Bool) {
         let title =
             paused
             ? String(localized: "Couldn't pause the fleet", bundle: .l10n, comment: "Alert title when pausing fails")
             : String(localized: "Couldn't resume the fleet", bundle: .l10n, comment: "Alert title when resuming fails")
+        if paused {
+            guard
+                confirmCommand(
+                    title: String(
+                        localized: "Pause the fleet?", bundle: .l10n,
+                        comment: "Confirmation title for pausing the fleet"),
+                    message: String(
+                        localized: "Running jobs finish, but no new ones start until you resume.", bundle: .l10n,
+                        comment: "Confirmation body for pausing the fleet"),
+                    confirmTitle: String(
+                        localized: "Pause Fleet", bundle: .l10n, comment: "Confirm button for pausing the fleet"),
+                    failureTitle: title)
+            else { return }
+        }
         Task {
             do {
                 try await setPaused(paused)
@@ -79,7 +107,7 @@ extension FleetController {
     /// Confirms, then deletes the VM.
     func userDeleteVM(id: String) {
         guard
-            AlertKit.confirm(
+            confirmOnce(
                 title: String(localized: "Delete \(id)?", bundle: .l10n, comment: "Confirmation title; %@ is a VM id"),
                 message: String(
                     localized: "This stops the VM and removes it. Any job running on it is cancelled.", bundle: .l10n,
@@ -131,6 +159,35 @@ extension FleetController {
                         comment: "Alert title when dismissing a healing event fails; %@ is the event id (h-…)"))
             }
         }
+    }
+
+    // MARK: - Shared steps
+
+    /// Asks before a command that affects every runner; true means go ahead. Never asks when the answer would not
+    /// matter: with no backend the command goes on to its own "not set up" alert, and while another command runs it
+    /// is dropped.
+    private func confirmCommand(
+        title: String, message: String, confirmTitle: String, destructive: Bool = false, failureTitle: String
+    ) -> Bool {
+        guard service != nil else { return true }
+        guard pendingFleetAction == nil,
+            confirmOnce(title: title, message: message, confirmTitle: confirmTitle, destructive: destructive)
+        else { return false }
+        // A Shortcut can start a command while the alert is open. The user said yes, so say why nothing happens.
+        guard pendingFleetAction == nil else {
+            AlertKit.present(error: EngineError.fleetBusy, title: failureTitle)
+            return false
+        }
+        return true
+    }
+
+    /// `AlertKit.confirm`, but declined without asking while another fleet confirmation is open.
+    private func confirmOnce(title: String, message: String, confirmTitle: String, destructive: Bool) -> Bool {
+        guard !isConfirming else { return false }
+        isConfirming = true
+        defer { isConfirming = false }
+        return AlertKit.confirm(
+            title: title, message: message, confirmTitle: confirmTitle, destructive: destructive)
     }
 
     /// The pending flag is set before the task starts, so a second click in

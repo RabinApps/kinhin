@@ -181,6 +181,9 @@ def popovers():
     lib._remove("Isolation", 'c=>c.name.startsWith("Isolation · reach popover")')
     for i, (lang, rtl) in enumerate([("en", False), ("de", False), ("ar", True)]):
         lib.render(popover(lang, rtl), 1100 + i * 400, 460, f"popover {lang}")
+    # The renderer ignores a text's `align`, so the right-to-left popover is aligned here.
+    js("""const w=n=>{ if (n.type==="TEXT") n.textAlignHorizontal="RIGHT"; (n.children||[]).forEach(w); };
+w(figma.root.children.find(p=>p.name==="Isolation").children.find(f=>f.name==="Isolation · reach popover · ar")); return 1""")
 
 
 def new_task(lang, state):
