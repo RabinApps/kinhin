@@ -21,7 +21,9 @@ pub fn next_run(schedule: &TaskSchedule, after: Timestamp) -> Option<Timestamp> 
             let seconds = SignedDuration::from_secs(*seconds).as_secs_f64();
             Timestamp::from_unix_seconds(after.unix_seconds() + seconds).ok()
         }
-        TaskSchedule::Cron { expression, time_zone } => {
+        TaskSchedule::Cron {
+            expression, time_zone, ..
+        } => {
             let zone = TimeZone::get(time_zone).ok()?;
             let after = exact(after)?;
             let next = next_cron(expression, &zone, after);
@@ -48,7 +50,9 @@ pub fn count_runs(schedule: &TaskSchedule, first: Timestamp, through: Timestamp,
 #[must_use]
 pub fn describe_schedule(schedule: &TaskSchedule) -> String {
     match schedule {
-        TaskSchedule::Cron { expression, time_zone } => format!("{} ({time_zone})", expression.source()),
+        TaskSchedule::Cron {
+            expression, time_zone, ..
+        } => format!("{} ({time_zone})", expression.source()),
         TaskSchedule::Every(seconds) => format!("every {}", describe_seconds(*seconds)),
     }
 }
@@ -146,6 +150,7 @@ mod tests {
         TaskSchedule::Cron {
             expression: CronExpression::parse(expression).unwrap(),
             time_zone: zone.to_owned(),
+            is_zone_written: true,
         }
     }
 

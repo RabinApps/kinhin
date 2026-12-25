@@ -35,6 +35,12 @@ pub(super) fn empty_in_place(path: &str) -> io::Result<()> {
     })
 }
 
+/// Gives `place` the rights `mode`: what was opened, whatever has its name or is mounted on it by now.
+pub(super) fn set_mode(place: &OwnedFd, mode: u32) -> io::Result<()> {
+    let itself = format!("/proc/self/fd/{}", place.as_raw_fd());
+    set_permissions(itself, Permissions::from_mode(mode))
+}
+
 /// The way to read the folder that `place` stands for, with every right of its owner, and its file system, which has to
 /// be `expected`.
 fn own(place: &OwnedFd, expected: Option<u64>) -> io::Result<(OwnedFd, u64)> {
@@ -51,9 +57,7 @@ fn own_known(place: &OwnedFd, info: &Stat, expected: Option<u64>) -> io::Result<
     let owned = if mode & 0o700 == 0o700 {
         Ok(())
     } else {
-        // What was opened, whatever has its name by now.
-        let itself = format!("/proc/self/fd/{}", place.as_raw_fd());
-        set_permissions(itself, Permissions::from_mode(mode | 0o700))
+        set_mode(place, mode | 0o700)
     };
     owned.and_then(|()| {
         let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;

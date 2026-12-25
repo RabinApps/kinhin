@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 
 use crate::world::{Script, World};
 
-const CONFIG: &str = "\
+pub const CONFIG: &str = "\
 accounts: [{name: hub, forge: github, scope: acme/api}]
 docker: {image: runner}
 runtimes: {default: docker, tart: {enabled: false}}
@@ -116,7 +116,7 @@ fn stored(world: &World, file: &str) -> PathBuf {
     world.support().join("state").join("tasks").join(file)
 }
 
-fn with_tasks(tasks: &str) -> World {
+pub fn with_tasks(tasks: &str) -> World {
     let world = World::new();
     world.write("config.yaml", &format!("{CONFIG}tasks: [{tasks}]\n"));
     world
@@ -197,6 +197,18 @@ async fn a_task_is_added_to_the_config() {
         "added task 'secret' (run it with `kinhin task run secret`)\nstore each secret with `kinhin task set-secret \
          ITEM` before the first run\n"
     );
+}
+
+/// `TaskCommand.add` does that too, so that the task keeps its times on another machine.
+#[tokio::test]
+async fn a_cron_expression_is_written_with_the_time_zone_of_this_machine() {
+    let world = with_tasks("");
+    let add = ["task", "add", "a", "--run", "x", "--cron", "0 3 * * *", "--json"];
+    let added = world.run(&add).await;
+    let added: Value = serde_json::from_str(&added.stdout).unwrap();
+    let zone = added["schedule"]["timezone"].as_str().unwrap().to_owned();
+    let config = std::fs::read_to_string(world.support().join("config.yaml")).unwrap();
+    assert!(config.contains("timezone: ") && config.contains(&zone), "{config}");
 }
 
 #[tokio::test]
@@ -441,7 +453,7 @@ async fn a_run_without_a_daemon_ends_in_the_history() {
 }
 
 /// With the shell of the system. On Windows kinhin's own command looks after it.
-fn with_shell(name: &str, run: &str) -> World {
+pub fn with_shell(name: &str, run: &str) -> World {
     let mut world = with_tasks(&format!("{{name: {name}, run: {run}, isolation: none}}"));
     world.executable = || Ok(env!("CARGO_BIN_EXE_kinhin-rs").into());
     for name in ["SystemRoot", "PATH"] {
@@ -467,7 +479,7 @@ async fn a_run_in_a_terminal_shows_what_it_prints_at_once() {
     let mut world = with_shell("here", "echo one");
     world.shows_in_terminal = true;
     let shown = world.run(&["task", "run", "here"]).await;
-    assert!(shown.stdout.starts_with("one\n"), "{shown:?}");
+    assert_eq!(shown.stdout.lines().next(), Some("one"), "{shown:?}");
 }
 
 #[tokio::test]
@@ -505,6 +517,7 @@ async fn a_machine_that_is_not_set_up_right_runs_no_task() {
         &["task", "logs", "a"],
         &["task", "history"],
         &["task", "enable", "a"],
+        &["task", "check", "a"],
     ];
     // There is no config, then no name for the instances.
     for _ in 0..2 {

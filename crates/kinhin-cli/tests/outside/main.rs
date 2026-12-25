@@ -7,7 +7,7 @@
 mod machine;
 mod server;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use kinhin_daemon::Outside as _;
 use kinhin_domain::InstanceState;
@@ -29,6 +29,10 @@ async fn steps_run_in_containers_of_their_own() {
     let id = machine.start(&runtime).await;
     assert_eq!(runtime.state(&id).await.unwrap(), InstanceState::Running);
     assert!(runtime.keeps_runner_outside(&id));
+    let group = machine.group_of_helper(&id);
+    eprintln!("outside test: the helper is in the control group {group}");
+    let is_unit = group.ends_with(&format!("/kinhin-outside-{id}.service"));
+    assert_eq!(is_unit, Machine::has_systemd());
     assert_eq!(machine.containers(), [""; 0], "between two steps there is no container");
 
     // The disk is the one that docker.disk_gb asks for.
@@ -50,20 +54,83 @@ async fn steps_run_in_containers_of_their_own() {
     assert_eq!(later.existing_instance_ids().await.unwrap(), std::slice::from_ref(&id));
     assert_eq!(later.state(&id).await.unwrap(), InstanceState::Running);
 
-    // A runner that takes another step before it is replaced. The sandbox mounts each of its folders onto itself, so it
-    // cannot make them anew, and the helper takes the same folder for the one with the files of the step before. The
-    // Swift engine does the same. See "What is left of package 6" in docs/plans/rust-flutter/isolation-parity.md.
+    // The next step is there while the runner of the last one ends.
     let (code, output) = machine.server.step("echo again", STEP_TIME).await;
-    eprintln!("outside test: a second step of the same runner: {code} {output:?}");
-    assert_eq!((code, output.contains("kinhin refuses this")), (1, true));
-    assert!(machine.logs(&id).contains("folder of the one before"));
+    eprintln!("outside test: a second step: {code} {output:?}");
+    assert_eq!((code, output.trim()), (0, "again"), "{}", machine.logs(&id));
 
     let log = machine.exec(&later, &id, HOST_GUEST_JOBS).await;
     eprintln!("outside test: what the runner logged:\n{log}");
-    assert_eq!(log.matches("Completing step with result ").count(), 2);
+    assert_eq!(
+        log.matches("Completing step with result ").count(),
+        2,
+        "{}",
+        machine.logs(&id)
+    );
 
     later.teardown(&id).await.unwrap();
     assert_eq!(later.existing_instance_ids().await.unwrap(), []);
+    machine.assert_nothing_is_left();
+}
+
+/// Prints what a step finds that the one before could have left, and leaves some of each for the next one.
+const LOOK_AND_LEAVE: &str = "\
+shares='/Volumes/My Shared Files'
+echo files: $(find \"$shares\" /tmp /root -name mine | wc -l)
+echo processes: $(pgrep -x -f 'sleep 987654' | wc -l)
+echo variables: $(grep -c MINE /etc/zshenv)
+for place in \"$shares\"/artifact \"$shares\"/build \"$shares\"/cache \"$shares\"/ssh /tmp /root; do
+    echo mine > \"$place/mine\"
+done
+mkdir -p \"$shares/build/closed/inner\" && chmod 000 \"$shares/build/closed\"
+echo export MINE=1 >> /etc/zshenv
+(sleep 987654 &) >/dev/null 2>&1
+";
+const FOUND_NOTHING: &str = "files: 0\nprocesses: 0\nvariables: 0";
+
+/// Three steps in a row: one that fails, one that somebody cancels in the middle, and one that is well.
+#[tokio::test]
+#[ignore = "scripts/rust/outside-test.sh runs it"]
+async fn each_step_finds_nothing_of_the_ones_before() {
+    let machine = Machine::new("three").await;
+    let runtime = machine.runtime();
+    let id = machine.start(&runtime).await;
+    let (code, output) = machine.server.step(&format!("{LOOK_AND_LEAVE}exit 3"), STEP_TIME).await;
+    eprintln!("outside test: the first of three steps fails: {code} {output:?}");
+    assert_eq!((code, output.trim()), (3, FOUND_NOTHING), "{}", machine.logs(&id));
+
+    let given = Instant::now();
+    machine
+        .server
+        .give(&format!("{LOOK_AND_LEAVE}touch {FOLDER}/started; sleep 600"));
+    let started = machine.file_of_step(&id, "build/started");
+    eventually("the second step", || started.exists()).await;
+    eprintln!("outside test: the second step runs after {:?}", given.elapsed());
+    machine.server.cancel();
+    let (code, output) = machine.server.result(STEP_TIME).await;
+    eprintln!("outside test: the second is cancelled: {code} {output:?}");
+    assert_ne!(code, 0);
+    assert_eq!(output.trim(), FOUND_NOTHING);
+
+    let (code, output) = machine.server.step(LOOK_AND_LEAVE, STEP_TIME).await;
+    eprintln!("outside test: the third is well: {code} {output:?}");
+    assert_eq!((code, output.trim()), (0, FOUND_NOTHING), "{}", machine.logs(&id));
+    eventually("the end of the third runner", || {
+        machine.logs(&id).matches("started Atlassian's runner").count() == 4
+    })
+    .await;
+    assert_eq!(machine.containers(), [""; 0]);
+    assert_eq!(machine.mounts().len(), 1, "{:?}", machine.mounts());
+
+    let logs = machine.logs(&id);
+    assert_eq!(runtime.state(&id).await.unwrap(), InstanceState::Running);
+    assert!(!logs.contains("an earlier step is here: yes"), "{logs}");
+    assert_eq!(logs.matches("the runner was asked to end").count(), 3, "{logs}");
+    let log = machine.exec(&runtime, &id, HOST_GUEST_JOBS).await;
+    for result in ["FAILED", "STOPPED", "PASSED"] {
+        assert_eq!(log.matches(&format!("status={result}")).count(), 1, "{log}");
+    }
+    runtime.teardown(&id).await.unwrap();
     machine.assert_nothing_is_left();
 }
 

@@ -18,6 +18,7 @@ use kinhin_domain::{BuildKind, Secret, ShellResult, StepEnvironmentKind, StepPai
 use kinhin_outside::Error;
 use kinhin_outside::layout::Layout;
 use kinhin_outside::linux::helper::{Helper, Services, Times, read_spec};
+use kinhin_outside::linux::processes::is_alive;
 use kinhin_outside::linux::sockets::relay_command;
 use kinhin_outside::linux::volume::{Mounts, VolumeTools};
 use kinhin_outside::spec::{Spec, State};
@@ -35,6 +36,7 @@ use super::scratch;
 use crate::{SECRET, bundle, log, logged};
 
 /// Its first child is the sandbox and plays Java: it reads its secret, prints it, and waits for its end or for `finish`.
+/// With `over` it logs the end of a step and goes on, as the real one does.
 pub(super) const BUBBLEWRAP: &str = r#"#!/bin/sh
 root='@ROOT@'
 sh -c '
@@ -42,7 +44,13 @@ sh -c '
     IFS= read -r secret < "$1/control/arguments"
     printf "read %s\nand no end" "$secret"
     : > "$1/ready"
-    while [ ! -e "$1/finish" ]; do sleep 0.02; done
+    while [ ! -e "$1/finish" ]; do
+        if [ -e "$1/over" ]; then
+            rm "$1/over" "$1/ready"
+            printf "\\n[2026-12-24 21:28:34,844] Finished executing step. StepId{stepUuid={2}}\\n"
+        fi
+        sleep 0.02
+    done
     exit 3
 ' sh "$root" &
 wait $!
@@ -111,7 +119,10 @@ impl Network for NoNetwork {
 
 /// Counts how often it is deleted.
 #[derive(Default)]
-struct Steps(Mutex<u32>);
+struct Steps {
+    ends: Mutex<u32>,
+    stays: AtomicBool,
+}
 
 #[async_trait]
 impl StepEnvironment for Steps {
@@ -148,7 +159,10 @@ impl StepEnvironment for Steps {
     }
 
     async fn destroy(&self) -> Result<(), Error> {
-        *self.0.lock().unwrap() += 1;
+        *self.ends.lock().unwrap() += 1;
+        if self.stays.load(Ordering::SeqCst) {
+            return Err(Error::Step("the guest stays".to_owned()));
+        }
         Ok(())
     }
 }
@@ -292,7 +306,7 @@ async fn a_runner_runs_until_it_is_told_to_end() {
     );
     assert_eq!(shim("tart ip vm --wait 1".to_owned()).await, 0);
     assert_eq!(shim("tart delete vm".to_owned()).await, 0);
-    // The next step finds the same folder, and is refused.
+    // The next step would find the same folder, and is refused.
     assert_eq!(shim("tart clone image other".to_owned()).await, 1);
     // Its way to the internet is the relay.
     let mut relay = UnixStream::connect(bench.layout.relay_socket()).await.unwrap();
@@ -362,7 +376,7 @@ async fn a_runner_that_ends_by_itself_takes_its_step_with_it() {
     fs::write(format!("{}/finish", bench.layout.root()), "").unwrap();
     task.await.unwrap().unwrap();
     assert_eq!(bench.state().unwrap().ended, Some(true));
-    assert_eq!(*bench.steps.0.lock().unwrap(), 1);
+    assert_eq!(*bench.steps.ends.lock().unwrap(), 1);
     let said = logged(&bench.log);
     assert_eq!(
         said,
@@ -371,6 +385,69 @@ async fn a_runner_that_ends_by_itself_takes_its_step_with_it() {
             "Atlassian's runner ended by itself (exit 3)"
         ]
     );
+}
+
+/// The runner of a step, its sandbox, its disk and its guest are gone before those of the next one are made.
+#[tokio::test]
+async fn each_step_gets_a_runner_and_a_disk_of_its_own() {
+    let mut bench = Bench::new();
+    let (task, asked) = bench.spawn();
+    let mut earlier: Vec<Vec<u8>> = Vec::new();
+    for step in 1..=3 {
+        bench.until_up().await;
+        // Noted a little later.
+        let sandbox = || fs::read(bench.layout.sandbox_process()).ok();
+        let new = |note: Vec<u8>| (!earlier.contains(&note)).then_some(note);
+        bench.until(|_| sandbox().and_then(new).is_some()).await;
+        earlier.extend(sandbox());
+        let words = ["tart", "clone", "image", "vm"].map(str::to_owned);
+        let words: Vec<_> = iter::once(bench.layout.broker_socket()).chain(words).collect();
+        assert_eq!(relay_command(&words).await, 0, "{step}");
+        // What the runner and a step can write to.
+        let runner = format!("{}/{}", bench.layout.work(), crate::RUNNER);
+        for folder in [format!("{runner}/build"), runner, bench.layout.temporary()] {
+            let left = Path::new(&folder).join("left");
+            assert!(!left.exists(), "{step}: {folder}");
+            fs::write(left, "").unwrap();
+        }
+        if step < 3 {
+            fs::write(format!("{}/over", bench.layout.root()), "").unwrap();
+            bench.until(|_| sandbox_is_gone(earlier.last().unwrap())).await;
+        }
+    }
+    asked.cancel();
+    task.await.unwrap().unwrap();
+    assert_eq!(*bench.steps.ends.lock().unwrap(), 5);
+    let said = logged(&bench.log);
+    let count = |text: &str| said.iter().filter(|line| line.contains(text)).count();
+    assert_eq!((count("started Atlassian's runner"), count("a step is over")), (3, 2));
+    // The fleet reads there what the runners did.
+    assert_eq!(bench.runner_log().matches("Finished executing step.").count(), 2);
+}
+
+fn sandbox_is_gone(noted: &[u8]) -> bool {
+    !is_alive(&serde_json::from_slice(noted).unwrap())
+}
+
+#[tokio::test]
+async fn no_step_starts_while_something_of_the_last_one_is_left() {
+    let mut bench = Bench::new();
+    let (task, _asked) = bench.spawn();
+    bench.until_up().await;
+    bench.steps.stays.store(true, Ordering::SeqCst);
+    fs::write(format!("{}/over", bench.layout.root()), "").unwrap();
+    assert_eq!(task.await.unwrap().unwrap_err().to_string(), "the guest stays");
+
+    let mut bench = Bench::new();
+    let (task, _asked) = bench.spawn();
+    bench.until_up().await;
+    *bench.disk.fails.lock().unwrap() = Some("fusermount");
+    fs::write(format!("{}/over", bench.layout.root()), "").unwrap();
+    let why = task.await.unwrap().unwrap_err().to_string();
+    assert!(why.ends_with("its disk could not be unmounted"), "{why}");
+    let started = logged(&bench.log);
+    let started = started.iter().filter(|line| line.starts_with("started "));
+    assert_eq!(started.count(), 1);
 }
 
 #[tokio::test]
@@ -419,14 +496,28 @@ async fn a_start_that_fails_leaves_nothing() {
     let mut bench = Bench::new();
     script(
         Path::new(&bench.bubblewrap),
-        "#!/bin/sh\ntrap '' TERM\nwhile :; do read -r line < /dev/zero; done\n",
+        "#!/bin/sh\ntrap '' TERM\necho 'bwrap: no namespace' >&2\nwhile :; do read -r line < /dev/zero; done\n",
     );
-    bench.times.sandbox = Duration::from_millis(50);
+    bench.times.sandbox = Duration::from_millis(300);
     let why = bench.fails().await;
     assert!(
-        why.ends_with("the runner's sandbox did not start its first process"),
+        why.contains("did not start the runner's sandbox: 'bwrap: no namespace'. An ordinary user needs"),
         "{why}"
     );
+
+    // It made one, but that cannot be noted. The script starts nothing before that one, which would be taken for it.
+    let mut bench = Bench::new();
+    let (taken, starts) = (bench.layout.sandbox_process(), bench.folder.path().join("starts"));
+    let text = format!(
+        "#!/bin/sh\n: > '{}'\nwhile ! [ -d '{taken}' ]; do :; done\n(while :; do sleep 0.02; done) &\nwait\n",
+        starts.display()
+    );
+    script(Path::new(&bench.bubblewrap), &text);
+    let (task, _asked) = bench.spawn();
+    bench.until(|_| starts.exists()).await;
+    fs::create_dir(taken).unwrap();
+    let why = task.await.unwrap().unwrap_err().to_string();
+    assert!(!why.contains("did not start"), "{why}");
 }
 
 #[tokio::test]

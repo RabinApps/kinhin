@@ -63,6 +63,7 @@ pub(super) fn healthy() -> Exam {
         path: "/config.yaml".to_owned(),
         config: ConfigFound::Good(Box::new(config(""))),
         no_fleet: None,
+        file_problem: None,
         docker: DockerFindings {
             is_installed: true,
             health: Some(RuntimeHealth::Ready),
@@ -220,6 +221,9 @@ fn without_a_config_nothing_else_is_asked_of_it() {
         assert_eq!(row(&reply, "config"), (false, detail, Some(action)));
         assert_eq!(row(&reply, "daemon"), (false, "no config", None));
         assert_eq!(reply.checks.len(), 3);
+        assert_eq!((reply.security, reply.host_runtime), (None, None));
+        let unknown = ["hostRuntime", "security"].map(str::to_owned);
+        assert!(unknown.iter().all(|name| reply.not_checked.contains(name)));
         assert_eq!(
             (reply.docker, reply.capacity, reply.auth.accounts),
             (None, None, vec![])
@@ -654,4 +658,24 @@ fn apple_containers_are_looked_at_on_a_mac() {
         let reply = report(exam(os, &format!("{both}\n{more}")));
         assert_eq!(reply.capacity.unwrap().max_concurrent, slots, "{os:?} {more}");
     }
+}
+
+#[test]
+fn a_config_file_that_the_fleet_does_not_use_is_in_the_way() {
+    let exam = Exam {
+        file_problem: Some("unknown key 'x'".to_owned()),
+        ..healthy()
+    };
+    assert_eq!(row(&report(exam), "daemon"), (false, "unknown key 'x'", None));
+}
+
+#[test]
+fn host_mode_that_nobody_could_look_at_is_named() {
+    let route = "runtimes: {routes: [{pattern: a/b, runtime: host, consent: true, isolation: none}]}";
+    let exam = |more| Exam {
+        config: ConfigFound::Good(Box::new(config(more))),
+        ..healthy()
+    };
+    let is_named = |more| report(exam(more)).not_checked.contains(&"hostRuntime".to_owned());
+    assert_eq!([is_named(route), is_named("")], [true, false]);
 }

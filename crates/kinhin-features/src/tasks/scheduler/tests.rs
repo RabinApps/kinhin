@@ -265,3 +265,80 @@ async fn what_could_not_be_saved_is_saved_with_the_next_pass() {
     assert_eq!((store.states().len(), store.waiting().len()), (1, 1));
     daemon.stop().await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_check_runs_beside_its_task_and_leaves_its_times_alone() {
+    let prints = Script {
+        prints: vec!["KINHIN_CHECK run=started\nhello\n".to_owned()],
+        ..Script::default()
+    };
+    let daemon = Daemon::start(Bench::new([holds(), prints]), &[task("t")]);
+    daemon.scheduler.run_now("t").await.unwrap();
+    pass_time(1).await;
+    let given = BTreeMap::from([("item".to_owned(), Secret::new("typed".to_owned()))]);
+    let secret = kinhin_config::TaskSecret {
+        keychain: "item".to_owned(),
+        in_environment: true,
+    };
+    let checked = Task {
+        secrets: BTreeMap::from([("TOKEN".to_owned(), secret)]),
+        ..task("t")
+    };
+    let id = daemon.scheduler.check(checked, given).await.unwrap();
+    assert_eq!(daemon.scheduler.running(), 2);
+    assert_eq!(daemon.scheduler.check_progress(&id), CheckProgress::Running);
+    let mut running = daemon.scheduler.running.clone();
+    running.wait_for(|all| all.len() == 1).await.unwrap();
+    let report = format!("{:?}", daemon.scheduler.check_progress(&id));
+    assert!(
+        report.starts_with("Done(") && report.contains("run=started\\nhello\""),
+        "{report}"
+    );
+    assert_eq!(daemon.scheduler.check_progress("nope"), CheckProgress::Unknown);
+    let typed = daemon
+        .bench
+        .executor
+        .attempts
+        .lock()
+        .unwrap()
+        .last()
+        .map(|attempt| attempt.secrets.len());
+    assert_eq!(typed, Some(1));
+    // The task itself is still at its first run.
+    let again = daemon.scheduler.run_now("t").await;
+    assert_eq!(again, Err(RunRefusal::AlreadyRunning("t".to_owned())));
+    daemon.stop().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_check_can_be_stopped_and_can_break_off() {
+    let breaks = Script {
+        prints: vec!["PANIC".to_owned()],
+        ..Script::default()
+    };
+    let daemon = Daemon::start(Bench::new([holds(), breaks]), &[]);
+    let id = daemon.scheduler.check(task("new"), BTreeMap::new()).await.unwrap();
+    assert!(daemon.scheduler.cancel(&id));
+    pass_time(1).await;
+    let report = format!("{:?}", daemon.scheduler.check_progress(&id));
+    assert!(report.contains("run_status: Cancelled"), "{report}");
+
+    let id = daemon.scheduler.check(task("new"), BTreeMap::new()).await.unwrap();
+    pass_time(1).await;
+    assert_eq!(daemon.scheduler.check_progress(&id), CheckProgress::Unknown);
+    let scheduler = daemon.scheduler.clone();
+    daemon.stop().await;
+    assert_eq!(
+        scheduler.check(task("new"), BTreeMap::new()).await,
+        Err(RunRefusal::Stopping)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_check_starts_during_a_drain() {
+    let daemon = Daemon::start(Bench::new([]), &[]);
+    daemon.scheduler.drain(Duration::from_mins(1));
+    let refused = daemon.scheduler.check(task("new"), BTreeMap::new()).await;
+    assert_eq!(refused, Err(RunRefusal::Stopping));
+    daemon.stop().await;
+}

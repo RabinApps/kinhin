@@ -62,15 +62,10 @@ fn a_share_is_the_folder_where_it_belongs() {
     let folders = bench.shares.open(&[bench.ask("build"), bench.ask("cache")]).unwrap();
     let expected = ["build", "cache"].map(|name| {
         let path = bench.work(name);
-        let inode = fs::metadata(&path).unwrap().ino();
-        (name.to_owned(), path.to_str().unwrap().to_owned(), inode)
+        (name.to_owned(), path.to_str().unwrap().to_owned())
     });
-    let folders: Vec<_> = folders
-        .into_iter()
-        .map(|folder| (folder.name, folder.path, folder.inode))
-        .collect();
+    let folders: Vec<_> = folders.into_iter().map(|folder| (folder.name, folder.path)).collect();
     assert_eq!(folders, expected);
-    assert_eq!(bench.shares.inode("build"), Some(folders[0].2));
 
     let refused = |share: &Share| {
         let why = bench.shares.open(std::slice::from_ref(share)).unwrap_err().to_string();
@@ -100,7 +95,6 @@ fn a_share_is_the_folder_where_it_belongs() {
     fs::remove_dir(bench.work("cache")).unwrap();
     symlink("/etc", bench.work("cache")).unwrap();
     refused(&bench.ask("cache"));
-    assert_eq!(bench.shares.inode("cache"), None);
     let moved = bench.folder.path().join("moved");
     fs::rename(bench.shares.runner_work(), &moved).unwrap();
     symlink(&moved, bench.shares.runner_work()).unwrap();
@@ -123,7 +117,6 @@ fn a_guest_gets_a_copy_of_tmp() {
     for _ in 0..2 {
         let folders = bench.shares.open(&[bench.ask("tmp")]).unwrap();
         assert_eq!(Path::new(&folders[0].path), copy);
-        assert_eq!(Some(folders[0].inode), bench.shares.inode("tmp"));
         assert_eq!(names(&copy), ["inner", "link"]);
         assert_eq!(fs::read_link(copy.join("link")).unwrap(), Path::new("/etc/passwd"));
         assert_eq!(
@@ -206,7 +199,7 @@ fn the_logs_of_the_caches_go_back_and_nothing_else() {
 fn a_step_leaves_nothing_whatever_it_made() {
     let bench = Bench::new();
     let build = bench.work("build");
-    let inode = bench.shares.inode("build");
+    let inode = fs::metadata(&build).unwrap().ino();
     let outside = bench.folder.path().join("outside");
     fs::create_dir(&outside).unwrap();
     fs::write(outside.join("mine"), "").unwrap();
@@ -233,7 +226,7 @@ fn a_step_leaves_nothing_whatever_it_made() {
     bench.shares.discard().unwrap();
     assert_eq!(names(&build), Vec::<String>::new());
     // The runner's sandbox has this very folder mounted.
-    assert_eq!(bench.shares.inode("build"), inode);
+    assert_eq!(fs::metadata(&build).unwrap().ino(), inode);
     assert_eq!(names(&outside), ["mine"]);
     assert_eq!(names(bench.work("tmp")), ["script.sh"]);
 }

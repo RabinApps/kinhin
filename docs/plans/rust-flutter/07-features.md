@@ -86,8 +86,12 @@ The code is in `crates/kinhin-features/src/tasks`, and what it needs of the daem
 what the other left.
 
 The daemon saves and previews tasks (`task_save`, `task_preview`), see [rpc-protocol.md](../../rpc-protocol.md#saving-a-task).
-Missing are the templates, the analyzer of a file or folder and the check of a runner's tools, with `kinhin task analyze` and
-`kinhin task check`. The analyzer needs a port of `ProjectToolchainDetector` first.
+A client that sends the `revision` it read with `task_list` or `task_detail` gets `outcome: conflict` from `task_save` when the file
+was changed since, and nothing is saved. Without the field a save works as before.
+
+`task_analyze` proposes a task for a file or folder, and `task_check` starts a run that looks for the tools in the same sandbox as the
+task. `task_check_report` has the result, which the daemon keeps in memory only. The commands are `kinhin task analyze` and
+`kinhin task check`. Only the templates are missing.
 
 **Not ported.** A task that asks for one of these is recorded as failed with the name of what is missing. It never runs with less protection:
 
@@ -105,6 +109,10 @@ Missing are the templates, the analyzer of a file or folder and the check of a r
 - Processes that left the group of the script are stopped too, after a cancel or a timeout.
 - The time that the machine sleeps counts towards the timeout.
 - A daemon that ends stops its runs and records them as cancelled. In Swift they are found later, as interrupted.
+- The analyzer never runs git, since the settings of a repository can name programs. It reads `.git/config` itself, takes logins out
+  of the address, follows no link in the folder, and stops at 500 files and 16 MiB. Swift runs git and keeps the login.
+- A script that no shell can read, such as one in Python, comes with a warning. Swift puts it into `run` without one.
+- In a check, only what is printed before the task's own script starts counts as a tool. In Swift the script can overrule it.
 
 **Known gap:** a task waits for room among the instances of the fleet, but the Rust fleet does not count those of tasks yet. Both together can exceed what fits on the machine.
 

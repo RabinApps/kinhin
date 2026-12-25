@@ -4,7 +4,7 @@
 //! of the machine. The shell starts from an empty environment, so that no token of the daemon gets into a task. On Windows,
 //! which the Swift engine does not have, the shell is PowerShell.
 
-mod powershell;
+pub(super) mod powershell;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

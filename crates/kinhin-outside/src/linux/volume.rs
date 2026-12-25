@@ -14,10 +14,11 @@ use std::time::Duration;
 
 use kinhin_core::command::{Command, CommandRunner};
 use kinhin_core::os::{Os as _, SystemOs};
+use rustix::fs::OFlags;
 use rustix::process::{getegid, geteuid};
 use tokio_util::sync::CancellationToken;
 
-use super::empty::empty_in_place;
+use super::empty::{empty_in_place, open_without_links, set_mode};
 use crate::Error;
 use crate::disk::{make_file_system_arguments, mount_arguments};
 use crate::layout::Layout;
@@ -26,6 +27,9 @@ use crate::prerequisite::Find;
 
 const MAKE_TIME: Duration = Duration::from_mins(2);
 const UNMOUNT_TIME: Duration = Duration::from_mins(1);
+/// The rights of the folder that the disk is mounted on, while it is and while it is not.
+const OPEN: u32 = 0o700;
+const CLOSED: u32 = 0o500;
 /// The most of a tool's answer that a reason shows.
 const EXCERPT: usize = 500;
 
@@ -115,13 +119,20 @@ impl Volume {
         let (user, group) = (geteuid().as_raw(), getegid().as_raw());
         let make = make_file_system_arguments(&self.layout, user, group);
         self.run(&self.tools.make, make, "making the runner's disk").await?;
-        // It returns once the disk is mounted and goes on in the background.
-        let mount = mount_arguments(&self.layout);
-        self.run(&self.tools.mount, mount, "mounting the runner's disk").await?;
         let volume = self.layout.volume();
+        // `fusermount3` mounts only where an ordinary user may write. Nothing of the runner runs yet.
+        let folder = open_without_links(&volume, OFlags::PATH | OFlags::DIRECTORY);
+        let folder = folder.and_then(|folder| set_mode(&folder, OPEN).map(|()| folder))?;
+        let mount = mount_arguments(&self.layout);
+        // It returns once the disk is mounted and goes on in the background.
+        let mounted = self.run(&self.tools.mount, mount, "mounting the runner's disk").await;
+        // The folder below the disk, which has the name now.
+        let closed = set_mode(&folder, CLOSED).map_err(Error::from);
+        let said = mounted.and_then(|said| closed.map(|()| said))?;
         match self.mounts.left(&volume, self.layout.root())? {
-            Some(_) => fs::set_permissions(volume, Permissions::from_mode(0o700)).map_err(Error::from),
-            None => Err(self.unavailable("its disk was not mounted")),
+            Some(_) => fs::set_permissions(volume, Permissions::from_mode(OPEN)).map_err(Error::from),
+            // It ends well all the same.
+            None => Err(self.unavailable(format!("its disk was not mounted: {said}"))),
         }
     }
 
@@ -133,10 +144,10 @@ impl Volume {
             Ok(_) => empty_in_place(&volume),
             // Closed while nothing is mounted on it, so that nothing lands on the machine's disk through it: the runner
             // may write below it, and could not open it again.
-            Err(_) => fs::DirBuilder::new().mode(0o500).create(&volume),
+            Err(_) => fs::DirBuilder::new().mode(CLOSED).create(&volume),
         };
         emptied
-            .and_then(|()| fs::set_permissions(&volume, Permissions::from_mode(0o500)))
+            .and_then(|()| fs::set_permissions(&volume, Permissions::from_mode(CLOSED)))
             .and_then(|()| {
                 let mut new = File::options();
                 new.write(true).create_new(true).mode(0o600).open(self.layout.image())
@@ -190,18 +201,22 @@ impl Volume {
         Ok(())
     }
 
-    async fn run(&self, program: &PathBuf, arguments: Vec<String>, what: &str) -> Result<(), Error> {
+    /// Returns what `program` complained about.
+    async fn run(&self, program: &PathBuf, arguments: Vec<String>, what: &str) -> Result<String, Error> {
         let command = Command {
             timeout: MAKE_TIME,
             ..Command::new(program, arguments)
         };
         let done = self.runner.run(&command, &CancellationToken::new()).await;
-        let why = match done {
-            Ok(result) if result.succeeded() => return Ok(()),
-            Ok(result) => result.stderr.trim().chars().take(EXCERPT).collect(),
-            Err(error) => error.to_string(),
+        let (is_well, said) = match done {
+            Ok(result) => (result.succeeded(), result.stderr.trim().chars().take(EXCERPT).collect()),
+            Err(error) => (false, error.to_string()),
         };
-        Err(self.unavailable(format!("{what} failed: {why}")))
+        if is_well {
+            Ok(said)
+        } else {
+            Err(self.unavailable(format!("{what} failed: {said}")))
+        }
     }
 
     fn unavailable(&self, reason: impl Into<String>) -> Error {

@@ -143,8 +143,9 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Whether the environment is the store.
-    fn uses_environment(&self) -> bool {
+    /// Whether the environment is the store. That one keeps nothing longer than this program runs.
+    #[must_use]
+    pub fn uses_environment(&self) -> bool {
         is_environment_mode(cfg!(debug_assertions), &self.environment)
     }
 

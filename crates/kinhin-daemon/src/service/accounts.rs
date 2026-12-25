@@ -186,11 +186,16 @@ impl Workshop {
 
 /// The daemon and other commands can write the file too.
 pub(super) fn saved(outcome: &ConfigEditReplyOutcome) -> Result<(), Refusal> {
-    if *outcome == ConfigEditReplyOutcome::Conflict {
-        let text = "config.yaml was changed by someone else at the same moment, so nothing was saved. Try again";
-        return Err(Refusal::new(text));
+    match outcome {
+        ConfigEditReplyOutcome::Conflict => Err(conflict()),
+        ConfigEditReplyOutcome::Saved | ConfigEditReplyOutcome::Unchanged | ConfigEditReplyOutcome::Unknown(_) => {
+            Ok(())
+        }
     }
-    Ok(())
+}
+
+pub(super) fn conflict() -> Refusal {
+    Refusal::new("config.yaml was changed by someone else at the same moment, so nothing was saved. Try again")
 }
 
 #[cfg(unix)]

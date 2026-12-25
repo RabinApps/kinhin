@@ -72,19 +72,12 @@ impl Shares {
         let expected = format!("{}/{runner_folder}/{}", self.layout.linked_work(), share.name);
         let is_known = SHARE_NAMES.contains(&share.name.as_str()) && share.path == expected;
         let path = format!("{}/{}", self.runner_work, share.name);
-        let inode = own_folder(&path).filter(|_| is_known);
-        let inode = inode.ok_or_else(|| Error::refused(format!("sharing '{}'", shown(&share.path, 200))))?;
-        Ok(SharedFolder {
-            name: share.name.clone(),
-            path,
-            inode,
-        })
-    }
-
-    /// Which folder is there now under `name`.
-    #[must_use]
-    pub fn inode(&self, name: &str) -> Option<u64> {
-        own_folder(&format!("{}/{name}", self.runner_work))
+        if is_known && is_own_folder(&path) {
+            let name = share.name.clone();
+            Ok(SharedFolder { name, path })
+        } else {
+            Err(Error::refused(format!("sharing '{}'", shown(&share.path, 200))))
+        }
     }
 
     /// Empties what a step left in the folders that its guest could write to. `tmp` stays: the guest had only a copy,
@@ -94,9 +87,13 @@ impl Shares {
     /// Something cannot be removed.
     pub fn discard(&self) -> io::Result<()> {
         let mut names = SHARE_NAMES.iter().filter(|name| **name != TEMPORARY);
-        names.try_for_each(|name| match self.inode(name) {
-            Some(_) => empty_in_place(&format!("{}/{name}", self.runner_work)),
-            None => Ok(()),
+        names.try_for_each(|name| {
+            let path = format!("{}/{name}", self.runner_work);
+            if is_own_folder(&path) {
+                empty_in_place(&path)
+            } else {
+                Ok(())
+            }
         })
     }
 
@@ -142,12 +139,11 @@ impl Shares {
     }
 }
 
-/// The number of the folder at `path`, if it is one of this user's and nothing on the way to it is a link.
-fn own_folder(path: &str) -> Option<u64> {
-    let place = open_without_links(path, OFlags::PATH | OFlags::DIRECTORY).ok()?;
-    let info = File::from(place).metadata().ok();
-    let own = info.filter(|info| info.uid() == rustix::process::geteuid().as_raw());
-    own.map(|info| info.ino())
+/// Whether the folder at `path` is one of this user's, with no link on the way to it.
+fn is_own_folder(path: &str) -> bool {
+    let place = open_without_links(path, OFlags::PATH | OFlags::DIRECTORY);
+    let info = place.and_then(|place| File::from(place).metadata());
+    info.is_ok_and(|info| info.uid() == rustix::process::geteuid().as_raw())
 }
 
 /// Opens a plain file whose path has no link in it.

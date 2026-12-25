@@ -258,8 +258,11 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
   and runner. Run it after a change to `crates/kinhin-outside`. It needs root. Its first lines list the options.
 - `scripts/rust/container-test.sh` runs the Apple container runtime over the real `container` of a Mac: its life cycle, a strict
   container with its firewall and its own network, and what strict refuses. Run it after a change to
-  `crates/kinhin-runtimes/src/apple` or `firewall`. It needs Apple silicon, macOS 26 and a started container system. Nobody
-  has run it yet: it was written on Linux.
+  `crates/kinhin-runtimes/src/apple` or `firewall`. It needs Apple silicon, macOS 26 and a started container system. It
+  passed on macOS 27 on 2026-12-24.
+- `KINHIN_TART_IMAGE=NAME scripts/rust/tart-test.sh` does the same for the Tart runtime over the real `tart`. Run it after a
+  change to `crates/kinhin-runtimes/src/tart`. It needs Apple silicon, Tart and Softnet. Nobody has run it yet: it was
+  written on Linux.
 - `unsafe` is not allowed. Each crate root starts with `#![forbid(unsafe_code)]`.
 - `deny.toml` lists the licenses a dependency may have. Two versions of one crate give a warning.
 

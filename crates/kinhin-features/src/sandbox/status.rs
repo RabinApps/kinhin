@@ -37,7 +37,7 @@ pub struct ProfileReach {
 pub struct SandboxStatus {
     /// What the sandbox needs. When all of it is there, whether it holds.
     pub checks: Vec<Check>,
-    /// The command that installs all of it. `None` where there is no sandbox.
+    /// The command that installs what is missing. `None` when nothing is, and where there is no sandbox.
     pub install_command: Option<&'static str>,
     /// The profiles that a task can choose here. `None` where there is no sandbox.
     pub profiles: Option<Vec<ProfileReach>>,
@@ -75,9 +75,10 @@ impl Sandbox {
             HostOs::Windows => &[],
         };
         let is_known = self.system != HostOs::Windows;
+        let needs_install = checks.iter().any(Check::needs_install);
         SandboxStatus {
             checks,
-            install_command: is_known.then(|| install_command(self.system)),
+            install_command: needs_install.then(|| install_command(self.system)),
             profiles: is_known.then(|| {
                 profiles
                     .iter()

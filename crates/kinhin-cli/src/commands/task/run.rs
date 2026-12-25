@@ -4,6 +4,7 @@ use std::pin::pin;
 
 use kinhin_config::Task;
 use kinhin_core::host;
+use kinhin_core::log::LogWriter;
 use kinhin_daemon::Workshop;
 use kinhin_features::tasks::{PendingRun, RunEvent, RunRecord, RunStatus, RunTrigger, StoreError, placement};
 use serde::Serialize;
@@ -46,17 +47,12 @@ pub(super) async fn run(machine: Machine, name: &str, is_json: bool, output: &mu
         }
         return Ok(0);
     }
-    let log = workshop.log.clone();
-    let writing = spawn_blocking(|| writer.run());
-    let record = run_here(&workshop, &task, ended, |text| {
+    let running = run_here(&workshop, &task, ended, |text| {
         if !is_json {
             output.print_task_text(text);
         }
-    })
-    .await;
-    log.close();
-    // The log is where one would say that writing it failed.
-    drop(writing.await);
+    });
+    let record = with_log(&workshop, writer, running).await;
     output.end_task_text();
     if is_json {
         output.print_json(&record);
@@ -85,15 +81,30 @@ async fn run_here(workshop: &Workshop, task: &Task, ended: EndRequest, mut show:
             show(text);
         }
     };
-    let mut running = pin!(runner.run(task, asked, &cancel, &mut on_event));
+    until_ended(runner.run(task, asked, &cancel, &mut on_event), ended, &cancel).await
+}
+
+/// Does `work`, and cancels it when the process is asked to end. It then still ends what the task runs in.
+pub(super) async fn until_ended<T>(work: impl Future<Output = T>, ended: EndRequest, cancel: &CancellationToken) -> T {
+    let mut work = pin!(work);
     tokio::select! {
         biased;
-        record = &mut running => record,
+        done = &mut work => done,
         () = ended => {
             cancel.cancel();
-            running.await
+            work.await
         }
     }
+}
+
+/// Does `work`, and returns once what it logged is written.
+pub(super) async fn with_log<T>(workshop: &Workshop, writer: LogWriter, work: impl Future<Output = T>) -> T {
+    let writing = spawn_blocking(|| writer.run());
+    let done = work.await;
+    workshop.log.close();
+    // The log is where one would say that writing it failed.
+    drop(writing.await);
+    done
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "for `map_err`")]

@@ -16,6 +16,7 @@ use kinhin_schema::rpc::{
 use tokio::task::spawn_blocking;
 
 use super::Tasks;
+use super::config::Good;
 use crate::fleet_status::number;
 use crate::{Answer, Refusal};
 
@@ -28,7 +29,8 @@ impl Tasks {
     pub(crate) async fn list(&self) -> Result<Answer, Refusal> {
         self.look(|tasks| {
             let now: Timestamp = tasks.clock.wall().into();
-            let known = tasks.known()?;
+            let Good { config, revision } = tasks.known()?;
+            let known = &config.tasks;
             let histories: Vec<_> = known.iter().map(|task| tasks.store.history(&task.name)).collect();
             let recent = histories.iter().flatten();
             let recent: Vec<_> = recent
@@ -47,6 +49,7 @@ impl Tasks {
                 local_time_zone: Machine::time_zone(),
                 missed: count(&|run| run.status == RunStatus::Missed),
                 missed_run: missed_run.map(|run| shown.run(run)),
+                revision: Some(revision),
                 succeeded: count(&|run| run.status == RunStatus::Succeeded),
                 tasks: known
                     .iter()
@@ -62,7 +65,8 @@ impl Tasks {
 
     pub(crate) async fn detail(&self, name: String) -> Result<Answer, Refusal> {
         self.look(move |tasks| {
-            let task = tasks.named(&name)?;
+            let known = tasks.known()?;
+            let task = named(&known, &name)?;
             let runs = tasks.store.history(&name);
             let (mut stored, mut problem) = (Vec::new(), None);
             for secret in task.secrets.values() {
@@ -76,10 +80,11 @@ impl Tasks {
             stored.dedup();
             let shown = Shown::new(tasks);
             Answer::with(&TaskDetailReply {
+                revision: Some(known.revision.clone()),
                 runs: runs.iter().map(|run| shown.run(run)).collect(),
                 secrets_problem: problem,
                 stored_secrets: stored,
-                summary: shown.summary(&task, &runs),
+                summary: shown.summary(task, &runs),
             })
         })
         .await
@@ -89,7 +94,11 @@ impl Tasks {
         self.look(move |tasks| {
             // Only of a run that is recorded: the id is part of a path.
             let known = tasks.known()?;
-            let mut runs = known.iter().filter_map(|task| tasks.store.run(&task.name, Some(&id)));
+            let mut runs = known
+                .config
+                .tasks
+                .iter()
+                .filter_map(|task| tasks.store.run(&task.name, Some(&id)));
             let run = runs.next().filter(|_| !id.is_empty()).ok_or_else(|| no_run(&id))?;
             // One that did not take place, or has not printed yet, has none.
             let text = tasks.store.read_log(&run.id).unwrap_or_default();
@@ -108,7 +117,7 @@ impl Tasks {
     pub(crate) async fn run(&self, name: &str) -> Result<(), Refusal> {
         let asked = name.to_owned();
         let look = self.look(move |tasks| {
-            let placed = placement(&tasks.named(&asked)?, host::OS);
+            let placed = placement(named(&tasks.known()?, &asked)?, host::OS);
             let placed = placed.map(|_| Answer::empty());
             placed.map_err(|why| Refusal::new(why.to_string()))
         });
@@ -128,7 +137,7 @@ impl Tasks {
 
     pub(crate) async fn set_enabled(&self, name: String, is_enabled: bool) -> Result<(), Refusal> {
         let set = self.look(move |tasks| {
-            tasks.named(&name)?;
+            named(&tasks.known()?, &name)?;
             let written = tasks.store.set_enabled(&name, is_enabled);
             written
                 .map(|()| Answer::empty())
@@ -147,17 +156,17 @@ impl Tasks {
         reading.await.map_err(Refusal::from).and_then(|answer| answer)
     }
 
-    /// The tasks of the last good config: those are the ones that run.
-    fn known(&self) -> Result<Vec<Task>, Refusal> {
+    /// The last good config: its tasks are the ones that run.
+    pub(crate) fn known(&self) -> Result<Good, Refusal> {
         let current = self.config.current();
-        let config = current.or_else(|why| self.config.last_good().ok_or(why));
-        config.map(|config| config.tasks.clone()).map_err(Refusal::new)
+        let good = current.or_else(|why| self.config.last_good().ok_or(why));
+        good.map_err(Refusal::new)
     }
+}
 
-    fn named(&self, name: &str) -> Result<Task, Refusal> {
-        let task = self.known()?.into_iter().find(|task| task.name == name);
-        task.ok_or_else(|| Refusal::new(format!("no task named '{name}' (tasks: in the config)")))
-    }
+pub(crate) fn named<'a>(known: &'a Good, name: &str) -> Result<&'a Task, Refusal> {
+    let task = known.config.tasks.iter().find(|task| task.name == name);
+    task.ok_or_else(|| Refusal::new(format!("no task named '{name}' (tasks: in the config)")))
 }
 
 fn no_run(id: &str) -> Refusal {
@@ -221,53 +230,62 @@ impl<'a> Shown<'a> {
     }
 
     fn task(&self, task: &Task) -> ConfiguredTask {
-        // As in the text of the config: what looks like a credential stays here.
-        let run = self.redactor.redact(&task.run);
-        let env = task
-            .env
-            .iter()
-            .map(|(name, value)| (name.clone(), self.redactor.redact(value)));
-        let env = env.collect();
-        let schedule = task.schedule.as_ref().map(|schedule| match schedule {
-            TaskSchedule::Cron { expression, time_zone } => ConfiguredTaskSchedule {
-                cron: Some(expression.source().to_owned()),
-                every_seconds: None,
-                time_zone: Some(time_zone.clone()),
-            },
-            TaskSchedule::Every(seconds) => ConfiguredTaskSchedule {
-                cron: None,
-                every_seconds: Some(*seconds),
-                time_zone: None,
-            },
-        });
-        let secrets = task.secrets.iter().map(|(name, secret)| {
-            let secret = ConfiguredTaskSecret {
-                env: secret.in_environment,
-                item: secret.keychain.clone(),
-            };
-            (name.clone(), secret)
-        });
-        ConfiguredTask {
-            allow_read: task.allow_read.clone(),
-            artifacts: task.artifacts.clone(),
-            concurrency: task.concurrency.as_str().to_owned(),
-            image: task.image.clone(),
-            inspect_tls: task.inspect_tls,
-            isolation: task.isolation.as_str().to_owned(),
-            masked: run != task.run || env != task.env,
-            missed: task.missed.as_str().to_owned(),
-            name: task.name.clone(),
-            network: task.network.clone(),
-            notify: task.notify,
-            profile: task.profile.as_str().to_owned(),
-            retries: task.retries,
-            runtime: task.runtime.map(|runtime| runtime.as_str().to_owned()),
-            schedule,
-            secrets: secrets.collect(),
-            timeout_seconds: task.timeout,
-            env,
-            run,
-        }
+        on_the_wire(task, self.redactor)
+    }
+}
+
+/// `task` for a client.
+pub(crate) fn on_the_wire(task: &Task, redactor: &dyn Redactor) -> ConfiguredTask {
+    // As in the text of the config: what looks like a credential stays here.
+    let run = redactor.redact(&task.run);
+    let env = task
+        .env
+        .iter()
+        .map(|(name, value)| (name.clone(), redactor.redact(value)));
+    let env = env.collect();
+    let schedule = task.schedule.as_ref().map(|schedule| match schedule {
+        TaskSchedule::Cron {
+            expression,
+            time_zone,
+            is_zone_written,
+        } => ConfiguredTaskSchedule {
+            cron: Some(expression.source().to_owned()),
+            every_seconds: None,
+            time_zone: is_zone_written.then(|| time_zone.clone()),
+        },
+        TaskSchedule::Every(seconds) => ConfiguredTaskSchedule {
+            cron: None,
+            every_seconds: Some(*seconds),
+            time_zone: None,
+        },
+    });
+    let secrets = task.secrets.iter().map(|(name, secret)| {
+        let secret = ConfiguredTaskSecret {
+            env: secret.in_environment,
+            item: secret.keychain.clone(),
+        };
+        (name.clone(), secret)
+    });
+    ConfiguredTask {
+        allow_read: task.allow_read.clone(),
+        artifacts: task.artifacts.clone(),
+        concurrency: task.concurrency.as_str().to_owned(),
+        image: task.image.clone(),
+        inspect_tls: task.inspect_tls,
+        isolation: task.isolation.as_str().to_owned(),
+        masked: run != task.run || env != task.env,
+        missed: task.missed.as_str().to_owned(),
+        name: task.name.clone(),
+        network: task.network.clone(),
+        notify: task.notify,
+        profile: task.profile.as_str().to_owned(),
+        retries: task.retries,
+        runtime: task.runtime.map(|runtime| runtime.as_str().to_owned()),
+        schedule,
+        secrets: secrets.collect(),
+        timeout_seconds: task.timeout,
+        env,
+        run,
     }
 }
 
@@ -281,7 +299,7 @@ const fn place(placement: Option<&Placement>) -> TaskListReplyTaskPlace {
     }
 }
 
-const fn status(status: RunStatus) -> TaskRunRecordStatus {
+pub(super) const fn status(status: RunStatus) -> TaskRunRecordStatus {
     match status {
         RunStatus::Running => TaskRunRecordStatus::Running,
         RunStatus::Succeeded => TaskRunRecordStatus::Succeeded,
@@ -303,7 +321,7 @@ const fn trigger(trigger: RunTrigger) -> TaskRunRecordTrigger {
 }
 
 /// `reason` in words, with the parts that a client may want to say in its own.
-fn reason(reason: &RunReason) -> TaskRunRecordReason {
+pub(super) fn reason(reason: &RunReason) -> TaskRunRecordReason {
     let plain = |kind| TaskRunRecordReason {
         code: None,
         count: None,

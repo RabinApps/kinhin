@@ -10,16 +10,24 @@ use std::time::Duration;
 
 use kinhin_config::Task;
 use kinhin_core::clock::Clock;
-use kinhin_domain::Timestamp;
+use kinhin_domain::{Secret, Timestamp};
 use kinhin_fleet::{Alert, DrainHold};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{Id, JoinError, JoinHandle, JoinSet, spawn_blocking};
 use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
 
+use super::check::CHECK_TIMEOUT;
 use super::store::COMPONENT;
 use super::timetable::{Moment, Step, Timetable};
-use super::{RunEvent, RunRecord, RunRefusal, RunRequest, ScheduleState, TaskRunner};
+use super::{
+    CheckReport, GivenSecrets, PendingRun, RunEvent, RunRecord, RunRefusal, RunRequest, ScheduleState, TaskRunner,
+};
+
+mod checks;
+
+pub use checks::CheckProgress;
+use checks::Checks;
 
 /// How often what dead processes left is cleared up, the first time at the start.
 const SWEEP: Duration = Duration::from_mins(1);
@@ -39,16 +47,26 @@ pub trait TaskSource: Send + Sync {
 /// A run that goes on.
 #[derive(Clone, Debug)]
 struct Running {
-    task: String,
+    /// Whose times it changes. A check changes none.
+    task: Option<String>,
     /// Its id, once it has one.
     run: Arc<OnceLock<String>>,
     cancel: CancellationToken,
 }
 
-/// The user wants to run a task now.
-struct Question {
-    task: String,
-    answer: oneshot::Sender<Result<(), RunRefusal>>,
+/// What the user wants now.
+enum Question {
+    /// To run a task.
+    Run {
+        task: String,
+        answer: oneshot::Sender<Result<(), RunRefusal>>,
+    },
+    /// To check one, which need not be in the config.
+    Check {
+        task: Box<Task>,
+        secrets: BTreeMap<String, Secret<String>>,
+        answer: oneshot::Sender<Result<String, RunRefusal>>,
+    },
 }
 
 /// The scheduler of the daemon, for those who ask it something. A clone is another handle.
@@ -57,6 +75,7 @@ pub struct Scheduler {
     questions: mpsc::Sender<Question>,
     running: watch::Receiver<BTreeMap<Id, Running>>,
     alerts: watch::Receiver<Vec<Alert>>,
+    checks: watch::Receiver<Checks>,
     hold: Arc<DrainHold>,
     clock: Arc<dyn Clock>,
 }
@@ -68,11 +87,13 @@ impl Scheduler {
         let (questions, asked) = mpsc::channel(QUESTIONS);
         let (is_running, running) = watch::channel(BTreeMap::new());
         let (raise, alerts) = watch::channel(Vec::new());
+        let (note_check, checks) = watch::channel(Checks::default());
         let hold = Arc::new(DrainHold::default());
         let handle = Self {
             questions,
             running,
             alerts,
+            checks,
             hold: Arc::clone(&hold),
             clock: Arc::clone(&runner.clock),
         };
@@ -83,6 +104,7 @@ impl Scheduler {
             asked,
             is_running,
             raise,
+            note_check: Arc::new(note_check),
             runs: JoinSet::new(),
             saved: Saved::default(),
             config_error: None,
@@ -101,8 +123,31 @@ impl Scheduler {
         let (answer, answered) = oneshot::channel();
         let task = task.to_owned();
         // A question that nobody takes any more is dropped, and its answer with it.
-        drop(self.questions.send(Question { task, answer }).await);
+        drop(self.questions.send(Question::Run { task, answer }).await);
         answered.await.unwrap_or(Err(RunRefusal::Stopping))
+    }
+
+    /// Runs `task` once to see whether it can run here, and returns the id of that run as soon as it has started.
+    /// `secrets` stand in for the stored ones, by the name of their item. What came out is in [`Self::check_progress`].
+    ///
+    /// # Errors
+    ///
+    /// When the daemon ends, or is about to.
+    pub async fn check(&self, task: Task, secrets: BTreeMap<String, Secret<String>>) -> Result<String, RunRefusal> {
+        let (answer, answered) = oneshot::channel();
+        let question = Question::Check {
+            task: Box::new(task),
+            secrets,
+            answer,
+        };
+        drop(self.questions.send(question).await);
+        answered.await.unwrap_or(Err(RunRefusal::Stopping))
+    }
+
+    /// How far the check with this id is.
+    #[must_use]
+    pub fn check_progress(&self, run: &str) -> CheckProgress {
+        self.checks.borrow().progress(run)
     }
 
     /// How many runs go on. A restart would lose them.
@@ -149,13 +194,13 @@ impl Scheduler {
 #[derive(Default)]
 struct Saved {
     states: BTreeMap<String, ScheduleState>,
-    waiting: BTreeMap<String, Vec<super::PendingRun>>,
+    waiting: BTreeMap<String, Vec<PendingRun>>,
 }
 
 /// What wakes the schedule before the next pass is due.
 enum Wake {
     Asked(Question),
-    Ended(Result<(Id, RunRecord), JoinError>),
+    Ended(Result<(Id, Option<RunRecord>), JoinError>),
     Time,
 }
 
@@ -167,7 +212,9 @@ pub struct Schedule {
     asked: mpsc::Receiver<Question>,
     is_running: watch::Sender<BTreeMap<Id, Running>>,
     raise: watch::Sender<Vec<Alert>>,
-    runs: JoinSet<RunRecord>,
+    note_check: Arc<watch::Sender<Checks>>,
+    /// The runs that go on. A check has no record that anyone here needs.
+    runs: JoinSet<Option<RunRecord>>,
     saved: Saved,
     /// What is wrong with the config, which is logged once.
     config_error: Option<String>,
@@ -225,10 +272,15 @@ impl Schedule {
             is_draining,
         };
         let mut steps = Vec::new();
-        if let Some(question) = question {
-            let started = table.run_now(&question.task, &moment);
-            // Nobody has to wait for the answer.
-            drop(question.answer.send(started.map(|step| steps.extend(step))));
+        // Nobody has to wait for the answers.
+        match question {
+            Some(Question::Run { task, answer }) => {
+                let started = table.run_now(&task, &moment);
+                drop(answer.send(started.map(|step| steps.extend(step))));
+            }
+            Some(Question::Check { answer, .. }) if is_draining => drop(answer.send(Err(RunRefusal::Stopping))),
+            Some(Question::Check { task, secrets, answer }) => self.check(*task, secrets, answer),
+            None => {}
         }
         let names: Vec<String> = requests.into_iter().map(|request: RunRequest| request.task).collect();
         steps.extend(table.pass(&moment, &names));
@@ -259,25 +311,15 @@ impl Schedule {
     async fn take(&mut self, step: Step) {
         match step {
             Step::Start { task, run } => {
-                let (runner, name, id) = (self.runner.clone(), task.name.clone(), Arc::new(OnceLock::new()));
-                let (cancel, known) = (CancellationToken::new(), Arc::clone(&id));
-                let cancelled = cancel.clone();
-                let work = async move {
+                let (runner, name) = (self.runner.clone(), task.name.clone());
+                self.start(Some(name), |known, cancelled| async move {
                     let mut on_event = |event: RunEvent<'_>| {
                         if let RunEvent::Started(record) = event {
                             known.get_or_init(|| record.id.clone());
                         }
                     };
-                    runner.run(&task, run, &cancelled, &mut on_event).await
-                };
-                let running = Running {
-                    task: name,
-                    run: id,
-                    cancel,
-                };
-                let handle = self.runs.spawn(work);
-                self.is_running
-                    .send_modify(|all| drop(all.insert(handle.id(), running)));
+                    Some(runner.run(&task, run, &cancelled, &mut on_event).await)
+                });
             }
             Step::Note {
                 task,
@@ -289,15 +331,57 @@ impl Schedule {
         }
     }
 
-    fn ended(&self, table: &mut Timetable, run: Result<(Id, RunRecord), JoinError>) {
+    /// Spawns what `work` makes of the place for the id of the run and the token that ends it.
+    fn start<W>(&mut self, task: Option<String>, work: impl FnOnce(Arc<OnceLock<String>>, CancellationToken) -> W)
+    where
+        W: Future<Output = Option<RunRecord>> + Send + 'static,
+    {
+        let (run, cancel) = (Arc::new(OnceLock::new()), CancellationToken::new());
+        let handle = self.runs.spawn(work(Arc::clone(&run), cancel.clone()));
+        let running = Running { task, run, cancel };
+        self.is_running
+            .send_modify(|all| drop(all.insert(handle.id(), running)));
+    }
+
+    fn check(
+        &mut self,
+        task: Task,
+        values: BTreeMap<String, Secret<String>>,
+        answer: oneshot::Sender<Result<String, RunRefusal>>,
+    ) {
+        let (mut runner, checks) = (self.runner.clone(), Arc::clone(&self.note_check));
+        let others = Arc::clone(&runner.secrets);
+        runner.secrets = Arc::new(GivenSecrets { values, others });
+        self.start(None, |known, cancelled| async move {
+            let mut answer = Some(answer);
+            let mut on_event = |event: RunEvent<'_>| {
+                if let RunEvent::Started(record) = event {
+                    let id = known.get_or_init(|| record.id.clone());
+                    checks.send_modify(|all| all.start(id));
+                    answer.take().map(|answer| answer.send(Ok(id.clone())));
+                }
+            };
+            let report: CheckReport = runner.check(&task, CHECK_TIMEOUT, &cancelled, &mut on_event).await;
+            checks.send_modify(|all| all.finish(report));
+            None
+        });
+    }
+
+    fn ended(&self, table: &mut Timetable, run: Result<(Id, Option<RunRecord>), JoinError>) {
         let (id, record) = match run {
-            Ok((id, record)) => (id, Some(record)),
+            Ok(ended) => ended,
             // It broke off. Its lock is free again, so the next sweep notes that.
             Err(error) => (error.id(), None),
         };
         self.is_running.send_modify(|all| {
-            let gone = all.remove(&id).into_iter();
-            gone.for_each(|it| table.finished(&it.task, record.as_ref()));
+            let gone = all.remove(&id);
+            // A check that broke off has no report to wait for.
+            let check = gone.as_ref().filter(|it| it.task.is_none()).and_then(|it| it.run.get());
+            if let Some(run) = check {
+                self.note_check.send_modify(|all| all.give_up(run));
+            }
+            let task = gone.and_then(|it| it.task).into_iter();
+            task.for_each(|task| table.finished(&task, record.as_ref()));
         });
     }
 

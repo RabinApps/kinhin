@@ -57,6 +57,7 @@ pub(super) fn hourly(name: &str) -> Task {
         schedule: Some(TaskSchedule::Cron {
             expression: CronExpression::parse("0 * * * *").unwrap(),
             time_zone: "UTC".to_owned(),
+            is_zone_written: true,
         }),
         ..task(name)
     }

@@ -49,7 +49,7 @@ async fn a_run_starts_without_launchd_and_with_the_rule_about_shared_memory() {
     let (last, start) = run.split_last().unwrap();
     assert_eq!(start, &check[..check.len() - 1]);
     let (folder, programs) = (text(&rig.run_folder()), rig.at("programs"));
-    let kinhin = text(&programs.join("kinhin"));
+    let kinhin = text(&rig.at("programs/kinhin"));
     assert_eq!(start[..5], [kinhin.as_str(), "sandbox", "detach", "/bin/sh", "-c"]);
     assert!(start[5].contains("/bin/launchctl managername") && start[5].ends_with("exit 98; fi; exec \"$@\""));
     let home = format!("HOME={folder}/home");

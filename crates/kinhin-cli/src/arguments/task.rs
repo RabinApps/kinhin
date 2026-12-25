@@ -8,6 +8,33 @@ use kinhin_config::duration_seconds;
 pub(crate) enum TaskCommand {
     /// Add a task to config.yaml
     Add(Box<AddTask>),
+    /// Suggest a task for a script or a folder
+    ///
+    /// Prints an entry for tasks: in config.yaml, and on standard error the tools that it needs and what to look at. It
+    /// runs nothing and changes nothing.
+    Analyze {
+        /// The file or folder
+        #[arg(value_name = "FILE or FOLDER")]
+        path: String,
+        /// Machine-readable output on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a task once to see whether it can run here
+    ///
+    /// It first looks for each program that the task calls, where the task would run, and then runs the task. Exits 0 only
+    /// when all are there and the run succeeded.
+    Check {
+        /// The name of a task, or a file or folder to make one of
+        #[arg(value_name = "NAME, FILE or FOLDER")]
+        task: String,
+        /// How long it may take at most
+        #[arg(long, value_name = "TIME", value_parser = seconds, default_value = "10m")]
+        timeout: i64,
+        /// Machine-readable output on stdout
+        #[arg(long)]
+        json: bool,
+    },
     /// List the tasks: when and where each runs, and how it went last
     List {
         /// Machine-readable output on stdout
@@ -88,7 +115,9 @@ impl TaskCommand {
     pub(crate) fn is_json(&self) -> bool {
         match self {
             Self::Add(task) => task.json,
-            Self::List { json }
+            Self::Analyze { json, .. }
+            | Self::Check { json, .. }
+            | Self::List { json }
             | Self::Run { json, .. }
             | Self::Logs { json, .. }
             | Self::History { json, .. }

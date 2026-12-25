@@ -12,6 +12,7 @@ mod outside;
 mod registration;
 mod step;
 mod strict;
+mod tart;
 mod usage;
 
 use std::io;
