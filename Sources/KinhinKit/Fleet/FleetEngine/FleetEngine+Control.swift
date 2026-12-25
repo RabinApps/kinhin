@@ -7,6 +7,7 @@ extension FleetEngine {
         let alreadyRunning = runState.withLock { state -> Bool in
             let was = state.running
             state.running = true
+            state.stopped = false
             return was
         }
         guard !alreadyRunning else { return }
@@ -118,7 +119,10 @@ extension FleetEngine {
     }
 
     public func stop() async {
-        runState.withLock { $0.running = false }
+        runState.withLock {
+            $0.running = false
+            $0.stopped = true
+        }
         Log.info("engine", "stopping fleet engine")
         healing.stopLoop()
         stopAlerting()

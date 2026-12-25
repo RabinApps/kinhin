@@ -66,10 +66,13 @@ extension FleetController {
             // Off the main actor: loading reads and parses the file.
             let url = environment.configURL
             let cfg = try await Task.detached { try ConfigLoader.load(from: url) }.value
+            let needsRebuild = FleetEngine.restartRequired(from: engine.activeConfig, to: cfg)
+            // First, so a refused config changes neither telemetry nor engine (loading applied its storage locations).
+            if needsRebuild { try engine.requireKeepsInstances(under: cfg) }
             // This app owns the exporters, and a telemetry edit never restarts the engine, so apply it here too
             // (unchanged settings leave the running exporters alone).
             await environment.applyTelemetry(cfg.telemetry)
-            if FleetEngine.restartRequired(from: engine.activeConfig, to: cfg) {
+            if needsRebuild {
                 try await rebuildInProcessEngine(from: engine, config: cfg)
             } else {
                 let snapshot = environment.hostSnapshot
@@ -105,6 +108,8 @@ extension FleetController {
         guard let pat = enginePAT else { throw ConfigPushFailure.tokenMissing }
         let replacement = try environment.makeEngine(cfg, pat)
         switch await old.handOver(to: replacement) {
+        case .refused(let reason):
+            throw EngineError.reloadRefused(reason)
         case .rejected(let error):
             // Startup verification failed (bad PAT, transient network):
             // keep the old engine instead of trading a running fleet for

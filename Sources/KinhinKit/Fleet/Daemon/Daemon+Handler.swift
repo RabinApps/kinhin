@@ -226,7 +226,8 @@ extension Daemon {
     /// Apply an edited config.yaml: routing-only edits apply live to the
     /// running engine; anything else (scope, bounds, VM shape, images,
     /// accounts) rebuilds the engine from the new file. Failure (bad YAML,
-    /// validation) leaves the running fleet untouched on its current config.
+    /// validation, or a config that would end running instances) leaves the
+    /// running fleet untouched on its current config.
     /// Callers hold `engineRef`'s serial gate.
     static func reload(
         _ request: RPCRequest,
@@ -241,11 +242,16 @@ extension Daemon {
         }
         do {
             let cfg = try ConfigLoader.load(from: configURL, host: host)
+            let needsRebuild = FleetEngine.restartRequired(from: engine.activeConfig, to: cfg)
+            // First, so a refused config changes neither telemetry nor engine (loading applied its storage locations).
+            if needsRebuild { try engine.requireKeepsInstances(under: cfg) }
             // Telemetry settings apply in place (no engine rebuild): unchanged settings leave the exporters alone.
             await TelemetryService.shared.apply(cfg.telemetry)
-            if FleetEngine.restartRequired(from: engine.activeConfig, to: cfg) {
+            if needsRebuild {
                 let replacement = try (engineFactory ?? Self.buildEngine)(cfg)
                 switch await engine.handOver(to: replacement) {
+                case .refused(let reason):
+                    throw EngineError.reloadRefused(reason)
                 case .rejected(let error):
                     // Startup verification failed (bad PAT, transient
                     // network): the old engine keeps serving instead of
@@ -263,6 +269,9 @@ extension Daemon {
             }
             engine.applyReloaded(config: cfg, host: ResourceProbe().snapshot())
             return RPCResponse(id: request.id, ok: true)
+        } catch EngineError.reloadRefused(let reason) {
+            Log.warn("daemon", "config not reloaded: \(reason)")
+            return RPCResponse(id: request.id, ok: false, error: reason)
         } catch {
             return RPCResponse(id: request.id, ok: false, error: "reload failed: \(error.localizedDescription)")
         }

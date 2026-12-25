@@ -1,7 +1,7 @@
 # End-to-end testing
 
 <!-- docs-sync:begin test-count-e2e -->
-`swift test` runs 7236 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
+`swift test` runs 7252 test methods against fakes (`FakeTart`, `FakeSSH`, `FakeGitea`, ...), with no VMs and no network.
 <!-- docs-sync:end test-count-e2e -->
 
 With `--parallel` it takes about five minutes. That keeps the suite fast, but it can only prove kinhin agrees with its
@@ -199,7 +199,7 @@ It checks, against the daemon as a black box:
 - *Prometheus:* `GET /metrics` answers with the always-published `kinhin_` gauges and the forge request counter (by forge and
   status class, never by URL); only `GET /metrics` is served; a bare `prometheus_listen` port is unreachable on the LAN address
   while `0.0.0.0` is reachable and logs a warning; a port that is already taken leaves telemetry off and the daemon up.
-- *Reload:* `kinhin config reload` leaves an unchanged listener alone, moves it to a new port (same daemon process, old port
+- *Reload:* `kinhin config reload --yes` leaves an unchanged listener alone, moves it to a new port (same daemon process, old port
   released), closes it when `enabled: false`, re-opens it, and refuses an invalid config (exit 3) before it reaches the daemon.
 - *OTLP:* metrics and logs reach the collector with the kinhin resource (`service.name`, `service.version`, host attributes, the
   user's attribute, the SDK's own) and keep coming; collector headers from `OTEL_EXPORTER_OTLP_HEADERS` arrive as request

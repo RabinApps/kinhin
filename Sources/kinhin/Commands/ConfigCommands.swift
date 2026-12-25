@@ -20,18 +20,6 @@ enum ConfigCommands {
         }
     }
 
-    /// `kinhin config reload`: validates the config, then asks the running daemon to re-read it. The daemon applies
-    /// telemetry and routing edits in place and rebuilds its engine (keeping instances) for anything else; a daemon
-    /// that rejects the file keeps serving on its current config.
-    static func reload(configURL: URL = Paths.config, host: HostFacts = .current()) throws {
-        _ = try validated(configURL: configURL, host: host)
-        guard RPCClient.isDaemonAlive() else {
-            fail("no daemon is running: the config is read when it starts (kinhin daemon install)", exit: .general)
-        }
-        try RPCClient().reloadConfig()
-        print("daemon reloaded the config")
-    }
-
     /// `kinhin config migrate`: translates removed legacy keys to the current
     /// schema. Prints the result (notes and warnings on stderr so stdout stays
     /// pipeable); `--write` keeps the original as `<config>.bak` and replaces it.
@@ -102,7 +90,7 @@ enum ConfigCommands {
 
     /// The shared throwing core: the loader's error for an unusable file,
     /// `ConfigError` when it parses but has no accounts yet.
-    private static func validated(configURL: URL, host: HostFacts) throws -> ValidationDocument {
+    static func validated(configURL: URL, host: HostFacts) throws -> ValidationDocument {
         let config = try ConfigLoader.load(from: configURL, host: host)
         // A storage path that names a file is never usable. An unmounted volume is not a config error (the daemon's
         // preflight and `kinhin doctor` report it), so only what is at the path is checked here.

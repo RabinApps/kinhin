@@ -167,5 +167,25 @@ kinhin runtimes route add acme/api appleContainer
 kinhin runtimes route remove acme/api
 ```
 
+After editing the file by hand, `kinhin config reload` makes the running daemon read it. While the fleet runs, it says how
+many instances there are and how many have a job, and asks first. `--yes` leaves the question out; a script needs it,
+because without a terminal the command exits with 2 instead.
+
+Running jobs and their instances go on after a reload. It is refused, and the fleet goes on with the config it has, when
+the new config:
+
+- removes an account that still has instances, or changes its `forge`, `instance` or `scope`;
+- drops the `container:` or `docker:` section, or the last `host` route, while instances of that runtime are left
+  (`enabled: false` is fine: they finish their jobs);
+- cannot connect an account that still has instances.
+
+Two edits are not checked. Change `tart_home` or `container_app_root` only when no instances are left: a new
+location can apply as soon as the file is saved, and kinhin then no longer finds the running ones. And after `vm.ephemeral`
+is switched on, a job already running on a reused runner is ended if it runs for 6 more hours.
+
+The message names each account or runtime with its number of instances. Reload again when they are gone, or stop the fleet
+first, which ends them. The edited file stays as it is, so a restart of the daemon or the app would use it, and delete the
+instances of a removed account.
+
 Every pane edit rewrites only the relevant section of `config.yaml` — comments elsewhere are
 preserved — and lands only if the updated file still passes the engine's full config validation.
