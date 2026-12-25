@@ -233,7 +233,7 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 | M14, M15 | VM, Mac | Passed |
 | M17 | VM | Passed: the app says that this build cannot install the daemon |
 | M19 | VM | **Open:** the setup says nothing about a daemon of another version. The banner of the other pages was not reached |
-| M21, M22, M24, M25, M72, M75, M77 | Mac | Passed as far as the scenarios of `scripts/rust/live-test.sh` go: 18 of 18. On a Mac it leaves out the full disk and a public address of the machine. Docker was taken away with a socket of the test's own |
+| M21, M22, M24, M25, M72 | Mac | Passed as far as the scenarios of `scripts/rust/live-test.sh` go, all with Docker and `shared`. Of its 18 scenarios 8 run on a Mac; the other 10 skip themselves: the seven on the machine itself, the full disk and the two with `strict`. A job cancelled at the forge (M22) is in a skipped one. Docker was taken away with a socket of the test's own |
 | M27, M67, M68, M71, M73, M74 | Mac | `kinhin doctor` refused each with its reason. Not tried: macOS 15, a stopped `container` service, an old Gitea or Forgejo |
 | M49 | VM | Failed at first: a release build lost its lock at the first garbage collection, and two copies ran. Fixed, also for Linux |
 | M50 | VM | Opened normally after `kill -9`. A real crash was not tried |
@@ -244,7 +244,7 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 
 `app/tool/live_setup.sh` was run on the Mac without its last part, a `reset`, which would reach the daemon that is installed there. The wizard connected a throwaway Gitea, started the fleet, and a real job in Docker succeeded.
 
-It also showed a bug: a Gitea job that asks for a label no runner has made kinhin start container after container. Fixed in the Rust engine, with a scenario in `scripts/rust/live-test.sh`, which then passed 18 of 18. By its code the Swift engine does it too; that was not run.
+It also showed a bug: a Gitea job that asks for a label no runner has made kinhin start container after container. Fixed in the Rust engine, with a scenario in `scripts/rust/live-test.sh`, which passes. By its code the Swift engine does it too; that was not run.
 
 Not done:
 
@@ -253,7 +253,7 @@ Not done:
 - **Need a key, a signature or a feed:** M2, M28 to M33, M37.
 - **Need somebody at a Mac:** M26, M36, M46.
 - **Need Tart in Rust (B3):** M40, M43, M69, M70.
-- **M65**, a real job in Apple container, and M76 by hand.
+- **M75 to M77**, a real job on the machine itself, and **M65**, one in Apple container.
 
 ## 6. Windows
 
@@ -354,7 +354,7 @@ In the order in which they hold up testing:
 1. **The Keychain on macOS** (B1). Without it no packaged app works on a Mac. [Who may ask for a token](09-macos-helper.md#who-may-ask-for-a-token) has to be decided first.
 2. **The app's connection on Windows** (B4). CI does not notice today, because the package test asks only the CLI for the status. Add a check that the installed app reaches the daemon.
 3. **Two test machines** (B7): a Mac and a Windows 11 PC with Docker Desktop, both registered as runners and online.
-4. **End-to-end tests for the Rust daemon.** `scripts/e2e.sh` has no switch for the engine: `KINHIN_ENGINE` is only in documents. The Rust live tests are Unix only (`crates/kinhin-cli/tests/live`); `scripts/rust/live-test.sh` passed on a Mac on 2026-12-24, by hand. Nothing exists for Windows.
+4. **End-to-end tests for the Rust daemon.** `scripts/e2e.sh` has no switch for the engine: `KINHIN_ENGINE` is only in documents. The Rust live tests are Unix only (`crates/kinhin-cli/tests/live`); `scripts/rust/live-test.sh` passed on a Mac on 2026-12-24, by hand, with the 8 of 18 scenarios that run there. Nothing exists for Windows.
 5. **End-to-end tests for the app.** There is no `integration_test` folder and no comparison with the design's screenshots, which G4 asks for.
 6. **CI that finishes.** A new push cancels the run before it, so the macOS jobs often never end. The `Rust` job is red on all three systems, and neither workflow has one required check.
 7. **Contract tests and CLI goldens** run only against the Swift daemon, on macOS and Linux.
