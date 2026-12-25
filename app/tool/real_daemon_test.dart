@@ -678,13 +678,20 @@ jobs:
     expect(row.single.ok, report.reply.storage!.ok);
   });
 
+  test('a failing check that has no section of its own is in the health check', () async {
+    final it = await _World.start('$_start  provision_script: /mnt/none/setup.sh\n');
+    final report = await it.client.diagnostics.doctor();
+    final problem = report.otherProblems.singleWhere((check) => check.action == 'repair_provision_script');
+    expect(problem.detail, contains('/mnt/none/setup.sh'));
+    final rows = AppLocale.en.buildSync().healthChecks(report, onMac: Platform.isMacOS);
+    expect(rows.where((row) => row.title == problem.title).single.ok, isFalse);
+  });
+
   test('containers of Docker that kinhin did not make, and a volume', () async {
+    if (Process.runSync('docker', ['info']).exitCode != 0) return markTestSkipped('Docker does not run here');
     final it = await _World.start(_start);
     final diagnostics = it.client.diagnostics;
-    final listing = await diagnostics.containers(null);
-    if (!listing.installed.contains(RuntimeId.docker) || Process.runSync('docker', ['info']).exitCode != 0) {
-      return markTestSkipped('Docker does not run here');
-    }
+    expect((await diagnostics.containers(null)).installed, contains(RuntimeId.docker));
     // Not `kinhin-…`, which a daemon would take for its own.
     const name = 'app-test-container';
     void docker(List<String> arguments) =>

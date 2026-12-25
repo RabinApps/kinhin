@@ -5,7 +5,6 @@ import '../../schema/doctor_report.dart';
 /// The checks of the design's Health and Isolation frames.
 const demoReport = DoctorReport(
   demoReply,
-  commandLineTools: ToolCheck(ok: true, state: 'Installed', version: '16.1'),
   sharing: SharingCheck(cacheWritable: false, guests: ['bitbucket']),
   registryCache: RegistryCacheCheck(
     running: true,
@@ -34,8 +33,14 @@ const demoReply = DoctorReply(
     runnersPerVmIgnored: false,
   ),
   checks: [
+    DoctorReplyCheck(id: 'clt', title: 'Command Line Tools', ok: true, detail: 'Installed · 16.1'),
     DoctorReplyCheck(id: 'tart', title: 'Tart', ok: true, detail: '0.31.0'),
-    DoctorReplyCheck(id: 'container', title: 'Apple container', ok: false, detail: 'image not found: kinhin-linux'),
+    DoctorReplyCheck(
+      id: 'container-image',
+      title: 'Apple container',
+      ok: false,
+      detail: 'image not found: kinhin-linux',
+    ),
   ],
   container: DoctorReplyContainer(
     ok: true,

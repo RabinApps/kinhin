@@ -10,14 +10,14 @@ on:
       - "app/**"
       - "crates/kinhin-schema/dart/**"
       - "scripts/app-check.sh"
-      - "scripts/app-check-windows.ps1"
+      - "scripts/app-package/windows-detached.ps1"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
       - "crates/kinhin-schema/dart/**"
       - "scripts/app-check.sh"
-      - "scripts/app-check-windows.ps1"
+      - "scripts/app-package/windows-detached.ps1"
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
@@ -82,16 +82,16 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 12
         shell: pwsh
-        run: scripts/app-check-windows.ps1 -Part checks -Minutes 10
+        run: ./scripts/app-package/windows-detached.ps1 -Minutes 10 scripts/app-check.sh --only checks
 
       - name: Tests and coverage (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 32
         shell: pwsh
-        run: scripts/app-check-windows.ps1 -Part tests -Minutes 30
+        run: ./scripts/app-package/windows-detached.ps1 -Minutes 30 scripts/app-check.sh --only tests
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 14
         shell: pwsh
-        run: scripts/app-check-windows.ps1 -Part build -Minutes 12
+        run: ./scripts/app-package/windows-detached.ps1 -Minutes 12 scripts/app-check.sh --only build

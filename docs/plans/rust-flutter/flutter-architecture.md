@@ -242,7 +242,7 @@ What a daemon cannot do for itself, the CLI in the app's bundle does: install, r
 | Part | Does |
 |---|---|
 | `desktop/bundled_cli.dart`, `process_cli.dart` | Runs the CLI without a shell and without input, with a time limit, and stops it on request: SIGTERM, then SIGKILL after 15 s. On Windows, which has no such request, `taskkill` ends it with everything it started, and it puts nothing back. `FakeCli` runs nothing |
-| `desktop/daemon_service.dart` | Reads the LaunchAgent or systemd unit, and asks the system whether it runs. It changes nothing |
+| `desktop/daemon_service.dart` | Reads the LaunchAgent, the systemd unit or, on Windows, `daemon-service.json`, and asks the system whether it runs. It changes nothing |
 | `client/local_daemon.dart` | Puts these together for the real daemon only. A demo or a test has no `LocalDaemon`, so it never runs the CLI |
 | `client/local_settings_client.dart`, `local_jobs_client.dart` | The Settings page and every reset. The rest goes to the daemon |
 | `client/cli_doctor.dart` | The health check, when the daemon does not answer or is too old for it |
@@ -270,7 +270,7 @@ A daemon that runs this app's CLI in another version is restarted, because the a
 | `heal` without a daemon | The last journal, and exit 1 | An error, so the app has no use for it |
 | Without a config | The daemon ends | Setup mode |
 | systemd unit | No `KillMode` | `KillMode=process`, so instances outlive a restart |
-| Windows | No build | `daemon install` refuses: kinhin is no service there yet |
+| Windows | No build | A task of the Task Scheduler, from logon |
 
 When `daemon install` fails, Swift leaves the service's file behind, so the daemon then counts as installed; Rust puts back what was there. Both name `launchctl` in errors on Linux. `daemon install` replaces a daemon that runs without draining it: the app does that by RPC, and
 it would be better in the CLI.

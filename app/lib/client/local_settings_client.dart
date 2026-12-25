@@ -47,7 +47,7 @@ final class LocalSettingsClient implements SettingsClient {
   final SettingsClient _daemon;
   final RpcChannel _channel;
   final CliRunner _cli;
-  final DaemonService? _service;
+  final DaemonService _service;
   final CommandLineLink? _link;
   final String _supportDirectory;
   final String _version;
@@ -74,7 +74,7 @@ final class LocalSettingsClient implements SettingsClient {
 
   @override
   Future<Installation> installation() async {
-    final service = await _service?.installed();
+    final service = await _service.installed();
     final cli = await _state();
     return Installation(
       cli: cli,
@@ -146,7 +146,7 @@ final class LocalSettingsClient implements SettingsClient {
   }
 
   @override
-  Future<bool> isDaemonStarting() async => await _service?.isRunning() ?? false;
+  Future<bool> isDaemonStarting() => _service.isRunning();
 
   @override
   Future<String?> lastDaemonError() async {

@@ -1,9 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// The daemon as the system keeps it: a LaunchAgent on macOS, a user unit of systemd on Linux. This only looks. What
-/// changes it is the CLI, which writes the same files whether it is in Swift or in Rust.
+/// The daemon as the system keeps it: a LaunchAgent on macOS, a user unit of systemd on Linux, a task of the Task
+/// Scheduler on Windows. This only looks. What changes it is the CLI, which writes the same files whether it is in Swift or in Rust.
 abstract interface class DaemonService {
   /// What is installed; null when nothing is.
   Future<InstalledService?> installed();
@@ -28,11 +29,12 @@ final class InstalledService {
 typedef RunCommand = Future<ProcessResult> Function(String program, List<String> arguments);
 
 /// The service of this user on [system], the name from [Platform.operatingSystem]. Its file is where
-/// `crates/kinhin-daemon/src/installed` and `Daemon+LaunchAgent.swift` put it. Null on Windows, which has none yet.
-DaemonService? daemonService({
+/// `crates/kinhin-daemon/src/installed` and `Daemon+LaunchAgent.swift` put it: on Windows in [supportDirectory].
+DaemonService daemonService({
   required String system,
   required Map<String, String> environment,
   required int Function() userId,
+  required String supportDirectory,
   RunCommand run = Process.run,
 }) {
   final home = environment['HOME'] ?? '';
@@ -49,7 +51,20 @@ DaemonService? daemonService({
         },
       );
     case 'windows':
-      return null;
+      final tools = p.windows.join(environment['SystemRoot'] ?? r'C:\Windows', 'System32');
+      return _FileService(
+        File(p.join(supportDirectory, 'daemon-service.json')),
+        programIn: taskProgram,
+        isRunning: () async {
+          final user = await run(p.windows.join(tools, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh']);
+          final sid = RegExp(r'"(S-1-[\d-]+)"').firstMatch('${user.stdout}')?[1];
+          if (sid == null) return false;
+          final row = await run(p.windows.join(tools, 'schtasks.exe'), [
+            ...['/Query', '/TN', 'kinhin-daemon-$sid', '/V', '/FO', 'CSV', '/NH'],
+          ]);
+          return row.exitCode == 0 && isRunningTask('${row.stdout}');
+        },
+      );
     default:
       final chosen = environment['XDG_CONFIG_HOME'] ?? '';
       final config = p.isAbsolute(chosen) ? chosen : p.join(home, '.config');
@@ -81,6 +96,25 @@ String? launchAgentProgram(String plist) {
 /// The program in the text of a unit.
 String? systemdProgram(String unit) =>
     RegExp(r'^ExecStart="(.*)" daemon$', multiLine: true).firstMatch(unit)?[1]?.replaceAll('%%', '%');
+
+/// The program in the settings of the task on Windows (`TaskSettings` in Rust).
+String? taskProgram(String settings) {
+  try {
+    return switch (jsonDecode(settings)) {
+      {'program': final String program} => program,
+      _ => null,
+    };
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Whether the row that `schtasks` shows is of a task that runs. Its words are in the language of the user, so this reads
+/// the number of its last result, which is `SCHED_S_TASK_RUNNING` meanwhile.
+bool isRunningTask(String rows) {
+  final row = LineSplitter.split(rows).where((line) => line.startsWith('"')).firstOrNull;
+  return row?.split('","').elementAtOrNull(6) == '${0x41301}';
+}
 
 /// Whether the output of `launchctl print` is of a job that has a process. Its own state comes first; later ones belong
 /// to the sections inside.
