@@ -122,10 +122,11 @@ impl Worker {
         Err(ForgeError::registration_failed(&self.id, self.fleet.redacted(&problem)))
     }
 
-    /// Whether the credential of this instance's runner must be good for one job only: a job on the machine itself can
-    /// read it.
+    /// Whether the credential of this instance's runner must be good for one job only: a job on the machine itself or in a
+    /// VM can read it.
     fn needs_one_job_server(&self) -> bool {
-        runtime_of(&self.record) == RuntimeId::Host && self.has_strict_account()
+        let can_read = matches!(runtime_of(&self.record), RuntimeId::Host | RuntimeId::Tart);
+        can_read && self.has_strict_account()
     }
 
     /// Asks the server once more, right before a runner relies on it: it may be another one than when the instance was
@@ -139,7 +140,7 @@ impl Worker {
         if one_job == OneJob::Held {
             return Ok(());
         }
-        let problem = Refusal::on_host(one_job).to_string();
+        let problem = Refusal::beside_container(one_job, runtime_of(&self.record) == RuntimeId::Tart).to_string();
         Err(ForgeError::registration_failed(&self.id, self.fleet.redacted(&problem)))
     }
 

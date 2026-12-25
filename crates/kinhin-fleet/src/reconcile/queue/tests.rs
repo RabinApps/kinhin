@@ -24,6 +24,7 @@ fn job(text: &str) -> ForgeJob {
 fn answer(account: &str, attributes_by_repo: bool, jobs: &str) -> Answer {
     Answer {
         account: account.to_owned(),
+        server: "https://git.example.com".to_owned(),
         is_refused: false,
         attributes_by_repo,
         jobs: jobs.split_whitespace().map(job).collect(),
@@ -82,6 +83,30 @@ fn a_job_two_accounts_see_counts_once() {
         answer("a", false, "x@acme/api#1 y@acme/web#1"),
     ];
     assert_eq!(names(&merge(same.to_vec())), [("a", vec!["x", "y"]), ("b", vec![])]);
+
+    // So is that of another server. Swift drops it there, and it never gets a runner.
+    let mirror = Answer {
+        server: "https://mirror.example.com".to_owned(),
+        ..answer("c", false, "x@acme/api#1")
+    };
+    let merged = merge(vec![same[1].clone(), mirror]);
+    assert_eq!(names(&merged), [("a", vec!["x", "y"]), ("c", vec!["x"])]);
+}
+
+/// One workflow that was started twice, on a forge that gives its jobs ids and on one that does not.
+#[test]
+fn no_two_jobs_share_an_id() {
+    let ids = |jobs: &str| {
+        let listed = waiting(&[answer("a", true, jobs)], |_| RuntimeId::Docker);
+        listed.into_iter().map(|job| job.id).collect::<Vec<_>>()
+    };
+    assert_eq!(ids("x@r/one#1 x@r/one#2"), ["a#1", "a#2"]);
+    let first = ids("x@r/one x@r/one y@r/one x@r/one x@r/two");
+    assert_eq!(
+        first,
+        ["a/r/one/x", "a/r/one/x~2", "a/r/one/y", "a/r/one/x~3", "a/r/two/x"]
+    );
+    assert_eq!(ids("x@r/one x@r/one y@r/one x@r/one x@r/two"), first);
 }
 
 #[test]

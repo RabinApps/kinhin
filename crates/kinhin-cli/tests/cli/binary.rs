@@ -6,7 +6,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 fn command(folder: &Path, arguments: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin"));
     command
         .args(arguments)
         .env("KINHIN_SUPPORT_DIR", folder)
@@ -28,7 +28,7 @@ fn the_exit_code_and_the_streams_are_those_of_the_command() {
     let folder = tempfile::tempdir().unwrap();
     let (code, stdout, stderr) = kinhin(folder.path(), &["--version"]);
     assert_eq!(
-        (code, stdout.starts_with("kinhin-rs "), stderr.as_str()),
+        (code, stdout.starts_with("kinhin "), stderr.as_str()),
         (Some(0), true, "")
     );
     let (code, stdout, stderr) = kinhin(folder.path(), &["nope"]);

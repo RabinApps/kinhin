@@ -67,7 +67,7 @@ async fn linux_gets_a_unit() {
     assert_eq!(installed, outcome(0, text, ""));
     let written = std::fs::read_to_string(unit(&world)).unwrap();
     assert!(
-        written.contains("ExecStart=\"/usr/local/bin/kinhin-rs\" daemon\n"),
+        written.contains("ExecStart=\"/usr/local/bin/kinhin\" daemon\n"),
         "{written}"
     );
     // The log is in the terminal, not in the file of the daemon.
@@ -130,11 +130,11 @@ async fn a_program_that_must_not_be_a_service_is_a_wrong_command_line() {
         ..user(Platform::Linux)
     };
     let refused = world.run(&["daemon", "install"]).await;
-    let text = "kinhin: refusing to install a LaunchAgent for a debug build (/usr/local/bin/kinhin-rs); install a \
-                release build\n";
+    let text = "kinhin: refusing to install a systemd user unit for a debug build (/usr/local/bin/kinhin); \
+                install a release build\n";
     assert_eq!(refused, outcome(2, "", text));
 
-    world.executable = || Err(io::ErrorKind::NotFound.into());
+    world.executable = Arc::new(|| Err(io::ErrorKind::NotFound.into()));
     let unknown = world.run(&["daemon", "install"]).await;
     let text = "kinhin: could not determine the kinhin executable path; reinstall using an absolute binary path\n";
     assert_eq!(unknown, outcome(4, "", text));
@@ -146,8 +146,8 @@ async fn a_service_that_does_not_start_is_a_failure_of_the_runtime() {
     let world = user(Platform::Linux);
     world.runner.on("restart", [Reply::fails(1, "Unit not found.")]);
     let failed = world.run(&["daemon", "install"]).await;
-    let text = "kinhin: launchctl bootstrapped the daemon but it is not healthy: systemctl --user restart \
-                kinhin.service: Unit not found.\n";
+    let text = "kinhin: systemd did not start the daemon: systemctl --user restart kinhin.service: Unit not \
+                found.\n";
     assert_eq!(failed, outcome(4, "", text));
 }
 

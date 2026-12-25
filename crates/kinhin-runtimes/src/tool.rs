@@ -1,5 +1,6 @@
 //! Running a container command line tool (`docker`, `container`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,7 +8,7 @@ use std::time::Duration;
 use kinhin_core::command::{Command, CommandError, CommandRunner, OnText, failure_excerpt};
 use kinhin_core::log::Log;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{RuntimeError, ShellResult};
+use kinhin_domain::{RuntimeError, Secret, ShellResult};
 use tokio_util::sync::CancellationToken;
 
 use crate::Error;
@@ -28,13 +29,25 @@ pub struct Services {
 pub struct Tool {
     program: PathBuf,
     services: Services,
+    /// Variables that its commands get besides ours.
+    environment: BTreeMap<String, Secret<String>>,
 }
 
 impl Tool {
     /// The tool at `program`.
     #[must_use]
     pub const fn new(program: PathBuf, services: Services) -> Self {
-        Self { program, services }
+        Self {
+            program,
+            services,
+            environment: BTreeMap::new(),
+        }
+    }
+
+    /// The same, whose commands get the variable `name`.
+    pub(crate) fn with_variable(mut self, name: &str, value: String) -> Self {
+        self.environment.insert(name.to_owned(), Secret::new(value));
+        self
     }
 
     /// Where it is.
@@ -54,6 +67,7 @@ impl Tool {
     pub fn command<A: Into<String>>(&self, arguments: impl IntoIterator<Item = A>, timeout: Duration) -> Command {
         Command {
             timeout,
+            environment: self.environment.clone(),
             ..Command::new(&self.program, arguments)
         }
     }

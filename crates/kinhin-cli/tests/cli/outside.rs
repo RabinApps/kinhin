@@ -33,7 +33,7 @@ async fn a_helper_needs_a_whole_process() {
     let mut deaf = World::new();
     deaf.is_deaf = true;
     let mut lost = World::new();
-    lost.executable = || Err(io::ErrorKind::NotFound.into());
+    lost.executable = std::sync::Arc::new(|| Err(io::ErrorKind::NotFound.into()));
     let mut misnamed = World::new();
     misnamed.build = kinhin_domain::BuildKind::Debug;
     misnamed.set("KINHIN_INSTANCE_PREFIX", "Not A Prefix");

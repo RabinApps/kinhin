@@ -146,16 +146,12 @@ fn the_forge_says_how_an_instance_goes_on() {
 fn an_instance_waits_for_its_forge_but_not_for_ever() {
     for (phase, held, expected) in [
         (VmPhase::Booting, HOUR / 2, "hold"),
-        (
-            VmPhase::Booting,
-            HOUR,
-            "delete: no main forge attached for 60 minute(s)",
-        ),
+        (VmPhase::Booting, HOUR, "delete: no main forge attached for 60 minutes"),
         (VmPhase::Busy, HOUR, "hold"),
         (
             VmPhase::Busy,
             HOUR * 6,
-            "delete: no main forge attached for 360 minute(s)",
+            "delete: no main forge attached for 360 minutes",
         ),
     ] {
         let case = Case {

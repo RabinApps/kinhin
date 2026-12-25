@@ -1,6 +1,6 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{Account, Config, Container, Fleet, Guest, Placement, Storage, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Account, Config, Container, Fleet, Placement, Storage, Tart, TartCache, ToolchainCache, Vm};
 use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
 
 use super::pools::Pools;
@@ -11,8 +11,9 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, Forgejo and \
-     Bitbucket accounts, on the machine itself, and this config asks for more: {}. Remove these settings or use the Swift engine",
+    "the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac or, for GitHub, GitLab, Gitea, \
+     Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: {}. Remove these settings or \
+     use the Swift engine",
     .0.join(", ")
 )]
 pub struct Unsupported(pub Vec<String>);
@@ -32,16 +33,51 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
             .into_iter()
             .flat_map(|container| containers(config, container)),
     );
-    // A Mac without `runtimes:` runs Tart VMs only when there is nothing else.
-    let has_tart = config.tart_enabled && (config.runtimes.is_some() || container.is_none() && docker.is_none());
-    found.extend(sections(config, container.is_some(), has_tart));
-    found.extend(limits(&config.fleet, &config.guest));
-    match Pools::new(config, docker, container) {
+    let wants_tart = config.uses_tart();
+    let served = Served {
+        apple: container.is_some(),
+        tart: wants_tart && os == HostOs::MacOs,
+    };
+    found.extend(in_use([(
+        wants_tart && !served.tart,
+        "Tart VMs (runtimes.tart.enabled), which only run on a Mac",
+    )]));
+    found.extend(sections(config, served));
+    found.extend(vms(config, served.tart));
+    found.extend(limits(&config.fleet));
+    match Pools::new(config, docker, container, served.tart) {
         Some(pools) if found.is_empty() => Ok(pools),
         Some(_) => Err(Unsupported(found)),
         None => {
             found.insert(0, "a fleet without docker:".to_owned());
             Err(Unsupported(found))
+        }
+    }
+}
+
+/// Which runtimes take jobs, besides Docker.
+#[derive(Clone, Copy)]
+struct Served {
+    apple: bool,
+    tart: bool,
+}
+
+impl Served {
+    const fn has(self, runtime: RuntimeId) -> bool {
+        match runtime {
+            // A route to the machine itself is always one. What it cannot do is told by its pool.
+            RuntimeId::Docker | RuntimeId::Host => true,
+            RuntimeId::AppleContainer => self.apple,
+            RuntimeId::Tart => self.tart,
+        }
+    }
+
+    /// What a route to a runtime that is not there is called.
+    const fn missing_routes(self) -> &'static str {
+        match (self.apple, self.tart) {
+            (true, _) => "runtimes.routes to a VM",
+            (false, true) => "runtimes.routes to an Apple container",
+            (false, false) => "runtimes.routes to a VM or an Apple container",
         }
     }
 }
@@ -95,49 +131,27 @@ fn containers(config: &Config, container: &Container) -> Vec<String> {
     ])
 }
 
-/// `has_apple` when Apple containers take jobs, and `has_tart` when VMs do.
-fn sections(config: &Config, has_apple: bool, has_tart: bool) -> Vec<String> {
-    let is_served = |runtime| runtime == RuntimeId::Docker || has_apple && runtime == RuntimeId::AppleContainer;
+fn sections(config: &Config, served: Served) -> Vec<String> {
     let runtimes = config.runtimes.as_ref();
-    let image = &config.image;
-    let has_image_settings = image.base_image.is_some()
-        || image.labels.is_some()
-        || image.toolchains.is_some()
-        || image.update.is_some()
-        || image.min_idle > 0;
-    let is_sized = Vm {
-        ephemeral: true,
-        ..config.vm.clone()
-    } != Vm::default();
     in_use([
-        (config.container.is_some() && !has_apple, "container"),
-        (has_tart, "Tart VMs (runtimes.tart.enabled)"),
+        (config.container.is_some() && !served.apple, "container"),
         (
-            runtimes.is_some_and(|runtimes| !is_served(runtimes.default)),
+            runtimes.is_some_and(|runtimes| !served.has(runtimes.default)),
             "runtimes.default",
         ),
         (
-            runtimes.is_some_and(|runtimes| runtimes.budget.keys().any(|name| !is_served(*name))),
+            runtimes.is_some_and(|runtimes| runtimes.budget.keys().any(|name| !served.has(*name))),
             "runtimes.budget",
         ),
         (
-            runtimes.is_some_and(|runtimes| {
-                let mut routes = runtimes.routes.iter();
-                routes.any(|route| route.runtime != RuntimeId::Host && !is_served(route.runtime))
-            }),
-            if has_apple {
-                "runtimes.routes to a VM"
-            } else {
-                "runtimes.routes to a VM or an Apple container"
-            },
+            runtimes.is_some_and(|runtimes| runtimes.routes.iter().any(|route| !served.has(route.runtime))),
+            served.missing_routes(),
         ),
         (
-            !has_apple && runtimes.is_some_and(|runtimes| runtimes.borrow_idle),
+            !served.apple && !served.tart && runtimes.is_some_and(|runtimes| runtimes.borrow_idle),
             "runtimes.borrow_idle",
         ),
         (!config.vm.ephemeral, "vm.ephemeral: false"),
-        (is_sized, "the size in vm"),
-        (has_image_settings, "the settings of the Tart image"),
         (!config.images.is_empty(), "images"),
         // Images of single projects, and the cache that comes with them, are only for VMs. Docker's runners do follow the
         // `isolation` of a project, which is all that is left.
@@ -152,14 +166,39 @@ fn sections(config: &Config, has_apple: bool, has_tart: bool) -> Vec<String> {
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
         (config.tart_cache != TartCache::default(), "tart_cache"),
         (config.placement != Placement::default(), "placement"),
-        (config.storage != Storage::default(), "storage"),
     ])
 }
 
-fn limits(fleet: &Fleet, guest: &Guest) -> Vec<String> {
-    let (default, default_guest) = (Fleet::default(), Guest::default());
-    // `isolation: strict` turns it on by itself, for Tart VMs, which this engine has none of.
-    let is_strict = fleet.isolation == Some(IsolationMode::Strict);
+/// What a config says about VMs. Without any, all of that is for the Swift engine.
+fn vms(config: &Config, has_tart: bool) -> Vec<String> {
+    let (image, guest) = (&config.image, &config.guest);
+    let is_sized = Vm {
+        ephemeral: true,
+        ..config.vm.clone()
+    } != Vm::default();
+    let is_described = image.base_image.is_some()
+        || image.labels.is_some()
+        || image.toolchains.is_some()
+        || image.update.is_some()
+        || image.min_idle > 0;
+    // `isolation: strict` turns it on by itself.
+    let is_strict = config.fleet.isolation == Some(IsolationMode::Strict);
+    let mut storage = config.storage.clone();
+    if has_tart {
+        storage.tart_home = None;
+    }
+    in_use([
+        (is_sized && !has_tart, "the size in vm"),
+        (is_described && !has_tart, "the settings of the Tart image"),
+        (storage != Storage::default(), "storage"),
+        (guest.tart_path.is_some() && !has_tart, "tart_path"),
+        (guest.softnet && !is_strict && !has_tart, "tart_softnet"),
+        (guest.tart != Tart::default() && !has_tart, "tart"),
+    ])
+}
+
+fn limits(fleet: &Fleet) -> Vec<String> {
+    let default = Fleet::default();
     in_use([
         (fleet.warm_pool > 0, "warm_pool"),
         (
@@ -167,8 +206,5 @@ fn limits(fleet: &Fleet, guest: &Guest) -> Vec<String> {
             "warm_max_age_minutes",
         ),
         (fleet.token_ttl != default.token_ttl, "token_ttl"),
-        (guest.tart_path.is_some(), "tart_path"),
-        (guest.softnet && !is_strict, "tart_softnet"),
-        (guest.tart != default_guest.tart, "tart"),
     ])
 }

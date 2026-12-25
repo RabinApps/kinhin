@@ -204,6 +204,7 @@ impl<'a> Shown<'a> {
             place_problem: placed.err().map(|why| why.to_string()),
             running: number(runs.iter().filter(|run| run.status == RunStatus::Running).count()),
             task: self.task(task),
+            waiting: Some(number(runs.iter().filter(|run| waits_for(run).is_some()).count())),
         }
     }
 
@@ -226,12 +227,19 @@ impl<'a> Shown<'a> {
             status: status(run.status),
             task: run.task.clone(),
             trigger: trigger(run.trigger),
+            waiting_for: waits_for(run).cloned(),
         }
     }
 
     fn task(&self, task: &Task) -> ConfiguredTask {
         on_the_wire(task, self.redactor)
     }
+}
+
+/// Why `run` does not work yet. A run whose process died while it waited keeps the text, but is over.
+fn waits_for(run: &RunRecord) -> Option<&String> {
+    let waits_for = run.waiting_for.as_ref();
+    waits_for.filter(|_| run.status == RunStatus::Running)
 }
 
 /// `task` for a client.

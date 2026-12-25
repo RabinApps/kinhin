@@ -20,6 +20,7 @@ use kinhin_domain::{InstanceId, RuntimeError};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
+use super::TART_HOME;
 use crate::host_mode::own_variables;
 use crate::{Error, Services};
 
@@ -42,6 +43,8 @@ pub struct Launch {
     pub arguments: Vec<String>,
     /// Its `PATH`.
     pub path: OsString,
+    /// Its `TART_HOME`, when that is not the one of kinhin.
+    pub home: Option<PathBuf>,
     /// What takes its standard error.
     pub errors: File,
 }
@@ -99,6 +102,7 @@ fn command(launch: Launch, own: &[OsString]) -> Command {
         command.env_remove(name);
     }
     command.env("PATH", &launch.path);
+    command.envs(launch.home.map(|home| (TART_HOME, home)));
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(launch.errors);
     // Out of reach of what ends kinhin's own group: a Ctrl-C in its terminal, or launchd.
     #[cfg(unix)]
@@ -126,6 +130,7 @@ pub(super) struct Order {
     pub(super) program: PathBuf,
     pub(super) arguments: Vec<String>,
     pub(super) path: OsString,
+    pub(super) home: Option<PathBuf>,
     /// Softnet is between the VM and the network.
     pub(super) has_softnet: bool,
 }
@@ -186,6 +191,7 @@ impl Runs {
                 program: order.program.clone(),
                 arguments: order.arguments.clone(),
                 path: order.path.clone(),
+                home: order.home.clone(),
                 errors,
             };
             Ok(self.launcher.launch(launch)?)
@@ -287,6 +293,7 @@ mod tests {
             program: env::current_exe().unwrap(),
             arguments: arguments.iter().map(|argument| (*argument).to_owned()).collect(),
             path: env::var_os("PATH").unwrap(),
+            home: Some("/big/tart".into()),
             errors,
         }
     }
@@ -321,6 +328,8 @@ mod tests {
         let command = command(launch(&[], errors), &["KINHIN_X".into()]);
         let withheld = command.get_envs().find(|(_, value)| value.is_none());
         assert_eq!(withheld.unwrap().0, "KINHIN_X");
+        let home = command.get_envs().find(|(name, _)| *name == TART_HOME);
+        assert_eq!(home.unwrap().1.unwrap(), "/big/tart");
     }
 
     #[test]

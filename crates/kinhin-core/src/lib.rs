@@ -19,5 +19,6 @@ pub mod terminal;
 mod timestamp;
 #[cfg(unix)]
 pub mod tree;
+pub mod update;
 
 pub use error::{Error, Warning};

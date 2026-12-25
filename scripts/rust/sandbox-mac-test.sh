@@ -24,7 +24,7 @@ if [[ "$(id -u)" -eq 0 ]]; then
 fi
 if [[ -z "${KINHIN_SANDBOX_PROGRAM:-}" ]]; then
     cargo build --locked --package kinhin-cli
-    KINHIN_SANDBOX_PROGRAM="$PWD/target/debug/kinhin-rs"
+    KINHIN_SANDBOX_PROGRAM="$PWD/target/debug/kinhin"
 fi
 helper="$(dirname "$KINHIN_SANDBOX_PROGRAM")/kinhin-macos-helper"
 if [[ ! -x "$helper" ]]; then

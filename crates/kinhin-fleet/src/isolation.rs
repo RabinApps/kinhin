@@ -18,13 +18,9 @@ pub(crate) fn built_mode(record: &VmRecord) -> IsolationMode {
     })
 }
 
-/// Where `record`'s instance is. One without a runtime is from a build that did not write it, and one in a VM is not from
-/// this engine: both count as Docker's, which does not know the second.
+/// Where `record`'s instance is. One without a runtime is from a build that did not write it, and was in Docker.
 pub(crate) fn runtime_of(record: &VmRecord) -> RuntimeId {
-    match record.runtime_id() {
-        Some(known @ (RuntimeId::Host | RuntimeId::AppleContainer)) => known,
-        Some(RuntimeId::Docker | RuntimeId::Tart) | None => RuntimeId::Docker,
-    }
+    record.runtime_id().unwrap_or(RuntimeId::Docker)
 }
 
 /// Whether `record`'s instance serves one job and must not be used after it.
@@ -39,10 +35,16 @@ pub(crate) fn is_outside(record: &VmRecord) -> bool {
 
 /// The policy an instance is built and registered with. Which jobs it gets is not known then, so their origin is not.
 pub(crate) fn policy(record: &VmRecord) -> IsolationPolicy {
-    if record.isolation.is_some() {
+    let policy = if record.isolation.is_some() {
         IsolationPolicy::new(built_mode(record), false, JobOrigin::Unknown)
     } else {
         IsolationPolicy::default()
+    };
+    // A VM that has to start again keeps what it was made with.
+    if record.softnet == Some(true) {
+        policy.requiring_softnet()
+    } else {
+        policy
     }
 }
 
@@ -124,6 +126,7 @@ impl Settings {
             stamp_outside(record);
         }
         let route = self.route(IsolationPolicy::new(mode, false, JobOrigin::Unknown), pool);
+        record.softnet = Some(self.has_softnet(pool.runtime, mode));
         record.cpus = Some(pool.shape.cpu);
         record.memory_gb = Some(pool.shape.memory_gb);
         record.isolation = Some(mode.as_str().to_owned());

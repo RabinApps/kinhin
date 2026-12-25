@@ -133,6 +133,7 @@ mod tests {
             id: 7,
             method: RpcMethod::DeleteVm,
             payload: payload(),
+            without_commands: None,
         };
         assert_eq!(
             String::from_utf8(request_line(request)).unwrap(),

@@ -5,7 +5,8 @@
 //! kinhin restarts. Scripts run over SSH, after the VM got a host key of its own over Tart's guest agent, which no other
 //! VM can reach.
 //!
-//! Not here yet, and refused: the shared toolchain cache, several runners in one VM, and runners that stay outside it.
+//! Not here yet, and refused: the shared toolchain cache, several strict runners in one VM, and runners that stay outside
+//! it.
 //! Images are not made here either: the one of a route has to be there, or in a registry.
 
 mod health;
@@ -21,16 +22,18 @@ mod usage;
 pub use health::TART_INSTALL_COMMAND;
 pub use launch::{Launch, Launched, Launcher, Outcome, SystemLauncher};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use kinhin_bootstrap::vm::{LOGIN_PATH, shared_guest_script};
 use kinhin_core::executable::find;
 use kinhin_domain::{
-    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationGuest, RegistrationRequest,
-    RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, OutputSink, RegistrationGuest,
+    RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
+    ShellResult,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -42,11 +45,16 @@ use launch::Runs;
 use list::{ListCache, Vm};
 use pins::Pins;
 
+/// The variable that moves Tart's folder.
+const TART_HOME: &str = "TART_HOME";
+
 /// What the VMs are, and where Tart is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TartSettings {
     /// The `tart` command, when it is not to be looked for (`tart_path`).
     pub binary: Option<PathBuf>,
+    /// The image of the fleet's VMs, which [`Runtime::pools_without_image`] looks for.
+    pub image: Option<String>,
     /// Every VM reaches the internet only (`tart_softnet`). A strict one always does.
     pub softnet: bool,
     /// The CPUs of each VM.
@@ -59,7 +67,7 @@ pub struct TartSettings {
     pub boot_timeout: Duration,
     /// Where kinhin keeps its state.
     pub state: PathBuf,
-    /// Where Tart keeps its VMs, when `TART_HOME` moves it.
+    /// Where Tart keeps its VMs, when that is not the usual place (`tart_home`).
     pub tart_home: Option<PathBuf>,
 }
 
@@ -69,6 +77,7 @@ impl TartSettings {
     pub const fn new(state: PathBuf) -> Self {
         Self {
             binary: None,
+            image: None,
             softnet: false,
             cpus: 4,
             memory_gb: 8,
@@ -131,7 +140,7 @@ impl TartRuntime {
         self.find("softnet", None)
     }
 
-    /// Those of `images` that are not on this machine.
+    /// Those of `images` that are not on this machine. One in a registry, with a `/` in its name, may be missing here too.
     ///
     /// # Errors
     /// When Tart does not say which there are.
@@ -164,7 +173,11 @@ impl TartRuntime {
             binary: "tart",
         };
         let program = self.binary().ok_or(missing)?;
-        Ok(Tool::new(program, self.services.clone()))
+        let tool = Tool::new(program, self.services.clone());
+        Ok(match &self.settings.tart_home {
+            Some(home) => tool.with_variable(TART_HOME, home.to_string_lossy().into_owned()),
+            None => tool,
+        })
     }
 
     /// Runs `tart` with `arguments`, which has to succeed.
@@ -332,15 +345,28 @@ impl Runtime for TartRuntime {
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
         }
-        // The user of the VM has `sudo` and a password that everybody knows. Swift locks that user, the guest agent and the
-        // network between the runners first.
-        if request.runner_count > 1 {
+        let is_shared = request.runner_count > 1;
+        // Swift also parts such runners on the network of the VM, and ends what one leaves behind.
+        if is_shared && route.isolation.mode == IsolationMode::Strict {
             return Err(Error::SharedVm(id.clone()).into());
         }
-        Ok(kinhin_bootstrap::registration_script(
-            &request,
-            RegistrationGuest::TartVm,
-        )?)
+        let script = kinhin_bootstrap::registration_script(&request, RegistrationGuest::TartVm)?;
+        let guard = if is_shared {
+            shared_guest_script()
+        } else {
+            String::new()
+        };
+        Ok(Secret::new(format!("{LOGIN_PATH}{guard}{}", script.expose())))
+    }
+
+    /// Its only pool has no name, so the answer has that of the image. Tart gets one from a registry by itself.
+    async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
+        let local = self.settings.image.as_deref().filter(|image| !image.contains('/'));
+        let Some(image) = local else {
+            return Ok(BTreeSet::new());
+        };
+        let missing = self.missing_images(&[image]).await?;
+        Ok(missing.into_iter().map(str::to_owned).collect())
     }
 
     /// The pin of its host key goes last: until the VM is gone, a log that is still followed must not connect without it.

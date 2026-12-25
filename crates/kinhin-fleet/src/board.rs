@@ -69,6 +69,7 @@ impl Board {
     pub(crate) fn new(settings: &Settings, now: Timestamp, redactor: Arc<LogRedactor>) -> Self {
         let status = FleetStatus {
             running: false,
+            start_retry_at: None,
             paused: false,
             draining: false,
             auto_resume: settings.auto_resume,
@@ -118,6 +119,11 @@ impl Board {
     /// Whether the engine looks after the fleet.
     pub(crate) fn is_running(&self) -> bool {
         lock(&self.state).status.running
+    }
+
+    /// Whether a start that no forge answered is going to be tried again.
+    pub(crate) fn is_waiting(&self) -> bool {
+        lock(&self.state).status.start_retry_at.is_some()
     }
 
     /// Whether new instances are held back.

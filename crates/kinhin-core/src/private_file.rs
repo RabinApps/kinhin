@@ -131,7 +131,7 @@ fn random_uuid(random: [u8; 16]) -> String {
     )
 }
 
-fn write_all(os: &dyn Os, file: &File, mut data: &[u8]) -> io::Result<()> {
+pub(crate) fn write_all(os: &dyn Os, file: &File, mut data: &[u8]) -> io::Result<()> {
     while !data.is_empty() {
         match os.write(file, data) {
             Ok(0) => return Err(io::ErrorKind::WriteZero.into()),

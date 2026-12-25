@@ -30,6 +30,8 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
                 .collect()
         }),
         capacity_cap: status.capacity_cap,
+        // The service knows the file.
+        config_changed: None,
         current_poll_interval: status.current_poll_interval.map(i64::from),
         desired: status.desired,
         disk_pressure_notice: status.disk_pressure_notice,
@@ -52,6 +54,7 @@ pub(crate) fn on_the_wire(status: FleetStatus, is_partitioned: bool) -> rpc::Fle
         records: status.records.into_iter().map(record).collect(),
         running: status.running,
         running_by_repo: status.running_by_repo.map(counts),
+        start_retry_at: status.start_retry_at.map(Into::into),
         // They run beside the fleet, which knows nothing of them.
         running_tasks: None,
         runtime: Some(runtime.to_owned()),
@@ -101,6 +104,7 @@ pub(crate) fn without_fleet(reason: &str, now: Timestamp) -> rpc::FleetStatus {
         auto_resume: None,
         capacity_by_runtime: None,
         capacity_cap: 0,
+        config_changed: None,
         current_poll_interval: None,
         desired: 0,
         disk_pressure_notice: None,
@@ -125,6 +129,7 @@ pub(crate) fn without_fleet(reason: &str, now: Timestamp) -> rpc::FleetStatus {
         running_by_repo: None,
         running_tasks: None,
         runtime: None,
+        start_retry_at: None,
         updated_at: now.into(),
     }
 }
@@ -244,6 +249,7 @@ mod tests {
         let counts = |count| [("acme/api".to_owned(), count)].into();
         FleetStatus {
             running: true,
+            start_retry_at: Some(at(7)),
             paused: false,
             draining: true,
             auto_resume: true,
@@ -312,7 +318,7 @@ mod tests {
                 {"source": "about the first", "message": "the first"},
                 {"source": "about the last", "message": "the last"},
             ],
-            "lastError": "the last", "diskPressureNotice": "the disk is full", "updatedAt": 6.0,
+            "lastError": "the last", "diskPressureNotice": "the disk is full", "updatedAt": 6.0, "startRetryAt": 7.0,
             "healing": {"enabled": true, "automatic": true, "events": []},
         });
         assert_eq!(status, expected);

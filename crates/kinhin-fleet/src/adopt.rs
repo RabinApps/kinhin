@@ -8,7 +8,7 @@ mod sort;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord, counted};
 use tokio::time::Instant;
 
 use self::claim::{Claim, claim};
@@ -37,10 +37,13 @@ impl Fleet {
                 }
             }
         }
-        if self.parts.apple.is_none() {
-            // A record from a Mac, in a state folder that was copied here.
-            listed.insert(RuntimeId::AppleContainer, Vec::new());
-        }
+        let of_a_mac = [
+            (RuntimeId::AppleContainer, &self.parts.apple),
+            (RuntimeId::Tart, &self.parts.tart),
+        ];
+        // A record from there, in a state folder that was copied here.
+        let gone = of_a_mac.iter().filter(|(_, runtime)| runtime.is_none());
+        listed.extend(gone.map(|(id, _)| (*id, Vec::new())));
         let new = |id: &InstanceId, runtime| self.unclaimed(id, runtime);
         let sorted = sort(self.store.all(), &listed, &self.parts.naming, new);
         for note in &sorted.notes {
@@ -103,8 +106,8 @@ impl Fleet {
         }
         let held = lock(&self.held).keys().map(InstanceId::to_string).collect::<Vec<_>>();
         let alert = format!(
-            "holding {} recovered instance(s) until their forge answers, not registering them: {}",
-            held.len(),
+            "holding {} until the forge answers, without registering again: {}",
+            counted(held.len(), "recovered instance", "recovered instances"),
             held.join(", ")
         );
         self.board.alert("adoption", (!held.is_empty()).then_some(alert));

@@ -7,6 +7,13 @@ pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 
+/// The path of a file in a guest as one word. One that begins with `~/` is in the home directory of the script's user: a
+/// shell takes a quoted `~` for a name.
+pub(crate) fn path_word(path: &str) -> String {
+    path.strip_prefix("~/")
+        .map_or_else(|| shell_quote(path), |rest| format!("\"$HOME\"/{}", shell_quote(rest)))
+}
+
 /// One word of a command kinhin prints for someone to run: `value` as it is when the shell takes it literally, else
 /// quoted. A workflow or file name comes from the repository, so printed bare, `CI$(…)` would run with the command.
 #[must_use]

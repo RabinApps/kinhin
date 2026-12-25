@@ -104,6 +104,7 @@ pub const RPC_TYPES: &[(&str, RoundTrip)] = &[
     ("ForgeID", round_trip::<rpc::ForgeId>),
     ("ForgeJobsRequest", round_trip::<rpc::ForgeJobsRequest>),
     ("ForgeProbeCheck", round_trip::<rpc::ForgeProbeCheck>),
+    ("ForgeProbeCode", round_trip::<rpc::ForgeProbeCode>),
     ("ForgeProbeReply", round_trip::<rpc::ForgeProbeReply>),
     ("ForgeProbeRequest", round_trip::<rpc::ForgeProbeRequest>),
     (

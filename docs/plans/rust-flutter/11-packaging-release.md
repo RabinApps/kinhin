@@ -55,9 +55,10 @@ Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another vers
 - **`make-dmg.sh` is not reused**, because it builds the Swift app. `notarize.sh` and `bundle-version.sh` are.
 
 **Missing**
-- The CLI still calls itself `kinhin-rs`. In `crates/kinhin-cli`: the `[[bin]]` name, `#[command(name = …)]` in `arguments.rs`, and the tests that expect it. The script copies it as `kinhin` and takes both names.
-- `kinhin update` (X4), certificates for Windows, signed repositories for apt and dnf, arm64 packages for Linux and Windows, and winget.
-- `release.yml`, `checksums.txt`, npm and Homebrew know nothing of these files yet.
+- `scripts/app-package/common.sh` still takes the old name `kinhin-rs` of the CLI as well, which nothing builds any more.
+- Certificates for Windows, signed repositories for apt and dnf, arm64 packages for Linux and Windows, and winget.
+- `release.yml`, `checksums.txt`, npm and Homebrew know nothing of these files yet. `kinhin update` finds a deb, rpm, tar archive or MSI only when the signed `checksums.txt` lists it.
+- The CLI needs `KINHIN_SPARKLE_PUBLIC_KEY` in the environment while it is built, or it refuses every update.
 
 ## The CLI in the bundle
 The app installs, restarts and removes the daemon with the CLI in its bundle ([how](flutter-architecture.md#the-daemon-on-this-machine)). It looks in one place only, never on the `PATH`, and shows no button where nothing is.
@@ -70,7 +71,7 @@ The app installs, restarts and removes the daemon with the CLI in its bundle ([h
 | Windows | `kinhin.exe`, beside the app's executable | `kinhin_app.exe` | The installer adds the folder to the `PATH` |
 
 - Beside each other the two need different names, also on Windows, which ignores case. An app called `kinhin` would find itself, and then has no CLI.
-- The CLI must be a **release build**, or it refuses `daemon install`. The Rust binary is called `kinhin-rs` today and must be renamed to `kinhin`.
+- The CLI must be a **release build**, or it refuses `daemon install`.
 - Its version must be the version of the app: `kinhin --version` prints `kinhin X.Y.Z`, `ping` says the same `X.Y.Z`, and `KINHIN_VERSION` is `X.Y.Z`. The Rust workspace says `0.0.0` today. A wrong version hides updates from the app, or makes it restart
   the daemon at every launch.
 - An update must keep the path, because the LaunchAgent or unit points at it.
@@ -100,15 +101,17 @@ Xcode embeds Sparkle, but signs its helpers for distribution only in an archive,
 A daemon of the old version runs on after the update. The app restarts it at its next launch, as the Swift app does, because the service runs the CLI in the bundle.
 
 ### Linux and Windows
-There is no Sparkle, and the app gets no updater of its own: it runs `kinhin update`. Until the Rust CLI offers the following, the Updates card shows the version and no button.
+There is no Sparkle, and the app gets no updater of its own: it runs `kinhin update`. The Rust CLI offers the following. Until the app uses it, the Updates card shows the version and no button.
 
 1. `kinhin update --check --json` prints one object and changes nothing:
    `{"current":"0.9.2","latest":"0.9.3","available":true,"source":"deb","canApply":false,"command":"sudo apt install ./kinhin_0.9.3_amd64.deb"}`.
    `latest` is null when nothing is newer. `command` is what a user types where `canApply` is false, else null. Exit codes stay: 0 up to date, 1 available, 4 failed. A failure prints
    `{"error":"…","code":4}` on stdout, like every other command.
 2. `kinhin update --yes --json` installs without a terminal: no question, no `sudo` prompt, no pager. It prints one JSON object a line for its progress (`{"step":"download","fraction":0.4}`), and last
-   `{"installed":"0.9.3","restartApp":true}`. It verifies `checksums.txt` and its signature first, and leaves the old version in place when anything fails. Today's command runs `install.sh` attached to a terminal.
-3. It refuses while the app runs the engine itself, as today, and restarts a daemon that runs.
+   `{"installed":"0.9.3","restartApp":true}`. It verifies `checksums.txt` and its signature first, and leaves the old version in place when anything fails. The steps are `download`, `verify`, `install` and,
+   with `--restart-daemon`, `restart`. Without a newer version it prints `{"installed":null,"restartApp":false}`. Exit codes: 0 done, 1 somebody else must install it, 4 failed, 130 cancelled.
+3. The daemon stays the old version until it is restarted. With `--restart-daemon` the new program runs `daemon restart`, which waits for what would be lost. The last line then also has `daemonRestarted`,
+   and `daemonError` when it is false. That also ends with 4, although the new version is installed.
 4. **Restart of the app:** the command replaces files but never starts or ends the app. The app asks the user, starts the new executable detached and quits. The new copy can meet `app.lock` still held, and would then
    ask the old one to open its window and end. So the app needs a flag such as `--after <process id>`, with which it waits for the old one to end.
 
@@ -123,6 +126,15 @@ There is no Sparkle, and the app gets no updater of its own: it runs `kinhin upd
 | Homebrew on Linux | `formula` | `brew upgrade` | Version and command |
 | Homebrew cask (macOS) | `cask` | Sparkle, as today | Sparkle's own window |
 | Unknown | `unmanaged` | Nobody | Version only |
+
+**What the Rust command does.** It recognises `deb`, `rpm`, `tar`, `msi` and `app` by the file `install-method`, and Homebrew by the path; a tar archive has `managed` as its `source`. AppImage, winget and npm are not
+recognised, and count as unknown. For the app of macOS it says that the app updates itself.
+
+- **Trust.** `checksums.txt` must have a signature of the key that was built in, and the file the SHA-256 of that list. Only https to GitHub and its download hosts is followed. A version that is not newer is never installed.
+  Someone who controls the network can hide a new version, but cannot offer another one.
+- **Tar archive.** The new folder is unpacked beside the old one, its program has to print its version, and then both change places in one step. The old one stays as `NAME.previous`. It refuses a folder that others can write to,
+  one that belongs to somebody else, and one with files of the user's own.
+- **MSI.** It is checked, kept open so that nobody can change it, and handed to Windows Installer, which asks for permission and takes back a failed upgrade itself.
 
 **Feed and signature** can stay. Old clients read `checksums.txt` by the file names that they know (`SelfUpdate.version(of:)`) and skip others, so new names for the deb, rpm, AppImage and MSI files do no harm. The
 names of today's files must not change, and one `checksums.txt` must hold a single version. The appcast stays for macOS only.

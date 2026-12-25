@@ -2,10 +2,10 @@ set -euo pipefail
 {{exports}}
 
 # Azure Pipelines agent 1 of 1
-mkdir -p /opt/azure-agents
-rm -rf /opt/azure-agents/{{name}}
-cp -a /opt/azure-agent /opt/azure-agents/{{name}}
-cd /opt/azure-agents/{{name}}
+mkdir -p {{directory}}
+rm -rf {{directory}}/{{name}}
+{{copy}}
+cd {{directory}}/{{name}}
 tok={{token}}
 rc=0
 VSTS_AGENT_INPUT_TOKEN="$tok" ./config.sh --unattended --url {{url}} --auth pat \

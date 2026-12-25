@@ -4,11 +4,12 @@
 //! [`Survey`] holds what was found, and its methods turn it into the answers without asking anything. What nobody could
 //! find out is never shown as fine: it has a `problem`.
 //!
-//! Docker is a tool everywhere, and Apple's `container` on a Mac. Jobs on the machine itself need none before the first one: `kinhin setup repair host-agent`
-//! and the healing install the runner agent.
+//! Docker is a tool everywhere, and Apple's `container` and Tart on a Mac. Jobs on the machine itself need none before the
+//! first one: `kinhin setup repair host-agent` and the healing install the runner agent.
 
 mod container;
 mod options;
+mod tart;
 
 use std::iter::once;
 use std::path::{Path, PathBuf};
@@ -21,7 +22,8 @@ use kinhin_schema::rpc::{
 };
 
 pub(crate) use container::ContainerSurvey;
-pub(crate) use options::container_blocked;
+pub(crate) use options::{container_blocked, tart_blocked};
+pub(crate) use tart::TartSurvey;
 
 use crate::doctor::{availability, image_problem};
 use crate::{DockerFindings, ImageFound};
@@ -80,6 +82,8 @@ pub(crate) struct Survey {
     pub(crate) found: DockerFindings,
     /// Apple's `container`, on a Mac.
     pub(crate) container: Option<ContainerSurvey>,
+    /// Tart, on a Mac.
+    pub(crate) tart: Option<TartSurvey>,
 }
 
 impl Survey {
@@ -96,6 +100,7 @@ impl Survey {
             homebrew: self.programs.homebrew.is_some(),
             tools: once(tool)
                 .chain(self.container.as_ref().map(ContainerSurvey::setup))
+                .chain(self.tart.as_ref().map(TartSurvey::setup))
                 .collect(),
         }
     }
@@ -126,6 +131,7 @@ impl Survey {
             homebrew: self.programs.homebrew.is_some(),
             tools: once(tool)
                 .chain(self.container.as_ref().map(ContainerSurvey::runtime))
+                .chain(self.tart.as_ref().map(TartSurvey::runtime))
                 .collect(),
         }
     }

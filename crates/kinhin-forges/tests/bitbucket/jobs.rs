@@ -38,6 +38,7 @@ async fn steps_for_a_runner_of_the_users_are_demand() {
     let queued = connected.forge.queued_jobs().await.unwrap();
     assert_eq!(names(&queued), ["Lint", "Unit tests", "{s4}", "Deploy"]);
     assert_eq!(queued[0].repository.as_deref(), Some("acme/api"));
+    assert_eq!(queued[0].correlation.as_ref().unwrap().job_id.as_deref(), Some("{s1}"));
     assert_eq!(queued[0].labels, Some(owned(&["self.hosted", "macos"])));
     assert_eq!(queued[2].labels, Some(owned(&["self.hosted", "kinhin-docker"])));
     assert!(connected.forge.running_jobs().await.unwrap().is_empty());

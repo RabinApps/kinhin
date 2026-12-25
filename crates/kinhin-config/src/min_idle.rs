@@ -5,7 +5,7 @@ use crate::findings::Findings;
 use crate::value::total;
 
 /// How many macOS VMs Apple lets run at once on a Mac.
-const MACOS_VMS: i64 = 2;
+pub const MACOS_VMS: i64 = 2;
 
 /// Checks the `min_idle` of everything that is enabled.
 pub(crate) fn check(config: &Config, findings: &mut Findings) {

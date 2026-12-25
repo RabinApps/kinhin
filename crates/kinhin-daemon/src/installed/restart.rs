@@ -114,14 +114,17 @@ impl Restart<'_> {
         // From here on the old daemon goes, whoever waits for it. So this is not cut short: a new daemon that comes up
         // without the handoff could start a fleet that the user stopped.
         let to_its_end = CancellationToken::new();
-        let result = match self.service.manager {
-            Manager::Launchd => self.service.restart_agent(&to_its_end).await?,
-            Manager::Systemd => self.service.restart_unit(&to_its_end).await?,
+        let (step, result) = match self.service.manager {
+            Manager::Launchd => ("launchctl kickstart", self.service.restart_agent(&to_its_end).await?),
+            Manager::Systemd => ("systemctl restart", self.service.restart_unit(&to_its_end).await?),
         };
         if result.succeeded() {
             Ok(())
         } else {
-            Err(ServiceError::RestartFailed(reason(&result)))
+            Err(ServiceError::RestartFailed {
+                step,
+                why: reason(&result),
+            })
         }
     }
 

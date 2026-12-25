@@ -17,8 +17,8 @@ use kinhin_fleet::healing::{Advisor, Event, HealingParts, HealingStatus, Repairs
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{self, DoctorReplyCheck};
 
-use crate::doctor::{check, container_checks, docker_checks};
-use crate::{ContainerFindings, Outside, Workshop};
+use crate::doctor::{check, container_checks, docker_checks, tart_checks};
+use crate::{ContainerFindings, Outside, TartFindings, Workshop};
 
 /// The setup of the fleet that a config describes.
 struct Setup {
@@ -27,6 +27,8 @@ struct Setup {
     docker: Option<Docker>,
     /// `container:`, if the fleet uses it.
     container: Option<Container>,
+    /// What says whether the fleet runs Tart VMs, and which.
+    config: Config,
     /// What runs its jobs on the machine itself. Nothing when none do.
     host_agents: Vec<HostAgent>,
 }
@@ -75,6 +77,18 @@ fn container_problems(container: Option<&Container>, found: Option<&ContainerFin
     checks
 }
 
+/// The same about the VMs of `config`. Swift does not look at them.
+fn tart_problems(config: &Config, found: Option<&TartFindings>) -> Vec<DoctorReplyCheck> {
+    let Some(found) = found else {
+        return Vec::new();
+    };
+    let mut checks = tart_checks(config, found);
+    if !found.health.is_ready() {
+        checks.truncate(1);
+    }
+    checks
+}
+
 #[async_trait]
 impl Repairs for Setup {
     /// Only what has a fix, as in Swift.
@@ -83,6 +97,8 @@ impl Repairs for Setup {
         let container = self.container.as_ref();
         let found = self.outside.examine_container(container).await;
         checks.extend(container_problems(container, found.as_ref()));
+        let found = self.outside.examine_tart(Some(&self.config)).await;
+        checks.extend(tart_problems(&self.config, found.as_ref()));
         checks.extend(self.host_agent().await);
         let failed = checks.into_iter().filter(|check| !check.ok && check.action.is_some());
         failed
@@ -130,6 +146,7 @@ impl Workshop {
                 outside: Arc::clone(&self.outside),
                 docker: config.docker.clone().filter(|docker| docker.enabled),
                 container: used_container(config).cloned(),
+                config: config.clone(),
                 host_agents: if config.uses_host() {
                     host_agents(Some(config))
                 } else {
@@ -201,7 +218,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::doctor::tests::{apple_config, container_found};
+    use crate::doctor::tests::{apple_config, container_found, tart_found};
 
     #[test]
     fn healing_looks_at_the_apple_containers_that_are_used() {
@@ -218,6 +235,22 @@ mod tests {
         assert_eq!(ids(container, Some(&found)), ["container-cli"]);
         let unused = apple_config("container: {image: runner, enabled: false}\ndocker: {image: runner}");
         assert_eq!(used_container(&unused), None);
+    }
+
+    #[test]
+    fn healing_looks_at_the_vms_that_are_used() {
+        let config = apple_config("image: base");
+        let ids = |found: &TartFindings| {
+            tart_problems(&config, Some(found))
+                .into_iter()
+                .map(|check| check.id)
+                .collect::<Vec<_>>()
+        };
+        let mut found = tart_found();
+        assert_eq!(ids(&found), ["tart", "image"]);
+        found.health = RuntimeHealth::Broken("it sleeps".to_owned());
+        assert_eq!(ids(&found), ["tart"]);
+        assert!(tart_problems(&config, None).is_empty());
     }
 
     #[test]

@@ -12,6 +12,7 @@ mod no_outside;
 mod outside;
 mod repositories;
 mod secrets;
+mod tart;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -51,6 +52,7 @@ pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
 pub use images::Images;
 pub use machine::ThisMachine;
+pub use tart::{TartFindings, TartImage};
 
 /// The largest config file that is read. A real one has a few kilobytes.
 const MAX_CONFIG_BYTES: u64 = 4 * 1024 * 1024;
@@ -173,6 +175,10 @@ pub trait Outside: Send + Sync {
     /// an earlier config left. `None` on another system.
     fn apple_runtime(&self, container: Option<&Container>) -> Option<Arc<dyn Runtime>>;
 
+    /// Runs the Tart VMs that `config` describes, on a Mac. Also when it has none: the runtime then finds and removes what an
+    /// earlier config left. `None` on another system.
+    fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>>;
+
     /// What is missing here for a runner that stays outside its Docker containers, with the command that helps. `None` when
     /// all is there.
     async fn outside_lacks(&self) -> Option<String>;
@@ -199,6 +205,10 @@ pub trait Outside: Send + Sync {
     /// Looks at Apple's `container` for the doctor, and whether it can run the containers `container` describes. `None`
     /// without any, and on another system than a Mac's.
     async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings>;
+
+    /// Looks at Tart for the doctor, and whether it can run the VMs that `config` describes, or the usual ones without a
+    /// config. `None` when that has no use for Tart, and on another system than a Mac's.
+    async fn examine_tart(&self, config: Option<&Config>) -> Option<TartFindings>;
 
     /// Looks for the programs that run jobs or install others. It waits for the disk.
     fn programs(&self) -> Programs;
@@ -365,6 +375,7 @@ impl Workshop {
             host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
             apple: self.outside.apple_runtime(config.container.as_ref()),
+            tart: self.outside.tart_runtime(config),
             runtime: self
                 .outside
                 .runtime(&docker, u32::try_from(config.reserve.disk_gb).unwrap_or(u32::MAX)),

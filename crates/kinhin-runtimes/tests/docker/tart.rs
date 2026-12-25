@@ -24,6 +24,8 @@ use crate::fake::{Call, FakeDocker, State, failure, ok};
 use crate::{Bench, id, make_executable, services};
 
 const HOST_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeGuestHostKey";
+/// The image of every route here.
+const IMAGE: &str = "tahoe-base";
 const HELP: &str = "  --no-audio  Disable audio\n  --no-clipboard  Disable clipboard sharing\n";
 
 /// How a `tart run` goes.
@@ -44,6 +46,7 @@ enum Run {
 struct Started {
     arguments: Vec<String>,
     path: std::ffi::OsString,
+    home: Option<PathBuf>,
 }
 
 /// Starts VMs that only the fake knows.
@@ -73,8 +76,8 @@ fn outcome(is_success: bool) -> Outcome {
 impl Launcher for Machines {
     fn launch(&self, mut launch: Launch) -> io::Result<Box<dyn Launched>> {
         let name = launch.arguments.last().unwrap().clone();
-        let (arguments, path) = (launch.arguments, launch.path);
-        self.started.lock().unwrap().push(Started { arguments, path });
+        let (arguments, path, home) = (launch.arguments, launch.path, launch.home);
+        self.started.lock().unwrap().push(Started { arguments, path, home });
         let mut plan = self.plans.lock().unwrap().pop_front().unwrap_or(Run::Goes);
         if let Run::Cancelled(cancel, said) = plan {
             cancel.cancel();
@@ -210,6 +213,7 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
         ["--version"] => ok("2.40.0\n"),
         ["run", "--help"] => ok(HELP),
         ["list", "--format", "json"] => {
+            state.containers.entry(IMAGE.to_owned()).or_insert(false);
             let entry = |(name, runs): (&String, &bool)| {
                 let running = if *runs { "running" } else { "stopped" };
                 json!({"Name": name, "Source": "local", "State": running, "Disk": 50, "Size": 50, "SizeOnDisk": 20})

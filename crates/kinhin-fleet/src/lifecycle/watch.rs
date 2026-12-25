@@ -1,7 +1,7 @@
 //! Watching a registered instance until its work is done.
 
 use kinhin_core::telemetry::ErrorType;
-use kinhin_domain::{ForgeExitSemantics, ForgeRunner, InstanceState, VmPhase};
+use kinhin_domain::{ForgeExitSemantics, ForgeRunner, InstanceState, VmPhase, counted};
 use tokio::time::Instant;
 
 use super::guest::Worked;
@@ -118,7 +118,8 @@ impl Worker {
             }
             Answer::Partial { missing, left } => {
                 self.fleet.count_error(ErrorType::RunnerNotRegistered);
-                let text = format!("{missing} runner(s) never came online; keeping the instance for the other {left}");
+                let missing = counted(missing, "runner", "runners");
+                let text = format!("{missing} never came online; keeping the instance for the other {left}");
                 self.warn(&text);
                 None
             }

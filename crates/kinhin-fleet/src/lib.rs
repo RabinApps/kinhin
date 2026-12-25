@@ -1,7 +1,7 @@
 //! The engine: reconcile, lifecycle, adoption and healing.
 //!
-//! So far it serves every forge with Linux containers in Docker, and GitHub, Gitea and Forgejo also with runners on the machine
-//! itself. Bitbucket with `isolation: strict` only in a trial, see `StepPairings`.
+//! So far it serves every forge with Linux containers in Docker, on a Mac also with Apple containers and the VMs of Tart,
+//! and GitHub, Gitea and Forgejo also with runners on the machine itself. Bitbucket with `isolation: strict` only in a trial, see `StepPairings`.
 //! A config that asks for more is refused by [`Settings::new`], which names each setting. [`Engine`] is the handle.
 #![forbid(unsafe_code)]
 
@@ -50,7 +50,7 @@ pub use image_updates::ImageSource;
 pub use parts::{ForgeConnector, Parts, Timings};
 pub use refusals::{RefusalCode, RefusedAccount, StrictRefusals, is_one_job_unenforced};
 pub use run_stamp::RunStamp;
-pub use settings::labels::{of_container as container_labels, of_docker as docker_labels};
+pub use settings::labels::{of_container as container_labels, of_docker as docker_labels, of_tart as tart_labels};
 pub use settings::{AccountSettings, Settings, Unsupported};
 pub use status::{Alert, AttachedForge, FleetStatus, QueuedJob};
 pub use usage::Usage;

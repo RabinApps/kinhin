@@ -69,7 +69,13 @@ impl Client {
         limit: Duration,
     ) -> Result<RpcResponse, Error> {
         let id = self.last_id.fetch_add(1, Ordering::Relaxed).saturating_add(1);
-        let line = request_line(RpcRequest { id, method, payload });
+        let line = request_line(RpcRequest {
+            id,
+            method,
+            payload,
+            // Whoever uses this has a terminal.
+            without_commands: None,
+        });
         let call = async {
             let stream = self.daemon.connect().await?;
             exchange(stream, &line, self.max_answer_bytes).await

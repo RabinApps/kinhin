@@ -37,7 +37,7 @@ RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `con
 
 The Rust daemon answers `doctor` over the RPC, see [rpc-protocol.md](../../rpc-protocol.md#4-methods). It checks the machine, the config, the
 tokens, Docker with its image, the capacity and the free disk, and names in `notChecked` what it does not check. The code is in `kinhin-daemon`,
-because this crate may not know the types of the wire. The text of a token's first characters, which Swift shows, is left out. `kinhin-rs doctor`
+because this crate may not know the types of the wire. The text of a token's first characters, which Swift shows, is left out. `kinhin doctor`
 prints the same without a daemon.
 
 [Alerts](../../alerts.md) work: `alerts` in this crate finds what is new and posts it, and `kinhin-daemon` runs it for the daemon and for a fleet in the
@@ -46,13 +46,13 @@ terminal. What differs from Swift:
 - A fleet that cannot start is told again after the cooldown, and so is its end. Swift tells it once.
 - A token is read for every message, so a new one needs no restart. The same reason for a failure is logged once.
 - Without an engine that was built once, such as with no token at all, no webhook is told.
-- `kinhin-rs alerts test` tries the webhooks, and `kinhin-rs alerts set-token` or `credential_set` over the RPC stores a token.
+- `kinhin alerts test` tries the webhooks, and `kinhin alerts set-token` or `credential_set` over the RPC stores a token.
 
 ### Telemetry in Rust
 
 [Telemetry](../../telemetry.md) works, with the names and attributes of Swift; a test compares them with the Swift source. It is off by default. The
 names and the calls are in `kinhin-core`, the measuring in `kinhin-fleet`, and the export in `telemetry` of this crate. The engine only
-writes to memory, so a slow collector never holds it up. `telemetry_status` answers, and `kinhin-rs telemetry` prints the same. What differs from Swift:
+writes to memory, so a slow collector never holds it up. `telemetry_status` answers, and `kinhin telemetry` prints the same. What differs from Swift:
 
 - `telemetry.sdk.name` is `kinhin` and `telemetry.sdk.language` is `rust`, because no OpenTelemetry SDK is used. `os.type` is the real system.
 - Every job of an instance is counted and traced. Further jobs get a span named `job`.
@@ -78,7 +78,7 @@ The decisions are in `kinhin-plan`, the loop and the repairs in `kinhin-fleet`, 
 
 - The pressure on CPU and memory is not measured, so it is no signal.
 - Apple's on-device model needs the Swift helper. Until then `healing.ai: auto` means the rules alone.
-- `kinhin-rs heal`, `heal approve` and `heal dismiss` show the events and decide about them.
+- `kinhin heal`, `heal approve` and `heal dismiss` show the events and decide about them.
 
 ### Tasks in Rust
 
@@ -100,6 +100,7 @@ task. `task_check_report` has the result, which the daemon keeps in memory only.
 
 **What differs from Swift:**
 
+- A run that waits for room in Docker says so (`waitingFor`), and its log says that the firewall image is being built. In Swift both look like a run that does nothing.
 - What will run is written down before it starts. A daemon that is killed in between does not start it twice.
 - When the clock is set back by a lot, the next run is worked out anew. In Swift it stays where it was, perhaps years ahead.
 - Before a sandboxed task starts, a script looks from the inside whether its sandbox holds: namespaces, privileges, the

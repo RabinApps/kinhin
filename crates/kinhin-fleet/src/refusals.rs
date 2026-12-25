@@ -127,14 +127,14 @@ impl Refusal {
         }
     }
 
-    /// Bitbucket's jobs in a fleet with Apple containers, beside which this engine keeps no runner.
-    fn outside_apple() -> Self {
+    /// Bitbucket's jobs in a fleet with Apple containers or VMs, beside which this engine keeps no runner.
+    fn outside_guest(guest: &str) -> Self {
         Self {
             code: RefusalCode::OutsideRunner,
-            reason:
-                "strict Bitbucket jobs need a runner outside their container, which the Rust engine cannot keep for \
-                     an Apple container yet"
-                    .to_owned(),
+            reason: format!(
+                "strict Bitbucket jobs need a runner outside their guest, which the Rust engine cannot keep for {guest} \
+                 yet"
+            ),
             remedy: Cow::Borrowed("Use the Swift engine, or set isolation: shared to use it"),
         }
     }
@@ -158,13 +158,18 @@ impl Refusal {
         }
     }
 
-    /// Jobs of such a server on the machine itself. The strict containers of the fleet still serve it.
-    pub(crate) fn on_host(one_job: OneJob) -> Self {
+    /// Jobs of such a server on the machine itself or, with `is_vm`, in a VM. The strict containers of the fleet still
+    /// serve it.
+    pub(crate) fn beside_container(one_job: OneJob, is_vm: bool) -> Self {
+        let reader = if is_vm {
+            "a job in a VM can be root and read it"
+        } else {
+            "a job on the host runs as its runner's user and can read it"
+        };
         Self {
             code: RefusalCode::NoOneJobLimit,
             reason: format!(
-                "{}; kinhin hides the runner's credential from its job only in a strict container, and a job on the \
-                 host runs as its runner's user and can read it",
+                "{}; kinhin hides the runner's credential from its job only in a strict container, and {reader}",
                 one_job.reason()
             ),
             remedy: Cow::Borrowed(
@@ -185,10 +190,13 @@ impl Refusal {
                 "strict Bitbucket jobs run only in {places}, and this fleet has no Tart pool and no Apple container pool \
                  that strict allows"
             ),
-            remedy: Cow::Borrowed(
-                "Give the fleet a Tart pool (a runtimes: section, with tart on) on a Mac, or an Apple container pool \
-                 without docker: true or widening flags:, or set isolation: shared to use it",
-            ),
+            remedy: Cow::Borrowed(if os == HostOs::MacOs {
+                "Give the fleet a Tart pool (a runtimes: section, with tart on), or an Apple container pool without \
+                 docker: true or widening flags:, or set isolation: shared to use it"
+            } else {
+                // Neither exists here.
+                "Set isolation: shared to use it here, or run it on a Mac"
+            }),
         }
     }
 
@@ -307,7 +315,7 @@ impl Settings {
         let has_container = refusals
             .places
             .iter()
-            .any(|on| *on != RuntimeId::Host && !closed.contains(on));
+            .any(|on| matches!(on, RuntimeId::Docker | RuntimeId::AppleContainer) && !closed.contains(on));
         let mut partial = Vec::new();
         for account in &self.accounts {
             let name = account.name();
@@ -368,7 +376,9 @@ impl Settings {
             return vec![(RuntimeId::Host, Refusal::outside_on_host(pairings, os))];
         }
         let refusal = if places.contains(&RuntimeId::AppleContainer) {
-            Refusal::outside_apple()
+            Refusal::outside_guest("an Apple container")
+        } else if places.contains(&RuntimeId::Tart) {
+            Refusal::outside_guest("a Tart VM")
         } else {
             Refusal::outside_nowhere(pairings, os)
         };
@@ -397,7 +407,8 @@ fn refuse_account(
         return everywhere(Refusal::server(one_job));
     }
     let refusal = |on: &RuntimeId| match on {
-        RuntimeId::Host => (!is_held).then(|| Refusal::on_host(one_job)),
+        RuntimeId::Host => (!is_held).then(|| Refusal::beside_container(one_job, false)),
+        RuntimeId::Tart if !is_held => Some(Refusal::beside_container(one_job, true)),
         _ => private.clone(),
     };
     places.iter().filter_map(|on| Some((*on, refusal(on)?))).collect()
@@ -553,25 +564,29 @@ mod tests {
             let entries = refusals.entries.iter().map(|(key, why)| format!("{key}: {why}"));
             (on.collect::<Vec<_>>(), entries.collect::<Vec<_>>())
         };
-        let nowhere = |places: &str| {
+        let nowhere = |places: &str, remedy: &str| {
             format!(
                 "accounts.main: isolation: strict refuses this: strict Bitbucket jobs run only in {places}, and this \
-                 fleet has no Tart pool and no Apple container pool that strict allows. Give the fleet a Tart pool (a \
-                 runtimes: section, with tart on) on a Mac, or an Apple container pool without docker: true or widening \
-                 flags:, or set isolation: shared to use it (docs/isolation.md)"
+                 fleet has no Tart pool and no Apple container pool that strict allows. {remedy} (docs/isolation.md)"
             )
         };
+        let on_linux = "Set isolation: shared to use it here, or run it on a Mac";
+        let on_mac = "Give the fleet a Tart pool (a runtimes: section, with tart on), or an Apple container pool without \
+                      docker: true or widening flags:, or set isolation: shared to use it";
         // A release serves no Docker, whatever its variables say.
         let released = refused(HostOs::Linux, BuildKind::Release, HOST_ROUTE);
         assert_eq!(
             released,
-            (vec![Docker, Host], vec![nowhere("Tart VMs or Apple containers")])
+            (
+                vec![Docker, Host],
+                vec![nowhere("Tart VMs or Apple containers", on_linux)]
+            )
         );
         // On a Mac all containers share one VM.
         for build in [BuildKind::Release, BuildKind::Debug] {
             let (on, entries) = refused(HostOs::MacOs, build, "");
             assert_eq!((on, entries.len()), (vec![Docker, Host], 2), "{entries:?}");
-            assert_eq!(entries[0], nowhere("Tart VMs or Apple containers"));
+            assert_eq!(entries[0], nowhere("Tart VMs or Apple containers", on_mac));
         }
         // Nobody asked for the machine itself, so nobody is told.
         assert_eq!(refused(HostOs::Linux, BuildKind::Debug, ""), (vec![Host], vec![]));

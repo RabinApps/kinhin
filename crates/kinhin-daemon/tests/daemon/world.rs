@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Container, Docker, Webhook};
+use kinhin_config::{Account, Config, Container, Docker, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
@@ -18,10 +18,10 @@ use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, HealingTimings, ImageFound, Incoming,
-    Listen, Outside, Programs, Stream, Terminal, ThisMachine, Workshop,
+    Listen, Outside, Programs, Stream, TartFindings, Terminal, ThisMachine, Workshop,
 };
 use kinhin_domain::{
-    BuildKind, Forge, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret,
+    BuildKind, Forge, ForgeId, HostArch, HostSandboxMode, InstanceNaming, Runtime, RuntimeHealth, RuntimeId, Secret,
     StepPairings,
 };
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
@@ -66,6 +66,8 @@ pub struct TestOutside {
     pub docker: Mutex<DockerFindings>,
     /// What it finds of Apple's `container`, on a Mac.
     pub container: Mutex<Option<ContainerFindings>>,
+    /// What it finds of Tart, on a Mac.
+    pub tart: Mutex<Option<TartFindings>>,
     pub panics: AtomicBool,
     /// Whether the runner agent of host mode is there, or why nobody knows.
     pub agent: Mutex<Result<bool, String>>,
@@ -131,6 +133,14 @@ impl Outside for TestOutside {
 
     async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
         container.and(self.container.lock().unwrap().clone())
+    }
+
+    fn tart_runtime(&self, _config: &Config) -> Option<Arc<dyn Runtime>> {
+        None
+    }
+
+    async fn examine_tart(&self, _config: Option<&Config>) -> Option<TartFindings> {
+        self.tart.lock().unwrap().clone()
     }
 
     async fn outside_lacks(&self) -> Option<String> {
@@ -231,7 +241,7 @@ impl ForgeConnector for TestConnector {
         let refusal = self.refusals.lock().unwrap().pop_front();
         assert_ne!(refusal, Some(Some(PANIC)));
         if let Some(Some(why)) = refusal {
-            return Err(ConnectError::Forge(FakeError::auth(why).into()));
+            return Err(problem_of(account.account.forge, why));
         }
         let stored =
             self.tokens
@@ -242,6 +252,16 @@ impl ForgeConnector for TestConnector {
                 })?;
         token.or(stored).ok_or_else(|| ConnectError::NoToken(name.clone()))?;
         Ok(self.forge.clone())
+    }
+}
+
+/// What the forge says when `why` is a status, and that it does not work because of `why` otherwise.
+fn problem_of(forge: ForgeId, why: &'static str) -> ConnectError {
+    let what = "/user".to_owned();
+    match why {
+        "401" => kinhin_forges::Error::Unauthorized { forge }.into(),
+        "404" => kinhin_forges::Error::NotFound { forge, what }.into(),
+        why => ConnectError::Forge(FakeError::auth(why).into()),
     }
 }
 
@@ -333,6 +353,8 @@ pub struct World {
     pub pairings: StepPairings,
     /// Whose store of tokens it uses.
     pub platform: Platform,
+    /// The first pause after a forge that did not answer.
+    pub retry: Duration,
 }
 
 impl World {
@@ -363,6 +385,7 @@ impl World {
                     has_sandbox: None,
                 }),
                 container: Mutex::default(),
+                tart: Mutex::default(),
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),
@@ -386,6 +409,7 @@ impl World {
             boot_id: Some("this boot".to_owned()),
             pairings: StepPairings::served(BuildKind::Release, |_| None),
             platform: Platform::CURRENT,
+            retry: Timings::default().retry,
         }
     }
 
@@ -456,6 +480,7 @@ impl World {
             boot_id: self.boot_id.clone(),
             timings: Timings {
                 spawn: Duration::ZERO,
+                retry: self.retry,
                 healing: HealingTimings {
                     interval: Duration::from_millis(20),
                     cooldown: Duration::from_millis(50),

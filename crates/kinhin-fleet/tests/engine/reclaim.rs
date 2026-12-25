@@ -45,11 +45,11 @@ async fn the_spare_instances_go_and_the_floor_stays() {
     assert_eq!(event.remediation.unwrap().kind, RemediationKind::ReclaimIdleInstances);
     assert_eq!(
         event.signal.detail,
-        "the fleet has been idle for 1 minute(s); idle instances can be reclaimed"
+        "the fleet has been idle for 1 minute; idle instances can be reclaimed"
     );
     assert_eq!(
         event.detail,
-        format!("reclaimed 2 idle instance(s): {}", names[..2].join(", "))
+        format!("reclaimed 2 idle instances: {}", names[..2].join(", "))
     );
     assert!(world.logged("deleting instance (healing: the fleet stayed idle past healing.idle_grace)"));
     assert_eq!(world.names(), names[2..]);
@@ -143,7 +143,7 @@ async fn work_that_returns_saves_the_rest() {
     teardown.release();
     let event = world.until_event(IDLE, Outcome::Succeeded).await;
     let expected = format!(
-        "reclaimed 1 idle instance(s): {}; the fleet has work again, so the rest was left in place",
+        "reclaimed 1 idle instance: {}; the fleet has work again, so the rest was left in place",
         names[0]
     );
     assert_eq!(event.detail, expected);
@@ -174,10 +174,7 @@ async fn an_instance_whose_runner_cannot_be_removed_is_kept() {
     let control = world.forge().control();
     control.fail_next(ForgeOperation::DeleteRunner, || failure().into());
     let event = world.until_event(IDLE, Outcome::Failed).await;
-    assert_eq!(
-        event.detail,
-        format!("could not remove {id}; removed 0 idle instance(s)")
-    );
+    assert_eq!(event.detail, format!("could not remove {id}; removed 0 idle instances"));
     assert!(world.logged("keeping: could not clear its runner registrations (down)"));
     assert!(removed(&world).is_empty());
     world.until_event(IDLE, Outcome::Succeeded).await;
@@ -194,10 +191,7 @@ async fn an_instance_the_forge_cannot_speak_for_is_kept() {
     control.fail_after(ForgeOperation::Runners, 1, || failure().into());
     world.engine.approve_healing(&event.id).await.unwrap();
     let event = world.until_event(IDLE, Outcome::Failed).await;
-    assert_eq!(
-        event.detail,
-        format!("could not remove {id}; removed 0 idle instance(s)")
-    );
+    assert_eq!(event.detail, format!("could not remove {id}; removed 0 idle instances"));
     assert!(removed(&world).is_empty());
     assert_eq!(world.forge().runner_names(), [id]);
     world.engine.stop().await;
@@ -224,7 +218,7 @@ async fn an_instance_that_stays_is_reported_and_does_not_block_the_next_reclaim(
     let control = world.docker().control();
     control.fail_always(RuntimeOperation::Teardown, || failure().into());
     let event = world.until_event(IDLE, Outcome::Failed).await;
-    let expected = format!("could not remove {}; removed 0 idle instance(s)", names[0]);
+    let expected = format!("could not remove {}; removed 0 idle instances", names[0]);
     assert_eq!(event.detail, expected);
     let is_tried = || removed(&world).contains(&names[1]);
     world.until_so("the other one is next", |_| is_tried()).await;

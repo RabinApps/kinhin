@@ -364,12 +364,12 @@ async fn the_tokens_go_with_everything() {
             .unwrap();
         let plan = reset.plan(scope).await.unwrap();
         assert!(
-            plan.describe().contains("\n  delete 1 stored token(s): alerts:ops\n"),
+            plan.describe().contains("\n  delete 1 stored token: alerts:ops\n"),
             "{}",
             plan.describe()
         );
         let report = reset.execute(plan).await.unwrap();
-        assert_eq!(report.completed.last().unwrap(), "removed 1 stored token(s)");
+        assert_eq!(report.completed.last().unwrap(), "removed 1 stored token");
         assert_eq!(store.list().unwrap(), [""; 0]);
     }
 }
@@ -443,8 +443,8 @@ async fn a_daemon_without_a_config_waits_for_a_new_setup() {
     let is_busy = |status: &FleetStatus| status.records.iter().any(|record| record.phase == VmPhase::Busy);
     daemon.until_status("a job", is_busy).await;
     let plan = reset.plan(ResetScope::Config).await.unwrap();
-    assert!(plan.describe().contains("): 1 running job(s) end with it\n"));
-    assert_eq!(plan.notes(), ["1 running job(s) end with the fleet"]);
+    assert!(plan.describe().contains("): 1 running job ends with it\n"));
+    assert_eq!(plan.notes(), ["1 running job ends with the fleet"]);
 
     let report = reset.execute(plan).await.unwrap();
     assert_eq!(report.left_behind, [""; 0]);

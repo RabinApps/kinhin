@@ -149,7 +149,7 @@ async fn a_missing_agent_is_installed_once_the_user_agrees(mode: Mode) {
     let event = world.until_event(SignalKind::SetupCheck, Outcome::Pending).await;
     assert_eq!(event.detail, "install host needs approval: no agent");
     let alert = world.until_alert("healing").await;
-    assert_eq!(alert, "1 fix(es) need approval — run `kinhin heal`");
+    assert_eq!(alert, "1 fix needs approval — run `kinhin heal`");
     let status = world.engine.status().healing;
     assert!(status.enabled && status.automatic);
     assert_eq!((status.advisor, status.events.len()), (None, 1));

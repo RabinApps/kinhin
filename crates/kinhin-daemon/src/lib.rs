@@ -55,6 +55,7 @@
 //! | `reset` | Removes what kinhin keeps on this machine |
 //! | `tasks` | Gives the scheduler of `tasks:` the config, the secrets and Docker |
 //! | `run` | The daemon from its start to its end |
+//! | `without_commands` | Leaves what to type out of messages, for a client that has buttons |
 //! | `tools` | Says what runs jobs on this machine, and how to install what is missing |
 //! | `signals` | Hears that the process has to end |
 #![forbid(unsafe_code)]
@@ -82,6 +83,7 @@ mod telemetry;
 mod tools;
 mod transport;
 mod wire;
+mod without_commands;
 mod workshop;
 
 use std::path::PathBuf;
@@ -123,8 +125,8 @@ pub use kinhin_features::tasks::{TASK_SUPERVISOR_ARGUMENT, supervise_task};
 pub use healing::host_agents;
 pub use kinhin_runtimes::{HostAgentInstaller, HostAgentSource, InstallError};
 pub use workshop::{
-    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, ImageFound, Images, Outside, SetupError, ThisMachine,
-    Workshop,
+    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, ImageFound, Images, Outside, SetupError, TartFindings,
+    TartImage, ThisMachine, Workshop,
 };
 
 /// The daemon's socket.

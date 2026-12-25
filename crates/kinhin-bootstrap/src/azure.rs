@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use kinhin_domain::{IsolationMode, RegistrationRequest, capability_name, capability_value};
 
 use crate::BootstrapError;
+use crate::guest::Guest;
 use crate::quote::shell_quote;
 use crate::registration::runner_names;
 use crate::runner_user::{PRELUDE, RunnerUser, Template};
@@ -17,6 +18,8 @@ use crate::template::render;
 use crate::user_agents::{EarlyEnd, SandboxedAgent, UserAgent, sandboxed_script, start_check_script, words};
 
 const SINGLE: &str = include_str!("scripts/azure/single.sh");
+/// Shares the blocks of the files on macOS, where that is instant. `cp` on Linux knows no such option, and may leave a part.
+const COPY_IN_VM: &str = include_str!("scripts/azure/copy-in-vm.sh");
 const ISOLATED: &str = include_str!("scripts/azure/isolated.sh");
 const SANDBOXED_START: &str = include_str!("scripts/azure/sandboxed-start.sh");
 const SANDBOXED_REGISTER: &str = include_str!("scripts/azure/sandboxed-register.sh").trim_ascii_end();
@@ -43,14 +46,9 @@ const REGISTER: &str = "./config.sh --unattended --url \"$1\" --auth pat --pool 
                         --acceptTeeEula --work \"$PWD/_work\"";
 /// Where `config.sh` finds the account's token.
 const TOKEN: &str = "VSTS_AGENT_INPUT_TOKEN";
-/// Where the image has the agent.
-const TEMPLATE: Template<'_> = Template {
-    path: "/opt/azure-agent",
-    program: "config.sh",
-};
 const LOG: &str = "agent.log";
 
-/// The registration script for a Linux container, where it runs as root.
+/// The registration script.
 ///
 /// An agent registers with the account's own token. It gets that over the environment of the one command that
 /// registers, and the token is gone from the guest before the agent has a job. So the agent cannot remove itself: the
@@ -58,13 +56,14 @@ const LOG: &str = "agent.log";
 ///
 /// # Errors
 /// [`BootstrapError::StrictAzureShares`] for a strict instance with several agents or a sandbox.
-pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -> Result<String, BootstrapError> {
+pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Guest) -> Result<String, BootstrapError> {
     let is_strict = request.route.isolation.mode == IsolationMode::Strict;
     if is_strict && (request.runner_count > 1 || request.route.runner_sandbox) {
         return Err(BootstrapError::StrictAzureShares);
     }
     let names = runner_names(request);
     let agents = Agents {
+        guest,
         organization: request.forge.registration_url(),
         pool: request.forge.scope(),
         capabilities: capabilities(&request.forge.labels(), request.labels.unwrap_or_default()),
@@ -79,6 +78,7 @@ pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -
 
 /// What all agents of an instance start with.
 struct Agents<'a> {
+    guest: Guest,
     organization: String,
     pool: &'a str,
     /// `name=value`. An agent takes its environment for its capabilities.
@@ -93,8 +93,16 @@ impl Agents<'_> {
     }
 
     fn single(&self, request: &RegistrationRequest<'_>, name: &str, is_strict: bool) -> String {
+        let quoted_name = shell_quote(name);
         // The agent refuses to run as root unless it is told that this is fine.
-        let exports = [export("AGENT_ALLOW_RUNASROOT=1"), self.exports()];
+        let (as_root, copy) = match self.guest {
+            Guest::Container => (
+                export("AGENT_ALLOW_RUNASROOT=1"),
+                format!("cp -a /opt/azure-agent /opt/azure-agents/{quoted_name}"),
+            ),
+            Guest::Vm => (String::new(), render(COPY_IN_VM, &[("name", &quoted_name)])),
+        };
+        let exports = [as_root, self.exports()];
         let exports = exports.iter().filter(|exports| !exports.is_empty());
         let exports: Vec<_> = exports.map(String::as_str).collect();
         let run = format!("./run.sh{} < /dev/null || true", self.lifetime);
@@ -103,7 +111,9 @@ impl Agents<'_> {
             SINGLE,
             &[
                 ("exports", &exports.join("\n")),
-                ("name", &shell_quote(name)),
+                ("directory", &self.guest.word("azure-agents")),
+                ("copy", &copy),
+                ("name", &quoted_name),
                 // The name of an instance holds nothing that a shell acts on.
                 ("plain_name", name),
                 ("token", &shell_quote(request.token.expose())),
@@ -125,6 +135,12 @@ impl Agents<'_> {
         let agents: Vec<_> = (1..).zip(names).map(agent).collect();
         let sudo = request.route.runner_user_sudo;
         let run = format!("exec ./run.sh{}", self.lifetime);
+        let template = self.guest.path("azure-agent");
+        let template = Template {
+            path: &template,
+            program: "config.sh",
+            fallback: None,
+        };
         let mut users = Vec::new();
         let mut registrations = Vec::new();
         let mut starts = Vec::new();
@@ -132,7 +148,7 @@ impl Agents<'_> {
             users.push(format!(
                 "$kinhin_sudo rm -rf {}\n{}",
                 shell_quote(&agent.directory),
-                agent.set_up_copy_script(TEMPLATE, None, sudo)
+                agent.set_up_copy_script(template, None, sudo)
             ));
             let arguments = [&*self.organization, self.pool, name];
             let failure = format!("error: {} failed to register:", agent.label);
@@ -194,7 +210,7 @@ impl Agents<'_> {
             SandboxedAgent { name, start }
         };
         let agents: Vec<_> = (1..).zip(names).map(agent).collect();
-        sandboxed_script(&format!("-a {}/.", TEMPLATE.path), &agents, None)
+        sandboxed_script(&format!("-a {}/.", self.guest.word("azure-agent")), &agents, None)
     }
 }
 

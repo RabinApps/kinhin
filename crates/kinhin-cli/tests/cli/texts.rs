@@ -28,13 +28,15 @@ async fn the_help_says_that_this_is_an_early_version() {
         "alerts",
         "config",
         "image",
+        "issue",
         "reset",
         "telemetry",
+        "update",
     ] {
         assert!(help.stdout.contains(&format!("\n  {command} ")), "{command}");
         let own = world.run(&[command, "--help"]).await;
         assert_eq!(own.code, 0);
-        assert!(own.stdout.contains(&format!("kinhin-rs {command}")), "{command}");
+        assert!(own.stdout.contains(&format!("kinhin {command}")), "{command}");
     }
     for forge in [
         "GitHub",
@@ -47,9 +49,17 @@ async fn the_help_says_that_this_is_an_early_version() {
     ] {
         assert!(help.stdout.contains(forge), "{forge}");
     }
-    let version = world.run(&["--version"]).await;
-    let text = concat!("kinhin-rs ", env!("CARGO_PKG_VERSION"), "\n");
-    assert_eq!((version.code, version.stdout.as_str()), (0, text));
+}
+
+/// `scripts/golden/expected/version.txt`. The app and `install.sh` read it.
+#[tokio::test]
+async fn the_version_is_printed_as_swift_does() {
+    let world = World::new();
+    let text = concat!("kinhin ", env!("CARGO_PKG_VERSION"), "\n");
+    for word in ["version", "--version", "-v"] {
+        let version = world.run(&[word]).await;
+        assert_eq!((version.code, version.stdout.as_str()), (0, text), "{word}");
+    }
 }
 
 /// `ExitCodeTests`: 2, and nothing runs.
@@ -78,6 +88,10 @@ async fn a_wrong_command_line_has_the_exit_code_2() {
         &["image", "update", "--image", "ci", "--all"],
         &["image", "list", "--runtime", "tart"],
         &["image", "delete"],
+        &["update", "--check", "--yes"],
+        &["update", "--check", "--restart-daemon"],
+        // There is no way back to an older version.
+        &["update", "--version", "v0.1.0"],
     ] {
         let outcome = world.run(arguments).await;
         assert_eq!((outcome.code, outcome.stdout.as_str()), (2, ""), "{arguments:?}");

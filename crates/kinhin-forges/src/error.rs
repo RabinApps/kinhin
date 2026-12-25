@@ -1,10 +1,13 @@
 //! What can go wrong when a forge is asked something.
 
+mod access;
 mod advice;
 
 use std::error::Error as StdError;
 
-use kinhin_domain::{AccountName, CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor, Timestamp};
+use kinhin_domain::{
+    AccessProblem, AccountName, CategorizedError, ErrorCategory, ForgeId, RedactedText, Redactor, Timestamp,
+};
 
 use crate::github::ScaleSetError;
 use crate::json::JsonError;
@@ -293,6 +296,10 @@ impl CategorizedError for Error {
             // Swift passes the system's own errors on, which it does not sort any further.
             Self::Network { .. } | Self::Setup(_) => ErrorCategory::Other,
         }
+    }
+
+    fn access_problem(&self) -> Option<AccessProblem> {
+        access::problem(self)
     }
 }
 

@@ -192,14 +192,23 @@ async fn a_fleet_that_could_not_start_is_not_one_the_user_stopped() {
 
 #[tokio::test(start_paused = true)]
 async fn a_restart_that_is_refused_lets_the_fleet_go_on() {
-    for (stderr, why) in [("no such service\n", "no such service"), ("", "exit 5")] {
-        let world = linux();
-        world.runner.on("restart", [Reply::fails(5, stderr)]);
+    for (platform, word, stderr, why) in [
+        (
+            Platform::Linux,
+            "restart",
+            "no such service\n",
+            "systemctl restart failed: no such service",
+        ),
+        (Platform::Linux, "restart", "", "systemctl restart failed: exit 5"),
+        (Platform::MacOs, "kickstart", "", "launchctl kickstart failed: exit 5"),
+    ] {
+        let world = installed(platform);
+        world.runner.on(word, [Reply::fails(5, stderr)]);
         let daemon = Arc::new(FakeDaemon::new([Some(idle())]).rejecting(&["undrain"]));
         let error = restart(&world, &daemon, Some(DRAIN)).await.unwrap_err();
         assert_eq!(
             error.to_string(),
-            format!("could not restart the daemon for this build (launchctl kickstart failed: {why})")
+            format!("could not restart the daemon for this build ({why})")
         );
         assert_eq!(daemon.sent(), ["drain", "undrain"]);
         assert!(world.logged("release the drain failed: "));

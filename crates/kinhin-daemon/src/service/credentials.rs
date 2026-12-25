@@ -89,7 +89,7 @@ impl Service {
                     built.engine.replace_token(name.as_str(), token).await?;
                 }
             }
-            Fleet::Missing(_) => self.set_up(Launch::AsConfigured).await?,
+            Fleet::Missing(_) => self.set_up(Launch::AsConfigured).await??,
         }
         Ok(())
     }

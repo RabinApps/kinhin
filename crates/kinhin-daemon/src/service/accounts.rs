@@ -155,7 +155,7 @@ impl Workshop {
     pub async fn check_token(&self, account: &Account) -> Result<(), Refusal> {
         let token = self.stored_token(account.forge, &account.name).await?;
         let connected = self.connect_alone(account, token).await;
-        connected.map_err(|why| Refusal::new(self.without_secrets(why.reason(), None)))
+        connected.map_err(|why| Refusal::new(self.without_secrets(why.refusal.reason(), None)))
     }
 
     /// Reads every stored token, where the system can ask the user for access also with that question.

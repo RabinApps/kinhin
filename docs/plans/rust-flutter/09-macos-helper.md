@@ -70,11 +70,11 @@ on a Mac. Until then a task that would run as the own user is refused while ther
 
 ```bash
 cargo build -p kinhin-cli                          # and put kinhin-macos-helper into target/debug
-sudo target/debug/kinhin-rs sandbox allow-own-user
-sudo target/debug/kinhin-rs sandbox install
+sudo target/debug/kinhin sandbox allow-own-user
+sudo target/debug/kinhin sandbox install
 scripts/rust/sandbox-mac-test.sh
-sudo target/debug/kinhin-rs sandbox uninstall
-sudo target/debug/kinhin-rs sandbox refuse-own-user
+sudo target/debug/kinhin sandbox uninstall
+sudo target/debug/kinhin sandbox refuse-own-user
 ```
 
 They only go for decoys that they made themselves: files under all their names, a keychain, `launchd`, other processes, ports and

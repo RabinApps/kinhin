@@ -11,30 +11,43 @@ pub use release::{GITEA_RUNNER_RELEASES, gitea_runner_asset, gitea_runner_platfo
 use kinhin_domain::{IsolationMode, RegistrationRequest};
 
 use crate::STOP_AGENT;
+use crate::guest::Guest;
 use crate::quote::shell_quote;
 use crate::runner_user::{Directories, PRELUDE, RunnerUser, SANDBOX};
 use crate::template::render;
 
 const SHARED: &str = include_str!("scripts/gitea/shared.sh");
+const REGISTER: &str = include_str!("scripts/gitea/register.sh");
+const REGISTER_ONE_JOB: &str = include_str!("scripts/gitea/register-one-job.sh");
 const STRICT: &str = include_str!("scripts/gitea/strict.sh");
 const ISOLATED: &str = include_str!("scripts/gitea/isolated.sh");
 const ISOLATED_REGISTER: &str = include_str!("scripts/gitea/isolated-register.sh");
+const ISOLATED_COMMAND: &str = include_str!("scripts/gitea/isolated-register-command.sh");
+const COPY_BINARY: &str = include_str!("scripts/gitea/copy-binary.sh");
 const ISOLATED_START: &str = include_str!("scripts/gitea/isolated-start.sh");
 
-/// The registration script for a Linux container, where the image has the runner in `/opt/gitea-runner` and the script
-/// runs as root. Each runner gets its own `run-N` directory there: `register` writes `.runner` into the working
+/// What a strict runner in a VM says when the server gives its credential more than one job.
+const NOT_ONE_JOB: &str = "kinhin: isolation: strict starts no runner here: this server did not register the runner as \
+    ephemeral (needs Gitea 1.24+ or Forgejo 15+), so job code could use the runner's credentials to fetch more jobs; \
+    upgrade the server or set isolation: shared";
+
+/// The registration script. Each runner gets a `run-N` directory of its own: `register` writes `.runner` into the working
 /// directory, and the daemon reads it from there. The token travels in a file only its reader can open, because `ps`
 /// shows arguments to everyone.
-pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -> String {
+///
+/// A strict runner in a VM is the user of the VM, as its job is, so nothing hides its credential. The server must take it
+/// for one job, or the script stops before there is a runner.
+pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Guest) -> String {
     let labels = request
         .labels
         .map_or_else(|| request.forge.labels(), <[String]>::to_vec);
-    if request.route.isolation.mode == IsolationMode::Strict {
+    let is_strict = request.route.isolation.mode == IsolationMode::Strict;
+    if is_strict && guest == Guest::Container {
         strict(request, &labels)
     } else if request.runner_count > 1 || request.route.runner_sandbox {
-        isolated(request, &labels)
+        isolated(request, &labels, guest, is_strict)
     } else {
-        single(SHARED, request, &labels)
+        single(SHARED, request, &labels, guest, is_strict)
     }
 }
 
@@ -48,7 +61,7 @@ pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -
 /// so it must be gone before a job starts.
 fn strict(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
     let labels: Vec<String> = labels.iter().map(|label| canonical_label(label)).collect();
-    single(STRICT, request, &labels)
+    single(STRICT, request, &labels, Guest::Container, true)
 }
 
 /// `label` as the daemon writes it back: one without a schema runs on the host. The daemon rewrites `.runner`,
@@ -61,23 +74,65 @@ fn canonical_label(label: &str) -> String {
     }
 }
 
-fn single(template: &str, request: &RegistrationRequest<'_>, labels: &[String]) -> String {
+fn single(
+    template: &str,
+    request: &RegistrationRequest<'_>,
+    labels: &[String],
+    guest: Guest,
+    has_one_job: bool,
+) -> String {
+    let agent = guest.between_quotes("gitea-runner");
+    let (url, labels) = (
+        shell_quote(&request.forge.registration_url()),
+        shell_quote(&labels.join(",")),
+    );
+    let name = shell_quote(request.instance.as_str());
+    let register = register_script(
+        &render(
+            REGISTER,
+            &[
+                ("agent", &agent),
+                ("ephemeral", ephemeral_flag(has_one_job)),
+                ("url", &url),
+                ("labels", &labels),
+                ("name", &name),
+            ],
+        ),
+        has_one_job,
+    );
     let script = render(
         template,
         &[
             ("stop_agent", STOP_AGENT),
+            ("agent", &agent),
+            ("register", &register),
             ("token", &shell_quote(request.token.expose())),
-            ("url", &shell_quote(&request.forge.registration_url())),
-            ("labels", &shell_quote(&labels.join(","))),
-            ("name", &shell_quote(request.instance.as_str())),
+            ("url", &url),
+            ("labels", &labels),
+            ("name", &name),
         ],
     );
     script + "\n"
 }
 
+const fn ephemeral_flag(has_one_job: bool) -> &'static str {
+    if has_one_job { "--ephemeral " } else { "" }
+}
+
+/// `command`, which registers a runner. With `has_one_job` the script ends when the server ignored `--ephemeral`: the
+/// runner's program says so and is content.
+fn register_script(command: &str, has_one_job: bool) -> String {
+    if has_one_job {
+        let values = [("command", command), ("refused", &shell_quote(NOT_ONE_JOB))];
+        render(REGISTER_ONE_JOB, &values)
+    } else {
+        format!("{command} >/dev/null")
+    }
+}
+
 /// One guest user per runner. Every runner registers before the first one starts, since a started runner already runs
 /// job code.
-fn isolated(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
+fn isolated(request: &RegistrationRequest<'_>, labels: &[String], guest: Guest, has_one_job: bool) -> String {
     let count = request.runner_count;
     let url = shell_quote(&request.forge.registration_url());
     let token = shell_quote(request.token.expose());
@@ -99,6 +154,19 @@ fn isolated(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
         } else {
             format!("{}-r{index}", request.instance)
         };
+        let register = render(
+            ISOLATED_COMMAND,
+            &[
+                ("index", &index),
+                ("user", user.name()),
+                ("ephemeral", ephemeral_flag(has_one_job)),
+                // What it says tells whether the server heeded that.
+                ("output", if has_one_job { "2>&1" } else { ">/dev/null" }),
+                ("url", &url),
+                ("labels", &labels),
+                ("name", &shell_quote(&name)),
+            ],
+        );
         registrations += &render(
             ISOLATED_REGISTER,
             &[
@@ -113,9 +181,7 @@ fn isolated(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
                     "write_token",
                     &user.secret_file_script(&token, &format!("{directory}/.kinhin-token")),
                 ),
-                ("url", &url),
-                ("labels", &labels),
-                ("name", &shell_quote(&name)),
+                ("register", &register_script(&register, has_one_job)),
             ],
         );
         registrations.push('\n');
@@ -141,9 +207,12 @@ fn isolated(request: &RegistrationRequest<'_>, labels: &[String]) -> String {
     } else {
         String::new()
     };
+    // The runner users cannot enter the home directory that a VM has the program in.
+    let copy_binary = if guest == Guest::Vm { COPY_BINARY } else { "" };
     render(
         ISOLATED,
         &[
+            ("copy_binary", copy_binary),
             ("stop_agent", STOP_AGENT),
             ("prelude", PRELUDE),
             ("sandbox", &sandbox),

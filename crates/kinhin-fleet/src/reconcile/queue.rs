@@ -10,6 +10,8 @@ use crate::status::QueuedJob;
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Answer {
     pub(super) account: String,
+    /// Which server it is on. Two servers can have a job of one number in repositories of one name.
+    pub(super) server: String,
     /// The account gets no runner, so its jobs only show in the status.
     pub(super) is_refused: bool,
     /// The account covers several repositories.
@@ -24,10 +26,14 @@ pub(super) fn merge(mut answers: Vec<Answer>) -> Vec<Answer> {
     answers.sort_by(|a, b| rank(a).cmp(&rank(b)));
     let mut seen = BTreeSet::new();
     for answer in &mut answers {
-        let own: BTreeSet<_> = answer.jobs.iter().filter_map(shared_key).collect();
+        let own: BTreeSet<_> = answer
+            .jobs
+            .iter()
+            .filter_map(|job| shared_key(&answer.server, job))
+            .collect();
         answer
             .jobs
-            .retain(|job| shared_key(job).is_none_or(|key| !seen.contains(&key)));
+            .retain(|job| shared_key(&answer.server, job).is_none_or(|key| !seen.contains(&key)));
         seen.extend(own);
         answer.jobs.sort_by_key(|job| {
             let date = planned_date(job);
@@ -42,13 +48,13 @@ fn rank(answer: &Answer) -> (bool, bool, &str) {
     (answer.is_refused, answer.attributes_by_repo, &answer.account)
 }
 
-/// Names a job that other accounts may see too.
-fn shared_key(job: &ForgeJob) -> Option<(String, String)> {
+/// Names a job on `server` that other accounts may see too.
+fn shared_key(server: &str, job: &ForgeJob) -> Option<(String, String, String)> {
     if job.is_assigned {
         return None;
     }
     let id = job.correlation.as_ref()?.job_id.clone()?;
-    Some((job.repository.clone()?, id))
+    Some((server.to_owned(), job.repository.clone()?, id))
 }
 
 /// The date the plan counts `job` with. One that a forge gave to this fleet needs a runner whenever it was made, so
@@ -63,7 +69,9 @@ pub(super) fn unassigned(answer: &Answer) -> impl Iterator<Item = &ForgeJob> {
     answer.jobs.iter().filter(|job| !job.is_assigned)
 }
 
-/// The jobs in the queue, the oldest first and those without a date last. `runtime_for` says where one will run.
+/// The jobs in the queue, the oldest first and those without a date last. `runtime_for` says where one will run. No two of
+/// them have one id: of equal jobs whose forge gives none, the second gets `~2`, and so on. When the first of those starts,
+/// the others move up, and nobody could tell them apart before either.
 pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> RuntimeId) -> Vec<QueuedJob> {
     let mut jobs: Vec<_> = answers
         .iter()
@@ -73,20 +81,29 @@ pub(super) fn waiting(answers: &[Answer], runtime_for: impl Fn(&ForgeJob) -> Run
         let date = enqueued_at(job);
         (date.is_none(), date)
     });
-    let entry = |(position, (account, job)): (usize, (&str, &ForgeJob))| QueuedJob {
-        id: queue_key(account, job),
-        name: job.name.clone(),
-        repo: job.repository.clone(),
-        account: account.to_owned(),
-        enqueued_at: enqueued_at(job),
-        position,
-        pool: runtime_for(job),
-        pinned: false,
+    let mut counts = BTreeMap::<_, usize>::new();
+    let entry = |(position, (account, job)): (usize, (&str, &ForgeJob))| {
+        let mut id = queue_key(account, job);
+        let count = counts.entry(id.clone()).or_default();
+        *count += 1;
+        if *count > 1 {
+            id = format!("{id}~{count}");
+        }
+        QueuedJob {
+            id,
+            name: job.name.clone(),
+            repo: job.repository.clone(),
+            account: account.to_owned(),
+            enqueued_at: enqueued_at(job),
+            position,
+            pool: runtime_for(job),
+            pinned: false,
+        }
     };
     (1..).zip(jobs).map(entry).collect()
 }
 
-/// A name for a job that stays the same between two looks at the queue. Equal jobs without an id share one.
+/// A name for a job that stays the same between two looks at the queue. Equal jobs without an id have the same.
 fn queue_key(account: &str, job: &ForgeJob) -> String {
     if let Some(id) = job
         .correlation

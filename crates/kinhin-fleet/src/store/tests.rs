@@ -169,7 +169,7 @@ fn a_failed_write_is_told_until_one_succeeds() {
     fixture.os.fail(Call::Rename, 1, io::ErrorKind::StorageFull);
     store.upsert(record("kinhin-a"));
     let failure = store.failure().unwrap();
-    assert!(failure.starts_with("persisting 1 VM record(s) failed: "), "{failure}");
+    assert!(failure.starts_with("persisting 1 VM record failed: "), "{failure}");
     assert_eq!(store.all().len(), 1);
 
     store.upsert(record("kinhin-b"));

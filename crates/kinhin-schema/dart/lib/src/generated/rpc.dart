@@ -2888,6 +2888,7 @@ final class FleetStatus {
     this.autoResume,
     this.capacityByRuntime,
     required this.capacityCap,
+    this.configChanged,
     this.currentPollInterval,
     required this.desired,
     this.diskPressureNotice,
@@ -2912,6 +2913,7 @@ final class FleetStatus {
     this.runningByRepo,
     this.runningTasks,
     this.runtime,
+    this.startRetryAt,
     required this.updatedAt,
   });
 
@@ -2924,6 +2926,7 @@ final class FleetStatus {
       autoResume: readOptional(object, 'autoResume', readBool),
       capacityByRuntime: readOptional(object, 'capacityByRuntime', mapOf(readString)),
       capacityCap: readField(object, 'capacityCap', readInt),
+      configChanged: readOptional(object, 'configChanged', readBool),
       currentPollInterval: readOptional(object, 'currentPollInterval', readInt),
       desired: readField(object, 'desired', readInt),
       diskPressureNotice: readOptional(object, 'diskPressureNotice', readString),
@@ -2948,6 +2951,7 @@ final class FleetStatus {
       runningByRepo: readOptional(object, 'runningByRepo', mapOf(readInt)),
       runningTasks: readOptional(object, 'runningTasks', readInt),
       runtime: readOptional(object, 'runtime', readString),
+      startRetryAt: readOptional(object, 'startRetryAt', ReferenceDate.fromJson),
       updatedAt: readField(object, 'updatedAt', ReferenceDate.fromJson),
     );
   }
@@ -2963,6 +2967,9 @@ final class FleetStatus {
 
   /// `capacityCap`.
   final int capacityCap;
+
+  /// `configChanged`.
+  final bool? configChanged;
 
   /// `currentPollInterval`.
   final int? currentPollInterval;
@@ -3036,6 +3043,9 @@ final class FleetStatus {
   /// `runtime`.
   final String? runtime;
 
+  /// `startRetryAt`.
+  final ReferenceDate? startRetryAt;
+
   /// `updatedAt`.
   final ReferenceDate updatedAt;
 
@@ -3045,6 +3055,7 @@ final class FleetStatus {
     'autoResume': ?autoResume,
     'capacityByRuntime': ?capacityByRuntime,
     'capacityCap': capacityCap,
+    'configChanged': ?configChanged,
     'currentPollInterval': ?currentPollInterval,
     'desired': desired,
     'diskPressureNotice': ?diskPressureNotice,
@@ -3069,6 +3080,7 @@ final class FleetStatus {
     'runningByRepo': ?runningByRepo,
     'runningTasks': ?runningTasks,
     'runtime': ?runtime,
+    'startRetryAt': ?startRetryAt,
     'updatedAt': updatedAt,
   };
 }
@@ -3189,11 +3201,45 @@ final class ForgeProbeCheck {
   };
 }
 
+/// `ForgeProbeCode`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ForgeProbeCode(String raw) {
+  /// Reads the JSON form.
+  factory ForgeProbeCode.fromJson(Object? json) => ForgeProbeCode(readString(json));
+
+  /// `insecure_address`.
+  static const insecureAddress = ForgeProbeCode('insecure_address');
+  /// `missing_permission`.
+  static const missingPermission = ForgeProbeCode('missing_permission');
+  /// `no_token`.
+  static const noToken = ForgeProbeCode('no_token');
+  /// `not_found`.
+  static const notFound = ForgeProbeCode('not_found');
+  /// `other`.
+  static const other = ForgeProbeCode('other');
+  /// `rate_limited`.
+  static const rateLimited = ForgeProbeCode('rate_limited');
+  /// `server_error`.
+  static const serverError = ForgeProbeCode('server_error');
+  /// `token_refused`.
+  static const tokenRefused = ForgeProbeCode('token_refused');
+  /// `unreachable`.
+  static const unreachable = ForgeProbeCode('unreachable');
+
+  /// Every value this version knows.
+  static const List<ForgeProbeCode> known = [insecureAddress, missingPermission, noToken, notFound, other, rateLimited, serverError, tokenRefused, unreachable];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
 /// `ForgeProbeReply`.
 final class ForgeProbeReply {
   /// Creates the value from its fields.
   const ForgeProbeReply({
     this.check,
+    this.code,
     this.problem,
     this.repositories,
     this.strictRefusal,
@@ -3206,6 +3252,7 @@ final class ForgeProbeReply {
     final object = readObject(json);
     return ForgeProbeReply(
       check: readOptional(object, 'check', ForgeProbeCheck.fromJson),
+      code: readOptional(object, 'code', ForgeProbeCode.fromJson),
       problem: readOptional(object, 'problem', readString),
       repositories: readOptional(object, 'repositories', listOf(readString)),
       strictRefusal: readOptional(object, 'strictRefusal', readString),
@@ -3215,6 +3262,9 @@ final class ForgeProbeReply {
 
   /// `check`.
   final ForgeProbeCheck? check;
+
+  /// `code`.
+  final ForgeProbeCode? code;
 
   /// `problem`.
   final String? problem;
@@ -3231,6 +3281,7 @@ final class ForgeProbeReply {
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'check': ?check,
+    'code': ?code,
     'problem': ?problem,
     'repositories': ?repositories,
     'strictRefusal': ?strictRefusal,
@@ -4896,6 +4947,7 @@ final class RpcRequest {
     required this.id,
     required this.method,
     this.payload,
+    this.withoutCommands,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -4906,6 +4958,7 @@ final class RpcRequest {
       id: readField(object, 'id', readInt),
       method: readField(object, 'method', RpcMethod.fromJson),
       payload: readOptional(object, 'payload', Base64Json.fromJson),
+      withoutCommands: readOptional(object, 'withoutCommands', readBool),
     );
   }
 
@@ -4918,11 +4971,15 @@ final class RpcRequest {
   /// `payload`.
   final Base64Json? payload;
 
+  /// `withoutCommands`.
+  final bool? withoutCommands;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'id': id,
     'method': method,
     'payload': ?payload,
+    'withoutCommands': ?withoutCommands,
   };
 }
 
@@ -6075,6 +6132,7 @@ final class TaskListReplyTask {
     this.placeProblem,
     required this.running,
     required this.task,
+    this.waiting,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -6089,6 +6147,7 @@ final class TaskListReplyTask {
       placeProblem: readOptional(object, 'placeProblem', readString),
       running: readField(object, 'running', readInt),
       task: readField(object, 'task', ConfiguredTask.fromJson),
+      waiting: readOptional(object, 'waiting', readInt),
     );
   }
 
@@ -6113,6 +6172,9 @@ final class TaskListReplyTask {
   /// `task`.
   final ConfiguredTask task;
 
+  /// `waiting`.
+  final int? waiting;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'enabled': enabled,
@@ -6122,6 +6184,7 @@ final class TaskListReplyTask {
     'placeProblem': ?placeProblem,
     'running': running,
     'task': task,
+    'waiting': ?waiting,
   };
 }
 
@@ -6327,6 +6390,7 @@ final class TaskRunRecord {
     required this.status,
     required this.task,
     required this.trigger,
+    this.waitingFor,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -6344,6 +6408,7 @@ final class TaskRunRecord {
       status: readField(object, 'status', TaskRunRecordStatus.fromJson),
       task: readField(object, 'task', readString),
       trigger: readField(object, 'trigger', TaskRunRecordTrigger.fromJson),
+      waitingFor: readOptional(object, 'waitingFor', readString),
     );
   }
 
@@ -6377,6 +6442,9 @@ final class TaskRunRecord {
   /// `trigger`.
   final TaskRunRecordTrigger trigger;
 
+  /// `waitingFor`.
+  final String? waitingFor;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'artifacts': artifacts,
@@ -6389,6 +6457,7 @@ final class TaskRunRecord {
     'status': status,
     'task': task,
     'trigger': trigger,
+    'waitingFor': ?waitingFor,
   };
 }
 

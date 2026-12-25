@@ -151,7 +151,7 @@ async fn gitea_lists_its_queued_jobs() {
              "url":"https://g/api/v1/repos/acme/api/actions/jobs/1"},
             {"name":"test","repository":{"full_name":"acme/site"},"ref":"refs/heads/x","head_branch":"y","sha":"1",
              "head_sha":"2","runs_on":["linux"]},
-            {"name":"lint","repository":"acme/lib"},
+            {"id":"odd","name":"lint","repository":"acme/lib"},
             {"repository":{"id":4}}]}"#,
     )])
     .await;
@@ -166,6 +166,10 @@ async fn gitea_lists_its_queued_jobs() {
                 labels: Some(owned(&["macos"])),
                 git_ref: Some("main".to_owned()),
                 sha: Some("abc".to_owned()),
+                correlation: Some(JobCorrelation {
+                    job_id: Some("1".to_owned()),
+                    ..JobCorrelation::default()
+                }),
                 ..job("build", "acme/api")
             },
             ForgeJob {
@@ -198,6 +202,8 @@ async fn forgejo_lists_the_waiting_jobs_that_fit_the_labels() {
         .map(|job| (job.name.as_str(), job.repository.as_deref()))
         .collect();
     assert_eq!(names, [("build", Some("acme/web")), ("c", Some("acme/web"))]);
+    let id = |job: &ForgeJob| job.correlation.as_ref().and_then(|it| it.job_id.clone());
+    assert_eq!(jobs.iter().map(id).collect::<Vec<_>>(), [Some("1".to_owned()), None]);
     assert_eq!(connected.requests().await, [FORGEJO_QUEUE]);
 }
 

@@ -35,6 +35,10 @@ pub(super) fn owner(metadata: &Metadata) -> u32 {
     metadata.uid()
 }
 
+pub(super) fn group(metadata: &Metadata) -> u32 {
+    metadata.gid()
+}
+
 pub(super) fn mode(metadata: &Metadata) -> u32 {
     metadata.mode() & 0o7777
 }

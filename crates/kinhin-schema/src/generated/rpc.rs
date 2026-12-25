@@ -1426,6 +1426,9 @@ pub struct FleetStatus {
     /// `capacityCap`.
     #[serde(rename = "capacityCap")]
     pub capacity_cap: i64,
+    /// `configChanged`.
+    #[serde(rename = "configChanged", skip_serializing_if = "Option::is_none")]
+    pub config_changed: Option<bool>,
     /// `currentPollInterval`.
     #[serde(rename = "currentPollInterval", skip_serializing_if = "Option::is_none")]
     pub current_poll_interval: Option<i64>,
@@ -1494,6 +1497,9 @@ pub struct FleetStatus {
     /// `runtime`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<String>,
+    /// `startRetryAt`.
+    #[serde(rename = "startRetryAt", skip_serializing_if = "Option::is_none")]
+    pub start_retry_at: Option<ReferenceDate>,
     /// `updatedAt`.
     #[serde(rename = "updatedAt")]
     pub updated_at: ReferenceDate,
@@ -1595,12 +1601,96 @@ pub struct ForgeProbeCheck {
     pub ok: bool,
 }
 
+/// `ForgeProbeCode`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ForgeProbeCode {
+    /// `insecure_address`.
+    InsecureAddress,
+    /// `missing_permission`.
+    MissingPermission,
+    /// `no_token`.
+    NoToken,
+    /// `not_found`.
+    NotFound,
+    /// `other`.
+    Other,
+    /// `rate_limited`.
+    RateLimited,
+    /// `server_error`.
+    ServerError,
+    /// `token_refused`.
+    TokenRefused,
+    /// `unreachable`.
+    Unreachable,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ForgeProbeCode {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::InsecureAddress,
+        Self::MissingPermission,
+        Self::NoToken,
+        Self::NotFound,
+        Self::Other,
+        Self::RateLimited,
+        Self::ServerError,
+        Self::TokenRefused,
+        Self::Unreachable,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InsecureAddress => "insecure_address",
+            Self::MissingPermission => "missing_permission",
+            Self::NoToken => "no_token",
+            Self::NotFound => "not_found",
+            Self::Other => "other",
+            Self::RateLimited => "rate_limited",
+            Self::ServerError => "server_error",
+            Self::TokenRefused => "token_refused",
+            Self::Unreachable => "unreachable",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ForgeProbeCode {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "insecure_address" => Self::InsecureAddress,
+            "missing_permission" => Self::MissingPermission,
+            "no_token" => Self::NoToken,
+            "not_found" => Self::NotFound,
+            "other" => Self::Other,
+            "rate_limited" => Self::RateLimited,
+            "server_error" => Self::ServerError,
+            "token_refused" => Self::TokenRefused,
+            "unreachable" => Self::Unreachable,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ForgeProbeCode> for String {
+    fn from(value: ForgeProbeCode) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
 /// `ForgeProbeReply`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct ForgeProbeReply {
     /// `check`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub check: Option<ForgeProbeCheck>,
+    /// `code`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<ForgeProbeCode>,
     /// `problem`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -2955,6 +3045,9 @@ pub struct RpcRequest {
     /// `payload`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub payload: Option<Base64Json>,
+    /// `withoutCommands`.
+    #[serde(rename = "withoutCommands", skip_serializing_if = "Option::is_none")]
+    pub without_commands: Option<bool>,
 }
 
 /// `RPCResponse`.
@@ -3725,6 +3818,9 @@ pub struct TaskListReplyTask {
     pub running: i64,
     /// `task`.
     pub task: ConfiguredTask,
+    /// `waiting`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<i64>,
 }
 
 /// `TaskListReplyTaskPlace`.
@@ -3873,6 +3969,9 @@ pub struct TaskRunRecord {
     pub task: String,
     /// `trigger`.
     pub trigger: TaskRunRecordTrigger,
+    /// `waitingFor`.
+    #[serde(rename = "waitingFor", skip_serializing_if = "Option::is_none")]
+    pub waiting_for: Option<String>,
 }
 
 /// `TaskRunRecordArtifact`.

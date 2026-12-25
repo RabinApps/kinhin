@@ -128,14 +128,15 @@ impl Jobs {
 impl Job {
     fn listed(&self) -> ForgeJob {
         let event = &self.event;
-        let correlation = event.queued_at().map(|queued_at| JobCorrelation {
+        // Swift drops the id with a date that is missing.
+        let correlation = JobCorrelation {
             job_id: Some(event.request.0.to_string()),
-            enqueued_at: Some(queued_at),
+            enqueued_at: event.queued_at(),
             ..JobCorrelation::default()
-        });
+        };
         ForgeJob {
             repository: Some(format!("{}/{}", event.owner_name, event.repository_name)),
-            correlation,
+            correlation: Some(correlation),
             is_assigned: self.stage == Stage::Assigned,
             ..ForgeJob::new(event.job_display_name.clone())
         }
@@ -246,5 +247,13 @@ mod tests {
         assert_eq!(correlation.job_id.as_deref(), Some("5"));
         assert!(correlation.enqueued_at.is_some());
         assert_eq!(listed[0].repository.as_deref(), Some("acme/web"));
+    }
+
+    #[test]
+    fn a_job_without_a_date_keeps_its_id() {
+        let listed = jobs(0, &[("JobAvailable", 5, ""), ("JobAvailable", 6, "")]).list(None);
+        let correlations = listed.into_iter().map(|job| job.correlation.unwrap());
+        let shown: Vec<_> = correlations.map(|it| (it.job_id.unwrap(), it.enqueued_at)).collect();
+        assert_eq!(shown, [("5".to_owned(), None), ("6".to_owned(), None)]);
     }
 }

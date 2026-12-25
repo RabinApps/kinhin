@@ -20,7 +20,9 @@ impl Fleet {
         if let Some(listeners) = old.as_ref().and_then(|old| old.listener()) {
             listeners.stop_listeners().await;
         }
-        let Some(listeners) = forge.listener().filter(|_| self.board.is_running()) else {
+        // One that waits to try its start again begins with this forge.
+        let listens = self.board.is_running() || self.board.is_waiting();
+        let Some(listeners) = forge.listener().filter(|_| listens) else {
             return;
         };
         let wake = Arc::clone(&self.wake);
@@ -77,7 +79,7 @@ impl Fleet {
             let on_disk = free_gb.checked_div(size_gb).unwrap_or(i64::MAX);
             in_all.min(on_disk).min(cap.unwrap_or(i64::MAX))
         };
-        let held = lock(&self.backoff).held(self.now.get());
+        let held = self.held_runtimes(self.now.get());
         let places = settings
             .runtimes()
             .filter(|runtime| !refusals.refuse(account, *runtime) && !held.contains(runtime))

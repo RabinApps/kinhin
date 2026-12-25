@@ -37,15 +37,13 @@ impl Pins {
         self.0.retain(|pin| jobs.iter().any(|job| job.id == *pin));
     }
 
-    /// `jobs` with the pinned ones marked and first, in the order of the pins, and the others by age. Of several pinned
-    /// jobs with one id, which cannot be told apart, only the oldest is left.
+    /// `jobs` with the pinned ones marked and first, in the order of the pins, and the others by age.
     pub(crate) fn arrange(&self, mut jobs: Vec<QueuedJob>) -> Vec<QueuedJob> {
         for job in &mut jobs {
             job.pinned = self.0.contains(&job.id);
         }
         let place = |job: &QueuedJob| self.0.iter().position(|pin| *pin == job.id);
         jobs.sort_by_key(|job| (place(job).unwrap_or(usize::MAX), job.position));
-        jobs.dedup_by(|job, before| job.pinned && job.id == before.id);
         jobs
     }
 }

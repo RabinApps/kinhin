@@ -363,7 +363,19 @@ fn only_a_program_that_stays_can_be_a_service() {
             linux,
             BuildKind::Debug,
             BINARY,
-            "refusing to install a LaunchAgent for a debug build (/usr/local/bin/kinhin-rs); install a release build",
+            "refusing to install a systemd user unit for a debug build (/usr/local/bin/kinhin); install a release build",
+        ),
+        (
+            mac,
+            BuildKind::Debug,
+            BINARY,
+            "refusing to install a LaunchAgent for a debug build (/usr/local/bin/kinhin); install a release build",
+        ),
+        (
+            Platform::Windows,
+            BuildKind::Debug,
+            BINARY,
+            "refusing to install a scheduled task for a debug build (/usr/local/bin/kinhin); install a release build",
         ),
         (
             mac,

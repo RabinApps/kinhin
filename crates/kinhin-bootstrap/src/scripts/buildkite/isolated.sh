@@ -1,5 +1,5 @@
 set -euo pipefail
-{{prelude}}
+{{prelude}}{{shared_copy}}
 {{users}}
 {{starts}}
 {{check}}

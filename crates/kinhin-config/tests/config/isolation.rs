@@ -198,13 +198,9 @@ fn notes(text: &str) -> Vec<String> {
         .notes
 }
 
-// Swift: IsolationConfigTests.testValidateNotesSayWhatSharingAStrictVMMeans.
+// Swift: IsolationConfigTests.testValidateNotesSayWhatSharingAStrictVMMeans, but here no strict VM is shared.
 #[test]
-fn what_sharing_a_strict_vm_means_is_said() {
-    let shared = "runners_per_vm is 2: that many strict runners share each macOS Tart VM as separate guest users without \
-                  sudo, so there is no VM boundary between those jobs: a kernel exploit, or what users share (remote \
-                  network, /tmp, the disk), reaches the neighbouring job. Set runners_per_vm: 1 for one job per VM \
-                  (docs/isolation.md#several-strict-runners-in-one-vm)";
+fn where_strict_keeps_one_runner_is_said() {
     let single = |names: &str| {
         format!(
             "runners_per_vm is 2 but strict keeps one runner in each of these: {names} \
@@ -223,12 +219,12 @@ fn what_sharing_a_strict_vm_means_is_said() {
     for (text, expected) in [
         ("runners_per_vm: 1".to_owned(), vec![]),
         ("runners_per_vm: 2\nisolation: shared".to_owned(), vec![]),
-        ("runners_per_vm: 2".to_owned(), vec![shared.to_owned()]),
-        (format!("runners_per_vm: 2\n{off}"), vec![shared.to_owned()]),
-        (format!("runners_per_vm: 2\n{linux}"), vec![single("Linux Tart VMs")]),
+        ("runners_per_vm: 2".to_owned(), vec![single("Tart VMs")]),
+        (format!("runners_per_vm: 2\n{off}"), vec![single("Tart VMs")]),
+        (format!("runners_per_vm: 2\n{linux}"), vec![single("Tart VMs")]),
         (
             format!("runners_per_vm: 2\n{other}"),
-            vec![shared.to_owned(), single("Apple containers, Docker containers")],
+            vec![single("Tart VMs, Apple containers, Docker containers")],
         ),
         (
             format!("runners_per_vm: 2\n{other}\nruntimes: {{tart: {{enabled: false}}, default: docker}}"),
@@ -242,7 +238,7 @@ fn what_sharing_a_strict_vm_means_is_said() {
         ),
         (
             "runners_per_vm: 2\naccounts: [{name: gt, forge: gitea, scope: a, instance: 'https://h'}]".to_owned(),
-            vec![shared.to_owned()],
+            vec![single("Tart VMs")],
         ),
     ] {
         assert_eq!(notes(&text), expected, "{text}");

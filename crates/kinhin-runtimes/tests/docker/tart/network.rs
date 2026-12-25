@@ -103,7 +103,8 @@ async fn a_vm_never_starts_with_less_than_it_was_asked_for() {
         (route(IsolationMode::Shared), "tart_softnet: true"),
     ] {
         let error = provision(&mac.runtime(), "kinhin-1", &route).await.unwrap_err();
-        let expected = format!("softnet was not found, and {reason} needs it; run `kinhin setup repair tart`");
+        let expected =
+            format!("softnet was not found, and {reason} needs it; install it with: brew install openai/tools/softnet");
         assert_eq!(error.to_string(), expected);
     }
     let mut mac = Mac::new();

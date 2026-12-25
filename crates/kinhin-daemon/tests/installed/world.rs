@@ -14,7 +14,7 @@ use kinhin_testkit::os::FaultyOs;
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
-pub const BINARY: &str = "/usr/local/bin/kinhin-rs";
+pub const BINARY: &str = "/usr/local/bin/kinhin";
 
 pub struct World {
     pub folder: TempDir,

@@ -6,7 +6,7 @@ if [ -f .runner ]; then
 fi
 runner_slot_{{index}}=
 if kinhin_as {{user}} sh -c 'ACTIONS_RUNNER_INPUT_TOKEN="$(cat "$2")"; export ACTIONS_RUNNER_INPUT_TOKEN; ./config.sh --url "$1" --labels "$3" --name "$4" --unattended --replace {{ephemeral}}--work "$5" >/dev/null; rc=$?; rm -f "$2"; exit $rc' sh {{url}} '/opt/actions-runner-{{index}}/.kinhin-token' \
-  {{labels}} {{name}} '/opt/work-{{index}}' >/dev/null; then
+  {{labels}} {{name}} '{{work}}' >/dev/null; then
   runner_slot_{{index}}=1
   kinhin_as {{user}} chmod 0600 .credentials .credentials_rsaparams .runner 2>/dev/null || true
 else

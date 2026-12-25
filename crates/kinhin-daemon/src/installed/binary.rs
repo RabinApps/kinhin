@@ -27,7 +27,8 @@ pub fn service_binary(
         )
     } else if build == BuildKind::Debug {
         // It takes tokens and a `docker` from its environment, and the next build replaces it.
-        format!("refusing to install a LaunchAgent for a debug build ({binary}); install a release build")
+        let service = service_name(platform);
+        format!("refusing to install {service} for a debug build ({binary}); install a release build")
     } else if is_on_a_volume_that_goes_away(os, platform, &binary) {
         format!(
             "refusing to install a daemon from a read-only volume ({binary}), such as a disk image; move kinhin.app to \
@@ -37,6 +38,16 @@ pub fn service_binary(
         return Ok(binary);
     };
     Err(ServiceError::Refused(refusal))
+}
+
+/// What runs the daemon at login on `platform`, in the words of that system.
+const fn service_name(platform: Platform) -> &'static str {
+    match platform {
+        Platform::MacOs => "a LaunchAgent",
+        Platform::Linux => "a systemd user unit",
+        // Nothing installs one yet, and `InstalledDaemon` says so first.
+        Platform::Windows => "a scheduled task",
+    }
 }
 
 /// A disk image, or an app that macOS runs from where it was downloaded. Whoever mounts another image with the same name
@@ -82,8 +93,8 @@ mod tests {
                 "/opt/homebrew/opt/kinhin-cli/bin/kinhin",
             ),
             (
-                "/Users/a/.local/share/kinhin/versions/0.0.1-beta-10/kinhin-rs",
-                "/Users/a/.local/share/kinhin/current/kinhin-rs",
+                "/Users/a/.local/share/kinhin/versions/0.0.1-beta-10/kinhin",
+                "/Users/a/.local/share/kinhin/current/kinhin",
             ),
         ] {
             assert_eq!(stable_path(path), expected);

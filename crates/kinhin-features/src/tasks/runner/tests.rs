@@ -102,6 +102,70 @@ async fn a_run_leaves_a_record_and_a_log() {
     assert_eq!(fs::read_dir(bench.root().join("running")).unwrap().count(), 0);
 }
 
+/// Swift counts a run that waits for a slot like one that works, and shows an empty log while its container is built.
+#[tokio::test(start_paused = true)]
+async fn a_run_that_waits_for_its_place_says_so() {
+    let full = || Note::Waits("the host is full of a-long-secret".to_owned());
+    let tells = vec![
+        full(),
+        full(),
+        Note::Goes,
+        Note::Says("Building for a-long-secret".to_owned()),
+        full(),
+    ];
+    let last = Note::Says("Built for a-long-secret".to_owned());
+    for refusal in [None, Some(StartError::NotPossible("no".to_owned()))] {
+        let is_refused = refusal.is_some();
+        let script = Script {
+            tells: tells.clone(),
+            tells_last: Some(last.clone()),
+            refusal,
+            ..prints(&["hello\n"])
+        };
+        let bench = Bench::new([script]);
+        bench.runner.redactor.register_secret("a-long-secret");
+        let store = bench.runner.store.clone();
+        let (asked, never, mut texts) = (task("t"), CancellationToken::new(), Vec::new());
+        let mut on_event = |event: RunEvent<'_>| {
+            if let RunEvent::Text(text) = event {
+                texts.push(text.to_owned());
+            }
+        };
+        let running = bench.runner.run(&asked, BY_HAND, &never, &mut on_event);
+        let mut seen = Vec::new();
+        let watching = async {
+            for _ in 0..5 {
+                sleep(Duration::from_millis(500)).await;
+                let run = store.run("t", None).unwrap();
+                seen.push((run.waiting_for, store.read_log(&run.id).unwrap_or_default()));
+                sleep(Duration::from_millis(500)).await;
+            }
+        };
+        let (record, ()) = tokio::join!(running, watching);
+        let waits = || Some("the host is full of [REDACTED]".to_owned());
+        let line = "Building for [REDACTED]\n".to_owned();
+        assert_eq!(
+            seen,
+            [
+                (waits(), String::new()),
+                (waits(), String::new()),
+                (None, String::new()),
+                (None, line.clone()),
+                (waits(), line.clone())
+            ]
+        );
+        assert_eq!(
+            (record.status == RunStatus::Failed, record.waiting_for.as_ref()),
+            (is_refused, None)
+        );
+        assert_eq!(store.run("t", None).unwrap().waiting_for, None);
+        let built = "Built for [REDACTED]\n";
+        let hello = if is_refused { "" } else { "hello\n" };
+        assert_eq!(texts.concat(), format!("{line}{built}{hello}"));
+        assert_eq!(log_of(&bench, &record), format!("{line}{built}{hello}"));
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_log_of_a_long_run_can_be_read_while_it_goes_on() {
     let script = Script {

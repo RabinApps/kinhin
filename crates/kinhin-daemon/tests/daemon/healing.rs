@@ -51,7 +51,7 @@ async fn a_repair_waits_for_approval_and_is_carried_out() {
     let status = daemon
         .until_status("an alert", |status| !alert(status).is_empty())
         .await;
-    assert_eq!(alert(&status), ["1 fix(es) need approval — run `kinhin heal`"]);
+    assert_eq!(alert(&status), ["1 fix needs approval — run `kinhin heal`"]);
     assert_eq!(status.healing.unwrap().events[0].id, pending.id);
 
     daemon.client.healing_decide(&pending.id, true).await.unwrap();

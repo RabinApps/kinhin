@@ -1,10 +1,11 @@
-//! What the fleet's containers are: one pool for Docker, and one or several named ones for Apple containers.
+//! What the fleet's instances are: one pool for Docker, one for the VMs of Tart, and one or several named ones for Apple
+//! containers.
 //! `ContainerPoolRouting.swift`, `Capacity+Config.swift` and `RuntimeCapacity+Config.swift`.
 
 use std::collections::BTreeMap;
 use std::iter::once;
 
-use kinhin_config::{Config, Container, Docker, ToolchainPlatform, tool_labels};
+use kinhin_config::{Config, Container, Docker, MACOS_VMS, ToolchainPlatform, tool_labels};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{LinuxPlatform, RuntimeId, ToolchainsConfig};
 use kinhin_plan::labels::{Target, best_target};
@@ -16,11 +17,14 @@ use super::labels;
 /// The disk one container is planned with when no `disk_gb` says so, in GB. It limits nothing in the container.
 const DISK_PER_CONTAINER_GB: i64 = 8;
 
-/// Containers that are all started alike.
+/// The same for a VM, whose disk starts as that of its image.
+const DISK_PER_VM_GB: i64 = 50;
+
+/// Containers that are all started alike, or VMs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Pool {
     pub(crate) runtime: RuntimeId,
-    /// Its name in `container.pools`; `None` for Docker and for a `container:` section without pools.
+    /// Its name in `container.pools`; `None` for Docker, for Tart and for a `container:` section without pools.
     pub(crate) name: Option<String>,
     pub(crate) image: String,
     /// The labels its runners register with.
@@ -56,7 +60,7 @@ impl Pool {
             shape: Budget::new(docker.cpus, docker.memory_gb),
             min_idle: docker.min_idle,
             max: Some(docker.max_slots),
-            disk_gb: disk_gb(config, None),
+            disk_gb: disk_gb(config, None, DISK_PER_CONTAINER_GB),
             is_enabled: true,
             widened: None,
         }
@@ -75,9 +79,31 @@ impl Pool {
             shape: Budget::new(pool.cpus, pool.memory_gb),
             min_idle: pool.min_idle,
             max: pool.max,
-            disk_gb: disk_gb(config, pool.disk_gb),
+            disk_gb: disk_gb(config, pool.disk_gb, DISK_PER_CONTAINER_GB),
             is_enabled: pool.enabled,
             widened: strict_refusal(pool.docker.is_some(), &pool.flags),
+        }
+    }
+
+    /// The VMs that are clones of the default image.
+    fn tart(config: &Config) -> Self {
+        let (image, vm) = (&config.image, &config.vm);
+        Self {
+            runtime: RuntimeId::Tart,
+            name: None,
+            image: image.name.clone(),
+            labels: labels::of_tart(&config.fleet.labels, image),
+            own: Vec::new(),
+            tools: Vec::new(),
+            // That of the Mac.
+            platform: LinuxPlatform::Arm64,
+            shape: Budget::new(vm.cpu, vm.memory_gb),
+            min_idle: image.min_idle,
+            max: (!image.is_linux()).then_some(MACOS_VMS),
+            // `vm.disk_gb` is in it already.
+            disk_gb: disk_gb(config, None, DISK_PER_VM_GB),
+            is_enabled: true,
+            widened: None,
         }
     }
 
@@ -108,8 +134,8 @@ fn of_tools(toolchains: &ToolchainsConfig) -> Vec<String> {
 }
 
 /// The `disk_gb` of the fleet comes before that of a pool.
-fn disk_gb(config: &Config, own: Option<i64>) -> i64 {
-    config.guest.disk_gb.or(own).unwrap_or(DISK_PER_CONTAINER_GB).max(0)
+fn disk_gb(config: &Config, own: Option<i64>, usual: i64) -> i64 {
+    config.guest.disk_gb.or(own).unwrap_or(usual).max(0)
 }
 
 /// Every pool of the fleet. There is always one, where a job runs that nothing is said about.
@@ -121,16 +147,23 @@ pub(crate) struct Pools {
 }
 
 impl Pools {
-    /// Those of a `config` in which one of `docker` and `container` takes the jobs that no route is about.
-    pub(super) fn new(config: &Config, docker: Option<&Docker>, container: Option<&Container>) -> Option<Self> {
+    /// Those of a `config` in which one of `docker`, `container` and, with `has_tart`, the VMs takes the jobs that no route
+    /// is about.
+    pub(super) fn new(
+        config: &Config,
+        docker: Option<&Docker>,
+        container: Option<&Container>,
+        has_tart: bool,
+    ) -> Option<Self> {
         let apple = container.into_iter().flat_map(|container| {
             let default = container.default_pool();
             let others = container.pools().iter().filter(|pool| pool.name != default.name);
             once(default).chain(others).map(|pool| Pool::apple(config, pool))
         });
         let docker = docker.map(|docker| Pool::docker(config, docker));
+        let tart = has_tart.then(|| Pool::tart(config));
         let default = config.runtimes.as_ref().map(|runtimes| runtimes.default);
-        let mut all: Vec<_> = apple.chain(docker).collect();
+        let mut all: Vec<_> = apple.chain(docker).chain(tart).collect();
         all.sort_by_key(|pool| default.is_some_and(|default| pool.runtime != default));
         let mut all = all.into_iter();
         let default = all.next()?;
@@ -168,7 +201,8 @@ impl Pools {
     /// The runtimes with a pool that takes jobs.
     pub(crate) fn runtimes(&self) -> impl Iterator<Item = RuntimeId> {
         let used = |runtime: &RuntimeId| self.on(*runtime).any(|pool| pool.is_enabled);
-        [RuntimeId::AppleContainer, RuntimeId::Docker].into_iter().filter(used)
+        let all = [RuntimeId::AppleContainer, RuntimeId::Docker, RuntimeId::Tart];
+        all.into_iter().filter(used)
     }
 
     /// The named pool whose own label is one of `asked`.
@@ -229,7 +263,7 @@ fn platform_of(asked: &[String]) -> Option<LinuxPlatform> {
 /// How the host is shared out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Shares {
-    /// How many containers each runtime has room for, whatever `max_runners` says.
+    /// How many instances each runtime has room for, whatever `max_runners` says.
     pub(crate) caps: BTreeMap<RuntimeId, i64>,
     /// What the named pools share.
     pub(crate) containers: Option<Budget>,
@@ -237,7 +271,7 @@ pub(crate) struct Shares {
     pub(crate) shapes: BTreeMap<RuntimeId, Budget>,
     /// `runtimes.borrow_idle`.
     pub(crate) borrow: Option<Borrow>,
-    /// How many containers there may be in all.
+    /// How many instances there may be in all.
     pub(crate) total: i64,
 }
 
@@ -254,11 +288,16 @@ impl Shares {
         let borrows = config.runtimes.as_ref().is_some_and(|runtimes| runtimes.borrow_idle);
         let (mut caps, mut total) = (BTreeMap::new(), 0);
         for (runtime, part) in &parts {
-            let slots = slots.filter(|_| *runtime == RuntimeId::Docker).unwrap_or(i64::MAX);
-            let count = |of: Budget| of.count(smallest(pools, *runtime)).min(slots);
+            let most = match runtime {
+                RuntimeId::Docker => slots,
+                RuntimeId::Tart => pools.on(RuntimeId::Tart).find_map(|pool| pool.max),
+                RuntimeId::AppleContainer | RuntimeId::Host => None,
+            };
+            let count = |of: Budget| of.count(smallest(pools, *runtime)).min(most.unwrap_or(i64::MAX));
             caps.insert(*runtime, count(*part));
-            // Whoever may borrow can grow past its part, and the plan then keeps all of them within the host.
-            total += count(if borrows { usable } else { *part });
+            // Whoever may borrow can grow past its part, and the plan then keeps all of them within the host. VMs only lend.
+            let can_grow = borrows && *runtime != RuntimeId::Tart;
+            total += count(if can_grow { usable } else { *part });
         }
         // Without a share of the host it has no limit but its own.
         if let Some(slots) = slots {

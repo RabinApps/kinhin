@@ -5,6 +5,7 @@
 //! has a virtual machine of its own, whose init image loads them before anything else starts. Either way the container is
 //! then probed from inside, and one that they do not hold in is not used.
 
+mod build_failure;
 mod image;
 mod init_image;
 mod kernel;

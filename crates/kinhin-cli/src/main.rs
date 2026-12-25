@@ -1,4 +1,4 @@
-//! The `kinhin-rs` command: an early version of `kinhin` in Rust.
+//! The `kinhin` command in Rust, an early version.
 #![forbid(unsafe_code)]
 
 use std::env;

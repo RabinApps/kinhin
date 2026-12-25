@@ -31,7 +31,7 @@ mod terminal;
 
 #[cfg(target_os = "linux")]
 pub use outside::OutsideCommand;
-pub use process::{EndRequest, Process};
+pub use process::{EndRequest, Executable, Process};
 pub use terminal::Hidden;
 
 use arguments::parse;

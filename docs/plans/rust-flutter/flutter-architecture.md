@@ -206,7 +206,7 @@ say a phrase to Siri; and open a shortcut that was made with the Swift app.
 over the channel `kinhin/updates`; `UpdateController` keeps where things stand for the Updates card, the badge in the navigation and the tray.
 
 - A build without `KINHIN_SPARKLE_PUBLIC_KEY` never starts Sparkle, and the card then says that this copy does not update itself. `KINHIN_UPDATE_FEED` replaces the feed, to try an update.
-- Linux and Windows have no updater yet, so they show the same card without a button. They get one through `kinhin update`; [11](11-packaging-release.md#updates) says what it must offer.
+- Linux and Windows show the same card without a button until the app runs `kinhin update`, which exists; [11](11-packaging-release.md#linux-and-windows) says what it prints.
 - Sparkle ends the app through `NSApp.terminate`, like "Quit", so `WindowHost` stores the window's place. It waits for the old process to end before it installs and relaunches, so `app.lock`
   is free by then.
 - Nothing of the macOS side was built or run yet: the project file was only checked for consistency, on Linux. Try on a Mac: that it builds with the pinned Sparkle; a check with nothing newer, offline, and one that
@@ -242,7 +242,7 @@ A daemon that runs this app's CLI in another version is restarted, because the a
 
 | | Swift | Rust, today |
 |---|---|---|
-| Program and `--version` | `kinhin 0.9.2` | `kinhin-rs 0.0.0`: the release must set both |
+| Program and `--version` | `kinhin 0.9.2` | `kinhin 0.0.0`: `app-package.sh` sets the version |
 | `reset` | Yes | Yes, but it refuses the scope `sandbox`. On a Mac the app asks for that plan first, and offers the scope only when it gets one |
 | `doctor --json` | A document of its own | The `DoctorReply` of the RPC |
 | `heal` without a daemon | The last journal, and exit 1 | An error, so the app has no use for it |
@@ -273,7 +273,7 @@ session, on macOS or on Windows, or with the Swift CLI.
 `test/support/recorded_daemon.dart`:
 
 1. `cargo build -p kinhin-cli`, and write a `config.yaml` into an empty folder of your own, with `autostart: false`.
-2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin-rs daemon`. The prefix keeps it away from the
+2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin daemon`. The prefix keeps it away from the
    containers of a real fleet.
 3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
    For `not_in_use`, start with the config of `ready`, then add `warm_pool: 1` and wait 7 seconds. `live` needs a forge with jobs and `eta: {enabled: true, min_samples: 1}`; record it while the third
@@ -287,11 +287,11 @@ session, on macOS or on Windows, or with the Swift CLI.
    `runtime: host` and `consent: true`, and no `isolation:`. `sandbox_ready` is `ready` with a task that has `runtime: sandboxed`, on a machine with bubblewrap, socat and srt. The sandbox hides `/tmp`, so these
    programs must not be there.
 
-`KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
+`KINHIN_RS=<path of the Rust kinhin> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
 with a folder of its own, and looks at the file afterwards. It also runs tasks (in Docker only when that has `debian:12-slim`), and checks each reason for having no fleet, the sandbox, host routes for each kind of forge, the estimates, the telemetry, and, on Linux, `doctor` and `reset`
 of the CLI without a daemon. It is not part of `flutter test`. Run it after a change of the edits here or of `kinhin-config/src/edit`.
 
-`KINHIN_RS=<path of kinhin-rs> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
+`KINHIN_RS=<path of the Rust kinhin> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
 ran. On the way a forge does not answer, a token is wrong, Docker stops, the user leaves halfway and changes the file by hand, and in the end resets the settings and starts over. It takes about two minutes. Run it after a
 change of the wizard, or of what the daemon does for it.
 
@@ -365,7 +365,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
 - **After a reset of the config** the Rust daemon ends its fleet and waits: `host_info` says `setupComplete: false` at once, so the wizard can come without a restart.
-- **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
+- **Settings:** updates on Linux and Windows wait for the app to run `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).

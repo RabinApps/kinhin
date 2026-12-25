@@ -12,23 +12,27 @@ pub use release::{GITHUB_API, GITHUB_RELEASES, github_runner_asset, github_runne
 use kinhin_domain::RegistrationRequest;
 
 use crate::STOP_AGENT;
+use crate::guest::Guest;
 use crate::quote::shell_quote;
 use crate::runner_user::{Directories, PRELUDE, RunnerUser, SANDBOX, Template};
 use crate::template::render;
 
 const SHARED: &str = include_str!("scripts/github/shared.sh");
+/// In a VM the runner is an ordinary user, and its directory is the one from the image.
+const VM: &str = include_str!("scripts/github/vm.sh");
 const ISOLATED: &str = include_str!("scripts/github/isolated.sh");
+const ISOLATED_AS_ROOT: &str = include_str!("scripts/github/isolated-as-root.sh");
 const ISOLATED_REGISTER: &str = include_str!("scripts/github/isolated-register.sh");
 const ISOLATED_START: &str = include_str!("scripts/github/isolated-start.sh");
 
-/// Where the image has the runner.
+/// Where a container image has the runner, and what the directories of runner users begin with.
 const AGENT: &str = "/opt/actions-runner";
 
-/// The registration script for a Linux container, where it runs as root.
+/// The registration script.
 ///
 /// The token travels in the environment of `config.sh`, which takes `ACTIONS_RUNNER_INPUT_TOKEN` in place of `--token`:
 /// `ps` shows arguments to everyone.
-pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -> String {
+pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Guest) -> String {
     let labels = request
         .labels
         .map_or_else(|| request.forge.labels(), <[String]>::to_vec);
@@ -39,9 +43,9 @@ pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -
         ephemeral: if request.route.ephemeral { "--ephemeral " } else { "" },
     };
     if request.runner_count > 1 || request.route.runner_sandbox {
-        isolated(request, &values)
+        isolated(request, &values, guest)
     } else {
-        single(request, &values)
+        single(request, &values, guest)
     }
 }
 
@@ -53,9 +57,13 @@ struct Values {
     ephemeral: &'static str,
 }
 
-fn single(request: &RegistrationRequest<'_>, values: &Values) -> String {
+fn single(request: &RegistrationRequest<'_>, values: &Values, guest: Guest) -> String {
+    let (template, end) = match guest {
+        Guest::Container => (SHARED, "\n"),
+        Guest::Vm => (VM, ""),
+    };
     let script = render(
-        SHARED,
+        template,
         &[
             ("stop_agent", STOP_AGENT),
             ("token", &values.token),
@@ -65,27 +73,34 @@ fn single(request: &RegistrationRequest<'_>, values: &Values) -> String {
             ("ephemeral", values.ephemeral),
         ],
     );
-    script + "\n"
+    script + end
 }
 
 /// One guest user per runner. Every runner registers before the first one starts, since a started runner already runs
 /// job code. One that cannot register is left out, and the script fails only when none can.
-fn isolated(request: &RegistrationRequest<'_>, values: &Values) -> String {
+fn isolated(request: &RegistrationRequest<'_>, values: &Values, guest: Guest) -> String {
     let count = request.runner_count.max(1);
     let is_sandboxed = request.route.runner_sandbox;
+    let template = guest.path("actions-runner");
     let mut users = String::new();
     let mut registrations = String::new();
     let mut starts = String::new();
     for index in 1..=count {
         let user = RunnerUser::new(index);
         let directory = format!("{AGENT}-{index}");
+        let work = match guest {
+            Guest::Container => format!("/opt/work-{index}"),
+            Guest::Vm => format!("_work-{index}"),
+        };
         let directories = Directories {
             agent: &directory,
             template: Some(Template {
-                path: AGENT,
+                path: &template,
                 program: "config.sh",
+                fallback: None,
             }),
-            work: Some(&format!("/opt/work-{index}")),
+            // In a VM it is in the directory of the runner.
+            work: (guest == Guest::Container).then_some(&*work),
         };
         users += &user.set_up_script(&directories, request.route.runner_user_sudo);
         users.push_str("\n\n");
@@ -110,6 +125,7 @@ fn isolated(request: &RegistrationRequest<'_>, values: &Values) -> String {
                 ("labels", &values.labels),
                 ("name", &shell_quote(&name)),
                 ("ephemeral", values.ephemeral),
+                ("work", &work),
                 (
                     "skipped",
                     &shell_quote(&format!("kinhin: skipping runner {name}: config.sh failed with exit ")),
@@ -125,10 +141,14 @@ fn isolated(request: &RegistrationRequest<'_>, values: &Values) -> String {
         starts.push('\n');
     }
     let slots: Vec<_> = (1..=count).map(|index| format!("$runner_slot_{index}")).collect();
+    let as_root = match guest {
+        Guest::Container => render(ISOLATED_AS_ROOT, &[("stop_agent", STOP_AGENT)]) + "\n",
+        Guest::Vm => String::new(),
+    };
     render(
         ISOLATED,
         &[
-            ("stop_agent", STOP_AGENT),
+            ("as_root", &as_root),
             ("prelude", PRELUDE),
             ("sandbox", if is_sandboxed { SANDBOX } else { "" }),
             ("users", &users),

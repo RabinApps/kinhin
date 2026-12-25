@@ -13,11 +13,12 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::{ChunkedOutput, LogRedactor};
 use kinhin_domain::{Redactor, Secret, Timestamp};
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
-use super::executor::{Attempt, Execution, Executor, LostError, StartError, TaskSecrets};
+use super::executor::{Attempt, Execution, Executor, LostError, Note, StartError, TaskSecrets};
 use super::log_buffer::{KEPT, LogBuffer};
 use super::store::{COMPONENT, StoreError, random_id};
 use super::{
@@ -160,6 +161,7 @@ impl TaskRunner {
             attempts: 0,
             exit_code: None,
             reason,
+            waiting_for: None,
             artifacts: Vec::new(),
         }
     }
@@ -242,11 +244,26 @@ impl TaskRunner {
         cancel: &CancellationToken,
         on_event: &mut OnEvent<'_>,
     ) -> End {
-        let attempt = match self.prepare(task, record).await {
+        let (notes, mut told) = unbounded_channel();
+        let attempt = match self.prepare(task, record, notes).await {
             Ok(attempt) => attempt,
             Err(failure) => return End::refused(failure),
         };
-        let execution = match self.executor.start(attempt, cancel).await {
+        let mut starting = self.executor.start(attempt, cancel);
+        let started = loop {
+            tokio::select! {
+                biased;
+                Some(note) = told.recv() => self.heed(note, record, log, on_event).await,
+                started = &mut starting => break started,
+            }
+        };
+        drop(starting);
+        // What it told last. A run that did not get its place waits for none either.
+        while let Ok(note) = told.try_recv() {
+            self.heed(note, record, log, on_event).await;
+        }
+        self.heed(Note::Goes, record, log, on_event).await;
+        let execution = match started {
             Ok(execution) => execution,
             Err(StartError::Cancelled) => return End::Cancelled,
             Err(StartError::Refused(error)) => return End::refused(Failure::TaskError { error }),
@@ -268,6 +285,26 @@ impl TaskRunner {
             Err(detail) => End::refused(Failure::LostTask {
                 detail: format!("teardown failed: {detail}"),
             }),
+        }
+    }
+
+    /// Shows what the place of a try tells.
+    async fn heed(&self, note: Note, record: &mut RunRecord, log: &mut LogBuffer, on_event: &mut OnEvent<'_>) {
+        let waiting_for = match note {
+            Note::Waits(why) => Some(self.redactor.redact(&why)),
+            Note::Goes => None,
+            Note::Says(text) => {
+                let line = format!("{}\n", self.redactor.redact(&text));
+                log.append(&line);
+                on_event(RunEvent::Text(&line));
+                self.write_log(&record.id, log).await;
+                return;
+            }
+        };
+        // It is told again and again while nothing changes.
+        if record.waiting_for != waiting_for {
+            record.waiting_for = waiting_for;
+            self.save(record).await;
         }
     }
 
@@ -346,7 +383,7 @@ impl TaskRunner {
     }
 
     /// Reads the secrets of the task.
-    async fn prepare(&self, task: &Task, record: &RunRecord) -> Result<Attempt, Failure> {
+    async fn prepare(&self, task: &Task, record: &RunRecord, notes: UnboundedSender<Note>) -> Result<Attempt, Failure> {
         let items = task
             .secrets
             .iter()
@@ -403,6 +440,7 @@ impl TaskRunner {
             number: record.attempts,
             environment,
             secrets,
+            notes,
         })
     }
 

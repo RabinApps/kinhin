@@ -14,11 +14,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::credentials;
-use kinhin_core::host::boot_id;
+use kinhin_core::host::{ARCH, boot_id};
 use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
+use kinhin_core::update::{Origin, ReleaseSource, Updater};
 use kinhin_daemon::{
     ALERT_INTERVAL, Client, EndRequests, HealingTimings, HostAgentSource, InstalledDaemon, Reset, RunnerFeeds,
     ServiceError, ServiceHost, ThisMachine, Timings, UsersUninstall, Workshop, service_binary, socket_path,
@@ -28,9 +29,14 @@ use kinhin_domain::{BuildKind, InstanceNaming, StepPairings};
 use kinhin_features::sandbox::UsersMachine;
 use tokio::task::spawn_blocking;
 
+use crate::commands::VERSION;
 use crate::failure::{Failure, NEEDS_ATTENTION, RUNTIME, USAGE};
 use crate::output::Output;
 use crate::terminal::{Hidden, hide_input};
+
+/// The key that vouches for a release: the base64 of an Ed25519 public key, `UpdateKey.swift` in the Swift sources. Who
+/// builds a release sets it. A build without one takes no update.
+const UPDATE_KEY: Option<&str> = option_env!("KINHIN_SPARKLE_PUBLIC_KEY");
 
 /// Where the sandbox users of a Mac have their homes. `SandboxUser` in Swift.
 const SANDBOX_HOMES: &str = "/private/var/kinhin-sandbox";
@@ -40,6 +46,9 @@ pub(crate) const NO_SANDBOX_USERS: &str = "the sandbox users exist on macOS only
 
 /// Is done when the process is asked to end. Whoever goes on can wait for it again, for the next request.
 pub type EndRequest = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// Finds the path of this program.
+pub type Executable = Arc<dyn Fn() -> io::Result<PathBuf> + Send + Sync>;
 
 /// The process a command runs in.
 pub struct Process {
@@ -80,7 +89,7 @@ pub struct Process {
     /// How this program was built.
     pub build: BuildKind,
     /// The path of this program, without symbolic links.
-    pub executable: fn() -> io::Result<PathBuf>,
+    pub executable: Executable,
     /// Runs the tools of the system.
     pub runner: Arc<dyn CommandRunner>,
     /// What the commands work with that need root.
@@ -95,6 +104,8 @@ pub struct Process {
     pub agent_source: HostAgentSource,
     /// Where the newest versions of the runner agents for images are found.
     pub runner_feeds: RunnerFeeds,
+    /// Where new versions of kinhin come from.
+    pub releases: ReleaseSource,
 }
 
 impl Process {
@@ -121,7 +132,7 @@ impl Process {
             hide_input: Box::new(hide_input),
             platform: Platform::CURRENT,
             build: BuildKind::CURRENT,
-            executable,
+            executable: Arc::new(executable),
             runner: Arc::new(SystemRunner::new(Reach::Process)),
             #[cfg(unix)]
             root: kinhin_features::sandbox::RootHost {
@@ -133,6 +144,7 @@ impl Process {
             connect: Box::new(Client::new),
             agent_source: HostAgentSource::default(),
             runner_feeds: RunnerFeeds::default(),
+            releases: ReleaseSource::github(UPDATE_KEY.unwrap_or_default()),
         }
     }
 
@@ -162,6 +174,7 @@ impl Process {
             connect: self.connect,
             agent_source: self.agent_source,
             runner_feeds: self.runner_feeds,
+            releases: self.releases,
         };
         (machine, Output::new(self.stdout, self.stderr, self.shows_in_terminal))
     }
@@ -235,7 +248,7 @@ pub(crate) struct Machine {
     pub(crate) arguments: Vec<OsString>,
     environment: BTreeMap<OsString, OsString>,
     home: PathBuf,
-    working_directory: PathBuf,
+    pub(crate) working_directory: PathBuf,
     temporary_directory: PathBuf,
     stdin: Box<dyn BufRead + Send>,
     pub(crate) is_interactive: bool,
@@ -247,8 +260,8 @@ pub(crate) struct Machine {
     pub(crate) hide_input: Arc<dyn Fn() -> Option<Hidden> + Send + Sync>,
     pub(crate) platform: Platform,
     build: BuildKind,
-    executable: fn() -> io::Result<PathBuf>,
-    runner: Arc<dyn CommandRunner>,
+    executable: Executable,
+    pub(crate) runner: Arc<dyn CommandRunner>,
     #[cfg(unix)]
     pub(crate) root: kinhin_features::sandbox::RootHost,
     #[cfg(unix)]
@@ -256,10 +269,11 @@ pub(crate) struct Machine {
     connect: Box<dyn Fn(PathBuf) -> Client + Send + Sync>,
     pub(crate) agent_source: HostAgentSource,
     runner_feeds: RunnerFeeds,
+    releases: ReleaseSource,
 }
 
 impl Machine {
-    fn variable(&self, name: &str) -> Option<OsString> {
+    pub(crate) fn variable(&self, name: &str) -> Option<OsString> {
         self.environment.get(&OsString::from(name)).cloned()
     }
 
@@ -303,6 +317,39 @@ impl Machine {
             workshop,
             writer,
         })
+    }
+
+    /// This copy of kinhin and where its newer versions come from.
+    pub(crate) fn updater(&self) -> Result<Updater, Failure> {
+        let program = self.program()?;
+        // What a developer built is never replaced by a release.
+        let origin = match self.build {
+            BuildKind::Debug => Origin::Unmanaged,
+            BuildKind::Release => Origin::detect(&SystemOs, &program),
+        };
+        // Not `KINHIN_SUPPORT_DIR`, which can be a folder that others can write to: a program waits there until it runs.
+        let own = Surroundings {
+            home: self.home.clone(),
+            local_app_data: self.variable("LOCALAPPDATA"),
+            ..Surroundings::default()
+        };
+        Ok(Updater {
+            source: self.releases.clone(),
+            current: VERSION.to_owned(),
+            program,
+            origin,
+            arch: ARCH,
+            state: self.paths().state(),
+            downloads: Paths::new(self.platform, &own).support().join("downloads"),
+            system_root: self.variable("SystemRoot"),
+            os: Arc::new(SystemOs),
+            runner: Arc::clone(&self.runner),
+        })
+    }
+
+    /// Whether the daemon is installed as a service of this user's.
+    pub(crate) fn has_service(self) -> bool {
+        self.service().is_ok_and(|service| service.daemon.is_installed())
     }
 
     /// What a reset works with, and the writer of its log.
@@ -383,12 +430,17 @@ impl Machine {
         Ok((machine, caller))
     }
 
-    /// The path by which a service runs this program.
-    fn service_binary(&self) -> Result<String, Failure> {
-        let executable = (self.executable)().map_err(|_| {
+    /// The path of this program, without symbolic links.
+    fn program(&self) -> Result<PathBuf, Failure> {
+        (self.executable)().map_err(|_| {
             let text = "could not determine the kinhin executable path; reinstall using an absolute binary path";
             Failure::new(text, RUNTIME)
-        })?;
+        })
+    }
+
+    /// The path by which a service runs this program.
+    fn service_binary(&self) -> Result<String, Failure> {
+        let executable = self.program()?;
         service_binary(&SystemOs, self.platform, self.build, &executable)
             .map_err(|refused| Failure::new(refused.to_string(), USAGE))
     }

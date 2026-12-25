@@ -16,6 +16,8 @@ pub(crate) struct Output {
     stderr: Box<dyn Write + Send>,
     /// `--json` was given, so failures are documents too.
     is_json: bool,
+    /// Each document is one line, for a reader that wants them as they come.
+    is_in_lines: bool,
     /// Makes the text of a task harmless for the terminal it goes to. `None` when it goes to a file or a pipe.
     sanitizer: Option<TerminalSanitizer>,
 }
@@ -33,12 +35,17 @@ impl Output {
             stdout,
             stderr,
             is_json: false,
+            is_in_lines: false,
             sanitizer: shows_in_terminal.then(TerminalSanitizer::default),
         }
     }
 
     pub(crate) fn use_json(&mut self, is_json: bool) {
         self.is_json = is_json;
+    }
+
+    pub(crate) fn use_json_lines(&mut self) {
+        self.is_in_lines = true;
     }
 
     /// Prints `text` and a line break.
@@ -77,12 +84,17 @@ impl Output {
         self.note(&format!("warning: {text}"));
     }
 
-    /// Prints `document` as JSON, indented and with sorted keys.
+    /// Prints `document` as JSON with sorted keys, indented unless [`use_json_lines`](Self::use_json_lines) was called.
     pub(crate) fn print_json(&mut self, document: &impl Serialize) {
         // The keys of a `Value` are sorted. The documents here have text for keys and no numbers JSON cannot hold, which
         // is all that can fail.
         let document = serde_json::to_value(document).unwrap_or(Value::Null);
-        self.print(&format!("{document:#}"));
+        let text = if self.is_in_lines {
+            format!("{document}")
+        } else {
+            format!("{document:#}")
+        };
+        self.print(&text);
     }
 
     /// Says why the command failed, and returns its exit code.

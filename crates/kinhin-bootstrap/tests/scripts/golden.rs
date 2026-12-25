@@ -86,11 +86,46 @@ golden![
     "image-gitlab-runner-amd64",
     "image-gitlab-runner-arm64",
     "image-prerequisites",
+    "tart-azuredevops-sandbox-two",
+    "tart-azuredevops-shared-one",
+    "tart-azuredevops-shared-one-hostile-values",
+    "tart-azuredevops-shared-two-with-sudo",
+    "tart-azuredevops-strict",
+    "tart-before-several",
+    "tart-bitbucket-sandbox-one",
+    "tart-bitbucket-shared-one",
+    "tart-bitbucket-shared-one-on-macos",
+    "tart-bitbucket-shared-two-with-sudo",
+    "tart-buildkite-sandbox-two",
+    "tart-buildkite-shared-one",
+    "tart-buildkite-shared-one-hostile-values",
+    "tart-buildkite-shared-two-with-sudo",
+    "tart-buildkite-strict",
+    "tart-gitea-sandbox-one",
+    "tart-gitea-shared-one",
+    "tart-gitea-shared-one-hostile-values",
+    "tart-gitea-shared-two-with-sudo",
+    "tart-gitea-strict",
+    "tart-gitea-strict-two-with-sudo",
+    "tart-github-jit-one",
+    "tart-github-jit-sandbox-one",
+    "tart-github-jit-two-with-sudo",
+    "tart-github-lasting-one",
+    "tart-github-sandbox-one",
+    "tart-github-shared-one",
+    "tart-github-shared-one-hostile-values",
+    "tart-github-shared-two",
+    "tart-gitlab-sandbox-two",
+    "tart-gitlab-shared-one",
+    "tart-gitlab-shared-one-hostile-values",
+    "tart-gitlab-shared-two-with-sudo",
+    "tart-gitlab-strict",
+    "tart-login-path",
 ];
 
 /// Compares every byte, and names the first line that differs instead of printing both scripts.
 #[track_caller]
-fn assert_golden(name: &str, script: &str) {
+pub fn assert_golden(name: &str, script: &str) {
     let (_, golden) = GOLDEN.iter().find(|(known, _)| *known == name).expect(name);
     let pairs = script.split('\n').zip(golden.split('\n'));
     for (number, (actual, expected)) in (1..).zip(pairs) {
@@ -568,22 +603,15 @@ fn settings_without_an_effect_leave_the_script_alone() {
 }
 
 #[test]
-fn a_registration_that_is_not_ported_is_refused() {
-    let guests = [
-        RegistrationGuest::TartVm,
-        RegistrationGuest::LinuxContainer,
-        RegistrationGuest::Host,
-    ];
+fn the_machine_itself_has_no_script() {
+    let guest = RegistrationGuest::Host;
     for &forge in ForgeId::ALL {
-        for guest in guests {
-            let case = Case {
-                forge,
-                ..Case::gitlab()
-            };
-            let is_ported = guest == guests[1];
-            let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
-            assert_eq!(case.build(guest).err(), expected, "{forge:?} {guest:?}");
-        }
+        let case = Case {
+            forge,
+            ..Case::gitlab()
+        };
+        let expected = Some(BootstrapError::NotPorted { forge, guest });
+        assert_eq!(case.build(guest).err(), expected, "{forge:?}");
     }
 }
 

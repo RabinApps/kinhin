@@ -3,9 +3,9 @@
 
 use kinhin_config::{Account, Config, Edit, EntryList, LINUX_IMAGE, Setting, edit};
 use kinhin_core::credentials;
-use kinhin_domain::{AccountName, ForgeId, IsolationMode, Redactor, Secret};
-use kinhin_fleet::Settings;
-use kinhin_schema::rpc::{ForgeProbeCheck, ForgeProbeReply};
+use kinhin_domain::{AccessProblem, AccountName, CategorizedError, ForgeId, IsolationMode, Redactor, Secret};
+use kinhin_fleet::{ConnectError, Settings};
+use kinhin_schema::rpc::{ForgeProbeCheck, ForgeProbeCode, ForgeProbeReply};
 
 use super::Service;
 use super::credentials::usable;
@@ -30,7 +30,7 @@ impl Service {
         };
         let token = match token {
             Ok(token) => token,
-            Err(why) => return only_problem(why.reason()),
+            Err(why) => return only_problem(ForgeProbeCode::NoToken, why.reason()),
         };
         // The forge can repeat it in an error.
         self.workshop.redactor.register_secret(token.expose());
@@ -44,6 +44,7 @@ impl Service {
             scale_set: None,
             isolation: None,
         };
+        let is_insecure = account.plain_http_problem().is_some();
         let list = async {
             // Before anything is sent. The forge's own error does not name the setting that allows it.
             match account.plain_http_problem() {
@@ -51,17 +52,24 @@ impl Service {
                 None => self.workshop.outside.repositories(&account, token.clone()).await,
             }
         };
-        let (listed, check, strict_refusal) = tokio::join!(
+        let (listed, tried, strict_refusal) = tokio::join!(
             list,
             self.workshop.try_token(&account, token.clone()),
             self.workshop.strict_refusal(&account),
         );
+        let (check, refused) = tried.unzip();
         let works = check.as_ref().is_some_and(|check| check.ok);
+        let code = match refused {
+            _ if is_insecure => Some(ForgeProbeCode::InsecureAddress),
+            Some(refused) => refused,
+            None if listed.is_err() => Some(self.workshop.code_without_scope(&account, token).await),
+            None => None,
+        };
         let (names, problem) = match listed {
             Ok(None) if check.is_none() => {
                 let forge = account.forge.display_name();
                 let why = format!("kinhin can only check a {forge} token together with a scope");
-                return only_problem(&why);
+                return only_problem(ForgeProbeCode::Other, &why);
             }
             Ok(names) => (names, None),
             // One that may only do its work need not be able to list anything.
@@ -72,6 +80,7 @@ impl Service {
         let repositories = names.map(|names| names.into_iter().take(MOST_NAMES).collect());
         Answer::with(&ForgeProbeReply {
             check,
+            code,
             problem,
             repositories,
             strict_refusal,
@@ -80,14 +89,51 @@ impl Service {
     }
 }
 
-fn only_problem(why: &str) -> Result<Answer, Refusal> {
+fn only_problem(code: ForgeProbeCode, why: &str) -> Result<Answer, Refusal> {
     Answer::with(&ForgeProbeReply {
         check: None,
+        code: Some(code),
         problem: Some(why.to_owned()),
         repositories: None,
         strict_refusal: None,
         visible: None,
     })
+}
+
+/// The code for what kept kinhin from using a token.
+const fn code(problem: Option<AccessProblem>) -> ForgeProbeCode {
+    match problem {
+        Some(AccessProblem::Unreachable) => ForgeProbeCode::Unreachable,
+        Some(AccessProblem::TokenRefused) => ForgeProbeCode::TokenRefused,
+        Some(AccessProblem::MissingPermission) => ForgeProbeCode::MissingPermission,
+        Some(AccessProblem::NotFound) => ForgeProbeCode::NotFound,
+        Some(AccessProblem::RateLimited) => ForgeProbeCode::RateLimited,
+        Some(AccessProblem::ServerError) => ForgeProbeCode::ServerError,
+        None => ForgeProbeCode::Other,
+    }
+}
+
+/// Why an account could not connect.
+pub(super) struct NotConnected {
+    pub(super) refusal: Refusal,
+    /// What the forge had against the token, if it was asked.
+    problem: Option<AccessProblem>,
+}
+
+impl From<Refusal> for NotConnected {
+    fn from(refusal: Refusal) -> Self {
+        Self { refusal, problem: None }
+    }
+}
+
+impl From<ConnectError> for NotConnected {
+    fn from(error: ConnectError) -> Self {
+        let problem = error.access_problem();
+        Self {
+            refusal: error.into(),
+            problem,
+        }
+    }
 }
 
 impl Workshop {
@@ -100,22 +146,42 @@ impl Workshop {
         self.away(read).await.flatten()
     }
 
-    /// Lets `account` connect with `token` as the engine does. `None` without a scope: there is nothing to check yet.
-    async fn try_token(&self, account: &Account, token: Secret<String>) -> Option<ForgeProbeCheck> {
+    /// Lets `account` connect with `token` as the engine does, and has a code when it cannot. `None` without a scope: there
+    /// is nothing to check yet.
+    async fn try_token(
+        &self,
+        account: &Account,
+        token: Secret<String>,
+    ) -> Option<(ForgeProbeCheck, Option<ForgeProbeCode>)> {
         if account.scope.is_empty() {
             return None;
         }
         let said = self.connect_alone(account, token).await;
-        let check = probed(account, said.map_err(|why| self.redactor.redact(why.reason())));
-        Some(ForgeProbeCheck {
+        let code = said.as_ref().err().map(|why| code(why.problem));
+        let check = probed(account, said.map_err(|why| self.redactor.redact(why.refusal.reason())));
+        let check = ForgeProbeCheck {
             message: check.message,
             ok: check.ok,
-        })
+        };
+        Some((check, code))
     }
 
-    pub(super) async fn connect_alone(&self, account: &Account, token: Secret<String>) -> Result<(), Refusal> {
+    /// Why the forge listed nothing for a token whose scope is not chosen yet. The list only fails with a message, so the
+    /// account connects once more, with a scope that nobody has. What the forge says about that scope means nothing.
+    async fn code_without_scope(&self, account: &Account, token: Secret<String>) -> ForgeProbeCode {
+        let mut account = account.clone();
+        ANY_SCOPE.clone_into(&mut account.scope);
+        let problem = self
+            .connect_alone(&account, token)
+            .await
+            .err()
+            .and_then(|why| why.problem);
+        code(problem.filter(|problem| *problem != AccessProblem::NotFound))
+    }
+
+    pub(super) async fn connect_alone(&self, account: &Account, token: Secret<String>) -> Result<(), NotConnected> {
         let (config, settings) = self.alone(account, IsolationMode::Shared).await?;
-        let connector = self.connector(config).await?;
+        let connector = self.connector(config).await.map_err(Refusal::from)?;
         for account in settings.accounts() {
             connector.connect(account, &settings, Some(token.clone())).await?;
         }
@@ -172,4 +238,24 @@ pub(super) fn values(account: &Account) -> Vec<(String, Option<Setting>)> {
         .chain(instance)
         .chain(insecure)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_problem_with_a_token_has_its_code() {
+        for (problem, expected) in [
+            (AccessProblem::Unreachable, "unreachable"),
+            (AccessProblem::TokenRefused, "token_refused"),
+            (AccessProblem::MissingPermission, "missing_permission"),
+            (AccessProblem::NotFound, "not_found"),
+            (AccessProblem::RateLimited, "rate_limited"),
+            (AccessProblem::ServerError, "server_error"),
+        ] {
+            assert_eq!(serde_json::to_value(code(Some(problem))).unwrap(), expected);
+        }
+        assert_eq!(serde_json::to_value(code(None)).unwrap(), "other");
+    }
 }

@@ -3,17 +3,18 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::future::poll_fn;
-use std::io::{self, Write};
+use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
 
 use async_trait::async_trait;
-use kinhin_cli::{EndRequest, Process};
+use kinhin_cli::{EndRequest, Executable, Process};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::paths::Platform;
 use kinhin_core::redact::LogRedactor;
+use kinhin_core::update::ReleaseSource;
 use kinhin_daemon::{Client, Connect, Error, HostAgentSource, RunnerFeeds, Stream};
 use kinhin_domain::BuildKind;
 use kinhin_testkit::command::FakeRunner;
@@ -144,7 +145,7 @@ pub struct World {
     pub is_deaf: bool,
     pub platform: Platform,
     pub build: BuildKind,
-    pub executable: fn() -> io::Result<PathBuf>,
+    pub executable: Executable,
     pub runner: Arc<FakeRunner>,
     /// Who runs the command: 0 for root. The disk of root is `folder/root`.
     #[cfg(unix)]
@@ -152,9 +153,12 @@ pub struct World {
     #[cfg(unix)]
     pub disk: Arc<kinhin_testkit::tree::FakeTree>,
     pub agent_source: HostAgentSource,
+    pub releases: ReleaseSource,
     pub log: Buffer,
     /// What the user types.
     pub answers: String,
+    /// Standard input in the place of `answers`, for one command.
+    pub stdin: Mutex<Option<Box<dyn BufRead + Send>>>,
     pub is_interactive: bool,
     /// Whether the output goes to a terminal.
     pub shows_in_terminal: bool,
@@ -176,7 +180,7 @@ impl World {
             is_deaf: false,
             platform: Platform::CURRENT,
             build: BuildKind::CURRENT,
-            executable: || Ok("/usr/local/bin/kinhin-rs".into()),
+            executable: Arc::new(|| Ok("/usr/local/bin/kinhin".into())),
             runner: Arc::new(FakeRunner::new()),
             #[cfg(unix)]
             user: 501,
@@ -186,8 +190,11 @@ impl World {
                 Some((0, 0)),
             )),
             agent_source: HostAgentSource::default(),
+            // Nobody is there.
+            releases: ReleaseSource::new("http://127.0.0.1:1", "a key"),
             log: Buffer::default(),
             answers: String::new(),
+            stdin: Mutex::default(),
             is_interactive: false,
             shows_in_terminal: false,
             is_hidden: Some(Arc::default()),
@@ -220,7 +227,7 @@ impl World {
         std::fs::write(file, text).unwrap();
     }
 
-    /// Runs `kinhin-rs` with these arguments.
+    /// Runs `kinhin` with these arguments.
     pub async fn run(&self, arguments: &[&str]) -> Outcome {
         self.outcome(arguments, kinhin_cli::run).await
     }
@@ -245,14 +252,15 @@ impl World {
 
     fn process(&self, arguments: &[&str], stdout: &Buffer, stderr: &Buffer) -> Process {
         let daemon = self.daemon.clone();
+        let stdin = self.stdin.lock().unwrap().take();
         let (interrupts, is_deaf) = (self.interrupts.clone(), self.is_deaf);
         Process {
-            arguments: ["kinhin-rs"].iter().chain(arguments).map(OsString::from).collect(),
+            arguments: ["kinhin"].iter().chain(arguments).map(OsString::from).collect(),
             environment: self.environment.clone(),
             home: self.folder.path().join("home"),
             working_directory: self.folder.path().to_owned(),
             temporary_directory: self.folder.path().to_owned(),
-            stdin: Box::new(io::Cursor::new(self.answers.clone())),
+            stdin: stdin.unwrap_or_else(|| Box::new(io::Cursor::new(self.answers.clone()))),
             is_interactive: self.is_interactive,
             stdout: Box::new(stdout.clone()),
             shows_in_terminal: self.shows_in_terminal,
@@ -281,7 +289,7 @@ impl World {
             },
             platform: self.platform,
             build: self.build,
-            executable: self.executable,
+            executable: self.executable.clone(),
             runner: self.runner.clone(),
             #[cfg(unix)]
             root: kinhin_features::sandbox::RootHost {
@@ -292,6 +300,7 @@ impl World {
             exec: |line| io::Error::other(format!("became {}", line.join(" "))),
             connect: Box::new(move |_| Client::over(Arc::new(Wire(daemon.clone())))),
             agent_source: self.agent_source.clone(),
+            releases: self.releases.clone(),
             // Nobody is there, so the versions that kinhin knows are taken.
             runner_feeds: RunnerFeeds {
                 github: "http://127.0.0.1:1".to_owned(),

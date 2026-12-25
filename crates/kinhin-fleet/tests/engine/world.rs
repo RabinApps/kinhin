@@ -60,6 +60,8 @@ pub struct Setup {
     pub is_private: bool,
     /// `container:` of a Mac, which has Apple containers. "" for a Linux machine.
     pub container: &'static str,
+    /// More of the config of a Mac that runs Tart VMs. "" for a machine without them.
+    pub tart: &'static str,
     /// The account of this name is one of Bitbucket.
     pub bitbucket: &'static str,
     /// `strict` serves Bitbucket in Docker containers, as in a trial.
@@ -82,6 +84,8 @@ pub struct World {
     pub images: Arc<TestImages>,
     /// The Apple containers of a Mac.
     pub apple: Option<Arc<TestRuntime>>,
+    /// The VMs of a Mac.
+    pub tart: Option<Arc<TestRuntime>>,
     pub disk_gb: Arc<AtomicU32>,
     /// How often the machine was measured.
     pub host_samples: Arc<AtomicUsize>,
@@ -123,6 +127,7 @@ impl Setup {
             has_advisor: false,
             is_private: false,
             container: "",
+            tart: "",
             bitbucket: "",
             has_trial: false,
         }
@@ -147,6 +152,12 @@ impl Setup {
     /// It runs on a Mac with this in `container:`.
     pub fn container(mut self, container: &'static str) -> Self {
         self.container = container;
+        self
+    }
+
+    /// It runs on a Mac with VMs, and with this in its config.
+    pub fn tart(mut self, more: &'static str) -> Self {
+        self.tart = more;
         self
     }
 
@@ -195,17 +206,24 @@ impl Setup {
         // Following an image writes a file, in the middle of the scenarios about a disk that fails.
         let follows = self.more.contains("image_updates");
         let text = text + if follows { "" } else { "\nimage_updates: {mode: off}" };
-        let is_mac = !self.container.is_empty();
-        let (text, os) = if is_mac {
+        let (text, os) = if !self.container.is_empty() {
             (format!("{text}\ncontainer: {{{}}}", self.container), HostOs::MacOs)
-        } else {
+        } else if self.tart.is_empty() {
             (text, HostOs::Linux)
+        } else {
+            (format!("{text}\n{}", self.tart), HostOs::MacOs)
+        };
+        // Only a Mac with Apple silicon runs VMs.
+        let arch = if self.tart.is_empty() {
+            HostArch::X86_64
+        } else {
+            HostArch::Arm64
         };
         let naming = InstanceNaming::default();
         let facts = Facts {
             host: HostFacts {
                 os,
-                arch: HostArch::X86_64,
+                arch,
                 memory_gb: 128,
                 os_version: OsVersion {
                     major: 6,
@@ -223,7 +241,7 @@ impl Setup {
             logical_cores: 64,
             memory_gb: 128,
             free_disk_gb: 1_000,
-            arch: HostArch::X86_64,
+            arch,
         };
         let settings = Settings::on(os, &load(&text, &facts).unwrap().config, &host).unwrap();
         let build = if self.has_trial {
@@ -259,6 +277,7 @@ impl Setup {
             })
         };
         let apple = (!self.container.is_empty()).then(|| runtime(RuntimeId::AppleContainer));
+        let tart = (!self.tart.is_empty()).then(|| runtime(RuntimeId::Tart));
         let (runtime, host) = (runtime(RuntimeId::Docker), runtime(RuntimeId::Host));
         let connector = Arc::new(TestConnector {
             forges,
@@ -276,15 +295,15 @@ impl Setup {
             Arc::clone(&clock),
             Box::new(io::sink()),
         );
-        let disk_gb = Arc::new(AtomicU32::new(1_000));
+        let (disk_gb, os) = (Arc::new(AtomicU32::new(1_000)), Arc::new(FaultyOs::new()));
         let probe = Arc::clone(&disk_gb);
         let host_samples = Arc::new(AtomicUsize::new(0));
         let measured = Arc::clone(&host_samples);
-        let os = Arc::new(FaultyOs::new());
         let parts = Parts {
             settings: self.settings(),
             runtime: runtime.clone(),
             apple: apple.clone().map(|apple| -> Arc<dyn Runtime> { apple }),
+            tart: tart.clone().map(|tart| -> Arc<dyn Runtime> { tart }),
             host: host.clone(),
             connector: connector.clone(),
             os: os.clone(),
@@ -323,6 +342,7 @@ impl Setup {
             os,
             runtime,
             apple,
+            tart,
             host,
             connector,
             repairs,
@@ -361,6 +381,11 @@ impl World {
     /// The Apple containers of a Mac.
     pub fn apple(&self) -> &TestRuntime {
         self.apple.as_deref().unwrap()
+    }
+
+    /// The VMs of a Mac.
+    pub fn tart(&self) -> &TestRuntime {
+        self.tart.as_deref().unwrap()
     }
 
     pub fn docker(&self) -> &FakeRuntime {
@@ -480,6 +505,19 @@ impl World {
     pub fn restarted(mut self) -> Self {
         self.engine = Arc::new(Engine::new(self.parts.clone()).unwrap());
         self
+    }
+
+    /// The same, but another runtime carries its VMs.
+    #[cfg(unix)]
+    pub fn with_tart(mut self, tart: Arc<dyn Runtime>) -> Self {
+        self.parts.tart = Some(tart);
+        self.restarted()
+    }
+
+    /// For another part that writes what a command said.
+    #[cfg(unix)]
+    pub fn shared_redactor(&self) -> Arc<LogRedactor> {
+        Arc::clone(&self.parts.redactor)
     }
 
     /// Another part of the program, which only has the files.

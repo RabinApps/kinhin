@@ -55,7 +55,7 @@ async fn a_run_starts_without_launchd_and_with_the_rule_about_shared_memory() {
     let home = format!("HOME={folder}/home");
     assert_eq!(start[6..10], ["sh", "/usr/bin/env", "-i", &home]);
     assert!(
-        start[10].starts_with(&format!("PATH={}:", text(&programs))),
+        start[10].starts_with(&format!("PATH={}", text(&programs))),
         "{}",
         start[10]
     );

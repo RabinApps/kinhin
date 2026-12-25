@@ -188,6 +188,9 @@ impl From<TaskList> for TaskPage {
 /// A job that waits for a runner.
 #[derive(Deserialize)]
 pub(super) struct QueuedJob {
+    /// What tells two jobs of one workflow apart that was started twice. Swift does not read it.
+    #[serde(default, deserialize_with = "lenient")]
+    id: Option<i64>,
     name: Option<String>,
     status: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
@@ -217,6 +220,10 @@ impl QueuedJob {
             labels: self.labels.or(self.runs_on),
             git_ref: self.git_ref.or(self.head_branch),
             sha: self.sha.or(self.head_sha),
+            correlation: self.id.map(|id| JobCorrelation {
+                job_id: Some(id.to_string()),
+                ..JobCorrelation::default()
+            }),
             ..ForgeJob::new(self.name.unwrap_or_else(|| "job".to_owned()))
         }
     }

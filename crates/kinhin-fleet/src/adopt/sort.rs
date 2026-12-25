@@ -36,8 +36,7 @@ pub(super) fn sort(
             continue;
         };
         let runtime = runtime_of(&record);
-        let is_ours = record.runtime_id().is_none_or(|own| own == runtime);
-        let is_there = listed.get(&runtime).map_or(is_ours, |listed| listed.contains(&id));
+        let is_there = listed.get(&runtime).is_none_or(|listed| listed.contains(&id));
         if is_there {
             sorted.kept.push((id, updated(record, runtime)));
         } else {
@@ -142,13 +141,11 @@ mod tests {
     fn a_record_whose_instance_is_gone_is_dropped_unless_nobody_can_tell() {
         let mut old = record("kinhin-old", VmPhase::Ready);
         old.runtime = None;
-        let mut foreign = record("kinhin-vm", VmPhase::Ready);
-        foreign.set_runtime_id(Some(RuntimeId::Tart));
-        let records = vec![record(KNOWN, VmPhase::Busy), old, foreign];
+        let records = vec![record(KNOWN, VmPhase::Busy), old];
 
         let sorted = sort(records.clone(), &docker(&[]), &InstanceNaming::default(), unclaimed);
         assert_eq!(phases(&sorted), []);
-        assert_eq!(sorted.notes.len(), 3);
+        assert_eq!(sorted.notes.len(), 2);
 
         let sorted = sort(records, &Listed::new(), &InstanceNaming::default(), unclaimed);
         assert_eq!(
@@ -156,10 +153,7 @@ mod tests {
             [(KNOWN, VmPhase::Busy), ("kinhin-old", VmPhase::Ready)]
         );
         assert_eq!(sorted.kept[1].1.runtime.as_deref(), Some("docker"));
-        assert_eq!(
-            sorted.notes,
-            ["record for kinhin-vm has no matching instance; dropping"]
-        );
+        assert_eq!(sorted.notes, [""; 0]);
     }
 
     /// `FleetEngineTests.testRecoveryAdoptsOrphanVMAndDropsStaleRecord`, except that one a person named is left alone.

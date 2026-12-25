@@ -40,10 +40,10 @@ Rules for every run:
 |---|---|---|---|
 | B1 | macOS | The Rust engine has no Keychain. A release build refuses every token (`crates/kinhin-core/src/credentials.rs`); `kinhin-macos-helper` ([09](09-macos-helper.md)) does not exist | The packaged app cannot finish its setup or run a job. Only a debug build with tokens in its environment can |
 | B2 | macOS | The sandbox for tasks needs the same helper | Sandboxed tasks are refused; the hostile tests cannot start |
-| B3 | macOS | The Rust engine refuses Tart by name (`crates/kinhin-fleet/src/settings/unsupported.rs`) | No macOS VM jobs. Tart can only be tested with the Swift engine |
+| B3 | macOS | The Rust engine runs jobs in Tart VMs, but makes no images for them | An image has to be made with the Swift engine first |
 | B4 | Windows | The app looks for a Unix socket (`app/lib/rpc/socket_channel.dart`), the daemon serves a named pipe | The app never reaches the daemon. Only the CLI can be tested end to end |
 | B5 | Windows | There is no daemon service. `daemon install`, `restart` and `uninstall` end with exit code 4 | The daemon runs only in a terminal |
-| B6 | Windows | There is no updater, and `kinhin update` is not written | An update means installing the next MSI by hand |
+| B6 | Windows | `kinhin update` is written, but no release offers the MSI and the app does not run the command yet | An update means installing the next MSI by hand |
 | B7 | both | No machine for end-to-end tests is known to work. The last three listed `e2e.yml` runs were cancelled, and `e2e.sh` drives only the Swift CLI | No real job is run automatically by the Rust daemon on macOS or Windows |
 
 ## 3. What is automated
@@ -80,7 +80,7 @@ Preparation for all of them:
 1. Use a test machine and a new user account. Several checks remove config, tokens and sandbox users.
 2. Use a throwaway Gitea or Forgejo, and a test repository with one short job, one job that fails and one job of ten minutes. Never call a test container `kinhin-*`: the daemon would adopt and delete it.
 3. Take the packages from the artifacts of `App packages` for the commit under test.
-4. Until B1 is solved, run the Rust daemon on a Mac from a debug build: `cargo build -p kinhin-cli`, then `target/debug/kinhin-rs daemon` with `KINHIN_TOKEN_STORE=env` and one `KINHIN_TOKEN_<NAME>` per account. That daemon cannot be installed as a service.
+4. Until B1 is solved, run the Rust daemon on a Mac from a debug build: `cargo build -p kinhin-cli`, then `target/debug/kinhin daemon` with `KINHIN_TOKEN_STORE=env` and one `KINHIN_TOKEN_<NAME>` per account. That daemon cannot be installed as a service.
    It uses the same socket, so the installed app connects to it. If a banner asks to replace it, do not: the app would install its own CLI, which B1 stops.
 5. To look at the app without a daemon, use a debug build with `KINHIN_DEMO`. It shows made-up data, so it proves windows and menus, not the fleet.
 
@@ -204,7 +204,7 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 | M66 | − | From a `strict` container, reach the Mac, the LAN, another container and the internet | Only the internet and the forge answer | Script, same as M64; Hand | Ready; never run |
 | M67 | − | `docker: true` cache, `scale_set` with pools, Bitbucket with `strict`; macOS 15; service stopped | Each is refused with its reason | CI, stand-in; Hand | Ready |
 | M68 | − | A config with `tart:` and the Rust daemon | Refused by name; nothing starts | CI; Hand | Refused |
-| M69 | + | A macOS and a Linux job in a Tart VM with the Swift engine | Green; the VM is gone. The same check applies to Rust once B3 is solved | Script: `scripts/e2e.sh` in `e2e.yml` | Rust blocked by B3; Swift by B7 |
+| M69 | + | A macOS and a Linux job in a Tart VM with the Swift engine | Green; the VM is gone. The same check applies to Rust, with the image that Swift made | Script: `scripts/e2e.sh` in `e2e.yml` | Rust: Ready, not tried yet; Swift blocked by B7 |
 | M70 | − | Delete a running VM by hand; ask for a third macOS VM | The job is reported as lost; the third waits, because Apple allows two | Script, Swift engine | As M69 |
 
 ### 5.10 Strict jobs, Docker and host mode

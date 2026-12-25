@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use kinhin_config::{Docker, LINUX_IMAGE};
+use kinhin_config::{Config, DEFAULT_IMAGE, Docker, LINUX_IMAGE};
 use kinhin_core::host;
 use kinhin_domain::{HostFacts, LinuxPlatform};
-use kinhin_fleet::{container_labels, docker_labels};
+use kinhin_fleet::{container_labels, docker_labels, tart_labels};
 use tokio::task::{JoinError, spawn_blocking};
 
 use super::Service;
-use crate::tools::{ContainerSurvey, Survey};
+use crate::tools::{ContainerSurvey, Survey, TartSurvey};
 use crate::workshop::usual_container;
 use crate::{Answer, Refusal, Workshop};
 
@@ -45,6 +45,19 @@ impl Workshop {
         let container_labels = config.as_ref().map(|config| container_labels(config, &container));
         let container_labels = container_labels.unwrap_or_default();
         let examined = self.outside.examine_container(Some(&container)).await;
+        let tart = self
+            .outside
+            // It can be installed before anything uses it.
+            .examine_tart(config.as_ref().filter(|config| config.uses_tart()))
+            .await
+            .map(|found| TartSurvey {
+                image: config
+                    .as_ref()
+                    .map_or(DEFAULT_IMAGE, |config| &config.image.name)
+                    .to_owned(),
+                labels: vm_labels(config.as_ref()),
+                found,
+            });
         let labels = config.map(|config| docker_labels(&config.fleet.labels, &docker));
         let found = Arc::clone(&self.outside).examine_docker(Some(&docker)).await;
         Ok(Survey {
@@ -54,6 +67,14 @@ impl Workshop {
             labels: labels.unwrap_or_default(),
             found,
             container: examined.map(|found| ContainerSurvey::new(&container, container_labels, found)),
+            tart,
         })
     }
+}
+
+/// The labels of the runners in VMs, as far as `config` says them.
+fn vm_labels(config: Option<&Config>) -> Vec<String> {
+    config
+        .map(|config| tart_labels(&config.fleet.labels, &config.image))
+        .unwrap_or_default()
 }

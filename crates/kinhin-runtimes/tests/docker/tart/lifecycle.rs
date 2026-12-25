@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::time::Duration;
 
+use kinhin_bootstrap::vm::{LOGIN_PATH, shared_guest_script};
 use kinhin_domain::{
     HostOs, InstanceState, IsolationMode, RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
     RuntimeId, Secret,
@@ -36,7 +37,7 @@ async fn it_passes_the_conformance_suite() {
         ids: [&id("kinhin-a"), &id("kinhin-b")],
     };
     check_lifecycle(&subject).await.unwrap();
-    assert_eq!(mac.tool().containers(), [""; 0]);
+    assert_eq!(mac.tool().containers(), ["tahoe-base"]);
     let left = std::fs::read_dir(mac.state("tart-runs")).unwrap().count();
     assert_eq!((left, mac.pin("kinhin-a").exists()), (0, false));
 }
@@ -133,7 +134,8 @@ async fn whatever_fails_before_the_start_is_an_error_and_nothing_starts() {
     for (command, nth) in [("clone", 1), ("set", 1), ("list", 2), ("--disk-size", 1)] {
         let mut mac = Mac::new();
         mac.settings.disk_gb = Some(80);
-        let good = (1..nth).map(|_| Answer::Result(ok("[]")));
+        let image = r#"[{"Name": "tahoe-base", "Source": "local", "State": "stopped"}]"#;
+        let good = (1..nth).map(|_| Answer::Result(ok(image)));
         mac.tool().next(command, good.chain([Answer::Missing]));
         assert!(
             provision(&mac.runtime(), "kinhin-a", &shared()).await.is_err(),
@@ -316,7 +318,8 @@ async fn health_says_what_to_do() {
     mac.settings.softnet = true;
     assert_eq!(mac.runtime().health().await, RuntimeHealth::Ready);
     mac.bench.host.path = None;
-    let no_softnet = "softnet was not found, and tart_softnet: true needs it; run `kinhin setup repair tart`";
+    let no_softnet =
+        "softnet was not found, and tart_softnet: true needs it; install it with: brew install openai/tools/softnet";
     assert_eq!(mac.runtime().health().await, broken(no_softnet));
     mac.settings.binary = Some(mac.bench.disk.path().join("nothing-here"));
     assert_eq!(mac.runtime().health().await, missing("tart", TART_INSTALL_COMMAND));
@@ -366,9 +369,74 @@ async fn what_is_not_here_yet_is_refused_by_name() {
         assert_eq!(mac.lines(), [""; 0]);
         assert_eq!(script(&route, 1).await, in_script);
     }
-    let several = "kinhin-1: this version cannot keep several runners in one Tart VM apart. Set runners_per_vm: 1 for \
-                   this fleet";
-    assert_eq!(script(&shared(), 2).await, several);
-    let not_ported = "registering a Gitea runner in a Tart VM is not ported to the Rust engine yet";
-    assert_eq!(script(&shared(), 1).await, not_ported);
+    let several = "kinhin-1: this version cannot keep several strict runners in one Tart VM apart. Set runners_per_vm: 1 \
+                   for this fleet";
+    assert_eq!(script(&route(IsolationMode::Strict), 2).await, several);
+}
+
+/// The scripts themselves are tested where they are made.
+#[tokio::test]
+async fn a_script_gives_runners_the_path_of_a_login_and_locks_a_shared_vm_first() {
+    let (one, two) = (script(&shared(), 1).await, script(&shared(), 2).await);
+    let guard = shared_guest_script();
+    assert!(one.starts_with(LOGIN_PATH) && !one.contains(&guard));
+    assert!(two.starts_with(&format!("{LOGIN_PATH}{guard}")));
+    assert!(one.contains("GT") && two.contains("GT"));
+    assert!(script(&route(IsolationMode::Strict), 1).await.starts_with(LOGIN_PATH));
+}
+
+/// A name with a `/` is one in a registry, where Tart gets it from.
+#[tokio::test(start_paused = true)]
+async fn an_image_that_is_not_there_is_named_before_a_clone() {
+    let mac = Mac::new();
+    let of = |image: &str| RepoRoute {
+        image: image.to_owned(),
+        ..shared()
+    };
+    let error = provision(&mac.runtime(), "kinhin-a", &of("mine")).await.unwrap_err();
+    let message = "the Tart image mine is not on this Mac, and this version cannot make it. Prepare it with the Swift \
+                   engine (kinhin image prepare), or set `image:` to one that `tart list` shows";
+    assert_eq!(error.to_string(), message);
+    assert_eq!(mac.lines(), [LIST]);
+    provision(&mac.runtime(), "kinhin-a", &of("ghcr.io/a/b")).await.unwrap();
+}
+
+/// `StorageLocations`: every `tart` works in the folder of the config, and none makes one where its disk is missing.
+#[tokio::test(start_paused = true)]
+async fn vms_can_be_on_another_disk() {
+    let mut mac = Mac::new();
+    let home = mac.bench.disk.path().join("tart");
+    mac.settings.tart_home = Some(home.clone());
+    provision(&mac.runtime(), "kinhin-a", &shared()).await.unwrap();
+    assert_eq!(mac.started()[0].home.as_ref(), Some(&home));
+    let calls = mac.tool().calls();
+    assert!(calls.iter().all(|call| call.tart_home.as_deref() == home.to_str()));
+
+    let mut away = Mac::new();
+    away.settings.tart_home = Some("/Volumes/no-such-disk/tart".into());
+    let error = provision(&away.runtime(), "kinhin-a", &shared())
+        .await
+        .unwrap_err()
+        .to_string();
+    let end = "is not there, so no VM was made. Connect that disk, or change tart_home";
+    assert!(error.starts_with("tart_home: ") && error.ends_with(end), "{error}");
+    assert_eq!(away.lines(), [LIST]);
+}
+
+/// For the fleet, which then starts none.
+#[tokio::test]
+async fn a_missing_image_of_the_fleet_is_named() {
+    let missing = async |image: Option<&str>| {
+        let mut mac = Mac::new();
+        mac.settings.image = image.map(str::to_owned);
+        mac.runtime().pools_without_image().await.unwrap()
+    };
+    assert_eq!(missing(Some("mine")).await.into_iter().collect::<Vec<_>>(), ["mine"]);
+    for there in [Some("tahoe-base"), Some("ghcr.io/a/b"), None] {
+        assert!(missing(there).await.is_empty(), "{there:?}");
+    }
+    let mut broken = Mac::new();
+    broken.settings.image = Some("mine".to_owned());
+    broken.tool().always("", failure("Error: no"));
+    assert!(broken.runtime().pools_without_image().await.is_err());
 }

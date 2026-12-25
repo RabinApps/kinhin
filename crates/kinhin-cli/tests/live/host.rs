@@ -61,7 +61,7 @@ impl TestHost {
             repository: Repository::create(name),
             prefix: format!("{}{name}-", variable("KINHIN_LIVE_PREFIX")),
             support: folder.path().join("support"),
-            program: env!("CARGO_BIN_EXE_kinhin-rs").into(),
+            program: env!("CARGO_BIN_EXE_kinhin").into(),
             docker: FlakyDocker::new(folder.path()),
             _folder: folder,
             _turn: turn,
@@ -132,7 +132,7 @@ poll_interval: 10
     /// Has kinhin run from the folder of its version, as the install script does. Returns the folder of all versions.
     pub fn install(&mut self) -> PathBuf {
         let versions = self.support.with_file_name("kinhin").join("versions");
-        let program = versions.join("1/kinhin-rs");
+        let program = versions.join("1/kinhin");
         fs::create_dir_all(versions.join("1")).unwrap();
         fs::copy(&self.program, &program).unwrap();
         self.program = program;

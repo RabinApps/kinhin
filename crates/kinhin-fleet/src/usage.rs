@@ -54,10 +54,10 @@ struct State {
 
 /// What people call `runtime`, at the start of a sentence.
 fn name_of(runtime: RuntimeId) -> &'static str {
-    if runtime == RuntimeId::Docker {
-        "Docker"
-    } else {
-        "Apple container"
+    match runtime {
+        RuntimeId::Docker => "Docker",
+        RuntimeId::Tart => "Tart",
+        RuntimeId::AppleContainer | RuntimeId::Host => "Apple container",
     }
 }
 

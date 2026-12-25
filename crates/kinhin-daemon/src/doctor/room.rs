@@ -1,7 +1,7 @@
 //! How much fits on the machine: `Capacity.plan` in `ResourceProbe.swift`, for the containers that jobs
 //! run in which no route is about.
 
-use kinhin_config::Config;
+use kinhin_config::{Config, MACOS_VMS};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{HostOs, IsolationMode, IsolationPolicy, JobOrigin, RuntimeId};
 use kinhin_schema::rpc::{DoctorReplyCapacity, DoctorReplyDiskPressure};
@@ -11,7 +11,10 @@ use crate::healing::used_container;
 /// The disk one container is planned with when `disk_gb` does not say, as in the engine.
 const DISK_PER_CONTAINER_GB: i64 = 8;
 
-/// Containers that are all started alike.
+/// The same for a VM.
+const DISK_PER_VM_GB: i64 = 50;
+
+/// Containers that are all started alike, or VMs.
 struct Pool {
     runtime: RuntimeId,
     cpus: i64,
@@ -21,12 +24,10 @@ struct Pool {
     disk_gb: i64,
 }
 
-/// Those of the default runtime. `Capacity.primaryRuntime`: without `runtimes:`, Apple's come before Docker's.
+/// Those of the default runtime. `Capacity.primaryRuntime`: without `runtimes:`, Apple's come before Docker's, and VMs last.
 fn pool(os: HostOs, config: &Config) -> Option<Pool> {
-    let disk_gb = |own: Option<i64>| {
-        let size = config.guest.disk_gb.or(own);
-        size.unwrap_or(DISK_PER_CONTAINER_GB).max(0)
-    };
+    let sized = |own: Option<i64>, usual| config.guest.disk_gb.or(own).unwrap_or(usual).max(0);
+    let disk_gb = |own| sized(own, DISK_PER_CONTAINER_GB);
     // Apple's runtime is for a Mac.
     let apple = used_container(config).filter(|_| os == HostOs::MacOs);
     let apple = apple.map(|container| {
@@ -47,12 +48,17 @@ fn pool(os: HostOs, config: &Config) -> Option<Pool> {
         max: docker.max_slots,
         disk_gb: disk_gb(None),
     });
+    let tart = (os == HostOs::MacOs && config.uses_tart()).then(|| Pool {
+        runtime: RuntimeId::Tart,
+        cpus: config.vm.cpu,
+        memory_gb: config.vm.memory_gb,
+        max: if config.image.is_linux() { i64::MAX } else { MACOS_VMS },
+        disk_gb: sized(None, DISK_PER_VM_GB),
+    });
     let default = config.runtimes.as_ref().map(|runtimes| runtimes.default);
-    if default == Some(RuntimeId::Docker) {
-        docker.or(apple)
-    } else {
-        apple.or(docker)
-    }
+    let mut pools: Vec<_> = apple.into_iter().chain(docker).chain(tart).collect();
+    pools.sort_by_key(|pool| default.is_some_and(|default| pool.runtime != default));
+    pools.into_iter().next()
 }
 
 pub(super) fn capacity(os: HostOs, config: &Config, host: &HostResources) -> Option<DoctorReplyCapacity> {
@@ -66,11 +72,14 @@ pub(super) fn capacity(os: HostOs, config: &Config, host: &HostResources) -> Opt
     let by_disk = free.checked_div(disk).unwrap_or(i64::MAX);
     let room = by_cpu.min(by_memory).min(by_disk);
     let limit = if by_disk == room {
-        format!("free disk ({disk} GB per VM, {free} GB free)")
+        format!("free disk ({disk} GB per instance, {free} GB free)")
     } else if by_cpu == room {
-        format!("cpu (need {} cores per VM, {usable_cpu} usable)", pool.cpus)
+        format!("cpu (need {} cores per instance, {usable_cpu} usable)", pool.cpus)
     } else {
-        format!("memory (need {} GB per VM, {usable_memory} GB usable)", pool.memory_gb)
+        format!(
+            "memory (need {} GB per instance, {usable_memory} GB usable)",
+            pool.memory_gb
+        )
     };
     let instances = room.min(pool.max).min(config.fleet.max_runners);
     let runners = runners(config);

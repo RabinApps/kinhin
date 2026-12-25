@@ -12,7 +12,7 @@ use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ForgeId, PipelineLogRequest, QueuedJobRequest,
-    RpcMethod, RuntimeId,
+    RpcMethod, RpcResponse, RuntimeId,
 };
 use serde::ser::{Error as _, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -732,4 +732,27 @@ async fn an_edit_of_the_config_says_one_thing() {
         assert_eq!(shown(&answer), refused(hint));
     }
     assert_eq!(daemon.engine.calls(), [expected]);
+}
+
+/// A client with buttons does not want to show what to type. Swift's app shows it, or has texts of its own.
+#[tokio::test]
+async fn a_client_can_have_messages_without_commands() {
+    let daemon = Daemon::start();
+    let pause = |more: &str| format!("{{\"id\":1,\"method\":\"pause\"{more}}}\n");
+    let why = "the token was refused. Fix: kinhin auth set";
+    for (more, error) in [
+        (",\"withoutCommands\":true", "the token was refused"),
+        (",\"withoutCommands\":false", why),
+        ("", why),
+    ] {
+        daemon.engine.refuse(Call::Pause, why);
+        let answer = daemon.exchange(pause(more).as_bytes()).await;
+        assert_eq!(answer, format!("{{\"error\":\"{error}\",\"id\":1,\"ok\":false}}\n"));
+    }
+    let payload = json!({"problem": why, "run": why});
+    daemon.engine.answer(Call::Pause, payload);
+    let answer = daemon.exchange(pause(",\"withoutCommands\":true").as_bytes()).await;
+    let answer: RpcResponse = serde_json::from_str(&answer).unwrap();
+    let document: Value = serde_json::from_slice(answer.payload.unwrap().document()).unwrap();
+    assert_eq!(document, json!({"problem": "the token was refused", "run": why}));
 }

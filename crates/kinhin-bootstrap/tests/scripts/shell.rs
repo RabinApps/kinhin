@@ -18,6 +18,7 @@ mod azure;
 mod bitbucket;
 mod buildkite;
 mod gitlab;
+mod tart;
 
 /// Runs `script` over standard input, as the runtimes do.
 fn run(command: &mut Command, script: &str) -> Output {

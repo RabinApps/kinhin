@@ -133,7 +133,7 @@ async fn a_container_that_is_not_held_in_is_removed() {
         ShellRefusal {
             step: "build",
             answer: Answer::Result(failure("no route to registry")),
-            message: "failed: no route to registry",
+            message: "failed: no route to registry (kinhin's log has the whole output)",
         },
     ];
     for ShellRefusal { step, answer, message } in refusals {
@@ -150,6 +150,26 @@ async fn a_container_that_is_not_held_in_is_removed() {
         assert_eq!(bench.docker.containers(), [""; 0]);
         assert_eq!(bench.leftovers().len(), 0);
     }
+}
+
+/// Swift shows hundreds of characters from the middle of the output.
+#[tokio::test]
+async fn a_failed_build_is_one_line_and_the_log_has_the_rest() {
+    let bench = strict_bench();
+    let output = "#5 [2/2] RUN go build\n------\n > [2/2] RUN go build:\n0.4 no space left on device\n------\nERROR: \
+                  failed to solve: exit code: 1\n";
+    bench.docker.next("build", [Answer::Result(failure(output))]);
+    let error = provision(&bench).await.unwrap_err().to_string();
+    let end = "failed: no space left on device (kinhin's log has the whole output)";
+    assert!(error.ends_with(end) && !error.contains('\n'), "{error}");
+    let logged = bench.logged();
+    let line = logged.iter().find(|line| line.contains("#5 [2/2] RUN go build"));
+    assert!(line.unwrap().contains("failed to solve"), "{logged:?}");
+
+    let silent = strict_bench();
+    silent.docker.next("build", [Answer::Result(failure(""))]);
+    let error = provision(&silent).await.unwrap_err().to_string();
+    assert!(error.contains("failed: exit 1 (kinhin's log"), "{error}");
 }
 
 struct ShellRefusal {

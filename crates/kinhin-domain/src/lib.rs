@@ -10,6 +10,7 @@ mod raw_enum;
 mod account;
 mod agent_tag;
 mod capability;
+mod counted;
 mod error;
 mod forge;
 mod host;
@@ -34,7 +35,8 @@ mod usage;
 pub use account::{AccountName, InvalidAccountName};
 pub use agent_tag::{RUNTIME_TAG, split_agent_tag};
 pub use capability::{capability_name, capability_value};
-pub use error::{CategorizedError, ErrorCategory, ForgeError, ProviderError, RuntimeError};
+pub use counted::counted;
+pub use error::{AccessProblem, CategorizedError, ErrorCategory, ForgeError, ProviderError, RuntimeError};
 pub use forge::{
     FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeExitSemantics, ForgeId, ForgeJob, ForgeListener,
     ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobs, GuestJobsForge, HeldJobState, HeldJobsForge, JitForge,

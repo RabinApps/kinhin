@@ -342,6 +342,13 @@ impl Config {
         self.container.iter().flat_map(Container::enabled_pools)
     }
 
+    /// Whether jobs run in Tart VMs. Without `runtimes:` only when there is nothing else.
+    #[must_use]
+    pub fn uses_tart(&self) -> bool {
+        let has_others = self.enabled_pools().next().is_some() || self.enabled_docker().is_some();
+        self.tart_enabled && (self.runtimes.is_some() || !has_others)
+    }
+
     /// `docker:`, when it takes jobs.
     pub(crate) fn enabled_docker(&self) -> Option<&Docker> {
         self.docker.as_ref().filter(|docker| docker.enabled)

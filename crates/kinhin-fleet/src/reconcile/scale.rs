@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, ForgeRunner, InstanceId, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{Forge, ForgeRunner, InstanceId, RuntimeId, Timestamp, VmPhase, VmRecord};
 use kinhin_plan::scale::{ContainerPool, Disk, IdleKey, Input, Pins, Plan, ScaleDown, Slot, admit_by_disk};
 
 use super::demand::Demand;
@@ -76,7 +76,7 @@ impl Fleet {
         input.borrow.clone_from(&settings.shares.borrow);
         let floors = settings.pools.iter().filter(|pool| pool.is_enabled);
         input.min_idle = floors.map(|pool| (floor_of(pool), pool.min_idle)).collect();
-        input.held_runtimes = lock(&self.backoff).held(now);
+        input.held_runtimes = self.held_runtimes(now);
         for (account, jobs) in &demand.jobs {
             let counts = jobs.iter().map(|(runtime, (count, _))| (*runtime, *count));
             input.demand.insert(account.clone(), counts.collect());
@@ -102,6 +102,13 @@ impl Fleet {
             input.bounds.min_runners = 0;
         }
         input
+    }
+
+    /// The runtimes that start nothing now: those whose starts failed, and one without its image.
+    pub(crate) fn held_runtimes(&self, now: Timestamp) -> BTreeSet<RuntimeId> {
+        let mut held = lock(&self.backoff).held(now);
+        held.extend(self.unbuilt_runtime());
+        held
     }
 
     /// Tells the plan about the named container pools, if there are any.

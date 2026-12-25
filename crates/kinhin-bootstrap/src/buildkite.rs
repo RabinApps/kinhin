@@ -9,9 +9,10 @@ use std::collections::BTreeSet;
 use kinhin_domain::{RUNTIME_TAG, RegistrationRequest, split_agent_tag};
 
 use crate::BootstrapError;
+use crate::guest::Guest;
 use crate::quote::shell_quote;
 use crate::registration::runner_names;
-use crate::runner_user::PRELUDE;
+use crate::runner_user::{PRELUDE, shared_copy_script};
 use crate::template::render;
 use crate::user_agents::{EarlyEnd, SandboxedAgent, UserAgent, sandboxed_script, start_check_script};
 
@@ -21,12 +22,12 @@ const ISOLATED_AGENT: &str = include_str!("scripts/buildkite/isolated-agent.sh")
 const SANDBOXED_AGENT: &str = include_str!("scripts/buildkite/sandboxed-agent.sh");
 /// Has an agent leave after its one job. It then is no longer among the connected agents, which tells the engine.
 const ONE_JOB: &str = " --disconnect-after-job";
-/// Where the image has the agent.
+/// Where a container image has the agent, and where runner users have theirs.
 const DIRECTORY: &str = "/opt/buildkite-agent";
 const PROGRAM: &str = "/opt/buildkite-agent/buildkite-agent";
 const LOG: &str = "agent.log";
 
-/// The registration script for a Linux container, where it runs as root.
+/// The registration script.
 ///
 /// The token gets to the agent in a file that is deleted before the start or over a pipe, never as an argument. The agent
 /// needs it for its whole life, so it stays in the environment of that process, which a job of the same user can read.
@@ -34,11 +35,12 @@ const LOG: &str = "agent.log";
 ///
 /// # Errors
 /// [`BootstrapError::SharedBuildkiteJob`] for a token of one job and several runners.
-pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -> Result<String, BootstrapError> {
+pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Guest) -> Result<String, BootstrapError> {
     let names = runner_names(request);
     let job = names.iter().find_map(|name| request.runner_tokens.get(name));
     let job = job.map(|job| job.expose().as_str());
     let agents = Agents {
+        guest,
         token: shell_quote(request.token.expose()),
         tags: buildkite_tags(&request.forge.labels(), request.labels.unwrap_or_default()).join(","),
         job: job.unwrap_or_default(),
@@ -54,6 +56,7 @@ pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -
 
 /// What all agents of an instance start with.
 struct Agents<'a> {
+    guest: Guest,
     /// As a shell word.
     token: String,
     /// `key=value`, with commas between them.
@@ -68,6 +71,8 @@ impl Agents<'_> {
         render(
             SINGLE,
             &[
+                ("directory", &self.guest.word("buildkite-agent")),
+                ("program", &self.guest.word("buildkite-agent/buildkite-agent")),
                 ("name", &shell_quote(name)),
                 // The name of an instance holds nothing that a shell acts on.
                 ("plain_name", name),
@@ -95,10 +100,15 @@ impl Agents<'_> {
             .iter()
             .zip(names)
             .map(|(agent, name)| agent.start_script(&command, &[PROGRAM, name, &self.tags], secret));
+        let mut shared_copy = shared_copy_script(&self.guest.path("buildkite-agent/buildkite-agent"), PROGRAM);
+        if !shared_copy.is_empty() {
+            shared_copy.insert(0, '\n');
+        }
         render(
             ISOLATED,
             &[
                 ("prelude", PRELUDE),
+                ("shared_copy", &shared_copy),
                 ("users", &users.join("\n")),
                 ("starts", &starts.collect::<Vec<_>>().join("\n")),
                 ("check", &start_check_script(&agents, EarlyEnd::FailsOnError)),
@@ -114,7 +124,7 @@ impl Agents<'_> {
             SandboxedAgent::new(index, name, &self.token, &command, &arguments)
         };
         let agents: Vec<_> = (1..).zip(names).map(agent).collect();
-        sandboxed_script(PROGRAM, &agents, Some(LOG))
+        sandboxed_script(&self.guest.word("buildkite-agent/buildkite-agent"), &agents, Some(LOG))
     }
 }
 

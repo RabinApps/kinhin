@@ -1,0 +1,123 @@
+//! Tart on this machine, for the engine and the doctor. It is only there on a Mac.
+//!
+//! What the machine is comes as a value, so that the tests on every system see what a Mac does.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use kinhin_config::{Config, DEFAULT_IMAGE};
+use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeHealth};
+use kinhin_runtimes::{Host, SystemLauncher, TartRuntime, TartServices, TartSettings};
+
+use super::ThisMachine;
+use super::machine::size;
+use crate::tools::tart_blocked;
+
+/// Tart on a Mac.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TartFindings {
+    /// Its command, if it is installed.
+    pub program: Option<PathBuf>,
+    /// Whether it works.
+    pub health: RuntimeHealth,
+    /// Why it cannot run on this Mac, if it cannot.
+    pub blocked: Option<String>,
+    /// Whether Softnet is there, without which no strict VM starts.
+    pub has_softnet: bool,
+    /// Whether the image of the VMs can be used, or why nobody knows. `None` when Tart does not work.
+    pub image: Option<Result<TartImage, String>>,
+}
+
+/// Where the image of the VMs is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TartImage {
+    /// On this Mac.
+    Local,
+    /// In a registry, from which Tart gets it when the first VM starts.
+    Registry,
+    /// Nowhere, so no VM starts.
+    Missing,
+}
+
+impl ThisMachine {
+    fn tart(&self, os: HostOs, settings: TartSettings) -> TartRuntime {
+        let services = TartServices {
+            common: self.services(),
+            launcher: Arc::new(SystemLauncher),
+        };
+        TartRuntime::new(settings, self.naming.clone(), Host { os, ..self.host() }, services)
+    }
+
+    /// Without a config.
+    fn usual_tart(&self) -> TartSettings {
+        TartSettings {
+            tart_home: self.environment.get("TART_HOME").map(PathBuf::from),
+            // The folder of `Paths::state`.
+            ..TartSettings::new(self.support.join("state"))
+        }
+    }
+
+    fn tart_settings(&self, config: &Config) -> TartSettings {
+        let (guest, vm, usual) = (&config.guest, &config.vm, self.usual_tart());
+        TartSettings {
+            binary: guest.tart_path.as_ref().map(PathBuf::from),
+            image: Some(config.image.name.clone()),
+            softnet: guest.softnet,
+            cpus: size(vm.cpu),
+            memory_gb: size(vm.memory_gb),
+            disk_gb: vm.disk_gb.map(size),
+            boot_timeout: Duration::from_secs(u64::try_from(guest.boot_timeout).unwrap_or(0)),
+            tart_home: config.storage.tart_home.as_ref().map(PathBuf::from).or(usual.tart_home),
+            state: usual.state,
+        }
+    }
+
+    /// Runs the VMs that `config` describes on a machine with `os`. `None` when that is no Mac.
+    #[must_use]
+    pub fn vms_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn Runtime>> {
+        (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.tart(os, self.tart_settings(config))) })
+    }
+
+    /// Looks at Tart for the doctor, on a machine with `facts`. `None` when that is no Mac, or `config` has no use for it.
+    pub async fn tart_findings(&self, facts: &HostFacts, config: Option<&Config>) -> Option<TartFindings> {
+        if facts.os != HostOs::MacOs || config.is_some_and(|config| !config.uses_tart()) {
+            return None;
+        }
+        let settings = TartSettings {
+            // Whether it is there is told apart from whether Tart works.
+            softnet: false,
+            ..config.map_or_else(|| self.usual_tart(), |config| self.tart_settings(config))
+        };
+        let runtime = self.tart(facts.os, settings);
+        let health = runtime.health().await;
+        let image = config.map_or(DEFAULT_IMAGE, |config| config.image.name.as_str());
+        let image = if health.is_ready() {
+            let missing = runtime.missing_images(&[image]).await;
+            Some(
+                missing
+                    .map(|missing| place_of(image, missing.is_empty()))
+                    .map_err(|error| error.to_string()),
+            )
+        } else {
+            None
+        };
+        Some(TartFindings {
+            program: runtime.binary(),
+            health,
+            blocked: tart_blocked(facts),
+            has_softnet: runtime.softnet().is_some(),
+            image,
+        })
+    }
+}
+
+fn place_of(image: &str, is_here: bool) -> TartImage {
+    if is_here {
+        TartImage::Local
+    } else if image.contains('/') {
+        TartImage::Registry
+    } else {
+        TartImage::Missing
+    }
+}

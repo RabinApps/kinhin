@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Container, Docker};
+use kinhin_config::{Account, Config, Container, Docker};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::host::{self, HostResources};
@@ -24,7 +24,7 @@ use kinhin_runtimes::{
     HostSettings, system_interfaces,
 };
 
-use super::{ContainerFindings, DockerFindings, Outside, repositories};
+use super::{ContainerFindings, DockerFindings, Outside, TartFindings, repositories};
 use crate::Programs;
 use crate::installed::stable_path;
 
@@ -130,6 +130,14 @@ impl Outside for ThisMachine {
 
     async fn examine_container(&self, container: Option<&Container>) -> Option<ContainerFindings> {
         self.container_findings(&host::facts(), container).await
+    }
+
+    fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
+        self.vms_on(host::OS, config)
+    }
+
+    async fn examine_tart(&self, config: Option<&Config>) -> Option<TartFindings> {
+        self.tart_findings(&host::facts(), config).await
     }
 
     async fn outside_lacks(&self) -> Option<String> {

@@ -37,7 +37,7 @@ async fn an_instance_without_a_record_is_told_and_then_removed(mode: Mode) {
     world.docker().set_state(&mine, InstanceState::Running);
     world.docker().set_state(&old(), InstanceState::Running);
     let alert = world.until_alert("orphans").await;
-    let expected = format!("unmanaged instance(s) with no record: {OLD} (removed if they stay unclaimed)");
+    let expected = format!("instances of kinhin without a record: {OLD} (removed if they stay unclaimed)");
     assert_eq!(alert, expected);
     let control = world.docker().control();
     // A listing that fails proves nothing, and forgets nothing.

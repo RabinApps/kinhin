@@ -63,6 +63,9 @@ pub enum ServiceError {
     /// The service was started, but the daemon does not run.
     #[error("launchctl bootstrapped the daemon but it is not healthy: {0}")]
     StartFailed(String),
+    /// systemd did not start the unit. Holds the step and why.
+    #[error("systemd did not start the daemon: {0}")]
+    UnitFailed(String),
     /// The path of the program holds characters that a systemd unit cannot carry.
     #[error(
         "systemd cannot run a program whose path has quotes, backslashes or control characters ({0:?}); install kinhin in \
@@ -70,8 +73,13 @@ pub enum ServiceError {
     )]
     UnusablePath(String),
     /// The old daemon still runs.
-    #[error("could not restart the daemon for this build (launchctl kickstart failed: {0})")]
-    RestartFailed(String),
+    #[error("could not restart the daemon for this build ({step} failed: {why})")]
+    RestartFailed {
+        /// The command that was to do it.
+        step: &'static str,
+        /// What it said.
+        why: String,
+    },
     /// The drain ended with tasks that a restart would lose.
     #[error(
         "{0} task run(s) are still going, so the daemon was not restarted — try again when they end, or `kinhin daemon \
@@ -111,8 +119,9 @@ impl CategorizedError for ServiceError {
             | Self::BootoutFailed(_)
             | Self::BootstrapFailed(_)
             | Self::StartFailed(_)
+            | Self::UnitFailed(_)
             | Self::UnusablePath(_)
-            | Self::RestartFailed(_)
+            | Self::RestartFailed { .. }
             | Self::TasksStillRunning(_)
             | Self::NotAnswering(_)
             | Self::Command(_) => ErrorCategory::Runtime,

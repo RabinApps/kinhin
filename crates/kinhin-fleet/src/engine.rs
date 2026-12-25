@@ -3,8 +3,11 @@
 mod actions;
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use kinhin_domain::Timestamp;
 use tokio::sync::{oneshot, watch};
+use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{EngineError, StartError};
@@ -46,6 +49,20 @@ impl Engine {
     /// # Errors
     /// [`StartError`] when no account could be attached, or [`stop`](Self::stop) came first. The engine then does nothing.
     pub async fn start(&self) -> Result<(), StartError> {
+        self.start_with(Patience::Once).await
+    }
+
+    /// Like [`start`](Self::start), but when no account could be attached, it goes on trying by itself, with growing pauses.
+    /// The status has the next attempt. [`stop`](Self::stop), [`detach`](Self::detach) and another start end that. Swift
+    /// gives up after the first attempt.
+    ///
+    /// # Errors
+    /// Those of the first attempt.
+    pub async fn start_or_keep_trying(&self) -> Result<(), StartError> {
+        self.start_with(Patience::KeepsTrying).await
+    }
+
+    async fn start_with(&self, patience: Patience) -> Result<(), StartError> {
         let _control = self.control.lock().await;
         if self.fleet.board.is_running() {
             return Ok(());
@@ -56,7 +73,9 @@ impl Engine {
         *lock(&self.fleet.run) = run.clone();
         self.fleet.board.change(|status| status.running = true);
         let (started, has_started) = oneshot::channel();
-        self.fleet.tasks.spawn(live(Arc::clone(&self.fleet), run, started));
+        self.fleet
+            .tasks
+            .spawn(live(Arc::clone(&self.fleet), run, patience, started));
         if let Ok(result) = has_started.await {
             return result;
         }
@@ -90,7 +109,8 @@ impl Engine {
         self.undrain();
     }
 
-    /// Looks at the queue at once instead of at the next turn. During a look, it starts another one after it.
+    /// Looks at the queue at once instead of at the next turn. During a look, it starts another one after it. An engine that
+    /// waits to try its start again tries at once.
     pub fn poll_now(&self) {
         self.fleet.wake.notify_one();
     }
@@ -154,35 +174,61 @@ impl Engine {
         lock(&self.fleet.held).clear();
         self.fleet.end_healing();
         self.fleet.end_following();
-        self.fleet.board.change(|status| status.running = false);
+        self.fleet.board.change(|status| {
+            status.running = false;
+            status.start_retry_at = None;
+        });
         self.fleet.show_gauges();
         self.fleet.show_usage(&Usage::default());
     }
 }
 
+/// What a start does when no account could be attached.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Patience {
+    Once,
+    KeepsTrying,
+}
+
 type Started = oneshot::Sender<Result<(), StartError>>;
 
 /// One run of the engine, from its start to its end.
-async fn live(fleet: Arc<Fleet>, run: CancellationToken, started: Started) {
+async fn live(fleet: Arc<Fleet>, run: CancellationToken, patience: Patience, started: Started) {
     let work = Arc::clone(&fleet);
-    let result = supervised(&fleet.tasks, async move { work.live(&run, started).await }).await;
+    let result = supervised(&fleet.tasks, async move { work.live(&run, patience, started).await }).await;
     if let Err(panic) = result {
         let problem = format!("the engine failed: {panic}");
         fleet.error("engine", &problem);
         fleet.board.alert("startup", Some(problem));
     }
-    fleet.board.change(|status| status.running = false);
+    fleet.board.change(|status| {
+        status.running = false;
+        status.start_retry_at = None;
+    });
 }
 
 impl Fleet {
-    async fn live(self: &Arc<Self>, run: &CancellationToken, started: Started) {
+    async fn live(self: &Arc<Self>, run: &CancellationToken, patience: Patience, started: Started) {
+        for note in &self.parts.settings.notes {
+            self.warn("engine", note);
+        }
+        lock(&self.forges).clear();
         let result = self.launch(run).await;
-        let has_started = result.is_ok();
+        let mut has_started = result.is_ok();
+        let tries_again = patience == Patience::KeepsTrying && matches!(result, Err(StartError::NoForge(_)));
+        let first = self.parts.timings.retry;
         if !has_started {
-            self.board.change(|status| status.running = false);
+            let next = tries_again.then(|| self.after(first));
+            self.board.change(|status| {
+                status.running = false;
+                status.start_retry_at = next;
+            });
         }
         // Nobody listens when the caller gave up waiting; the engine runs all the same.
         let _ = started.send(result);
+        if tries_again {
+            has_started = self.keep_trying(run, first).await;
+        }
         if has_started {
             self.tasks.spawn(Arc::clone(self).heal(run.clone()));
             self.tasks.spawn(Arc::clone(self).follow_image(run.clone()));
@@ -190,10 +236,34 @@ impl Fleet {
         }
     }
 
-    async fn launch(self: &Arc<Self>, run: &CancellationToken) -> Result<(), StartError> {
-        for note in &self.parts.settings.notes {
-            self.warn("engine", note);
+    /// Tries the start again after `wait`, and then after twice as long each time, until it works or `run` is cancelled.
+    /// Returns whether it worked.
+    async fn keep_trying(self: &Arc<Self>, run: &CancellationToken, mut wait: Duration) -> bool {
+        loop {
+            let text = format!("the fleet did not start; trying again in {}s", wait.as_secs());
+            self.info("engine", &text);
+            tokio::select! {
+                () = run.cancelled() => return false,
+                () = self.wake.notified() => {}
+                () = sleep(wait) => {}
+            }
+            if self.launch(run).await.is_ok() {
+                return true;
+            }
+            wait = wait.saturating_mul(2).min(self.parts.timings.max_retry);
+            let next = self.after(wait);
+            self.board.change(|status| status.start_retry_at = Some(next));
         }
+    }
+
+    /// The date in `wait`.
+    fn after(&self, wait: Duration) -> Timestamp {
+        let now = self.now.clock().wall();
+        now.checked_add(wait).unwrap_or(now).into()
+    }
+
+    /// One attempt to start.
+    async fn launch(self: &Arc<Self>, run: &CancellationToken) -> Result<(), StartError> {
         self.attach_accounts().await;
         if run.is_cancelled() {
             return Err(StartError::Stopped);
@@ -208,6 +278,10 @@ impl Fleet {
             return Err(StartError::NoForge(problem));
         }
         self.board.alert("startup", None);
+        self.board.change(|status| {
+            status.running = true;
+            status.start_retry_at = None;
+        });
         self.show_refusals();
         let pool = self.parts.settings.host.as_ref();
         let refusal = pool.and_then(HostPool::refusal);

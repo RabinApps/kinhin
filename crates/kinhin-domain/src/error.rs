@@ -19,10 +19,33 @@ pub enum ErrorCategory {
     Other,
 }
 
+/// Why a forge does not let kinhin work with a token. A client can tell the user what to do about it without reading the
+/// message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessProblem {
+    /// No answer arrived from the server.
+    Unreachable,
+    /// The server does not accept the token.
+    TokenRefused,
+    /// The token is good and may not do all that kinhin needs.
+    MissingPermission,
+    /// The server does not have the scope, or does not show it to the token.
+    NotFound,
+    /// Too many requests came.
+    RateLimited,
+    /// The server failed itself.
+    ServerError,
+}
+
 /// An error that classifies itself into one of the [`ErrorCategory`] kinds.
 pub trait CategorizedError: Error + Send + Sync {
     /// The kind of problem.
     fn category(&self) -> ErrorCategory;
+
+    /// What kept kinhin from using the token, if it is about that.
+    fn access_problem(&self) -> Option<AccessProblem> {
+        None
+    }
 }
 
 /// The error of one runtime or forge implementation, whose type this crate cannot name. Displays as that error does and
@@ -60,6 +83,10 @@ impl Error for ProviderError {
 impl CategorizedError for ProviderError {
     fn category(&self) -> ErrorCategory {
         self.0.category()
+    }
+
+    fn access_problem(&self) -> Option<AccessProblem> {
+        self.0.access_problem()
     }
 }
 
@@ -146,6 +173,15 @@ impl ForgeError {
             Self::Provider(error) => error.category(),
         }
     }
+
+    /// What kept kinhin from using the token, if it is about that.
+    #[must_use]
+    pub fn access_problem(&self) -> Option<AccessProblem> {
+        match self {
+            Self::Cancelled | Self::InvalidRunnerId { .. } | Self::RegistrationFailed { .. } => None,
+            Self::Provider(error) => error.access_problem(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -183,7 +219,10 @@ mod tests {
 
         let error = ForgeError::from(tool_error());
         assert_eq!(error.to_string(), "tart list failed: no such file");
-        assert_eq!(error.category(), ErrorCategory::Runtime);
+        assert_eq!(
+            (error.category(), error.access_problem()),
+            (ErrorCategory::Runtime, None)
+        );
     }
 
     // ErrorCategoryTests, for the errors this crate has.
@@ -200,7 +239,10 @@ mod tests {
             forge: ForgeId::AzureDevOps,
             id: "x".to_owned(),
         };
-        assert_eq!(error.category(), ErrorCategory::Runtime);
+        assert_eq!(
+            (error.category(), error.access_problem()),
+            (ErrorCategory::Runtime, None)
+        );
         assert_eq!(error.to_string(), "'x' is not a Azure DevOps runner id");
     }
 

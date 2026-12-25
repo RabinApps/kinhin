@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use kinhin_core::paths::Platform;
+use kinhin_domain::counted;
 
 /// How much a reset removes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,7 +144,7 @@ impl ResetPlan {
             // Also without a job: one can start before the user has answered.
             let jobs = match self.running_jobs {
                 0 => "a job that runs by then ends with it".to_owned(),
-                count => format!("{count} running job(s) end with it"),
+                count => format!("{} with it", counted(count, "running job ends", "running jobs end")),
             };
             say(format!("stop the fleet (the running daemon): {jobs}"));
         }
@@ -170,8 +171,8 @@ impl ResetPlan {
             ResetScope::Daemon | ResetScope::Sandbox => {}
         }
         if !self.tokens.is_empty() {
-            let (count, noun) = (self.tokens.len(), self.token_noun());
-            say(format!("delete {count} {noun}: {}", self.tokens.join(", ")));
+            let tokens = self.counted_tokens(self.tokens.len());
+            say(format!("delete {tokens}: {}", self.tokens.join(", ")));
         }
         if self.scope == ResetScope::Config && self.is_daemon_alive {
             say("note: the daemon goes on without a fleet and waits for a new setup".to_owned());
@@ -191,7 +192,10 @@ impl ResetPlan {
     /// What there is to say when the user did not see [`describe`](Self::describe), beside what is left behind.
     #[must_use]
     pub fn notes(&self) -> Vec<String> {
-        let jobs = (self.running_jobs > 0).then(|| format!("{} running job(s) end with the fleet", self.running_jobs));
+        let jobs = (self.running_jobs > 0).then(|| {
+            let jobs = counted(self.running_jobs, "running job ends", "running jobs end");
+            format!("{jobs} with the fleet")
+        });
         let config = self.config_error.as_ref();
         let config =
             config.map(|why| format!("the config could not be read ({why}); the tart path came from the defaults"));
@@ -203,14 +207,14 @@ impl ResetPlan {
     pub(super) fn tokens_gone(&self, count: usize) -> String {
         match count.max(self.tokens.len()) {
             0 => "no stored tokens found".to_owned(),
-            count => format!("removed {count} {}", self.token_noun()),
+            count => format!("removed {}", self.counted_tokens(count)),
         }
     }
 
-    pub(super) const fn token_noun(&self) -> &'static str {
+    pub(super) fn counted_tokens(&self, count: usize) -> String {
         match self.platform {
-            Platform::MacOs => "keychain token(s)",
-            Platform::Linux | Platform::Windows => "stored token(s)",
+            Platform::MacOs => counted(count, "keychain token", "keychain tokens"),
+            Platform::Linux | Platform::Windows => counted(count, "stored token", "stored tokens"),
         }
     }
 }
@@ -260,10 +264,10 @@ mod tests {
     /// `ResetEverythingTests.testDescribe…`
     #[test]
     fn a_token_is_called_what_its_system_calls_it() {
-        let noun = |platform| ResetPlan::new(ResetScope::All, platform, PathBuf::new()).token_noun();
+        let noun = |platform| ResetPlan::new(ResetScope::All, platform, PathBuf::new()).counted_tokens(1);
         assert_eq!(
             [Platform::MacOs, Platform::Linux, Platform::Windows].map(noun),
-            ["keychain token(s)", "stored token(s)", "stored token(s)"]
+            ["1 keychain token", "1 stored token", "1 stored token"]
         );
     }
 
@@ -280,19 +284,19 @@ mod tests {
         plan.problems = vec!["VMs stay".to_owned()];
         plan.token_problem = Some("locked".to_owned());
         let expected = "kinhin reset — Everything
-  stop the fleet (the running daemon): 2 running job(s) end with it
+  stop the fleet (the running daemon): 2 running jobs end with it
   remove the daemon LaunchAgent (com.kinhin.daemon)
   remove the kinhin sandbox users (_kinhinsb*) and their home directories, as an administrator
   removing the toolchain cache (4 KB)
   empty /kinhin
-  delete 2 keychain token(s): github, gitea:work
+  delete 2 keychain tokens: github, gitea:work
   note: the config could not be read (bad) — the tart path comes from the defaults
   warning: VMs stay
   warning: locked
   this cannot be undone";
         assert_eq!(plan.describe(), expected);
-        assert_eq!(plan.tokens_gone(0), "removed 2 keychain token(s)");
-        assert_eq!(plan.tokens_gone(3), "removed 3 keychain token(s)");
+        assert_eq!(plan.tokens_gone(0), "removed 2 keychain tokens");
+        assert_eq!(plan.tokens_gone(3), "removed 3 keychain tokens");
     }
 
     #[test]

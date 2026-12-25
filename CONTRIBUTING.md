@@ -240,10 +240,10 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
   path. If a line cannot be reached, change the code so that it does not exist.
 - A new dependency between two crates needs a line in `crates/allowed-dependencies.json` and in the table in the design.
   Any crate may use `kinhin-testkit` in `[dev-dependencies]`, and nowhere else.
-- A debug build of `kinhin-rs` runs the `docker` that `KINHIN_DOCKER_PATH` names, so that a test can bring a fake one.
+- A debug build of the Rust `kinhin` runs the `docker` that `KINHIN_DOCKER_PATH` names, so that a test can bring a fake one.
   Release builds ignore the variable.
 - `scripts/rust/live-test.sh` runs real jobs: it starts a throwaway Gitea or Forgejo, builds a runner image, drives the real
-  `kinhin-rs` through crashes, a full disk and a missing server or Docker (`crates/kinhin-cli/tests/live`), and removes
+  the Rust `kinhin` through crashes, a full disk and a missing server or Docker (`crates/kinhin-cli/tests/live`), and removes
   what it made. Run it after a change to jobs, containers or state files. It needs Docker and takes about seven minutes;
   as root on Linux it also covers the full disk and `isolation: strict`, which are otherwise skipped with a message. Its
   first lines list the options, such as another server image or a single scenario. After a change to how kinhin talks to

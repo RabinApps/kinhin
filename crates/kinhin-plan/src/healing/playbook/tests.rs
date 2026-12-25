@@ -215,12 +215,12 @@ fn the_user_is_told_what_to_do() {
         (
             Kind::PrepareImage,
             Some("container-image"),
-            "prepare it with `kinhin image prepare --container`",
+            "this version of kinhin cannot make it",
         ),
         (
             Kind::PrepareImage,
             Some("image"),
-            "prepare it with `kinhin image prepare`",
+            "this version of kinhin cannot make it",
         ),
         (
             Kind::ReviewSetup,

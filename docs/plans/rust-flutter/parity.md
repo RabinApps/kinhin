@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Updates of the macOS app (Sparkle, same feed and key) | Yes, not tried on a Mac | Yes, no daemon needed | A signed release build ([11](11-packaging-release.md#updates)); the build for tests exists |
 | Restart of the old daemon after an update | Yes, not tried on a Mac | Yes | A run on a Mac: the packages put the CLI in the bundle ([11](11-packaging-release.md#the-packages-as-they-are-built-now)) |
-| Updates on Linux and Windows. New: the Swift app has none there | No | No | `kinhin update` in the Rust CLI (X4) ([11](11-packaging-release.md#linux-and-windows)). Packages for both exist, not released |
+| Updates on Linux and Windows. New: the Swift app has none there | No | Yes, against a stand-in server | The Updates card has to run `kinhin update` ([11](11-packaging-release.md#linux-and-windows)). Packages for both exist, not released |
 | Shortcuts and Siri: status, start, stop, pause, resume, delete a VM, diagnose a VM | Yes, not tried on a Mac | Yes | Nothing |
 | Shortcuts and Siri: turn auto-resume on and off | Yes, with the Rust daemon; not tried on a Mac | No | Nothing |
 | Shortcuts and Siri: run diagnostics | Yes, with the Rust daemon; not tried on a Mac | No | The parts that `doctor` of the Rust daemon does not check yet (E5) |
@@ -39,8 +39,9 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
 | The rest of the app's methods over RPC: `job_*`, `pin_image` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
-| `kinhin update`, with the check of the signature | X4 |
-| `config export` and `import`, `issue` and the support bundle, `keychain-verify` | X5 |
+| `kinhin update`, with the check of the signature | Done, not tried with a real release |
+| `issue`, and the support bundle (`doctor --bundle`) | Done |
+| `config export` and `import`, `keychain-verify` | X5 |
 | Sandbox: users for a job, the sudoers rule, running as your own user ([details](#4-isolation-and-sandboxes)) | X6 |
 | Mobile, Video, Workflow | X7 |
 

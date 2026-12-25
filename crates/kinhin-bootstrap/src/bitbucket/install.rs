@@ -2,8 +2,8 @@
 
 use kinhin_domain::LinuxPlatform;
 
+use super::launcher;
 use super::release::{BITBUCKET_RUNNER_DIGEST, BITBUCKET_RUNNER_DOWNLOADS, JDK_RELEASE, JDK_SUFFIX, runner_archive};
-use super::{TEMPLATE, launcher};
 use crate::RunnerVersion;
 use crate::container::{prerequisites, verified_download};
 use crate::quote::shell_quote;
@@ -38,7 +38,7 @@ pub fn bitbucket_runner_install_script(platform: LinuxPlatform) -> String {
             ("prerequisites", &prerequisites(&tools, &[])),
             ("download_runner", &runner.replace('\n', "\n  ")),
             ("download_jdk", &jdk.replace('\n', "\n  ")),
-            ("launcher", &launcher(TEMPLATE.path)),
+            ("launcher", &launcher("/opt/bitbucket-runner")),
             ("version", RunnerVersion::PINNED_BITBUCKET.as_str()),
         ],
     )

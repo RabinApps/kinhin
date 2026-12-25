@@ -25,6 +25,10 @@ pub(super) fn owner(_metadata: &Metadata) -> u32 {
     0
 }
 
+pub(super) fn group(_metadata: &Metadata) -> u32 {
+    0
+}
+
 pub(super) fn mode(_metadata: &Metadata) -> u32 {
     0
 }

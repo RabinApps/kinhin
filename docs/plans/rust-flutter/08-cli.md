@@ -32,10 +32,16 @@ RPC for daemon-backed commands; in-process crate calls for offline commands (con
 
 ### What exists
 
-`kinhin-rs` has `daemon`, `daemon install`, `daemon restart`, `daemon uninstall`, and the commands that control a fleet. A service has the same name
+The Rust `kinhin` has `version`, `update`, `issue`, `daemon`, `daemon install`, `daemon restart`, `daemon uninstall`, and the commands that control a fleet. A service has the same name
 as Swift's, so installing one replaces the other. What differs from Swift:
 
-- `doctor` has the document of the RPC, so it leaves out the same parts and names them in "not checked". It asks no daemon. There is no `--bundle` yet.
+- It has the name of the Swift program. Cargo builds it in `target/`, Swift in `.build/`, and the scripts name the one that they mean by its path. `--version`, `-v` and `version`
+  print the line that Swift prints. A debug build never installs itself as a service and is never replaced by an update, so it cannot take the place of a release by accident.
+- `update` also works for an MSI and for the tar archive of the app. It has no `--version` and no `--force`, because it never goes back to an older version, and it cannot be pointed at another
+  server ([11](11-packaging-release.md#linux-and-windows)).
+- `doctor` has the document of the RPC, so it leaves out the same parts and names them in "not checked". It asks no daemon. `--bundle [FILE]` writes the file for a bug report,
+  which no other user can read at any moment, and which names the system it is on.
+- `issue` opens the page also on Windows, and on Linux when there is a desktop. It sends nothing.
 - `image` has `prepare`, `digest`, `update`, `list`, `delete` and `prune`, for Docker only, so `prepare` needs `--docker`. There is no `rollback`, which Swift
   has for Tart alone. A config that is wrong ends each of them, where Swift goes on without it in the last three.
 - `heal` without a daemon shows no old events, because they are read over the RPC.
@@ -43,6 +49,7 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - `reset` has the scopes `config`, `daemon` and `all`. It refuses `sandbox`, and says on a Mac that the VMs and the sandbox users stay: this version cannot remove
   them. Its plan says what happens to the fleet: `config` stops the engine, and the running jobs end with it. A daemon then waits for a new config,
   where Swift goes on with the tokens it just removed. It refuses to empty the home folder or a folder above it, follows no links, and claims only what it did. On Windows `all` works, and `daemon` refuses.
+- The words fit the system: a LaunchAgent, a systemd user unit, or a scheduled task on Windows.
 - An install that fails leaves nothing behind: it removes the service, or puts back the service that was there and starts it again. Swift leaves the new file.
 - The service file is only readable by its user, and a variable that is not text is left out of it instead of dropping all of them.
 - A debug build refuses to install itself because of how it was built, not because of its path.
@@ -79,7 +86,7 @@ The rest is there: `Installed` has one file per system, with the wait for the an
 `KinhinCLITests/*` ported; `scripts/golden` is the cross-implementation suite; the Swift CLI keeps running them until deleted.
 
 ## Shadow, cutover and rollback
-Both binaries ship side by side (`kinhin` = Swift until G5, `kinhin-rs` for testing). Rollback: the Swift binary stays the default.
+Until G5 the releases ship the Swift `kinhin`, and the packages of the Flutter app the Rust one. Rollback: the Swift binary stays the default.
 
 ## Risks
 | Risk | Mitigation |
@@ -91,5 +98,3 @@ Both binaries ship side by side (`kinhin` = Swift until G5, `kinhin-rs` for test
 - [ ] Golden diff empty, all commands present.
 - [ ] e2e green with the Rust CLI.
 - [ ] npm wrapper launches the Rust binary on three OSes.
-
-**Open questions:** Whether `kinhin-rs` is a hidden alias or only a build artifact during the dual period.

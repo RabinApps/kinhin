@@ -18,15 +18,15 @@ pub(super) fn room(config: &Config, docker: &Docker, host: &HostResources) -> Re
     let limits = [
         (
             fit(usable_cpus, cpus),
-            format!("cpu (need {cpus} cores per VM, {usable_cpus} usable)"),
+            format!("cpu (need {cpus} cores per instance, {usable_cpus} usable)"),
         ),
         (
             fit(usable_memory, memory),
-            format!("memory (need {memory} GB per VM, {usable_memory} GB usable)"),
+            format!("memory (need {memory} GB per instance, {usable_memory} GB usable)"),
         ),
         (
             if disk > 0 { fit(free.into(), disk) } else { i64::MAX },
-            format!("free disk ({disk} GB per VM, {free} GB free)"),
+            format!("free disk ({disk} GB per instance, {free} GB free)"),
         ),
         (
             config.fleet.max_runners,
@@ -93,8 +93,8 @@ mod tests {
     #[test]
     fn what_there_is_too_little_of_is_named() {
         let short = |host| count(&config("max_runners: 9"), host).unwrap_err();
-        assert_eq!(short([1, 100, 100]), "cpu (need 2 cores per VM, 0 usable)");
-        assert_eq!(short([8, 7, 100]), "memory (need 4 GB per VM, 3 GB usable)");
-        assert_eq!(short([8, 100, 7]), "free disk (8 GB per VM, 7 GB free)");
+        assert_eq!(short([1, 100, 100]), "cpu (need 2 cores per instance, 0 usable)");
+        assert_eq!(short([8, 7, 100]), "memory (need 4 GB per instance, 3 GB usable)");
+        assert_eq!(short([8, 100, 7]), "free disk (8 GB per instance, 7 GB free)");
     }
 }
