@@ -17,6 +17,7 @@
 | Hosts | macOS, Linux and Windows | 2026-12-18 |
 | Windows runtimes | Docker and host mode now; Windows VMs later | 2026-12-23 |
 | Tests | 100% coverage of the new code; e2e for happy and unhappy paths ([test strategy](test-strategy.md)) | 2026-12-23 |
+| History | A goal of its own: everything done is recorded for the release and its blog post ([history](history.md)) | 2026-12-25 |
 
 **Out of scope for this plan:**
 
@@ -39,6 +40,7 @@
 6. **Swift is bug-fix-only** for a slice once that slice reaches shadow mode.
 7. **Every step is one PR** and has an exit criterion a reviewer can run.
 8. **Docs move with code.** A slice is not done until its docs, `docs-sync` source and skills are updated.
+9. **The port keeps its history.** Everything done is recorded in [history.md](history.md) as it happens, for the release notes and the blog post.
 
 ## 3. Keep vs replace
 
@@ -178,9 +180,10 @@ shim ([10](10-flutter-app.md)).
 3. Only this README defines order, dependencies and gates. A sub-plan may state its own header values but must match the index in section 5.
 4. A sub-plan changes through a PR that also updates its Status here.
 5. Line counts and paths in headers come from the repository at the time of writing; refresh them when a sub-plan starts.
-6. Run `scripts/docs-lint.sh` after editing anything here.
+6. Finished work adds an entry to [history.md](history.md) in the same push.
+7. Run `scripts/docs-lint.sh` after editing anything here.
 
-Supporting docs: [Rust core design](rust-core.md), [open work on the Rust core](rust-open-work.md), [bugs found in the Swift product](swift-bugs.md), [Flutter app design](flutter-design.md), [Flutter app architecture](flutter-architecture.md), [glossary](glossary.md), [decision log](decision-log.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [test plan for macOS and Windows](macos-windows-test-plan.md), [research index](research/README.md).
+Supporting docs: [Rust core design](rust-core.md), [open work on the Rust core](rust-open-work.md), [bugs found in the Swift product](swift-bugs.md), [Flutter app design](flutter-design.md), [Flutter app architecture](flutter-architecture.md), [glossary](glossary.md), [decision log](decision-log.md), [history of the port](history.md), [user migration](user-migration.md), [test strategy](test-strategy.md), [test plan for macOS and Windows](macos-windows-test-plan.md), [research index](research/README.md).
 
 Sub-plans: [01](01-contracts.md), [02](02-workspace-harness.md), [03](03-core-config-state.md), [04](04-forges.md), [05](05-runtimes-images.md),
 [06](06-fleet-engine.md), [07](07-features.md), [08](08-cli.md), [09](09-macos-helper.md), [10](10-flutter-app.md), [11](11-packaging-release.md),

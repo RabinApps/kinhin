@@ -1,0 +1,49 @@
+# History of the port
+
+> **Goal (Alex, 2026-12-25):** keep a history of everything done on the port, as the source for the release notes and the blog post of the
+> release. This page is that history. Decisions and their reasons are in the [decision log](decision-log.md), and what is still missing is in
+> [parity.md](parity.md).
+
+## How to keep it
+
+1. Whoever finishes a piece of work adds its entry in the same push, in its own commit if the work is already committed.
+2. An entry says what a user or a reader of the blog gets from it, then the commits or the pull request. One to three sentences.
+3. Record what went wrong and what was learned as well. That is what a blog post is made of, and nobody remembers it later.
+4. Write only what was run or measured, and say on which system. Say when something has not been tried on a real machine.
+5. Newest day last. Entries are not rewritten later: a correction is a new entry.
+
+## Milestones
+
+The entries up to the morning of 2026-12-25 were written afterwards, from the commits and the decision log.
+
+| Date | What happened | Commits |
+|---|---|---|
+| 2026-12-18 | The plan: a Rust core and one Flutter app for macOS, Linux and Windows, step by step beside the Swift product. The main driver is Windows. | [decision log](decision-log.md) |
+| 2026-12-20 | The RPC gets JSON Schemas and samples of the state files, so that both engines can be held to the same contract. | `c9219a78`, `0088742d` |
+| 2026-12-24 | The speed of the Swift product is measured on Linux, as the reference for later comparisons. | [R11](research/R11-swift-baseline.md) |
+| 2026-12-24 | The Rust workspace starts, with no unsafe code and a gate of 100% coverage. The first slice runs Gitea jobs in Docker on Linux. | `604fa906`, `92c84c75` |
+| 2026-12-24 | The Flutter app starts with Fleet and gets every page, the setup wizard, the tray, notifications, and Shortcuts and Siri. | `5d73d34d` to `24dde8c7` |
+| 2026-12-24 | Host mode on macOS, Linux and Windows. Tokens are kept in the Windows Credential Manager, and the daemon has a named pipe that only its user can open. | `b48d7f37`, `6010ee3d`, `98e39530` |
+| 2026-12-24 | The other forges follow Gitea and Forgejo: GitHub, GitLab, Buildkite, Bitbucket. Healing, the queue ETA, tasks, telemetry and the task sandbox work in Rust. | `7c331677`, `d53f474b`, `701e969e`, `0c9344f4`, `563c584a`, `a0fb6628` |
+| 2026-12-24 | The app is in eight languages. Seven are machine-made and wait for native readers. | `c86cc35b` to `dfc09726` |
+| 2026-12-24 | First packages: tar, deb, rpm and MSI, unsigned and unpublished. | `c9d6d107`, `424a6614` |
+| 2026-12-25 | Tart and Apple container join the Rust fleet, and the Keychain is read from Rust. Real Macs found problems with pools and VMs that end early, now fixed. | `bc9f3d62`, `c332b14a`, `a9255e24`, `d0739d3f` |
+| 2026-12-25 | The Rust program takes its final name, `kinhin`, and the app is shown as Kinhin. | `bc9f3d62`, `8161df38` |
+| 2026-12-25 | The last RPC methods arrive: the Rust daemon knows every method of the protocol. | `9457b4a1`, `3b671ed3` |
+
+## Entries
+
+### 2026-12-25: three Swift pull requests carried over
+
+- **A slow Tart is no longer called broken** ([PR 338](https://github.com/RabinApps/kinhin/pull/338), `4e48f2c3`). When `tart --version` did
+  not answer in time, kinhin could say that macOS had killed Tart and advise to reinstall it. It now says that Tart did not answer and that the Mac may
+  be busy.
+  *Learned:* the search in the macOS log found its own search text, and lines about other programs, and took them for evidence.
+- **Stop asks first** ([PR 330](https://github.com/RabinApps/kinhin/pull/330), `887399cb`). Stopping cancels running jobs, so the app and its
+  tray menu ask before they stop or pause the fleet, and the question offers a pause to those who want jobs to finish. Shortcuts do not ask,
+  because they run unattended.
+- **The Stop Fleet shortcut says what it does** ([PR 339](https://github.com/RabinApps/kinhin/pull/339), `9405a6f7`). Its description now
+  says that running jobs are cancelled, in all eight languages.
+- *Learned while testing:* two end-to-end tests timed out on a machine with less than 10 GB of free disk. That was kinhin's own disk reserve
+  at work: it holds new instances back when space is short.
+- *Not tried yet:* the shortcut in the Shortcuts app and the tray's question on a real Mac.
