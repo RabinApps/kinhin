@@ -4,10 +4,8 @@ sealed class RpcFailure implements Exception {
 
   /// The failure behind a refusal with [reason], in the daemon's words.
   factory RpcFailure.refused(String reason) {
-    // A daemon that does not know a method cannot read the request either (docs/rpc-protocol.md, section 6). The Rust
-    // daemon knows the methods that it lacks, and says so (`not_ported` in crates/kinhin-daemon/src/service.rs).
-    final isMissing = reason == 'undecodable request' || reason.startsWith("kinhin's Rust daemon does not have ");
-    return isMissing ? const DaemonTooOld() : DaemonRefused(reason);
+    // A daemon that does not know a method cannot read the request either (docs/rpc-protocol.md, section 6).
+    return reason == 'undecodable request' ? const DaemonTooOld() : DaemonRefused(reason);
   }
 }
 

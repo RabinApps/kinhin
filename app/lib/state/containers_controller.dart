@@ -1,11 +1,11 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../client/diagnostics_client.dart';
-import '../schema/container_listing.dart';
+import '../schema/container_action.dart';
 import 'live_controller.dart';
 
 /// The containers and volumes of the chosen tool.
-final class ContainersController extends LiveController<ContainerListing> {
+final class ContainersController extends LiveController<ContainersListReply> {
   /// Creates the controller. The daemon chooses the first tool.
   ContainersController(this._client);
 
@@ -13,10 +13,10 @@ final class ContainersController extends LiveController<ContainerListing> {
   RuntimeId? _tool;
 
   @override
-  Future<ContainerListing> fetch() async {
+  Future<ContainersListReply> fetch() async {
     final asked = _tool;
     final listing = await _client.containers(asked);
-    final ContainerListing(:tool, :installed) = listing;
+    final ContainersListReply(runtime: tool, :installed) = listing;
     // The user may have chosen another one meanwhile.
     if (installed.isEmpty || installed.contains(tool) || _tool != asked) return listing;
     // The chosen tool is gone, and only the others are offered.
@@ -27,10 +27,10 @@ final class ContainersController extends LiveController<ContainerListing> {
   List<RuntimeId> get installed => value?.installed ?? const [];
 
   /// The chosen tool; null until the first answer.
-  RuntimeId? get tool => _tool ?? value?.tool;
+  RuntimeId? get tool => _tool ?? value?.runtime;
 
   /// The containers of the chosen [tool]; null until they are there.
-  ContainerListing? get listing => value?.tool == tool ? value : null;
+  ContainersListReply? get listing => value?.runtime == tool ? value : null;
 
   /// Shows [tool].
   Future<void> select(RuntimeId tool) {
@@ -40,7 +40,7 @@ final class ContainersController extends LiveController<ContainerListing> {
   }
 
   /// Does [action] with [container].
-  Future<void> change(ContainerItem container, ContainerAction action) {
+  Future<void> change(ContainersListReplyContainer container, ContainerAction action) {
     final tool = this.tool!;
     return act(#change, () => _client.changeContainer(tool, container.id, action));
   }

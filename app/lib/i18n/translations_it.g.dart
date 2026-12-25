@@ -1802,6 +1802,8 @@ class _Translations$diagnostics$containers$it extends Translations$diagnostics$c
   @override
   String get noVolumes => 'Nessun volume.';
   @override
+  String get managed => 'Creato da kinhin, quindi può solo essere eliminato.';
+  @override
   String notInstalledMac({required Object tool}) =>
       '${tool} non è installato su questo Mac. Installare Docker Desktop, OrbStack o colima, oppure la CLI container di Apple.';
   @override
@@ -1825,14 +1827,6 @@ class _Translations$diagnostics$containers$it extends Translations$diagnostics$c
   @override
   String deleteVolumeNamed({required Object name}) => 'Elimina volume ${name}';
   @override
-  String stopTitle({required Object name}) => 'Arrestare il container “${name}”?';
-  @override
-  String get stopMessage => 'Sembra un runner CI di kinhin: arrestarlo annulla qualsiasi job in esecuzione.';
-  @override
-  String restartTitle({required Object name}) => 'Riavviare il container “${name}”?';
-  @override
-  String get restartMessage => 'Sembra un runner CI di kinhin: riavviarlo annulla qualsiasi job in esecuzione.';
-  @override
   String deleteTitle({required Object name}) => 'Eliminare il container “${name}”?';
   @override
   String deleteMessage({required Object name}) =>
@@ -1840,12 +1834,6 @@ class _Translations$diagnostics$containers$it extends Translations$diagnostics$c
   @override
   String deleteRunning({required Object name}) =>
       '“${name}” verrà rimosso definitivamente. È in esecuzione e verrà prima arrestato. Questa azione non può essere annullata.';
-  @override
-  String deleteRunner({required Object name}) =>
-      '“${name}” verrà rimosso definitivamente. Sembra un runner CI di kinhin: eliminarlo annulla qualsiasi job in esecuzione. Questa azione non può essere annullata.';
-  @override
-  String deleteRunningRunner({required Object name}) =>
-      '“${name}” verrà rimosso definitivamente. È in esecuzione e verrà prima arrestato. Sembra un runner CI di kinhin: eliminarlo annulla qualsiasi job in esecuzione. Questa azione non può essere annullata.';
   @override
   String deleted({required Object name}) => 'Container “${name}” eliminato.';
   @override

@@ -2094,6 +2094,9 @@ class Translations$diagnostics$containers$en {
   /// en: 'No volumes.'
   String get noVolumes => 'No volumes.';
 
+  /// en: 'kinhin made it, so it can only be deleted.'
+  String get managed => 'kinhin made it, so it can only be deleted.';
+
   /// en: '{tool} isn't installed on this Mac. Install Docker Desktop, OrbStack or colima, or Apple's container CLI.'
   String notInstalledMac({required Object tool}) =>
       '${tool} isn\'t installed on this Mac. Install Docker Desktop, OrbStack or colima, or Apple\'s container CLI.';
@@ -2128,18 +2131,6 @@ class Translations$diagnostics$containers$en {
   /// en: 'Delete volume {name}'
   String deleteVolumeNamed({required Object name}) => 'Delete volume ${name}';
 
-  /// en: 'Stop container “{name}”?'
-  String stopTitle({required Object name}) => 'Stop container “${name}”?';
-
-  /// en: 'This looks like a kinhin CI runner — stopping it cancels any job it is running.'
-  String get stopMessage => 'This looks like a kinhin CI runner — stopping it cancels any job it is running.';
-
-  /// en: 'Restart container “{name}”?'
-  String restartTitle({required Object name}) => 'Restart container “${name}”?';
-
-  /// en: 'This looks like a kinhin CI runner — restarting it cancels any job it is running.'
-  String get restartMessage => 'This looks like a kinhin CI runner — restarting it cancels any job it is running.';
-
   /// en: 'Delete container “{name}”?'
   String deleteTitle({required Object name}) => 'Delete container “${name}”?';
 
@@ -2149,14 +2140,6 @@ class Translations$diagnostics$containers$en {
   /// en: '“{name}” will be permanently removed. It is running and will be stopped first. This can’t be undone.'
   String deleteRunning({required Object name}) =>
       '“${name}” will be permanently removed. It is running and will be stopped first. This can’t be undone.';
-
-  /// en: '“{name}” will be permanently removed. This looks like a kinhin CI runner — deleting it cancels any job it is running. This can’t be undone.'
-  String deleteRunner({required Object name}) =>
-      '“${name}” will be permanently removed. This looks like a kinhin CI runner — deleting it cancels any job it is running. This can’t be undone.';
-
-  /// en: '“{name}” will be permanently removed. It is running and will be stopped first. This looks like a kinhin CI runner — deleting it cancels any job it is running. This can’t be undone.'
-  String deleteRunningRunner({required Object name}) =>
-      '“${name}” will be permanently removed. It is running and will be stopped first. This looks like a kinhin CI runner — deleting it cancels any job it is running. This can’t be undone.';
 
   /// en: 'Deleted container “{name}”.'
   String deleted({required Object name}) => 'Deleted container “${name}”.';

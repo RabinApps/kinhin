@@ -10,12 +10,14 @@ on:
       - "app/**"
       - "crates/kinhin-schema/dart/**"
       - "scripts/app-check.sh"
+      - "scripts/app-check-windows.ps1"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
       - "crates/kinhin-schema/dart/**"
       - "scripts/app-check.sh"
+      - "scripts/app-check-windows.ps1"
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
@@ -36,7 +38,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         # Git Bash on Windows.
@@ -75,49 +77,21 @@ jobs:
         timeout-minutes: 35
         run: bash scripts/app-check.sh --build
 
-      - name: Checks, tests, coverage and a build (Windows)
+      # Three steps, so that GitHub shows which one stands still even when a frozen machine leaves no log.
+      - name: Checks (Windows)
         if: runner.os == 'Windows'
-        timeout-minutes: 35
+        timeout-minutes: 12
         shell: pwsh
-        # A program that the build leaves behind inherits the output of the step, and then the step never ends and its log
-        # is lost. A process that the system starts for us inherits nothing, so this one only reads its log.
-        run: |
-          $log = "$env:RUNNER_TEMP\app-check.log"
-          $end = "$env:RUNNER_TEMP\app-check.exit"
-          $script = "$env:RUNNER_TEMP\app-check.cmd"
-          @(
-            '@echo off'
-            "set `"PATH=$env:PATH`""
-            "set `"RUNNER_TEMP=$env:RUNNER_TEMP`""
-            'set "CI=true"'
-            "cd /d `"$env:GITHUB_WORKSPACE`""
-            "`"$env:ProgramFiles\Git\bin\bash.exe`" scripts/app-check.sh --build > `"$log`" 2>&1 < nul"
-            "> `"$end`" echo %errorlevel%"
-          ) | Set-Content -Encoding ascii $script
-          New-Item -ItemType File $log | Out-Null
-          $started = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd.exe /c `"$script`"" }
-          if ($started.ReturnValue -ne 0) { throw "the check did not start: $($started.ReturnValue)" }
-          $reader = [IO.StreamReader]::new([IO.File]::Open($log, 'Open', 'Read', 'ReadWrite, Delete'))
-          $limit = (Get-Date).AddMinutes(30)
-          # A machine without memory or disk space answers nobody any more, and GitHub then has no log at all. So this stops
-          # before that, while it can still say what took them.
-          $drive = (Get-Item $env:RUNNER_TEMP).PSDrive
-          $short = $null
-          while (-not (Test-Path $end) -and (Get-Date) -lt $limit -and -not $short) {
-            Start-Sleep -Seconds 2
-            [Console]::Write($reader.ReadToEnd())
-            $system = Get-CimInstance Win32_OperatingSystem
-            $free = 'memory {0} MB, with the page file {1} MB, disk {2} MB' -f [int]($system.FreePhysicalMemory / 1KB),
-              [int]($system.FreeVirtualMemory / 1KB), [int]((Get-PSDrive $drive.Name).Free / 1MB)
-            if ($system.FreePhysicalMemory -lt 500MB / 1KB -or (Get-PSDrive $drive.Name).Free -lt 1GB) { $short = $free }
-          }
-          Start-Sleep -Seconds 1
-          [Console]::Write($reader.ReadToEnd())
-          if (Test-Path $end) { exit [int](Get-Content $end) }
-          Write-Output "Not done$(if ($short) { ', and the machine is nearly full' } else { ' after 30 minutes' }). Free: $free. What still runs:"
-          Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 8 Id, ProcessName, StartTime,
-            @{ Name = 'MB'; Expression = { [int]($_.WorkingSet64 / 1MB) } } | Format-Table | Out-String -Width 220
-          Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt (Get-Date).AddMinutes(-40) } |
-            Format-Table ProcessId, ParentProcessId, CommandLine -Wrap | Out-String -Width 220
-          taskkill /T /F /PID $started.ProcessId | Out-Null
-          exit 1
+        run: scripts/app-check-windows.ps1 -Part checks -Minutes 10
+
+      - name: Tests and coverage (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 32
+        shell: pwsh
+        run: scripts/app-check-windows.ps1 -Part tests -Minutes 30
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 14
+        shell: pwsh
+        run: scripts/app-check-windows.ps1 -Part build -Minutes 12

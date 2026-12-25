@@ -20,7 +20,7 @@ final class BenchmarksController extends LiveController<LatestBenchmark> {
     BenchmarkOptionsSuite.large,
   };
   BenchmarkOptionsIntensity _intensity = BenchmarkOptionsIntensity.quick;
-  Map<String, DateTime>? _history;
+  List<BenchReportEntry>? _history;
   BenchmarkReport? _chosen;
   BenchmarkRunStatus? _ended;
 
@@ -53,8 +53,8 @@ final class BenchmarksController extends LiveController<LatestBenchmark> {
   /// The run that ended while the app watched, until the next one starts.
   BenchmarkRunStatus? get ended => _ended;
 
-  /// The saved reports by run id, the newest first. Empty when the daemon cannot list them.
-  Map<String, DateTime> get history => _history ?? const {};
+  /// The runs that left a report, the newest first. Empty when the daemon cannot list them.
+  List<BenchReportEntry> get history => _history ?? const [];
 
   /// The report on screen: the one the user chose, or the latest.
   BenchmarkReport? get report => _chosen ?? value?.run?.report;
@@ -86,10 +86,10 @@ final class BenchmarksController extends LiveController<LatestBenchmark> {
   Future<void> _readHistory({required bool showNewest}) async {
     try {
       final history = await _client.benchmarkHistory();
-      if (showNewest && history.isNotEmpty) _chosen = await _client.benchmarkReport(history.keys.first);
+      if (showNewest && history.isNotEmpty) _chosen = await _client.benchmarkReport(history.first.runId);
       _history = history;
     } on DaemonTooOld {
-      _history = const {};
+      _history = const [];
     } on RpcFailure {
       // The next look tries again.
     }

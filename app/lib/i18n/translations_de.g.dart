@@ -1791,6 +1791,8 @@ class _Translations$diagnostics$containers$de extends Translations$diagnostics$c
   @override
   String get noVolumes => 'Keine Volumes.';
   @override
+  String get managed => 'Von kinhin erstellt, deshalb kann er nur gelöscht werden.';
+  @override
   String notInstalledMac({required Object tool}) =>
       '${tool} ist auf diesem Mac nicht installiert. Installiere Docker Desktop, OrbStack oder colima oder die Container-CLI von Apple.';
   @override
@@ -1814,16 +1816,6 @@ class _Translations$diagnostics$containers$de extends Translations$diagnostics$c
   @override
   String deleteVolumeNamed({required Object name}) => 'Volume ${name} löschen';
   @override
-  String stopTitle({required Object name}) => 'Container „${name}“ stoppen?';
-  @override
-  String get stopMessage =>
-      'Das sieht nach einem kinhin-CI-Runner aus – beim Stoppen wird ein laufender Job abgebrochen.';
-  @override
-  String restartTitle({required Object name}) => 'Container „${name}“ neu starten?';
-  @override
-  String get restartMessage =>
-      'Das sieht nach einem kinhin-CI-Runner aus – beim Neustart wird ein laufender Job abgebrochen.';
-  @override
   String deleteTitle({required Object name}) => 'Container „${name}“ löschen?';
   @override
   String deleteMessage({required Object name}) =>
@@ -1831,12 +1823,6 @@ class _Translations$diagnostics$containers$de extends Translations$diagnostics$c
   @override
   String deleteRunning({required Object name}) =>
       '„${name}“ wird dauerhaft entfernt. Er läuft und wird zuerst gestoppt. Das kann nicht rückgängig gemacht werden.';
-  @override
-  String deleteRunner({required Object name}) =>
-      '„${name}“ wird dauerhaft entfernt. Das sieht nach einem kinhin-CI-Runner aus – beim Löschen wird ein laufender Job abgebrochen. Das kann nicht rückgängig gemacht werden.';
-  @override
-  String deleteRunningRunner({required Object name}) =>
-      '„${name}“ wird dauerhaft entfernt. Er läuft und wird zuerst gestoppt. Das sieht nach einem kinhin-CI-Runner aus – beim Löschen wird ein laufender Job abgebrochen. Das kann nicht rückgängig gemacht werden.';
   @override
   String deleted({required Object name}) => 'Container „${name}“ gelöscht.';
   @override

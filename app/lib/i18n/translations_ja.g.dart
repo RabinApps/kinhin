@@ -1753,6 +1753,8 @@ class _Translations$diagnostics$containers$ja extends Translations$diagnostics$c
   @override
   String get noVolumes => 'ボリュームはありません。';
   @override
+  String get managed => 'kinhin が作成したため、削除のみ可能です。';
+  @override
   String notInstalledMac({required Object tool}) =>
       '${tool} がこの Mac にインストールされていません。Docker Desktop、OrbStack、colima、または Apple の container CLI をインストールしてください。';
   @override
@@ -1776,25 +1778,11 @@ class _Translations$diagnostics$containers$ja extends Translations$diagnostics$c
   @override
   String deleteVolumeNamed({required Object name}) => 'ボリューム ${name} を削除';
   @override
-  String stopTitle({required Object name}) => 'コンテナ「${name}」を停止しますか?';
-  @override
-  String get stopMessage => 'kinhin の CI ランナーのようです — 停止すると、実行中のジョブはキャンセルされます。';
-  @override
-  String restartTitle({required Object name}) => 'コンテナ「${name}」を再起動しますか?';
-  @override
-  String get restartMessage => 'kinhin の CI ランナーのようです — 再起動すると、実行中のジョブはキャンセルされます。';
-  @override
   String deleteTitle({required Object name}) => 'コンテナ「${name}」を削除しますか?';
   @override
   String deleteMessage({required Object name}) => '「${name}」は完全に削除されます。この操作は取り消せません。';
   @override
   String deleteRunning({required Object name}) => '「${name}」は完全に削除されます。実行中のため、先に停止されます。この操作は取り消せません。';
-  @override
-  String deleteRunner({required Object name}) =>
-      '「${name}」は完全に削除されます。kinhin の CI ランナーのようです。削除すると、実行中のジョブはキャンセルされます。この操作は取り消せません。';
-  @override
-  String deleteRunningRunner({required Object name}) =>
-      '「${name}」は完全に削除されます。実行中のため、先に停止されます。kinhin の CI ランナーのようです。削除すると、実行中のジョブはキャンセルされます。この操作は取り消せません。';
   @override
   String deleted({required Object name}) => 'コンテナ「${name}」を削除しました。';
   @override

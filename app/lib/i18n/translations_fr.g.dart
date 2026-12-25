@@ -1806,6 +1806,8 @@ class _Translations$diagnostics$containers$fr extends Translations$diagnostics$c
   @override
   String get noVolumes => 'Aucun volume.';
   @override
+  String get managed => 'Créé par kinhin : il peut seulement être supprimé.';
+  @override
   String notInstalledMac({required Object tool}) =>
       '${tool} n’est pas installé sur ce Mac. Installez Docker Desktop, OrbStack ou colima, ou la CLI container d’Apple.';
   @override
@@ -1829,14 +1831,6 @@ class _Translations$diagnostics$containers$fr extends Translations$diagnostics$c
   @override
   String deleteVolumeNamed({required Object name}) => 'Supprimer le volume ${name}';
   @override
-  String stopTitle({required Object name}) => 'Arrêter le conteneur « ${name} » ?';
-  @override
-  String get stopMessage => 'Il semble s’agir d’un runner CI kinhin — l’arrêter annule le job en cours.';
-  @override
-  String restartTitle({required Object name}) => 'Redémarrer le conteneur « ${name} » ?';
-  @override
-  String get restartMessage => 'Il semble s’agir d’un runner CI kinhin — le redémarrer annule le job en cours.';
-  @override
   String deleteTitle({required Object name}) => 'Supprimer le conteneur « ${name} » ?';
   @override
   String deleteMessage({required Object name}) =>
@@ -1844,12 +1838,6 @@ class _Translations$diagnostics$containers$fr extends Translations$diagnostics$c
   @override
   String deleteRunning({required Object name}) =>
       '« ${name} » sera définitivement supprimé. Il est en cours d’exécution et sera d’abord arrêté. Cette action est irréversible.';
-  @override
-  String deleteRunner({required Object name}) =>
-      '« ${name} » sera définitivement supprimé. Il semble s’agir d’un runner CI kinhin : le supprimer annule le job en cours. Cette action est irréversible.';
-  @override
-  String deleteRunningRunner({required Object name}) =>
-      '« ${name} » sera définitivement supprimé. Il est en cours d’exécution et sera d’abord arrêté. Il semble s’agir d’un runner CI kinhin : le supprimer annule le job en cours. Cette action est irréversible.';
   @override
   String deleted({required Object name}) => 'Conteneur « ${name} » supprimé.';
   @override

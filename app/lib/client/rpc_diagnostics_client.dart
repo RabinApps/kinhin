@@ -5,7 +5,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import '../rpc/rpc_channel.dart';
 import '../rpc/rpc_failure.dart';
 import '../rpc/socket_channel.dart';
-import '../schema/container_listing.dart';
+import '../schema/container_action.dart';
 import '../schema/doctor_report.dart';
 import 'diagnostics_client.dart';
 import 'rpc_ask.dart';
@@ -24,7 +24,12 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
   Future<DoctorReport> doctor() async => DoctorReport(await _channel.ask(RpcMethod.doctor, DoctorReply.fromJson));
 
   @override
-  Future<CredentialRepair> repairCredentials() async => throw const DaemonTooOld();
+  Future<CredentialRepairReply> repairCredentials() => _channel.ask(
+    RpcMethod.credentialRepair,
+    CredentialRepairReply.fromJson,
+    // macOS asks the user once for each token.
+    deadline: const Duration(minutes: 10),
+  );
 
   @override
   Future<HealingSnapshot> healing() => _channel.ask(RpcMethod.healingStatus, HealingSnapshot.fromJson);
@@ -75,17 +80,29 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
   static bool _meansNoRun(DaemonRefused refusal) => refusal.message.startsWith('no benchmark run');
 
   @override
-  Future<Map<String, DateTime>> benchmarkHistory() async => throw const DaemonTooOld();
+  Future<List<BenchReportEntry>> benchmarkHistory() async =>
+      (await _channel.ask(RpcMethod.benchReports, BenchReportsReply.fromJson)).reports;
 
   @override
-  Future<BenchmarkReport> benchmarkReport(String runId) async => throw const DaemonTooOld();
+  Future<BenchmarkReport> benchmarkReport(String runId) =>
+      _channel.ask(RpcMethod.benchReport, BenchmarkReport.fromJson, payload: BenchReportRequest(runId: runId).toJson());
 
   @override
-  Future<ContainerListing> containers(RuntimeId? tool) async => throw const DaemonTooOld();
+  Future<ContainersListReply> containers(RuntimeId? tool) => _channel.ask(
+    RpcMethod.containersList,
+    ContainersListReply.fromJson,
+    payload: ContainersListRequest(runtime: tool).toJson(),
+  );
 
   @override
-  Future<void> changeContainer(RuntimeId tool, String id, ContainerAction action) async => throw const DaemonTooOld();
+  Future<void> changeContainer(RuntimeId tool, String id, ContainerAction action) => _tell(switch (action) {
+    ContainerAction.start => RpcMethod.containerStart,
+    ContainerAction.stop => RpcMethod.containerStop,
+    ContainerAction.restart => RpcMethod.containerRestart,
+    ContainerAction.delete => RpcMethod.containerDelete,
+  }, ContainerRequest(runtime: tool, id: id).toJson());
 
   @override
-  Future<void> deleteVolume(RuntimeId tool, String name) async => throw const DaemonTooOld();
+  Future<void> deleteVolume(RuntimeId tool, String name) =>
+      _tell(RpcMethod.volumeDelete, VolumeDeleteRequest(runtime: tool, name: name).toJson());
 }

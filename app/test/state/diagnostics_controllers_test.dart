@@ -3,7 +3,7 @@ import 'package:kinhin_app/client/diagnostics_client.dart';
 import 'package:kinhin_app/client/fake/fake_diagnostics_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
-import 'package:kinhin_app/schema/container_listing.dart';
+import 'package:kinhin_app/schema/container_action.dart';
 import 'package:kinhin_app/schema/doctor_report.dart';
 import 'package:kinhin_app/state/benchmarks_controller.dart';
 import 'package:kinhin_app/state/containers_controller.dart';
@@ -18,7 +18,7 @@ final class _NoHistory implements DiagnosticsClient {
   Future<BenchmarkRunStatus?> benchmark() async => null;
 
   @override
-  Future<Map<String, DateTime>> benchmarkHistory() async => throw failure;
+  Future<List<BenchReportEntry>> benchmarkHistory() async => throw failure;
 
   @override
   Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -80,7 +80,14 @@ void main() {
     addTearDown(health.dispose);
     final repairing = health.repairCredentials();
     expect(health.isRepairing, isTrue);
-    client.repair = const CredentialRepair();
+    client.repair = const CredentialRepairReply(
+      environmentMode: false,
+      total: 0,
+      restored: 0,
+      blocked: [],
+      gone: [],
+      verified: false,
+    );
     await health.repairCredentials();
     await repairing;
     expect(health.isRepairing, isFalse);
@@ -141,7 +148,7 @@ void main() {
       }
       expect(benchmarks.ended?.state, BenchmarkRunStatusState.finished);
       expect(benchmarks.report?.runId, 'bench-2');
-      expect(benchmarks.history.keys.first, 'bench-2');
+      expect(benchmarks.history.first.runId, 'bench-2');
     });
 
     test('works without a list of reports, and asks again after a failure', () async {
@@ -182,6 +189,6 @@ void main() {
     await selecting;
     expect(containers.listing!.containers.single.name, 'redis-test');
     await containers.change(containers.listing!.containers.single, ContainerAction.start);
-    expect(containers.listing!.containers.single.isRunning, isTrue);
+    expect(containers.listing!.containers.single.state, 'running');
   });
 }

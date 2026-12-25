@@ -6,7 +6,7 @@ import 'package:kinhin_app/client/rpc_diagnostics_client.dart';
 import 'package:kinhin_app/rpc/rpc_channel.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
-import 'package:kinhin_app/schema/container_listing.dart';
+import 'package:kinhin_app/schema/container_action.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:path/path.dart' as p;
 
@@ -108,17 +108,48 @@ void main() {
     expect(client.logsFolder(), throwsA(isA<DaemonTooOld>()));
   });
 
-  test('what the daemon lacks says so', () async {
-    for (final call in <Future<Object?> Function()>[
-      client.repairCredentials,
-      client.benchmarkHistory,
-      () => client.benchmarkReport('bench-1'),
-      () => client.containers(null),
-      () => client.changeContainer(RuntimeId.docker, 'd1', ContainerAction.stop),
-      () => client.deleteVolume(RuntimeId.docker, 'pgdata'),
-    ]) {
-      await expectLater(call(), throwsA(isA<DaemonTooOld>()));
+  test('reads the saved benchmarks, the containers and the outcome of a repair', () async {
+    channel.answer = wire({'reports': await fake.benchmarkHistory()});
+    expect(wire(await client.benchmarkHistory()), wire(await fake.benchmarkHistory()));
+    channel.answer = wire(await fake.benchmarkReport('bench-1'));
+    expect(wire(await client.benchmarkReport('bench-1')), channel.answer);
+    channel.answer = wire(await fake.containers(null));
+    expect(wire(await client.containers(null)), channel.answer);
+    await client.containers(RuntimeId.docker);
+    channel.answer = wire(await fake.repairCredentials());
+    expect(wire(await client.repairCredentials()), channel.answer);
+    expect(
+      wire([
+        for (final (method, payload) in channel.calls) [method, payload],
+      ]),
+      [
+        ['bench_reports', null],
+        [
+          'bench_report',
+          {'runID': 'bench-1'},
+        ],
+        ['containers_list', <String, Object?>{}],
+        [
+          'containers_list',
+          {'runtime': 'docker'},
+        ],
+        ['credential_repair', null],
+      ],
+    );
+  });
+
+  test('changes a container and removes a volume', () async {
+    for (final action in ContainerAction.values) {
+      await client.changeContainer(RuntimeId.docker, 'd1', action);
     }
-    expect(channel.calls, isEmpty);
+    await client.deleteVolume(RuntimeId.docker, 'pgdata');
+    expect(
+      [for (final (method, _) in channel.calls) method],
+      [
+        'container_start', 'container_stop', 'container_restart', 'container_delete', 'volume_delete', //
+      ],
+    );
+    expect(channel.calls.first.$2, {'runtime': 'docker', 'id': 'd1'});
+    expect(channel.calls.last.$2, {'runtime': 'docker', 'name': 'pgdata'});
   });
 }

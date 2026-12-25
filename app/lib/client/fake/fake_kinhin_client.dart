@@ -236,6 +236,9 @@ final class FakeKinhinClient implements KinhinClient {
     final before = _records.length;
     _records.removeWhere((record) => record.id == id);
     if (_records.length == before) throw DaemonRefused("'$id' is not a VM managed by kinhin");
+    for (final containers in diagnostics.containersOf.values) {
+      containers.removeWhere((container) => container.managed && container.name == id);
+    }
   }
 
   @override

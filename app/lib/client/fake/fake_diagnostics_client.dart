@@ -1,7 +1,7 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../rpc/rpc_failure.dart';
-import '../../schema/container_listing.dart';
+import '../../schema/container_action.dart';
 import '../../schema/doctor_report.dart';
 import '../diagnostics_client.dart';
 import 'demo_diagnostics.dart';
@@ -19,7 +19,14 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
   DoctorReport report = demoReport;
 
   /// What the Keychain repair comes to.
-  CredentialRepair repair = const CredentialRepair(total: 3, restored: 3, verified: true);
+  CredentialRepairReply repair = const CredentialRepairReply(
+    environmentMode: false,
+    total: 3,
+    restored: 3,
+    blocked: [],
+    gone: [],
+    verified: true,
+  );
 
   /// Whether healing is on.
   bool healingEnabled = true;
@@ -54,7 +61,8 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
   /// The tools that are installed.
   List<RuntimeId> containerTools = [RuntimeId.appleContainer, RuntimeId.docker];
 
-  final Map<RuntimeId, List<ContainerItem>> _containers = demoContainers();
+  /// The containers of each tool.
+  final Map<RuntimeId, List<ContainersListReplyContainer>> containersOf = demoContainers();
   final List<String> _volumes = ['pgdata'];
 
   @override
@@ -64,7 +72,7 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
   }
 
   @override
-  Future<CredentialRepair> repairCredentials() async {
+  Future<CredentialRepairReply> repairCredentials() async {
     connection.check();
     return repair;
   }
@@ -191,9 +199,9 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
   }
 
   @override
-  Future<Map<String, DateTime>> benchmarkHistory() async {
+  Future<List<BenchReportEntry>> benchmarkHistory() async {
     connection.check();
-    return {for (final report in reports) report.runId: report.startedAt.toDateTime()};
+    return [for (final report in reports) BenchReportEntry(runId: report.runId, startedAt: report.startedAt)];
   }
 
   @override
@@ -203,14 +211,14 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
   }
 
   @override
-  Future<ContainerListing> containers(RuntimeId? tool) async {
+  Future<ContainersListReply> containers(RuntimeId? tool) async {
     connection.check();
     final chosen = tool ?? containerTools.firstOrNull ?? RuntimeId.docker;
     final installed = containerTools.contains(chosen);
-    return ContainerListing(
-      tool: chosen,
+    return ContainersListReply(
+      runtime: chosen,
       installed: List.of(containerTools),
-      containers: [if (installed) ..._containers[chosen]!],
+      containers: [if (installed) ...containersOf[chosen]!],
       volumes: [if (installed && chosen == RuntimeId.docker) ..._volumes],
     );
   }
@@ -218,7 +226,7 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
   @override
   Future<void> changeContainer(RuntimeId tool, String id, ContainerAction action) async {
     connection.check();
-    final items = _containers[tool]!;
+    final items = containersOf[tool]!;
     final index = items.indexWhere((item) => item.id == id);
     if (index < 0) throw DaemonRefused("no container '$id'");
     if (action == ContainerAction.delete) {
@@ -226,8 +234,9 @@ final class FakeDiagnosticsClient implements DiagnosticsClient {
       return;
     }
     final item = items[index];
-    items[index] = ContainerItem(
+    items[index] = ContainersListReplyContainer(
       id: id,
+      managed: item.managed,
       name: item.name,
       image: item.image,
       pool: item.pool,

@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/container_listing.dart';
+import '../../../schema/container_action.dart';
 import '../../../state/containers_controller.dart';
+import '../../../state/fleet_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
 import '../../components/app_row.dart';
@@ -14,6 +15,7 @@ import '../../components/live.dart';
 import '../../components/on_mac.dart';
 import '../../components/run_action.dart';
 import '../../theme/colors.dart';
+import '../fleet/fleet_actions.dart';
 import 'diagnostics_text.dart';
 import 'pane_frame.dart';
 
@@ -38,43 +40,33 @@ class _ContainersPaneState extends State<ContainersPane> {
     return tool == RuntimeId.appleContainer ? t.appleContainer : t.docker;
   }
 
-  Future<bool> _change(ContainerItem container, ContainerAction action) => runAction(
+  Future<bool> _change(ContainersListReplyContainer container, ContainerAction action) => runAction(
     context,
     () => context.read<ContainersController>().change(container, action),
     failureTitle: context.t.diagnostics.containers.actionFailed(name: container.name),
   );
 
-  /// To stop a runner cancels its job, so that asks first. Any other container just stops.
-  Future<void> _interrupt(ContainerItem container, ContainerAction action) async {
+  Future<void> _delete(ContainersListReplyContainer container) async {
     final t = context.t.diagnostics.containers;
-    final stops = action == ContainerAction.stop;
-    final confirmed =
-        !container.isRunner ||
-        await confirmDanger(
-          context,
-          title: stops ? t.stopTitle(name: container.name) : t.restartTitle(name: container.name),
-          message: stops ? t.stopMessage : t.restartMessage,
-          confirm: stops ? t.stop : t.restart,
-        );
-    if (confirmed && mounted) await _change(container, action);
-  }
-
-  Future<void> _delete(ContainerItem container) async {
-    final t = context.t.diagnostics.containers;
+    final controller = context.read<ContainersController>();
     final name = container.name;
-    final confirmed = await confirmDanger(
-      context,
-      title: t.deleteTitle(name: name),
-      message: switch ((container.isRunning, container.isRunner)) {
-        (false, false) => t.deleteMessage(name: name),
-        (true, false) => t.deleteRunning(name: name),
-        (false, true) => t.deleteRunner(name: name),
-        (true, true) => t.deleteRunningRunner(name: name),
-      },
-      confirm: context.t.common.delete,
-    );
-    if (!confirmed || !mounted) return;
-    if (await _change(container, ContainerAction.delete) && mounted) setState(() => _deleted = t.deleted(name: name));
+    final records = context.read<FleetController>().value?.records ?? const [];
+    final bool deleted;
+    if (container.managed && records.any((record) => record.id == name)) {
+      // The fleet has to do it: that also ends the job and takes the runner off the forge.
+      deleted = await deleteInstance(context, name);
+      if (deleted) await controller.refresh();
+    } else {
+      final confirmed = await confirmDanger(
+        context,
+        title: t.deleteTitle(name: name),
+        message: container.isRunning ? t.deleteRunning(name: name) : t.deleteMessage(name: name),
+        confirm: context.t.common.delete,
+      );
+      if (!confirmed || !mounted) return;
+      deleted = await _change(container, ContainerAction.delete);
+    }
+    if (deleted && mounted) setState(() => _deleted = t.deleted(name: name));
   }
 
   Future<void> _deleteVolume(String name) async {
@@ -105,7 +97,7 @@ class _ContainersPaneState extends State<ContainersPane> {
     final possible = [if (context.onMac) RuntimeId.appleContainer, RuntimeId.docker];
     // Without any, all stay in view, so that the page can say how to install one.
     final tools = controller.installed.isEmpty ? possible : possible.where(controller.installed.contains);
-    final installed = listing != null && listing.installed.contains(listing.tool);
+    final installed = listing != null && listing.installed.contains(listing.runtime);
     AppButton button(String label, String name, Future<void> Function() action) =>
         AppButton(label, semanticLabel: name, small: true, onPressed: canAct ? action : null);
     return widget.frame.cards(
@@ -140,8 +132,8 @@ class _ContainersPaneState extends State<ContainersPane> {
                 if (listing != null && !installed)
                   Note(
                     context.onMac
-                        ? t.notInstalledMac(tool: _toolName(listing.tool))
-                        : t.notInstalledMachine(tool: _toolName(listing.tool)),
+                        ? t.notInstalledMac(tool: _toolName(listing.runtime))
+                        : t.notInstalledMachine(tool: _toolName(listing.runtime)),
                     color: context.colors.warn,
                   ),
                 if (_deleted case final deleted?)
@@ -162,23 +154,24 @@ class _ContainersPaneState extends State<ContainersPane> {
                       [
                         container.image,
                         if (container.pool case final pool?) context.t.fleet.lane.pool(name: pool),
-                        if (container.status.isEmpty) container.state else container.status,
+                        container.status ?? container.state,
                       ].join(' · '),
                       context.t.load(container.usage),
+                      if (container.managed) t.managed,
                     ],
                     buttons: [
-                      if (container.isRunning) ...[
+                      if (container.isRunning && !container.managed) ...[
                         button(
                           t.stop,
                           t.stopNamed(name: container.name),
-                          () => _interrupt(container, ContainerAction.stop),
+                          () => _change(container, ContainerAction.stop),
                         ),
                         button(
                           t.restart,
                           t.restartNamed(name: container.name),
-                          () => _interrupt(container, ContainerAction.restart),
+                          () => _change(container, ContainerAction.restart),
                         ),
-                      ] else
+                      ] else if (!container.managed)
                         button(
                           t.start,
                           t.startNamed(name: container.name),
@@ -209,4 +202,8 @@ class _ContainersPaneState extends State<ContainersPane> {
       ],
     );
   }
+}
+
+extension on ContainersListReplyContainer {
+  bool get isRunning => state == 'running';
 }

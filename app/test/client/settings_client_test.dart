@@ -24,7 +24,7 @@ final class _Channel implements RpcChannel {
 }
 
 void main() {
-  test('asks the daemon for its telemetry, and knows what it lacks', () async {
+  test('asks the daemon for its telemetry and a test message, and knows what it lacks', () async {
     final channel = _Channel();
     final client = RpcKinhinClient(channel).settings;
     final sent = jsonDecode(jsonEncode(await FakeKinhinClient(DemoFleet.idle).settings.telemetry())) as Object?;
@@ -41,9 +41,11 @@ void main() {
         {'webhook': 'slack', 'token': 'secret'},
       ],
     );
+    await client.testAlert('ops');
+    expect(channel.called, RpcMethod.alertsTest);
+    expect(channel.payload, {'name': 'ops'});
     client.cancelDaemonWork();
     for (final call in [
-      () => client.testAlert('a'),
       () => client.resetPlan(ResetScope.all),
       client.installation,
       client.installCommandLineTool,

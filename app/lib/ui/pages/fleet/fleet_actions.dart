@@ -140,8 +140,8 @@ Future<bool> _confirmOnce(
   }
 }
 
-/// Removes the instance [id] once the user has confirmed it.
-Future<void> deleteInstance(BuildContext context, String id) async {
+/// Removes the instance [id] once the user has confirmed it. Returns whether it is gone.
+Future<bool> deleteInstance(BuildContext context, String id) async {
   final t = context.t;
   final controller = context.read<FleetController>();
   final confirmed = await _confirmOnce(
@@ -150,8 +150,8 @@ Future<void> deleteInstance(BuildContext context, String id) async {
     message: context.isOnMac ? t.fleet.deleteInstance.message : t.fleet.deleteInstance.messageMachine,
     confirm: t.common.delete,
   );
-  if (!confirmed || !context.mounted) return;
-  await runAction(
+  if (!confirmed || !context.mounted) return false;
+  return runAction(
     context,
     () => controller.deleteInstance(id),
     failureTitle: t.fleet.actionFailed.deleteInstance(id: id),
