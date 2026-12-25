@@ -330,6 +330,9 @@ With the default settings you also need [Softnet](#installing-softnet), which ha
 prints the exact repair commands for that state, and the app's setup checklist offers them as one-click fixes. Use
 those rather than typing brew commands from memory; this section is the only place the manual commands are documented.
 
+`tart: NO ANSWER` means that `tart --version` ran out of time, which a very busy Mac can cause. Nothing needs a reinstall:
+run `kinhin doctor` again when the Mac is less busy.
+
 These are the manual equivalents, for machines where `kinhin` is not installed yet or Homebrew must be driven by hand:
 
 ```bash

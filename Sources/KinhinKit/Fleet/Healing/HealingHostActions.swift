@@ -124,7 +124,9 @@ public struct HealingHostActions: Sendable {
                 throw EngineError.healingFailed(reason)
             }
             let probe = TartHealthProbe(configuredPath: config.tartPath)
-            guard let repair = TartHealthProbe.repairs(for: await probe.check()).first else {
+            let health = await probe.check()
+            if health == .timedOut { throw EngineError.healingFailed(TartHealthProbe.timedOutDetail) }
+            guard let repair = TartHealthProbe.repairs(for: health).first else {
                 return "tart is healthy"
             }
             let shell = Shell()
