@@ -63,12 +63,12 @@ pub(super) fn hourly(name: &str) -> Task {
     }
 }
 
-pub(super) fn redactor() -> Arc<LogRedactor> {
+pub(crate) fn redactor() -> Arc<LogRedactor> {
     Arc::new(LogRedactor::new().unwrap())
 }
 
 /// A log that is only kept in memory.
-pub(super) fn log(redactor: &Arc<LogRedactor>) -> Log {
+pub(crate) fn log(redactor: &Arc<LogRedactor>) -> Log {
     let options = LogOptions {
         echo: false,
         ..LogOptions::default()
@@ -78,19 +78,19 @@ pub(super) fn log(redactor: &Arc<LogRedactor>) -> Log {
 }
 
 /// The lines that were logged.
-pub(super) fn lines(log: &Log) -> Vec<String> {
+pub(crate) fn lines(log: &Log) -> Vec<String> {
     log.recent(100).iter().map(|entry| entry.message.clone()).collect()
 }
 
 /// Goes with the time of tokio, which a test stops. A test can set the date.
-pub(super) struct TestClock {
+pub(crate) struct TestClock {
     start: Instant,
     /// The date when `start` was.
     date: Mutex<SystemTime>,
 }
 
 impl TestClock {
-    pub(super) fn noon() -> Arc<Self> {
+    pub(crate) fn noon() -> Arc<Self> {
         let clock = Self {
             start: Instant::now(),
             date: Mutex::new(SystemTime::UNIX_EPOCH),

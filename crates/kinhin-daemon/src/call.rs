@@ -17,7 +17,7 @@ use kinhin_schema::rpc::{
     CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, ForgeProbeRequest,
     GiteaTokenReplaceRequest, HealingEventRequest, PinImageRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod,
     RpcRequest, RuntimeId, StatusRequest, TaskAnalyzeRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest,
-    TokenReplaceRequest, VmDeleteRequest,
+    TokenReplaceRequest, ToolchainsInspectRequest, VmDeleteRequest, WorkflowReadRequest,
 };
 use serde::de::DeserializeOwned;
 
@@ -92,6 +92,11 @@ pub enum Call {
     TaskPreview(Box<TaskChange>),
     /// Proposes a task for a file or folder of this machine, which is only read. Answers a `TaskAnalyzeReply`.
     TaskAnalyze {
+        /// Its absolute path.
+        path: String,
+    },
+    /// Reads a workflow file of this machine and runs nothing of it. Answers a `WorkflowReadReply`.
+    WorkflowRead {
         /// Its absolute path.
         path: String,
     },
@@ -240,6 +245,10 @@ pub enum Call {
         /// What changes.
         change: ConfigChange,
     },
+    /// Answers a `ToolchainsOverviewReply`.
+    ToolchainsOverview,
+    /// Reads the repositories of `projects:` on their forges. Answers a `ToolchainsInspectReply`.
+    ToolchainsInspect(ToolchainsInspectRequest),
     /// Answers a `DoctorReply`.
     Doctor {
         /// Whether to ask the forges about the tokens.
@@ -323,11 +332,12 @@ const NEEDS_OWNER_AND_TOKEN: Undecodable = Undecodable::Payload(
 );
 const NEEDS_TARGET: Undecodable = Undecodable::Payload(r#"expected {"forge": "github", "name": "..."}"#);
 const NEEDS_REFERENCE: Undecodable = Undecodable::Payload(r#"expected {"reference": "..."}"#);
+const NEEDS_REPOSITORY: Undecodable = Undecodable::Payload(r#"expected {"project"?: "owner/name", "ref"?: "..."}"#);
 const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}"#);
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
 const NEEDS_WORK: Undecodable = Undecodable::Payload(
-    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800} or {"kind": "reset", "scope": "config", "confirmation"?: "..."}"#,
+    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."} or {"kind": "test_workflow", "path": "...", "job"?: "..."}"#,
 );
 const NEEDS_PLACE: Undecodable = Undecodable::Payload(r#"expected {"id"?: "...", "afterLine"?: 0}"#);
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
@@ -343,9 +353,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
     let call = match &request.method {
         RpcMethod::Ping => return Ok(Decoded::Ping),
         RpcMethod::Logs => return Ok(Decoded::Logs),
-        RpcMethod::Status => Ok(Call::Status {
-            include_usage: payload.read::<StatusRequest>().is_none_or(|asked| asked.include_usage),
-        }),
+        RpcMethod::Status => Ok(payload.status()),
         RpcMethod::Start => Ok(Call::Start),
         RpcMethod::Stop => Ok(Call::Stop),
         RpcMethod::Pause => Ok(Call::Pause),
@@ -363,7 +371,8 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         | RpcMethod::TaskPreview
         | RpcMethod::TaskAnalyze
         | RpcMethod::TaskCheck
-        | RpcMethod::TaskCheckReport => payload.about_tasks(),
+        | RpcMethod::TaskCheckReport
+        | RpcMethod::WorkflowRead => payload.about_tasks(),
         RpcMethod::DeleteVm => payload.instance().map(|id| Call::DeleteVm { id }),
         RpcMethod::PipelineDetail => payload.instance().map(|id| Call::PipelineDetail { id }),
         RpcMethod::PipelineLog => payload.read().map(Call::PipelineLog).ok_or(NEEDS_JOB),
@@ -392,6 +401,8 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
             .ok_or(NEEDS_OPTIONS),
         RpcMethod::BenchStatus => Ok(Call::BenchStatus { run_id: run_id() }),
         RpcMethod::BenchCancel => Ok(Call::BenchCancel { run_id: run_id() }),
+        RpcMethod::ToolchainsOverview => Ok(Call::ToolchainsOverview),
+        RpcMethod::ToolchainsInspect => payload.repositories(),
         RpcMethod::HealingStatus => Ok(Call::HealingStatus),
         RpcMethod::HealingApprove => payload.event().map(|id| Call::HealingApprove { id }),
         RpcMethod::HealingDismiss => payload.event().map(|id| Call::HealingDismiss { id }),
@@ -459,6 +470,14 @@ impl Payload<'_> {
             .ok()
     }
 
+    /// Wrong parameters are no reason to read every repository.
+    fn repositories(&self) -> Result<Call, Undecodable> {
+        let every = || Ok(ToolchainsInspectRequest::default());
+        let asked = self.request.payload.as_ref();
+        let asked = asked.map_or_else(every, |_| self.read().ok_or(NEEDS_REPOSITORY));
+        asked.map(Call::ToolchainsInspect)
+    }
+
     fn instance(&self) -> Result<String, Undecodable> {
         self.read().map(|asked: VmDeleteRequest| asked.id).ok_or(NEEDS_ID)
     }
@@ -475,12 +494,26 @@ impl Payload<'_> {
         self.read().map(|job: QueuedJobRequest| job.id).ok_or(NEEDS_ID)
     }
 
-    /// What the `task_*` methods ask.
+    fn status(&self) -> Call {
+        Call::Status {
+            include_usage: self.read::<StatusRequest>().is_none_or(|asked| asked.include_usage),
+        }
+    }
+
+    fn workflow(&self) -> Result<Call, Undecodable> {
+        let asked = self
+            .read()
+            .map(|asked: WorkflowReadRequest| Call::WorkflowRead { path: asked.path });
+        asked.ok_or(NEEDS_PATH)
+    }
+
+    /// What the `task_*` methods ask, and `workflow_read`.
     fn about_tasks(&self) -> Result<Call, Undecodable> {
         match &self.request.method {
             RpcMethod::TaskDetail => self.task().map(|name| Call::TaskDetail { name }),
             RpcMethod::TaskRun => self.task().map(|name| Call::TaskRun { name }),
             RpcMethod::TaskLog => self.run().map(|id| Call::TaskLog { id }),
+            RpcMethod::WorkflowRead => self.workflow(),
             RpcMethod::TaskCancel => self.run().map(|id| Call::TaskCancel { id }),
             RpcMethod::TaskSetEnabled => self.read().map(set_enabled).ok_or(NEEDS_SWITCH),
             RpcMethod::TaskSave => self.read().map(task::save).map(Call::TaskSave).ok_or(NEEDS_TASK),

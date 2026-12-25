@@ -9,6 +9,7 @@ mod config;
 mod edit;
 mod room;
 mod users;
+mod workflows;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -27,7 +28,8 @@ use kinhin_features::sandbox::{
     HelperProcess, LaunchdKeeper, Locate, MacParts, OWN_USER_FILE, Sandbox, SandboxPolicy, exposed_variables,
 };
 use kinhin_features::tasks::{
-    DockerExecutor, HostExecutor, PlacedExecutor, SandboxExecutor, Scheduler, TaskRunner, TaskSecrets, TaskStore,
+    DockerExecutor, DockerSource, HostExecutor, PlacedExecutor, SandboxExecutor, Scheduler, TaskRunner, TaskSecrets,
+    TaskStore,
 };
 use kinhin_runtimes::InstanceLedger;
 use tokio::task::JoinHandle;
@@ -165,6 +167,25 @@ fn work_folder(workshop: &Workshop) -> PathBuf {
     workshop.paths.state().join("tasks").join("work")
 }
 
+/// Runs what needs a closed container, of the size and with the image that `source` says.
+fn docker_executor(workshop: &Workshop, source: Arc<dyn DockerSource>) -> DockerExecutor {
+    let Workshop { os, log, outside, .. } = workshop;
+    let instances = workshop.paths.state().join("instances");
+    DockerExecutor {
+        source,
+        // Only finds and removes containers, whose size and image are no matter then.
+        leftovers: outside.task_runtime(&usual_docker(), false),
+        commands: outside.task_commands(),
+        ledger: Arc::new(InstanceLedger::new(instances, Arc::clone(os), log.clone())),
+        fleet: workshop.naming.clone(),
+        os: Arc::clone(os),
+        system: host::OS,
+        clock: Arc::clone(&workshop.clock),
+        redactor: Arc::clone(&workshop.redactor),
+        log: log.clone(),
+    }
+}
+
 /// Runs tasks as `workshop` says.
 fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
     let Workshop {
@@ -175,24 +196,8 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
         outside,
         ..
     } = workshop;
-    let state = workshop.paths.state();
-    let commands = outside.task_commands();
-    let ledger = InstanceLedger::new(state.join("instances"), Arc::clone(os), log.clone());
-    let docker = DockerExecutor {
-        source: config,
-        // Only finds and removes containers, whose size and image are no matter then.
-        leftovers: outside.task_runtime(&usual_docker(), false),
-        commands: Arc::clone(&commands),
-        ledger: Arc::new(ledger),
-        fleet: workshop.naming.clone(),
-        os: Arc::clone(os),
-        system: host::OS,
-        clock: Arc::clone(clock),
-        redactor: Arc::clone(redactor),
-        log: log.clone(),
-    };
     let host = HostExecutor {
-        commands,
+        commands: outside.task_commands(),
         os: Arc::clone(os),
         system: host::OS,
         work: work_folder(workshop),
@@ -206,7 +211,7 @@ fn runner(workshop: &Workshop, config: Arc<ConfigFile>) -> TaskRunner {
             host: Arc::new(host),
             sandbox: Arc::new(SandboxExecutor(sandbox(workshop))),
             sandbox_user: users::user_executor(workshop),
-            docker: Arc::new(docker),
+            docker: Arc::new(docker_executor(workshop, config)),
         }),
         secrets: Arc::new(StoredSecrets(workshop.credentials.clone())),
         store: workshop.task_store(),

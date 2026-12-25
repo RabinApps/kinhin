@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kinhin_core::redact::{ChunkedOutput, LogRedactor};
 use kinhin_core::terminal::{Keep, TerminalSanitizer};
+use kinhin_schema::rpc::WorkflowTestStatus;
 
 /// How much of the newest output is kept.
 const MOST_LINES: usize = 2_000;
@@ -18,6 +19,8 @@ pub struct JobOutput {
     redactor: Arc<LogRedactor>,
     /// A leaf lock, held only to add lines or to copy them.
     lines: Mutex<Lines>,
+    /// How the test of a workflow goes, when it is one. A leaf lock too, held only to replace or to copy it.
+    workflow: Mutex<Option<WorkflowTestStatus>>,
 }
 
 #[derive(Default)]
@@ -45,6 +48,7 @@ impl JobOutput {
         Self {
             redactor,
             lines: Mutex::default(),
+            workflow: Mutex::default(),
         }
     }
 
@@ -53,6 +57,16 @@ impl JobOutput {
         let mut writer = OutputWriter::new(self);
         writer.append(text);
         writer.finish();
+    }
+
+    /// Tells how the test of a workflow goes by now.
+    pub(super) fn show_workflow(&self, status: WorkflowTestStatus) {
+        self.workflow().replace(status);
+    }
+
+    /// How the test of a workflow goes, when this is one.
+    pub(super) fn workflow(&self) -> MutexGuard<'_, Option<WorkflowTestStatus>> {
+        self.workflow.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The lines after the first `seen`.

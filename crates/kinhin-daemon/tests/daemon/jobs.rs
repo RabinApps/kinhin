@@ -23,18 +23,18 @@ pub async fn start(client: &Client, job: Value) -> String {
     read::<JobStartReply>(answer).id
 }
 
-async fn status(client: &Client, asked: Value) -> JobStatusReply {
+pub async fn status(client: &Client, asked: Value) -> JobStatusReply {
     read(client.command_with(RpcMethod::JobStatus, &asked).await.unwrap())
 }
 
 /// How the job `id` ended.
-async fn end_of(client: &Client, id: &str) -> JobStatusReply {
+pub async fn end_of(client: &Client, id: &str) -> JobStatusReply {
     let asked = || status(client, json!({"id": id}));
     until("the job ends", async || asked().await.state != MachineJobState::Running).await;
     asked().await
 }
 
-async fn cancel(client: &Client, id: &str) {
+pub async fn cancel(client: &Client, id: &str) {
     let asked = json!({"id": id});
     client.command_with(RpcMethod::JobCancel, &asked).await.unwrap();
 }
@@ -438,7 +438,6 @@ async fn work_that_is_not_there_yet_is_named() {
     let world = World::new();
     let daemon = world.start().await;
     for (kind, why) in [
-        ("test_workflow", "it cannot run a workflow file by itself"),
         ("make_video", "it makes no videos"),
         ("dance", "it does not know such work"),
     ] {

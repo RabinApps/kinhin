@@ -32,6 +32,7 @@ pub use base::{BaseImage, DEFAULT_BASE_IMAGE, base_image_problem};
 pub use docker::{DEFAULT_STEP_TIMEOUT, DockerBake, DockerImages};
 pub use error::ImageError;
 pub use inventory::{InstalledImage, Refusal, plan_deletion, plan_prune};
+pub use kinhin_bootstrap::toolchains::{toolchain_helper, toolchain_summary};
 pub use project::{
     CacheOwner, ImageCache, ProjectBake, ProjectImage, ProjectImageLimits, ProjectImages, StoredToolchains,
     plan_project_prune, project_image_base,

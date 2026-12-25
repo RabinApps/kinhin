@@ -2,7 +2,7 @@
 
 use super::ProjectFiles;
 use super::builds::child;
-use super::hits::{Hits, Source};
+use super::hits::{FileHits, Hits, Source};
 use crate::yaml::{Node, parse};
 
 /// The folder of the workflows.
@@ -46,7 +46,9 @@ pub(super) fn paths(files: &dyn ProjectFiles) -> impl Iterator<Item = String> {
 pub(super) fn look(files: &dyn ProjectFiles, hits: &mut Hits) {
     // The pattern is a constant, so it is always there.
     let programs = regex::Regex::new(PROGRAMS).ok();
-    for text in paths(files).filter_map(|path| files.text(&path)) {
+    let texts = paths(files).filter_map(|path| files.text(&path).map(|text| (path, text)));
+    for (path, text) in texts {
+        let mut hits = hits.of(&path, Source::Workflow);
         // One that is no YAML says nothing.
         let root = parse(&text).ok().flatten();
         let jobs = root.as_ref().and_then(|root| child(root, "jobs"));
@@ -54,17 +56,17 @@ pub(super) fn look(files: &dyn ProjectFiles, hits: &mut Hits) {
         let steps = jobs.iter().filter_map(|(_, job)| child(job, "steps"));
         for step in steps.flat_map(Node::items).take(MOST_STEPS) {
             let text = |key: &str| child(step, key).and_then(Node::text).unwrap_or_default();
-            action(step, text("uses"), hits);
+            action(step, text("uses"), &mut hits);
             for line in text("run").lines().filter(|line| !line.trim_start().starts_with('#')) {
                 let found = programs.iter().flat_map(|pattern| pattern.captures_iter(line));
                 let found = found.filter_map(|groups| groups.get(1));
-                found.for_each(|program| hits.tool(program.as_str(), None, Source::Workflow));
+                found.for_each(|program| hits.tool(program.as_str(), None, format!("runs `{}`", program.as_str())));
             }
         }
     }
 }
 
-fn action(step: &Node, uses: &str, hits: &mut Hits) {
+fn action(step: &Node, uses: &str, hits: &mut FileHits) {
     let (name, tag) = uses.split_once('@').unwrap_or((uses, ""));
     let input = |key: &str| {
         child(step, "with")
@@ -74,10 +76,14 @@ fn action(step: &Node, uses: &str, hits: &mut Hits) {
     // An expression, such as one of a matrix, is not one version.
     let is_version = |version: &&str| !version.is_empty() && !version.contains("${{") && !version.contains('\n');
     if name == FLUTTER {
-        hits.stack("flutter", input("flutter-version").filter(is_version), Source::Workflow);
+        hits.stack(
+            "flutter",
+            input("flutter-version").filter(is_version),
+            format!("uses {name}"),
+        );
     }
     if let Some((_, tool, key)) = ACTIONS.iter().find(|(action, ..)| *action == name) {
         let version = key.and_then(input).or((name == RUST).then_some(tag));
-        hits.tool(tool, version.filter(is_version), Source::Workflow);
+        hits.tool(tool, version.filter(is_version), format!("uses {name}"));
     }
 }

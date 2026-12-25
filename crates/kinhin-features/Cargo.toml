@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 base64.workspace = true
+# How a scalar of a workflow was written (`1.10`, `yes`) is what a step gets to see, and a decoder on top of serde loses it.
+granit-parser = { version = "3.1", default-features = false, features = ["std", "error_messages"] }
 http-body-util.workspace = true
 jiff.workspace = true
 kinhin-config.workspace = true

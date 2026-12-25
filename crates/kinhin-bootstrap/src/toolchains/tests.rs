@@ -37,6 +37,14 @@ fn an_entry_without_a_version_follows_what_is_newest() {
     }
 }
 
+#[test]
+fn everything_in_the_catalog_says_what_it_is() {
+    assert_eq!(toolchain_summary("go"), Some("Go toolchain"));
+    let flutter = toolchain_summary("flutter").unwrap();
+    assert!(flutter.starts_with("Flutter SDK"));
+    assert_eq!(toolchain_summary("no-such-tool"), None);
+}
+
 fn trimtest(spec: &str, settings: ReleaseSettings) -> String {
     let toolchains = ToolchainsConfig {
         specs: Some(list(&[spec])),
@@ -138,7 +146,7 @@ fn an_empty_version_is_none() {
 #[test]
 fn the_command_in_the_image_is_the_one_of_swift() {
     use sha2::Digest as _;
-    let digest = sha2::Sha256::digest(as_swift(&helper::helper()));
+    let digest = sha2::Sha256::digest(as_swift(&helper::toolchain_helper()));
     let digest: Vec<String> = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     assert_eq!(
         digest.concat(),
@@ -151,7 +159,7 @@ fn the_command_is_written_whole() {
     let script = helper_install_script();
     let (_, rest) = script.split_once("<<'KINHIN_TOOLCHAIN_COMMAND'\n").unwrap();
     let (command, rest) = rest.split_once("\nKINHIN_TOOLCHAIN_COMMAND\n").unwrap();
-    assert_eq!(format!("{command}\n"), helper::helper());
+    assert_eq!(format!("{command}\n"), helper::toolchain_helper());
     assert_eq!(rest, "chmod 755 /usr/local/bin/kinhin-toolchain");
 }
 

@@ -57,6 +57,7 @@
 //! | `tasks` | Gives the scheduler of `tasks:` the config, the secrets and Docker |
 //! | `run` | The daemon from its start to its end |
 //! | `without_commands` | Leaves what to type out of messages, for a client that has buttons |
+//! | `toolchains` | Says which toolchains and images each repository of `projects:` has, and what its files need |
 //! | `tools` | Says what runs jobs on this machine, and how to install what is missing |
 //! | `machine_jobs` | Long work on this machine that a client starts, follows and cancels |
 //! | `signals` | Hears that the process has to end |
@@ -84,6 +85,7 @@ mod service;
 mod signals;
 mod tasks;
 mod telemetry;
+mod toolchains;
 mod tools;
 mod transport;
 mod wire;
@@ -108,6 +110,7 @@ pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use service::{AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TokenKey, TransferError};
 pub use signals::EndRequests;
+pub use toolchains::{ProjectError, ProjectToolchains, ToolchainsOrigin};
 pub use tools::{
     FindProgram, InstallableTool, Installation, LinuxDockerPlan, LinuxDockerSteps, LinuxHost, Programs,
     ToolInstallError, ToolInstaller,
@@ -119,8 +122,9 @@ pub use kinhin_fleet::Timings;
 pub use kinhin_fleet::healing::HealingTimings;
 // For `kinhin image`, which needs no daemon.
 pub use kinhin_images::{
-    AppleBake, BaseImage, Candidate, DockerBake, ImageError, InstalledImage, Refusal as ImageRefusal, Registry,
-    RunnerFeeds, TartBake, TartBase, UpdateStatus, base_image_problem, plan_prune,
+    AppleBake, BaseImage, Candidate, DockerBake, ImageError, InstalledImage, ProjectBake, Refusal as ImageRefusal,
+    Registry, RunnerFeeds, TartBake, TartBase, UpdateStatus, base_image_problem, plan_prune, toolchain_helper,
+    toolchain_summary,
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{CachePrune, HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
@@ -138,7 +142,7 @@ pub use kinhin_runtimes::{
 };
 pub use workshop::{
     ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, NoRollback, Outside,
-    Rollback, SetupError, TartFindings, TartImage, ThisMachine, Workshop, megabytes,
+    Repositories, RepositoryFile, Rollback, SetupError, TartFindings, TartImage, ThisMachine, Workshop, megabytes,
 };
 
 /// The daemon's socket.

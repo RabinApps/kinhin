@@ -780,12 +780,21 @@ fn the_toolchain_cache_is_shown_where_vms_can_share_it() {
         });
         let is_unknown = reply.not_checked.iter().any(|name| name == "toolchainCache");
         assert_eq!(is_unknown, reply.toolchain_cache.is_none());
+        let row = reply.checks.iter().find(|check| check.id == "toolchain-cache");
+        assert_eq!(row.is_none(), is_unknown);
+        assert!(row.is_none_or(|row| row.ok && row.action.is_none()));
+        let detail = row.map(|row| row.detail.clone()).unwrap_or_default();
         let found = reply.toolchain_cache;
-        found.map(|cache| (cache.root, cache.shared_with_runners, cache.total_bytes))
+        let begin = detail.split(" — ").next().unwrap_or_default().to_owned();
+        found.map(|cache| (cache.root, cache.shared_with_runners, cache.total_bytes, begin))
     };
-    let root = || "/cache".to_owned();
-    assert_eq!(section("image: base", None), Some((root(), false, 0)));
-    assert_eq!(section(cached, Some(7)), Some((root(), true, 7)));
-    assert_eq!(section(cached, Some(u64::MAX)), Some((root(), true, i64::MAX)));
+    let shown = |is_shared, bytes, begin: &str| Some(("/cache".to_owned(), is_shared, bytes, begin.to_owned()));
+    assert_eq!(section("image: base", None), shown(false, 0, "not needed"));
+    assert_eq!(section("image: base", Some(7)), shown(false, 7, "host cache ready"));
+    assert_eq!(section(cached, None), shown(true, 0, "not created yet"));
+    assert_eq!(
+        section(cached, Some(u64::MAX)),
+        shown(true, i64::MAX, "host cache ready")
+    );
     assert_eq!(section("docker: {image: runner}", Some(7)), None);
 }

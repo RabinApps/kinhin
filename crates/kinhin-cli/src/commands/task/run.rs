@@ -1,16 +1,13 @@
 //! `task run`.
 
-use std::pin::pin;
-
 use kinhin_config::Task;
 use kinhin_core::host;
-use kinhin_core::log::LogWriter;
 use kinhin_daemon::Workshop;
 use kinhin_features::tasks::{PendingRun, RunEvent, RunRecord, RunStatus, RunTrigger, StoreError, placement};
 use serde::Serialize;
-use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
+use super::super::foreground::{until_ended, with_log};
 use super::named;
 use crate::failure::{CANCELLED, Failure, NEEDS_ATTENTION, RUNTIME};
 use crate::output::Output;
@@ -82,29 +79,6 @@ async fn run_here(workshop: &Workshop, task: &Task, ended: EndRequest, mut show:
         }
     };
     until_ended(runner.run(task, asked, &cancel, &mut on_event), ended, &cancel).await
-}
-
-/// Does `work`, and cancels it when the process is asked to end. It then still ends what the task runs in.
-pub(super) async fn until_ended<T>(work: impl Future<Output = T>, ended: EndRequest, cancel: &CancellationToken) -> T {
-    let mut work = pin!(work);
-    tokio::select! {
-        biased;
-        done = &mut work => done,
-        () = ended => {
-            cancel.cancel();
-            work.await
-        }
-    }
-}
-
-/// Does `work`, and returns once what it logged is written.
-pub(super) async fn with_log<T>(workshop: &Workshop, writer: LogWriter, work: impl Future<Output = T>) -> T {
-    let writing = spawn_blocking(|| writer.run());
-    let done = work.await;
-    workshop.log.close();
-    // The log is where one would say that writing it failed.
-    drop(writing.await);
-    done
 }
 
 #[allow(clippy::needless_pass_by_value, reason = "for `map_err`")]

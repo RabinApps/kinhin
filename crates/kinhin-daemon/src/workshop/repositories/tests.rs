@@ -109,3 +109,72 @@ async fn a_refused_token_is_an_error() {
     let nowhere = Some("not an address");
     visible(services(), &buildkite, token, nowhere).await.unwrap_err();
 }
+
+fn read(forge: ForgeId, server: &MockServer) -> Arc<dyn Repositories> {
+    let token = Secret::new("a-secret-token".to_owned());
+    let reader = reader(services(), &account(forge, Some(server.uri())), token);
+    reader.unwrap().unwrap()
+}
+
+#[tokio::test]
+async fn the_files_of_a_repository_are_read() {
+    let server = MockServer::start().await;
+    let tree = json!([{"path": "go.mod", "type": "blob"}]);
+    let whole = json!({"tree": tree, "truncated": false});
+    let repositories = json!([{"id": 1, "full_name": "acme/api", "path_with_namespace": "acme/api"}]);
+    for (at, body) in [
+        ("/api/v1/repos/search", repositories.clone()),
+        ("/api/v3/user/repos", repositories.clone()),
+        ("/api/v4/projects", repositories),
+        ("/api/v1/repos/acme/api/git/trees/HEAD", whole.clone()),
+        ("/api/v3/repos/acme/api/git/trees/HEAD", whole),
+        ("/api/v4/projects/acme%2Fapi/repository/tree", tree),
+    ] {
+        let answer = ResponseTemplate::new(200).set_body_json(body);
+        Mock::given(path(at)).respond_with(answer).mount(&server).await;
+    }
+    for at in [
+        "/api/v1/repos/acme/api/raw/go.mod",
+        "/api/v3/repos/acme/api/contents/go.mod",
+        "/api/v4/projects/acme%2Fapi/repository/files/go%2Emod/raw",
+        "/api/v4/projects/acme%2Fapi/repository/files/go.mod/raw",
+    ] {
+        let answer = ResponseTemplate::new(200).set_body_string("g".repeat(4000));
+        Mock::given(path(at)).respond_with(answer).mount(&server).await;
+    }
+    for forge in [ForgeId::GitHub, ForgeId::GitLab, ForgeId::Gitea, ForgeId::Forgejo] {
+        let reader = read(forge, &server);
+        assert_eq!(reader.names().await.unwrap(), ["acme/api"]);
+        assert_eq!(reader.paths("acme/api", None).await.unwrap().unwrap(), ["go.mod"]);
+        let file = async |path, limit| reader.file("acme/api", None, path, limit).await;
+        let whole = RepositoryFile::Contents(vec![b'g'; 4000]);
+        assert_eq!(file("go.mod", 4000).await, Ok(whole));
+        assert_eq!(file("go.mod", 10).await, Ok(RepositoryFile::TooLarge));
+        assert_eq!(file("other", 10).await, Ok(RepositoryFile::Missing));
+    }
+    let azure = account(ForgeId::AzureDevOps, None);
+    let token = Secret::new("a-secret-token".to_owned());
+    assert!(reader(services(), &azure, token.clone()).unwrap().is_none());
+    let nowhere = account(ForgeId::GitHub, Some("not an address".to_owned()));
+    let why = reader(services(), &nowhere, token).err().unwrap();
+    assert!(why.contains("address"), "{why}");
+}
+
+#[tokio::test]
+async fn a_forge_that_refuses_says_why() {
+    let server = MockServer::start().await;
+    let refusal = ResponseTemplate::new(401).set_body_string("no");
+    Mock::given(any()).respond_with(refusal).mount(&server).await;
+    for forge in [ForgeId::GitHub, ForgeId::GitLab, ForgeId::Gitea, ForgeId::Forgejo] {
+        let reader = read(forge, &server);
+        assert!(reader.names().await.unwrap_err().contains("401"));
+        assert!(reader.paths("acme/api", None).await.unwrap_err().contains("401"));
+        assert!(
+            reader
+                .file("acme/api", None, "a", 10)
+                .await
+                .unwrap_err()
+                .contains("401")
+        );
+    }
+}

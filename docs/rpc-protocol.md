@@ -171,9 +171,12 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `task_save` | `{"task", "replaces"?, "secretValues"?, "revision"?}` | `TaskSaveReply`: `{"outcome"}` | Adds a task to `config.yaml`, or puts it in the place of the one that `replaces` names ([below](#saving-a-task)) |
 | `task_preview` | `{"task", "replaces"?}` | `TaskPreviewReply`: `{"problem"?, "nextRuns", "storedSecrets", "secretsProblem"?, "placeProblem"?}` | What saving it would come to. Changes nothing |
 | `task_analyze` | `{"path"}` | `TaskAnalyzeReply`: `{"task", "languages", "tools", "warnings"}` | Proposes a task for the project in a folder of this machine. Reads files only and runs nothing, not even git. Saves nothing |
+| `workflow_read` | `{"path"}` | `WorkflowReadReply`: `{"path", "name", "folder", "jobs"}` | Reads a workflow file of this machine and runs nothing of it ([below](#a-workflow-file)). Each of `jobs`, in the order of the file: `id`, `name`, `steps` (how many), `runsOn`, and `unsupported?`: why a test skips it |
 | `task_check` | `{"task", "replaces"?, "secretValues"?}` | `TaskCheckReply`: `{"id"}` | Tries a task that is not saved, isolated as a run of it would be. `task_cancel` stops it |
 | `task_check_report` | `{"id"}` | `TaskCheckReportReply`: `{"report"?}` | How a check went. No `report` while it goes on. This daemon keeps the last 32 |
-| `job_start` | `{"kind", "runtime"?, "method"?, "image"?, "part"?, "arguments"?, "timeoutSeconds"?, "scope"?, "confirmation"?}` | `JobStartReply`: `{"id"}` | Starts long work on the machine and answers at once ([below](#long-work-on-the-machine)) |
+| `toolchains_overview` | none | `ToolchainsOverviewReply`: `{"problem"?, "projectImages", "repos", "repoFileImages", "baseImages", "catalog"}` | What the jobs of each entry of `projects:` find installed, the images with it, and all that can be installed ([below](#toolchains)) |
+| `toolchains_inspect` | optional `{"project"?, "ref"?}` (absent = every repository that `projects:` names, at its default branch) | `ToolchainsInspectReply`: `{"repos"}` | Reads the files of these repositories on their forges, and says which tools they need and the config lacks |
+| `job_start` | `{"kind", "runtime"?, "method"?, "image"?, "part"?, "arguments"?, "timeoutSeconds"?, "scope"?, "confirmation"?, "path"?, "job"?}` | `JobStartReply`: `{"id"}` | Starts long work on the machine and answers at once ([below](#long-work-on-the-machine)) |
 | `job_status` | optional `{"id"?, "afterLine"?}` (absent = the newest, from its first line) | `JobStatusReply` or none | How far it is, and its output after a line; no payload when there was no job yet. Any other id is an error |
 | `job_cancel` | `{"id"}` | none | Asks it to end and does not wait. One that has ended stays as it is. Any other id is an error |
 
@@ -249,6 +252,30 @@ registry that does not answer. `message` is for the user: `Pinned to sha256:…`
 - **`options` and `installOptions`:** the same ways to install the tool, the best one first. `method` is what `kinhin setup repair docker --method` takes. `command` is absent when only the user can
   install it, from `manualURL`. `needsHomebrew` belongs to `command`; `homebrew` in the answer says whether it is there. `needsTerminal`: it asks for a password.
 
+### Toolchains
+
+`toolchains_overview` asks no forge. It answers without an engine too.
+
+- **`repos`:** a `ToolchainsProject` for each entry of `projects:` in its order, and a last one without a `pattern` for every other repository. `source` says what the jobs
+  get: `repoFile` for what the repository's own file says at the branch or tag of the job, `project` for the `specs`, `brew` and `stacks` of the entry, `none` for the plain
+  `baseImage`. An entry with `repoFile` can have `specs` too: they count for a repository without such a file.
+- **`images`:** each has a `name`, its `contents` and a `state`: `ready` (with `sizeGB` when Tart says it), `building`, `missing` (made before the first job that needs it),
+  `failed` with a `problem`, or `unclear` with one when Tart did not say which images there are. An entry with `shareCache` has an image
+  for each repository, so it lists none before the first job.
+- **`repoFileImages`:** images that no entry has by itself, which is what a repository's own file asked for.
+- **`projectImages`:** false where no job runs in a Tart VM. Then no image is made for a project.
+- **`catalog`:** `category` is `languages`, `javascript`, `build`, `cloud` or `stacks`. `spec` is what to write into the config, and `defaultVersion` the version it then has.
+- **`problem`:** the config does not load. Only `catalog` has something in it then.
+
+`toolchains_inspect` takes seconds, or minutes for many repositories.
+
+- **Who is asked:** only accounts whose scope covers the repository, with their stored tokens. `account` is the one that read it.
+- **Bounds:** 100 repositories, 120 files of 256 KiB for each, and 100 seconds for all of it. What is left out has a `problem` and can be asked for by its name in `project`.
+- **What comes out of a file:** names of the catalog, versions, and quotes on one line for `findings` and `unmatched`. Whoever can push to a repository wrote them: show them as text.
+- **`recommended` and `missing`:** what the files need, and what of it `declared` does not have in any version. `recommendedYaml` is a file for the repository, empty when it needs nothing.
+- **`problem`** is why a repository was not read; the others are there all the same. `repoFileProblem` is what is wrong in its own config file. `advice` is about Xcode, which is no toolchain.
+- **An error** is only a config that does not load, a `project` that no entry is about, or a `ref` that is no name.
+
 ### Long work on the machine
 A request may take 120 seconds and an image build takes up to an hour, so `job_start` answers with an id and `job_status` tells the rest. A job here is work on this machine, not a CI job.
 
@@ -260,9 +287,10 @@ A request may take 120 seconds and an image build takes up to an hour, so `job_s
 | `install_sandbox` | `part?`: `engine`, the programs that sandboxed tasks need, or `users`, the sandbox users of a Mac; absent = `engine` | Installs what is missing and looks whether the sandbox works. When that takes root it installs nothing, and ends `failed` with the `command` for a terminal: always on Linux, and for `users`. On Windows and for what no installation helps with there is no `command` |
 | `run_command` | `arguments`: the program and its arguments, one string each. `timeoutSeconds?`: 1 to 21600; absent = 1800 | Runs one command in a sandbox of its own ([below](#one-command-in-the-sandbox)) |
 | `reset` | `scope`: `config`. `confirmation?`: the word `reset` | Deletes the config, the tokens, the logs and the state ([below](#a-reset-over-rpc)) |
+| `test_workflow` | `path`: the full path of a workflow file. `job?`: the id or name of one job, which then runs without those that it needs; absent = all | Runs the jobs of the file in Docker, as `kinhin workflow test` does ([below](#a-workflow-file)) |
 
-- **What a client can choose** is in this table. It never sends a path or an address, and a command only to `run_command`.
-- **A `kind` that this daemon does not have** is an error that names it: `this version of kinhin has no job 'make_video': it makes no videos`. So it is for `test_workflow`.
+- **What a client can choose** is in this table. It never sends an address, a command only to `run_command`, and a path only to `test_workflow`.
+- **A `kind` that this daemon does not have** is an error that names it: `this version of kinhin has no job 'make_video': it makes no videos`.
 - **One at a time.** A second `job_start` is an error that names the work that goes on. So is one that cannot work here: no Homebrew, a way to install that asks for a password, an image that the
   config does not have. What goes wrong later is a job with `state: failed`.
 - **`state`:** `running`, then `succeeded`, `failed` or `cancelled`. Ask again until it is not `running`; treat a value you do not know as ended. `endedAt` is there from then on.
@@ -284,6 +312,36 @@ A request may take 120 seconds and an image build takes up to an hour, so `job_s
   `job_cancel`, all that it started is gone before the state changes. Both outputs are in `lines`.
 - **On a Mac** whose administrator has not allowed tasks to run as the user, `command` is what allows it.
 - It leaves no run in the history of the tasks.
+
+### A workflow file
+`workflow_read` and `test_workflow` take the path of a file on the machine of the daemon. The rules are the same for both, and a file that breaks one is an error at once:
+
+- **Whose file:** the file and the folder of its project have to belong to the user of the daemon. A link counts as the file that it leads to. Windows does not tell kinhin the owner, so there only what the
+  user can read counts.
+- **Which folder is read:** the nearest folder around the file with a `.git`, or the one that the file is in. `folder` in the answer of `workflow_read` names it. The root of a disk, the home folder
+  and whatever holds it are refused, and so is a folder with more than 1,000,000 files or 16 GB.
+- **What is mounted: nothing.** Each job gets a new Docker container with a copy of that folder at `/kinhin-workspace`. The copy has all of it, also `.git` and files that git ignores, such as `.env`. A link
+  is copied as a link, so what it leads to outside the folder is not there. What a step writes stays in the container, which is removed after the job. **Tell the user:** the scripts of the file can read
+  the copy and reach the internet.
+- **How closed:** as the container of a `strict` runner: no access to this machine or its network, no tokens. If the fleet or any account of the config is `strict`, which is what counts without a word
+  about it, Docker also needs a kernel of its own for its containers. Docker on macOS and Windows has none, so the job then ends `failed` and nothing has run. `isolation: shared` for all of them allows it.
+- **The image** is `docker.image` of the config, or `kinhin-ci-linux`. One that is not there ends the job.
+- **The file** has at most 1 MiB and 500 jobs, and its nesting has a limit too.
+
+`workflow` in `JobStatusReply` is there for this `kind` only, also while the job goes on:
+
+| Member | Meaning |
+|---|---|
+| `path` | The path as `job_start` had it |
+| `jobs` | The jobs that were asked for, in the order in which they run: `id`, `name`, `state` (that of a pipeline step: `pending`, `running`, `succeeded`, `failed`, `skipped`, `cancelled`) and `durationSeconds?` once one ended |
+| `outcome?` | `succeeded`, `partial`, `failed` or `skipped` once all jobs are done. Absent before, after `job_cancel`, and when a job got no container |
+| `notices` | What the test left out or did in another way than a forge, in words. At most 200 |
+| `unsupportedSkips` | Each job or step that was skipped because kinhin cannot run it, with the reason |
+
+- **The end:** the job is `succeeded` only when `outcome` is. `partial` proves less than a pass, so it is `failed` too, and `problem` says so. A client that takes a partial result looks at `outcome`.
+- **The output** of the steps is in `lines`, masked, as `kinhin workflow test` shows it.
+- **After `job_cancel`** the container with all that runs in it is gone before the state changes.
+- What a test runs and what it skips: [workflow-testing.md](workflow-testing.md#kinhin-in-rust).
 
 ### A reset over RPC
 - **First the plan:** without `confirmation` the job changes nothing. Its `lines` are what `kinhin reset` shows before it asks, and it ends `succeeded`. Show them, and have the user type the word.
@@ -441,7 +499,7 @@ fails when the file is stale or does not match what the Swift encoders write, an
 | `replace_token` | `expected {"pat": "..."}` |
 | `replace_gitea_token`, `replace_forgejo_token` | `expected {"token": "..."}` |
 | `replace_account_token` | `expected {"account": "...", "token": "..."}` |
-| `job_start` | The six forms that it takes |
+| `job_start` | The seven forms that it takes |
 | `job_status` | `expected {"id"?: "...", "afterLine"?: 0}` |
 | `job_cancel` | `expected {"id": "..."}` |
 | `bench_start` | `expected benchmark options` (every non-optional `BenchmarkOptions` field is required) |

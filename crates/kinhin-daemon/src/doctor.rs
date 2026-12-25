@@ -104,13 +104,14 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     checks.extend(used.into_iter().flat_map(|(docker, health)| {
         docker::checks(exam.os, exam.host.arch, docker, health, exam.docker.image.as_ref())
     }));
+    let toolchain_cache = config.and_then(|config| toolchain_cache(&exam, config));
+    checks.extend(toolchain_cache.as_ref().map(|cache| cache_check(&exam, cache)));
     let not_checked = NOT_CHECKED.iter().chain(match exam.os {
         HostOs::MacOs => NOT_CHECKED_ON_A_MAC,
         HostOs::Linux | HostOs::Windows => &[],
     });
     // Nobody can look at the settings of a config that is not there, nor at a host mode whose settings are refused.
     let lacks_host = config.is_none_or(|config| config.uses_host() && exam.isolation.host.is_none());
-    let toolchain_cache = config.and_then(|config| toolchain_cache(&exam, config));
     let unknown = [
         (config.is_none(), "security"),
         (lacks_host, "hostRuntime"),
@@ -179,6 +180,18 @@ fn toolchain_cache(exam: &Exam, config: &Config) -> Option<DoctorReplyToolchainC
         shared_with_runners: config.projects.iter().any(|project| project.share_cache),
         total_bytes: i64::try_from(exam.toolchain_cache.unwrap_or(0)).unwrap_or(i64::MAX),
     })
+}
+
+/// The row about them. It is never bad: the engine makes the folder when it makes the first image for a project, so there
+/// is nothing to do, where Swift has `create_toolchain_cache`. `SetupStatusComputer.toolchainCacheCheck`.
+fn cache_check(exam: &Exam, cache: &DoctorReplyToolchainCache) -> DoctorReplyCheck {
+    let detail = match (exam.toolchain_cache.is_some(), cache.shared_with_runners) {
+        (true, true) => "host cache ready — projects with `share_cache: true` use it",
+        (true, false) => "host cache ready — a project uses it with `share_cache: true`",
+        (false, true) => "not created yet — the first image of a project with `share_cache: true` creates it",
+        (false, false) => "not needed — no project has `share_cache: true`",
+    };
+    check("toolchain-cache", "Shared toolchain cache", true, detail, None)
 }
 
 /// One row of the list. `action` is what Swift's app offers to repair it with.

@@ -25,6 +25,8 @@ mod task_edit;
 mod tasks;
 mod telemetry;
 mod terminal;
+mod toolchains;
 mod tools;
 mod transfer;
+mod workflow;
 mod world;

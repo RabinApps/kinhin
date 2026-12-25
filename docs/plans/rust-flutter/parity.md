@@ -37,7 +37,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | Swift feature | Package |
 |---|---|
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
-| The rest of the app's methods over RPC: the other kinds of `job_start`, `toolchains_overview`, `toolchains_inspect` and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
+| The rest of the app's methods over RPC: the other kinds of `job_start`, and what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | Done, not tried with a real release |
 | `issue`, and the support bundle (`doctor --bundle`) | Done |

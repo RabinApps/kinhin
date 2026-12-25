@@ -12,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::output::OutputWriter;
 use super::reset::Erasure;
+use super::workflow::WorkflowTest;
 use super::{Halt, JobOutput, SandboxPart, Subject, command, sandbox};
 use crate::tools::{ContainerSurvey, Installation};
 use crate::workshop::usual_container;
@@ -38,6 +39,7 @@ enum Task {
     SandboxUsers,
     Command(Box<TaskRunner>, OneCommand),
     Reset(Box<Erasure>),
+    Workflow(Box<WorkflowTest>),
 }
 
 /// What makes an image.
@@ -68,6 +70,10 @@ impl Workshop {
                 let erasure = Erasure::plan(self, daemon, scope, confirmation.as_deref()).await?;
                 let task = Task::Reset(Box::new(erasure));
                 Ok(Work::of(MachineJobKind::Reset, output, task))
+            }
+            MachineJob::TestWorkflow { path, job } => {
+                let task = Task::Workflow(Box::new(WorkflowTest::plan(self, path, job).await?));
+                Ok(Work::of(MachineJobKind::TestWorkflow, output, task))
             }
             MachineJob::Unknown(kind) => Err(Refusal::new(not_there(&kind))),
         }
@@ -195,7 +201,6 @@ fn order(images: &Images, runtime: RuntimeId, name: Option<&str>) -> Result<(Ima
 /// Why this version does no work of this `kind`.
 fn not_there(kind: &str) -> String {
     let why = match kind {
-        "test_workflow" => "it cannot run a workflow file by itself",
         "make_video" => "it makes no videos",
         _ => "it does not know such work",
     };
@@ -257,6 +262,7 @@ impl Work {
                 ended.map_err(Halt::from)
             }
             Task::Reset(erasure) => Box::pin(erasure.carry_out(&output, &cancel)).await,
+            Task::Workflow(test) => Box::pin(test.carry_out(&output, &cancel)).await,
         }
     }
 }

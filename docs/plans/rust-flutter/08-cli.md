@@ -43,9 +43,10 @@ as Swift's, so installing one replaces the other. What differs from Swift:
   which no other user can read at any moment, and which names the system it is on.
 - `issue` opens the page also on Windows, and on Linux when there is a desktop. It sends nothing.
 - `image` has `prepare`, `digest`, `update`, `list`, `delete`, `prune` and `rollback`, for Docker and, on a Mac, for Tart and Apple's `container`. `prepare` without `--docker` or `--container` makes the image
-  of the VMs, with Swift's `--image`, `--all`, `--source`, `--target` and `--linux`; it refuses `--project`
+  of the VMs, with Swift's `--image`, `--all`, `--source`, `--target`, `--linux` and `--project`
   ([what differs](05-runtimes-images.md#tart-images-in-rust)). Swift has `rollback` for Tart alone. `delete` and `prune` leave out a runtime that does not answer, with a
   warning, unless none answers. A config that is wrong ends each of them, where Swift goes on without it in the last three.
+- `workflow test` runs each job in Docker with a copy of the folder, where Swift runs the steps on the machine itself ([what differs](../../workflow-testing.md#kinhin-in-rust)).
 - `heal` without a daemon shows no old events, because they are read over the RPC.
 - `status --json` has `eta` while estimates are on. `telemetry` shows what the export does.
 - `reset` has the scopes `config`, `daemon` and `all`. It refuses `sandbox`, and says on a Mac that the VMs and the sandbox users stay: this version cannot remove
@@ -86,9 +87,17 @@ as Swift's, so installing one replaces the other. What differs from Swift:
   stand-ins for Homebrew, `apt-get` and `sudo`.
 - `setup status`, also as `setup-status`, shows the checks of `kinhin doctor` as Swift's list, with the same marks, words and commands. It creates no starter config, and has one more row, `daemon`: whether a
   fleet can start. `ready` is that of `doctor`, so an isolation that this machine cannot give counts too; when every row is good, the last line names `kinhin doctor`. Rows that Swift has and nobody can fill in
-  yet are named, as `not checked:` and in `notChecked`: `host-agent`, `docker-provision-script` and `toolchain-cache`, and on a Mac also `clt`, `base-image` and `image-provision-script`.
-- `toolchains prune [--dry-run]` works ([what it does](05-runtimes-images.md#images-for-single-projects-in-rust)). Still missing: `toolchains` without a subcommand, with `--json` or `--project`,
-  `toolchains add`, `list-images`, `helper`, `detect` and `inspect`, and `image prepare --project`.
+  yet are named, as `not checked:` and in `notChecked`: `host-agent` and `docker-provision-script`, and on a Mac also `clt`, `base-image` and `image-provision-script`.
+- `toolchains` works without a daemon: alone, with `--json`, and with `--project OWNER/NAME [--ref REF]`; `detect`, `inspect`, `list-images`, `helper` and
+  `prune` ([what it does](05-runtimes-images.md#images-for-single-projects-in-rust)); and so does `image prepare --project OWNER/NAME [--ref REF]`. The documents are Swift's. The
+  exit codes are 0, 2 for a wrong command line, 3 when the config or the project is the problem, 4 for a forge or Tart. What differs:
+  - The file of a repository is read on GitHub, GitLab, Gitea and Forgejo. Swift only asks GitHub for `--project`. One that is too large or wrong is ignored with a warning, as for a job.
+  - An overview with a config that does not load says so on stderr. Swift shows it as one without projects.
+  - `list-images` and the documents show times in UTC.
+  - `helper` needs `--linux`: the images of macOS VMs do not have that command yet.
+  - `detect --write` follows no link inside the project, and the new file is only for its owner to read. `--json` and `--write` exclude each other.
+  - `inspect` has a line `ignored:` for a repository whose own file is wrong.
+- Still missing: `toolchains add`. It has to install on running instances of three runtimes and put a layer on their images, which the Rust runtimes have no way to do yet.
 
 ### The daemon on Windows
 

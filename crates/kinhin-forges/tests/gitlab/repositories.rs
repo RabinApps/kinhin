@@ -6,6 +6,9 @@ use kinhin_forges::Error;
 use crate::Connected;
 use crate::support::{Rig, requests, route, routes, server};
 
+/// As much as a config file may have.
+const LIMIT: usize = 16 * 1024;
+
 const TREE: &str = "GET /api/v4/projects/grp%2Fsub%2Fapi/repository/tree?recursive=true&ref=";
 
 /// `GET` of a file, whose path is encoded, in `acme/api`.
@@ -24,7 +27,9 @@ async fn projects_and_groups_can_be_picked() {
         ("GET /api/v4/groups", 200, r#"[{"id":3,"full_path":"acme"}]"#),
     ])
     .await;
-    let found = Rig::new().client("", &server.uri()).list_repositories().await.unwrap();
+    let client = Rig::new().client("", &server.uri());
+    assert_eq!(client.list_projects().await.unwrap(), ["acme/web", "acme/api"]);
+    let found = client.list_repositories().await.unwrap();
     let names: Vec<_> = found.iter().map(|it| it.full_name.as_str()).collect();
     assert_eq!(names, ["acme", "acme/api", "acme/web"]);
 
@@ -97,7 +102,7 @@ async fn a_file_is_read_whole_or_not_at_all() {
     })
     .await;
     let client = Rig::new().client("", &server.uri());
-    let read = |path| client.repository_file("acme/api", None, path);
+    let read = |path| client.repository_file("acme/api", None, path, LIMIT);
     assert!(matches!(read("a/big").await, Err(Error::ProjectFileTooLarge { .. })));
     assert!(matches!(read("secret").await, Err(error) if !matches!(error, Error::NotFound { .. })));
     assert_eq!(read("none").await.unwrap(), None);

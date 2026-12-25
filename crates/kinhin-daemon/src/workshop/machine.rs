@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -26,7 +26,7 @@ use kinhin_runtimes::{
     HostSettings, Launcher, SwapGate, system_interfaces,
 };
 
-use super::{ContainerFindings, DockerFindings, Outside, TartFindings, repositories};
+use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, repositories};
 use crate::installed::stable_path;
 use crate::{BoundedCache, JobOutput, Programs, ToolInstaller};
 
@@ -77,6 +77,13 @@ pub struct ThisMachine {
 }
 
 impl ThisMachine {
+    /// A folder on the disk of the support folder, which is not there yet when nobody has set anything up.
+    fn disk(&self) -> &Path {
+        let mut folders = self.support.ancestors();
+        let found = folders.find(|folder| self.os.metadata(folder).is_ok());
+        found.unwrap_or(&self.support)
+    }
+
     pub(super) fn docker_runtime(&self, docker: &Docker) -> DockerRuntime {
         self.containers(settings(docker, self.docker.clone()), self.naming.clone())
     }
@@ -132,11 +139,11 @@ impl ThisMachine {
 #[async_trait]
 impl Outside for ThisMachine {
     fn resources(&self) -> HostResources {
-        HostResources::measure(&*self.os, &self.support)
+        HostResources::measure(&*self.os, self.disk())
     }
 
     fn free_disk_gb(&self) -> u32 {
-        host::free_disk_gb(&*self.os, &self.support)
+        host::free_disk_gb(&*self.os, self.disk())
     }
 
     fn runtime(&self, docker: &Docker, reserve_disk_gb: u32) -> Arc<dyn Runtime> {
@@ -268,6 +275,10 @@ impl Outside for ThisMachine {
     async fn repositories(&self, account: &Account, token: Secret<String>) -> Result<Option<Vec<String>>, String> {
         let found = repositories::visible(self.forge_services(), account, token, None).await;
         found.map_err(|error| error.to_string())
+    }
+
+    fn reader(&self, account: &Account, token: Secret<String>) -> Result<Option<Arc<dyn Repositories>>, String> {
+        repositories::reader(self.forge_services(), account, token)
     }
 
     fn alerts(&self, read_token: Arc<ReadToken>, item: &'static str) -> Result<Arc<dyn Delivery>, alerts::Error> {

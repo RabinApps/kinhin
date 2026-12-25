@@ -11,6 +11,7 @@ mod reset;
 mod sandbox;
 mod watched;
 mod work;
+mod workflow;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -263,6 +264,7 @@ impl Job {
                 .map(|runtime| rpc::RuntimeId::from(runtime.as_str().to_owned())),
             started_at: self.started_at.into(),
             state,
+            workflow: self.output.workflow().clone(),
         }
     }
 }
@@ -276,6 +278,7 @@ pub(crate) const fn name(kind: &MachineJobKind) -> &'static str {
         MachineJobKind::InstallSandbox => "setting up the sandbox",
         MachineJobKind::RunCommand => "running a command",
         MachineJobKind::Reset => "a reset",
+        MachineJobKind::TestWorkflow => "testing a workflow",
         MachineJobKind::Unknown(_) => "long work",
     }
 }

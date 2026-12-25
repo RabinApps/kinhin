@@ -4,7 +4,7 @@
 //! task is given goes in on the standard input of its shell, and nothing of the host is shared with it.
 
 pub(super) mod files;
-mod script;
+pub(crate) mod script;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -283,9 +283,14 @@ impl DockerExecutor {
     }
 }
 
-#[async_trait]
-impl Executor for DockerExecutor {
-    async fn start(&self, attempt: Attempt, cancel: &CancellationToken) -> Result<Box<dyn Execution>, StartError> {
+impl DockerExecutor {
+    /// Starts the container of `attempt`, for whoever runs more than one command in it. It is there until
+    /// [`close`](DockerExecution::close).
+    pub(crate) async fn open(
+        &self,
+        attempt: Attempt,
+        cancel: &CancellationToken,
+    ) -> Result<DockerExecution, StartError> {
         if !attempt.task.network.is_empty() {
             let runtime = Some("docker".to_owned());
             return Err(refused(RuntimeProblem::NetworkUnsupported { runtime }));
@@ -310,14 +315,20 @@ impl Executor for DockerExecutor {
         if booted.is_err() {
             self.remove(&*place.runtime, &id).await;
         }
-        booted.map(|()| -> Box<dyn Execution> {
-            Box::new(DockerExecution {
-                executor: self.clone(),
-                place,
-                id,
-                attempt,
-            })
+        booted.map(|()| DockerExecution {
+            executor: self.clone(),
+            place,
+            id,
+            attempt,
         })
+    }
+}
+
+#[async_trait]
+impl Executor for DockerExecutor {
+    async fn start(&self, attempt: Attempt, cancel: &CancellationToken) -> Result<Box<dyn Execution>, StartError> {
+        let opened = self.open(attempt, cancel).await;
+        opened.map(|execution| -> Box<dyn Execution> { Box::new(execution) })
     }
 
     async fn sweep(&self) {
@@ -343,11 +354,43 @@ impl Executor for DockerExecutor {
 }
 
 /// One try in its container.
-struct DockerExecution {
+pub(crate) struct DockerExecution {
     executor: DockerExecutor,
     place: DockerPlace,
     id: InstanceId,
     attempt: Attempt,
+}
+
+impl DockerExecution {
+    /// The name of the container.
+    pub(crate) const fn id(&self) -> &InstanceId {
+        &self.id
+    }
+
+    /// `docker` with these arguments.
+    pub(crate) fn docker<A: Into<String>>(&self, arguments: impl IntoIterator<Item = A>) -> Command {
+        Command::new(&self.place.program, arguments)
+    }
+
+    /// Runs `command`, which [`docker`](Self::docker) began.
+    pub(crate) async fn stream(
+        &self,
+        command: &Command,
+        cancel: &CancellationToken,
+        on_text: &mut OnText<'_>,
+    ) -> Result<ShellResult, CommandError> {
+        self.executor.commands.stream(command, cancel, on_text).await
+    }
+
+    /// Why a command failed, masked and short.
+    pub(crate) fn excerpt(&self, result: &ShellResult) -> String {
+        self.executor.excerpt(result)
+    }
+
+    /// Removes the container with all that runs in it. One that cannot be removed is logged, and a later sweep tries again.
+    pub(crate) async fn close(&self) {
+        self.executor.remove(&*self.place.runtime, &self.id).await;
+    }
 }
 
 #[async_trait]
@@ -394,7 +437,7 @@ impl Execution for DockerExecution {
     }
 
     async fn destroy(&self) -> Result<(), String> {
-        self.executor.remove(&*self.place.runtime, &self.id).await;
+        self.close().await;
         Ok(())
     }
 }

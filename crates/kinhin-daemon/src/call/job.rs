@@ -8,8 +8,9 @@ use kinhin_schema::rpc::{
 use super::Call;
 use crate::{InstallableTool, ResetScope, SandboxPart};
 
-/// Work on this machine that takes longer than a call may. It says what to do by names that the daemon knows, never by a path
-/// or an address. Only what [`RunCommand`](Self::RunCommand) runs is the client's own, and that never leaves its sandbox.
+/// Work on this machine that takes longer than a call may. It says what to do by names that the daemon knows, never by an
+/// address. Only what [`RunCommand`](Self::RunCommand) runs is the client's own, and that never leaves its sandbox. Only
+/// [`TestWorkflow`](Self::TestWorkflow) names a path, and what it finds there runs in containers that get a copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MachineJob {
     /// Installs a tool that runs jobs, unless it is there.
@@ -46,6 +47,13 @@ pub enum MachineJob {
         scope: ResetScope,
         /// The word that `kinhin reset` asks for. Without it nothing is changed.
         confirmation: Option<String>,
+    },
+    /// Runs the jobs of a workflow file, each in a container of its own.
+    TestWorkflow {
+        /// The absolute path of the file.
+        path: String,
+        /// The only job to run, by its id or name.
+        job: Option<String>,
     },
     /// Something with this name, which this version cannot do.
     Unknown(String),
@@ -84,6 +92,10 @@ pub(super) fn start(asked: JobStartRequest) -> Option<Call> {
         MachineJobKind::Reset => MachineJob::Reset {
             scope: ResetScope::named(&asked.scope?)?,
             confirmation: asked.confirmation,
+        },
+        MachineJobKind::TestWorkflow => MachineJob::TestWorkflow {
+            path: asked.path?,
+            job: asked.job,
         },
         MachineJobKind::Unknown(kind) => MachineJob::Unknown(kind),
     };

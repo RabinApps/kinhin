@@ -1,0 +1,40 @@
+//! The command line of `workflow`.
+
+use std::path::PathBuf;
+
+use clap::{Args, Subcommand};
+
+/// What to do with a workflow file.
+#[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum WorkflowCommand {
+    /// Run the scripts of a workflow in Docker before you push it
+    ///
+    /// Each job gets a closed container with a copy of the project's folder. What its steps write stays there and goes with
+    /// it. No daemon and no token is used.
+    ///
+    /// Matrix jobs, other `uses:` actions than checkout and `if:` conditions that kinhin does not know are skipped. The
+    /// result is then "partial".
+    ///
+    /// Exits 0 when all passed, 1 when a job failed or the result is partial, 3 when something is wrong with the file, and 4
+    /// when there is no container.
+    Test(TestWorkflow),
+}
+
+/// Which workflow is tested, and how.
+#[derive(Args, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TestWorkflow {
+    /// The file, or the only workflow in .github/workflows of this folder
+    pub(crate) file: Option<PathBuf>,
+    /// Run only this job, without those that it needs
+    #[arg(long, value_name = "NAME")]
+    pub(crate) job: Option<String>,
+    /// Only list the jobs
+    #[arg(long)]
+    pub(crate) list: bool,
+    /// Accept a partial result with exit code 0. A failed job still exits 1
+    #[arg(long)]
+    pub(crate) lenient: bool,
+    /// Machine-readable output on stdout: the report, instead of what the steps print
+    #[arg(long)]
+    pub(crate) json: bool,
+}

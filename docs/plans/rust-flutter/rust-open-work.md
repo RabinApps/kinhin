@@ -85,7 +85,7 @@ These came from the [comparison with the Swift product](parity.md). X1 and X2 co
 | X4 Update | Done against a stand-in server: `kinhin update`, as [11](11-packaging-release.md#linux-and-windows) says. Still to do: a release that lists and signs the packages, the button in the app, and a run on Windows | `kinhin-core`, `kinhin-cli` |
 | X5 Support | Done: `issue`, the support bundle as `doctor --bundle`, `config export` and `import`, `keychain-verify`, and `setup repair` for Docker, Apple container and Tart ([what differs](08-cli.md#what-exists)). `setup status` shows what `doctor` checks. Still to do: its [last rows](08-cli.md#what-exists), and a run of `auth repair` and `setup repair` on a Mac | `kinhin-config`, `kinhin-cli` |
 | X6 Sandbox | The policy side of `Sandbox/`; the rest is in the helper ([09](09-macos-helper.md)) | `kinhin-features`, after R2 |
-| X7 Workflow, Mobile, Video | [07](07-features.md) | `kinhin-features`, after E5 |
+| X7 Workflow, Mobile, Video | [07](07-features.md). Done: the test of a workflow file, as `kinhin workflow test`, `workflow_read` and the job `test_workflow` | `kinhin-features`, after E5 |
 
 ### The methods for long work
 
@@ -97,7 +97,8 @@ button and no way to run one again but to start it anew. The names stay `job_*`,
 - **`prepare_image`** makes the images of Docker, Tart and Apple's `container`.
 - **`install_sandbox`, `run_command` and `reset`** are built too. The command runs through the executor of sandboxed tasks, because the CLI has no command for a single one, and a reset is only
   that of the config: the daemon cannot remove itself. The app lets the CLI beside it do all resets, which also works without a daemon.
-- **`test_workflow` and `make_video`** are refused by name: nothing in Rust runs a workflow file or makes a video ([X7](#5-wave-3-features-config-and-commands)).
+- **`test_workflow`** is built, with `workflow_read` for the sheet of the app. `app/lib` does not call them yet: `RpcPipelinesClient` and the kinds of `RpcJobsClient` lack them.
+- **`make_video`** is refused by name: nothing in Rust makes a video ([X7](#5-wave-3-features-config-and-commands)).
 - **Not tried yet:** a real Homebrew, a real `container` and a real Tart. The tests have stand-ins.
 - **For the app:** `app/lib` still has the types it expected. It has to take those of [rpc-rust.schema.json](../../schema/rpc-rust.schema.json).
 - Running a CI job again or cancelling it is the forge's work. Neither app offers it: `cancel_tasks`, `task_cancel` and `delete_vm` are what there is.

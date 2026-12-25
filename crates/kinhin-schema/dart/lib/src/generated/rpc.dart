@@ -68,8 +68,11 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.taskSave, gated: true, request: PayloadSpec('TaskSaveRequest', optional: false), response: PayloadSpec('TaskSaveReply', optional: false)),
   MethodSpec(RpcMethod.taskSetEnabled, gated: true, request: PayloadSpec('TaskEnabledRequest', optional: false)),
   MethodSpec(RpcMethod.telemetryStatus, gated: false, response: PayloadSpec('TelemetryStatus', optional: false)),
+  MethodSpec(RpcMethod.toolchainsInspect, gated: false, request: PayloadSpec('ToolchainsInspectRequest', optional: true), response: PayloadSpec('ToolchainsInspectReply', optional: false)),
+  MethodSpec(RpcMethod.toolchainsOverview, gated: false, response: PayloadSpec('ToolchainsOverviewReply', optional: false)),
   MethodSpec(RpcMethod.undrain, gated: true),
   MethodSpec(RpcMethod.unpinQueuedJob, gated: true, request: PayloadSpec('QueuedJobRequest', optional: false)),
+  MethodSpec(RpcMethod.workflowRead, gated: false, request: PayloadSpec('WorkflowReadRequest', optional: false), response: PayloadSpec('WorkflowReadReply', optional: false)),
 ];
 
 /// `AccountTokenReplaceRequest`.
@@ -4329,9 +4332,11 @@ final class JobStartRequest {
     this.arguments,
     this.confirmation,
     this.image,
+    this.job,
     required this.kind,
     this.method,
     this.part,
+    this.path,
     this.runtime,
     this.scope,
     this.timeoutSeconds,
@@ -4345,9 +4350,11 @@ final class JobStartRequest {
       arguments: readOptional(object, 'arguments', listOf(readString)),
       confirmation: readOptional(object, 'confirmation', readString),
       image: readOptional(object, 'image', readString),
+      job: readOptional(object, 'job', readString),
       kind: readField(object, 'kind', MachineJobKind.fromJson),
       method: readOptional(object, 'method', readString),
       part: readOptional(object, 'part', SandboxPart.fromJson),
+      path: readOptional(object, 'path', readString),
       runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
       scope: readOptional(object, 'scope', readString),
       timeoutSeconds: readOptional(object, 'timeoutSeconds', readInt),
@@ -4363,6 +4370,9 @@ final class JobStartRequest {
   /// `image`.
   final String? image;
 
+  /// `job`.
+  final String? job;
+
   /// `kind`.
   final MachineJobKind kind;
 
@@ -4371,6 +4381,9 @@ final class JobStartRequest {
 
   /// `part`.
   final SandboxPart? part;
+
+  /// `path`.
+  final String? path;
 
   /// `runtime`.
   final RuntimeId? runtime;
@@ -4386,9 +4399,11 @@ final class JobStartRequest {
     'arguments': ?arguments,
     'confirmation': ?confirmation,
     'image': ?image,
+    'job': ?job,
     'kind': kind,
     'method': ?method,
     'part': ?part,
+    'path': ?path,
     'runtime': ?runtime,
     'scope': ?scope,
     'timeoutSeconds': ?timeoutSeconds,
@@ -4411,6 +4426,7 @@ final class JobStatusReply {
     this.runtime,
     required this.startedAt,
     required this.state,
+    this.workflow,
   });
 
   /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
@@ -4430,6 +4446,7 @@ final class JobStatusReply {
       runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
       startedAt: readField(object, 'startedAt', Iso8601Date.fromJson),
       state: readField(object, 'state', MachineJobState.fromJson),
+      workflow: readOptional(object, 'workflow', WorkflowTestStatus.fromJson),
     );
   }
 
@@ -4469,6 +4486,9 @@ final class JobStatusReply {
   /// `state`.
   final MachineJobState state;
 
+  /// `workflow`.
+  final WorkflowTestStatus? workflow;
+
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'command': ?command,
@@ -4483,6 +4503,7 @@ final class JobStatusReply {
     'runtime': ?runtime,
     'startedAt': startedAt,
     'state': state,
+    'workflow': ?workflow,
   };
 }
 
@@ -4588,9 +4609,11 @@ extension type const MachineJobKind(String raw) {
   static const runCommand = MachineJobKind('run_command');
   /// `reset`.
   static const reset = MachineJobKind('reset');
+  /// `test_workflow`.
+  static const testWorkflow = MachineJobKind('test_workflow');
 
   /// Every value this version knows.
-  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset];
+  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -5344,9 +5367,15 @@ extension type const RpcMethod(String raw) {
   static const taskSave = RpcMethod('task_save');
   /// `task_set_enabled`.
   static const taskSetEnabled = RpcMethod('task_set_enabled');
+  /// `toolchains_inspect`.
+  static const toolchainsInspect = RpcMethod('toolchains_inspect');
+  /// `toolchains_overview`.
+  static const toolchainsOverview = RpcMethod('toolchains_overview');
+  /// `workflow_read`.
+  static const workflowRead = RpcMethod('workflow_read');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, workflowRead];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -7361,6 +7390,554 @@ final class ToolchainBenchRow {
   };
 }
 
+/// `ToolchainsBaseImage`.
+final class ToolchainsBaseImage {
+  /// Creates the value from its fields.
+  const ToolchainsBaseImage({
+    required this.name,
+    required this.runtime,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsBaseImage.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsBaseImage(
+      name: readField(object, 'name', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'runtime': runtime,
+  };
+}
+
+/// `ToolchainsCatalogEntry`.
+final class ToolchainsCatalogEntry {
+  /// Creates the value from its fields.
+  const ToolchainsCatalogEntry({
+    required this.category,
+    this.defaultVersion,
+    required this.id,
+    required this.linux,
+    required this.macos,
+    required this.requires,
+    required this.spec,
+    required this.summary,
+    required this.takesVersion,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsCatalogEntry.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsCatalogEntry(
+      category: readField(object, 'category', readString),
+      defaultVersion: readOptional(object, 'defaultVersion', readString),
+      id: readField(object, 'id', readString),
+      linux: readField(object, 'linux', readBool),
+      macos: readField(object, 'macos', readBool),
+      requires: readField(object, 'requires', listOf(readString)),
+      spec: readField(object, 'spec', readString),
+      summary: readField(object, 'summary', readString),
+      takesVersion: readField(object, 'takesVersion', readBool),
+    );
+  }
+
+  /// `category`.
+  final String category;
+
+  /// `defaultVersion`.
+  final String? defaultVersion;
+
+  /// `id`.
+  final String id;
+
+  /// `linux`.
+  final bool linux;
+
+  /// `macos`.
+  final bool macos;
+
+  /// `requires`.
+  final List<String> requires;
+
+  /// `spec`.
+  final String spec;
+
+  /// `summary`.
+  final String summary;
+
+  /// `takesVersion`.
+  final bool takesVersion;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'category': category,
+    'defaultVersion': ?defaultVersion,
+    'id': id,
+    'linux': linux,
+    'macos': macos,
+    'requires': requires,
+    'spec': spec,
+    'summary': summary,
+    'takesVersion': takesVersion,
+  };
+}
+
+/// `ToolchainsFinding`.
+final class ToolchainsFinding {
+  /// Creates the value from its fields.
+  const ToolchainsFinding({
+    required this.reason,
+    required this.source,
+    required this.spec,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsFinding.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsFinding(
+      reason: readField(object, 'reason', readString),
+      source: readField(object, 'source', readString),
+      spec: readField(object, 'spec', readString),
+    );
+  }
+
+  /// `reason`.
+  final String reason;
+
+  /// `source`.
+  final String source;
+
+  /// `spec`.
+  final String spec;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'reason': reason,
+    'source': source,
+    'spec': spec,
+  };
+}
+
+/// `ToolchainsImage`.
+final class ToolchainsImage {
+  /// Creates the value from its fields.
+  const ToolchainsImage({
+    required this.contents,
+    this.lastUsed,
+    required this.name,
+    this.problem,
+    this.sizeGb,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsImage.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsImage(
+      contents: readField(object, 'contents', readString),
+      lastUsed: readOptional(object, 'lastUsed', ReferenceDate.fromJson),
+      name: readField(object, 'name', readString),
+      problem: readOptional(object, 'problem', readString),
+      sizeGb: readOptional(object, 'sizeGB', readInt),
+      state: readField(object, 'state', ToolchainsImageState.fromJson),
+    );
+  }
+
+  /// `contents`.
+  final String contents;
+
+  /// `lastUsed`.
+  final ReferenceDate? lastUsed;
+
+  /// `name`.
+  final String name;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `sizeGB`.
+  final int? sizeGb;
+
+  /// `state`.
+  final ToolchainsImageState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'contents': contents,
+    'lastUsed': ?lastUsed,
+    'name': name,
+    'problem': ?problem,
+    'sizeGB': ?sizeGb,
+    'state': state,
+  };
+}
+
+/// `ToolchainsImageState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ToolchainsImageState(String raw) {
+  /// Reads the JSON form.
+  factory ToolchainsImageState.fromJson(Object? json) => ToolchainsImageState(readString(json));
+
+  /// `ready`.
+  static const ready = ToolchainsImageState('ready');
+  /// `building`.
+  static const building = ToolchainsImageState('building');
+  /// `missing`.
+  static const missing = ToolchainsImageState('missing');
+  /// `failed`.
+  static const failed = ToolchainsImageState('failed');
+  /// `unclear`.
+  static const unclear = ToolchainsImageState('unclear');
+
+  /// Every value this version knows.
+  static const List<ToolchainsImageState> known = [ready, building, missing, failed, unclear];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `ToolchainsInspectReply`.
+final class ToolchainsInspectReply {
+  /// Creates the value from its fields.
+  const ToolchainsInspectReply({
+    required this.repos,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsInspectReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsInspectReply(
+      repos: readField(object, 'repos', listOf(ToolchainsInspection.fromJson)),
+    );
+  }
+
+  /// `repos`.
+  final List<ToolchainsInspection> repos;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'repos': repos,
+  };
+}
+
+/// `ToolchainsInspectRequest`.
+final class ToolchainsInspectRequest {
+  /// Creates the value from its fields.
+  const ToolchainsInspectRequest({
+    this.project,
+    this.ref,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsInspectRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsInspectRequest(
+      project: readOptional(object, 'project', readString),
+      ref: readOptional(object, 'ref', readString),
+    );
+  }
+
+  /// `project`.
+  final String? project;
+
+  /// `ref`.
+  final String? ref;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'project': ?project,
+    'ref': ?ref,
+  };
+}
+
+/// `ToolchainsInspection`.
+final class ToolchainsInspection {
+  /// Creates the value from its fields.
+  const ToolchainsInspection({
+    this.account,
+    this.advice,
+    required this.declared,
+    required this.findings,
+    required this.hasRepoFile,
+    required this.missing,
+    required this.pattern,
+    this.problem,
+    required this.recommended,
+    required this.recommendedYaml,
+    this.repoFileProblem,
+    required this.repository,
+    required this.unmatched,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsInspection.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsInspection(
+      account: readOptional(object, 'account', readString),
+      advice: readOptional(object, 'advice', readString),
+      declared: readField(object, 'declared', ToolchainsSet.fromJson),
+      findings: readField(object, 'findings', listOf(ToolchainsFinding.fromJson)),
+      hasRepoFile: readField(object, 'hasRepoFile', readBool),
+      missing: readField(object, 'missing', ToolchainsSet.fromJson),
+      pattern: readField(object, 'pattern', readString),
+      problem: readOptional(object, 'problem', readString),
+      recommended: readField(object, 'recommended', ToolchainsSet.fromJson),
+      recommendedYaml: readField(object, 'recommendedYaml', readString),
+      repoFileProblem: readOptional(object, 'repoFileProblem', readString),
+      repository: readField(object, 'repository', readString),
+      unmatched: readField(object, 'unmatched', listOf(readString)),
+    );
+  }
+
+  /// `account`.
+  final String? account;
+
+  /// `advice`.
+  final String? advice;
+
+  /// `declared`.
+  final ToolchainsSet declared;
+
+  /// `findings`.
+  final List<ToolchainsFinding> findings;
+
+  /// `hasRepoFile`.
+  final bool hasRepoFile;
+
+  /// `missing`.
+  final ToolchainsSet missing;
+
+  /// `pattern`.
+  final String pattern;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `recommended`.
+  final ToolchainsSet recommended;
+
+  /// `recommendedYaml`.
+  final String recommendedYaml;
+
+  /// `repoFileProblem`.
+  final String? repoFileProblem;
+
+  /// `repository`.
+  final String repository;
+
+  /// `unmatched`.
+  final List<String> unmatched;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'account': ?account,
+    'advice': ?advice,
+    'declared': declared,
+    'findings': findings,
+    'hasRepoFile': hasRepoFile,
+    'missing': missing,
+    'pattern': pattern,
+    'problem': ?problem,
+    'recommended': recommended,
+    'recommendedYaml': recommendedYaml,
+    'repoFileProblem': ?repoFileProblem,
+    'repository': repository,
+    'unmatched': unmatched,
+  };
+}
+
+/// `ToolchainsOverviewReply`.
+final class ToolchainsOverviewReply {
+  /// Creates the value from its fields.
+  const ToolchainsOverviewReply({
+    required this.baseImages,
+    required this.catalog,
+    this.problem,
+    required this.projectImages,
+    required this.repoFileImages,
+    required this.repos,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsOverviewReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsOverviewReply(
+      baseImages: readField(object, 'baseImages', listOf(ToolchainsBaseImage.fromJson)),
+      catalog: readField(object, 'catalog', listOf(ToolchainsCatalogEntry.fromJson)),
+      problem: readOptional(object, 'problem', readString),
+      projectImages: readField(object, 'projectImages', readBool),
+      repoFileImages: readField(object, 'repoFileImages', listOf(ToolchainsImage.fromJson)),
+      repos: readField(object, 'repos', listOf(ToolchainsProject.fromJson)),
+    );
+  }
+
+  /// `baseImages`.
+  final List<ToolchainsBaseImage> baseImages;
+
+  /// `catalog`.
+  final List<ToolchainsCatalogEntry> catalog;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `projectImages`.
+  final bool projectImages;
+
+  /// `repoFileImages`.
+  final List<ToolchainsImage> repoFileImages;
+
+  /// `repos`.
+  final List<ToolchainsProject> repos;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'baseImages': baseImages,
+    'catalog': catalog,
+    'problem': ?problem,
+    'projectImages': projectImages,
+    'repoFileImages': repoFileImages,
+    'repos': repos,
+  };
+}
+
+/// `ToolchainsProject`.
+final class ToolchainsProject {
+  /// Creates the value from its fields.
+  const ToolchainsProject({
+    this.baseImage,
+    required this.brew,
+    required this.images,
+    this.pattern,
+    required this.shareCache,
+    required this.source,
+    required this.specs,
+    required this.stacks,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsProject.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsProject(
+      baseImage: readOptional(object, 'baseImage', readString),
+      brew: readField(object, 'brew', listOf(readString)),
+      images: readField(object, 'images', listOf(ToolchainsImage.fromJson)),
+      pattern: readOptional(object, 'pattern', readString),
+      shareCache: readField(object, 'shareCache', readBool),
+      source: readField(object, 'source', ToolchainsSource.fromJson),
+      specs: readField(object, 'specs', listOf(readString)),
+      stacks: readField(object, 'stacks', listOf(readString)),
+    );
+  }
+
+  /// `baseImage`.
+  final String? baseImage;
+
+  /// `brew`.
+  final List<String> brew;
+
+  /// `images`.
+  final List<ToolchainsImage> images;
+
+  /// `pattern`.
+  final String? pattern;
+
+  /// `shareCache`.
+  final bool shareCache;
+
+  /// `source`.
+  final ToolchainsSource source;
+
+  /// `specs`.
+  final List<String> specs;
+
+  /// `stacks`.
+  final List<String> stacks;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'baseImage': ?baseImage,
+    'brew': brew,
+    'images': images,
+    'pattern': ?pattern,
+    'shareCache': shareCache,
+    'source': source,
+    'specs': specs,
+    'stacks': stacks,
+  };
+}
+
+/// `ToolchainsSet`.
+final class ToolchainsSet {
+  /// Creates the value from its fields.
+  const ToolchainsSet({
+    required this.specs,
+    required this.stacks,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ToolchainsSet.fromJson(Object? json) {
+    final object = readObject(json);
+    return ToolchainsSet(
+      specs: readField(object, 'specs', listOf(readString)),
+      stacks: readField(object, 'stacks', listOf(readString)),
+    );
+  }
+
+  /// `specs`.
+  final List<String> specs;
+
+  /// `stacks`.
+  final List<String> stacks;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'specs': specs,
+    'stacks': stacks,
+  };
+}
+
+/// `ToolchainsSource`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const ToolchainsSource(String raw) {
+  /// Reads the JSON form.
+  factory ToolchainsSource.fromJson(Object? json) => ToolchainsSource(readString(json));
+
+  /// `repoFile`.
+  static const repoFile = ToolchainsSource('repoFile');
+  /// `project`.
+  static const project = ToolchainsSource('project');
+  /// `none`.
+  static const none = ToolchainsSource('none');
+
+  /// Every value this version knows.
+  static const List<ToolchainsSource> known = [repoFile, project, none];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
 /// `VMDeleteRequest`.
 final class VmDeleteRequest {
   /// Creates the value from its fields.
@@ -7595,5 +8172,237 @@ final class VmRecord {
     'unattributedReason': ?unattributedReason,
     'updatedAt': updatedAt,
     'usage': ?usage,
+  };
+}
+
+/// `WorkflowReadJob`.
+final class WorkflowReadJob {
+  /// Creates the value from its fields.
+  const WorkflowReadJob({
+    required this.id,
+    required this.name,
+    required this.runsOn,
+    required this.steps,
+    this.unsupported,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory WorkflowReadJob.fromJson(Object? json) {
+    final object = readObject(json);
+    return WorkflowReadJob(
+      id: readField(object, 'id', readString),
+      name: readField(object, 'name', readString),
+      runsOn: readField(object, 'runsOn', readString),
+      steps: readField(object, 'steps', readInt),
+      unsupported: readOptional(object, 'unsupported', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// `name`.
+  final String name;
+
+  /// `runsOn`.
+  final String runsOn;
+
+  /// `steps`.
+  final int steps;
+
+  /// `unsupported`.
+  final String? unsupported;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'runsOn': runsOn,
+    'steps': steps,
+    'unsupported': ?unsupported,
+  };
+}
+
+/// `WorkflowReadReply`.
+final class WorkflowReadReply {
+  /// Creates the value from its fields.
+  const WorkflowReadReply({
+    required this.folder,
+    required this.jobs,
+    required this.name,
+    required this.path,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory WorkflowReadReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return WorkflowReadReply(
+      folder: readField(object, 'folder', readString),
+      jobs: readField(object, 'jobs', listOf(WorkflowReadJob.fromJson)),
+      name: readField(object, 'name', readString),
+      path: readField(object, 'path', readString),
+    );
+  }
+
+  /// `folder`.
+  final String folder;
+
+  /// `jobs`.
+  final List<WorkflowReadJob> jobs;
+
+  /// `name`.
+  final String name;
+
+  /// `path`.
+  final String path;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'folder': folder,
+    'jobs': jobs,
+    'name': name,
+    'path': path,
+  };
+}
+
+/// `WorkflowReadRequest`.
+final class WorkflowReadRequest {
+  /// Creates the value from its fields.
+  const WorkflowReadRequest({
+    required this.path,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory WorkflowReadRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return WorkflowReadRequest(
+      path: readField(object, 'path', readString),
+    );
+  }
+
+  /// `path`.
+  final String path;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'path': path,
+  };
+}
+
+/// `WorkflowTestJob`.
+final class WorkflowTestJob {
+  /// Creates the value from its fields.
+  const WorkflowTestJob({
+    this.durationSeconds,
+    required this.id,
+    required this.name,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory WorkflowTestJob.fromJson(Object? json) {
+    final object = readObject(json);
+    return WorkflowTestJob(
+      durationSeconds: readOptional(object, 'durationSeconds', readInt),
+      id: readField(object, 'id', readString),
+      name: readField(object, 'name', readString),
+      state: readField(object, 'state', PipelineStepState.fromJson),
+    );
+  }
+
+  /// `durationSeconds`.
+  final int? durationSeconds;
+
+  /// `id`.
+  final String id;
+
+  /// `name`.
+  final String name;
+
+  /// `state`.
+  final PipelineStepState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'durationSeconds': ?durationSeconds,
+    'id': id,
+    'name': name,
+    'state': state,
+  };
+}
+
+/// `WorkflowTestOutcome`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const WorkflowTestOutcome(String raw) {
+  /// Reads the JSON form.
+  factory WorkflowTestOutcome.fromJson(Object? json) => WorkflowTestOutcome(readString(json));
+
+  /// `succeeded`.
+  static const succeeded = WorkflowTestOutcome('succeeded');
+  /// `partial`.
+  static const partial = WorkflowTestOutcome('partial');
+  /// `failed`.
+  static const failed = WorkflowTestOutcome('failed');
+  /// `skipped`.
+  static const skipped = WorkflowTestOutcome('skipped');
+
+  /// Every value this version knows.
+  static const List<WorkflowTestOutcome> known = [succeeded, partial, failed, skipped];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `WorkflowTestStatus`.
+final class WorkflowTestStatus {
+  /// Creates the value from its fields.
+  const WorkflowTestStatus({
+    required this.jobs,
+    required this.notices,
+    this.outcome,
+    required this.path,
+    required this.unsupportedSkips,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory WorkflowTestStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return WorkflowTestStatus(
+      jobs: readField(object, 'jobs', listOf(WorkflowTestJob.fromJson)),
+      notices: readField(object, 'notices', listOf(readString)),
+      outcome: readOptional(object, 'outcome', WorkflowTestOutcome.fromJson),
+      path: readField(object, 'path', readString),
+      unsupportedSkips: readField(object, 'unsupportedSkips', listOf(readString)),
+    );
+  }
+
+  /// `jobs`.
+  final List<WorkflowTestJob> jobs;
+
+  /// `notices`.
+  final List<String> notices;
+
+  /// `outcome`.
+  final WorkflowTestOutcome? outcome;
+
+  /// `path`.
+  final String path;
+
+  /// `unsupportedSkips`.
+  final List<String> unsupportedSkips;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'jobs': jobs,
+    'notices': notices,
+    'outcome': ?outcome,
+    'path': path,
+    'unsupportedSkips': unsupportedSkips,
   };
 }

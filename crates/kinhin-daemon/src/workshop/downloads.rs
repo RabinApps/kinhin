@@ -103,6 +103,14 @@ impl Workshop {
         // It fails only when the process ends.
         work.await.unwrap_or(Ok(CachePrune::default()))
     }
+
+    /// The bytes of these downloads.
+    pub async fn downloads_size(&self) -> u64 {
+        let cache = ToolchainCache::new(self.paths.default_toolchain_cache());
+        let size = spawn_blocking(move || cache.size()).await;
+        // It fails only when the process ends.
+        size.ok().flatten().unwrap_or_default()
+    }
 }
 
 #[cfg(test)]

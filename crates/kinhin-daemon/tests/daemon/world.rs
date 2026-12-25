@@ -1,6 +1,7 @@
 //! A daemon with a fake Docker and a fake Gitea, in a folder of its own.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
+use std::future::pending;
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,8 +19,8 @@ use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     BoundedCache, Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram,
-    HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Stream, TartFindings, Terminal,
-    ThisMachine, ToolInstaller, Workshop,
+    HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Repositories, RepositoryFile, Stream,
+    TartFindings, Terminal, ThisMachine, ToolInstaller, Workshop,
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
@@ -84,6 +85,8 @@ pub struct TestOutside {
     pub programs: Mutex<Programs>,
     /// What each token sees on its forge, or why it sees nothing.
     pub repositories: Mutex<Result<Option<Vec<String>>, String>>,
+    /// The files of repositories, for each account, or why they cannot be read.
+    pub files: Mutex<BTreeMap<String, Result<FakeRepositories, String>>>,
     /// Has the images of Docker, for a test that is about them.
     pub images: Mutex<Option<ThisMachine>>,
     /// Runs the containers of tasks.
@@ -110,6 +113,58 @@ pub fn mac() -> HostFacts {
             minor: 0,
             patch: 0,
         },
+    }
+}
+
+/// The repositories that an account sees.
+#[derive(Clone, Default)]
+pub struct FakeRepositories {
+    /// What it lists, if it does.
+    pub names: Option<Vec<String>>,
+    /// The files of each, by path. A repository that is not here cannot be read, and one without files has too many.
+    pub files: BTreeMap<String, BTreeMap<String, String>>,
+    /// Whether it never answers.
+    pub hangs: bool,
+}
+
+#[async_trait]
+impl Repositories for FakeRepositories {
+    async fn names(&self) -> Result<Vec<String>, String> {
+        if self.hangs {
+            pending::<()>().await;
+        }
+        self.names.clone().ok_or_else(|| "403 for a list".to_owned())
+    }
+
+    async fn paths(&self, repository: &str, git_ref: Option<&str>) -> Result<Option<Vec<String>>, String> {
+        if self.hangs {
+            pending::<()>().await;
+        }
+        let unknown = || format!("no {repository} at {git_ref:?}, says a-stored-token");
+        let files = self.files.get(repository).ok_or_else(unknown)?;
+        Ok((!files.is_empty()).then(|| files.keys().cloned().collect()))
+    }
+
+    async fn file(
+        &self,
+        repository: &str,
+        _git_ref: Option<&str>,
+        path: &str,
+        limit: usize,
+    ) -> Result<RepositoryFile, String> {
+        let unknown = || format!("no {repository}, says a-stored-token");
+        let files = self.files.get(repository).ok_or_else(unknown)?;
+        let Some(text) = files.get(path) else {
+            return Ok(RepositoryFile::Missing);
+        };
+        if text == "broken" {
+            return Err("500 for a file".to_owned());
+        }
+        Ok(if text.len() > limit {
+            RepositoryFile::TooLarge
+        } else {
+            RepositoryFile::Contents(text.clone().into_bytes())
+        })
     }
 }
 
@@ -225,6 +280,17 @@ impl Outside for TestOutside {
         let asked = (account.clone(), token.expose().clone());
         self.asked.lock().unwrap().push(asked);
         self.repositories.lock().unwrap().clone()
+    }
+
+    fn reader(&self, account: &Account, _token: Secret<String>) -> Result<Option<Arc<dyn Repositories>>, String> {
+        let files = self
+            .files
+            .lock()
+            .unwrap()
+            .get(account.name.as_str())
+            .cloned()
+            .transpose()?;
+        Ok(files.map(|files| -> Arc<dyn Repositories> { Arc::new(files) }))
     }
 
     fn tool_installer(&self) -> ToolInstaller {
@@ -456,6 +522,7 @@ impl World {
                 has_no_webhooks: AtomicBool::new(false),
                 programs: Mutex::default(),
                 repositories: Mutex::new(Ok(Some(vec!["acme/api".to_owned()]))),
+                files: Mutex::default(),
                 images: Mutex::default(),
                 asked: Mutex::default(),
                 tools: Mutex::new((mac(), Arc::new(|_| None))),

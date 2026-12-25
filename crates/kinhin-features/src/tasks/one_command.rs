@@ -124,25 +124,34 @@ impl OneCommand {
         // command of the shell, such as `eval`.
         let words: Vec<_> = arguments.iter().map(|argument| quoted(argument)).collect();
         Ok(Self(Task {
-            name: NAME.to_owned(),
-            run: format!("exec {}", words.join(" ")),
-            schedule: None,
             runtime: Some(TaskRuntime::Sandboxed),
-            image: None,
             isolation: TaskIsolation::Shared,
-            profile: SandboxProfile::Generic,
-            timeout,
-            retries: 0,
-            concurrency: TaskConcurrency::Allow,
-            missed: MissedRuns::Skip,
-            env: BTreeMap::new(),
-            secrets: BTreeMap::new(),
-            network: Vec::new(),
-            artifacts: Vec::new(),
-            allow_read: Vec::new(),
-            inspect_tls: false,
-            notify: false,
+            ..unlisted(NAME, format!("exec {}", words.join(" ")), timeout)
         }))
+    }
+}
+
+/// A task that no config names, with nothing but what it runs and the most seconds that it may take.
+pub(crate) fn unlisted(name: &str, run: String, timeout: i64) -> Task {
+    Task {
+        name: name.to_owned(),
+        run,
+        schedule: None,
+        runtime: None,
+        image: None,
+        isolation: TaskIsolation::Strict,
+        profile: SandboxProfile::Generic,
+        timeout,
+        retries: 0,
+        concurrency: TaskConcurrency::Allow,
+        missed: MissedRuns::Skip,
+        env: BTreeMap::new(),
+        secrets: BTreeMap::new(),
+        network: Vec::new(),
+        artifacts: Vec::new(),
+        allow_read: Vec::new(),
+        inspect_tls: false,
+        notify: false,
     }
 }
 

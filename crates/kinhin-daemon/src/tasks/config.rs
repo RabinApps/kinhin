@@ -91,27 +91,33 @@ impl TaskSource for ConfigFile {
 
 impl DockerSource for ConfigFile {
     fn place(&self, task: &Task) -> Result<DockerPlace, StartError> {
-        let refused = |problem| StartError::Refused(TaskProblem::Runtime { problem });
         let current = self.current();
-        let config = current
-            .map_err(|detail| refused(RuntimeProblem::ConfigUnreadable { detail }))?
-            .config;
-        let docker = config.docker.clone().unwrap_or_else(usual_docker);
-        let image = image_reference(task.image.as_ref().unwrap_or(&docker.image))?.to_owned();
-        let docker = Docker { image, ..docker };
-        let outside = &self.workshop.outside;
-        let total = room(&config, &docker, &outside.resources());
-        let total = total.map_err(|binding_constraint| refused(RuntimeProblem::NoRoom { binding_constraint }))?;
-        // It may be installed until the next try.
-        let missing = || StartError::Failed("Docker is not installed (docker was not found).".to_owned());
-        let program = outside.programs().docker.ok_or_else(missing)?;
-        let boot_timeout = u64::try_from(config.guest.boot_timeout).unwrap_or(0);
-        Ok(DockerPlace {
-            runtime: outside.task_runtime(&docker, task.isolation == TaskIsolation::Shared),
-            program,
-            image: docker.image,
-            boot_timeout: Duration::from_secs(boot_timeout),
-            total,
-        })
+        let config = current.map_err(|detail| refused(RuntimeProblem::ConfigUnreadable { detail }))?;
+        place(&self.workshop, &config.config, task)
     }
+}
+
+pub(super) const fn refused(problem: RuntimeProblem) -> StartError {
+    StartError::Refused(TaskProblem::Runtime { problem })
+}
+
+/// The containers for `task` with this `config`.
+pub(super) fn place(workshop: &Workshop, config: &Config, task: &Task) -> Result<DockerPlace, StartError> {
+    let docker = config.docker.clone().unwrap_or_else(usual_docker);
+    let image = image_reference(task.image.as_ref().unwrap_or(&docker.image))?.to_owned();
+    let docker = Docker { image, ..docker };
+    let outside = &workshop.outside;
+    let total = room(config, &docker, &outside.resources());
+    let total = total.map_err(|binding_constraint| refused(RuntimeProblem::NoRoom { binding_constraint }))?;
+    // It may be installed until the next try.
+    let missing = || StartError::Failed("Docker is not installed (docker was not found).".to_owned());
+    let program = outside.programs().docker.ok_or_else(missing)?;
+    let boot_timeout = u64::try_from(config.guest.boot_timeout).unwrap_or(0);
+    Ok(DockerPlace {
+        runtime: outside.task_runtime(&docker, task.isolation == TaskIsolation::Shared),
+        program,
+        image: docker.image,
+        boot_timeout: Duration::from_secs(boot_timeout),
+        total,
+    })
 }

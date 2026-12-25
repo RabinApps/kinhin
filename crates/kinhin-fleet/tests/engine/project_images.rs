@@ -170,6 +170,11 @@ async fn jobs_run_in_the_base_image_until_theirs_is_made(mode: Mode) {
     world.forge().queue(1);
     let first = world.until_one(VmPhase::Ready).await;
     world.until_baking().await;
+    let builds = world.engine.project_builds();
+    assert_eq!(
+        (builds.len(), builds[0].bake.name(), &builds[0].failure),
+        (1, go(), &None)
+    );
     assert_eq!(world.vm_images(), [None]);
     assert_eq!(world.notice().as_deref(), Some(BAKING));
     assert_eq!(world.engine.status().queued_jobs[0].image.as_deref(), Some("base"));
@@ -246,6 +251,9 @@ async fn an_image_that_cannot_be_made_costs_no_job(mode: Mode) {
     world.until_one(VmPhase::Ready).await;
     assert_eq!(world.vm_images(), [None]);
     assert!(world.logged(&format!("making the image {} failed: ", go())));
+    let builds = world.engine.project_builds();
+    assert_eq!((builds.len(), builds[0].bake.name()), (1, go()));
+    assert!(builds[0].failure.as_ref().unwrap().contains("panic"));
     if mode == Mode::Paused {
         // Not at once, but later.
         sleep(Duration::from_mins(9)).await;

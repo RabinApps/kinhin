@@ -71,6 +71,16 @@ pub fn analyze(os: &dyn Os, host: HostOs, images: &Images, path: &str) -> Result
     Ok(found.propose(path, name, images))
 }
 
+/// Which toolchains the project in the folder at `path` needs, which is absolute. `None` when there is no such folder. It
+/// blocks.
+#[must_use]
+pub fn detect_toolchains(os: &dyn Os, path: &str) -> Option<Detection> {
+    match source::open(os, path) {
+        Ok(Source::Folder(folder)) => Some(detect(&folder)),
+        Ok(Source::Script(_)) | Err(_) => None,
+    }
+}
+
 /// What the source says, whatever runs it.
 struct Found {
     is_folder: bool,

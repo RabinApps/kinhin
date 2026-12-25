@@ -67,7 +67,7 @@ async fn the_checklist_of_a_new_setup_shows_the_same_checks() {
         // Not the details: the free disk space changes between two commands.
         assert_eq!((names(&list), &list["ready"]), (names(&doctor), &doctor["ready"]));
         let gaps = list["notChecked"].as_array().unwrap();
-        assert!(gaps.contains(&"toolchain-cache".into()), "{gaps:?}");
+        assert!(gaps.contains(&"host-agent".into()), "{gaps:?}");
         let text = world.run(command).await;
         assert_eq!((text.code, text.stderr.as_str()), (1, ""));
         let config = "  → Create Config (kinhin config init)\n";

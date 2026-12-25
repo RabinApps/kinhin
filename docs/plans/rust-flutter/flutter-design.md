@@ -240,10 +240,10 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Runtimes | Rust: `runtimes_status`, `pin_image` (the app does not call it yet) | Nothing |
 | Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` with a code for each refused account, `allow_own_user_sandbox` | Nothing |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
-| Toolchains | none | `toolchains_overview`, `toolchains_inspect` |
+| Toolchains | Rust: `toolchains_overview`, `toolchains_inspect` (the app does not call them yet) | Nothing |
 | Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
 | Settings | `telemetry_status`, also in Rust | `alerts_test` |
-| Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container, images, the sandbox, one command in it, and a reset of the config | Kinds for a workflow test and a video |
+| Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container, images, the sandbox, one command in it, a reset of the config, and a workflow test, with `workflow_read` | A kind for a video |
 
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_status`, `setup_status`, `runtimes_status`,
   `isolation_status`, `job_*`, `credential_*`, `forge_probe`, `telemetry_status`, and `task_*` as far as the table says. Their types are in

@@ -16,6 +16,7 @@ mod task_check;
 mod task_edit;
 mod tools;
 mod transfer;
+mod workflow;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -28,7 +29,7 @@ use kinhin_domain::{ForgeId, HostOs, Redactor, Secret};
 use kinhin_features::alerts::Situation;
 use kinhin_features::sandbox::no_own_user_choice;
 use kinhin_features::telemetry::Service as Telemetry;
-use kinhin_fleet::{Engine, StartError};
+use kinhin_fleet::{Engine, ProjectBuild, StartError};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{self, EtaRebuildReply, RpcMethod, SetupProblem};
 use tokio::task::spawn_blocking;
@@ -409,6 +410,7 @@ impl Handler for Service {
             Call::TaskSave(change) => return self.save_task(change).await,
             Call::TaskPreview(change) => return self.preview_task(change).await,
             Call::TaskAnalyze { path } => return self.analyze_task(path).await,
+            Call::WorkflowRead { path } => return self.read_workflow(path).await,
             Call::TaskCheck(change) => return self.check_task(change).await,
             Call::TaskCheckReport { id } => return self.tasks.check_report(&id),
             Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,
@@ -453,6 +455,8 @@ impl Handler for Service {
             Call::ConfigGet => return self.config_file().await,
             Call::ConfigValidate { text } => return self.validate_config(text).await,
             Call::ConfigEdit { revision, change } => return self.edit_config(revision, change).await,
+            Call::ToolchainsOverview => return self.workshop.answer_overview(self.project_builds()).await,
+            Call::ToolchainsInspect(asked) => return self.workshop.answer_inspection(&asked).await,
             Call::Doctor { check_tokens } => return self.doctor(check_tokens).await,
             Call::TelemetryStatus => return Answer::with(&telemetry::on_the_wire(self.telemetry.status())?),
         }
@@ -466,6 +470,14 @@ impl Service {
         let rebuilt = engine.eta_rebuild().await?;
         let enabled = engine.records_jobs();
         Answer::with(&EtaRebuildReply { enabled, rebuilt })
+    }
+
+    /// The images for projects that the engine makes or could not make.
+    fn project_builds(&self) -> Vec<ProjectBuild> {
+        match self.fleet() {
+            Fleet::Present(built) => built.engine.project_builds(),
+            Fleet::Missing(_) => Vec::new(),
+        }
     }
 
     fn if_present(&self, act: impl FnOnce(&Engine)) {

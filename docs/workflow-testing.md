@@ -62,3 +62,17 @@ The runner provides a small local environment: `CI`, `GITHUB_ACTIONS`, `GITHUB_W
 - This is a small subset of Actions syntax, not a general-purpose Actions interpreter. Recheck important behavior in your actual CI environment.
 
 Per-step and per-job `timeout-minutes` are honored, with a 30-minute default per step. Cancelling the CLI with Ctrl-C or pressing **Cancel** in the app terminates the active child process.
+
+## kinhin in Rust
+
+The [early version in Rust](plans/rust-flutter/README.md) has the same command, options and exit codes, and reads the same files. It does not run the steps on your machine itself:
+
+- **Each job runs in a Docker container of its own**, as closed as that of a `strict` runner, with a copy of the project's folder at `/kinhin-workspace`. The copy has all files of the folder, also `.git` and those
+  that git ignores, such as `.env`, and the steps can reach the internet. Nothing of your machine is mounted. What a step writes does not come back, and the next job starts from a new copy.
+- **The system is Linux:** `RUNNER_OS` is `Linux`, and `RUNNER_ARCH` is `X64` or `ARM64`. The tools are those of the image: `docker.image` of the config, or `kinhin-ci-linux` from `kinhin image prepare --docker`.
+- **It reads the config**, if there is one, for the image, the size of a container and `isolation`. When the fleet or an account is `strict`, or nothing is said, the containers need a kernel that no other container
+  shares. Docker on macOS and Windows cannot give one, so nothing runs there until all of them have `isolation: shared`.
+- **More is skipped as unsupported:** jobs with `container:` or `services:`, those that call another workflow, and those with `runs-on` for macOS or Windows. The `if:` of a job is not read, which a note says.
+- **A folder is refused** when it is your home folder, holds it, or has more than 1,000,000 files or 16 GB. The file has at most 1 MiB and 500 jobs.
+- **The output is shown as it comes**, and expressions in `env:` are expanded too. A step may take at most 360 minutes.
+- **Exit code `4`:** there is no container for a job, for example because Docker or the image is missing, or the config does not load.

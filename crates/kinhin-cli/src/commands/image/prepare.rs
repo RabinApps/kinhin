@@ -7,26 +7,24 @@ use std::time::Duration;
 
 use kinhin_config::{LINUX_IMAGE, bake_timeout};
 use kinhin_core::host;
-use kinhin_daemon::{BaseImage, DockerBake, Images, TartBake, TartBase, VmSource, base_image_problem};
+use kinhin_daemon::{BaseImage, DockerBake, Images, TartBake, TartBase, VmSource, Workshop, base_image_problem};
 use kinhin_domain::{LinuxPlatform, RuntimeId};
 use tokio_util::sync::CancellationToken;
 
 use super::Halt;
 use crate::arguments::Prepare;
+use crate::commands::toolchains::prepare_project;
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
 
-/// Makes what `order` asks for: the image of the containers, those of the VMs, or a VM to make one from.
+/// Makes what `order` asks for: the image of the containers, those of the VMs, that of a project, or a VM to make one from.
 pub(super) async fn prepare(
+    workshop: &Workshop,
     images: &Images,
     order: Prepare,
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    if order.not_yet.project.is_some() {
-        let text = "this version of kinhin cannot make the image of a project: that takes the Swift engine";
-        return Err(Failure::new(text, USAGE).into());
-    }
     if order.apple.container {
         return container::prepare(images, order, cancel, output).await;
     }
@@ -34,8 +32,17 @@ pub(super) async fn prepare(
         return prepare_docker(images, order, cancel, output).await;
     }
     if !images.runtimes().contains(&RuntimeId::Tart) {
-        let text = "Tart VMs only run on a Mac. To make the image of the Docker containers, add --docker";
+        let text = if order.of.project.is_some() {
+            "images for projects are made for Tart VMs, which only run on a Mac"
+        } else {
+            "Tart VMs only run on a Mac. To make the image of the Docker containers, add --docker"
+        };
         return Err(Failure::new(text, USAGE).into());
+    }
+    if let Some(project) = &order.of.project {
+        let project = (project.as_str(), order.of.git_ref.as_deref());
+        prepare_project(workshop, images, project, cancel, output).await??;
+        return Ok(0);
     }
     if order.vm.linux {
         return create_vm(images, &order, cancel, output).await;

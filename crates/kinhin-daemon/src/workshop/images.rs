@@ -13,8 +13,8 @@ use kinhin_domain::{ForgeId, InstanceNaming, LinuxPlatform, RuntimeError, Runtim
 use kinhin_fleet::ImageSource;
 use kinhin_images::{
     AppleBake, AppleImages, BakedImages, Candidate, DockerBake, DockerImages, ImageCache, ImageError, ImageUpdates,
-    InstalledImage, ProjectBake, ProjectImageLimits, Refusal, Registry, TartBake, TartImages, UpdateStatus,
-    container_image_key, plan_deletion,
+    InstalledImage, ProjectBake, ProjectImage, ProjectImageLimits, Refusal, Registry, TartBake, TartImages,
+    UpdateStatus, container_image_key, plan_deletion,
 };
 use kinhin_runtimes::VmSource;
 use tokio::task::spawn_blocking;
@@ -87,6 +87,16 @@ impl Images {
             workshop: workshop.clone(),
             config,
         }
+    }
+
+    /// The config that they are for.
+    pub(crate) const fn config(&self) -> Option<&Config> {
+        self.config.as_ref()
+    }
+
+    /// The images that were made for projects. Some may be gone.
+    pub(crate) async fn for_projects(&self) -> Vec<ProjectImage> {
+        self.baked.projects().all().await
     }
 
     /// The runtimes on this machine that have images. Apple's `container` is one when the config uses it or it is
@@ -400,14 +410,19 @@ impl Workshop {
                 Err(SetupError::NoConfig(_)) => None,
                 config => Some(config?),
             };
-            let docker = config.as_ref().and_then(|config| config.docker.clone());
-            let docker = docker.unwrap_or_else(|| {
-                let platform = LinuxPlatform::native(workshop.outside.resources().arch);
-                Docker::new(LINUX_IMAGE.to_owned(), platform)
-            });
-            Ok(Images::new(&workshop, config, &docker))
+            Ok(workshop.images_for(config))
         });
         work.await?
+    }
+
+    /// The images as `config` wants them.
+    pub(crate) fn images_for(&self, config: Option<Config>) -> Images {
+        let docker = config.as_ref().and_then(|config| config.docker.clone());
+        let docker = docker.unwrap_or_else(|| {
+            let platform = LinuxPlatform::native(self.outside.resources().arch);
+            Docker::new(LINUX_IMAGE.to_owned(), platform)
+        });
+        Images::new(self, config, &docker)
     }
 }
 

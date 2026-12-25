@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 use super::ProjectFiles;
-use super::hits::{Hits, Source, capture, lines, unquoted, without_comment};
+use super::hits::{FileHits, Hits, Source, capture, is_plain, lines, present, said, shown, unquoted, without_comment};
 
 /// A tool or a stack, and the files of which one is enough.
 struct Marker {
@@ -90,102 +90,138 @@ pub(super) fn look(files: &dyn ProjectFiles, hits: &mut Hits) {
     if let Some(text) = files.text("package.json") {
         // One that is no JSON says nothing.
         let manifest: Option<Value> = serde_json::from_str(&text).ok();
-        package_json(&manifest.filter(Value::is_object).unwrap_or_default(), hits);
+        let manifest = manifest.filter(Value::is_object).unwrap_or_default();
+        package_json(&manifest, &mut hits.of("package.json", Source::Manifest));
     }
     for marker in MARKERS {
-        if marker.files.iter().any(|file| files.has(file)) {
-            hits.add(marker.id, marker.is_stack, None, Source::Manifest);
+        if let Some(file) = marker.files.iter().find(|file| files.has(file)) {
+            hits.of(file, Source::Manifest).present(marker.id, marker.is_stack);
         }
     }
     languages(files, hits);
-    let mut tool = |id: &str, version: Option<&str>| hits.tool(id, version, Source::Manifest);
-    if GRADLE.iter().any(|file| files.has(file)) {
-        tool("java", None);
-        tool("gradle", None);
+    if let Some(file) = GRADLE.iter().find(|file| files.has(file)) {
+        let mut hits = hits.of(file, Source::Manifest);
+        hits.present("java", false);
+        hits.present("gradle", false);
         let texts = GRADLE.iter().chain(&GRADLE_MODULES).filter_map(|file| files.text(file));
         let mut texts = texts.filter(|text| text.contains("org.jetbrains.kotlin") || text.contains("kotlin("));
         if texts.next().is_some() {
-            tool("kotlin", None);
+            hits.tool("kotlin", None, "Kotlin Gradle plugin");
         }
     }
     if files.has("build.sbt") {
-        tool("scala", None);
+        hits.of("build.sbt", Source::Manifest).present("scala", false);
     }
     if let Some(text) = files.text("composer.json") {
         let manifest: Value = serde_json::from_str(&text).unwrap_or_default();
-        tool("php", text_at(&manifest, &["require", "php"]));
-        tool("composer", None);
+        let version = text_at(&manifest, &["require", "php"]);
+        let mut hits = hits.of("composer.json", Source::Manifest);
+        let reason = said("composer.json requires php", version, present("composer.json"));
+        hits.tool("php", version, reason);
+        hits.present("composer", false);
     }
     let names = files.list("");
-    let ends_with = |suffixes: &[&str]| names.iter().any(|name| suffixes.iter().any(|end| name.ends_with(end)));
-    if ends_with(&[".csproj", ".fsproj", ".sln"]) || files.has("global.json") || has_maui_app(files, &names) {
-        tool("dotnet", None);
-    }
-    if names
-        .iter()
-        .any(|name| name == "Dockerfile" || name.starts_with("Dockerfile."))
-    {
-        tool("hadolint", None);
-    }
-    if ends_with(&[".tf"]) {
-        tool("terraform", None);
+    dotnet(files, &names, hits);
+    let mut present = |file: Option<&String>, id: &str| {
+        if let Some(file) = file {
+            hits.of(file, Source::Manifest).present(id, false);
+        }
+    };
+    let is_dockerfile = |name: &&String| *name == "Dockerfile" || name.starts_with("Dockerfile.");
+    present(names.iter().find(is_dockerfile), "hadolint");
+    present(ending(&names, &[".tf"]), "terraform");
+}
+
+/// The first of `names` with one of these ends.
+fn ending<'a>(names: &'a [String], ends: &[&str]) -> Option<&'a String> {
+    names.iter().find(|name| ends.iter().any(|end| name.ends_with(end)))
+}
+
+fn dotnet(files: &dyn ProjectFiles, names: &[String], hits: &mut Hits) {
+    if let Some(file) = ending(names, &[".csproj", ".fsproj", ".sln"]) {
+        hits.of(file, Source::Manifest).present("dotnet", false);
+    } else if let Some(file) = maui_app(files, names) {
+        let reason = format!("{} uses .NET MAUI", shown(&file));
+        hits.of(&file, Source::Manifest).tool("dotnet", None, reason);
+    } else if files.has("global.json") {
+        hits.of("global.json", Source::Manifest).present("dotnet", false);
     }
 }
 
 /// The manifests that also say which version a language has.
 fn languages(files: &dyn ProjectFiles, hits: &mut Hits) {
-    let mut tool = |id: &str, version: Option<&str>| hits.tool(id, version, Source::Manifest);
+    // What needs no version.
+    let mut extra = Vec::new();
+    let mut tool = |file: &str, id: &str, what: &str, version: Option<&str>| {
+        let reason = said(what, version, present(file));
+        hits.of(file, Source::Manifest).tool(id, version, reason);
+    };
     if let Some(text) = files.text("go.mod") {
         let after = |word: &str| lines(&text).find_map(|line| line.strip_prefix(word)).map(str::trim);
         // `toolchain go1.22.5` is the version. `go 1.22` is only the oldest one that will do.
-        tool("go", after("toolchain go"));
-        tool("go", after("go "));
+        if let Some(version) = after("toolchain go") {
+            tool("go.mod", "go", "toolchain directive", Some(version));
+        }
+        tool("go.mod", "go", "go directive", after("go "));
     }
     if let Some(text) = files.text("Package.swift") {
         let first = lines(&text).next().unwrap_or_default();
-        tool(
-            "swift",
-            capture(r"swift-tools-version[^0-9]*([0-9.]+)", first).as_deref(),
-        );
+        let version = capture(r"swift-tools-version[^0-9]*([0-9.]+)", first);
+        tool("Package.swift", "swift", "swift-tools-version", version.as_deref());
     }
     if let Some(text) = files.text("rust-toolchain.toml") {
-        tool("rust", value_of("channel", &text));
+        let file = "rust-toolchain.toml";
+        tool(file, "rust", &format!("{file} channel"), value_of("channel", &text));
     }
     if let Some(text) = files.text("rust-toolchain") {
         // The old form has nothing but the channel.
         let mut bare = lines(&text).map(without_comment);
         let bare = bare.find(|line| !line.is_empty() && !line.starts_with('['));
-        tool("rust", value_of("channel", &text).or(bare));
+        let version = value_of("channel", &text).or(bare);
+        tool("rust-toolchain", "rust", "rust-toolchain channel", version);
     }
     if let Some(text) = files.text("pyproject.toml") {
-        tool("python", value_of("requires-python", &text));
+        if let Some(version) = value_of("requires-python", &text) {
+            tool("pyproject.toml", "python", "requires-python", Some(version));
+        }
         if text.contains("[tool.uv") {
-            tool("uv", None);
+            extra.push(("pyproject.toml", "uv", "[tool.uv] section"));
         }
     }
     if let Some(text) = files.text("Gemfile") {
         let version = capture(r#"(?m)^\s*ruby\s[^"'\n]*["']([^"'\n]+)["']"#, &text);
-        tool("ruby", version.as_deref());
+        tool("Gemfile", "ruby", "Gemfile ruby", version.as_deref());
         if text.contains("fastlane") {
-            tool("fastlane", None);
+            extra.push(("Gemfile", "fastlane", "Gemfile lists fastlane"));
         }
     }
     if let Some(text) = files.text("pubspec.yaml") {
         let is_flutter = text.contains("sdk: flutter");
         let id = if is_flutter { "flutter" } else { "dart" };
-        hits.add(id, is_flutter, None, Source::Manifest);
+        hits.of("pubspec.yaml", Source::Manifest).present(id, is_flutter);
+    }
+    for (file, id, reason) in extra {
+        hits.of(file, Source::Manifest).tool(id, None, reason);
     }
 }
 
-fn package_json(manifest: &Value, hits: &mut Hits) {
+fn package_json(manifest: &Value, hits: &mut FileHits) {
     if manifest.is_null() {
         return;
     }
-    hits.tool("node", text_at(manifest, &["engines", "node"]), Source::Manifest);
+    let node = text_at(manifest, &["engines", "node"]);
+    hits.tool("node", node, said("engines.node", node, present("package.json")));
     // In `pnpm@9.1.0+sha512.…` the version ends at the `+`.
     let manager = text_at(manifest, &["packageManager"]).and_then(|manager| manager.split_once('@'));
     if let Some((manager, version)) = manager.filter(|(name, _)| ["pnpm", "yarn", "bun"].contains(name)) {
-        hits.tool(manager, version.split('+').next(), Source::Manifest);
+        let version = version.split('+').next();
+        // Without a space between them, as in the file.
+        let shown = version.filter(|version| is_plain(version));
+        let reason = shown.map_or_else(
+            || format!("packageManager {manager}"),
+            |version| format!("packageManager {manager}@{version}"),
+        );
+        hits.tool(manager, version, reason);
     }
     let version = |package: &str| {
         let sections = ["devDependencies", "dependencies"].into_iter();
@@ -194,22 +230,22 @@ fn package_json(manifest: &Value, hits: &mut Hits) {
     };
     for (package, tool) in PACKAGES {
         if let Some(version) = version(package) {
-            hits.tool(tool, Some(version), Source::Manifest);
+            hits.tool(tool, Some(version), format!("depends on {package}"));
         }
     }
     if let Some(version) = text_at(manifest, &["volta", "node"]) {
-        hits.tool("node", Some(version), Source::Manifest);
+        hits.tool("node", Some(version), "volta pins node");
     }
     // Expo brings React Native.
     let mobile = ["expo", "react-native"]
         .into_iter()
         .find(|package| version(package).is_some());
     if let Some(stack) = mobile {
-        hits.stack(stack, None, Source::Manifest);
+        hits.stack(stack, None, format!("depends on {stack}"));
     }
     for (package, stack) in [("vercel", "vercel"), ("wrangler", "cloudflare")] {
         if let Some(version) = version(package) {
-            hits.stack(stack, Some(version), Source::Manifest);
+            hits.stack(stack, Some(version), format!("depends on {package}"));
         }
     }
 }
@@ -227,8 +263,8 @@ fn value_of<'a>(key: &str, text: &'a str) -> Option<&'a str> {
     entry.map(|(_, value)| unquoted(value))
 }
 
-/// Whether a project of .NET MAUI is one folder down: some keep it at `App/App.csproj`. `MobileScaffold.mauiProjectPath`
-fn has_maui_app(files: &dyn ProjectFiles, names: &[String]) -> bool {
+/// A project of .NET MAUI one folder down: some keep it at `App/App.csproj`. `MobileScaffold.mauiProjectPath`
+fn maui_app(files: &dyn ProjectFiles, names: &[String]) -> Option<String> {
     let folders = names
         .iter()
         .filter(|name| !name.starts_with('.') && !NOT_OURS.contains(&name.as_str()));
@@ -237,10 +273,5 @@ fn has_maui_app(files: &dyn ProjectFiles, names: &[String]) -> bool {
         let projects = names.filter(|name| name.ends_with(".csproj"));
         projects.map(move |name| format!("{folder}/{name}"))
     });
-    projects.any(|path| {
-        files
-            .text(&path)
-            .unwrap_or_default()
-            .contains("<UseMaui>true</UseMaui>")
-    })
+    projects.find(|path| files.text(path).unwrap_or_default().contains("<UseMaui>true</UseMaui>"))
 }

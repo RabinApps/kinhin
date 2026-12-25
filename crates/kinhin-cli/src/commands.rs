@@ -7,6 +7,7 @@ mod config;
 mod control;
 mod doctor;
 mod eta;
+mod foreground;
 mod heal;
 mod image;
 mod issue;
@@ -22,11 +23,12 @@ mod task;
 mod telemetry;
 mod toolchains;
 mod update;
+mod workflow;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
 
-use crate::arguments::{AuthCommand, Command, ConfigCommand, SetupCommand, TelemetryCommand, ToolchainsCommand};
+use crate::arguments::{AuthCommand, Command, ConfigCommand, SetupCommand, TelemetryCommand};
 use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
@@ -72,15 +74,14 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
         Command::Sandbox { command } => sandbox::run(machine, command, output).await,
         Command::Task { command } => task::run(machine, command, output).await,
-        Command::Toolchains {
-            command: ToolchainsCommand::Prune { dry_run },
-        } => toolchains::prune(machine, dry_run, output).await,
+        Command::Toolchains(asked) => toolchains::run(machine, asked, output).await,
         Command::Update(asked) => update::run(machine, asked, output).await,
         Command::KeychainVerify => keychain::verify(machine, output).await,
         Command::Version => {
             output.print(&format!("kinhin {VERSION}"));
             Ok(0)
         }
+        Command::Workflow { command } => workflow::run(machine, command, output).await,
         Command::Setup { command } => setup::run(machine, command, output).await,
         Command::SetupStatus(format) => setup::run(machine, SetupCommand::Status(format), output).await,
     }

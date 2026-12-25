@@ -2414,6 +2414,9 @@ pub struct JobStartRequest {
     /// `image`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// `job`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job: Option<String>,
     /// `kind`.
     pub kind: MachineJobKind,
     /// `method`.
@@ -2422,6 +2425,9 @@ pub struct JobStartRequest {
     /// `part`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub part: Option<SandboxPart>,
+    /// `path`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
     /// `runtime`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeId>,
@@ -2468,6 +2474,9 @@ pub struct JobStatusReply {
     pub started_at: Iso8601Date,
     /// `state`.
     pub state: MachineJobState,
+    /// `workflow`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<WorkflowTestStatus>,
 }
 
 /// `JobStatusRequest`.
@@ -2515,6 +2524,8 @@ pub enum MachineJobKind {
     RunCommand,
     /// `reset`.
     Reset,
+    /// `test_workflow`.
+    TestWorkflow,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -2528,6 +2539,7 @@ impl MachineJobKind {
         Self::InstallSandbox,
         Self::RunCommand,
         Self::Reset,
+        Self::TestWorkflow,
     ];
 
     /// The value as it is written.
@@ -2540,6 +2552,7 @@ impl MachineJobKind {
             Self::InstallSandbox => "install_sandbox",
             Self::RunCommand => "run_command",
             Self::Reset => "reset",
+            Self::TestWorkflow => "test_workflow",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2554,6 +2567,7 @@ impl From<String> for MachineJobKind {
             "install_sandbox" => Self::InstallSandbox,
             "run_command" => Self::RunCommand,
             "reset" => Self::Reset,
+            "test_workflow" => Self::TestWorkflow,
             _ => Self::Unknown(raw),
         }
     }
@@ -3088,6 +3102,12 @@ pub enum RpcMethod {
     TaskSave,
     /// `task_set_enabled`.
     TaskSetEnabled,
+    /// `toolchains_inspect`.
+    ToolchainsInspect,
+    /// `toolchains_overview`.
+    ToolchainsOverview,
+    /// `workflow_read`.
+    WorkflowRead,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -3155,6 +3175,9 @@ impl RpcMethod {
         Self::TaskRun,
         Self::TaskSave,
         Self::TaskSetEnabled,
+        Self::ToolchainsInspect,
+        Self::ToolchainsOverview,
+        Self::WorkflowRead,
     ];
 
     /// The value as it is written.
@@ -3221,6 +3244,9 @@ impl RpcMethod {
             Self::TaskRun => "task_run",
             Self::TaskSave => "task_save",
             Self::TaskSetEnabled => "task_set_enabled",
+            Self::ToolchainsInspect => "toolchains_inspect",
+            Self::ToolchainsOverview => "toolchains_overview",
+            Self::WorkflowRead => "workflow_read",
             Self::Unknown(raw) => raw,
         }
     }
@@ -3289,6 +3315,9 @@ impl From<String> for RpcMethod {
             "task_run" => Self::TaskRun,
             "task_save" => Self::TaskSave,
             "task_set_enabled" => Self::TaskSetEnabled,
+            "toolchains_inspect" => Self::ToolchainsInspect,
+            "toolchains_overview" => Self::ToolchainsOverview,
+            "workflow_read" => Self::WorkflowRead,
             _ => Self::Unknown(raw),
         }
     }
@@ -4621,6 +4650,282 @@ pub struct ToolchainBenchRow {
     pub workload_ms: Option<f64>,
 }
 
+/// `ToolchainsBaseImage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsBaseImage {
+    /// `name`.
+    pub name: String,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+}
+
+/// `ToolchainsCatalogEntry`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsCatalogEntry {
+    /// `category`.
+    pub category: String,
+    /// `defaultVersion`.
+    #[serde(rename = "defaultVersion", skip_serializing_if = "Option::is_none")]
+    pub default_version: Option<String>,
+    /// `id`.
+    pub id: String,
+    /// `linux`.
+    pub linux: bool,
+    /// `macos`.
+    pub macos: bool,
+    /// `requires`.
+    pub requires: Vec<String>,
+    /// `spec`.
+    pub spec: String,
+    /// `summary`.
+    pub summary: String,
+    /// `takesVersion`.
+    #[serde(rename = "takesVersion")]
+    pub takes_version: bool,
+}
+
+/// `ToolchainsFinding`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsFinding {
+    /// `reason`.
+    pub reason: String,
+    /// `source`.
+    pub source: String,
+    /// `spec`.
+    pub spec: String,
+}
+
+/// `ToolchainsImage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsImage {
+    /// `contents`.
+    pub contents: String,
+    /// `lastUsed`.
+    #[serde(rename = "lastUsed", skip_serializing_if = "Option::is_none")]
+    pub last_used: Option<ReferenceDate>,
+    /// `name`.
+    pub name: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `sizeGB`.
+    #[serde(rename = "sizeGB", skip_serializing_if = "Option::is_none")]
+    pub size_gb: Option<i64>,
+    /// `state`.
+    pub state: ToolchainsImageState,
+}
+
+/// `ToolchainsImageState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ToolchainsImageState {
+    /// `ready`.
+    Ready,
+    /// `building`.
+    Building,
+    /// `missing`.
+    Missing,
+    /// `failed`.
+    Failed,
+    /// `unclear`.
+    Unclear,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ToolchainsImageState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Ready, Self::Building, Self::Missing, Self::Failed, Self::Unclear];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Ready => "ready",
+            Self::Building => "building",
+            Self::Missing => "missing",
+            Self::Failed => "failed",
+            Self::Unclear => "unclear",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ToolchainsImageState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "ready" => Self::Ready,
+            "building" => Self::Building,
+            "missing" => Self::Missing,
+            "failed" => Self::Failed,
+            "unclear" => Self::Unclear,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ToolchainsImageState> for String {
+    fn from(value: ToolchainsImageState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `ToolchainsInspectReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsInspectReply {
+    /// `repos`.
+    pub repos: Vec<ToolchainsInspection>,
+}
+
+/// `ToolchainsInspectRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsInspectRequest {
+    /// `project`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// `ref`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#ref: Option<String>,
+}
+
+/// `ToolchainsInspection`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsInspection {
+    /// `account`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    /// `advice`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advice: Option<String>,
+    /// `declared`.
+    pub declared: ToolchainsSet,
+    /// `findings`.
+    pub findings: Vec<ToolchainsFinding>,
+    /// `hasRepoFile`.
+    #[serde(rename = "hasRepoFile")]
+    pub has_repo_file: bool,
+    /// `missing`.
+    pub missing: ToolchainsSet,
+    /// `pattern`.
+    pub pattern: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `recommended`.
+    pub recommended: ToolchainsSet,
+    /// `recommendedYaml`.
+    #[serde(rename = "recommendedYaml")]
+    pub recommended_yaml: String,
+    /// `repoFileProblem`.
+    #[serde(rename = "repoFileProblem", skip_serializing_if = "Option::is_none")]
+    pub repo_file_problem: Option<String>,
+    /// `repository`.
+    pub repository: String,
+    /// `unmatched`.
+    pub unmatched: Vec<String>,
+}
+
+/// `ToolchainsOverviewReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsOverviewReply {
+    /// `baseImages`.
+    #[serde(rename = "baseImages")]
+    pub base_images: Vec<ToolchainsBaseImage>,
+    /// `catalog`.
+    pub catalog: Vec<ToolchainsCatalogEntry>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `projectImages`.
+    #[serde(rename = "projectImages")]
+    pub project_images: bool,
+    /// `repoFileImages`.
+    #[serde(rename = "repoFileImages")]
+    pub repo_file_images: Vec<ToolchainsImage>,
+    /// `repos`.
+    pub repos: Vec<ToolchainsProject>,
+}
+
+/// `ToolchainsProject`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsProject {
+    /// `baseImage`.
+    #[serde(rename = "baseImage", skip_serializing_if = "Option::is_none")]
+    pub base_image: Option<String>,
+    /// `brew`.
+    pub brew: Vec<String>,
+    /// `images`.
+    pub images: Vec<ToolchainsImage>,
+    /// `pattern`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    /// `shareCache`.
+    #[serde(rename = "shareCache")]
+    pub share_cache: bool,
+    /// `source`.
+    pub source: ToolchainsSource,
+    /// `specs`.
+    pub specs: Vec<String>,
+    /// `stacks`.
+    pub stacks: Vec<String>,
+}
+
+/// `ToolchainsSet`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ToolchainsSet {
+    /// `specs`.
+    pub specs: Vec<String>,
+    /// `stacks`.
+    pub stacks: Vec<String>,
+}
+
+/// `ToolchainsSource`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum ToolchainsSource {
+    /// `repoFile`.
+    RepoFile,
+    /// `project`.
+    Project,
+    /// `none`.
+    None,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl ToolchainsSource {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::RepoFile, Self::Project, Self::None];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::RepoFile => "repoFile",
+            Self::Project => "project",
+            Self::None => "none",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for ToolchainsSource {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "repoFile" => Self::RepoFile,
+            "project" => Self::Project,
+            "none" => Self::None,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<ToolchainsSource> for String {
+    fn from(value: ToolchainsSource) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
 /// `VMDeleteRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct VmDeleteRequest {
@@ -4786,6 +5091,125 @@ pub struct VmRecord {
     /// `usage`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage: Option<ResourceUsage>,
+}
+
+/// `WorkflowReadJob`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WorkflowReadJob {
+    /// `id`.
+    pub id: String,
+    /// `name`.
+    pub name: String,
+    /// `runsOn`.
+    #[serde(rename = "runsOn")]
+    pub runs_on: String,
+    /// `steps`.
+    pub steps: i64,
+    /// `unsupported`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unsupported: Option<String>,
+}
+
+/// `WorkflowReadReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WorkflowReadReply {
+    /// `folder`.
+    pub folder: String,
+    /// `jobs`.
+    pub jobs: Vec<WorkflowReadJob>,
+    /// `name`.
+    pub name: String,
+    /// `path`.
+    pub path: String,
+}
+
+/// `WorkflowReadRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WorkflowReadRequest {
+    /// `path`.
+    pub path: String,
+}
+
+/// `WorkflowTestJob`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WorkflowTestJob {
+    /// `durationSeconds`.
+    #[serde(rename = "durationSeconds", skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<i64>,
+    /// `id`.
+    pub id: String,
+    /// `name`.
+    pub name: String,
+    /// `state`.
+    pub state: PipelineStepState,
+}
+
+/// `WorkflowTestOutcome`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum WorkflowTestOutcome {
+    /// `succeeded`.
+    Succeeded,
+    /// `partial`.
+    Partial,
+    /// `failed`.
+    Failed,
+    /// `skipped`.
+    Skipped,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl WorkflowTestOutcome {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Succeeded, Self::Partial, Self::Failed, Self::Skipped];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Succeeded => "succeeded",
+            Self::Partial => "partial",
+            Self::Failed => "failed",
+            Self::Skipped => "skipped",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for WorkflowTestOutcome {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "succeeded" => Self::Succeeded,
+            "partial" => Self::Partial,
+            "failed" => Self::Failed,
+            "skipped" => Self::Skipped,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<WorkflowTestOutcome> for String {
+    fn from(value: WorkflowTestOutcome) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `WorkflowTestStatus`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WorkflowTestStatus {
+    /// `jobs`.
+    pub jobs: Vec<WorkflowTestJob>,
+    /// `notices`.
+    pub notices: Vec<String>,
+    /// `outcome`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<WorkflowTestOutcome>,
+    /// `path`.
+    pub path: String,
+    /// `unsupportedSkips`.
+    #[serde(rename = "unsupportedSkips")]
+    pub unsupported_skips: Vec<String>,
 }
 
 /// The protocol number these types describe.
@@ -5142,6 +5566,18 @@ pub const METHODS: &[MethodSpec] = &[
         response: Some(PayloadSpec::required("TelemetryStatus")),
     },
     MethodSpec {
+        method: RpcMethod::ToolchainsInspect,
+        gated: false,
+        request: Some(PayloadSpec::optional("ToolchainsInspectRequest")),
+        response: Some(PayloadSpec::required("ToolchainsInspectReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::ToolchainsOverview,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("ToolchainsOverviewReply")),
+    },
+    MethodSpec {
         method: RpcMethod::Undrain,
         gated: true,
         request: None,
@@ -5152,5 +5588,11 @@ pub const METHODS: &[MethodSpec] = &[
         gated: true,
         request: Some(PayloadSpec::required("QueuedJobRequest")),
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::WorkflowRead,
+        gated: false,
+        request: Some(PayloadSpec::required("WorkflowReadRequest")),
+        response: Some(PayloadSpec::required("WorkflowReadReply")),
     },
 ];

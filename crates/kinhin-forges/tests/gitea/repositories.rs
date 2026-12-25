@@ -6,6 +6,9 @@ use kinhin_forges::{Error, RepoRef};
 use crate::raw::{Script, serve};
 use crate::{Connected, Rig, Route, requests, routes, server};
 
+/// As much as a config file may have.
+const LIMIT: usize = 16 * 1024;
+
 const SEARCH: &str = "GET /api/v1/repos/search?limit=50&private=true&sorted=updated&page=1";
 
 fn repo(full_name: &str, is_private: bool, has_actions_enabled: Option<bool>) -> RepoRef {
@@ -105,7 +108,7 @@ async fn a_project_file_just_over_its_limit_is_read_and_a_larger_one_refused() {
         let body = "x".repeat(size);
         let server = server(move |_| (200, body.clone())).await;
         let client = Rig::new().client(&server.uri());
-        let file = client.repository_file("acme/api", None, ".kinhin.yml").await;
+        let file = client.repository_file("acme/api", None, ".kinhin.yml", LIMIT).await;
         assert_eq!(file.is_ok(), is_read, "{size}");
         if let Err(error) = file {
             assert_eq!(error.to_string(), "config: .kinhin config file is larger than 16 KB");
@@ -114,7 +117,7 @@ async fn a_project_file_just_over_its_limit_is_read_and_a_larger_one_refused() {
     let server = serve(Script::Endless).await;
     let error = Rig::new()
         .client(&server.uri)
-        .repository_file("a/b", None, "f")
+        .repository_file("a/b", None, "f", LIMIT)
         .await
         .unwrap_err();
     assert!(matches!(error, Error::ProjectFileTooLarge { .. }), "{error}");
@@ -136,7 +139,7 @@ async fn a_repository_name_cannot_aim_a_request_elsewhere() {
     let server = routes(&[]).await;
     let client = Rig::new().client(&server.uri());
     for name in ["", "acme", "a/b/c", "a/", "/b", "../b", "a/..", "./b", "a?/b", "a/b#c"] {
-        let file = client.repository_file(name, None, "f").await.unwrap_err();
+        let file = client.repository_file(name, None, "f", LIMIT).await.unwrap_err();
         let paths = client.repository_paths(name, None).await.unwrap_err();
         for error in [file, paths] {
             assert_eq!(error.to_string(), format!("Gitea HTTP 0: invalid repository {name}"));

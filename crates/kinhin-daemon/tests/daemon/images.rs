@@ -521,10 +521,20 @@ async fn an_image_for_projects_is_made_and_removed() {
     let runner = with_tart(&world, &["vm", &name], "image: vm\n");
     let images = world.workshop().0.images().await.unwrap();
     let cancel = CancellationToken::new();
-    images.bake_project(&bake, &cancel).await.unwrap();
+    images.prepare_project(&bake, &cancel).await.unwrap();
+    let clones = || runner.calls().iter().filter(|call| call[1] == "clone").count();
+    let first = clones();
+    assert!(first > 0);
+    // `kinhin image prepare --project` for one that is there.
+    images.prepare_project(&bake, &cancel).await.unwrap();
+    assert_eq!(clones(), first);
     let expected = BTreeSet::from([name.clone()]);
     assert_eq!(images.project_images(&cancel).await.unwrap(), expected);
     assert_eq!(images.project_cache(&name).await, None);
+
+    world.outside.images.lock().unwrap().as_mut().unwrap().facts.os = HostOs::Linux;
+    images.prepare_project(&bake, &cancel).await.unwrap_err();
+    world.outside.images.lock().unwrap().as_mut().unwrap().facts.os = HostOs::MacOs;
 
     let now = Timestamp::from_unix_seconds(1_800_000_000.0).unwrap();
     images.used_projects(expected.clone(), now).await;

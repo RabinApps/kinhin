@@ -12,11 +12,12 @@ mod script;
 mod selection;
 mod vm_cache;
 
-pub use helper::helper_install_script;
+pub use helper::{helper_install_script, toolchain_helper};
 pub use vm_cache::{VM_CACHE_SHARE, vm_cache_prefix};
 
 use kinhin_domain::ToolchainsConfig;
 
+use catalog::{STACKS, TOOLS};
 use script::Privilege;
 use selection::Selection;
 
@@ -29,6 +30,13 @@ pub struct ToolchainsInstall {
     pub skipped: Vec<String>,
     /// Whether an entry means what is newest, so that the same script can install something else tomorrow.
     pub is_unpinned: bool,
+}
+
+/// What the tool or stack `id` of the catalog is, for people.
+#[must_use]
+pub fn toolchain_summary(id: &str) -> Option<&'static str> {
+    let tool = TOOLS.iter().find(|tool| tool.id == id).map(|tool| tool.summary);
+    tool.or_else(|| STACKS.iter().find(|stack| stack.id == id).map(|stack| stack.summary))
 }
 
 impl ToolchainsInstall {

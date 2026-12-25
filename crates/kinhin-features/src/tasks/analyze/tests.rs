@@ -256,6 +256,17 @@ fn an_entry_with_a_control_character_is_still_yaml() {
     assert!(found.yaml().contains("\\u001b[1m"));
 }
 
+/// `toolchains detect` asks for this alone.
+#[test]
+fn the_toolchains_of_a_folder_are_found_without_a_task() {
+    let rig = Rig::new(&[("go.mod", "go 1.22")]);
+    let found = detect_toolchains(&SystemOs, &rig.at("web"));
+    assert_eq!(found.map(|found| found.specs), Some(vec!["go@1.22".to_owned()]));
+    for nothing in ["web/go.mod", "other"] {
+        assert_eq!(detect_toolchains(&SystemOs, &rig.at(nothing)), None);
+    }
+}
+
 #[test]
 fn nothing_is_proposed_for_what_is_not_there() {
     let missing = analyze(&SystemOs, HostOs::Linux, &no_config(HostOs::Linux), "/nothing/here");

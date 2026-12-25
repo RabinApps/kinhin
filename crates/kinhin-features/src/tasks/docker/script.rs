@@ -9,7 +9,7 @@ pub(super) const WORK: &str = "\"$HOME/kinhin-task\"";
 pub(super) const PREPARE: &str = "mkdir -p \"$HOME/kinhin-task\"\n";
 
 /// The folders where images have their tools. A shell over `docker exec` does not have them all.
-const PATHS: &str = r#"if [ -x /usr/libexec/path_helper ]; then eval "$(/usr/libexec/path_helper -s)"; fi
+pub(crate) const PATHS: &str = r#"if [ -x /usr/libexec/path_helper ]; then eval "$(/usr/libexec/path_helper -s)"; fi
 for kinhin_dir in /usr/local/bin /opt/homebrew/sbin /opt/homebrew/bin "$HOME/.local/share/mise/shims"; do
   case ":$PATH:" in *":$kinhin_dir:"*) ;; *) if [ -d "$kinhin_dir" ]; then PATH="$kinhin_dir:$PATH"; fi ;; esac
 done

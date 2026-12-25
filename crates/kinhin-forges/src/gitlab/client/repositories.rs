@@ -6,7 +6,7 @@ use reqwest::Method;
 use super::{FORGE, GitLabClient, PAGE_SIZE, encoded};
 use crate::gitlab::models::{Group, Project, TreeEntry};
 use crate::http::{Call, pagination};
-use crate::repository::{FILE_READ_BYTES, PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS};
+use crate::repository::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_limit};
 use crate::{Error, RepoRef};
 
 impl GitLabClient {
@@ -16,11 +16,11 @@ impl GitLabClient {
     /// # Errors
     /// [`Error`] when the server does not list them.
     pub async fn list_repositories(&self) -> Result<Vec<RepoRef>, Error> {
-        let path = "/projects?membership=true&min_access_level=40&simple=true&order_by=last_activity_at";
-        let projects: Vec<Project> = self.paged("projects", path).await?;
+        let projects = self.list_projects().await?;
         let groups: Vec<Group> = self.paged("groups", "/groups?min_access_level=50").await?;
-        let projects = projects.into_iter().map(|project| project.path);
-        let paths = projects.chain(groups.into_iter().map(|group| group.full_path));
+        let paths = projects
+            .into_iter()
+            .chain(groups.into_iter().map(|group| group.full_path));
         let mut found: Vec<_> = paths
             .map(|full_name| RepoRef {
                 full_name,
@@ -30,6 +30,16 @@ impl GitLabClient {
             .collect();
         RepoRef::sort(&mut found);
         Ok(found)
+    }
+
+    /// The projects among them, which have files.
+    ///
+    /// # Errors
+    /// [`Error`] when the server does not list them.
+    pub async fn list_projects(&self) -> Result<Vec<String>, Error> {
+        let path = "/projects?membership=true&min_access_level=40&simple=true&order_by=last_activity_at";
+        let projects: Vec<Project> = self.paged("projects", path).await?;
+        Ok(projects.into_iter().map(|project| project.path).collect())
     }
 
     /// The path of every file in `repository` at `git_ref` (`None`: the default branch). `None` when there are more than
@@ -63,12 +73,13 @@ impl GitLabClient {
     /// The file at `path` in `repository` at `git_ref` (`None`: the default branch), or `None` when there is none.
     ///
     /// # Errors
-    /// [`Error::ProjectFileTooLarge`] when it is larger than a config file may be, and [`Error`] when it cannot be read.
+    /// [`Error::ProjectFileTooLarge`] when it is larger than `limit` bytes, and [`Error`] when it cannot be read.
     pub async fn repository_file(
         &self,
         repository: &str,
         git_ref: Option<&str>,
         path: &str,
+        limit: usize,
     ) -> Result<Option<Vec<u8>>, Error> {
         let url = self.url(&format!(
             "/projects/{}/repository/files/{}/raw?ref={}",
@@ -77,12 +88,10 @@ impl GitLabClient {
             // GitLab wants a ref.
             encoded(git_ref.unwrap_or("HEAD"))
         ));
-        match self.send(Call::new(Method::GET, url, FILE_READ_BYTES)).await {
+        match self.send(Call::new(Method::GET, url, read_limit(limit))).await {
             Ok(file) => Ok(Some(file.body)),
             Err(Error::NotFound { .. }) => Ok(None),
-            Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge {
-                limit: PROJECT_FILE_MAX_BYTES,
-            }),
+            Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge { limit }),
             Err(error) => Err(error),
         }
     }
@@ -94,7 +103,9 @@ impl GitLabClient {
         git_ref: Option<&str>,
     ) -> Result<Option<Vec<u8>>, Error> {
         for path in PROJECT_FILE_PATHS {
-            let file = self.repository_file(repository, git_ref, path).await?;
+            let file = self
+                .repository_file(repository, git_ref, path, PROJECT_FILE_MAX_BYTES)
+                .await?;
             if file.is_some() {
                 return Ok(file);
             }

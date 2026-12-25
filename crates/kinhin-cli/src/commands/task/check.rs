@@ -6,9 +6,9 @@ use kinhin_core::host;
 use kinhin_features::tasks::{CheckReport, RunEvent, RunStatus, placement};
 use tokio_util::sync::CancellationToken;
 
+use super::super::foreground::{until_ended, with_log};
 use super::analyze::{proposal, warn};
 use super::named;
-use super::run::{until_ended, with_log};
 use super::show::table;
 use crate::failure::{CANCELLED, Failure, NEEDS_ATTENTION, RUNTIME};
 use crate::output::Output;

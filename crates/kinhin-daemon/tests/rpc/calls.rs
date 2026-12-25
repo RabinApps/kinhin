@@ -15,7 +15,7 @@ use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ForgeId, PipelineLogRequest, QueuedJobRequest,
-    RpcMethod, RpcResponse, RuntimeId,
+    RpcMethod, RpcResponse, RuntimeId, ToolchainsInspectRequest,
 };
 use serde::ser::{Error as _, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use crate::support::{Daemon, Engine, Setup, done, lines, log_with, refused, shown};
 
 const NEEDS_ID: &str = r#"expected {"id": "..."}"#;
-const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800} or {"kind": "reset", "scope": "config", "confirmation"?: "..."}"#;
+const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."} or {"kind": "test_workflow", "path": "...", "job"?: "..."}"#;
 
 fn id(text: &str) -> String {
     text.to_owned()
@@ -116,6 +116,26 @@ fn pinned_image() -> (RpcMethod, Option<Value>, Call) {
     (RpcMethod::PinImage, Some(json!({"reference": "ubuntu:24.04"})), call)
 }
 
+fn calls_about_toolchains() -> [(RpcMethod, Option<Value>, Call); 3] {
+    let one = ToolchainsInspectRequest {
+        project: Some(id("acme/api")),
+        r#ref: Some(id("main")),
+    };
+    [
+        (RpcMethod::ToolchainsOverview, None, Call::ToolchainsOverview),
+        (
+            RpcMethod::ToolchainsInspect,
+            None,
+            Call::ToolchainsInspect(ToolchainsInspectRequest::default()),
+        ),
+        (
+            RpcMethod::ToolchainsInspect,
+            Some(json!({"project": "acme/api", "ref": "main"})),
+            Call::ToolchainsInspect(one),
+        ),
+    ]
+}
+
 /// The ones about long work on the machine.
 fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
     let install = |tool, method: Option<&str>| MachineJob::Install {
@@ -175,6 +195,20 @@ fn calls_about_work() -> Vec<(RpcMethod, Option<Value>, Call)> {
             MachineJob::Reset {
                 scope: ResetScope::Config,
                 confirmation: Some(id("reset")),
+            },
+        ),
+        (
+            json!({"kind": "test_workflow", "path": "/work/ci.yml"}),
+            MachineJob::TestWorkflow {
+                path: id("/work/ci.yml"),
+                job: None,
+            },
+        ),
+        (
+            json!({"kind": "test_workflow", "path": "/work/ci.yml", "job": "unit"}),
+            MachineJob::TestWorkflow {
+                path: id("/work/ci.yml"),
+                job: Some(id("unit")),
             },
         ),
         // The refusal names it.
@@ -254,7 +288,7 @@ fn calls_about_tokens() -> [(RpcMethod, Option<Value>, Call); 5] {
 }
 
 /// The ones about tasks and their runs.
-fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 10] {
+fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 11] {
     let named = Some(json!({"id": "vm"}));
     let nightly = Some(json!({"name": "nightly"}));
     [
@@ -269,6 +303,13 @@ fn calls_about_tasks() -> [(RpcMethod, Option<Value>, Call); 10] {
             RpcMethod::TaskAnalyze,
             Some(json!({"path": "/work/web"})),
             Call::TaskAnalyze { path: id("/work/web") },
+        ),
+        (
+            RpcMethod::WorkflowRead,
+            Some(json!({"path": "/work/ci.yml"})),
+            Call::WorkflowRead {
+                path: id("/work/ci.yml"),
+            },
         ),
         (
             RpcMethod::TaskCheck,
@@ -462,6 +503,7 @@ async fn every_method_reaches_the_engine_with_its_parameters() {
     cases.extend(calls_about_work());
     cases.push(own_user());
     cases.push(pinned_image());
+    cases.extend(calls_about_toolchains());
     cases.extend(calls_about_tasks());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
@@ -509,6 +551,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
         (RpcMethod::TaskCancel, NEEDS_ID),
         (RpcMethod::TaskCheckReport, NEEDS_ID),
         (RpcMethod::TaskAnalyze, r#"expected {"path": "..."}"#),
+        (RpcMethod::WorkflowRead, r#"expected {"path": "..."}"#),
         (
             RpcMethod::TaskCheck,
             r#"expected {"task": {"name": "...", "run": "...", ...}}"#,
@@ -536,7 +579,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        27,
+        28,
         "one line per wrong payload, none for a missing one"
     );
 }
@@ -567,6 +610,7 @@ async fn a_value_this_version_does_not_know_is_a_wrong_parameter() {
         json!({"kind": "run_command", "arguments": "true"}),
         json!({"kind": "reset"}),
         json!({"kind": "reset", "scope": "disk"}),
+        json!({"kind": "test_workflow", "job": "unit"}),
     ] {
         let response = daemon.call(RpcMethod::JobStart, Some(wrong.clone())).await.unwrap();
         assert_eq!(shown(&response), refused(NEEDS_WORK), "{wrong}");

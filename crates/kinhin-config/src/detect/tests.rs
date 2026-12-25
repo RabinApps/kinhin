@@ -53,6 +53,8 @@ fn hit(id: &str, version: Option<&str>, source: Source) -> Hit {
         is_stack: false,
         version: version.map(str::to_owned),
         source,
+        file: "a-file".to_owned(),
+        reason: "it says so".to_owned(),
     }
 }
 
@@ -418,3 +420,207 @@ fn a_version_is_made_fit_for_a_spec() {
         assert_eq!(clean(version, tool).as_deref(), expected, "{version} of {tool}");
     }
 }
+
+/// `BuildFileVersionProbeTests`, `ManifestProbeTests` and `ProjectToolchainDetectorTests.testEvidence…`, in the words of
+/// Swift.
+#[test]
+fn each_pick_says_why() {
+    let reasons = |files: &[(&str, &str)]| {
+        let evidence = found(files).evidence.into_iter();
+        let lines = evidence.map(|finding| format!("{} {}: {}", finding.spec, finding.source, finding.reason));
+        lines.collect::<Vec<_>>()
+    };
+    let package = r#"{"engines": {"node": ">=20 <23"}, "packageManager": "pnpm@9.1.0+sha512.abc", "volta": {"node": "20"},
+        "dependencies": {"expo": "1", "wrangler": "3", "turbo": "2"}}"#;
+    for (files, expected) in [
+        (
+            &[("package.json", package), ("pnpm-lock.yaml", "")][..],
+            &[
+                "cloudflare@3 package.json: depends on wrangler",
+                "expo package.json: depends on expo",
+                "node@20 package.json: engines.node >=20 <23",
+                "node@20 package.json: volta pins node",
+                "pnpm@9.1.0 package.json: packageManager pnpm@9.1.0",
+                "pnpm@9.1.0 pnpm-lock.yaml: pnpm-lock.yaml present",
+                "turbo@2 package.json: depends on turbo",
+            ][..],
+        ),
+        (
+            &[
+                ("package.json", r#"{"packageManager": "yarn@$(x)"}"#),
+                (".nvmrc", "lts/*"),
+            ],
+            &[
+                "node@22.23.3 .nvmrc: .nvmrc pins node lts/*",
+                "node@22.23.3 package.json: package.json present",
+                "yarn package.json: packageManager yarn",
+            ],
+        ),
+        (
+            &[(".tool-versions", "nodejs 20.1\njust\n")],
+            &[
+                "just@latest .tool-versions: .tool-versions lists just",
+                "node@20.1 .tool-versions: .tool-versions pins nodejs 20.1",
+            ],
+        ),
+        (
+            &[
+                ("Gemfile", "ruby '3.3'\ngem 'fastlane'\n"),
+                ("global.json", ""),
+                ("main.tf", "required_version = \"1.5\""),
+            ],
+            &[
+                "dotnet global.json: global.json present",
+                "fastlane Gemfile: Gemfile lists fastlane",
+                "ruby@3.3 Gemfile: Gemfile ruby 3.3",
+                "terraform@1.5 main.tf: main.tf present",
+                "terraform@1.5 main.tf: required_version 1.5",
+            ],
+        ),
+        (
+            &[("pyproject.toml", "[tool.uv]\n")],
+            &[
+                "python@3.13.16 pyproject.toml: pyproject.toml present",
+                "uv@latest pyproject.toml: [tool.uv] section",
+            ],
+        ),
+        (
+            &[("App/App.csproj", "<UseMaui>true</UseMaui>")],
+            &["dotnet App/App.csproj: App/App.csproj uses .NET MAUI"],
+        ),
+        (
+            &[
+                ("yarn.lock", ""),
+                (
+                    ".github/workflows/ci.yml",
+                    "jobs: {j: {steps: [{run: gh pr}, {run: gh pr}, {uses: actions/setup-go@v5}]}}",
+                ),
+            ],
+            &[
+                "gh@latest .github/workflows/ci.yml: runs `gh`",
+                "go@1.27.2 .github/workflows/ci.yml: uses actions/setup-go",
+                "node@22.23.3 implied: required by yarn",
+                "yarn yarn.lock: yarn.lock present",
+            ],
+        ),
+        (
+            &[
+                ("ios/App.xcodeproj/x", ""),
+                (".xcode-version", "16.2"),
+                ("Package.swift", ".iOS(.v17)"),
+                (".github/workflows/ci.yml", "xcodebuild"),
+            ],
+            &[
+                "xcode (base image) ios/App.xcodeproj: Xcode project",
+                "xcode (base image) .xcode-version: pins Xcode 16.2",
+                "xcode (base image) Package.swift: targets an Apple platform beyond macOS",
+                "xcode (base image) .github/workflows/ci.yml: calls xcodebuild",
+            ],
+        ),
+    ] {
+        assert_eq!(reasons(files), expected);
+    }
+}
+
+/// Whoever wrote the checkout also wrote these.
+#[test]
+fn what_is_shown_is_short_and_plain() {
+    let long = "9".repeat(200);
+    let versions = format!("node {long}\n\u{1b}[31mred 1\n{long} 1\n");
+    let many: Vec<_> = (0..300).map(|tool| format!("tool{tool} 1\n")).collect();
+    let many = many.concat();
+    let all = found(&[
+        (".tool-versions", &format!("{versions}{many}")),
+        ("a\n\u{202e}b.tf", "required_version = \"1\u{1b}[2J\""),
+        (".xcode-version", "\u{1b}[2J"),
+    ]);
+    assert_eq!(all.specs, ["node@22.23.3", "terraform@latest"]);
+    assert_eq!(all.unmatched.len(), 100);
+    assert_eq!(all.unmatched[0], format!("{}…", "9".repeat(80)));
+    assert_eq!(all.unmatched[1], "?[31mred");
+    let reasons: Vec<_> = all
+        .evidence
+        .iter()
+        .map(|it| (it.source.as_str(), it.reason.as_str()))
+        .collect();
+    let expected = [
+        (".tool-versions", ".tool-versions lists node"),
+        ("a??b.tf", "a??b.tf present"),
+        ("a??b.tf", "required_version"),
+        (".xcode-version", "pins Xcode"),
+    ];
+    assert_eq!(reasons, expected);
+    assert_eq!(all.xcode, Some(XcodeNeed { version: None }));
+}
+
+/// `ToolchainDetection.yaml()`, `XcodeDetector.recommendation`
+#[test]
+fn it_is_written_as_a_config_file() {
+    let both = found(&[(".nvmrc", "20"), ("vercel.json", "")]);
+    assert!(!both.is_empty());
+    assert_eq!(
+        both.yaml(),
+        "toolchains:\n  specs: [\"node@20\"]\n  stacks: [\"vercel\"]\n"
+    );
+    let one = found(&[(".nvmrc", "20")]).yaml();
+    assert_eq!(one, "toolchains:\n  specs: [\"node@20\"]\n");
+    assert!(crate::read_project_file(one.as_bytes()).unwrap().is_some());
+    assert_eq!(Detection::default().yaml(), "# kinhin: no toolchains detected\n");
+    let advice = |version: Option<&str>| {
+        let version = version.map(str::to_owned);
+        XcodeNeed { version }.advice()
+    };
+    assert!(advice(Some("16.2")).starts_with("Full Xcode is needed (pins Xcode 16.2) and cannot be installed"));
+    assert!(advice(None).ends_with("such as ghcr.io/cirruslabs/macos-tahoe-xcode:latest"));
+    assert!(advice(None).starts_with("Full Xcode is needed and"));
+}
+
+/// `RepoInspectorTests.testWantedPaths…`
+#[test]
+fn of_a_repository_only_the_files_that_matter_are_fetched() {
+    let names = |paths: &[&str]| paths.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>();
+    let mut files = RepositoryFiles::new(names(&[
+        "src/main.rs",
+        "yarn.lock",
+        "package.json",
+        ".nvmrc",
+        ".github/workflows/ci.yml",
+        ".github/workflows/old/ci.yml",
+        ".github/workflows/notes.md",
+        "main.tf",
+        "modules/main.tf",
+        "App/App.csproj",
+        "a/b/c.csproj",
+        "../../user.csproj",
+        "a//b.csproj",
+        "x\\y.tf",
+        &format!("{}.tf", "x".repeat(300)),
+    ]));
+    let wanted = [
+        ".nvmrc",
+        "package.json",
+        ".github/workflows/ci.yml",
+        "main.tf",
+        "App/App.csproj",
+    ];
+    assert_eq!(files.wanted(), wanted);
+    files.add(".nvmrc".to_owned(), b"20".to_vec());
+    files.add("package.json".to_owned(), vec![b' '; MOST_FILE_BYTES + 1]);
+    files.add("main.tf".to_owned(), vec![0xff]);
+    assert!(files.has("package.json") && files.text("package.json").is_none() && files.text("main.tf").is_none());
+    let all = detect(&files);
+    assert_eq!(all.specs, ["node@20", "terraform@latest", "yarn"]);
+
+    let many = (0..500).flat_map(|n| {
+        [
+            format!(".github/workflows/{n}.yml"),
+            format!("{n}.tf"),
+            format!("{n}/a.csproj"),
+        ]
+    });
+    let many = RepositoryFiles::new(many.chain(names(&TEXTS_OF_NODE)).collect());
+    assert_eq!(many.wanted().len(), 120);
+    assert_eq!(many.wanted()[0], ".nvmrc");
+}
+
+const TEXTS_OF_NODE: [&str; 2] = [".nvmrc", "package.json"];

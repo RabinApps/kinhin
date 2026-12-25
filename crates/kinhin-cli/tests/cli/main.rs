@@ -13,6 +13,7 @@ mod heal;
 mod image;
 #[cfg(target_os = "linux")]
 mod outside;
+mod projects;
 mod repair;
 mod reset;
 mod sandbox;
@@ -28,4 +29,5 @@ mod texts;
 mod toolchains;
 mod update;
 mod vm_image;
+mod workflow;
 mod world;

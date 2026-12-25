@@ -137,7 +137,7 @@ impl From<ConnectError> for NotConnected {
 }
 
 impl Workshop {
-    pub(super) async fn stored_token(&self, forge: ForgeId, name: &AccountName) -> Result<Secret<String>, Refusal> {
+    pub(crate) async fn stored_token(&self, forge: ForgeId, name: &AccountName) -> Result<Secret<String>, Refusal> {
         let (account, name) = (credentials::Account::forge(forge, name), name.clone());
         let read = move |workshop: &Self| {
             let token = workshop.with_store(|store| store.get(&account))?;

@@ -12,7 +12,7 @@ use crate::image::{Registry, failed, has_call, printed};
 use crate::world::World;
 
 /// A Mac whose Tart has the VMs `names`, and `more` in its config.
-fn mac(names: &[&str], more: &str) -> World {
+pub fn mac(names: &[&str], more: &str) -> World {
     let config = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}]\ndocker: \
                   {image: kinhin-ci-linux}\nruntimes: {default: docker, tart: {enabled: false}}\nisolation: shared\n";
     let mut world = crate::image::world(config);
@@ -134,9 +134,10 @@ async fn what_makes_no_sense_makes_no_image() {
             &["--linux", "--target", "a", "--iso", "no.iso"],
             "--iso no.iso: there is no such file",
         ),
+        (&["--ref", "main"], "--project <OWNER/NAME>"),
         (
-            &["--project", "a/b"],
-            "this version of kinhin cannot make the image of a project: that takes the Swift engine",
+            &["--project", "a/b", "--docker"],
+            "'--project <OWNER/NAME>' cannot be used with:\n  --docker",
         ),
     ] {
         let outcome = prepare(&world, more).await;
@@ -153,6 +154,8 @@ async fn what_makes_no_sense_makes_no_image() {
     world.tools.facts.os = HostOs::Linux;
     let text = "Tart VMs only run on a Mac. To make the image of the Docker containers, add --docker";
     assert_eq!(prepare(&world, &[]).await, failed(2, text));
+    let text = "images for projects are made for Tart VMs, which only run on a Mac";
+    assert_eq!(prepare(&world, &["--project", "a/b"]).await, failed(2, text));
 }
 
 /// `TartLinuxVMCreatorTests`

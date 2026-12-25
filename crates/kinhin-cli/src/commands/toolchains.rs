@@ -1,54 +1,42 @@
-//! `toolchains`. `ToolchainsCommand.swift`, so far only `prune`.
+//! `toolchains`. `ToolchainsCommand.swift`.
 
-use kinhin_daemon::{CachePrune, megabytes};
-use kinhin_domain::counted;
+mod detect;
+mod evidence;
+mod images;
+mod inspect;
+mod overview;
+mod prune;
 
-use crate::failure::{Failure, NEEDS_ATTENTION};
+use kinhin_daemon::toolchain_helper;
+
+use crate::arguments::{Toolchains, ToolchainsCommand};
+use crate::failure::Failure;
 use crate::output::Output;
 use crate::process::Machine;
 
-/// Removes old downloads, whatever `auto_prune` says: somebody asked for it. Swift also removes images for projects here;
-/// this daemon does that by itself.
-pub(super) async fn prune(machine: Machine, is_dry: bool, output: &mut Output) -> Result<u8, Failure> {
+pub(super) use images::prepare_project;
+
+/// Runs `toolchains`, which without a command shows what there is. None of it needs a daemon.
+pub(super) async fn run(machine: Machine, asked: Toolchains, output: &mut Output) -> Result<u8, Failure> {
+    let git_ref = asked.git_ref.as_deref();
+    let directory = machine.working_directory.clone();
+    // Nobody writes the log: what goes wrong is the answer.
     let (workshop, _writer) = machine.workshop()?;
-    let done = workshop.prune_downloads(is_dry).await?;
-    Ok(tell(&done, is_dry, output))
-}
-
-/// Says what was `done`, and returns the exit code.
-fn tell(done: &CachePrune, is_dry: bool, output: &mut Output) -> u8 {
-    let (begin, freed, nothing) = if is_dry {
-        ("Would prune:", "Would free", "Nothing to prune.")
-    } else {
-        ("Pruned:", "Freed", "Cache is clean — nothing pruned.")
-    };
-    let files = |count: usize| counted(count, "file", "files");
-    if done.removed.is_empty() {
-        output.print(nothing);
-    } else {
-        output.print(begin);
-        for (folder, (count, bytes)) in &done.removed {
-            output.print(&format!("  {folder}  {} ({})", files(*count), megabytes(*bytes)));
+    match asked.command {
+        Some(ToolchainsCommand::Detect(asked)) => detect::run(&directory, &asked, output),
+        Some(ToolchainsCommand::Inspect { project, git_ref, json }) => {
+            inspect::run(&workshop, project, git_ref, json, output).await
         }
-        output.print(&format!("{freed} {} total.", megabytes(done.total().1)));
-    }
-    if done.failed == 0 {
-        return 0;
-    }
-    output.warn(&format!("{} could not be removed", files(done.failed)));
-    NEEDS_ATTENTION
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_stays_although_it_is_old_needs_attention() {
-        let mut output = Output::new(Box::new(std::io::sink()), Box::new(std::io::sink()), false);
-        let mut done = CachePrune::default();
-        assert_eq!(tell(&done, false, &mut output), 0);
-        done.failed = 1;
-        assert_eq!(tell(&done, false, &mut output), NEEDS_ATTENTION);
+        Some(ToolchainsCommand::ListImages) => images::list(&workshop, output).await,
+        Some(ToolchainsCommand::Helper { .. }) => {
+            let helper = toolchain_helper();
+            output.print(helper.strip_suffix('\n').unwrap_or(&helper));
+            Ok(0)
+        }
+        Some(ToolchainsCommand::Prune { dry_run }) => prune::run(&workshop, dry_run, output).await,
+        None => match asked.project {
+            Some(project) => images::describe(&workshop, &project, git_ref, output).await,
+            None => overview::run(&workshop, asked.json, output).await,
+        },
     }
 }

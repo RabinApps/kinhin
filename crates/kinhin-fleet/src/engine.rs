@@ -14,6 +14,7 @@ use crate::error::{EngineError, StartError};
 use crate::fleet::{Fleet, supervised};
 use crate::lock::lock;
 use crate::parts::Parts;
+use crate::project_images::ProjectBuild;
 use crate::settings::HostPool;
 use crate::status::{Alert, AttachedForge, FleetStatus};
 use crate::usage::Usage;
@@ -118,6 +119,12 @@ impl Engine {
     /// The CPU and memory in use, at most half a minute old. Waits for a new sample when there is none.
     pub async fn usage(&self) -> Usage {
         self.fleet.usage().await
+    }
+
+    /// The images for projects that are not there: the one that is made now, and those that could not be made.
+    #[must_use]
+    pub fn project_builds(&self) -> Vec<ProjectBuild> {
+        self.fleet.project_builds()
     }
 
     /// The fleet as it is now.

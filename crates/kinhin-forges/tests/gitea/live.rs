@@ -34,7 +34,9 @@ async fn a_real_server_answers_every_question() {
         for git_ref in ["main", "feature/x"] {
             let paths = client.repository_paths(&scope, Some(git_ref)).await;
             println!("files at {git_ref}: {:?}", paths.map_err(|error| error.to_string()));
-            let file = client.repository_file(&scope, Some(git_ref), "README.md").await;
+            let file = client
+                .repository_file(&scope, Some(git_ref), "README.md", 16 * 1024)
+                .await;
             println!("README.md at {git_ref}: {:?}", file.map_err(|error| error.to_string()));
         }
     }

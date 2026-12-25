@@ -7,7 +7,7 @@ use serde::Deserialize;
 use super::{FORGE, GiteaClient, PAGE_SIZE, QUERY_VALUE};
 use crate::http::{MAX_RESPONSE_BYTES, pagination};
 use crate::json::decode;
-use crate::repository::{FILE_READ_BYTES, PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS};
+use crate::repository::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_limit};
 use crate::{Error, RepoRef};
 
 #[derive(Deserialize)]
@@ -92,21 +92,20 @@ impl GiteaClient {
     /// The file at `path` in `repository` at `git_ref` (`None`: the default branch), or `None` when there is none.
     ///
     /// # Errors
-    /// [`Error::ProjectFileTooLarge`] when it is larger than a config file may be, and [`Error`] when it cannot be read.
+    /// [`Error::ProjectFileTooLarge`] when it is larger than `limit` bytes, and [`Error`] when it cannot be read.
     pub async fn repository_file(
         &self,
         repository: &str,
         git_ref: Option<&str>,
         path: &str,
+        limit: usize,
     ) -> Result<Option<Vec<u8>>, Error> {
         let path = format!("/api/v1/repos/{}/raw/{path}", checked(repository)?);
         let query = git_ref.map(|git_ref| format!("ref={}", utf8_percent_encode(git_ref, QUERY_VALUE)));
-        match self.send(Method::GET, &path, query.as_deref(), FILE_READ_BYTES).await {
+        match self.send(Method::GET, &path, query.as_deref(), read_limit(limit)).await {
             Ok(file) => Ok(Some(file)),
             Err(Error::NotFound { .. }) => Ok(None),
-            Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge {
-                limit: PROJECT_FILE_MAX_BYTES,
-            }),
+            Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge { limit }),
             Err(error) => Err(error),
         }
     }
@@ -118,7 +117,9 @@ impl GiteaClient {
         git_ref: Option<&str>,
     ) -> Result<Option<Vec<u8>>, Error> {
         for path in PROJECT_FILE_PATHS {
-            let file = self.repository_file(repository, git_ref, path).await?;
+            let file = self
+                .repository_file(repository, git_ref, path, PROJECT_FILE_MAX_BYTES)
+                .await?;
             if file.is_some() {
                 return Ok(file);
             }

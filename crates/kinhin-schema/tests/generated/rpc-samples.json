@@ -8729,9 +8729,11 @@
       ],
       "confirmation": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
+      "job": "text / \"quoted\" 🦀",
       "kind": "install",
       "method": "text / \"quoted\" 🦀",
       "part": "engine",
+      "path": "text / \"quoted\" 🦀",
       "runtime": "tart",
       "scope": "text / \"quoted\" 🦀",
       "timeoutSeconds": -3
@@ -8742,6 +8744,7 @@
       ],
       "confirmation": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
+      "job": "text / \"quoted\" 🦀",
       "keyFromTheFuture": {
         "nested": [
           1,
@@ -8751,6 +8754,7 @@
       "kind": "value-from-the-future",
       "method": "text / \"quoted\" 🦀",
       "part": "value-from-the-future",
+      "path": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
       "scope": "text / \"quoted\" 🦀",
       "timeoutSeconds": -3
@@ -8761,9 +8765,11 @@
       ],
       "confirmation": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
+      "job": "text / \"quoted\" 🦀",
       "kind": "value-from-the-future",
       "method": "text / \"quoted\" 🦀",
       "part": "value-from-the-future",
+      "path": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
       "scope": "text / \"quoted\" 🦀",
       "timeoutSeconds": -3
@@ -8787,7 +8793,25 @@
       "problem": "text / \"quoted\" 🦀",
       "runtime": "tart",
       "startedAt": "2026-12-20T16:41:32Z",
-      "state": "running"
+      "state": "running",
+      "workflow": {
+        "jobs": [
+          {
+            "durationSeconds": -3,
+            "id": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "state": "pending"
+          }
+        ],
+        "notices": [
+          "text / \"quoted\" 🦀"
+        ],
+        "outcome": "succeeded",
+        "path": "text / \"quoted\" 🦀",
+        "unsupportedSkips": [
+          "text / \"quoted\" 🦀"
+        ]
+      }
     },
     "future": {
       "command": "text / \"quoted\" 🦀",
@@ -8809,7 +8833,37 @@
       "problem": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
       "startedAt": "2026-12-20T16:41:32Z",
-      "state": "value-from-the-future"
+      "state": "value-from-the-future",
+      "workflow": {
+        "jobs": [
+          {
+            "durationSeconds": -3,
+            "id": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future"
+          }
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "notices": [
+          "text / \"quoted\" 🦀"
+        ],
+        "outcome": "value-from-the-future",
+        "path": "text / \"quoted\" 🦀",
+        "unsupportedSkips": [
+          "text / \"quoted\" 🦀"
+        ]
+      }
     },
     "futureRead": {
       "command": "text / \"quoted\" 🦀",
@@ -8825,7 +8879,25 @@
       "problem": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
       "startedAt": "2026-12-20T16:41:32Z",
-      "state": "value-from-the-future"
+      "state": "value-from-the-future",
+      "workflow": {
+        "jobs": [
+          {
+            "durationSeconds": -3,
+            "id": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "state": "value-from-the-future"
+          }
+        ],
+        "notices": [
+          "text / \"quoted\" 🦀"
+        ],
+        "outcome": "value-from-the-future",
+        "path": "text / \"quoted\" 🦀",
+        "unsupportedSkips": [
+          "text / \"quoted\" 🦀"
+        ]
+      }
     },
     "minimal": {
       "droppedLines": -3,
@@ -12932,6 +13004,918 @@
       "tool": "text / \"quoted\" 🦀"
     }
   },
+  "ToolchainsBaseImage": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    }
+  },
+  "ToolchainsCatalogEntry": {
+    "filled": {
+      "category": "text / \"quoted\" 🦀",
+      "defaultVersion": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "linux": true,
+      "macos": true,
+      "requires": [
+        "text / \"quoted\" 🦀"
+      ],
+      "spec": "text / \"quoted\" 🦀",
+      "summary": "text / \"quoted\" 🦀",
+      "takesVersion": true
+    },
+    "future": {
+      "category": "text / \"quoted\" 🦀",
+      "defaultVersion": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "linux": true,
+      "macos": true,
+      "requires": [
+        "text / \"quoted\" 🦀"
+      ],
+      "spec": "text / \"quoted\" 🦀",
+      "summary": "text / \"quoted\" 🦀",
+      "takesVersion": true
+    },
+    "futureRead": {
+      "category": "text / \"quoted\" 🦀",
+      "defaultVersion": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "linux": true,
+      "macos": true,
+      "requires": [
+        "text / \"quoted\" 🦀"
+      ],
+      "spec": "text / \"quoted\" 🦀",
+      "summary": "text / \"quoted\" 🦀",
+      "takesVersion": true
+    },
+    "minimal": {
+      "category": "text / \"quoted\" 🦀",
+      "id": "text / \"quoted\" 🦀",
+      "linux": true,
+      "macos": true,
+      "requires": [],
+      "spec": "text / \"quoted\" 🦀",
+      "summary": "text / \"quoted\" 🦀",
+      "takesVersion": true
+    }
+  },
+  "ToolchainsFinding": {
+    "filled": {
+      "reason": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "spec": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "reason": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "spec": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "reason": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "spec": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "reason": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "spec": "text / \"quoted\" 🦀"
+    }
+  },
+  "ToolchainsImage": {
+    "filled": {
+      "contents": "text / \"quoted\" 🦀",
+      "lastUsed": 800000000.5,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "sizeGB": -3,
+      "state": "ready"
+    },
+    "future": {
+      "contents": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "lastUsed": 800000000.5,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "sizeGB": -3,
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "contents": "text / \"quoted\" 🦀",
+      "lastUsed": 800000000.5,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "sizeGB": -3,
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "contents": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "state": "ready"
+    }
+  },
+  "ToolchainsImageState": {
+    "filled": "ready",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "ready"
+  },
+  "ToolchainsInspectReply": {
+    "filled": {
+      "repos": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "advice": "text / \"quoted\" 🦀",
+          "declared": {
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "findings": [
+            {
+              "reason": "text / \"quoted\" 🦀",
+              "source": "text / \"quoted\" 🦀",
+              "spec": "text / \"quoted\" 🦀"
+            }
+          ],
+          "hasRepoFile": true,
+          "missing": {
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "pattern": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "recommended": {
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "recommendedYaml": "text / \"quoted\" 🦀",
+          "repoFileProblem": "text / \"quoted\" 🦀",
+          "repository": "text / \"quoted\" 🦀",
+          "unmatched": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "repos": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "advice": "text / \"quoted\" 🦀",
+          "declared": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "findings": [
+            {
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "reason": "text / \"quoted\" 🦀",
+              "source": "text / \"quoted\" 🦀",
+              "spec": "text / \"quoted\" 🦀"
+            }
+          ],
+          "hasRepoFile": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "missing": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "pattern": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "recommended": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "recommendedYaml": "text / \"quoted\" 🦀",
+          "repoFileProblem": "text / \"quoted\" 🦀",
+          "repository": "text / \"quoted\" 🦀",
+          "unmatched": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ]
+    },
+    "futureRead": {
+      "repos": [
+        {
+          "account": "text / \"quoted\" 🦀",
+          "advice": "text / \"quoted\" 🦀",
+          "declared": {
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "findings": [
+            {
+              "reason": "text / \"quoted\" 🦀",
+              "source": "text / \"quoted\" 🦀",
+              "spec": "text / \"quoted\" 🦀"
+            }
+          ],
+          "hasRepoFile": true,
+          "missing": {
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "pattern": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "recommended": {
+            "specs": [
+              "text / \"quoted\" 🦀"
+            ],
+            "stacks": [
+              "text / \"quoted\" 🦀"
+            ]
+          },
+          "recommendedYaml": "text / \"quoted\" 🦀",
+          "repoFileProblem": "text / \"quoted\" 🦀",
+          "repository": "text / \"quoted\" 🦀",
+          "unmatched": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ]
+    },
+    "minimal": {
+      "repos": []
+    }
+  },
+  "ToolchainsInspectRequest": {
+    "filled": {
+      "project": "text / \"quoted\" 🦀",
+      "ref": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "project": "text / \"quoted\" 🦀",
+      "ref": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "project": "text / \"quoted\" 🦀",
+      "ref": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "ToolchainsInspection": {
+    "filled": {
+      "account": "text / \"quoted\" 🦀",
+      "advice": "text / \"quoted\" 🦀",
+      "declared": {
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "findings": [
+        {
+          "reason": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "spec": "text / \"quoted\" 🦀"
+        }
+      ],
+      "hasRepoFile": true,
+      "missing": {
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "pattern": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "recommended": {
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "recommendedYaml": "text / \"quoted\" 🦀",
+      "repoFileProblem": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "unmatched": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "account": "text / \"quoted\" 🦀",
+      "advice": "text / \"quoted\" 🦀",
+      "declared": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "findings": [
+        {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "reason": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "spec": "text / \"quoted\" 🦀"
+        }
+      ],
+      "hasRepoFile": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "missing": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "pattern": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "recommended": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "recommendedYaml": "text / \"quoted\" 🦀",
+      "repoFileProblem": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "unmatched": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "account": "text / \"quoted\" 🦀",
+      "advice": "text / \"quoted\" 🦀",
+      "declared": {
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "findings": [
+        {
+          "reason": "text / \"quoted\" 🦀",
+          "source": "text / \"quoted\" 🦀",
+          "spec": "text / \"quoted\" 🦀"
+        }
+      ],
+      "hasRepoFile": true,
+      "missing": {
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "pattern": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "recommended": {
+        "specs": [
+          "text / \"quoted\" 🦀"
+        ],
+        "stacks": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "recommendedYaml": "text / \"quoted\" 🦀",
+      "repoFileProblem": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "unmatched": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "declared": {
+        "specs": [],
+        "stacks": []
+      },
+      "findings": [],
+      "hasRepoFile": true,
+      "missing": {
+        "specs": [],
+        "stacks": []
+      },
+      "pattern": "text / \"quoted\" 🦀",
+      "recommended": {
+        "specs": [],
+        "stacks": []
+      },
+      "recommendedYaml": "text / \"quoted\" 🦀",
+      "repository": "text / \"quoted\" 🦀",
+      "unmatched": []
+    }
+  },
+  "ToolchainsOverviewReply": {
+    "filled": {
+      "baseImages": [
+        {
+          "name": "text / \"quoted\" 🦀",
+          "runtime": "tart"
+        }
+      ],
+      "catalog": [
+        {
+          "category": "text / \"quoted\" 🦀",
+          "defaultVersion": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "linux": true,
+          "macos": true,
+          "requires": [
+            "text / \"quoted\" 🦀"
+          ],
+          "spec": "text / \"quoted\" 🦀",
+          "summary": "text / \"quoted\" 🦀",
+          "takesVersion": true
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "projectImages": true,
+      "repoFileImages": [
+        {
+          "contents": "text / \"quoted\" 🦀",
+          "lastUsed": 800000000.5,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "sizeGB": -3,
+          "state": "ready"
+        }
+      ],
+      "repos": [
+        {
+          "baseImage": "text / \"quoted\" 🦀",
+          "brew": [
+            "text / \"quoted\" 🦀"
+          ],
+          "images": [
+            {
+              "contents": "text / \"quoted\" 🦀",
+              "lastUsed": 800000000.5,
+              "name": "text / \"quoted\" 🦀",
+              "problem": "text / \"quoted\" 🦀",
+              "sizeGB": -3,
+              "state": "ready"
+            }
+          ],
+          "pattern": "text / \"quoted\" 🦀",
+          "shareCache": true,
+          "source": "repoFile",
+          "specs": [
+            "text / \"quoted\" 🦀"
+          ],
+          "stacks": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ]
+    },
+    "future": {
+      "baseImages": [
+        {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future"
+        }
+      ],
+      "catalog": [
+        {
+          "category": "text / \"quoted\" 🦀",
+          "defaultVersion": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "linux": true,
+          "macos": true,
+          "requires": [
+            "text / \"quoted\" 🦀"
+          ],
+          "spec": "text / \"quoted\" 🦀",
+          "summary": "text / \"quoted\" 🦀",
+          "takesVersion": true
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "problem": "text / \"quoted\" 🦀",
+      "projectImages": true,
+      "repoFileImages": [
+        {
+          "contents": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "lastUsed": 800000000.5,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "sizeGB": -3,
+          "state": "value-from-the-future"
+        }
+      ],
+      "repos": [
+        {
+          "baseImage": "text / \"quoted\" 🦀",
+          "brew": [
+            "text / \"quoted\" 🦀"
+          ],
+          "images": [
+            {
+              "contents": "text / \"quoted\" 🦀",
+              "keyFromTheFuture": {
+                "nested": [
+                  1,
+                  null
+                ]
+              },
+              "lastUsed": 800000000.5,
+              "name": "text / \"quoted\" 🦀",
+              "problem": "text / \"quoted\" 🦀",
+              "sizeGB": -3,
+              "state": "value-from-the-future"
+            }
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "pattern": "text / \"quoted\" 🦀",
+          "shareCache": true,
+          "source": "value-from-the-future",
+          "specs": [
+            "text / \"quoted\" 🦀"
+          ],
+          "stacks": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ]
+    },
+    "futureRead": {
+      "baseImages": [
+        {
+          "name": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future"
+        }
+      ],
+      "catalog": [
+        {
+          "category": "text / \"quoted\" 🦀",
+          "defaultVersion": "text / \"quoted\" 🦀",
+          "id": "text / \"quoted\" 🦀",
+          "linux": true,
+          "macos": true,
+          "requires": [
+            "text / \"quoted\" 🦀"
+          ],
+          "spec": "text / \"quoted\" 🦀",
+          "summary": "text / \"quoted\" 🦀",
+          "takesVersion": true
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "projectImages": true,
+      "repoFileImages": [
+        {
+          "contents": "text / \"quoted\" 🦀",
+          "lastUsed": 800000000.5,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "sizeGB": -3,
+          "state": "value-from-the-future"
+        }
+      ],
+      "repos": [
+        {
+          "baseImage": "text / \"quoted\" 🦀",
+          "brew": [
+            "text / \"quoted\" 🦀"
+          ],
+          "images": [
+            {
+              "contents": "text / \"quoted\" 🦀",
+              "lastUsed": 800000000.5,
+              "name": "text / \"quoted\" 🦀",
+              "problem": "text / \"quoted\" 🦀",
+              "sizeGB": -3,
+              "state": "value-from-the-future"
+            }
+          ],
+          "pattern": "text / \"quoted\" 🦀",
+          "shareCache": true,
+          "source": "value-from-the-future",
+          "specs": [
+            "text / \"quoted\" 🦀"
+          ],
+          "stacks": [
+            "text / \"quoted\" 🦀"
+          ]
+        }
+      ]
+    },
+    "minimal": {
+      "baseImages": [],
+      "catalog": [],
+      "projectImages": true,
+      "repoFileImages": [],
+      "repos": []
+    }
+  },
+  "ToolchainsProject": {
+    "filled": {
+      "baseImage": "text / \"quoted\" 🦀",
+      "brew": [
+        "text / \"quoted\" 🦀"
+      ],
+      "images": [
+        {
+          "contents": "text / \"quoted\" 🦀",
+          "lastUsed": 800000000.5,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "sizeGB": -3,
+          "state": "ready"
+        }
+      ],
+      "pattern": "text / \"quoted\" 🦀",
+      "shareCache": true,
+      "source": "repoFile",
+      "specs": [
+        "text / \"quoted\" 🦀"
+      ],
+      "stacks": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "baseImage": "text / \"quoted\" 🦀",
+      "brew": [
+        "text / \"quoted\" 🦀"
+      ],
+      "images": [
+        {
+          "contents": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "lastUsed": 800000000.5,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "sizeGB": -3,
+          "state": "value-from-the-future"
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "pattern": "text / \"quoted\" 🦀",
+      "shareCache": true,
+      "source": "value-from-the-future",
+      "specs": [
+        "text / \"quoted\" 🦀"
+      ],
+      "stacks": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "baseImage": "text / \"quoted\" 🦀",
+      "brew": [
+        "text / \"quoted\" 🦀"
+      ],
+      "images": [
+        {
+          "contents": "text / \"quoted\" 🦀",
+          "lastUsed": 800000000.5,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "sizeGB": -3,
+          "state": "value-from-the-future"
+        }
+      ],
+      "pattern": "text / \"quoted\" 🦀",
+      "shareCache": true,
+      "source": "value-from-the-future",
+      "specs": [
+        "text / \"quoted\" 🦀"
+      ],
+      "stacks": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "brew": [],
+      "images": [],
+      "shareCache": true,
+      "source": "repoFile",
+      "specs": [],
+      "stacks": []
+    }
+  },
+  "ToolchainsSet": {
+    "filled": {
+      "specs": [
+        "text / \"quoted\" 🦀"
+      ],
+      "stacks": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "specs": [
+        "text / \"quoted\" 🦀"
+      ],
+      "stacks": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "specs": [
+        "text / \"quoted\" 🦀"
+      ],
+      "stacks": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "specs": [],
+      "stacks": []
+    }
+  },
+  "ToolchainsSource": {
+    "filled": "repoFile",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "repoFile"
+  },
   "VMDeleteRequest": {
     "filled": {
       "id": "text / \"quoted\" 🦀"
@@ -13114,6 +14098,234 @@
       "id": "text / \"quoted\" 🦀",
       "phase": "cloning",
       "updatedAt": 800000000.5
+    }
+  },
+  "WorkflowReadJob": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "runsOn": "text / \"quoted\" 🦀",
+      "steps": -3,
+      "unsupported": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "runsOn": "text / \"quoted\" 🦀",
+      "steps": -3,
+      "unsupported": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "runsOn": "text / \"quoted\" 🦀",
+      "steps": -3,
+      "unsupported": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "runsOn": "text / \"quoted\" 🦀",
+      "steps": -3
+    }
+  },
+  "WorkflowReadReply": {
+    "filled": {
+      "folder": "text / \"quoted\" 🦀",
+      "jobs": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "runsOn": "text / \"quoted\" 🦀",
+          "steps": -3,
+          "unsupported": "text / \"quoted\" 🦀"
+        }
+      ],
+      "name": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "folder": "text / \"quoted\" 🦀",
+      "jobs": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "runsOn": "text / \"quoted\" 🦀",
+          "steps": -3,
+          "unsupported": "text / \"quoted\" 🦀"
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "folder": "text / \"quoted\" 🦀",
+      "jobs": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "runsOn": "text / \"quoted\" 🦀",
+          "steps": -3,
+          "unsupported": "text / \"quoted\" 🦀"
+        }
+      ],
+      "name": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "folder": "text / \"quoted\" 🦀",
+      "jobs": [],
+      "name": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀"
+    }
+  },
+  "WorkflowReadRequest": {
+    "filled": {
+      "path": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "path": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "path": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "path": "text / \"quoted\" 🦀"
+    }
+  },
+  "WorkflowTestJob": {
+    "filled": {
+      "durationSeconds": -3,
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "state": "pending"
+    },
+    "future": {
+      "durationSeconds": -3,
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "durationSeconds": -3,
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "state": "pending"
+    }
+  },
+  "WorkflowTestOutcome": {
+    "filled": "succeeded",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "succeeded"
+  },
+  "WorkflowTestStatus": {
+    "filled": {
+      "jobs": [
+        {
+          "durationSeconds": -3,
+          "id": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "state": "pending"
+        }
+      ],
+      "notices": [
+        "text / \"quoted\" 🦀"
+      ],
+      "outcome": "succeeded",
+      "path": "text / \"quoted\" 🦀",
+      "unsupportedSkips": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "jobs": [
+        {
+          "durationSeconds": -3,
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future"
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "notices": [
+        "text / \"quoted\" 🦀"
+      ],
+      "outcome": "value-from-the-future",
+      "path": "text / \"quoted\" 🦀",
+      "unsupportedSkips": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "jobs": [
+        {
+          "durationSeconds": -3,
+          "id": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future"
+        }
+      ],
+      "notices": [
+        "text / \"quoted\" 🦀"
+      ],
+      "outcome": "value-from-the-future",
+      "path": "text / \"quoted\" 🦀",
+      "unsupportedSkips": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "jobs": [],
+      "notices": [],
+      "path": "text / \"quoted\" 🦀",
+      "unsupportedSkips": []
     }
   }
 }

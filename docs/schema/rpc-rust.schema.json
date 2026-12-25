@@ -1452,6 +1452,9 @@
         "image": {
           "type": "string"
         },
+        "job": {
+          "type": "string"
+        },
         "kind": {
           "$ref": "#/$defs/MachineJobKind"
         },
@@ -1460,6 +1463,9 @@
         },
         "part": {
           "$ref": "#/$defs/SandboxPart"
+        },
+        "path": {
+          "type": "string"
         },
         "runtime": {
           "$ref": "rpc.schema.json#/$defs/RuntimeID"
@@ -1516,6 +1522,9 @@
         },
         "state": {
           "$ref": "#/$defs/MachineJobState"
+        },
+        "workflow": {
+          "$ref": "#/$defs/WorkflowTestStatus"
         }
       },
       "required": [
@@ -1546,7 +1555,8 @@
         "prepare_image",
         "install_sandbox",
         "run_command",
-        "reset"
+        "reset",
+        "test_workflow"
       ],
       "type": "string"
     },
@@ -2464,6 +2474,458 @@
         "sharedWithRunners",
         "totalBytes"
       ]
+    },
+    "ToolchainsBaseImage": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        }
+      },
+      "required": [
+        "name",
+        "runtime"
+      ]
+    },
+    "ToolchainsCatalogEntry": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "defaultVersion": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "linux": {
+          "type": "boolean"
+        },
+        "macos": {
+          "type": "boolean"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "spec": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "takesVersion": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "category",
+        "id",
+        "linux",
+        "macos",
+        "requires",
+        "spec",
+        "summary",
+        "takesVersion"
+      ]
+    },
+    "ToolchainsFinding": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "source",
+        "spec"
+      ]
+    },
+    "ToolchainsImage": {
+      "type": "object",
+      "properties": {
+        "contents": {
+          "type": "string"
+        },
+        "lastUsed": {
+          "$ref": "rpc.schema.json#/$defs/ReferenceDate"
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "sizeGB": {
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/ToolchainsImageState"
+        }
+      },
+      "required": [
+        "contents",
+        "name",
+        "state"
+      ]
+    },
+    "ToolchainsImageState": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "building",
+        "missing",
+        "failed",
+        "unclear"
+      ]
+    },
+    "ToolchainsInspectReply": {
+      "type": "object",
+      "properties": {
+        "repos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsInspection"
+          }
+        }
+      },
+      "required": [
+        "repos"
+      ]
+    },
+    "ToolchainsInspectRequest": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        }
+      }
+    },
+    "ToolchainsInspection": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "advice": {
+          "type": "string"
+        },
+        "declared": {
+          "$ref": "#/$defs/ToolchainsSet"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsFinding"
+          }
+        },
+        "hasRepoFile": {
+          "type": "boolean"
+        },
+        "missing": {
+          "$ref": "#/$defs/ToolchainsSet"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "recommended": {
+          "$ref": "#/$defs/ToolchainsSet"
+        },
+        "recommendedYaml": {
+          "type": "string"
+        },
+        "repoFileProblem": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "unmatched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "declared",
+        "findings",
+        "hasRepoFile",
+        "missing",
+        "pattern",
+        "recommended",
+        "recommendedYaml",
+        "repository",
+        "unmatched"
+      ]
+    },
+    "ToolchainsOverviewReply": {
+      "type": "object",
+      "properties": {
+        "baseImages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsBaseImage"
+          }
+        },
+        "catalog": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsCatalogEntry"
+          }
+        },
+        "problem": {
+          "type": "string"
+        },
+        "projectImages": {
+          "type": "boolean"
+        },
+        "repoFileImages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsImage"
+          }
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsProject"
+          }
+        }
+      },
+      "required": [
+        "baseImages",
+        "catalog",
+        "projectImages",
+        "repoFileImages",
+        "repos"
+      ]
+    },
+    "ToolchainsProject": {
+      "type": "object",
+      "properties": {
+        "baseImage": {
+          "type": "string"
+        },
+        "brew": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolchainsImage"
+          }
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "shareCache": {
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/ToolchainsSource"
+        },
+        "specs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stacks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "brew",
+        "images",
+        "shareCache",
+        "source",
+        "specs",
+        "stacks"
+      ]
+    },
+    "ToolchainsSet": {
+      "type": "object",
+      "properties": {
+        "specs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stacks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "specs",
+        "stacks"
+      ]
+    },
+    "ToolchainsSource": {
+      "type": "string",
+      "enum": [
+        "repoFile",
+        "project",
+        "none"
+      ]
+    },
+    "WorkflowTestOutcome": {
+      "enum": [
+        "succeeded",
+        "partial",
+        "failed",
+        "skipped"
+      ],
+      "type": "string"
+    },
+    "WorkflowTestJob": {
+      "type": "object",
+      "properties": {
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "rpc.schema.json#/$defs/PipelineStepState"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state"
+      ]
+    },
+    "WorkflowTestStatus": {
+      "type": "object",
+      "properties": {
+        "jobs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowTestJob"
+          }
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outcome": {
+          "$ref": "#/$defs/WorkflowTestOutcome"
+        },
+        "path": {
+          "type": "string"
+        },
+        "unsupportedSkips": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "jobs",
+        "notices",
+        "path",
+        "unsupportedSkips"
+      ]
+    },
+    "WorkflowReadRequest": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "WorkflowReadJob": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "runsOn": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "unsupported": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "runsOn",
+        "steps"
+      ]
+    },
+    "WorkflowReadReply": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowReadJob"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "folder",
+        "jobs",
+        "name",
+        "path"
+      ]
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -2642,6 +3104,21 @@
     "task_set_enabled": {
       "gated": true,
       "request": "TaskEnabledRequest"
+    },
+    "toolchains_inspect": {
+      "gated": false,
+      "request": "ToolchainsInspectRequest",
+      "requestOptional": true,
+      "response": "ToolchainsInspectReply"
+    },
+    "toolchains_overview": {
+      "gated": false,
+      "response": "ToolchainsOverviewReply"
+    },
+    "workflow_read": {
+      "gated": false,
+      "request": "WorkflowReadRequest",
+      "response": "WorkflowReadReply"
     }
   },
   "x-protocol": 1

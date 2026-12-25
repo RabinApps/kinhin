@@ -22,14 +22,19 @@ mod scheduler;
 mod store;
 mod timetable;
 
-pub use analyze::{Images, NeededTool, Proposal, ProposalWarning, SourceError, SourceProblem, analyze};
+pub use analyze::{
+    Images, NeededTool, Proposal, ProposalWarning, SourceError, SourceProblem, analyze, detect_toolchains,
+};
 pub use check::{CHECK_TIMEOUT, CheckReport, CheckedTool, GivenSecrets, ToolState};
+pub(crate) use docker::DockerExecution;
+pub(crate) use docker::script::PATHS;
 pub use docker::{DockerExecutor, DockerPlace, DockerSource, image_reference};
 pub use executor::{Attempt, Execution, Executor, LostError, Note, StartError, TaskSecrets};
 #[cfg(windows)]
 pub use host::supervise_task;
 pub use host::{HostExecutor, TASK_SUPERVISOR_ARGUMENT};
 pub(crate) use host::{OWNER, SECRETS_VARIABLE, quoted};
+pub(crate) use one_command::unlisted;
 pub use one_command::{CommandProblem, InvalidCommand, OneCommand};
 pub use placement::{PlacedExecutor, Placement, placement};
 pub use reason::{Failure, MissingSecret, RunReason, RuntimeProblem, SandboxProblem, Seconds, SkipReason, TaskProblem};
@@ -46,4 +51,4 @@ pub use store::{StoreError, TaskStore};
 pub use timetable::RunRefusal;
 
 #[cfg(test)]
-mod samples;
+pub(crate) mod samples;

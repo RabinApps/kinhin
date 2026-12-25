@@ -29,7 +29,7 @@ struct Entry {
 /// Puts the `kinhin-toolchain` command in an image, as root.
 #[must_use]
 pub fn helper_install_script() -> String {
-    let command = helper();
+    let command = toolchain_helper();
     format!(
         "# kinhin-toolchain: per-job installs (`kinhin-toolchain install node@22 pnpm`)\nmkdir -p /usr/local/bin\n\
          cat > /usr/local/bin/kinhin-toolchain <<'{COMMAND}'\n{command}{COMMAND}\n\
@@ -37,7 +37,9 @@ pub fn helper_install_script() -> String {
     )
 }
 
-pub(super) fn helper() -> String {
+/// The `kinhin-toolchain` command itself.
+#[must_use]
+pub fn toolchain_helper() -> String {
     let entries = entries();
     let width = entries.iter().map(|entry| entry.id.len()).max().unwrap_or_default() + 2;
     let listing = lines(&entries, |entry| {

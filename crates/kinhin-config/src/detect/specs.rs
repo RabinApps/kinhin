@@ -2,9 +2,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::Detection;
-use super::hits::{Hit, Hits};
+use super::hits::{Hit, Hits, shown};
+use super::{Detection, Finding};
 use crate::catalog::{Requirement, find_stack, find_tool};
+
+/// How many reasons are kept, and names that the catalog does not know. A checkout can have any number of both.
+const MOST: usize = 100;
+/// The longest version. Those that exist are far shorter.
+const LONGEST: usize = 64;
 
 /// What the catalog knows of `hits`, each once and with the best version, and the runtimes that these need.
 pub(super) fn from(hits: Hits) -> Detection {
@@ -29,34 +34,56 @@ pub(super) fn from(hits: Hits) -> Detection {
         } else {
             find_tool(id).map(|tool| tool.requires)
         };
-        needs.flatten()
+        Some((needs.flatten()?, *id))
     });
     // Nothing is installed that is not listed.
-    let needs: Vec<&str> = needs.map(Requirement::id).collect();
-    for id in needs {
-        versions.entry((false, id)).or_default();
+    let needs: Vec<(&str, &str)> = needs.map(|(needs, id)| (Requirement::id(needs), id)).collect();
+    let mut implied = Vec::new();
+    for (id, by) in needs {
+        versions.entry((false, id)).or_insert_with(|| {
+            implied.push((id, by));
+            None
+        });
     }
-    let (mut specs, mut stacks) = (Vec::new(), Vec::new());
-    for ((is_stack, id), version) in &versions {
-        if *is_stack {
-            stacks.push(
-                version
-                    .as_ref()
-                    .map_or((*id).to_owned(), |version| format!("{id}@{version}")),
-            );
-        } else {
-            specs.extend(find_tool(id).map(|tool| tool.spec(version.as_deref())));
-        }
-    }
-    specs.sort();
-    stacks.sort();
-    let unknown: BTreeSet<String> = unknown.into_iter().map(|hit| hit.id).collect();
+    let entries: BTreeMap<_, _> = versions
+        .iter()
+        .map(|(&(is_stack, id), version)| ((is_stack, id), entry(is_stack, id, version.as_deref())))
+        .collect();
+    let finding = |is_stack, id, source: &str, reason: &str| Finding {
+        spec: entries.get(&(is_stack, id)).cloned().unwrap_or_default(),
+        source: shown(source),
+        reason: reason.to_owned(),
+    };
+    let found = known.iter();
+    let found = found.map(|hit| finding(hit.is_stack, hit.id.as_str(), &hit.file, &hit.reason));
+    let implied = implied.iter();
+    let implied = implied.map(|(id, by)| finding(false, *id, "implied", &format!("required by {by}")));
+    let mut evidence: Vec<_> = found.chain(implied).collect();
+    evidence.sort_by(|one, other| (&one.spec, &one.source).cmp(&(&other.spec, &other.source)));
+    // A workflow can run the same program in every step.
+    evidence.dedup();
+    evidence.truncate(MOST);
+    let all = |stacks: bool| {
+        let entries = entries.iter().filter(|((is_stack, _), _)| *is_stack == stacks);
+        let mut entries: Vec<_> = entries.map(|(_, entry)| entry.clone()).collect();
+        entries.sort();
+        entries
+    };
+    let unknown: BTreeSet<String> = unknown.iter().map(|hit| shown(&hit.id)).collect();
     Detection {
-        specs,
-        stacks,
-        unmatched: unknown.into_iter().collect(),
+        specs: all(false),
+        stacks: all(true),
+        evidence,
+        unmatched: unknown.into_iter().take(MOST).collect(),
         xcode: None,
     }
+}
+
+/// What to write in the config for it.
+fn entry(is_stack: bool, id: &str, version: Option<&str>) -> String {
+    let tool = find_tool(id).filter(|_| !is_stack);
+    let bare = || version.map_or_else(|| id.to_owned(), |version| format!("{id}@{version}"));
+    tool.map_or_else(bare, |tool| tool.spec(version))
 }
 
 /// `v22.1.0` is `22.1.0`. Of a range such as `^20.1`, `>=3.11,<4` or `20.x` the oldest version counts, without what is
@@ -92,5 +119,5 @@ pub(super) fn clean(version: &str, tool: &str) -> Option<String> {
     let cleaned = parts.join(".");
     let is_safe = |letter: char| letter.is_ascii_alphanumeric() || "._-".contains(letter);
     let is_version = cleaned.starts_with(|first: char| first.is_ascii_alphanumeric()) && cleaned.chars().all(is_safe);
-    is_version.then_some(cleaned)
+    (is_version && cleaned.len() <= LONGEST).then_some(cleaned)
 }

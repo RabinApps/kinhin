@@ -11,7 +11,7 @@ use crate::github::credentials::is_repository;
 use crate::github::models::{PAGE_SIZE, Repository, Tree};
 use crate::http::encoding::{PATH, QUERY_VALUE};
 use crate::http::{Call, pagination};
-use crate::repository::{FILE_READ_BYTES, PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS};
+use crate::repository::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_limit};
 use crate::{Error, RepoRef};
 
 impl GitHubClient {
@@ -64,13 +64,15 @@ impl GitHubClient {
 
     /// The file at `path` in `repository` at `git_ref` (`None`: the default branch), or `None` when there is none.
     ///
-    /// # Errors [`Error::ProjectFileTooLarge`] when it is larger than a config file may be, and [`Error`] when it
+    /// # Errors
+    /// [`Error::ProjectFileTooLarge`] when it is larger than `limit` bytes, and [`Error`] when it
     /// cannot be read.
     pub async fn repository_file(
         &self,
         repository: &str,
         git_ref: Option<&str>,
         path: &str,
+        limit: usize,
     ) -> Result<Option<Vec<u8>>, Error> {
         let path = utf8_percent_encode(path, PATH);
         let mut path = format!("/repos/{}/contents/{path}", checked(repository)?);
@@ -78,14 +80,12 @@ impl GitHubClient {
             path = format!("{path}?ref={}", utf8_percent_encode(git_ref, QUERY_VALUE));
         }
         // The file itself, instead of JSON with the file in it.
-        let call = Call::new(Method::GET, self.url(&path), FILE_READ_BYTES);
+        let call = Call::new(Method::GET, self.url(&path), read_limit(limit));
         let call = call.accepting("application/vnd.github.raw+json");
         match self.transport.call(call).await {
             Ok(file) => Ok(Some(file.body)),
             Err(Error::NotFound { .. }) => Ok(None),
-            Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge {
-                limit: PROJECT_FILE_MAX_BYTES,
-            }),
+            Err(Error::TooLarge { .. }) => Err(Error::ProjectFileTooLarge { limit }),
             Err(error) => Err(error),
         }
     }
@@ -97,7 +97,9 @@ impl GitHubClient {
         git_ref: Option<&str>,
     ) -> Result<Option<Vec<u8>>, Error> {
         for path in PROJECT_FILE_PATHS {
-            let file = self.repository_file(repository, git_ref, path).await?;
+            let file = self
+                .repository_file(repository, git_ref, path, PROJECT_FILE_MAX_BYTES)
+                .await?;
             if file.is_some() {
                 return Ok(file);
             }

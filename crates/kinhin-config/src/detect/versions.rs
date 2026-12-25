@@ -1,7 +1,7 @@
 //! The files that pin versions: `.tool-versions`, `mise.toml` and those of single languages. `VersionFileProbe.swift`.
 
 use super::ProjectFiles;
-use super::hits::{Hits, Source, lines, unquoted, without_comment};
+use super::hits::{Hits, Source, lines, said, shown, unquoted, without_comment};
 
 const SINGLE: [(&str, &str); 9] = [
     (".nvmrc", "node"),
@@ -18,22 +18,29 @@ const SINGLE: [(&str, &str); 9] = [
 pub(super) fn look(files: &dyn ProjectFiles, hits: &mut Hits) {
     for (file, tool) in SINGLE {
         if let Some(text) = files.text(file) {
-            hits.tool(tool, lines(&text).next().map(str::trim), Source::Pin);
+            pin(hits, file, tool, lines(&text).next().map(str::trim));
         }
     }
     let text = files.text(".tool-versions").unwrap_or_default();
     for line in text.lines() {
         let mut words = without_comment(line).split_whitespace();
         if let Some(tool) = words.next() {
-            hits.tool(known_as(tool), words.next(), Source::Pin);
+            pin(hits, ".tool-versions", tool, words.next());
         }
     }
     for file in ["mise.toml", ".mise.toml"] {
         let text = files.text(file).unwrap_or_default();
         for (tool, version) in tools_of_mise(&text) {
-            hits.tool(known_as(tool), version, Source::Pin);
+            pin(hits, file, tool, version);
         }
     }
+}
+
+/// `file` names `tool`, in its own words.
+fn pin(hits: &mut Hits, file: &str, tool: &str, version: Option<&str>) {
+    let name = shown(tool);
+    let reason = said(&format!("{file} pins {name}"), version, format!("{file} lists {name}"));
+    hits.of(file, Source::Pin).tool(known_as(tool), version, reason);
 }
 
 /// The name that the catalog has for `tool`.

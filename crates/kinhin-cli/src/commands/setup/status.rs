@@ -11,7 +11,7 @@ use crate::output::Output;
 use crate::process::Machine;
 
 /// Rows of Swift's list that nobody can fill in yet. A gap must not look like good news.
-const NOT_CHECKED: &[&str] = &["host-agent", "docker-provision-script", "toolchain-cache"];
+const NOT_CHECKED: &[&str] = &["host-agent", "docker-provision-script"];
 /// Those that only a Mac has.
 const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "base-image", "image-provision-script"];
 
@@ -219,6 +219,6 @@ mod tests {
     #[test]
     fn a_mac_has_more_that_nobody_looks_at() {
         assert_eq!(not_checked(HostOs::Linux), NOT_CHECKED);
-        assert_eq!(not_checked(HostOs::MacOs).len(), 6);
+        assert_eq!(not_checked(HostOs::MacOs).len(), 5);
     }
 }

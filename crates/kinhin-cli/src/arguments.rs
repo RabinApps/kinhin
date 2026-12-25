@@ -4,7 +4,9 @@ mod auth;
 mod image;
 mod sandbox;
 mod task;
+mod toolchains;
 mod update;
+mod workflow;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -18,7 +20,9 @@ pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarge
 pub(crate) use image::{ImageCommand, Prepare};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
+pub(crate) use toolchains::{Detect, Toolchains, ToolchainsCommand};
 pub(crate) use update::Update;
+pub(crate) use workflow::{TestWorkflow, WorkflowCommand};
 
 /// Run and control kinhin's fleet of CI runners.
 ///
@@ -182,10 +186,12 @@ pub(crate) enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Keep the downloads that projects with `share_cache` use small
-    Toolchains {
+    /// Show which toolchains the jobs of each project find, and all that can be installed
+    Toolchains(Toolchains),
+    /// Run the jobs of a GitHub Actions workflow file on this machine
+    Workflow {
         #[command(subcommand)]
-        command: ToolchainsCommand,
+        command: WorkflowCommand,
     },
     /// Check in a new process which stored tokens a daemon can read
     ///
@@ -217,19 +223,6 @@ pub(crate) enum Decision {
     Dismiss {
         /// The id of the event
         id: String,
-    },
-}
-
-/// What to do with the downloads of toolchains.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
-pub(crate) enum ToolchainsCommand {
-    /// Remove the downloads that `toolchain_cache:` in config.yaml does not allow
-    ///
-    /// The daemon does so once a day, unless that says `auto_prune: false`. No image and no VM is touched.
-    Prune {
-        /// Only show what would go
-        #[arg(long)]
-        dry_run: bool,
     },
 }
 
@@ -450,11 +443,15 @@ impl Command {
                     .or(command.map(TelemetryCommand::format).unwrap_or_default())
                     .json
             }
+            Self::Toolchains(toolchains) => toolchains.is_json(),
             Self::Update(update) => update.json,
             Self::Issue { json, .. } => *json,
             Self::Image { command } => command.is_json(),
             Self::Sandbox { command } => command.is_json(),
             Self::Task { command } => command.is_json(),
+            Self::Workflow {
+                command: WorkflowCommand::Test(test),
+            } => test.json,
             Self::Auth { command, .. } => command.as_ref().is_some_and(AuthCommand::is_json),
             Self::Daemon { .. }
             | Self::Start
@@ -463,7 +460,6 @@ impl Command {
             | Self::Config { .. }
             | Self::Reset { .. }
             | Self::KeychainVerify
-            | Self::Toolchains { .. }
             | Self::Version
             | Self::Setup {
                 command: SetupCommand::Repair { .. },

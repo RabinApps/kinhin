@@ -29,7 +29,7 @@ RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `con
 2. Tasks: sandbox executors through the helper; secrets. Exit: sandboxed task runs on macOS. Test: sandbox e2e.
 3. Setup: doctor and setup status. Exit: reports equal Swift on fixtures. Test: doctor golden reports.
 4. Telemetry and alerting. Exit: emitted metric and span names equal Swift. Test: OTel capture test.
-5. Cache and workflow test. Exit: parity on fixtures. Test: ported suites.
+5. Cache and workflow test. Exit: parity on fixtures. Test: ported suites. The workflow test is done, in Docker and not on the machine itself ([what differs](../../workflow-testing.md#kinhin-in-rust)).
 6. Healing advisors. Exit: decisions equal Swift on recorded prompts (Ollama); Foundation Models decision implemented. Test: advisor tests.
 7. Benchmarks, mobile, video. Exit: each CLI entry produces the same artifacts. Test: `mobile-e2e.sh`, `video-check.sh`.
 

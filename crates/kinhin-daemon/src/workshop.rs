@@ -54,6 +54,7 @@ pub use docker::{DockerFindings, ImageFound};
 pub use downloads::megabytes;
 pub use images::{FollowedImage, Images, NoRollback, Rollback};
 pub use machine::ThisMachine;
+pub use repositories::{Repositories, RepositoryFile};
 pub use tart::{TartFindings, TartImage};
 
 /// The largest config file that is read. A real one has a few kilobytes.
@@ -256,6 +257,13 @@ pub trait Outside: Send + Sync {
     /// The names of the repositories, groups or clusters that `token` sees on the forge of `account`, whatever its scope.
     /// `None` for a forge that cannot be asked.
     async fn repositories(&self, account: &Account, token: Secret<String>) -> Result<Option<Vec<String>>, String>;
+
+    /// Reads the files of the repositories that `token` sees on the forge of `account`. `None` for a forge that kinhin
+    /// cannot ask for files.
+    ///
+    /// # Errors
+    /// When there is no way to reach that forge.
+    fn reader(&self, account: &Account, token: Secret<String>) -> Result<Option<Arc<dyn Repositories>>, String>;
 
     /// Sends messages to the webhooks of `alerts:`, with the tokens that `read_token` has. `item` is what an entry of
     /// their store is called.

@@ -75,7 +75,7 @@ async fn carry_out(
 ) -> Result<u8, Halt> {
     let images = async || workshop.images().await.map_err(Failure::from);
     match command {
-        ImageCommand::Prepare(order) => prepare::prepare(&images().await?, *order, cancel, output).await,
+        ImageCommand::Prepare(order) => prepare::prepare(workshop, &images().await?, *order, cancel, output).await,
         ImageCommand::Digest { reference, named } => {
             // The command line has one of them.
             digest(&reference.or(named).unwrap_or_default(), cancel, output).await

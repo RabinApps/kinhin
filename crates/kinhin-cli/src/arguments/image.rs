@@ -109,7 +109,7 @@ pub(crate) struct Prepare {
     #[command(flatten)]
     pub(crate) vm: LinuxVm,
     #[command(flatten)]
-    pub(crate) not_yet: NotYet,
+    pub(crate) of: ProjectImage,
 }
 
 /// Making an image for Apple containers.
@@ -147,10 +147,19 @@ pub(crate) struct LinuxVm {
     pub(crate) iso: Option<PathBuf>,
 }
 
-/// What Swift can do besides. The error names it.
+/// Making the image that the jobs of one repository get.
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct NotYet {
-    /// Not in this version
-    #[arg(long, hide = true, value_name = "REPOSITORY")]
+pub(crate) struct ProjectImage {
+    /// Make the Tart image with the toolchains of this repository, before its first job needs it
+    #[arg(
+        long,
+        value_name = "OWNER/NAME",
+        conflicts_with_all = [
+            "for_containers", "image", "all", "source", "target", "provision_script", "timeout", "linux"
+        ]
+    )]
     pub(crate) project: Option<String>,
+    /// Read the repository's own file at this branch or tag
+    #[arg(long = "ref", value_name = "REF", requires = "project")]
+    pub(crate) git_ref: Option<String>,
 }

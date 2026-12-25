@@ -50,9 +50,25 @@ struct State {
     /// pass: it would start the default image in the place that is free now, or make the same image again.
     ended: Option<Result<(), String>>,
     /// Why some images could not be made, and when that was.
-    failed: BTreeMap<String, (Instant, String)>,
+    failed: BTreeMap<String, Failure>,
     /// When images were removed last.
     pruned: Option<Instant>,
+}
+
+/// A bake that did not make its image.
+struct Failure {
+    at: Instant,
+    why: String,
+    bake: ProjectBake,
+}
+
+/// An image for projects that is not there: it is being made, or could not be.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectBuild {
+    /// What it is made of.
+    pub bake: ProjectBake,
+    /// Why it could not be made. It is tried again after a while, when a job still asks for it.
+    pub failure: Option<String>,
 }
 
 /// What the jobs that wait need of images for projects.
@@ -97,12 +113,28 @@ impl State {
         let Some(ended) = self.ended.take() else { return };
         self.is_baking = false;
         if let (Err(why), Some(bake)) = (ended, &self.wanted) {
-            self.failed.insert(bake.name(), (Instant::now(), why));
+            let (at, bake) = (Instant::now(), bake.clone());
+            self.failed.insert(bake.name(), Failure { at, why, bake });
         } else {
             self.ready = None;
             // There may be one too many now.
             self.pruned = None;
         }
+    }
+
+    /// The images that are not there: the one that is made now, and those that could not be made.
+    fn builds(&self) -> Vec<ProjectBuild> {
+        let now = self.wanted.iter().filter(|_| self.is_baking);
+        let now = now.map(|bake| (bake, None));
+        let failed = self
+            .failed
+            .values()
+            .map(|failed| (&failed.bake, Some(failed.why.clone())));
+        let builds = now.chain(failed).map(|(bake, failure)| ProjectBuild {
+            bake: bake.clone(),
+            failure,
+        });
+        builds.collect()
     }
 
     fn is_ready(&self, name: &str) -> bool {
@@ -112,7 +144,7 @@ impl State {
     /// Sorts out what each of `orders` gets: its image, or why it has none. Then the first image that can be made is the
     /// wanted one.
     fn sort(&mut self, orders: &[Order]) -> (BTreeMap<String, String>, BTreeSet<String>) {
-        self.failed.retain(|_, (at, _)| at.elapsed() < RETRY);
+        self.failed.retain(|_, failure| failure.at.elapsed() < RETRY);
         let (mut images, mut notices) = (BTreeMap::new(), BTreeSet::new());
         let mut next = None;
         for Order { job, repository, bake } in orders {
@@ -120,7 +152,7 @@ impl State {
             let summary = bake.summary();
             if self.is_ready(&name) {
                 images.insert(job.clone(), name);
-            } else if let Some((_, why)) = self.failed.get(&name) {
+            } else if let Some(Failure { why, .. }) = self.failed.get(&name) {
                 notices.insert(format!(
                     "image for {repository} failed to bake ({why}); using the base image"
                 ));
@@ -209,6 +241,15 @@ impl Fleet {
         if self.board.read().image_notice != notice {
             self.board.change(|status| status.image_notice = notice);
         }
+    }
+
+    /// The images for projects that are not there: the one that is made now, and those that could not be made.
+    pub(crate) fn project_builds(&self) -> Vec<ProjectBuild> {
+        let mut builds = lock(&self.builds.state).builds();
+        for why in builds.iter_mut().filter_map(|build| build.failure.as_mut()) {
+            *why = self.redacted(why).to_string();
+        }
+        builds
     }
 
     /// How many of the VMs that macOS allows are kept for making an image.

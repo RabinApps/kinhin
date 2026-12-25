@@ -6,6 +6,9 @@ use kinhin_forges::Error;
 use crate::support::{Rig, requests, routes, server};
 use crate::{Connected, web};
 
+/// As much as a config file may have.
+const LIMIT: usize = 16 * 1024;
+
 // GitHubClientTests.testListRepositories…
 #[tokio::test]
 async fn the_repositories_to_pick_from_depend_on_the_scope() {
@@ -103,13 +106,16 @@ async fn the_project_file_is_read_as_it_is_from_either_place() {
 async fn a_project_file_that_is_too_large_or_cannot_be_read_is_an_error() {
     let huge = server(|_| (200, "x".repeat(17 * 1024 + 1))).await;
     let client = Rig::new().client("acme/web", &huge.uri());
-    let error = client.repository_file("acme/web", None, "a b.yml").await.unwrap_err();
+    let error = client
+        .repository_file("acme/web", None, "a b.yml", LIMIT)
+        .await
+        .unwrap_err();
     assert!(matches!(error, Error::ProjectFileTooLarge { limit: 16_384 }), "{error}");
     assert_eq!(requests(&huge).await, [web("/contents/a%20b.yml")]);
     let refusing = server(|_| (401, String::new())).await;
     let client = Rig::new().client("acme/web", &refusing.uri());
-    client.repository_file("acme/web", None, "a").await.unwrap_err();
-    client.repository_file("..", None, "a").await.unwrap_err();
+    client.repository_file("acme/web", None, "a", LIMIT).await.unwrap_err();
+    client.repository_file("..", None, "a", LIMIT).await.unwrap_err();
     client.repository_paths("acme/web", None).await.unwrap_err();
     client.list_repositories().await.unwrap_err();
 }
