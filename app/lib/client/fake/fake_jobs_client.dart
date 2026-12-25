@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 import '../../rpc/rpc_failure.dart';
 import '../../schema/background_job.dart';
 import '../jobs_client.dart';
@@ -28,6 +30,9 @@ final class FakeJobsClient implements JobsClient {
 
   /// Called when a job has succeeded, so that other areas can show its effect.
   final List<void Function(JobRequest)> onSucceeded = [];
+
+  /// How the jobs of a workflow test do after so many looks at it.
+  WorkflowTestStatus Function(JobRequest request, int looks)? workflowOf;
 
   final List<_FakeJob> _jobs = [];
 
@@ -74,6 +79,7 @@ final class FakeJobsClient implements JobsClient {
       progress: job.printed / job.output.length,
       error: job.state == JobState.failed ? errors[job.request.kind] : null,
       command: job.state == JobState.failed ? commands[job.request.kind] : null,
+      workflow: job.request.kind == JobKind.testWorkflow ? workflowOf?.call(job.request, job.printed) : null,
     );
   }
 

@@ -4,7 +4,6 @@ import '../../rpc/rpc_failure.dart';
 import '../../schema/pipeline.dart';
 import '../../schema/queue_eta.dart';
 import '../../schema/video.dart';
-import '../../schema/workflow_test.dart';
 import '../accounts_client.dart';
 import '../config_client.dart';
 import '../diagnostics_client.dart';
@@ -133,10 +132,7 @@ final class _ScriptedPipelines implements PipelinesClient {
   Future<QueueEta> eta() async => throw const DaemonTooOld();
 
   @override
-  Future<WorkflowFile> workflow(String path) => _rest.workflow(path);
-
-  @override
-  Future<WorkflowReport> workflowReport(String path) => _rest.workflowReport(path);
+  Future<WorkflowReadReply> workflow(String path) => _rest.workflow(path);
 
   @override
   Future<VideoFolder> videos(String repository) => _rest.videos(repository);

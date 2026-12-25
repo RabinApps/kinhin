@@ -14,7 +14,8 @@
     "pending": "pending",
     "running": "running",
     "partial": "partial — {n} skipped as unsupported",
-    "failedJobs": "{n} failed"
+    "failedJobs": "{n} failed",
+    "reach": "The jobs run in Linux containers with a copy of {folder}, including .git and files such as .env. Their steps can read all of it and reach the internet, so test only files you trust."
   },
   "video": {
     "title": "Make a video",

@@ -14,7 +14,8 @@
     "pending": "in attesa",
     "running": "in esecuzione",
     "partial": "parziale — {n} saltati perché non supportati",
-    "failedJobs": "{n} non riusciti"
+    "failedJobs": "{n} non riusciti",
+    "reach": "I job vengono eseguiti in container Linux con una copia di {folder}, compresi .git e file come .env. I loro passaggi possono leggerla tutta e accedere a Internet: prova solo file di cui ti fidi."
   },
   "video": {
     "title": "Crea un video",

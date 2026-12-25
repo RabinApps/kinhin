@@ -5398,6 +5398,9 @@ class _Translations$toolchains$repos$es extends Translations$toolchains$repos$en
   late final _Translations$toolchains$repos$source$es source = _Translations$toolchains$repos$source$es._(_root);
   @override
   late final _Translations$toolchains$repos$detail$es detail = _Translations$toolchains$repos$detail$es._(_root);
+  @override
+  String get noProjectImages =>
+      'Aquí ningún trabajo se ejecuta en una VM de Tart, así que no se crean imágenes para repositorios concretos. Sus trabajos usan la imagen base.';
 }
 
 // Path: toolchains.images
@@ -5439,6 +5442,14 @@ class _Translations$toolchains$images$es extends Translations$toolchains$images$
   @override
   String get repoFileSubtitle =>
       'Imágenes derivadas que ninguna lista fija de toolchains contempla. Sus versiones provienen de archivos del repositorio en el momento del trabajo.';
+  @override
+  String get building => 'en creación';
+  @override
+  String get missing => 'se crea antes del primer trabajo que la necesite';
+  @override
+  String failed({required Object reason}) => 'no se pudo crear: ${reason}';
+  @override
+  String unclear({required Object reason}) => 'se desconoce: ${reason}';
 }
 
 // Path: toolchains.inspect
@@ -5536,6 +5547,8 @@ class _Translations$toolchains$inspect$es extends Translations$toolchains$inspec
   String get imageNote => 'La imagen derivada que usan los trabajos de este repositorio.';
   @override
   String get noImage => 'Aún no hay imagen derivada. El primer trabajo de este repositorio crea una.';
+  @override
+  String unmatched({required Object names}) => 'kinhin no conoce: ${names}';
 }
 
 // Path: toolchains.base
@@ -5552,8 +5565,6 @@ class _Translations$toolchains$base$es extends Translations$toolchains$base$en {
       'La imagen de la que parte cada trabajo. Las imágenes por repositorio con toolchains se clonan a partir de ella.';
   @override
   String get none => 'Aún no hay ningún entorno de ejecución configurado. Configura uno en Entornos de ejecución.';
-  @override
-  String get defaultImage => 'predeterminado';
   @override
   String get macos => 'Imagen de macOS (tart)';
   @override
@@ -5678,6 +5689,9 @@ class _Translations$tools$workflow$es extends Translations$tools$workflow$en {
   String partial({required Object n}) => 'parcial: ${n} omitidos por no ser compatibles';
   @override
   String failedJobs({required Object n}) => '${n} fallidos';
+  @override
+  String reach({required Object folder}) =>
+      'Los trabajos se ejecutan en contenedores Linux con una copia de ${folder}, incluidos .git y archivos como .env. Sus pasos pueden leerla entera y acceder a internet, así que prueba solo archivos de confianza.';
 }
 
 // Path: tools.video

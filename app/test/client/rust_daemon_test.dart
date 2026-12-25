@@ -183,7 +183,6 @@ void main() {
 
   test('a method that was not ported means that the daemon is too old', () {
     final client = RpcKinhinClient(RecordedDaemon('ready'));
-    expect(client.toolchains.overview(), throwsA(isA<DaemonTooOld>()));
     expect(client.diagnostics.benchmark(), throwsA(isA<DaemonTooOld>()));
   });
 

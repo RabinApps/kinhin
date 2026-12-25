@@ -7,7 +7,6 @@ import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
-import 'package:kinhin_app/schema/toolchains.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
 import 'package:kinhin_app/ui/components/basics.dart';
@@ -16,9 +15,11 @@ import 'package:kinhin_app/ui/pages/toolchains/catalog_card.dart';
 import 'package:kinhin_app/ui/pages/toolchains/guide_card.dart';
 import 'package:kinhin_app/ui/pages/toolchains/inspection.dart';
 import 'package:kinhin_app/ui/pages/toolchains/repos_card.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
+import '../support/toolchains.dart';
 
 // High enough for the whole page, so that nothing needs scrolling.
 const _window = Size(1000, 4000);
@@ -76,7 +77,7 @@ void main() {
       '2 repos use derived images',
       '.kinhin/config.yml honored',
       'Tools node@22 pnpm · Homebrew jq',
-      'Base image: kinhin-macos-15 · 62 GB · Derived image: kinhin-web-abc123 · 9.1 GB · last used 2 hours ago',
+      'Base image: kinhin-macos-15 · Derived image: kinhin-web-abc123 · 9 GB · last used 2 hours ago',
       'Tools go@1.23 · Stacks backend',
       'Other repos',
     ]) {
@@ -88,11 +89,25 @@ void main() {
   testWidgets('shows the images that belong to no entry, when there are any', (tester) async {
     await _open(
       tester,
-      prepare: (client) =>
-          client.toolchains.repoFileImages = const [ToolchainImage(name: 'kinhin-x-1', sizeGb: 3, contents: 'go@1.21')],
+      prepare: (client) => client.toolchains.repoFileImages = const [
+        ToolchainsImage(name: 'kinhin-x-1', sizeGb: 3, contents: 'go@1.21', state: ToolchainsImageState.ready),
+      ],
     );
     expect(_inCard(RepoFileImagesCard, find.text('kinhin-x-1 · 3 GB')), findsOneWidget);
     expect(_inCard(RepoFileImagesCard, find.text('go@1.21')), findsOneWidget);
+  });
+
+  testWidgets('says that no image is made where no job runs in a Tart VM', (tester) async {
+    const words = 'No job here runs in a Tart VM, so no image is made for single repos. Their jobs use the base image.';
+    await _open(
+      tester,
+      prepare: (client) => client.toolchains
+        ..makesImages = false
+        ..repos = const [],
+    );
+    expect(_inCard(ReposCard, find.text(words)), findsOneWidget);
+    await _openRepo(tester, 'acme/web');
+    expect(find.descendant(of: find.byType(RepoSheet), matching: find.text(words)), findsOneWidget);
   });
 
   testWidgets('the guide copies its examples, and stays closed when the window changes', (tester) async {
@@ -199,11 +214,6 @@ void main() {
       await _open(tester, prepare: (client) => client.toolchains.baseImages = const []);
       expect(find.text('No runtime is set up yet. Set one up in Runtimes.'), findsOneWidget);
     });
-
-    testWidgets('names the default image where none is written', (tester) async {
-      await _open(tester, prepare: (client) => client.toolchains.baseImages = const [BaseImage(.docker)]);
-      expect(find.text('Base image: default'), findsOneWidget);
-    });
   });
 
   testWidgets('the catalog shows one group at a time, and copies an entry', (tester) async {
@@ -232,8 +242,8 @@ void main() {
         tester,
         prepare: (client) => client.toolchains.inspections = [
           ...client.toolchains.inspections,
-          const RepoInspection(repository: 'acme/docs', pattern: 'acme/*'),
-          const RepoInspection(repository: 'other/x', pattern: 'other/x', problem: 'no access'),
+          inspection('acme/docs', 'acme/*'),
+          inspection('other/x', 'other/x', problem: 'no access'),
         ],
       );
       expect(find.text('Not inspected yet.'), findsOneWidget);
@@ -294,7 +304,7 @@ void main() {
       expect(inSheet('github · projects: acme/web'), findsOneWidget);
       expect(inSheet('a pnpm lock file'), findsOneWidget);
       expect(inSheet("The toolchains the repo's .kinhin/config.yml gives it."), findsOneWidget);
-      expect(inSheet('kinhin-web-abc123 · 9.1 GB · last used 2 hours ago'), findsOneWidget);
+      expect(inSheet('kinhin-web-abc123 · 9 GB · last used 2 hours ago'), findsOneWidget);
       await _tap(tester, find.descendant(of: sheet, matching: _button('Copy')));
       expect(copied, ['toolchains:\n  specs: [node@22, pnpm]']);
       await _tap(tester, _button('Close'));
@@ -309,12 +319,35 @@ void main() {
       expect(find.text('The toolchains config.yaml gives this repo.'), findsOneWidget);
     });
 
+    testWidgets('says what is wrong in the file of a repository, and what kinhin does not know', (tester) async {
+      await _open(
+        tester,
+        prepare: (client) => client.toolchains.inspections = [
+          inspection(
+            'acme/docs',
+            'acme/docs',
+            repoFileProblem: 'specs: not a list',
+            unmatched: ['cobol 7', '<b>x</b>'],
+            advice: 'Xcode 26 is asked for',
+          ),
+        ],
+      );
+      await _openRepo(tester, 'acme/docs');
+      for (final text in const [
+        'specs: not a list',
+        'kinhin does not know: cobol 7, <b>x</b>',
+        'Xcode 26 is asked for',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
     testWidgets('opens a repository that needs nothing, or could not be read', (tester) async {
       await _open(
         tester,
-        prepare: (client) => client.toolchains.inspections = const [
-          RepoInspection(repository: 'acme/docs', pattern: 'acme/docs'),
-          RepoInspection(repository: 'other/x', pattern: 'other/x', problem: 'no access'),
+        prepare: (client) => client.toolchains.inspections = [
+          inspection('acme/docs', 'acme/docs'),
+          inspection('other/x', 'other/x', problem: 'no access'),
         ],
       );
       await _openRepo(tester, 'acme/docs');

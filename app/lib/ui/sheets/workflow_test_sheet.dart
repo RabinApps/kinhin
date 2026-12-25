@@ -6,8 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../desktop/desktop.dart';
 import '../../i18n/translations.g.dart';
-import '../../schema/workflow_test.dart';
-import '../../state/jobs_controller.dart';
+import '../../state/job_places.dart';
 import '../../state/sheet_controllers.dart';
 import '../../state/workflow_test_controller.dart';
 import '../components/app_row.dart';
@@ -39,8 +38,12 @@ class _WorkflowTestSheetState extends State<_WorkflowTestSheet> {
   @override
   void initState() {
     super.initState();
-    // There is nothing else to do here first, unless a test is already under way.
-    if (context.read<JobsController>()[WorkflowTestController.place] == null) unawaited(_choose());
+    unawaited(_begin());
+  }
+
+  /// There is nothing else to do here first than to choose a file, unless a test is already under way.
+  Future<void> _begin() async {
+    if (!await context.read<WorkflowTestController>().resume() && mounted) await _choose();
   }
 
   Future<void> _choose() async {
@@ -52,8 +55,6 @@ class _WorkflowTestSheetState extends State<_WorkflowTestSheet> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<WorkflowTestController>();
-    // The rows and the buttons depend on whether the test runs.
-    context.watch<JobsController>();
     final t = context.t;
     final words = t.tools.workflow;
     final file = controller.file;
@@ -86,7 +87,7 @@ class _WorkflowTestSheetState extends State<_WorkflowTestSheet> {
                   semanticLabel: words.jobLabel,
                   // The empty id stands for all jobs: a select has no choice for null.
                   value: controller.job ?? '',
-                  options: {'': words.allJobs, ...file.jobs},
+                  options: {'': words.allJobs, for (final job in file.jobs) job.id: job.name},
                   onChanged: running ? null : (job) => controller.job = job.isEmpty ? null : job,
                 ),
               ],
@@ -94,45 +95,54 @@ class _WorkflowTestSheetState extends State<_WorkflowTestSheet> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final MapEntry(key: id, value: name) in file.jobs.entries)
-                  if (controller.job == null || controller.job == id) _jobRow(context, name, report?.jobs[id]),
+                for (final job in file.jobs)
+                  if (controller.job == null || controller.job == job.id)
+                    _jobRow(context, job, report?.jobs.where((result) => result.id == job.id).firstOrNull),
               ],
             ),
           ],
-          if (report != null && !running) ..._result(context, report),
+          if (report != null && !running)
+            ..._result(context, report)
+          else if (file.jobs.isNotEmpty)
+            Note(words.reach(folder: file.folder), color: context.colors.warn),
         ],
-        const JobPanel(WorkflowTestController.place),
+        const JobPanel(JobPlaces.workflow),
       ],
     );
   }
 
-  Widget _jobRow(BuildContext context, String name, WorkflowJobResult? result) {
+  Widget _jobRow(BuildContext context, WorkflowReadJob job, WorkflowTestJob? result) {
     final words = context.t.tools.workflow;
     final failed = result?.state == PipelineStepState.failed;
     return AppRow(
-      title: name,
+      title: job.name,
+      lines: [?job.unsupported],
       error: failed ? context.t.pipeline.states.failed : null,
       value: switch (result) {
-        null || WorkflowJobResult(state: PipelineStepState.pending) => words.pending,
-        WorkflowJobResult(state: PipelineStepState.running) => words.running,
-        WorkflowJobResult(:final state, :final duration) => [
+        null || WorkflowTestJob(state: PipelineStepState.pending) => words.pending,
+        WorkflowTestJob(state: PipelineStepState.running) => words.running,
+        WorkflowTestJob(:final state, :final durationSeconds) => [
           stageMark(state),
-          if (duration == null) context.t.stageState(state) else context.t.exactTime(duration),
+          if (durationSeconds == null)
+            context.t.stageState(state)
+          else
+            context.t.exactTime(Duration(seconds: durationSeconds)),
         ].join(' '),
       },
     );
   }
 
   /// A run that left something out proves less than a pass on a forge would, and says so.
-  List<Widget> _result(BuildContext context, WorkflowReport report) {
+  List<Widget> _result(BuildContext context, WorkflowTestStatus report) {
     final words = context.t.tools.workflow;
-    final failed = report.jobs.values.where((job) => job.state == PipelineStepState.failed).length;
+    final failed = report.jobs.where((job) => job.state == PipelineStepState.failed).length;
     return [
       if (failed > 0)
         Note(words.failedJobs(n: failed), color: context.colors.error)
-      else if (report.unsupported > 0)
-        Note(words.partial(n: report.unsupported), color: context.colors.warn),
-      if (report.notices.isNotEmpty) Note(report.notices.join('\n')),
+      else if (report.unsupportedSkips.isNotEmpty)
+        Note(words.partial(n: report.unsupportedSkips.length), color: context.colors.warn),
+      if ({...report.unsupportedSkips, ...report.notices} case final lines when lines.isNotEmpty)
+        Note(lines.join('\n')),
     ];
   }
 }

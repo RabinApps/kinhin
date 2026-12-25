@@ -1,8 +1,8 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/toolchains.dart';
 import '../../../state/toolchains_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
@@ -65,7 +65,7 @@ class InspectionCard extends StatelessWidget {
     );
   }
 
-  List<Widget> _results(BuildContext context, List<RepoInspection> repos) {
+  List<Widget> _results(BuildContext context, List<ToolchainsInspection> repos) {
     final t = context.t.toolchains.inspect;
     final query = filter.trim().toLowerCase();
     final shown = [
@@ -94,13 +94,13 @@ class InspectionCard extends StatelessWidget {
 class _Summary extends StatelessWidget {
   const _Summary(this.repos);
 
-  final List<RepoInspection> repos;
+  final List<ToolchainsInspection> repos;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t.toolchains.inspect;
     final colors = context.colors;
-    int count(bool Function(RepoInspection) test) => repos.where(test).length;
+    int count(bool Function(ToolchainsInspection) test) => repos.where(test).length;
     int of(RepoCoverage coverage) => count((repo) => repo.coverage == coverage);
     return Wrap(
       spacing: 6,
@@ -142,7 +142,7 @@ class RepoSheet extends StatelessWidget {
   const RepoSheet(this.repo, {super.key, required this.now});
 
   /// The repository.
-  final RepoInspection repo;
+  final ToolchainsInspection repo;
 
   /// The clock that "last used" counts to.
   final DateTime Function() now;
@@ -152,12 +152,12 @@ class RepoSheet extends StatelessWidget {
     final t = context.t.toolchains.inspect;
     final overview = context.watch<ToolchainsController>().value;
     final images = [
-      for (final entry in overview?.repos ?? const <RepoToolchains>[])
+      for (final entry in overview?.repos ?? const <ToolchainsProject>[])
         if (entry.pattern == repo.pattern) ...entry.images,
     ];
     return AppSheet(
       title: repo.repository,
-      subtitle: '${repo.account.isEmpty ? '—' : repo.account} · projects: ${repo.pattern}',
+      subtitle: '${repo.account ?? '—'} · projects: ${repo.pattern}',
       actions: [AppButton(context.t.common.close, isDefault: true, onPressed: () => Navigator.pop(context))],
       children: [
         if (repo.problem case final problem?)
@@ -167,27 +167,31 @@ class RepoSheet extends StatelessWidget {
             if (repo.findings.isEmpty) Note(t.noDependencies),
             for (final finding in repo.findings)
               AppRow(title: finding.spec, badge: AppBadge(finding.source), lines: [finding.reason]),
+            if (repo.unmatched.isNotEmpty) Note(t.unmatched(names: repo.unmatched.join(', '))),
+            if (repo.advice case final advice?) Note(advice),
           ]),
           _Part(
             t.recommended,
             t.recommendedNote,
-            repo.recommended.isEmpty
+            repo.recommended.names.isEmpty
                 ? [Note(t.nothingToRecommend)]
                 : [
-                    _Names(repo.recommended),
+                    _Names(repo.recommended.names),
                     CodeBox(repo.recommendedYaml),
                     const SizedBox(height: 8),
                     CopyButton(repo.recommendedYaml, name: t.recommended),
                   ],
           ),
           _Part(t.declared, repo.hasRepoFile ? t.declaredInRepo : t.declaredInConfig, [
-            if (repo.declared.isEmpty) Note(t.noneDeclared) else _Names(repo.declared),
+            if (repo.repoFileProblem case final problem?) Note(problem, color: context.colors.error),
+            if (repo.declared.names.isEmpty) Note(t.noneDeclared) else _Names(repo.declared.names),
             if (repo.coverage == RepoCoverage.missing)
-              Note(t.addMissing(names: repo.missing.join(', ')), color: context.colors.warn),
+              Note(t.addMissing(names: repo.missing.names.join(', ')), color: context.colors.warn),
           ]),
         ],
         _Part(t.image, t.imageNote, [
-          if (images.isEmpty) Note(t.noImage),
+          if (images.isEmpty)
+            Note(overview?.projectImages ?? true ? t.noImage : context.t.toolchains.repos.noProjectImages),
           for (final image in images) AppRow(title: context.t.imageLine(image, now())),
         ]),
       ],

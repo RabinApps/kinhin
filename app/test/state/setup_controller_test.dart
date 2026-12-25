@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/accounts_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
-import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
 import 'package:kinhin_app/state/fleet_controller.dart';
 import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
+
+import '../support/not_in_daemon.dart';
 
 void main() {
   late FakeKinhinClient client;

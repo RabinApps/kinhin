@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../client/jobs_client.dart';
 import '../rpc/rpc_failure.dart';
@@ -139,6 +140,9 @@ final class FollowedJob {
 
   /// What the user can run in a terminal after it failed; null when nothing is known to help.
   String? get command => _status.command;
+
+  /// How the jobs of a workflow test do; null for other work, and before the first answer.
+  WorkflowTestStatus? get workflow => _status.workflow;
 
   /// Why the last look at it brought no answer; null when it did.
   RpcFailure? get failure => _failure;

@@ -1,3 +1,5 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
+
 /// The kinds of long work the daemon does on request.
 enum JobKind {
   /// Installs a tool, such as Tart.
@@ -62,6 +64,7 @@ final class JobStatus {
     this.progress,
     this.error,
     this.command,
+    this.workflow,
   });
 
   /// What it is doing.
@@ -81,6 +84,9 @@ final class JobStatus {
 
   /// What the user can run in a terminal after it failed; null when nothing is known to help.
   final String? command;
+
+  /// How the jobs of a [JobKind.testWorkflow] do; null for other work.
+  final WorkflowTestStatus? workflow;
 }
 
 /// Work that goes on in the daemon.

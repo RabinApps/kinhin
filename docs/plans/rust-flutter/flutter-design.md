@@ -240,10 +240,10 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Runtimes | Rust: `runtimes_status`, `pin_image` | Nothing |
 | Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` with a code for each refused account, `allow_own_user_sandbox` | Nothing |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
-| Toolchains | Rust: `toolchains_overview`, `toolchains_inspect` (the app does not call them yet) | Nothing |
-| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow file and report; video projects and music |
+| Toolchains | Rust: `toolchains_overview`, `toolchains_inspect` | Nothing |
+| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor` | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; video projects and music |
 | Settings | `telemetry_status`, also in Rust | `alerts_test` |
-| Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container, images, the sandbox, one command in it, a reset of the config, and a workflow test, with `workflow_read`. The app does not use the last two: its CLI does the resets, and it does not call the workflow test yet | A kind for a video |
+| Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container, images, the sandbox, one command in it, a reset of the config, and a workflow test, with `workflow_read`. The app uses all but the reset, which its CLI does | A kind for a video |
 
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_status`, `setup_status`, `runtimes_status`,
   `isolation_status`, `job_*`, `credential_*`, `forge_probe`, `telemetry_status`, and `task_*` as far as the table says. Their types are in

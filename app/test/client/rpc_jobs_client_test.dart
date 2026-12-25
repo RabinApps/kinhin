@@ -46,8 +46,9 @@ void main() {
         },
       ),
     );
+    await jobs.start(const JobRequest(JobKind.testWorkflow, arguments: {'path': '/web/ci.yml', 'job': 'build'}));
     await jobs.cancel('7');
-    expect(daemon.calls.map((call) => call.$1), [...List.filled(5, 'job_start'), 'job_cancel']);
+    expect(daemon.calls.map((call) => call.$1), [...List.filled(6, 'job_start'), 'job_cancel']);
     expect(daemon.calls.map((call) => call.$2), [
       {'kind': 'prepare_image', 'runtime': 'docker', 'image': 'x'},
       {'kind': 'install', 'runtime': 'tart', 'method': 'brew'},
@@ -58,6 +59,7 @@ void main() {
         'arguments': ['/bin/sh', '-c', 'true'],
         'timeoutSeconds': 60,
       },
+      {'kind': 'test_workflow', 'path': '/web/ci.yml', 'job': 'build'},
       {'id': '7'},
     ]);
   });
@@ -69,6 +71,7 @@ void main() {
       JobKind.buildImage,
       JobKind.installSandbox,
       JobKind.runCommand,
+      JobKind.testWorkflow,
     ]);
     await expectLater(jobs.start(const JobRequest(JobKind.makeVideo)), throwsA(isA<DaemonTooOld>()));
     expect(daemon.calls, isEmpty);
@@ -91,6 +94,29 @@ void main() {
       daemon.answers['job_status'] = _status(state);
       expect((await jobs.status('7', fromLine: 0)).state, read, reason: state);
     }
+  });
+
+  test('a workflow test that left something out did all that it can, and says so', () async {
+    Map<String, Object?> workflow(String? outcome) => {
+      'workflow': {
+        'path': '/web/ci.yml',
+        'jobs': [
+          {'id': 'build', 'name': 'build', 'state': 'succeeded', 'durationSeconds': 3},
+        ],
+        'outcome': ?outcome,
+        'notices': <String>[],
+        'unsupportedSkips': ['ios: needs a Mac'],
+      },
+    };
+    for (final (outcome, state) in [('partial', JobState.succeeded), ('failed', JobState.failed)]) {
+      daemon.answers['job_status'] = _status('failed', kind: 'test_workflow', more: workflow(outcome));
+      final status = await jobs.status('7', fromLine: 0);
+      expect((status.state, status.workflow!.jobs.single.durationSeconds), (state, 3));
+    }
+    daemon.answers['job_status'] = _status('running', kind: 'test_workflow', more: workflow(null));
+    final current = (await jobs.current())!.request;
+    expect(current.kind, JobKind.testWorkflow);
+    expect(current.arguments, {'path': '/web/ci.yml'});
   });
 
   test('finds the work that goes on', () async {

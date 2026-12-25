@@ -10,6 +10,9 @@ abstract final class JobPlaces {
   /// The install of what the sandbox is built with.
   static const Object sandboxEngine = #sandboxEngine;
 
+  /// The test of a workflow.
+  static const Object workflow = #testWorkflow;
+
   /// The install of [runtime]'s tool, or the start of its service.
   static Object install(RuntimeId runtime) => ('install', runtime);
 
@@ -22,6 +25,7 @@ abstract final class JobPlaces {
     return switch (request.kind) {
       JobKind.runCommand => command,
       JobKind.installSandbox => sandboxEngine,
+      JobKind.testWorkflow => workflow,
       JobKind.buildImage => image(runtime, '${request.arguments['image']}'),
       _ => install(runtime),
     };

@@ -5388,6 +5388,9 @@ class _Translations$toolchains$repos$it extends Translations$toolchains$repos$en
   late final _Translations$toolchains$repos$source$it source = _Translations$toolchains$repos$source$it._(_root);
   @override
   late final _Translations$toolchains$repos$detail$it detail = _Translations$toolchains$repos$detail$it._(_root);
+  @override
+  String get noProjectImages =>
+      'Qui nessun job viene eseguito in una VM Tart, quindi non si creano immagini per singoli repo. I loro job usano l\'immagine di base.';
 }
 
 // Path: toolchains.images
@@ -5429,6 +5432,14 @@ class _Translations$toolchains$images$it extends Translations$toolchains$images$
   @override
   String get repoFileSubtitle =>
       'Immagini derivate non coperte da alcun elenco fisso di toolchain. Le versioni provengono da file del repo al momento del job.';
+  @override
+  String get building => 'in creazione';
+  @override
+  String get missing => 'creata prima del primo job che ne ha bisogno';
+  @override
+  String failed({required Object reason}) => 'impossibile crearla: ${reason}';
+  @override
+  String unclear({required Object reason}) => 'non noto: ${reason}';
 }
 
 // Path: toolchains.inspect
@@ -5526,6 +5537,8 @@ class _Translations$toolchains$inspect$it extends Translations$toolchains$inspec
   String get imageNote => 'L’immagine derivata usata dai job di questo repo.';
   @override
   String get noImage => 'Ancora nessuna immagine derivata. Il primo job di questo repo ne crea una.';
+  @override
+  String unmatched({required Object names}) => 'kinhin non conosce: ${names}';
 }
 
 // Path: toolchains.base
@@ -5541,8 +5554,6 @@ class _Translations$toolchains$base$it extends Translations$toolchains$base$en {
   String get subtitle => 'L\'immagine da cui parte ogni job. Le immagini per repo con toolchain sono clonate da essa.';
   @override
   String get none => 'Nessun runtime è ancora configurato. Configurane uno in Runtime.';
-  @override
-  String get defaultImage => 'predefinito';
   @override
   String get macos => 'Immagine macOS (tart)';
   @override
@@ -5666,6 +5677,9 @@ class _Translations$tools$workflow$it extends Translations$tools$workflow$en {
   String partial({required Object n}) => 'parziale — ${n} saltati perché non supportati';
   @override
   String failedJobs({required Object n}) => '${n} non riusciti';
+  @override
+  String reach({required Object folder}) =>
+      'I job vengono eseguiti in container Linux con una copia di ${folder}, compresi .git e file come .env. I loro passaggi possono leggerla tutta e accedere a Internet: prova solo file di cui ti fidi.';
 }
 
 // Path: tools.video

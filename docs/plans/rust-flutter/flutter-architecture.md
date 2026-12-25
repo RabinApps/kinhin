@@ -63,7 +63,7 @@ A subclass gives `fetch()` and performs its actions through `act()`. `WhileShown
 work that goes on (`look`) and show it again, each kind at its place in `JobPlaces`. A daemon that was started again does not know its old jobs, so they end as failed. `RpcJobsClient` learns from each answer whether the daemon has these
 methods; for one that does not, the pages offer the command for a terminal.
 
-**Methods the daemon lacks:** `NotInDaemon` stands in for a client and fails every call with `DaemonTooOld`; the page then says "Update the daemon". The fake works, so the page can be
+**Methods the daemon lacks:** the client fails such a call with `DaemonTooOld`, as the videos do in `RpcPipelinesClient`; the page then says "Update the daemon". The fake works, so the page can be
 built and tested. A daemon may also answer without all that the pages need: then `LiveController.answersInPart` is true, and the page says the same and keeps the rest.
 
 **Polling:** every 3 s while the window is on screen and 12 s while it is hidden, and at once when it comes back. A look starts only after the one before it ended.

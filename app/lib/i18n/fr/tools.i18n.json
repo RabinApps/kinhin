@@ -14,7 +14,8 @@
     "pending": "en attente",
     "running": "en cours",
     "partial": "partiel — {n} ignorés car non pris en charge",
-    "failedJobs": "{n} en échec"
+    "failedJobs": "{n} en échec",
+    "reach": "Les jobs s’exécutent dans des conteneurs Linux avec une copie de {folder}, y compris .git et des fichiers comme .env. Leurs étapes peuvent tout y lire et accéder à Internet : ne testez que des fichiers de confiance."
   },
   "video": {
     "title": "Créer une vidéo",

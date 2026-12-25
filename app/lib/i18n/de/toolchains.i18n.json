@@ -48,7 +48,8 @@
       "project": "Die .kinhin/config.yml des Repos wird ignoriert (repo_file ist aus); diese Versionen gelten.",
       "none": "Keine Toolchains in diesem Projekteintrag und repo_file ist aus: Jobs verwenden das Basis-Image.",
       "others": "Keine Toolchains gebacken: Jobs verwenden das Basis-Image (sie können pro Job weiterhin `kinhin-toolchain install` ausführen)."
-    }
+    },
+    "noProjectImages": "Hier läuft kein Job in einer Tart-VM, daher gibt es keine Images für einzelne Repos. Ihre Jobs verwenden das Basis-Image."
   },
   "images": {
     "size": "{n} GB",
@@ -67,7 +68,11 @@
       "other": "vor {n} Tagen"
     },
     "repoFileTitle": "Images aus .kinhin/config.yml-Dateien",
-    "repoFileSubtitle": "Abgeleitete Images, die keine feste Toolchain-Liste abdeckt. Ihre Versionen stammen aus Repo-Dateien zur Jobzeit."
+    "repoFileSubtitle": "Abgeleitete Images, die keine feste Toolchain-Liste abdeckt. Ihre Versionen stammen aus Repo-Dateien zur Jobzeit.",
+    "building": "wird gebaut",
+    "missing": "wird vor dem ersten Job gebaut, der es braucht",
+    "failed": "konnte nicht gebaut werden: {reason}",
+    "unclear": "unbekannt: {reason}"
   },
   "inspect": {
     "title": "Repos untersuchen",
@@ -113,13 +118,13 @@
     "addMissing": "Es fehlt: {names}. Füge das dem projects:-Eintrag für dieses Repo hinzu.",
     "image": "Image",
     "imageNote": "Das abgeleitete Image, das die Jobs dieses Repos verwenden.",
-    "noImage": "Noch kein abgeleitetes Image. Der erste Job für dieses Repo baut eines."
+    "noImage": "Noch kein abgeleitetes Image. Der erste Job für dieses Repo baut eines.",
+    "unmatched": "kinhin kennt nicht: {names}"
   },
   "base": {
     "title": "Basis-Images",
     "subtitle": "Das Image, von dem jeder Job ausgeht. Images pro Repo mit Toolchains werden davon geklont.",
     "none": "Noch keine Runtime ist eingerichtet. Richte eine unter „Runtimes“ ein.",
-    "defaultImage": "Standard",
     "macos": "macOS-Image (tart)",
     "appleContainer": "Linux-Image (Apple-Container)",
     "docker": "Linux-Image (Docker)",

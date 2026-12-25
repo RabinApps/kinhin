@@ -5335,6 +5335,9 @@ class _Translations$toolchains$repos$he extends Translations$toolchains$repos$en
   late final _Translations$toolchains$repos$source$he source = _Translations$toolchains$repos$source$he._(_root);
   @override
   late final _Translations$toolchains$repos$detail$he detail = _Translations$toolchains$repos$detail$he._(_root);
+  @override
+  String get noProjectImages =>
+      'אף משימה כאן לא רצה במכונה וירטואלית של Tart, ולכן לא נבנים אימג\'ים למאגרי קוד בודדים. המשימות שלהם משתמשות באימג\' הבסיס.';
 }
 
 // Path: toolchains.images
@@ -5379,6 +5382,14 @@ class _Translations$toolchains$images$he extends Translations$toolchains$images$
   @override
   String get repoFileSubtitle =>
       'אימג\'ים נגזרים שאף רשימת toolchains קבועה לא מסבירה. הגרסאות שלהם הגיעו מקבצי המאגר בזמן המשימה.';
+  @override
+  String get building => 'בבנייה';
+  @override
+  String get missing => 'נבנה לפני המשימה הראשונה שצריכה אותו';
+  @override
+  String failed({required Object reason}) => 'הבנייה נכשלה: ${reason}';
+  @override
+  String unclear({required Object reason}) => 'לא ידוע: ${reason}';
 }
 
 // Path: toolchains.inspect
@@ -5476,6 +5487,8 @@ class _Translations$toolchains$inspect$he extends Translations$toolchains$inspec
   String get imageNote => 'האימג\' הנגזר שהמשימות של מאגר הקוד הזה משתמשות בו.';
   @override
   String get noImage => 'אין עדיין אימג\' נגזר. המשימה הראשונה של מאגר הקוד הזה בונה אחד.';
+  @override
+  String unmatched({required Object names}) => 'kinhin לא מכיר: ${names}';
 }
 
 // Path: toolchains.base
@@ -5491,8 +5504,6 @@ class _Translations$toolchains$base$he extends Translations$toolchains$base$en {
   String get subtitle => 'האימג\' שממנו כל משימה מתחילה. אימג\'ים לכל מאגר עם toolchains משוכפלים ממנו.';
   @override
   String get none => 'עדיין לא הוגדרה סביבה. הגדירו אחת תחת סביבות.';
-  @override
-  String get defaultImage => 'ברירת מחדל';
   @override
   String get macos => 'אימג\' macOS‏ (tart)';
   @override
@@ -5616,6 +5627,9 @@ class _Translations$tools$workflow$he extends Translations$tools$workflow$en {
   String partial({required Object n}) => 'חלקי — ${n} דולגו כלא נתמכים';
   @override
   String failedJobs({required Object n}) => '${n} נכשלו';
+  @override
+  String reach({required Object folder}) =>
+      'המשימות רצות בקונטיינרים של Linux עם עותק של ${folder}, כולל ‎.git וקבצים כמו ‎.env. השלבים שלהן יכולים לקרוא את כולו ולגשת לאינטרנט, לכן כדאי לבדוק רק קבצים מהימנים.';
 }
 
 // Path: tools.video

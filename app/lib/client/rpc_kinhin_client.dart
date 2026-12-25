@@ -8,7 +8,6 @@ import 'host_client.dart';
 import 'isolation_client.dart';
 import 'jobs_client.dart';
 import 'kinhin_client.dart';
-import 'not_in_daemon.dart';
 import 'pipelines_client.dart';
 import 'rpc_accounts_client.dart';
 import 'rpc_ask.dart';
@@ -21,6 +20,7 @@ import 'rpc_pipelines_client.dart';
 import 'rpc_runtimes_client.dart';
 import 'rpc_settings_client.dart';
 import 'rpc_tasks_client.dart';
+import 'rpc_toolchains_client.dart';
 import 'runtimes_client.dart';
 import 'settings_client.dart';
 import 'tasks_client.dart';
@@ -49,7 +49,7 @@ final class RpcKinhinClient implements KinhinClient {
   AccountsClient get accounts => RpcAccountsClient(_channel);
 
   @override
-  ToolchainsClient get toolchains => const NotInDaemon();
+  ToolchainsClient get toolchains => RpcToolchainsClient(_channel);
 
   @override
   RuntimesClient get runtimes => RpcRuntimesClient(_channel);

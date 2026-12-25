@@ -20,7 +20,7 @@ void main() {
       client.runtimes, client.isolation, client.diagnostics, client.settings, client.pipelines,
     ];
     expect(areas, hasLength(9));
-    expect(client.toolchains.overview(), throwsA(isA<DaemonTooOld>()));
+    expect(client.pipelines.videos('/web'), throwsA(isA<DaemonTooOld>()));
     expect(client.jobs.canStart(JobKind.makeVideo), isFalse);
     expect('${const DaemonTooOld()} ${const ConfigChanged()}', 'DaemonTooOld ConfigChanged');
   });

@@ -49,7 +49,8 @@
       "project": "Il .kinhin/config.yml del repo viene ignorato (repo_file è disattivato); si applicano queste versioni.",
       "none": "Nessun toolchain in questa voce di progetto e repo_file è disattivato: i job usano l'immagine di base.",
       "others": "Nessun toolchain creato: i job usano l'immagine di base (possono comunque eseguire `kinhin-toolchain install` per ogni job)."
-    }
+    },
+    "noProjectImages": "Qui nessun job viene eseguito in una VM Tart, quindi non si creano immagini per singoli repo. I loro job usano l'immagine di base."
   },
   "images": {
     "size": "{n} GB",
@@ -71,7 +72,11 @@
       "other": "{n} giorni fa"
     },
     "repoFileTitle": "Immagini da file .kinhin/config.yml",
-    "repoFileSubtitle": "Immagini derivate non coperte da alcun elenco fisso di toolchain. Le versioni provengono da file del repo al momento del job."
+    "repoFileSubtitle": "Immagini derivate non coperte da alcun elenco fisso di toolchain. Le versioni provengono da file del repo al momento del job.",
+    "building": "in creazione",
+    "missing": "creata prima del primo job che ne ha bisogno",
+    "failed": "impossibile crearla: {reason}",
+    "unclear": "non noto: {reason}"
   },
   "inspect": {
     "title": "Ispeziona repo",
@@ -119,13 +124,13 @@
     "addMissing": "Manca: {names}. Aggiungi quanto manca alla voce projects: di questo repo.",
     "image": "Immagine",
     "imageNote": "L’immagine derivata usata dai job di questo repo.",
-    "noImage": "Ancora nessuna immagine derivata. Il primo job di questo repo ne crea una."
+    "noImage": "Ancora nessuna immagine derivata. Il primo job di questo repo ne crea una.",
+    "unmatched": "kinhin non conosce: {names}"
   },
   "base": {
     "title": "Immagini di base",
     "subtitle": "L'immagine da cui parte ogni job. Le immagini per repo con toolchain sono clonate da essa.",
     "none": "Nessun runtime è ancora configurato. Configurane uno in Runtime.",
-    "defaultImage": "predefinito",
     "macos": "Immagine macOS (tart)",
     "appleContainer": "Immagine Linux (container Apple)",
     "docker": "Immagine Linux (Docker)",
