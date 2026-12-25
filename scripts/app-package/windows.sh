@@ -64,8 +64,9 @@ package_system() {
     export MSYS2_ARG_CONV_EXCL='*'
     "$wix/candle.exe" -nologo -arch x64 -wx "${definitions[@]}" -out "$(cygpath -w "$WORK/obj")\\" \
         "$(cygpath -w "$ROOT/packaging/app/windows/kinhin.wxs")" "$(cygpath -w "$WORK/files.wxs")"
-    # ICE43 wants the shortcut to depend on a value in the registry of one user. This package is for all of them.
-    "$wix/light.exe" -nologo -sice:ICE43 -spdb -out "$(cygpath -w "$OUT/$name")" \
+    # ICE43 and ICE57 take the start menu for that of one user, and want the shortcut to depend on a value in the registry of
+    # that user. This package is for all of them.
+    "$wix/light.exe" -nologo -sice:ICE43 -sice:ICE57 -spdb -out "$(cygpath -w "$OUT/$name")" \
         "$(cygpath -w "$WORK/obj/kinhin.wixobj")" "$(cygpath -w "$WORK/obj/files.wixobj")"
     unset MSYS2_ARG_CONV_EXCL
     report "$name"
