@@ -60,3 +60,21 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   *Learned:* a guard against full memory or disk had changed nothing, and small steps show where something stands still when no log does.
 - *Learned:* recorded answers of a daemon grow old. One still said that the Rust daemon had no benchmarks, hours after it had them, and only the full
   test run on GitHub noticed.
+
+### 2026-12-25: every command, and a comparison that found the forgotten ones
+
+- **The Rust CLI has every command of the Swift product but `video record`** (`29c2b2c8`, `61026081`, `9457b4a1`, `8872b80c`): workflow tests,
+  videos, toolchains, `watch`, `jobs`, `queue`, `pipeline`, `bench`, `mcp`, `cleanup`, `mobile` and `config migrate`. `video record` needs the Swift helper.
+  *Learned:* the list of open work called these "the last gaps" while a dozen commands were still missing. Only a comparison with Swift's own list
+  of commands showed them. That list is now a test, which fails when a command or flag is missing without a named reason.
+- **The daemon starts at logon on Windows**, as a task and not as a service, because a service sees neither the user's tokens nor Docker Desktop.
+- **A disk error costs no instance its record** (`9457b4a1`). A record that could not be read for a moment was deleted, and with it what said that
+  kinhin had made the instance.
+- **What ran:** 4,652 tests on Linux, all 18 attacks on the task sandbox blocked, and 18 scenarios with real jobs of Gitea and Forgejo in Docker. A fleet
+  ran for 108 minutes while its daemon was frozen, stopped and killed, and its memory did not grow.
+- *Learned:* tests written on Linux assumed Linux. Windows takes one letter before a colon for a drive, and asks Docker one more question. Only runs on the
+  real systems showed that.
+- *Learned:* a test that failed once in 160 runs looked like chance. The test let Docker come back a moment too early, so a job could start between
+  the engine's look and its cleanup. Now it passes 600 times in a row.
+- *Found on the way:* reading the Swift code this closely turned up dozens of its bugs, listed in [swift-bugs.md](swift-bugs.md).
+- *Not tried yet:* Tart and Apple container with the new commands on a Mac, and a Windows PC of a real user.
