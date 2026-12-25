@@ -40,7 +40,9 @@ helper="$image/Contents/Resources/bin/kinhin-macos-helper"
 codesign --verify --strict "$helper" || fail "the signature of the helper"
 said="$(echo '{"protocol":1,"id":1,"method":"ping","params":{}}' | "$helper" rpc)"
 [[ "$said" == *'"result":{"version":'* ]] || fail "the helper says '$said'"
-codesign -dv "$image/Contents/Resources/bin/kinhin" 2>&1 | grep -qx 'Identifier=kinhin' || fail "the identifier of the CLI"
+# Not through a pipe: grep stops at its match, and codesign would then fail to write the rest.
+said="$(codesign -dv "$image/Contents/Resources/bin/kinhin" 2>&1)"
+grep -qx 'Identifier=kinhin' <<<"$said" || fail "the identifier of the CLI, which is signed as: $said"
 ok "the signatures are good"
 
 export KINHIN_SUPPORT_DIR="$T/support" KINHIN_LAUNCH_AGENTS_DIR="$T/agents"
