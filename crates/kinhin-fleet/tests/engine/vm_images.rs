@@ -10,6 +10,7 @@ use crate::world::{Mode, OLD, Setup, World, old};
 
 scenarios!(
     images_and_container_pools_share_a_queue,
+    a_job_that_only_a_container_fits_boots_no_vm,
     a_job_gets_a_vm_of_its_image,
     an_image_keeps_its_idle_runners,
     a_missing_image_holds_only_its_own_jobs,
@@ -26,6 +27,9 @@ const IMAGES: &str = "runtimes: {default: tart}\nimage: base\nvm: {cpu: 2}\nimag
 const FLOOR: &str = "runtimes: {default: tart}\nimage: base\nimages: [{name: xcode, labels: [xcode], min_idle: 1}]";
 const LINUX: &str = "runtimes: {default: tart}\nimage: base\nvm: {cpu: 2}\nimages: [{name: xcode, labels: [xcode]}, \
                      {name: linux, labels: [linux], base_image: 'ghcr.io/cirruslabs/ubuntu:latest'}]";
+/// The config of a Mac with VMs by default and containers besides. The world has no other place for these.
+const MIXED: &str = "isolation: shared\nmax_runners: 4\nruntimes: {default: tart, budget: {appleContainer: 0.5}}\n\
+                     labels: [self-hosted, macos]\nimage: base";
 const SHARED: &str = "isolation: shared\nmax_runners: 4";
 
 /// The image of each instance, in order.
@@ -266,6 +270,25 @@ async fn a_pinned_job_gets_its_image_first(mode: Mode) {
         assert_eq!(images(&world), of(&[expected]), "{pinned}");
         stop(world).await;
     }
+}
+
+/// Found on a Mac: the forge is asked for the job because the pool has its labels, and VMs started that never got it.
+async fn a_job_that_only_a_container_fits_boots_no_vm(mode: Mode) {
+    let world = Setup::new(mode)
+        .container("image: tools, pools: {node: {labels: [node]}}")
+        .tart("see below")
+        .config(MIXED)
+        .start()
+        .await;
+    world.forge().queue_labeled(&["node"]);
+    world.until_one(VmPhase::Ready).await;
+    world.passes(2).await;
+    let status = world.engine.status();
+    assert_eq!(status.records[0].pool.as_deref(), Some("node"));
+    assert_eq!(status.queued_jobs[0].pool, RuntimeId::AppleContainer);
+    assert_eq!(status.queued_jobs[0].unservable, None);
+    world.forge().queue(0);
+    world.stop_clean().await;
 }
 
 /// Each job goes to one of its own kind, and the other kind does not count it.

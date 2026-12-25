@@ -13,10 +13,10 @@ use kinhin_core::clock::Clock;
 use kinhin_core::file_lock::{FileLock, IfHeld};
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_domain::{InstanceId, InstanceNaming, IsolationPolicy, Runtime as _, RuntimeError};
-use tokio::time::{Instant, sleep};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::provision::{CLONE, POLL, pause};
+use super::provision::{CLONE, pause};
 use super::prune::LAST_PULL;
 use super::{COMMAND, TartRuntime};
 use crate::Error;
@@ -247,25 +247,9 @@ impl ImageWork<'_> {
 
     /// Its address, unless `tart run` ends first, as when two VMs with macOS run already.
     async fn address(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<String, RuntimeError> {
-        let tart = self.tart;
-        let ended = async {
-            loop {
-                if let Some(why) = tart.runs.ended(&*tart.host.files, id, &tart.services) {
-                    return why;
-                }
-                sleep(POLL).await;
-            }
-        };
         let stop = cancel.child_token();
-        let mut address = Box::pin(tart.await_address(id, ADDRESS, &stop));
-        let why = tokio::select! {
-            address = &mut address => return address,
-            why = ended => why,
-        };
-        stop.cancel();
-        // Lets the command that asks end.
-        let _ = address.await;
-        Err(why)
+        let address = self.tart.await_address(id, ADDRESS, &stop);
+        self.tart.unless_it_ends(id, &stop, address).await
     }
 
     async fn install_key(

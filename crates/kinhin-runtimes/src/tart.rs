@@ -22,12 +22,14 @@ mod pins;
 mod provision;
 mod prune;
 mod ssh;
+mod start;
 mod usage;
 
 pub use gate::SwapGate;
 pub use health::TART_INSTALL_COMMAND;
 pub use image::{ImageWork, TartImage, VmSource};
 pub use launch::{Launch, Launched, Launcher, Outcome, SystemLauncher};
+pub use network::NetworkOverlap;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -317,10 +319,14 @@ impl Runtime for TartRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Option<String>, RuntimeError> {
-        let address = self.await_address(id, timeout, cancel).await?;
-        // Before any SSH: the registration, which holds a credential, only goes to the VM that was started here.
-        self.pin_host_key(id, timeout, cancel).await?;
-        Ok(Some(address))
+        let stop = cancel.child_token();
+        let ready = async {
+            let address = self.await_address(id, timeout, &stop).await?;
+            // Before any SSH: the registration, which holds a credential, only goes to the VM that was started here.
+            self.pin_host_key(id, timeout, &stop).await?;
+            Ok(Some(address))
+        };
+        self.unless_it_ends(id, &stop, ready).await
     }
 
     fn require_verified_connections(&self, id: &InstanceId) {

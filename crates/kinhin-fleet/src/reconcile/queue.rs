@@ -75,7 +75,7 @@ pub(super) struct Place {
     pub(super) runtime: RuntimeId,
     /// The image of its VM.
     pub(super) image: Option<String>,
-    /// Why it cannot, for a pinned job.
+    /// Why it cannot.
     pub(super) unservable: Option<String>,
 }
 

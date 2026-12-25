@@ -52,6 +52,7 @@
 //! | `handoff` | What a restart passes on |
 //! | `installed` | Installs, restarts and removes the service that runs the daemon |
 //! | `alerting` | Tells the webhooks of `alerts:` about the problems of the fleet |
+//! | `cache_sweep` | Keeps what Tart pulled within `tart_cache:`, once a day |
 //! | `reset` | Removes what kinhin keeps on this machine |
 //! | `tasks` | Gives the scheduler of `tasks:` the config, the secrets and Docker |
 //! | `run` | The daemon from its start to its end |
@@ -62,6 +63,7 @@
 #![forbid(unsafe_code)]
 
 mod alerting;
+mod cache_sweep;
 mod call;
 mod client;
 mod dispatch;
@@ -93,6 +95,7 @@ use std::path::PathBuf;
 use kinhin_core::paths::Paths;
 
 pub use alerting::{AlertTestError, Tested};
+pub use cache_sweep::PulledImages;
 pub use call::{Call, ConfigChange, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner};
 pub use client::{Client, document};
 pub use error::Error;

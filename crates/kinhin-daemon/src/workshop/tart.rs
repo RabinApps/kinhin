@@ -7,13 +7,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use kinhin_config::{Config, DEFAULT_IMAGE};
-use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeHealth};
+use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeError, RuntimeHealth, Timestamp};
 use kinhin_images::{BakedImages, TartImages};
-use kinhin_runtimes::{Host, TartRuntime, TartServices, TartSettings};
+use kinhin_runtimes::{Host, NetworkOverlap, TartRuntime, TartServices, TartSettings};
+
+use tokio_util::sync::CancellationToken;
 
 use super::ThisMachine;
 use super::machine::size;
+use crate::PulledImages;
 use crate::tools::tart_blocked;
 
 /// Tart on a Mac.
@@ -31,6 +35,8 @@ pub struct TartFindings {
     pub image: Option<Result<TartImage, String>>,
     /// Where each image of `images:` is. Empty when nobody knows.
     pub named: BTreeMap<String, TartImage>,
+    /// The networks of VMs whose addresses another network of this Mac has too.
+    pub overlaps: Vec<NetworkOverlap>,
 }
 
 /// Where the image of the VMs is.
@@ -42,6 +48,19 @@ pub enum TartImage {
     Registry,
     /// Nowhere, so no VM starts.
     Missing,
+}
+
+struct Pulled {
+    tart: TartRuntime,
+    max_gb: u32,
+    max_age_days: u32,
+}
+
+#[async_trait]
+impl PulledImages for Pulled {
+    async fn prune(&self, now: Timestamp, cancel: &CancellationToken) -> Result<Option<String>, RuntimeError> {
+        self.tart.prune_cache(self.max_gb, self.max_age_days, now, cancel).await
+    }
 }
 
 impl ThisMachine {
@@ -81,6 +100,18 @@ impl ThisMachine {
     #[must_use]
     pub fn vms_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn Runtime>> {
         (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.tart(os, self.tart_settings(config))) })
+    }
+
+    /// What Tart pulled on a machine with `os`. `None` when that is no Mac, or `tart_cache:` in `config` has no bound.
+    #[must_use]
+    pub fn pulled_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn PulledImages>> {
+        (os == HostOs::MacOs && config.tart_cache.is_bounded()).then(|| -> Arc<dyn PulledImages> {
+            Arc::new(Pulled {
+                tart: self.tart(os, self.tart_settings(config)),
+                max_gb: size(config.tart_cache.max_gb),
+                max_age_days: size(config.tart_cache.max_age_days),
+            })
+        })
     }
 
     /// Makes images for the VMs that `config` describes. `None` when this is no Mac.
@@ -127,6 +158,7 @@ impl ThisMachine {
             has_softnet: runtime.softnet().is_some(),
             image,
             named,
+            overlaps: runtime.network_overlaps(),
         })
     }
 }

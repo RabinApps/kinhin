@@ -12,7 +12,7 @@ use kinhin_plan::labels::{Target, best_target, unservable_reason};
 use kinhin_plan::scale::{Borrow, Budget, IdleKey};
 use kinhin_runtimes::strict_refusal;
 
-use super::labels;
+use super::{General, labels};
 
 /// The disk one container is planned with when no `disk_gb` says so, in GB. It limits nothing in the container.
 const DISK_PER_CONTAINER_GB: i64 = 8;
@@ -28,8 +28,10 @@ pub(crate) struct Pool {
     /// a `container:` section without pools.
     pub(crate) name: Option<String>,
     pub(crate) image: String,
-    /// The labels its runners register with.
+    /// The labels that say what it is. A job that asks for them lands here.
     pub(crate) labels: Vec<String>,
+    /// The labels its runners register with: those, and the general names of `placement:`.
+    pub(crate) registered: Vec<String>,
     /// Its own `labels:`, all of which a job has to ask for.
     own: Vec<String>,
     /// The labels of the tools in its image.
@@ -59,6 +61,7 @@ impl Pool {
             name: None,
             image: docker.image.clone(),
             labels: labels::of_docker(&config.fleet.labels, docker),
+            registered: Vec::new(),
             own: Vec::new(),
             tools: Vec::new(),
             platform: docker.platform,
@@ -80,6 +83,7 @@ impl Pool {
             name: pool.name.clone(),
             image: pool.image.clone(),
             labels: labels::of_apple(&config.fleet.labels, pool, labels::inherits(config, pool)),
+            registered: Vec::new(),
             own: pool.labels.clone().unwrap_or_default(),
             tools: tools.unwrap_or_default(),
             platform: pool.platform,
@@ -102,6 +106,7 @@ impl Pool {
             name: name.map(str::to_owned),
             image: image.name.clone(),
             labels: labels::of_tart(&config.fleet.labels, image),
+            registered: Vec::new(),
             own: image.labels.clone().unwrap_or_default(),
             tools: image.derived_labels(),
             // That of the Mac.
@@ -157,6 +162,11 @@ impl Pool {
 
     fn target(&self) -> Target {
         Target::new(&self.own, &self.tools)
+    }
+
+    /// Whether it takes jobs, and its runners register with `label`.
+    pub(super) fn offers(&self, label: &str) -> bool {
+        self.is_enabled && self.registered.iter().any(|own| own.eq_ignore_ascii_case(label))
     }
 
     fn has_every(&self, asked: &[String]) -> bool {
@@ -216,6 +226,15 @@ impl Pools {
             default,
             rest: all.collect(),
         })
+    }
+
+    /// Settles what the runners register with, where `general` has the names of `placement:`.
+    pub(super) fn register(&mut self, general: Option<&General>) {
+        for pool in once(&mut self.default).chain(&mut self.rest) {
+            let names = general.map(|general| general.names_of(pool)).unwrap_or_default();
+            let is_new = |name: &String| !pool.labels.iter().any(|label| label.eq_ignore_ascii_case(name));
+            pool.registered = [pool.labels.clone(), names.into_iter().filter(is_new).collect()].concat();
+        }
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &Pool> {
@@ -312,11 +331,13 @@ impl Pools {
         })
     }
 
-    /// Whether `runtime` has runners with `x64`.
-    pub(super) fn serves_x64(&self, runtime: RuntimeId) -> bool {
-        let x64 = LinuxPlatform::Amd64.runner_label();
-        let mut labels = self.on(runtime).flat_map(|pool| &pool.labels);
-        labels.any(|label| label.eq_ignore_ascii_case(x64))
+    /// The pool on `runtime` that a job with the labels `asked` is counted for.
+    pub(super) fn taking(&self, runtime: RuntimeId, asked: &[String]) -> Option<&Pool> {
+        match runtime {
+            RuntimeId::AppleContainer => self.for_labels(asked),
+            RuntimeId::Tart => self.image_for(asked),
+            RuntimeId::Docker | RuntimeId::Host => self.on(runtime).next(),
+        }
     }
 }
 

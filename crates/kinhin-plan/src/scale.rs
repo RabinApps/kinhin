@@ -24,6 +24,7 @@ mod member;
 mod min_idle;
 mod plan;
 mod removal;
+mod room;
 mod spawn;
 mod tart_image;
 mod warm;
@@ -36,6 +37,7 @@ pub use disk::{Disk, DiskAdmission, DiskShortage, admit_by_disk};
 pub use input::{ByAccount, Input, MacosVms, OutsideRunners, PerAccount, Pins, SingleRunnerTargets};
 pub use member::IdleKey;
 pub use plan::{Plan, ScaleDown, Slot, SlotReason};
+pub use room::Room;
 pub use warm::{WarmPool, is_resized};
 
 /// How many there are.

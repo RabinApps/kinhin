@@ -226,7 +226,8 @@ async fn a_vm_that_ends_at_once_says_why() {
     let mac = Mac::new();
     mac.plan([Run::Ends(false, "The number of VMs exceeds the system limit")]);
     let error = started(&mac.runtime()).await.unwrap_err();
-    let text = "exit status: 1: The number of VMs exceeds the system limit";
+    let text = "exit status: 1: The number of VMs exceeds the system limit (macOS runs two macOS VMs at a time at most, \
+                and those that kinhin did not start count too)";
     assert!(error.to_string().ends_with(text), "{error}");
 }
 

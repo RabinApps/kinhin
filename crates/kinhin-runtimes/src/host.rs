@@ -43,11 +43,29 @@ impl HostInterface {
     /// The network this address is on, as `a.b.c.d/n`. The address alone where the mask is missing or so wide (under /8)
     /// that blocking the network would cut off the internet.
     pub(crate) fn network(&self) -> String {
-        if !(8..=32).contains(&self.prefix) {
-            return format!("{}/32", self.address);
+        let prefix = self.usable_prefix();
+        format!("{}/{prefix}", self.first_address(prefix))
+    }
+
+    /// Whether some address is on the network of both.
+    pub(crate) fn overlaps(&self, other: &Self) -> bool {
+        // The wider one holds the other, or they have nothing in common.
+        let prefix = self.usable_prefix().min(other.usable_prefix());
+        self.first_address(prefix) == other.first_address(prefix)
+    }
+
+    fn usable_prefix(&self) -> u32 {
+        if (8..=32).contains(&self.prefix) {
+            self.prefix
+        } else {
+            32
         }
-        let mask = u32::MAX << (32 - self.prefix);
-        format!("{}/{}", Ipv4Addr::from(u32::from(self.address) & mask), self.prefix)
+    }
+
+    /// The first address of the network with `prefix`, from 1 to 32, that this address is on.
+    fn first_address(&self, prefix: u32) -> Ipv4Addr {
+        let mask = u32::MAX << (32 - prefix);
+        Ipv4Addr::from(u32::from(self.address) & mask)
     }
 }
 
@@ -100,6 +118,25 @@ mod tests {
             ([8, 8, 4, 4], 33, "8.8.4.4/32"),
         ] {
             assert_eq!(interface(address, prefix).network(), network);
+        }
+    }
+
+    #[test]
+    fn networks_overlap_when_one_holds_the_other() {
+        let vms = interface([192, 168, 68, 1], 24);
+        for (address, prefix, expected) in [
+            ([192, 168, 68, 20], 24, true),
+            ([192, 168, 0, 7], 16, true),
+            ([192, 168, 68, 129], 25, true),
+            ([192, 168, 69, 20], 24, false),
+            ([10, 0, 0, 1], 8, false),
+            // Without a mask only the address itself counts.
+            ([192, 168, 68, 9], 0, true),
+            ([100, 64, 0, 1], 0, false),
+        ] {
+            let other = interface(address, prefix);
+            assert_eq!(vms.overlaps(&other), expected, "{other:?}");
+            assert_eq!(other.overlaps(&vms), expected, "{other:?}");
         }
     }
 

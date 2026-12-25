@@ -28,7 +28,7 @@ use kinhin_runtimes::{
 
 use super::{ContainerFindings, DockerFindings, Outside, TartFindings, repositories};
 use crate::installed::stable_path;
-use crate::{JobOutput, Programs, ToolInstaller};
+use crate::{JobOutput, Programs, PulledImages, ToolInstaller};
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
 const ALERT_RETRY: Duration = Duration::from_secs(1);
@@ -153,6 +153,10 @@ impl Outside for ThisMachine {
 
     fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
         self.vms_on(self.facts.os, config)
+    }
+
+    fn pulled_images(&self, config: &Config) -> Option<Arc<dyn PulledImages>> {
+        self.pulled_on(self.facts.os, config)
     }
 
     async fn examine_tart(&self, config: Option<&Config>) -> Option<TartFindings> {

@@ -117,6 +117,9 @@ pub enum Error {
     /// Tart did not say in time where the VM is.
     #[error("could not resolve IP address for VM '{0}'")]
     NoAddress(InstanceId),
+    /// A VM that runs since before this kinhin, so nobody heard why it ended.
+    #[error("VM '{0}' ended while it was starting")]
+    EndedAtStart(InstanceId),
     /// The VM's SSH host key was never verified, and this connection is only made to a verified one.
     #[error("no pinned SSH host key for VM '{0}'; not connecting to a VM that cannot be verified")]
     HostKeyNotPinned(InstanceId),

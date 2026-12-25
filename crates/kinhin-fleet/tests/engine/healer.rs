@@ -4,8 +4,10 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
-use kinhin_fleet::healing::{Advice, AdviceRequest, Advisor, Repairs, Signal, SignalKind};
+use kinhin_domain::Timestamp;
+use kinhin_fleet::healing::{Advice, AdviceRequest, Advisor, Repairs, Setback, Signal, SignalKind};
 use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -28,6 +30,9 @@ pub struct TestRepairs {
     pub problem: Mutex<Option<&'static str>>,
     /// An installation never ends while this is set.
     pub is_held: AtomicBool,
+    pub prunes: AtomicUsize,
+    /// So nothing may be pruned.
+    pub is_pulling: AtomicBool,
 }
 
 #[async_trait]
@@ -60,6 +65,14 @@ impl Repairs for TestRepairs {
         }
         self.lacks_agent.store(false, Ordering::SeqCst);
         Ok("installed gitea-runner 1.0".to_owned())
+    }
+
+    async fn prune_pulled_images(&self, _now: Timestamp, _run: &CancellationToken) -> Result<String, Setback> {
+        self.prunes.fetch_add(1, Ordering::SeqCst);
+        if self.is_pulling.load(Ordering::SeqCst) {
+            return Err(Setback::Deferred("a pull is under way".to_owned()));
+        }
+        Ok("pruned Tart's OCI cache".to_owned())
     }
 }
 

@@ -3,6 +3,7 @@
 
 use kinhin_config::Config;
 use kinhin_domain::{IsolationMode, RuntimeHealth};
+use kinhin_runtimes::NetworkOverlap;
 use kinhin_schema::rpc::DoctorReplyCheck;
 
 use super::check;
@@ -58,6 +59,21 @@ fn program(config: &Config, found: &TartFindings) -> DoctorReplyCheck {
 fn needs_softnet(config: &Config) -> bool {
     let mut modes = config.accounts.iter().map(|account| config.required_isolation(account));
     config.guest.softnet || modes.any(|mode| mode == IsolationMode::Strict)
+}
+
+/// The addresses that VMs share with another network of this Mac, when some VM is not kept off it.
+pub(crate) fn network_warnings(config: &Config, found: &TartFindings) -> Vec<String> {
+    let modes = config.accounts.iter().map(|account| config.required_isolation(account));
+    let is_open = !config.guest.softnet && modes.into_iter().any(|mode| mode != IsolationMode::Strict);
+    let overlaps = found.overlaps.iter().filter(|_| is_open);
+    let warning = |overlap: &NetworkOverlap| {
+        format!(
+            "the VM network {} has addresses of {}, so devices there may not be reached while VMs run: set tart_softnet: \
+             true, which gives each Tart VM a network of its own",
+            overlap.vms, overlap.other
+        )
+    };
+    overlaps.map(warning).collect()
 }
 
 fn image(name: &str, found: &TartFindings) -> DoctorReplyCheck {
@@ -180,6 +196,31 @@ mod tests {
                 row("image", false, "could not launch tart", prepare)
             ]
         );
+    }
+
+    #[test]
+    fn a_network_of_vms_that_another_one_shares_is_told_when_softnet_would_help() {
+        let overlap = NetworkOverlap {
+            vms: "192.168.68.0/24 (bridge100)".to_owned(),
+            other: "192.168.68.0/24 (en0)".to_owned(),
+        };
+        let shared = TartFindings {
+            overlaps: vec![overlap],
+            ..tart_found()
+        };
+        let warnings = |more, found| network_warnings(&apple_config(more), found);
+        let told = warnings("isolation: shared", &shared);
+        assert_eq!(
+            told,
+            [
+                "the VM network 192.168.68.0/24 (bridge100) has addresses of 192.168.68.0/24 (en0), so devices there may \
+                 not be reached while VMs run: set tart_softnet: true, which gives each Tart VM a network of its own"
+            ]
+        );
+        for more in ["", "isolation: strict", "isolation: shared\ntart_softnet: true"] {
+            assert_eq!(warnings(more, &shared), [""; 0], "{more}");
+        }
+        assert_eq!(warnings("isolation: shared", &tart_found()), [""; 0]);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{Account, Config, Container, Fleet, Placement, Storage, Tart, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Account, Config, Container, Fleet, Storage, Tart, TartCache, ToolchainCache, Vm};
 use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
 
 use super::pools::Pools;
@@ -141,6 +141,7 @@ fn containers(config: &Config, container: &Container) -> Vec<String> {
 
 fn sections(config: &Config, served: Served) -> Vec<String> {
     let runtimes = config.runtimes.as_ref();
+    let has_disks = config.placement.sizes.values().any(|size| size.disk_gb.is_some());
     in_use([
         (config.container.is_some() && !served.apple, "container"),
         (
@@ -172,8 +173,17 @@ fn sections(config: &Config, served: Served) -> Vec<String> {
         ),
         (config.max_project_images != MAX_PROJECT_IMAGES, "max_project_images"),
         (config.toolchain_cache != ToolchainCache::default(), "toolchain_cache"),
-        (config.tart_cache != TartCache::default(), "tart_cache"),
-        (config.placement != Placement::default(), "placement"),
+        (config.tart_cache != TartCache::default() && !served.tart, "tart_cache"),
+        (
+            // Its queue is asked for the labels of the fleet and of the pools alone, so it would hide such a job.
+            config.placement.enabled && config.accounts.iter().any(|account| account.forge == ForgeId::GitHub),
+            "placement with a GitHub account",
+        ),
+        (
+            // A clone has the disk of its image, which this engine does not look up.
+            config.placement.enabled && has_disks && served.tart && !config.images.is_empty(),
+            "placement.sizes with disk_gb, next to images",
+        ),
     ])
 }
 

@@ -299,10 +299,10 @@ Still to do:
 
 Found, and open:
 
-- **A job that only a container pool fits boots macOS VMs.** Without a route or a `kinhin-container` label it goes to the default runtime. Its labels are asked for because the container pool has them, so a macOS VM starts that can never take it.
-- **A container pool without room says nothing.** With `default: tart` and no `budget` for `appleContainer`, its jobs wait. Neither the log, nor `status`, nor `doctor` gives the reason.
-- **A VM that ends while it starts is noticed only after `boot_timeout`**, 5 minutes: `await_address` does not look whether `tart run` has ended, as the making of an image does. A third macOS VM ends like that.
-- **Without `tart_softnet` the VMs can get the addresses of the local network.** macOS gave them `192.168.68.0/24`, which the Wi-Fi had too. The internet still worked, but the way to other devices there led to the VMs.
+- **A job that only a container pool fits boots macOS VMs.** Without a route or a `kinhin-container` label it goes to the default runtime. Its labels are asked for because the container pool has them, so a macOS VM starts that can never take it. **Fixed since**, tried with tests only: such a job goes to the pool that has its labels, and one that no pool can take starts nothing and says why in the queue and in the alert `unservable-jobs`.
+- **A container pool without room says nothing.** With `default: tart` and no `budget` for `appleContainer`, its jobs wait. Neither the log, nor `status`, nor `doctor` gives the reason. **Fixed since** in the log and the status, tried with tests only: the alert `no-room:appleContainer/POOL` (`no-room:docker`, `no-room:tart`) names the pool and the key that gives it room. `doctor` still says nothing.
+- **A VM that ends while it starts is noticed only after `boot_timeout`**, 5 minutes: `await_address` does not look whether `tart run` has ended, as the making of an image does. A third macOS VM ends like that. **Fixed since, with stand-ins; not yet run on a Mac:** the start fails within seconds with the last lines of `tart run`, and names the limit of two macOS VMs. To try: ask for a third macOS VM, kill a VM while it boots, and restart the daemon while one boots.
+- **Without `tart_softnet` the VMs can get the addresses of the local network.** macOS gave them `192.168.68.0/24`, which the Wi-Fi had too. The internet still worked, but the way to other devices there led to the VMs. **Told since, not yet run on a Mac:** while a VM runs, `kinhin doctor` warns in its security part, names both networks and says to set `tart_softnet: true`. The default stays as it is.
 
 ## 6. Windows
 

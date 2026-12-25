@@ -11,14 +11,19 @@ use kinhin_config::{Config, Container, Docker, Ollama};
 use kinhin_core::host::{ARCH, OS};
 use kinhin_core::log::Log;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::RuntimeHealth;
+use kinhin_domain::{RuntimeHealth, Timestamp};
 use kinhin_features::healing::{Limits, OllamaAdvisor};
-use kinhin_fleet::healing::{Advisor, Event, HealingParts, HealingStatus, Repairs, Signal, SignalKind};
+use kinhin_fleet::healing::{Advisor, Event, HealingParts, HealingStatus, Repairs, Setback, Signal, SignalKind};
 use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::{self, DoctorReplyCheck};
+use tokio_util::sync::CancellationToken;
 
+use crate::cache_sweep::is_deferred;
 use crate::doctor::{check, container_checks, docker_checks, tart_checks};
 use crate::{ContainerFindings, Outside, TartFindings, Workshop};
+
+/// What a prune of Tart's cache says when the config wants none.
+const NO_BOUNDS: &str = "Tart's cache is not bounded";
 
 /// The setup of the fleet that a config describes.
 struct Setup {
@@ -116,6 +121,17 @@ impl Repairs for Setup {
         }
         let installed = self.outside.install_host_agents(&self.host_agents).await?;
         Ok(format!("installed {installed}"))
+    }
+
+    async fn prune_pulled_images(&self, now: Timestamp, run: &CancellationToken) -> Result<String, Setback> {
+        let Some(images) = self.outside.pulled_images(&self.config) else {
+            return Ok(NO_BOUNDS.to_owned());
+        };
+        match images.prune(now, run).await {
+            Ok(done) => Ok(done.unwrap_or_else(|| NO_BOUNDS.to_owned())),
+            Err(error) if is_deferred(&error) => Err(Setback::Deferred(error.to_string())),
+            Err(error) => Err(Setback::Failed(error.to_string())),
+        }
     }
 }
 

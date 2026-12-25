@@ -2,9 +2,12 @@
 //! `RuntimeCapacity+Config.swift` and the parts of `Router.swift` that containers and the machine itself need.
 
 mod density;
+mod fitting;
+mod general;
 mod host;
 pub(crate) mod labels;
 mod network;
+mod no_room;
 mod pools;
 mod scale_sets;
 mod unsupported;
@@ -24,6 +27,8 @@ use crate::image_updates::Followed;
 use crate::isolation::{policy, pool_name, runtime_of};
 
 pub(crate) use density::{Density, Systems};
+pub(crate) use fitting::no_runner;
+pub(crate) use general::General;
 pub(crate) use host::HostPool;
 pub(crate) use pools::{Pool, Pools, Shares};
 pub use unsupported::Unsupported;
@@ -61,6 +66,8 @@ pub struct Settings {
     pub(crate) accounts: Vec<AccountSettings>,
     /// `labels:` of the config. GitHub jobs that ask for all of them are the fleet's.
     pub(crate) fleet_labels: Vec<String>,
+    /// The names of `placement:`, when it is on.
+    pub(crate) general: Option<General>,
     /// The containers.
     pub(crate) pools: Pools,
     /// How many of them there may be.
@@ -82,6 +89,8 @@ pub struct Settings {
     pub(crate) poll_interval: u32,
     pub(crate) auto_resume: bool,
     pub(crate) healing: Healing,
+    /// Whether `tart_cache:` limits what Tart pulled.
+    pub(crate) has_tart_bounds: bool,
     pub(crate) eta: Eta,
     pub(crate) image_updates: ImageUpdates,
     /// The images to look for newer bases of.
@@ -104,7 +113,9 @@ impl Settings {
     /// # Errors
     /// As for [`new`](Self::new).
     pub fn on(os: HostOs, config: &Config, host: &HostResources) -> Result<Self, Unsupported> {
-        let pools = unsupported::check(os, config)?;
+        let mut pools = unsupported::check(os, config)?;
+        let general = General::new(config, &pools);
+        pools.register(general.as_ref());
         let accounts: Vec<_> = config
             .accounts
             .iter()
@@ -120,6 +131,7 @@ impl Settings {
             host: HostPool::new(config, &routes),
             routes,
             fleet_labels: config.fleet.labels.clone(),
+            general,
             boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
             warm_max_age: Duration::from_mins(u64::try_from(config.fleet.warm_max_age_minutes).unwrap_or(0)),
             guests: Guests {
@@ -141,6 +153,7 @@ impl Settings {
             poll_interval: u32::try_from(config.fleet.poll_interval).unwrap_or(u32::MAX),
             auto_resume: config.fleet.auto_resume,
             healing: config.healing.clone(),
+            has_tart_bounds: config.tart_cache.is_bounded(),
             eta: config.eta.clone(),
             followed: followed(config, &pools),
             image_updates: config.image_updates.clone(),

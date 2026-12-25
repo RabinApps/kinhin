@@ -197,6 +197,7 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
   On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, `image`, and `image-NAME` for each of `images:`.
   `setupProblem` is the same reason as in `host_info`.
+  `security.warnings` also says when a network of VMs shares addresses with another one of the Mac, seen only while a VM runs.
 - **`hostRuntime`, `sandbox` and `security` in `doctor`:** the routes to the machine itself, the task sandbox, and what weakens isolation: a runtime or kernel with a known escape, plain http, and
   accounts that `strict` refuses. `hostRuntime` is absent when no route needs it.
 - **`blockedTasks` in `doctor`:** the tasks that cannot run on this machine, and why. `ready` is false while there is one, or while an account can get no runner.
@@ -360,7 +361,7 @@ Special cases:
   `error: "no engine (rebuild failed) — fix the config and edit again"`.
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
   `configChanged`, `startRetryAt` and `machineJob` (Rust daemon only), `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
-  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue; `image` is the image of the VM that a job gets, and `unservable` says why none can run a pinned one),
+  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue; `image` is the image of the VM that a job gets, and `unservable` says why nothing starts for a job: in Swift only for a pinned one that no VM can run, in the Rust daemon for any whose labels are not on the runners of one pool),
   `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `lastError`, `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
   `host`, `capacityByRuntime`, `healing`, `forges` (array of `{account, forge, attributesByRepo}`, sorted by account: the
   forge accounts the engine serves; `attributesByRepo` is true when requeue and skip cover the whole forge rather than one repository). `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.

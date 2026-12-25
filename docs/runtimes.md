@@ -207,7 +207,11 @@ when `isolation:` is unset (see [Isolation](isolation.md)), requires it for ever
 tart_softnet: true # boots runner VMs with `tart run --net-softnet`
 ```
 
-Each VM can then reach the internet but not its neighbours or your local network. It can still reach ports on this Mac
+The shared network can also get addresses that your local network has: macOS chooses them and does not always avoid those in use. While
+a VM runs, the Mac then may not reach devices there. `tart_softnet: true` keeps VMs off that network; each then has one of
+its own, with addresses picked at random.
+
+With Softnet each VM can reach the internet but not its neighbours or your local network. It can still reach ports on this Mac
 through its gateway. A `strict` VM cannot: kinhin adds Softnet rules that block the Mac and multicast, keeping DNS, DHCP
 and the Mac's own connections. Those rules need a current Softnet (checked with 0.26.0); an older one does not boot the
 VM, and `kinhin doctor` says to upgrade it. Softnet needs a one-time setup:

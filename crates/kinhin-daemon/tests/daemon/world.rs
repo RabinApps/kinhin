@@ -18,8 +18,8 @@ use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram, HealingTimings,
-    ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Stream, TartFindings, Terminal, ThisMachine,
-    ToolInstaller, Workshop,
+    ImageFound, Incoming, JobOutput, Listen, Outside, Programs, PulledImages, Stream, TartFindings, Terminal,
+    ThisMachine, ToolInstaller, Workshop,
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
@@ -69,6 +69,8 @@ pub struct TestOutside {
     pub container: Mutex<Option<ContainerFindings>>,
     /// What it finds of Tart, on a Mac.
     pub tart: Mutex<Option<TartFindings>>,
+    /// What Tart pulled, with the bounds for it.
+    pub pulled: Mutex<Option<Arc<dyn PulledImages>>>,
     pub panics: AtomicBool,
     /// Whether the runner agent of host mode is there, or why nobody knows.
     pub agent: Mutex<Result<bool, String>>,
@@ -155,6 +157,10 @@ impl Outside for TestOutside {
 
     fn tart_runtime(&self, _config: &Config) -> Option<Arc<dyn Runtime>> {
         None
+    }
+
+    fn pulled_images(&self, _config: &Config) -> Option<Arc<dyn PulledImages>> {
+        self.pulled.lock().unwrap().clone()
     }
 
     async fn examine_tart(&self, _config: Option<&Config>) -> Option<TartFindings> {
@@ -435,6 +441,7 @@ impl World {
                 }),
                 container: Mutex::default(),
                 tart: Mutex::default(),
+                pulled: Mutex::default(),
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),

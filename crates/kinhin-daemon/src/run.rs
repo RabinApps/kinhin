@@ -13,11 +13,12 @@ use async_trait::async_trait;
 use kinhin_core::log::{Log, LogWriter};
 use kinhin_core::os::Os;
 use kinhin_core::paths::{Migration, Paths, prepare_support_directories};
-use tokio::task::{JoinHandle, spawn_blocking};
+use tokio::task::{JoinHandle, JoinSet, spawn_blocking};
 use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
 use crate::alerting::tell_webhooks;
+use crate::cache_sweep::Sweep;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
 use crate::machine_jobs::MachineJobs;
@@ -193,6 +194,17 @@ async fn serve(
     // The start can take long, with forges that do not answer. The end of the daemon does not wait for it: letting go of
     // the instances ends it.
     let _ = stop.run_until_cancelled(service.open()).await;
+    // Not before the fleet had its chance to start: the first look comes at once.
+    let look = Arc::clone(&service);
+    let sweep = Sweep {
+        look: move || look.pulled_images(),
+        os: Arc::clone(&workshop.os),
+        clock: Arc::clone(&workshop.clock),
+        log: log.clone(),
+        marker: workshop.paths.state().join("tart-cache-sweep"),
+    };
+    let mut sweeping = JoinSet::new();
+    sweeping.spawn(sweep.run(end_tasks.clone()));
     let served = match doorway.open().await {
         Ok(listener) => {
             log.info("daemon", &format!("serving RPC on {}", socket.display()));
@@ -212,10 +224,11 @@ async fn serve(
     telling_of_tasks.shutdown().await;
     end_tasks.cancel();
     let end = Instant::now() + DETACH;
-    let (detached, tasks_ended, jobs_ended) = tokio::join!(
+    let (detached, tasks_ended, jobs_ended, _) = tokio::join!(
         timeout(DETACH, service.detach()),
         timeout(DETACH, tasks_end),
         timeout(DETACH, jobs.end()),
+        timeout(DETACH, sweeping.join_next()),
     );
     if detached.is_err() {
         log.warn(

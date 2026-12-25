@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use kinhin_domain::{RuntimeError, RuntimeId};
+use kinhin_plan::scale::IdleKey;
 use tokio::time::Instant;
 
 use crate::fleet::Fleet;
@@ -52,6 +53,20 @@ impl Fleet {
         let missing = lock(&self.unbuilt).vms.missing.clone();
         let vms = self.parts.settings.pools.on(RuntimeId::Tart);
         vms.filter(|pool| missing.contains(&pool.image)).collect()
+    }
+
+    /// Whether `key` has the image that a general job needs. When the images could not be listed that is not known of a named
+    /// one of the VMs, and there are other targets.
+    pub(super) fn has_image(&self, key: &IdleKey) -> bool {
+        let unbuilt = lock(&self.unbuilt).clone();
+        match (key.on(), key.name()) {
+            (RuntimeId::AppleContainer, Some(pool)) => !unbuilt.pools.missing.contains(pool),
+            (RuntimeId::Tart, name) => {
+                let image = &self.parts.settings.pools.of(RuntimeId::Tart, name).image;
+                !unbuilt.vms.missing.contains(image) && (name.is_none() || unbuilt.vms.at.is_some())
+            }
+            _ => true,
+        }
     }
 
     /// The runtime that starts nothing for want of any image.

@@ -2,7 +2,8 @@
 //! `KinhinConfig.hostSandboxMode`.
 
 use kinhin_config::{Config, Route};
-use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, LinuxPlatform, RuntimeId, VmRecord};
+use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, RuntimeId, VmRecord};
+use kinhin_plan::placement::all_names;
 use kinhin_plan::scale::IdleKey;
 
 use super::{Pool, Settings, labels};
@@ -97,25 +98,31 @@ impl Settings {
     /// The labels the runners on `runtime` register with, in the container pool or from the image `pool` if it has such.
     pub(crate) fn labels_on(&self, runtime: RuntimeId, pool: Option<&str>) -> &[String] {
         let host = self.host.as_ref().filter(|_| runtime == RuntimeId::Host);
-        host.map_or_else(|| &self.pools.of(runtime, pool).labels, |host| &host.labels)
+        host.map_or_else(|| &self.pools.of(runtime, pool).registered, |host| &host.labels)
     }
 
-    /// Every label some runner registers with. A forge is asked for the jobs that fit these.
+    /// Every label some runner registers with, and every general name: a job that asks for one which no target has is still
+    /// one of this fleet, and the status says why it waits. A forge is asked for the jobs that fit these.
     pub(crate) fn all_labels(&self) -> Vec<String> {
         let host = self.host.iter().flat_map(|pool| &pool.labels);
         let pools = self.pools.iter().filter(|pool| pool.is_enabled);
         let mut labels = Vec::new();
-        for label in pools.flat_map(|pool| &pool.labels).chain(host) {
-            if !labels.contains(label) {
-                labels.push(label.clone());
+        let general = self.general.iter().flat_map(|general| all_names(&general.sizes));
+        let labeled = pools.flat_map(|pool| &pool.labels).chain(host).cloned();
+        for label in labeled.chain(general) {
+            if !labels.contains(&label) {
+                labels.push(label);
             }
         }
         labels
     }
 
-    /// Where `job` runs: where a route for its workflow says, else one for its repository, else where one of its labels
-    /// says, else on the default runtime.
-    pub(crate) fn runtime_for(&self, job: &ForgeJob) -> RuntimeId {
+    /// Where `job` of `account` runs: where a route for its workflow says, else one for its repository, else where one of
+    /// its labels says, else [where its labels fit](Self::fitting).
+    ///
+    /// # Errors
+    /// Why it runs nowhere.
+    pub(crate) fn runtime_for(&self, account: &str, job: &ForgeJob) -> Result<RuntimeId, String> {
         // A refused place on the machine itself keeps its jobs waiting.
         let has = |runtime: &RuntimeId| match runtime {
             RuntimeId::Host => self.host.is_some(),
@@ -142,10 +149,9 @@ impl Settings {
             let named = self.pools.marked(asked).map(|pool| pool.runtime);
             named.or_else(|| self.marked(asked))
         };
-        let default = self.pools.default().runtime;
         let hint = job.runtime_hint.filter(has);
         let found = hint.or_else(|| routed(true)).or_else(|| routed(false)).or_else(marked);
-        found.or_else(|| self.for_x64(asked, default)).unwrap_or(default)
+        found.map_or_else(|| self.fitting(account, asked), Ok)
     }
 
     /// The runtime whose own label is one of `asked`.
@@ -165,22 +171,13 @@ impl Settings {
         places.next().map(|(runtime, _)| runtime)
     }
 
-    /// The runtime for a job that asks for `x64`, when the `default` one has no such runners and could never take it.
-    fn for_x64(&self, asked: &[String], default: RuntimeId) -> Option<RuntimeId> {
-        let x64 = LinuxPlatform::Amd64.runner_label();
-        let is_asked = asked.iter().any(|label| label.eq_ignore_ascii_case(x64));
-        let mut others = self.pools.runtimes().filter(|runtime| self.pools.serves_x64(*runtime));
-        others.next().filter(|_| is_asked && !self.pools.serves_x64(default))
-    }
-
     /// What the plan counts `job` by on `runtime`: its container pool, its image, or the runtime itself. `None` for a job
     /// that no container pool can take.
     pub(crate) fn key_for(&self, job: &ForgeJob, runtime: RuntimeId) -> Option<IdleKey> {
         let asked = job.labels.as_deref().unwrap_or_default();
-        match runtime {
-            RuntimeId::AppleContainer => self.pools.for_labels(asked).map(Pool::key),
-            RuntimeId::Tart => self.pools.image_for(asked).map(Pool::key),
-            RuntimeId::Docker | RuntimeId::Host => Some(IdleKey::runtime(runtime)),
+        if runtime == RuntimeId::Host {
+            return Some(IdleKey::runtime(runtime));
         }
+        self.pools.taking(runtime, asked).map(Pool::key)
     }
 }

@@ -186,15 +186,24 @@ Refused by name, or held to less than in Swift:
 - Strict Gitea and Forgejo on a server that does not hold a runner to one job: a job in a VM can be root.
 - `scale_set` together with `images`: a set is for one runtime, and its jobs do not say which image they need.
 - `vm.ephemeral: false`: in Swift nothing watches such a VM once it is ready, and here every VM ends with its runner.
-- `placement`: not written yet. It changes the labels of every runner.
-- The images and the cache of `projects`, `toolchain_cache`, `tart_cache`, and the keys of `storage` but for `tart_home`.
+- `placement` with a GitHub account: `github/demand.rs` in `kinhin-forges` counts only jobs with the labels of the fleet or of a pool, so a
+  job that asks for `kinhin` alone would not be seen. Swift adds the general names there (`Placement.generalNames`).
+- `placement.sizes` with a `disk_gb`, next to `images`: a named image counts with the disk that `tart list` shows, which `Runtime` does not
+  tell the engine yet. Without `images`, `disk_gb` and `vm.disk_gb` decide.
+- `toolchain_cache`: nothing here fills that cache, because `share_cache` of `projects` is refused and no image is made with it. The daily prune,
+  `prune_toolchain_cache`, `kinhin toolchains prune` and the part `toolchainCache` of the doctor are missing too.
+- The images and the cache of `projects`, and the keys of `storage` but for `tart_home`.
 
-Without Tart, `images`, `warm_pool` and `warm_max_age_minutes` are refused by name too.
+Without Tart, `images`, `tart_cache`, `warm_pool` and `warm_max_age_minutes` are refused by name too.
 
 What it does otherwise than Swift:
 
 - `tart run` writes its errors to `tart-runs/<VM>.log` in the state folder and not into a pipe, and has a process group of its own.
-- A start behind Softnet that fails at once is an error at once, and not only after the wait for an address.
+- A VM that ends before it is ready is an error within seconds, with the last lines of its `tart run`. Swift waits for `boot_timeout`. The
+  end is only believed when `tart list` says too that the VM does not run: one that an earlier daemon started can have another `tart run`. For
+  such a VM, whose process belongs to nobody here, the list is asked every 10 seconds.
+- The doctor warns when a network that macOS made for VMs shares addresses with another one of the Mac, unless every VM is behind Softnet. It sees that only while a
+  VM runs, and cannot tell a network of Tart from one of Apple's `container`.
 - `ssh` is tried again only when `ssh` itself failed. There is no look at port 22 before.
 - The folder of the Softnet that was found comes first on the `PATH` of `tart run`.
 - `tart_home` on a disk that is not connected is an error. Tart would make the folder on the start disk.
@@ -220,6 +229,7 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `Runtimes/InstanceSlots.swift:14` | Only the start of a VM knows the limit of two macOS VMs. The plan goes past it, and the starts wait while their records count as runners on their way |
 | `Runtime.swift:200` | Docker uses the default `states(of:)`, which counts a stopped container as running, while `state` says stopped |
 | `StrictRefusal.swift` | The list of flags that widen a container (`wideningLong`) lacks `-e NAME` and `--env NAME` without a value. If `container` then takes the value from the daemon, a strict job gets a variable of the daemon. Not tried on a Mac. Rust has the same list |
+| `RuntimeRouting.swift` (`RuntimeRouter.assign`) | A job without a route or a marker goes to the default runtime, also when only a pool of another one has its labels: an instance starts that never gets it. Rust sends it to that pool, and starts nothing when no pool has all of them. A label that no pool has is ignored, as the forge may know it, and a job that mixes labels of the default runtime's own pools still goes to the default pool |
 | `RuntimeCapacity+Config.swift` (`partitionedCaps`) | Docker without a share in `runtimes.budget`, beside another default, ignores its `max_slots`. Rust applies it |
 | `HostAddresses.swift:33` | When the machine's addresses cannot be read, its public LAN ranges are not blocked, and nothing says so. Rust logs a warning, and does not start a strict Tart VM |
 | `TartRuntime.swift:243` | A registration script that fails and prints "Connection refused" itself is run again until the time is up, because the exit code of `ssh` is not looked at. Rust looks at it |

@@ -7,7 +7,7 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, RepoRoute, Runtime, RuntimeError};
-use kinhin_runtimes::{Error, HostInterface};
+use kinhin_runtimes::{Error, HostInterface, NetworkOverlap};
 use tokio_util::sync::CancellationToken;
 
 use super::{Mac, Run, provision, ready};
@@ -16,12 +16,15 @@ use crate::{id, provider, route};
 
 const REFUSED: &str = "Error: failed to create vmnet network: VMNET_FAILURE";
 
-fn at_home() -> Vec<HostInterface> {
-    let interface = |name: &str, address: [u8; 4]| HostInterface {
+fn interface(name: &str, address: [u8; 4]) -> HostInterface {
+    HostInterface {
         name: name.to_owned(),
         address: Ipv4Addr::from(address),
         prefix: 24,
-    };
+    }
+}
+
+fn at_home() -> Vec<HostInterface> {
     // The same address on two interfaces.
     let office = [203, 0, 113, 7];
     vec![
@@ -29,6 +32,32 @@ fn at_home() -> Vec<HostInterface> {
         interface("en1", office),
         interface("en2", [10, 0, 0, 2]),
     ]
+}
+
+#[test]
+fn a_network_of_vms_that_another_one_shares_is_found() {
+    let mut mac = Mac::new();
+    assert_eq!(mac.runtime().network_overlaps(), []);
+    mac.bench.host.interfaces = || Err(io::Error::other("no answer"));
+    assert_eq!(mac.runtime().network_overlaps(), []);
+    let logged = "tart: could not compare the network of the VMs with those of this Mac: no answer";
+    assert_eq!(mac.bench.logged(), [logged]);
+
+    mac.bench.host.interfaces = || {
+        let mut all = at_home();
+        all.extend([
+            interface("bridge100", [192, 168, 64, 1]),
+            interface("bridge101", [10, 0, 0, 1]),
+            interface("bridge0", [10, 1, 0, 2]),
+            interface("bridgehead", [10, 1, 0, 1]),
+        ]);
+        Ok(all)
+    };
+    let overlap = NetworkOverlap {
+        vms: "10.0.0.0/24 (bridge101)".to_owned(),
+        other: "10.0.0.0/24 (en2)".to_owned(),
+    };
+    assert_eq!(mac.runtime().network_overlaps(), [overlap]);
 }
 
 fn strict() -> RepoRoute {

@@ -12,5 +12,6 @@ mod pins;
 mod properties;
 mod queue;
 mod retiring;
+mod room;
 mod support;
 mod warm_pool;

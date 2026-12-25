@@ -73,6 +73,7 @@ async fn vms_are_shown_where_they_are() {
         has_softnet: true,
         image: Some(Ok(TartImage::Missing)),
         named: BTreeMap::new(),
+        overlaps: Vec::new(),
     });
     let daemon = world.start().await;
     let tart = async || {

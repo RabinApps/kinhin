@@ -9,6 +9,7 @@ use kinhin_domain::RuntimeId;
 use kinhin_plan::healing::{Abilities, Ending, Order, Remediation, RemediationKind};
 use tokio_util::sync::CancellationToken;
 
+use super::Setback;
 use crate::fleet::{Fleet, supervised};
 use crate::lock::lock;
 
@@ -30,15 +31,8 @@ enum Repair {
     Reclaim,
     /// Make an image again, from a newer base. Holds its key.
     UpdateImage(String),
-}
-
-/// Why a repair did not do what it is for.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Setback {
-    /// It failed.
-    Failed(String),
-    /// Nothing was done, because this is not the time.
-    Deferred(String),
+    /// Remove what Tart pulled beyond the bounds of the config.
+    PruneTartCache,
 }
 
 impl Repair {
@@ -50,6 +44,7 @@ impl Repair {
             }
             (RemediationKind::ReclaimIdleInstances, _) => Some(Self::Reclaim),
             (RemediationKind::UpdateImage, Some(image)) => Some(Self::UpdateImage(image.to_owned())),
+            (RemediationKind::PruneTartCache, _) => Some(Self::PruneTartCache),
             _ => None,
         }
     }
@@ -58,8 +53,11 @@ impl Repair {
 impl Fleet {
     /// What the rules may propose.
     pub(super) fn abilities(&self) -> Abilities {
-        // A config with these caches is refused, so there is nothing in them.
-        let mut ruled_out = BTreeSet::from([RemediationKind::PruneToolchainCache, RemediationKind::PruneTartCache]);
+        // A config with this cache is refused, so there is nothing in it.
+        let mut ruled_out = BTreeSet::from([RemediationKind::PruneToolchainCache]);
+        if !self.parts.settings.has_tart_bounds {
+            ruled_out.insert(RemediationKind::PruneTartCache);
+        }
         if self.healing().idle_reclaim == IdleReclaim::Off {
             ruled_out.insert(RemediationKind::ReclaimIdleInstances);
         }
@@ -121,6 +119,13 @@ impl Fleet {
             }
             Repair::Reclaim => self.reclaim(run).await,
             Repair::UpdateImage(image) => self.update_image(&image, run).await.map_err(Setback::Failed),
+            Repair::PruneTartCache => {
+                self.parts
+                    .healing
+                    .repairs
+                    .prune_pulled_images(self.now.get(), run)
+                    .await
+            }
         }
     }
 

@@ -47,6 +47,7 @@ fn what_is_left_out_has_a_default() {
     };
     assert_eq!(config.toolchain_cache, toolchain_cache);
     assert_eq!(config.tart_cache, TartCache::default());
+    assert!(!config.tart_cache.is_bounded());
     assert_eq!(config.max_project_images, 8);
     assert_eq!(config.reserve, Reserve::default());
     assert_eq!(config.placement, Placement::default());
@@ -82,6 +83,10 @@ fn the_fleets_keys_are_read() {
     let cache = config.toolchain_cache;
     assert_eq!((cache.auto_prune, cache.max_age_days, cache.max_gb), (false, 1, 0));
     assert_eq!((config.tart_cache.max_age_days, config.tart_cache.max_gb), (7, 100));
+    for (max_gb, max_age_days, expected) in [(0, 7, true), (100, 0, true), (0, 0, false)] {
+        let cache = TartCache { max_gb, max_age_days };
+        assert_eq!(cache.is_bounded(), expected, "{cache:?}");
+    }
 }
 
 // Swift: ConfigTests' and ConfigValidationMessagesTests' limits.

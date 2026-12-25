@@ -44,7 +44,7 @@ use kinhin_runtimes::HostAgent;
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
-use crate::{JobOutput, Programs, ToolInstaller};
+use crate::{JobOutput, Programs, PulledImages, ToolInstaller};
 
 pub use apple::ContainerFindings;
 pub(crate) use apple::{images as container_images, usual as usual_container};
@@ -178,6 +178,10 @@ pub trait Outside: Send + Sync {
     /// Runs the Tart VMs that `config` describes, on a Mac. Also when it has none: the runtime then finds and removes what an
     /// earlier config left. `None` on another system.
     fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>>;
+
+    /// What Tart pulled, with the bounds of `tart_cache:` in `config`. `None` without any, and on another system than a
+    /// Mac's.
+    fn pulled_images(&self, config: &Config) -> Option<Arc<dyn PulledImages>>;
 
     /// What is missing here for a runner that stays outside its Docker containers, with the command that helps. `None` when
     /// all is there.

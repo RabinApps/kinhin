@@ -42,6 +42,12 @@ impl IdleKey {
         }
     }
 
+    /// The runtime it is on.
+    #[must_use]
+    pub const fn on(&self) -> RuntimeId {
+        self.runtime
+    }
+
     /// The Tart image or the container pool; `None` for the base image and for a whole runtime.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -135,5 +141,6 @@ mod tests {
             (IdleKey::image("a").name(), IdleKey::image("").name()),
             (Some("a"), None)
         );
+        assert_eq!(IdleKey::image("a").on(), RuntimeId::Tart);
     }
 }

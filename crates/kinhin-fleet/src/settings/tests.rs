@@ -9,7 +9,7 @@ use crate::refusals::OneJob;
 
 const DOCKER: &str = "docker: {image: runner}\n";
 
-fn host() -> HostResources {
+pub(crate) fn host() -> HostResources {
     HostResources {
         logical_cores: 10,
         memory_gb: 36,
@@ -88,7 +88,6 @@ fn everything_this_engine_cannot_do_is_named() {
         ("max_project_images: 3", "max_project_images"),
         ("toolchain_cache: {max_gb: 5}", "toolchain_cache"),
         ("tart_cache: {max_gb: 5}", "tart_cache"),
-        ("placement: {enabled: true}", "placement"),
         ("registry_cache_path: /big/cache", "storage"),
         ("warm_pool: 1", "warm_pool"),
         ("warm_max_age_minutes: 5", "warm_max_age_minutes"),
@@ -507,10 +506,10 @@ fn a_job_runs_where_its_route_or_its_label_says() {
             ..ForgeJob::new(name)
         };
         assert_eq!(
-            with_host.runtime_for(&job),
-            expected,
+            with_host.runtime_for("main", &job),
+            Ok(expected),
             "{repository:?} {name} {label} {hint:?}"
         );
-        assert_eq!(without.runtime_for(&job), Docker);
+        assert_eq!(without.runtime_for("main", &job), Ok(Docker));
     }
 }

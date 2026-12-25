@@ -171,7 +171,9 @@ fn a_job_runs_in_a_container_where_a_route_or_a_label_says_so() {
     for (job, expected) in [
         (job("acme/web", "Build", &[], None), AppleContainer),
         (job("Acme/Web", "Lint / all", &[], None), Docker),
-        (job("acme/api", "Build", &["linux"], None), Docker),
+        // Swift sends it to Docker, whose runners have no such label.
+        (job("acme/api", "Build", &["linux"], None), AppleContainer),
+        (job("acme/api", "Build", &["arm64"], None), Docker),
         (job("acme/api", "Build", &["kinhin-container"], None), AppleContainer),
         (
             job("acme/api", "Build", &["kinhin-container-big"], None),
@@ -181,7 +183,7 @@ fn a_job_runs_in_a_container_where_a_route_or_a_label_says_so() {
         (job("acme/api", "Build", &["kinhin-host"], Some(Host)), Docker),
         (job("acme/api", "Build", &[], Some(AppleContainer)), AppleContainer),
     ] {
-        assert_eq!(fleet.runtime_for(&job), expected, "{job:?}");
+        assert_eq!(fleet.runtime_for("main", &job), Ok(expected), "{job:?}");
     }
     let linux = job("acme/web", "Build", &["linux", "big"], None);
     let key = fleet.key_for(&linux, AppleContainer).unwrap();
@@ -198,11 +200,11 @@ fn a_job_runs_in_a_container_where_a_route_or_a_label_says_so() {
         ))
     };
     for (default, expected) in [("appleContainer", Docker), ("docker", Docker)] {
-        let found = mixed(default).runtime_for(&job("acme/api", "Build", &["X64"], None));
-        assert_eq!(found, expected, "{default}");
+        let found = mixed(default).runtime_for("main", &job("acme/api", "Build", &["X64"], None));
+        assert_eq!(found, Ok(expected), "{default}");
     }
-    let found = mixed("appleContainer").runtime_for(&job("acme/api", "Build", &["arm64"], None));
-    assert_eq!(found, AppleContainer);
+    let found = mixed("appleContainer").runtime_for("main", &job("acme/api", "Build", &["arm64"], None));
+    assert_eq!(found, Ok(AppleContainer));
 }
 
 /// The host has 8 cores and 32 GB to give.
@@ -518,8 +520,8 @@ fn a_mac_runs_vms_when_it_has_nothing_else_or_is_told_to() {
     };
     let fleet = settings(&all);
     assert_eq!(
-        [fleet.runtime_for(&job("acme/web")), fleet.runtime_for(&job("acme/x"))],
-        [Tart, Docker]
+        ["acme/web", "acme/x"].map(|repository| fleet.runtime_for("main", &job(repository))),
+        [Ok(Tart), Ok(Docker)]
     );
     let set = ScaleSet {
         name: "ci".to_owned(),
@@ -712,4 +714,58 @@ fn a_vm_is_built_from_the_image_of_its_pool() {
         fleet.misfit(&record, &refusals, &systems),
         Some(crate::isolation::UNFIT)
     );
+}
+
+/// Not in Swift, which starts a VM that never gets the job.
+#[test]
+fn a_job_that_the_default_runtime_cannot_take_goes_where_its_labels_are() {
+    use RuntimeId::{AppleContainer, Docker, Tart};
+    let account = "accounts: [{name: main, forge: FORGE, scope: acme/ci, labels: [node]}]\n";
+    let find = |forge: &str, more: &str, labels: &[&str]| {
+        let instance = if forge == "gitea" {
+            "gitea, instance: 'https://git.example.com'"
+        } else {
+            forge
+        };
+        let fleet = settings(&format!("{}{more}", account.replace("FORGE", instance)));
+        let job = ForgeJob {
+            labels: Some(owned(labels)),
+            ..ForgeJob::new("Build")
+        };
+        fleet.runtime_for("main", &job)
+    };
+    let mixed = "labels: [self-hosted, macos, arm64]
+image: base
+images: [{name: xcode, labels: [xcode, beta]}]
+container: {platform: linux/arm64, pools: {node: {image: a, labels: [node]}, big: {image: b, labels: [linux, big]}, off: \
+                 {image: c, labels: [gone], enabled: false}}}
+docker: {image: runner, platform: linux/amd64}
+runtimes: {default: tart}
+";
+    let none = |labels: &str| Err(format!("no pool has runners with all of [{labels}]"));
+    for (labels, expected) in [
+        (&["self-hosted", "node"][..], Ok(AppleContainer)),
+        (&["LINUX", "Big"], Ok(AppleContainer)),
+        (&["self-hosted", "X64"], Ok(Docker)),
+        // What fits the default stays there, as does a label that nobody here knows.
+        (&["self-hosted", "macos"], Ok(Tart)),
+        (&["xcode", "beta"], Ok(Tart)),
+        (&["gpu"], Ok(Tart)),
+        (&["gone"], Ok(Tart)),
+        (&[], Ok(Tart)),
+        // Images leave the jobs that none of them claims to the default one.
+        (&["xcode"], Ok(Tart)),
+        // `big` does not take it without `linux`.
+        (&["self-hosted", "big"], none("self-hosted, big")),
+        (&["macos", "node", "gpu"], none("macos, node")),
+        (&["x64", "arm64"], none("x64, arm64")),
+    ] {
+        assert_eq!(find("gitea", mixed, labels), expected, "{labels:?}");
+    }
+    // Bitbucket gives the labels of the account to every runner.
+    assert_eq!(find("gitea", mixed, &["node"]), Ok(AppleContainer));
+    let shared = format!("{mixed}isolation: shared\n");
+    assert_eq!(find("bitbucket", &shared, &["node"]), Ok(Tart));
+    // Without a pool of the architecture nothing starts, and the reason is said.
+    assert_eq!(find("gitea", PLAIN, &["linux", "x64"]), none("x64"));
 }

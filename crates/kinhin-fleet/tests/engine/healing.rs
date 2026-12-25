@@ -6,7 +6,9 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use kinhin_domain::{InstanceState, RuntimeHealth, RuntimeId, VmPhase};
-use kinhin_fleet::healing::{Event, Evidence, HealingTimings, Outcome, RemediationKind, SignalKind, Source};
+use kinhin_fleet::healing::{
+    Event, Evidence, HealingTimings, Outcome, Remediation, RemediationKind, SignalKind, Source,
+};
 use kinhin_fleet::{ActionError, FleetStatus};
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
@@ -34,6 +36,7 @@ scenarios!(
     a_stop_does_not_wait_for_a_model,
     a_problem_without_a_possible_repair_is_shown,
     a_full_disk_is_left_to_the_user,
+    what_tart_pulled_goes_first_when_the_disk_is_full,
     a_look_that_breaks_down_is_followed_by_the_next,
     a_recycled_instance_is_recorded,
     the_journal_outlives_the_engine,
@@ -373,6 +376,29 @@ async fn a_full_disk_is_left_to_the_user(mode: Mode) {
     assert_eq!(event.source, Source::Playbook);
     assert!(world.docker().control().subjects(RuntimeOperation::Teardown).is_empty());
     world.engine.stop().await;
+}
+
+async fn what_tart_pulled_goes_first_when_the_disk_is_full(mode: Mode) {
+    for is_pulling in [false, true] {
+        let world = setup(mode)
+            .config("isolation: shared\nmax_runners: 1\nreserve: {disk_gb: 20}\ndisk_gb: 10")
+            .tart("tart_cache: {max_gb: 20}\nruntimes: {default: tart}")
+            .build();
+        world.repairs.is_pulling.store(is_pulling, Ordering::SeqCst);
+        world.disk_gb.store(5, Ordering::SeqCst);
+        world.engine.start().await.unwrap();
+        world.forge().queue(1);
+        let (outcome, detail) = if is_pulling {
+            (Outcome::Expired, "deferred: a pull is under way")
+        } else {
+            (Outcome::Succeeded, "pruned Tart's OCI cache")
+        };
+        let event = world.until_event(SignalKind::DiskPressure, outcome).await;
+        let fix = Remediation::new(RemediationKind::PruneTartCache, None);
+        assert_eq!((event.remediation, event.detail.as_str()), (Some(fix), detail));
+        assert!(world.repairs.prunes.load(Ordering::SeqCst) > 0);
+        world.engine.stop().await;
+    }
 }
 
 async fn a_look_that_breaks_down_is_followed_by_the_next(mode: Mode) {

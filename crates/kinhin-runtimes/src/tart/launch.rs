@@ -28,6 +28,9 @@ use crate::{Error, Services};
 /// of Apple container. Then macOS refuses it within a second, and another start means another range.
 const ATTEMPTS: u32 = 6;
 const REFUSED: &str = "failed to create vmnet network";
+/// What `tart run` says when a Mac runs as many VMs with macOS as Apple allows, and what that means.
+const TOO_MANY: &str = "exceeds the system limit";
+const ONLY_TWO: &str = "macOS runs two macOS VMs at a time at most, and those that kinhin did not start count too";
 /// How long a start is watched for that. A VM takes longer than this to boot.
 const WATCHED: Duration = Duration::from_secs(3);
 const LOOK: Duration = Duration::from_millis(50);
@@ -116,13 +119,22 @@ impl Launched for Child {
     }
 }
 
+/// A `tart run` of this process.
+struct Run {
+    program: Box<dyn Launched>,
+    /// How it ended, once that was logged. It is kept for who waits for the VM.
+    noted: Option<Outcome>,
+    /// The VM is gone. The process is kept until it has ended: one that nobody asks for its end stays as a zombie.
+    is_removed: bool,
+}
+
 /// The VMs this process started. Those of an earlier one run too, but their end is only seen in `tart list`.
 pub(super) struct Runs {
     launcher: Arc<dyn Launcher>,
     /// What each `tart run` said.
     folder: PathBuf,
-    /// Held only to add, look and remove.
-    running: Mutex<BTreeMap<InstanceId, Box<dyn Launched>>>,
+    /// Each until its VM is removed. Held only to add, look and remove.
+    started: Mutex<BTreeMap<InstanceId, Run>>,
 }
 
 /// What to start for one VM.
@@ -140,7 +152,7 @@ impl Runs {
         Self {
             launcher,
             folder,
-            running: Mutex::new(BTreeMap::new()),
+            started: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -164,12 +176,13 @@ impl Runs {
                 Ok(None)
             };
             let Ok(Some(outcome)) = watched else {
-                self.running().insert(id.clone(), run);
+                self.keep(id, run);
                 return watched.map(drop);
             };
             // It is all there: the file has what a process wrote as soon as it wrote it.
             let said = self.said(files, id);
             if outcome.is_success {
+                self.keep(id, run);
                 return Ok(());
             }
             if !said.contains(REFUSED) {
@@ -183,6 +196,15 @@ impl Runs {
              `container network list` shows those of Apple container"
         );
         Err(failed(id, detail))
+    }
+
+    fn keep(&self, id: &InstanceId, program: Box<dyn Launched>) {
+        let run = Run {
+            program,
+            noted: None,
+            is_removed: false,
+        };
+        self.started().insert(id.clone(), run);
     }
 
     fn launch(&self, files: &dyn Os, id: &InstanceId, order: &Order) -> Result<Box<dyn Launched>, RuntimeError> {
@@ -214,17 +236,32 @@ impl Runs {
 
     /// How the `tart run` of the VM ended, if this process started it and it has. [`Runs::note_ended`] still tells it.
     pub(super) fn ended(&self, files: &dyn Os, id: &InstanceId, services: &Services) -> Option<RuntimeError> {
-        let outcome = self.running().get_mut(id).and_then(|run| run.outcome())?;
+        let outcome = self.started().get_mut(id).and_then(|run| {
+            let noted = run.noted.clone();
+            noted.or_else(|| run.program.outcome())
+        })?;
         Some(failed(id, describe(&outcome, &self.said(files, id), services)))
+    }
+
+    /// Whether this process started the VM and looks after it.
+    pub(super) fn has(&self, id: &InstanceId) -> bool {
+        self.started().contains_key(id)
+    }
+
+    /// Forgets the `tart run` that has ended, of a VM that another one carries.
+    pub(super) fn disown(&self, id: &InstanceId) {
+        self.started().remove(id);
     }
 
     /// Logs which VMs have ended since the last time, and whether there are any.
     pub(super) fn note_ended(&self, files: &dyn Os, services: &Services) -> bool {
         let mut ended = Vec::new();
-        self.running().retain(|id, run| {
-            let outcome = run.outcome();
-            ended.extend(outcome.clone().map(|outcome| (id.clone(), outcome)));
-            outcome.is_none()
+        self.started().retain(|id, run| {
+            if run.noted.is_none() {
+                run.noted = run.program.outcome();
+                ended.extend(run.noted.clone().map(|outcome| (id.clone(), outcome)));
+            }
+            !run.is_removed || run.noted.is_none()
         });
         for (id, outcome) in &ended {
             if outcome.is_success {
@@ -239,6 +276,9 @@ impl Runs {
 
     /// Removes what the VM left here, once it is gone.
     pub(super) fn forget(&self, files: &dyn Os, id: &InstanceId) -> io::Result<()> {
+        if let Some(run) = self.started().get_mut(id) {
+            run.is_removed = true;
+        }
         match files.remove_file(&self.log(id)) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             result => result,
@@ -255,8 +295,8 @@ impl Runs {
         String::from_utf8_lossy(&bytes).trim().to_owned()
     }
 
-    fn running(&self) -> MutexGuard<'_, BTreeMap<InstanceId, Box<dyn Launched>>> {
-        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    fn started(&self) -> MutexGuard<'_, BTreeMap<InstanceId, Run>> {
+        self.started.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -279,7 +319,11 @@ fn describe(outcome: &Outcome, said: &str, services: &Services) -> String {
     if said.is_empty() {
         return outcome.how.clone();
     }
-    format!("{}: {}", outcome.how, services.redactor.tail(said, TOLD))
+    let told = format!("{}: {}", outcome.how, services.redactor.tail(said, TOLD));
+    if said.contains(TOO_MANY) {
+        return format!("{told} ({ONLY_TWO})");
+    }
+    told
 }
 
 fn failed(id: &InstanceId, detail: String) -> RuntimeError {

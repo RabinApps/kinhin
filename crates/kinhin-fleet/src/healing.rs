@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::{AutoMode, Healing, IdleReclaim};
-use kinhin_domain::{InstanceState, counted};
+use kinhin_domain::{InstanceState, Timestamp, counted};
 use kinhin_plan::healing::{Agent, Journal, Moment, NotOpen, Policy, Step};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
@@ -47,6 +47,18 @@ pub trait Repairs: Send + Sync {
     /// Installs what runs jobs on the machine itself. Never replaces one that is installed. Dropping the call ends it.
     /// Returns what it did, or why it failed.
     async fn install_host_agent(&self) -> Result<String, String>;
+
+    /// Removes what Tart pulled and `tart_cache:` does not allow. Returns what it did. `run` ends it.
+    async fn prune_pulled_images(&self, now: Timestamp, run: &CancellationToken) -> Result<String, Setback>;
+}
+
+/// Why a repair did not do what it is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Setback {
+    /// It failed.
+    Failed(String),
+    /// Nothing was done, because this is not the time.
+    Deferred(String),
 }
 
 /// Chooses a repair for a problem that no rule solves.

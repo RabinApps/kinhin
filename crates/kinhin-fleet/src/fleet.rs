@@ -62,6 +62,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `refused` | what `isolation: strict` refused at the last look | to replace it |
 /// | `unbuilt` | the images that are missing, at the last look | to replace it |
+/// | `waiting` | why jobs wait that only another config helps, as the log and the status last said | to take it out and put it back |
 /// | `systems` | the system in the VMs of each image, at the last look | to copy or replace it |
 /// | `warm` | what is known about the VMs of the warm pool | to read or change it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
@@ -103,6 +104,7 @@ pub(crate) struct Fleet {
     pub(crate) ordered: Mutex<BTreeSet<InstanceId>>,
     pub(crate) refused: Mutex<Vec<(String, Refusal)>>,
     pub(crate) unbuilt: Mutex<Unbuilt>,
+    pub(crate) waiting: Mutex<BTreeMap<String, String>>,
     pub(crate) systems: Mutex<Systems>,
     pub(crate) warm: Mutex<WarmVms>,
     pub(crate) sightings: Mutex<Sightings>,
@@ -160,6 +162,7 @@ impl Fleet {
             ordered: Mutex::default(),
             refused: Mutex::default(),
             unbuilt: Mutex::default(),
+            waiting: Mutex::default(),
             systems: Mutex::new(parts.settings.systems.clone()),
             warm: Mutex::default(),
             sightings: Mutex::default(),

@@ -114,7 +114,8 @@ pub struct QueuedJob {
     pub pool: RuntimeId,
     /// The image of its VM, when it runs in one that may run it.
     pub image: Option<String>,
-    /// Why no VM can run it, for a pinned job that asks for labels which no image has. It is no demand.
+    /// Why nothing starts for it: its labels are not on the runners of any one pool. For a label that no pool has at all
+    /// only a pinned job in a VM says so, since the forge alone may know it. It is no demand.
     pub unservable: Option<String>,
     /// Whether the user wants it to run next.
     pub pinned: bool,

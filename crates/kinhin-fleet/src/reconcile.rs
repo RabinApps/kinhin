@@ -2,12 +2,14 @@
 
 mod attribution;
 mod demand;
+mod general;
 mod guest;
 mod queue;
 mod replacement;
 mod scale;
 mod spare;
 mod unbuilt;
+mod waiting;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -62,11 +64,15 @@ impl Fleet {
         self.retire_warm().await;
         self.clean_up().await;
         self.offer_room();
+        // A job that may run anywhere goes where an image is.
+        self.find_unbuilt_pools().await;
         let is_paused = self.board.is_paused();
         let demand = self.poll_demand(is_paused).await;
         // Asking for the queue may have shown what a server can do now.
         self.show_refusals();
-        self.find_unbuilt_pools().await;
+        if !is_paused {
+            self.show_waiting(&demand);
+        }
         let plan = self.plan(&demand);
         // Asked again: a pause or a stop may have come while the forges were asked.
         if !is_paused && !self.is_held_back() && !run.is_cancelled() {

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use kinhin_domain::{Forge, InstanceId, VmRecord, counted};
 use tokio_util::sync::CancellationToken;
 
-use super::repair::Setback;
+use super::Setback;
 use crate::fleet::Fleet;
 use crate::isolation::instance_of_runner;
 use crate::lock::lock;

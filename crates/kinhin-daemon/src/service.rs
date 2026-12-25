@@ -37,7 +37,9 @@ use crate::handoff::Handoff;
 use crate::machine_jobs::MachineJobs;
 use crate::tasks::{Tasks, sandbox};
 use crate::workshop::{Built, Gap};
-use crate::{Answer, Call, Handler, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry};
+use crate::{
+    Answer, Call, Handler, PulledImages, Refusal, SetupError, Workshop, eta, fleet_status, healing, telemetry,
+};
 
 pub use accounts::{AccountToken, TokenKey};
 pub use transfer::{ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TransferError};
@@ -269,6 +271,16 @@ impl Service {
         match self.fleet() {
             Fleet::Present(built) => Some(situation(&built)),
             Fleet::Missing(_) => None,
+        }
+    }
+
+    /// What to keep within `tart_cache:`, while a fleet runs that has bounds for it.
+    pub(crate) fn pulled_images(&self) -> Option<Arc<dyn PulledImages>> {
+        match self.fleet() {
+            Fleet::Present(built) if built.engine.status().running => {
+                self.workshop.outside.pulled_images(&built.config)
+            }
+            Fleet::Present(_) | Fleet::Missing(_) => None,
         }
     }
 

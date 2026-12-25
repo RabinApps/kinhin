@@ -16,7 +16,7 @@ use kinhin_daemon::JobOutput;
 use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine, Workshop};
 use kinhin_domain::{
     AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RepoRoute,
-    RuntimeHealth, RuntimeId, Secret, StepPairings,
+    RuntimeHealth, RuntimeId, Secret, StepPairings, Timestamp,
 };
 use kinhin_runtimes::{HostAgent, Launch, Launched, Launcher, Outcome};
 use kinhin_testkit::command::{FakeRunner, Reply};
@@ -509,6 +509,31 @@ async fn the_programs_that_are_installed_are_found() {
         found.docker_app.is_some(),
         Path::new("/Applications/Docker.app").exists()
     );
+}
+
+/// `TartCachePruneTests`
+#[tokio::test]
+async fn what_tart_pulled_is_kept_within_the_bounds_of_the_config() {
+    let world = World::new();
+    let (workshop, _writer) = world.workshop();
+    let folder = world.folder.path();
+    let runner = Arc::new(FakeRunner::new());
+    // Nothing is being pulled.
+    runner.on("-f", [Reply::fails(1, "")]);
+    runner.on("prune", [Reply::says("")]);
+    let machine = this_machine(&world, &workshop, runner.clone());
+    let mut config = workshop.config().unwrap();
+    config.guest.tart_path = Some(install(folder, "tart").to_string_lossy().into_owned());
+    assert!(machine.pulled_on(HostOs::MacOs, &config).is_none(), "it has no bound");
+    config.tart_cache.max_gb = 80;
+    config.tart_cache.max_age_days = i64::MAX;
+    assert!(machine.pulled_on(HostOs::Linux, &config).is_none());
+    assert_eq!(machine.pulled_images(&config).is_some(), cfg!(target_os = "macos"));
+    let pulled = machine.pulled_on(HostOs::MacOs, &config).unwrap();
+    let now = Timestamp::from_unix_seconds(1_800_000_000.0).unwrap();
+    let done = pulled.prune(now, &CancellationToken::new()).await.unwrap();
+    let expected = "pruned Tart's OCI cache (budget 80 GB, unused for 4294967295 days)";
+    assert_eq!(done.as_deref(), Some(expected));
 }
 
 /// Nothing has to be configured for it.

@@ -15,6 +15,7 @@ mod images;
 mod isolation;
 mod jobs;
 mod machine;
+mod pulled;
 mod reload;
 mod reset;
 mod setup;

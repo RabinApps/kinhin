@@ -34,6 +34,14 @@ pub struct TartCache {
     pub max_age_days: i64,
 }
 
+impl TartCache {
+    /// Whether there is any limit. Without one nothing is ever removed.
+    #[must_use]
+    pub const fn is_bounded(&self) -> bool {
+        self.max_gb > 0 || self.max_age_days > 0
+    }
+}
+
 const NO_SIZE_LIMIT: &str = " (0 = no size limit)";
 const NO_AGE_LIMIT: &str = " (0 = no age limit)";
 

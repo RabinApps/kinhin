@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use kinhin_config::{Facts, Machine, load};
 use kinhin_domain::{HostFacts, InstanceNaming, LinuxPlatform, OsVersion, RuntimeHealth};
-use kinhin_runtimes::DockerVersions;
+use kinhin_runtimes::{DockerVersions, NetworkOverlap};
 use kinhin_schema::rpc::{DoctorReplyCapacity, SetupProblem};
 
 use super::*;
@@ -105,6 +105,7 @@ pub(crate) fn tart_found() -> TartFindings {
         has_softnet: true,
         image: Some(Ok(TartImage::Local)),
         named: BTreeMap::new(),
+        overlaps: Vec::new(),
     }
 }
 
@@ -723,6 +724,16 @@ fn vms_are_looked_at_on_a_mac() {
     full.host.free_disk_gb = 40;
     let pressure = report(full).disk_pressure.unwrap();
     assert_eq!((pressure.runtime.as_str(), pressure.instance_disk_gb), ("tart", 50));
+    // Worth a warning, and nothing that keeps jobs from running.
+    let mut shared = exam(HostOs::MacOs, "isolation: shared\nvm: {cpu: 1, memory_gb: 2}");
+    let overlap = NetworkOverlap {
+        vms: "192.168.68.0/24 (bridge100)".to_owned(),
+        other: "192.168.68.0/24 (en0)".to_owned(),
+    };
+    shared.tart.as_mut().unwrap().overlaps.push(overlap);
+    let reply = report(shared);
+    let warnings = reply.security.unwrap().warnings.join("\n");
+    assert!(reply.ready && warnings.contains("set tart_softnet: true"), "{warnings}");
     // The default runtime comes first, and then the others in the order of the fleet.
     let both = format!("{DOCKER}\nruntimes: {{default: tart}}\nvm: {{cpu: 7}}");
     let capacity = report(exam(HostOs::MacOs, &both)).capacity.unwrap();

@@ -7,11 +7,12 @@ use std::sync::Arc;
 use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp};
 use kinhin_plan::scale::{IdleKey, Pins as PlannedPins};
 
+use super::general::no_target;
 use super::queue::{Answer, Place, by_repo, merge, planned_date, queue_key, unassigned, waiting};
 use crate::fleet::{Fleet, Forges};
 use crate::pins::Pins;
 use crate::refusals::Refusals;
-use crate::settings::Settings;
+use crate::settings::{Settings, no_runner};
 use crate::status::QueuedJob;
 
 /// The jobs of one pass.
@@ -25,6 +26,8 @@ pub(super) struct Demand {
     pub(super) by_pool: BTreeMap<String, BTreeMap<IdleKey, (i64, Vec<Timestamp>)>>,
     /// The accounts whose queue could not be read. That is not "no jobs", so nothing is scaled down meanwhile.
     pub(super) failed: BTreeSet<String>,
+    /// Why some of them can run nowhere.
+    pub(super) unservable: BTreeSet<String>,
     /// Where the jobs run that the user wants to run next, in their order.
     pub(super) pins: PlannedPins,
 }
@@ -33,23 +36,41 @@ pub(super) struct Demand {
 struct Places<'a> {
     settings: &'a Settings,
     pins: Pins,
+    /// The keys of the jobs that ask for a general name which no target can serve.
+    nowhere: BTreeSet<String>,
 }
 
 impl Places<'_> {
-    /// Where `job` of `account` is going to run. Why no VM can run a job is only said, and only counts, for a pinned one: any
-    /// other counts for the default image, as one that asks for a label which only the forge knows.
+    /// Where `job` of `account` is going to run, or why it cannot. Of a label that no pool has nothing is said, since the
+    /// forge alone may know it, except for a pinned job that would get a VM.
     fn of(&self, account: &str, job: &ForgeJob) -> Place {
-        let runtime = self.settings.runtime_for(job);
+        let pools = &self.settings.pools;
+        let nowhere = |runtime, why| Place {
+            runtime,
+            image: None,
+            unservable: Some(why),
+        };
         let asked = job.labels.as_deref().unwrap_or_default();
+        if self.nowhere.contains(&queue_key(account, job)) {
+            return nowhere(pools.default().runtime, no_target(asked));
+        }
+        let runtime = match self.settings.runtime_for(account, job) {
+            Ok(runtime) => runtime,
+            Err(why) => return nowhere(pools.default().runtime, why),
+        };
+        if self.settings.key_for(job, runtime).is_none() {
+            return nowhere(runtime, no_runner(asked));
+        }
         let is_vm = runtime == RuntimeId::Tart;
         let is_checked = is_vm && !job.is_assigned && self.pins.has(&queue_key(account, job));
-        let pools = &self.settings.pools;
-        let unservable = is_checked.then(|| pools.unservable(asked)).flatten();
-        let image = pools.image_for(asked).filter(|_| is_vm && unservable.is_none());
+        if let Some(why) = is_checked.then(|| pools.unservable(asked)).flatten() {
+            return nowhere(runtime, why);
+        }
+        let image = pools.image_for(asked).filter(|_| is_vm);
         Place {
             runtime,
             image: image.map(|pool| pool.image.clone()),
-            unservable,
+            unservable: None,
         }
     }
 
@@ -82,8 +103,12 @@ impl Demand {
             for job in jobs {
                 let place = places.of(account, job);
                 let runtime = place.runtime;
-                // A job that no pool can take gets no runner: it would only stand idle beside it.
-                let key = settings.key_for(job, runtime).filter(|_| place.unservable.is_none());
+                if let Some(why) = place.unservable {
+                    // It gets no runner, which would only stand idle beside it.
+                    demand.unservable.insert(why);
+                    continue;
+                }
+                let key = settings.key_for(job, runtime);
                 let Some(key) = key.filter(|_| settings.runs(runtime) && !refusals.refuse(account, runtime)) else {
                     continue;
                 };
@@ -113,10 +138,12 @@ impl Fleet {
             self.clear_attribution();
             return Demand::default();
         }
-        let (answers, failed) = self.read_queues(&forges).await;
+        let (mut answers, failed) = self.read_queues(&forges).await;
+        let nowhere = self.place_general_jobs(&mut answers);
         let places = Places {
             settings: &self.parts.settings,
             pins: self.board.pins(),
+            nowhere,
         };
         let mut demand = Demand::new(&answers, failed, &places, &self.refusals());
         demand.pins = self.publish_queue(&answers, &demand, &places, is_paused);

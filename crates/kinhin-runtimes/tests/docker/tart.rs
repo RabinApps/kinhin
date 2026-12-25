@@ -7,6 +7,7 @@ mod live;
 mod network;
 mod prune;
 mod ssh;
+mod start;
 mod usage;
 
 use std::collections::VecDeque;
@@ -155,6 +156,13 @@ impl Mac {
 
     fn plan(&self, runs: impl IntoIterator<Item = Run>) {
         self.machines.plans.lock().unwrap().extend(runs);
+    }
+
+    /// Lets a VM that runs die, and its `tart run` say this.
+    fn crash(&self, name: &str, said: &str) {
+        std::fs::write(self.state(&format!("tart-runs/{name}.log")), said).unwrap();
+        self.tool().put_container(name, false);
+        self.end(false);
     }
 
     /// Ends every `tart run`.

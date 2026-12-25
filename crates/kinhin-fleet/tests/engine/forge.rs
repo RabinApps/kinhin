@@ -110,28 +110,31 @@ impl TestForge {
         self.queue_named(&names.iter().map(String::as_str).collect::<Vec<_>>());
     }
 
-    /// One job for each of these labels waits.
+    /// One job for each of these labels waits. One that asks for several has them in one text, with spaces.
     pub fn queue_labeled(&self, labels: &[&str]) {
-        self.queue(labels.len());
-        self.change(|state| {
-            for (job, label) in state.queue.iter_mut().zip(labels) {
-                job.labels = Some(vec![(*label).to_owned()]);
-            }
-        });
+        let job = |(index, labels): (usize, &&str)| ForgeJob {
+            labels: Some(labels.split_whitespace().map(str::to_owned).collect()),
+            ..self.job(index, &format!("job {index}"))
+        };
+        // At once: a pass that saw them without labels would start something else.
+        self.change(|state| state.queue = labels.iter().enumerate().map(job).collect());
     }
 
     /// Jobs with these names wait, with the ids `0`, `1` and so on.
     pub fn queue_named(&self, names: &[&str]) {
-        let repository = self.fake.scope().to_owned();
-        let job = |(index, name): (usize, &&str)| ForgeJob {
-            repository: Some(repository.clone()),
+        let job = |(index, name): (usize, &&str)| self.job(index, name);
+        self.change(|state| state.queue = names.iter().enumerate().map(job).collect());
+    }
+
+    fn job(&self, index: usize, name: &str) -> ForgeJob {
+        ForgeJob {
+            repository: Some(self.fake.scope().to_owned()),
             correlation: Some(JobCorrelation {
                 job_id: Some(index.to_string()),
                 ..JobCorrelation::default()
             }),
-            ..ForgeJob::new(*name)
-        };
-        self.change(|state| state.queue = names.iter().enumerate().map(job).collect());
+            ..ForgeJob::new(name)
+        }
     }
 
     /// The forge gives the first jobs, this many, to the fleet. They are listed until they are done.

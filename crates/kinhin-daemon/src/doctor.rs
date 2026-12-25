@@ -114,7 +114,14 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     let alerts = config.and_then(|config| alerts::section(&config.alerts, &exam.tokens));
     let alerts_work = alerts.as_ref().is_none_or(|alerts| alerts.ok);
     let findings = &exam.isolation;
-    let security = config.map(|config| isolation::security(config, findings, &exam.docker));
+    let security = config.map(|config| {
+        let mut security = isolation::security(config, findings, &exam.docker);
+        let tart = exam.tart.iter();
+        security
+            .warnings
+            .extend(tart.flat_map(|found| tart::network_warnings(config, found)));
+        security
+    });
     let is_secure = security.as_ref().is_none_or(|security| security.ok);
     let host = config.zip(findings.host.as_ref());
     let host_runtime = host.map(|(config, host)| isolation::host_runtime(exam.os, config, host));
