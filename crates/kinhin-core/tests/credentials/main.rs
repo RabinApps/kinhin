@@ -84,6 +84,7 @@ impl Host {
         let path = [("PATH", path.as_str())];
         let os = Arc::clone(&self.os);
         Settings {
+            session: kinhin_core::credentials::SessionTokens::default(),
             os,
             log: self.log.clone(),
             redactor: Arc::clone(&self.redactor),

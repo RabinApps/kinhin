@@ -44,6 +44,7 @@ use crate::paths::Platform;
 use crate::redact::LogRedactor;
 use keyring_store::KeyringStore;
 use session_store::SessionStore;
+pub use session_store::SessionTokens;
 
 /// Turns the environment into the store when its value is `env`. Debug builds only.
 const MODE_VARIABLE: &str = "KINHIN_TOKEN_STORE";
@@ -137,6 +138,8 @@ pub struct Settings {
     pub support: PathBuf,
     /// The environment of the process.
     pub environment: Environment,
+    /// What is saved while the environment is the store. Copies of these settings share it.
+    pub session: SessionTokens,
 }
 
 impl Settings {

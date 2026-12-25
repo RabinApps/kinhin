@@ -445,6 +445,7 @@ impl World {
             naming: InstanceNaming::default(),
             pairings: self.pairings.clone(),
             credentials: credentials::Settings {
+                session: credentials::SessionTokens::default(),
                 os: self.os.clone(),
                 log,
                 redactor: self.redactor.clone(),

@@ -482,6 +482,7 @@ impl Machine {
             runner_feeds: self.runner_feeds,
         };
         let credentials = credentials::Settings {
+            session: credentials::SessionTokens::default(),
             os: Arc::clone(&os),
             log: log.clone(),
             redactor: Arc::clone(&redactor),

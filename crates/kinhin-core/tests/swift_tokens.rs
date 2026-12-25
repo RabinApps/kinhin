@@ -44,6 +44,7 @@ fn store(support: &Path, key: Option<&str>) -> Arc<dyn CredentialStore> {
         Box::new(io::sink()),
     );
     let settings = Settings {
+        session: kinhin_core::credentials::SessionTokens::default(),
         os: Arc::new(SystemOs),
         log,
         redactor,

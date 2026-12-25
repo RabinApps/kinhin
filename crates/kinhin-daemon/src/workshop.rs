@@ -531,6 +531,7 @@ mod tests {
         let (log, _writer) = Log::new(LogOptions::default(), Arc::clone(&redactor), clock, sink);
         // The Keychain of a Mac, which this build cannot open or does not have.
         let mut settings = credentials::Settings {
+            session: credentials::SessionTokens::default(),
             os: Arc::new(SystemOs),
             log,
             redactor,
