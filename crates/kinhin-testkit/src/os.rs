@@ -128,7 +128,8 @@ impl FaultyOs {
         self.state().transfer_limit = Some(bytes);
     }
 
-    /// Finds every path that is not in `folder` below it, so that it stands for `/`.
+    /// Finds every path that is not in `folder` below it, so that it stands for `/`. On a Mac, paths in it can also begin
+    /// with what its folder for temporary files links to.
     pub fn serve_below(&self, folder: &Path) {
         self.state().root = Some(folder.to_owned());
     }
@@ -150,7 +151,10 @@ impl FaultyOs {
     }
 
     fn place(&self, path: &Path) -> PathBuf {
-        let root = self.state().root.clone().filter(|root| !path.starts_with(root));
+        let root = self.state().root.clone().filter(|root| {
+            let real = root.canonicalize();
+            !path.starts_with(root) && real.is_ok_and(|real| !path.starts_with(real))
+        });
         root.map_or_else(
             || path.to_owned(),
             |root| root.join(path.strip_prefix("/").unwrap_or(path)),

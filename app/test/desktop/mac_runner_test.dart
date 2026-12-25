@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -48,10 +49,19 @@ void main() {
     });
 
     test('shows the name with a capital, unlike the SwiftUI app', () {
-      expect([
-        value(ours, 'CFBundleDisplayName'),
-        value(ours, 'CFBundleName'),
-      ], everyElement('<string>Kinhin</string>'));
+      expect(value(ours, 'CFBundleName'), '<string>Kinhin</string>');
+      // The system shows the translated name only if this is the name of the file, and the name of the file if not.
+      expect(value(ours, 'CFBundleDisplayName'), r'<string>$(PRODUCT_NAME)</string>');
+      expect(value(ours, 'LSHasLocalizedDisplayName'), '<true/>');
+      expect('/* InfoPlist.xcstrings in Resources */,'.allMatches(project), hasLength(1));
+      final names = (jsonDecode(File('macos/Runner/InfoPlist.xcstrings').readAsStringSync()) as Map)['strings'] as Map;
+      for (final key in ['CFBundleDisplayName', 'CFBundleName']) {
+        final words = (names[key] as Map)['localizations'] as Map;
+        expect(words.keys, unorderedEquals(AppLocale.values.map((locale) => locale.languageCode)), reason: key);
+        for (final word in words.values) {
+          expect(((word as Map)['stringUnit'] as Map)['value'], 'Kinhin', reason: key);
+        }
+      }
     });
 
     test('names every language of the app', () {

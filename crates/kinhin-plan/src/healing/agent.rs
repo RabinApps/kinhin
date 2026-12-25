@@ -147,7 +147,9 @@ impl Agent {
             .close(now, Outcome::Resolved, Some("the problem went away"), is_over);
         self.first_seen.retain(|key, _| live.contains(key));
         for key in &live {
-            self.first_seen.entry(key.clone()).or_insert(now);
+            // The clock can have been put back since.
+            let first = self.first_seen.entry(key.clone()).or_insert(now);
+            *first = (*first).min(now);
         }
         self.escalated.retain(|key| live.contains(key));
         self.dismissed.retain(|key| live.contains(key));

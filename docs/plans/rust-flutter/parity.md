@@ -93,7 +93,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| Strict jobs | Tart VM, Apple container. Not Docker. The Rust daemon has Apple container, which no Mac has run yet, and no Tart | Docker, with the firewall | None: Docker there has one VM for all |
+| Strict jobs | Tart VM, Apple container. Not Docker. The Rust daemon has both; on a Mac their tests passed, but no strict job of a forge has run | Docker, with the firewall | None: Docker there has one VM for all |
 | Jobs on the machine itself | With consent | With consent | With consent; not tried |
 | Sandboxed tasks | Seatbelt; strict ones as a sandbox user | bubblewrap, as the own user only; `strict` is refused | None. The app shows no sandbox there |
 | Permission for tasks as your own user | A file that only root can write | Not needed: these tasks always run as the own user | None |

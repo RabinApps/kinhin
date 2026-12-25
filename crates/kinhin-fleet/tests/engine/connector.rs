@@ -17,19 +17,37 @@ use crate::forge::TestForge;
 use crate::world::NOW;
 
 /// The date, on the clock of the async runtime.
-pub struct TestClock(pub Instant);
+pub struct TestClock {
+    began: Instant,
+    /// By how many seconds the user set the date forward.
+    set_by: Mutex<f64>,
+}
+
+impl TestClock {
+    pub fn new() -> Self {
+        Self {
+            began: Instant::now(),
+            set_by: Mutex::default(),
+        }
+    }
+
+    /// Sets the date forward, or back, as a user or the network does. The time that passes stays the same.
+    pub fn set_date_by(&self, seconds: f64) {
+        *self.set_by.lock().unwrap() += seconds;
+    }
+}
 
 impl Clock for TestClock {
     fn wall(&self) -> SystemTime {
-        UNIX_EPOCH + Duration::from_secs_f64(NOW) + self.0.elapsed()
+        UNIX_EPOCH + Duration::from_secs_f64(NOW + *self.set_by.lock().unwrap()) + self.began.elapsed()
     }
 
     fn awake(&self) -> Duration {
-        self.0.elapsed()
+        self.began.elapsed()
     }
 
     fn elapsed(&self) -> Duration {
-        self.0.elapsed()
+        self.began.elapsed()
     }
 }
 

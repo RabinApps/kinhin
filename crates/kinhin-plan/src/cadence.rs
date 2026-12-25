@@ -60,7 +60,7 @@ pub struct PollCadence {
 impl PollCadence {
     /// The wait after a pass. `base` is `poll_interval` in seconds, and `budget` the tightest of the attached forges'.
     pub fn next(&mut self, base: u32, activity: Activity, budget: Option<ForgeRateLimit>, now: Timestamp) -> Wait {
-        self.idle_since = (activity == Activity::Idle).then(|| self.idle_since.unwrap_or(now));
+        self.idle_since = (activity == Activity::Idle).then(|| self.idle_since.map_or(now, |since| since.min(now)));
         let is_long_idle = self
             .idle_since
             .is_some_and(|since| now.seconds_since(since) >= IDLE_GRACE_SECONDS);
@@ -163,6 +163,14 @@ mod tests {
         cadence.next(20, Idle, None, at(300.0));
         assert_eq!(cadence.next(20, Idle, None, at(599.0)), plain(20));
         assert_eq!(cadence.next(20, Idle, None, at(600.0)).slowdown, Some(Slowdown::Idle));
+    }
+
+    #[test]
+    fn the_idle_time_begins_again_when_the_clock_is_put_back() {
+        let mut cadence = PollCadence::default();
+        cadence.next(20, Idle, None, at(86_400.0));
+        assert_eq!(cadence.next(20, Idle, None, at(0.0)), plain(20));
+        assert_eq!(cadence.next(20, Idle, None, at(300.0)).slowdown, Some(Slowdown::Idle));
     }
 
     #[test]

@@ -204,7 +204,7 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 | M66 | − | From a `strict` container, reach the Mac, the LAN, another container and the internet | Only the internet and the forge answer | Script, same as M64; Hand | Ready |
 | M67 | − | `docker: true` cache, `scale_set` with pools, Bitbucket with `strict`; macOS 15; service stopped | Each is refused with its reason | CI, stand-in; Hand | Ready |
 | M68 | − | A config with `tart:` and the Rust daemon on Linux or Windows | Refused by name; nothing starts | CI; Hand | Refused |
-| M69 | + | A macOS and a Linux job in a Tart VM with the Swift engine | Green; the VM is gone. The same check applies to Rust, with the image that Swift made | Script: `scripts/e2e.sh` in `e2e.yml` | Rust: Ready, not tried yet; Swift blocked by B7 |
+| M69 | + | A macOS and a Linux job in a Tart VM with the Swift engine | Green; the VM is gone. The same check applies to Rust, with the image that Swift made | Script: `scripts/e2e.sh` in `e2e.yml` | Rust: tried, [5.13](#513-results-of-tart-and-apple-container-with-the-rust-engine); Swift blocked by B7 |
 | M70 | − | Delete a running VM by hand; ask for a third macOS VM | The job is reported as lost; the third waits, because Apple allows two | Script, Swift engine | As M69 |
 
 ### 5.10 Strict jobs, Docker and host mode
@@ -246,14 +246,63 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 
 It also showed a bug: a Gitea job that asks for a label no runner has made kinhin start container after container. Fixed in the Rust engine, with a scenario in `scripts/rust/live-test.sh`, which passes. By its code the Swift engine does it too; that was not run.
 
-Not done:
+### 5.12 Results of the second round on a Mac
 
-- **Were blocked by B1, not run since:** M5, M7, M16, M20, M34, and M11, M12 and M13 with a job. Only the daemon and the CLI were tried with the Keychain, in the VM, against a stand-in for Gitea.
-- **Need clicks in the app:** M4, M8, M23, M35, M38, M39, M41 to M45, M47, M48, M51 to M53, M55, M56, M60. The VM has no program that may click.
-- **Need a key, a signature or a feed:** M2, M28 to M33, M37.
-- **Need somebody at a Mac:** M26, M36, M46.
-- **Need a real Tart VM of the Rust engine, not tried since it can run them:** M40, M43, M69, M70.
-- **M75 to M77**, a real job on the machine itself, and **M65**, one in Apple container.
+2026-12-24, in a new Tart VM with macOS 26.6.2. The package of `scripts/app-package.sh` was built there from `3a022041` and then from `cf7f6c89`, signed ad hoc. Jobs ran in host mode for a throwaway Gitea.
+
+| Checks | Result |
+|---|---|
+| M4 | Passed: the link is made and `kinhin --version` answers. A `kinhin` of something else was not tried |
+| M7, M8 | Passed. No, and a wrong word, change nothing; the plan names the running job. Yes removes config, token and daemon. Sandbox users were not installed |
+| M11 | Passed: pause from the menu bar, resume from the CLI, and stop during a job, which leaves no instance and no process |
+| M12, M13 | Passed with a job: it went on through a restart and through `kill -9`, with one runner. The daemon answered again after 2 s and 1 s |
+| M16 | Passed, but not as written: a plain restart waits up to 10 minutes and says for what; it does not refuse. `--force` cancels the task |
+| M20 | A fleet on a host route starts and runs jobs. The steps of the setup do not count such a route; the setup is over when the app is opened again while the fleet runs |
+| M23 | Passed: a wrong, a weak and a revoked token each give their reason. The job that ran when the token was revoked ended green, and a new token is used without a restart |
+| M35 | **Open:** all ten actions are in Shortcuts, but none runs. macOS refuses an app without a Team ID (`linkd`: "Rejecting invalid client due to requiresValidatedBundle"). Needs a signed build |
+| M38, M39 | Need a signed build, as M35 |
+| M41, M43 | Passed. Unreachable was not looked at in the menu; Cancel changed nothing |
+| M44, M45 | Passed: each choice does what it says. The window comes back with its size, and moved so far that all of it is on the screen |
+| M47 | Passed after a restart of the system. macOS listed it as `kinhin_app` and not as Kinhin. Changed since with a translated name, which was tried on a bundle with these settings and not yet in System Settings |
+| M48 | Taken out of the list in System Settings, the switch is off. The state "needs approval" was not reached |
+| M51 | In part: select all with the keyboard, German and dark mode. VoiceOver, undo and paste were not tried |
+| M52, M53 | **Open:** the app asks at the first message and not at launch, but macOS answers with an error and shows nothing. It is probably the missing signature |
+| M55, M56 | Passed: `caffeinate` ends with a pause, with Quit and with `kill -9` |
+| M60 | Passed for `srt`, `rg`, `node` and an install without `sudo`. A missing tool is only called "not installed", without how to install it |
+| M75, M77 | Passed. A background process ended within a second of the cancel |
+| M76 | Without a network nothing is installed and the reason is given. A wrong checksum was not tried |
+
+A reload of the config was tried during a real job, from the CLI and from the app: a new poll interval, capacity, isolation and a removed route were taken over, another repository was refused, and the jobs ended green.
+
+Still to do:
+
+- **Need a signed build:** M2, M5, M34, M35, M38, M39, M52, M53, and the notification of M54. **Need a key or a feed:** M28 to M33, M37.
+- **Need somebody at a Mac:** M26, M36, M46, and VoiceOver in M51.
+- **Need a real Tart VM of the Rust engine:** M40. M69 and M70 are in 5.13.
+- **Not tried:** M19 on the pages, and M42.
+
+### 5.13 Results of Tart and Apple container with the Rust engine
+
+2026-12-25, on a physical Mac with macOS 27.2.1, with debug builds of `6ddca0dd` and tokens from the environment. The forge was a throwaway Gitea, which `strict` refuses because its address is private, so the real jobs were `shared`. The VMs had `tart_softnet: true` and reached it through a tunnel.
+
+| Checks | Result |
+|---|---|
+| `KINHIN_CONTAINER_BAKE=1 scripts/rust/container-test.sh` | Passed: the image is made twice, then 3 of 3 |
+| `KINHIN_TART_BAKE=1 scripts/rust/tart-test.sh` | The image is made twice, with macOS, in less than a minute each. All 3 tests passed. One of them had to be repeated alone: another macOS VM of this round had taken the second of the two places |
+| M65 | Passed for `shared`: two jobs in a container of a named pool, which then went. `strict` needs a public forge |
+| M69 | Passed: a job in a macOS VM of the default image and jobs in Linux VMs of a named one. The images were made by the Rust CLI |
+| M70 | In part: a warm VM that is killed is replaced within 30 s. A VM killed during a job, and a third macOS VM, were not tried |
+| Warm VMs | Passed: claimed and registered in a second or so, used once, and replaced when their image was made again |
+| Restart | Passed: after `kill -9` of the daemon during a job in a VM the next one went on, and the job ended green. A reload kept a VM that was starting |
+| Images over RPC | Passed for `prepare_image`: start, output, a second one refused, cancel, and to the end. `install` and `start_container_service` were not tried, because this Mac has both |
+| `image rollback` | Only its refusal: no image had two versions |
+
+Found, and open:
+
+- **A job that only a container pool fits boots macOS VMs.** Without a route or a `kinhin-container` label it goes to the default runtime. Its labels are asked for because the container pool has them, so a macOS VM starts that can never take it.
+- **A container pool without room says nothing.** With `default: tart` and no `budget` for `appleContainer`, its jobs wait. Neither the log, nor `status`, nor `doctor` gives the reason.
+- **A VM that ends while it starts is noticed only after `boot_timeout`**, 5 minutes: `await_address` does not look whether `tart run` has ended, as the making of an image does. A third macOS VM ends like that.
+- **Without `tart_softnet` the VMs can get the addresses of the local network.** macOS gave them `192.168.68.0/24`, which the Wi-Fi had too. The internet still worked, but the way to other devices there led to the VMs.
 
 ## 6. Windows
 

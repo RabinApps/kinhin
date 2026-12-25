@@ -12,7 +12,7 @@
 #   TART_HOME           where Tart keeps its VMs, if not in ~/.tart
 #
 # It needs a Mac with Apple silicon, Tart, and Softnet that may run as root. macOS runs two macOS VMs at most, so stop
-# others first. It removes the VMs that it made. Nobody has run it yet: it was written on Linux.
+# others first. It removes the VMs that it made.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -34,7 +34,8 @@ prefix=krtlive-
 vms() { tart list --source local --quiet; }
 ours() { vms | grep "^$prefix" || true; }
 
-if [[ -z "${KINHIN_TART_IMAGE:-}" ]] || ! tart list --quiet | grep -Fxq -- "$KINHIN_TART_IMAGE"; then
+# Not through a pipe: grep stops at its match, and tart would then fail to write the rest.
+if [[ -z "${KINHIN_TART_IMAGE:-}" ]] || ! grep -Fxq -- "$KINHIN_TART_IMAGE" <<<"$(tart list --quiet)"; then
     echo "tart test: set KINHIN_TART_IMAGE to one of these:" >&2
     tart list --quiet >&2
     exit 1
@@ -68,7 +69,7 @@ trap 'exit 143' TERM
 bake() {
     local image="${prefix}image" scratch=kinhin-prepare-tmp- folder="$KINHIN_TART_STATE/bake" turn
     # A bake removes the scratch VMs that a killed one left. It cannot know one that goes on with another support folder.
-    if vms | grep -q "^$scratch"; then
+    if grep -q "^$scratch" <<<"$(vms)"; then
         echo "tart test: a kinhin makes an image now, or one was killed: see \`tart list\` for $scratch*" >&2
         exit 1
     fi
@@ -84,7 +85,7 @@ YAML
         KINHIN_SUPPORT_DIR="$folder" KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=unused \
             cargo run --locked --quiet --package kinhin-cli --bin kinhin -- image prepare
     done
-    if ! vms | grep -Fxq "$image" || vms | grep -Eq "^$scratch|^$image-"; then
+    if ! grep -Fxq "$image" <<<"$(vms)" || grep -Eq "^$scratch|^$image-" <<<"$(vms)"; then
         echo "tart test: the bake left something else than its image:" >&2
         vms >&2
         exit 1

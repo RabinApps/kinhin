@@ -28,10 +28,12 @@ impl Streak {
         if self.failures > 1 { delay } else { 0 }
     }
 
-    /// The seconds left to wait; `None` when a start may be tried.
+    /// The seconds left to wait; `None` when a start may be tried. Also when the clock was put back since the failure: with
+    /// its old time the runtime would wait for as long as the clock was ahead.
     fn left(&self, now: Timestamp) -> Option<f64> {
-        let left = f64::from(self.delay()) - now.seconds_since(self.failed_at);
-        (self.delay() > 0 && left > 0.0).then_some(left)
+        let delay = f64::from(self.delay());
+        let left = delay - now.seconds_since(self.failed_at);
+        (left > 0.0 && left <= delay).then_some(left)
     }
 }
 
@@ -133,6 +135,18 @@ mod tests {
         let mut backoff = SpawnBackoff::default();
         let delays: Vec<u32> = (0..9).map(|_| fail(&mut backoff, Tart, "x", 0.0)).collect();
         assert_eq!(delays, [0, 30, 60, 120, 240, 480, 600, 600, 600]);
+    }
+
+    #[test]
+    fn a_clock_that_is_put_back_ends_the_wait() {
+        let mut backoff = SpawnBackoff::default();
+        fail(&mut backoff, Docker, "x", 86_400.0);
+        fail(&mut backoff, Docker, "x", 86_400.0);
+        assert_eq!(backoff.seconds_left(Docker, at(86_400.0)), Some(30.0));
+        assert_eq!(backoff.seconds_left(Docker, at(0.0)), None);
+        // The next failure counts on.
+        assert_eq!(fail(&mut backoff, Docker, "x", 0.0), 60);
+        assert_eq!(backoff.seconds_left(Docker, at(10.0)), Some(50.0));
     }
 
     #[test]

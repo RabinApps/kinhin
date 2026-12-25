@@ -484,9 +484,10 @@ async fn files_that_cannot_be_written_are_an_error() {
     }
     // The folder goes away between the lock and the build.
     let mac = Mac::new();
-    let (state, moved) = (mac.state(), mac.bench.disk.path().join("moved"));
-    let move_away = move || std::fs::rename(state, moved).unwrap();
-    mac.bench.files.before(Call::ReadDir, 1, move_away);
+    let state = mac.state();
+    // Not a rename, which Windows refuses while the lock is open.
+    let remove = move || std::fs::remove_dir_all(state).unwrap();
+    mac.bench.files.before(Call::ReadDir, 1, remove);
     let error = mac.failure(&order()).await;
     assert!(error.starts_with(expected), "{error}");
 }

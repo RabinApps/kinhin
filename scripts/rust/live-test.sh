@@ -12,6 +12,8 @@
 #   KINHIN_LIVE_PORT           the server's port there, default 3001
 #   KINHIN_LIVE_CA             a file with certificates, for a network whose proxy opens TLS connections. kinhin cannot
 #                              build its firewall image there, so the script does, with these certificates
+#   KINHIN_LIVE_MINUTES        how long the scenario `long::` runs jobs in one fleet, to see whether it grows. Without it, it
+#                              is skipped. It needs Gitea, and about 100 to say anything
 #   KINHIN_LIVE_KEEP_IMAGES=1  keep the images it downloads and builds, so that the next run starts sooner
 #
 # Some scenarios run jobs on this machine itself, as the user who runs this. All they do is sleep, print and write in the

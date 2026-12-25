@@ -253,6 +253,17 @@ fn a_problem_has_to_last_before_anything_is_done() {
 }
 
 #[test]
+fn a_clock_that_is_put_back_starts_the_age_again() {
+    let mut agent = agent(Policy {
+        age_scale: 1.0,
+        ..policy()
+    });
+    assert_eq!(pass(&mut agent, &queue(), &everything(), 86_400.0), Step::Wait);
+    assert_eq!(pass(&mut agent, &queue(), &everything(), 0.0), Step::Wait);
+    ask(&mut agent, &queue(), 120.0);
+}
+
+#[test]
 fn a_dismissed_problem_is_left_alone_until_it_goes_away() {
     let mut agent = agent(policy());
     let rules = disk_rules(false);
