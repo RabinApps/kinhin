@@ -36,7 +36,7 @@ Apple documents only the type's part (`persistentIdentifier`); the rest is what 
 |---|---|---|---|
 | Files, for version `V` | `kinhin-app-V-linux-x86_64.tar.gz`, `kinhin_V_amd64.deb`, `kinhin-V.x86_64.rpm` | `kinhin-app-V-macos-arm64.dmg` | `kinhin-app-V-windows-x64.msi` |
 | App and CLI | `/usr/lib/kinhin`, and the link `/usr/bin/kinhin` | `kinhin_app.app` | `C:\Program Files\kinhin`, on the `PATH` of the system |
-| Tried | Install, broken file, upgrade, removal and purge in containers of Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora 43, with packages built on Ubuntu 22.04 | Signatures, the CLI, and the app from the image, on GitHub's macOS runner. Nobody has opened it by hand | Install, broken file, failed upgrade, upgrade while the app and the daemon run, refused downgrade and removal, on GitHub's Windows runner |
+| Tried | Install, broken file, upgrade, removal and purge in containers of Ubuntu 22.04 and 24.04, Debian 12 and 13 and Fedora 43, with packages built on Ubuntu 22.04 | Signatures, the CLI, and the app from the image, on GitHub's macOS runner. Nobody has opened it by hand | Install, broken file, failed upgrade, upgrade while the app and the daemon run, refused downgrade, the daemon as a task, and removal, on GitHub's Windows runner |
 
 **One version.** `Version.swift`, which `stamp-version.sh` stamps, is the source for all. The script writes it into `[workspace.package]` of `Cargo.toml` while the CLI is built and puts the file back, so no crate has to change for it. It gives it to
 Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another version. Each package manager gets the form that it compares correctly (`scripts/app-package/version.sh`): `0.9.3-beta-2` is `0.9.3~beta2` on Linux, `0.9.3.2` on macOS and `0.9.3002` in the MSI.
@@ -54,13 +54,11 @@ Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another vers
 - **The macOS app stays `com.RabinApps.kinhinApp` and `kinhin_app.app`**, beside the Swift app. `KINHIN_APP_REPLACES_SWIFT=1` gives it the id and the name of the Swift app and keeps the module name. Both are the names of the file: Finder and System Settings show "Kinhin" from `InfoPlist.xcstrings`. A build with a Developer ID and without `KINHIN_SPARKLE_PUBLIC_KEY` fails.
 - **`make-dmg.sh` is not reused**, because it builds the Swift app. `notarize.sh` and `bundle-version.sh` are.
 
-### What the MSI still needs
-`kinhin daemon install` works on Windows only when the MSI brings its launcher:
+### The daemon on Windows
+The MSI brings `kinhin-background.exe` beside `kinhin.exe`, because the Task Scheduler runs the daemon with it ([how](08-cli.md#the-daemon-on-windows)) and `kinhin daemon install` refuses without it. The other packages leave it out.
 
-- Build it: `cargo build --release -p kinhin-cli --bin kinhin-background`, with the same settings as `kinhin`.
-- Ship `kinhin-background.exe` in the same folder as `kinhin.exe`: copy it in `scripts/app-package/windows.sh`, and add it to the program files of our own in `scripts/app-package/wix-files.mjs`. Sign it like `kinhin.exe`.
-- Say in the text about removal that each user runs `kinhin daemon uninstall` first. The MSI cannot see the tasks of other users, and a task without its program fails at every logon.
-- The other systems do not need the launcher, and their packages leave it out.
+- **Before kinhin is removed, each user who runs the daemon enters `kinhin daemon uninstall`.** Windows shows that with the app in its list. The MSI cannot see the tasks of other users, and a task without its program fails at every logon.
+- **Once there is a certificate,** sign `kinhin-background.exe` like `kinhin.exe`.
 
 **Missing**
 - Certificates for Windows, signed repositories for apt and dnf, arm64 packages for Linux and Windows, and winget.

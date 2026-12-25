@@ -149,7 +149,7 @@ Written, and tested with stand-ins for `schtasks` and `whoami`. Nothing of it ha
 - **A task of the Task Scheduler that starts at logon**, not a Windows service: a service runs as another user, who sees neither the tokens in the user's Credential
   Manager nor Docker Desktop. The task is for this user alone, so it needs no administrator. It has no time limit and also runs on battery. Its name is `kinhin-daemon-` and the SID of the user,
   because all users share the names. `schtasks.exe /Create /XML` registers it; the file for that is private and goes afterwards.
-- **No window.** The daemon is a program for a terminal, so the task runs `kinhin-background.exe`, which has to lie beside `kinhin.exe` ([packaging](11-packaging-release.md#what-the-msi-still-needs)).
+- **No window.** The daemon is a program for a terminal, so the task runs `kinhin-background.exe`, which has to lie beside `kinhin.exe` ([packaging](11-packaging-release.md#the-daemon-on-windows)).
   It starts `kinhin daemon` with a hidden console. Five seconds after a daemon that failed it starts the next, because the Task Scheduler takes any exit code for a success. When Windows ends
   the launcher, the daemon ends too, but not the runners on the machine itself.
 - **`daemon-service.json` in the support folder** says that the daemon is installed, and holds what a unit or a LaunchAgent would: the program and a few variables. These are `KINHIN_SUPPORT_DIR`,

@@ -28,6 +28,14 @@ built_cli() {
     echo "$folder/kinhin$suffix"
 }
 
+# What the Task Scheduler of Windows runs the daemon with. Only the MSI has it.
+built_launcher() {
+    local launcher
+    launcher="$(target_folder)/release/kinhin-background.exe"
+    [[ -f "$launcher" ]] || die "kinhin-background.exe is not built, and without it no daemon can be installed"
+    echo "$launcher"
+}
+
 # stamp_cargo <Cargo.toml> <version>: the version of every crate of the workspace, which the CLI and the daemon report.
 stamp_cargo() {
     local stamped

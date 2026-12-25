@@ -79,6 +79,8 @@ function Launch($program, $arguments) {
     (Start-Process $program -PassThru @options).Id
 }
 function Lives($id) { $null -ne (Get-Process -Id $id -ErrorAction SilentlyContinue) }
+# The task that starts the daemon when this user logs on.
+function DaemonTask { Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'kinhin-daemon-*' } }
 function Answers { (Run-Kinhin @('status', '--json')) -match '"daemonRunning": true' }
 
 $appId = $null
@@ -161,6 +163,18 @@ try {
     Stop-Process -Id $appId -Force
     Start-Sleep -Seconds 2
 
+    $said = Run-Kinhin @('daemon', 'install')
+    Check ($LASTEXITCODE -eq 0) "the daemon was not installed: $said"
+    Check (@(DaemonTask).Count -eq 1) 'the daemon has no task'
+    Check (Answers) 'the daemon of the task does not answer'
+    $said = Run-Kinhin @('daemon', 'restart')
+    Check ($LASTEXITCODE -eq 0 -and (Answers)) "the daemon was not restarted: $said"
+    $said = Run-Kinhin @('daemon', 'uninstall')
+    Check ($LASTEXITCODE -eq 0) "the daemon was not removed: $said"
+    Check (@(DaemonTask).Count -eq 0) 'the task is still there'
+    Check (-not (Get-Process kinhin, kinhin-background -ErrorAction SilentlyContinue)) 'the daemon still runs'
+    Ok 'the daemon runs as a task, restarts, and goes without a trace'
+
     Expect (Installer '/x' $New) @(0, 3010) 'the removal'
     Check ((Entries).Count -eq 0) 'it is still in the list of apps'
     # A file that the old app had open during the upgrade was set aside, and goes at the next start of Windows.
@@ -173,6 +187,7 @@ try {
     Check ((Get-Content "$data\mine.txt") -eq 'mine') "the removal took the user's files"
     Ok "removed; nothing is left but the user's files"
 } finally {
+    DaemonTask | ForEach-Object { Stop-ScheduledTask $_.TaskName; Unregister-ScheduledTask $_.TaskName -Confirm:$false }
     foreach ($id in $appId, $daemonId) { if ($id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }

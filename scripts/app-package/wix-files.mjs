@@ -1,4 +1,4 @@
-// Prints a WiX source file with a component for each file of the staged app, except the two programs, which
+// Prints a WiX source file with a component for each file of the staged app, except the three programs, which
 // packaging/app/windows/kinhin.wxs describes itself. The removal also takes the TBM*.tmp files of each folder: Windows Installer
 // sets a file that is open aside under such a name, and does not always come back for it.
 //
@@ -11,7 +11,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const OWN = new Set(["kinhin_app.exe", "kinhin.exe"]);
+const OWN = new Set(["kinhin_app.exe", "kinhin.exe", "kinhin-background.exe"]);
 
 const quoted = (text) =>
     text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;").replaceAll("$(", "$$$$(");

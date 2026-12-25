@@ -21,6 +21,9 @@
     <Property Id="ARPPRODUCTICON" Value="kinhin.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://kinhin.dev" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Windows shows it with the app. The installer cannot see the tasks of other users. -->
+    <Property Id="ARPCOMMENTS"
+              Value="Before you remove kinhin, each user who runs its daemon enters: kinhin daemon uninstall" />
     <Icon Id="kinhin.ico" SourceFile="$(var.Icon)" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
@@ -42,6 +45,10 @@
             <Environment Id="Path" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes"
                          Permanent="no" />
           </Component>
+          <!-- `kinhin daemon install` has the Task Scheduler run it, and looks for it beside kinhin.exe. -->
+          <Component Id="Launcher" Guid="*">
+            <File Id="Launcher" Source="$(var.Stage)/kinhin-background.exe" KeyPath="yes" />
+          </Component>
         </Directory>
       </Directory>
       <Directory Id="ProgramMenuFolder" />
@@ -50,6 +57,7 @@
     <Feature Id="Main" Title="kinhin" Level="1">
       <ComponentRef Id="App" />
       <ComponentRef Id="Cli" />
+      <ComponentRef Id="Launcher" />
       <ComponentGroupRef Id="Files" />
     </Feature>
 

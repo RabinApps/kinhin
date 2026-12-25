@@ -36,7 +36,7 @@ runtime_folder() {
 
 package_system() {
     local built="$ROOT/app/build/windows/x64/runner/Release" stage="$WORK/stage" name="kinhin-app-$VERSION-windows-x64.msi"
-    local wix number runtime definitions
+    local wix number runtime definitions launcher
     wix="$(wix_folder)"
     number="$(msi_version "$VERSION")"
     [[ -f "$built/kinhin_app.exe" ]] || die "the app is not built"
@@ -46,6 +46,8 @@ package_system() {
     # What the linker leaves beside the program.
     find "$stage" -type f \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' \) -delete
     cp "$(built_cli)" "$stage/kinhin.exe"
+    launcher="$(built_launcher)"
+    cp "$launcher" "$stage/kinhin-background.exe"
     # Tells `kinhin update` who installed it.
     echo msi >"$stage/install-method"
     runtime="$(runtime_folder)"
