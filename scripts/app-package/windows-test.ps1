@@ -24,6 +24,11 @@ function Check($condition, $text) { if (-not $condition) { throw "FAIL: $text" }
 # Without the names of variables in it being replaced.
 function MachinePath { (Get-Item $key).GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
 function PathEntries { @((MachinePath) -split ';' | Where-Object { $_.TrimEnd('\') -eq $app }).Count }
+# The files that Windows deletes at its next start.
+function AtRestart {
+    $manager = Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
+    @($manager.GetValue('PendingFileRenameOperations', @()) | Where-Object { $_ } | ForEach-Object { $_ -replace '^!?\\\?\?\\', '' })
+}
 function Entries {
     @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
         Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'kinhin' })
@@ -137,7 +142,10 @@ try {
 
     Expect (Installer '/x' $New) @(0, 3010) 'the removal'
     Check ((Entries).Count -eq 0) 'it is still in the list of apps'
-    Check (-not (Test-Path $app)) "left behind: $((Get-ChildItem -Recurse $app -ErrorAction SilentlyContinue).FullName -join ', ')"
+    # A file that the old app had open during the upgrade was set aside, and goes at the next start of Windows.
+    $later = AtRestart
+    $left = @(Get-ChildItem -Recurse -File $app -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notin $later })
+    Check ($left.Count -eq 0) "left behind: $($left.FullName -join ', ')"
     Check (-not (Test-Path $shortcut)) 'the start menu still has it'
     Check ((MachinePath) -eq $before) "the PATH was '$before' and is '$(MachinePath)'"
     Check ((Get-Content "$data\mine.txt") -eq 'mine') "the removal took the user's files"

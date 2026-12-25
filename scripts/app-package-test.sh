@@ -71,7 +71,7 @@ program() { printf '#!/bin/sh\necho "%s"\n' "$2" >"$1"; chmod +x "$1"; }
 program "$T/cli" "kinhin 0.9.3"
 check "a CLI of the same version" check_cli "$T/cli"
 program "$T/cli" "kinhin-rs 0.9.3"
-check "a CLI with the name it has today" check_cli "$T/cli" >/dev/null
+refused "a CLI of another name" "not 'kinhin 0.9.3'" check_cli "$T/cli"
 program "$T/cli" "kinhin 0.0.0"
 refused "a CLI of another version" "not 'kinhin 0.9.3'" check_cli "$T/cli"
 REPACK=1
