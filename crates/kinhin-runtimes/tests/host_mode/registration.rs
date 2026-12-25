@@ -273,8 +273,9 @@ pub async fn a_runner_gets_its_input_and_time_to_show_that_it_runs() {
     let mut registration = settling(&bench, "reads");
     registration.runners[0].input = Some("a secret".to_owned());
     assert!(bench.register(registration).await.unwrap().succeeded());
-    // The runner ends with its connection, and what looks after it a moment later, by itself.
+    // The runner ends with its second connection, and what looks after it a moment later, by itself.
     drop(line.expect(&["a secret"]));
+    drop(line.expect(&["agent"]));
     while bench.runtime().state(&id()).await.unwrap() == InstanceState::Running {
         sleep(Duration::from_millis(20)).await;
     }
