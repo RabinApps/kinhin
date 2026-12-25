@@ -181,6 +181,73 @@ async fn gitea_lists_its_queued_jobs() {
     assert_eq!(connected.requests().await, [QUEUE]);
 }
 
+/// Gitea lists every waiting job. A runner for one that it cannot take would stand idle and go, again and again.
+#[tokio::test]
+async fn a_job_that_no_runner_fits_is_no_demand() {
+    // The tasks would name the same jobs, without their labels.
+    let connected = Connected::with_floor(GiteaServer::Gitea, "acme/web", "1.26.4", 1, |request| {
+        let jobs = r#"{"total_count":3,"jobs":[{"id":1,"labels":["linux","gpu"]},{"id":2,"labels":["Linux"]},
+            {"id":3,"labels":["macos"]}]}"#;
+        route(&[(QUEUE, 200, jobs), (WAITING, 200, r#"{"total_count":3}"#)], request)
+    })
+    .await;
+    for (served, expected) in [(&["linux:host"][..], 0), (&["linux", "gpu"], 1), (&[], 1)] {
+        let forge = connected.forge.relabeled(&[], &owned(served)).unwrap();
+        assert_eq!(forge.queued_jobs().await.unwrap().len(), expected, "{served:?}");
+    }
+    assert_eq!(connected.requests().await, [QUEUE; 3]);
+}
+
+/// A page of waiting jobs: `others` for another runner, then `own`, numbered from `first`.
+fn waiting_page(total: &str, others: usize, own: usize, first: usize) -> (u16, String) {
+    let others_of = entries(others, first, r#"{"id":#,"labels":["gpu"]}"#);
+    let own_of = entries(own, first + others, r#"{"id":#,"labels":["linux"]}"#);
+    let jobs = [others_of, own_of].into_iter().filter(|jobs| !jobs.is_empty());
+    let jobs = jobs.collect::<Vec<_>>().join(",");
+    (200, format!(r#"{{{total}"jobs":[{jobs}]}}"#))
+}
+
+#[tokio::test]
+async fn jobs_for_other_runners_do_not_hide_the_ones_that_fit() {
+    type Answer = fn(usize) -> (u16, String);
+    let cases: [(Answer, usize, usize); 4] = [
+        // The second page starts with the last job of the first, as after one has started.
+        (
+            |page| match page {
+                1 => waiting_page(r#""total_count":52,"#, 49, 1, 1),
+                _ => waiting_page(r#""total_count":52,"#, 0, 2, 50),
+            },
+            2,
+            2,
+        ),
+        // Without a total a short page is the last.
+        (
+            |page| match page {
+                1 => waiting_page("", 50, 0, 1),
+                _ => waiting_page("", 0, 1, 51),
+            },
+            1,
+            2,
+        ),
+        (|_| waiting_page(r#""total_count":900,"#, 0, 50, 1), 50, 1),
+        // What was read before a failure is still true.
+        (
+            |page| match page {
+                1 => waiting_page(r#""total_count":90,"#, 49, 1, 1),
+                _ => (403, String::new()),
+            },
+            1,
+            2,
+        ),
+    ];
+    for (index, (answer, jobs, requests)) in cases.into_iter().enumerate() {
+        let answer = move |request: &str| answer(page(request));
+        let connected = Connected::new(GiteaServer::Gitea, "acme/web", "1.26.4", answer).await;
+        assert_eq!(connected.forge.queued_jobs().await.unwrap().len(), jobs, "case {index}");
+        assert_eq!(connected.requests().await.len(), requests, "case {index}");
+    }
+}
+
 // ForgeTests.testForgejoQueuedJobsUseTheRunnerJobsEndpointByForgeNotHostname,
 // testForgejoJobsOfARepoScopedAccountBelongToItsRepository, testForgejoDemandAsksAboutThePoolLabels
 #[tokio::test]
