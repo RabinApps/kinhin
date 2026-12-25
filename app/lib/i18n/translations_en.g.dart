@@ -6714,6 +6714,10 @@ class Translations$toolchains$repos$en {
 
   late final Translations$toolchains$repos$source$en source = Translations$toolchains$repos$source$en.internal(_root);
   late final Translations$toolchains$repos$detail$en detail = Translations$toolchains$repos$detail$en.internal(_root);
+
+  /// en: 'No job here runs in a Tart VM, so no image is made for single repos. Their jobs use the base image.'
+  String get noProjectImages =>
+      'No job here runs in a Tart VM, so no image is made for single repos. Their jobs use the base image.';
 }
 
 // Path: toolchains.images
@@ -6757,6 +6761,18 @@ class Translations$toolchains$images$en {
   /// en: 'Derived images that no fixed toolchain list accounts for. Their versions came from repo files at job time.'
   String get repoFileSubtitle =>
       'Derived images that no fixed toolchain list accounts for. Their versions came from repo files at job time.';
+
+  /// en: 'being built'
+  String get building => 'being built';
+
+  /// en: 'made before the first job that needs it'
+  String get missing => 'made before the first job that needs it';
+
+  /// en: 'could not be built: {reason}'
+  String failed({required Object reason}) => 'could not be built: ${reason}';
+
+  /// en: 'not known: {reason}'
+  String unclear({required Object reason}) => 'not known: ${reason}';
 }
 
 // Path: toolchains.inspect
@@ -6882,6 +6898,9 @@ class Translations$toolchains$inspect$en {
 
   /// en: 'No derived image yet. The first job for this repo builds one.'
   String get noImage => 'No derived image yet. The first job for this repo builds one.';
+
+  /// en: 'kinhin does not know: {names}'
+  String unmatched({required Object names}) => 'kinhin does not know: ${names}';
 }
 
 // Path: toolchains.base
@@ -6900,9 +6919,6 @@ class Translations$toolchains$base$en {
 
   /// en: 'No runtime is set up yet. Set one up in Runtimes.'
   String get none => 'No runtime is set up yet. Set one up in Runtimes.';
-
-  /// en: 'default'
-  String get defaultImage => 'default';
 
   /// en: 'macOS image (tart)'
   String get macos => 'macOS image (tart)';
@@ -7072,6 +7088,10 @@ class Translations$tools$workflow$en {
 
   /// en: '{n} failed'
   String failedJobs({required Object n}) => '${n} failed';
+
+  /// en: 'The jobs run in Linux containers with a copy of {folder}, including .git and files such as .env. Their steps can read all of it and reach the internet, so test only files you trust.'
+  String reach({required Object folder}) =>
+      'The jobs run in Linux containers with a copy of ${folder}, including .git and files such as .env. Their steps can read all of it and reach the internet, so test only files you trust.';
 }
 
 // Path: tools.video

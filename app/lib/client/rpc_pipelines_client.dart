@@ -5,7 +5,6 @@ import '../rpc/rpc_failure.dart';
 import '../schema/pipeline.dart';
 import '../schema/queue_eta.dart';
 import '../schema/video.dart';
-import '../schema/workflow_test.dart';
 import 'pipelines_client.dart';
 import 'rpc_ask.dart';
 
@@ -59,10 +58,11 @@ final class RpcPipelinesClient implements PipelinesClient {
   }
 
   @override
-  Future<WorkflowFile> workflow(String path) => _missing();
-
-  @override
-  Future<WorkflowReport> workflowReport(String path) => _missing();
+  Future<WorkflowReadReply> workflow(String path) => _channel.ask(
+    RpcMethod.workflowRead,
+    WorkflowReadReply.fromJson,
+    payload: WorkflowReadRequest(path: path).toJson(),
+  );
 
   @override
   Future<VideoFolder> videos(String repository) => _missing();

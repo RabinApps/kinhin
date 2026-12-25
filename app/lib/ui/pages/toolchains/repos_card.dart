@@ -1,7 +1,7 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/toolchains.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
@@ -12,10 +12,13 @@ import 'toolchains_text.dart';
 /// Each `projects:` entry with its toolchains and images.
 class ReposCard extends StatelessWidget {
   /// Creates the card. Without [repos] it says that `config.yaml` cannot be read.
-  const ReposCard(this.repos, {super.key, required this.widthClass, required this.now});
+  const ReposCard(this.repos, {super.key, required this.makesImages, required this.widthClass, required this.now});
 
   /// The entries, then all other repositories.
-  final List<RepoToolchains>? repos;
+  final List<ToolchainsProject>? repos;
+
+  /// Whether any job here runs where an image can be made for a repository.
+  final bool makesImages;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -32,13 +35,16 @@ class ReposCard extends StatelessWidget {
       title: words.title,
       subtitle: repos == null ? null : words.derived(n: repos.where((repo) => repo.images.isNotEmpty).length),
       children: [
-        if (repos == null) Note(words.unreadable, color: context.colors.error),
-        for (final repo in repos ?? const <RepoToolchains>[]) _row(context.t, repo),
+        if (repos == null)
+          Note(words.unreadable, color: context.colors.error)
+        else if (!makesImages)
+          Note(words.noProjectImages),
+        for (final repo in repos ?? const <ToolchainsProject>[]) _row(context.t, repo),
       ],
     );
   }
 
-  Widget _row(Translations t, RepoToolchains repo) {
+  Widget _row(Translations t, ToolchainsProject repo) {
     final regular = widthClass == WidthClass.regular;
     final images = t.imageLines(repo, now);
     return AppRow(
@@ -61,7 +67,7 @@ class RepoFileImagesCard extends StatelessWidget {
   const RepoFileImagesCard(this.images, {super.key, required this.widthClass, required this.now});
 
   /// The images.
-  final List<ToolchainImage> images;
+  final List<ToolchainsImage> images;
 
   /// The window's class.
   final WidthClass widthClass;

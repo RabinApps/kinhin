@@ -5381,6 +5381,9 @@ class _Translations$toolchains$repos$ar extends Translations$toolchains$repos$en
   late final _Translations$toolchains$repos$source$ar source = _Translations$toolchains$repos$source$ar._(_root);
   @override
   late final _Translations$toolchains$repos$detail$ar detail = _Translations$toolchains$repos$detail$ar._(_root);
+  @override
+  String get noProjectImages =>
+      'لا تعمل هنا أي مهمة في جهاز Tart افتراضي، لذلك لا تُبنى صور لمستودعات بعينها. تستخدم مهامها الصورة الأساسية.';
 }
 
 // Path: toolchains.images
@@ -5431,6 +5434,14 @@ class _Translations$toolchains$images$ar extends Translations$toolchains$images$
   @override
   String get repoFileSubtitle =>
       'صور مشتقة لا تُفسّرها أي قائمة toolchains ثابتة. جاءت إصداراتها من ملفات المستودع وقت المهمة.';
+  @override
+  String get building => 'قيد البناء';
+  @override
+  String get missing => 'تُبنى قبل أول مهمة تحتاج إليها';
+  @override
+  String failed({required Object reason}) => 'تعذّر بناؤها: ${reason}';
+  @override
+  String unclear({required Object reason}) => 'غير معروف: ${reason}';
 }
 
 // Path: toolchains.inspect
@@ -5532,6 +5543,8 @@ class _Translations$toolchains$inspect$ar extends Translations$toolchains$inspec
   String get imageNote => 'الصورة المشتقة التي تستخدمها مهام هذا المستودع.';
   @override
   String get noImage => 'لا صورة مشتقة بعد. تبني أول مهمة لهذا المستودع واحدة.';
+  @override
+  String unmatched({required Object names}) => 'لا يعرف kinhin: ${names}';
 }
 
 // Path: toolchains.base
@@ -5547,8 +5560,6 @@ class _Translations$toolchains$base$ar extends Translations$toolchains$base$en {
   String get subtitle => 'الصورة التي تبدأ منها كل مهمة. تُستنسخ منها صور كل مستودع مع toolchains.';
   @override
   String get none => 'لم تُعَدّ أي بيئة تشغيل بعد. أعدّ واحدة في بيئات التشغيل.';
-  @override
-  String get defaultImage => 'افتراضي';
   @override
   String get macos => 'صورة macOS (tart)';
   @override
@@ -5672,6 +5683,9 @@ class _Translations$tools$workflow$ar extends Translations$tools$workflow$en {
   String partial({required Object n}) => 'جزئي — تم تخطي ${n} لعدم الدعم';
   @override
   String failedJobs({required Object n}) => 'فشل ${n}';
+  @override
+  String reach({required Object folder}) =>
+      'تعمل المهام في حاويات Linux مع نسخة من ${folder}، بما فيها ‎.git وملفات مثل ‎.env. يمكن لخطواتها قراءة كل ذلك والوصول إلى الإنترنت، لذا اختبر الملفات التي تثق بها فقط.';
 }
 
 // Path: tools.video

@@ -199,7 +199,6 @@ void main() {
     test('has the tools of the fleet in memory', () async {
       final tools = client.pipelines;
       await tools.workflow('ci.yml');
-      await tools.workflowReport('ci.yml');
       await tools.videos('acme/web');
       await tools.createVideo('acme/web', 'intro');
       final music = await tools.searchMusic('calm');

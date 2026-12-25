@@ -6,7 +6,8 @@ import '../schema/background_job.dart';
 import 'jobs_client.dart';
 import 'rpc_ask.dart';
 
-/// The long work of a daemon: installs, the service of Apple container, images, and one command in the sandbox.
+/// The long work of a daemon: installs, the service of Apple container, images, one command in the sandbox, and
+/// the test of a workflow.
 final class RpcJobsClient implements JobsClient {
   /// Creates a client that calls over [_channel].
   RpcJobsClient(this._channel);
@@ -17,6 +18,7 @@ final class RpcJobsClient implements JobsClient {
     JobKind.buildImage: MachineJobKind.prepareImage,
     JobKind.installSandbox: MachineJobKind.installSandbox,
     JobKind.runCommand: MachineJobKind.runCommand,
+    JobKind.testWorkflow: MachineJobKind.testWorkflow,
   };
 
   final RpcChannel _channel;
@@ -43,6 +45,8 @@ final class RpcJobsClient implements JobsClient {
       image: arguments['image'] as String?,
       arguments: arguments['arguments'] as List<String>?,
       timeoutSeconds: arguments['timeoutSeconds'] as int?,
+      path: arguments['path'] as String?,
+      job: arguments['job'] as String?,
     );
     return (await _ask(RpcMethod.jobStart, JobStartReply.fromJson, asked.toJson())).id;
   }
@@ -57,7 +61,8 @@ final class RpcJobsClient implements JobsClient {
     if (reply == null || reply.state != MachineJobState.running) return null;
     final kind = _kinds.entries.where((entry) => entry.value == reply.kind).firstOrNull?.key;
     if (kind == null) return null;
-    return CurrentJob(reply.id, JobRequest(kind, arguments: {'runtime': ?reply.runtime?.raw, 'image': ?reply.image}));
+    final arguments = {'runtime': ?reply.runtime?.raw, 'image': ?reply.image, 'path': ?reply.workflow?.path};
+    return CurrentJob(reply.id, JobRequest(kind, arguments: arguments));
   }
 
   @override
@@ -72,6 +77,8 @@ final class RpcJobsClient implements JobsClient {
         MachineJobState.running => JobState.running,
         MachineJobState.succeeded => JobState.succeeded,
         MachineJobState.cancelled => JobState.cancelled,
+        // It did all that it can here. The sheet of the test says what was left out.
+        MachineJobState.failed when reply.workflow?.outcome == WorkflowTestOutcome.partial => JobState.succeeded,
         // A newer daemon can end one in ways that this version does not know.
         _ => JobState.failed,
       },
@@ -79,6 +86,7 @@ final class RpcJobsClient implements JobsClient {
       nextLine: reply.nextLine,
       error: reply.problem,
       command: reply.command,
+      workflow: reply.workflow,
     );
   }
 

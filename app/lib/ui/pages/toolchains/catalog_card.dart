@@ -1,7 +1,7 @@
+import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/toolchains.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
 import '../../components/basics.dart';
@@ -18,7 +18,7 @@ class CatalogCard extends StatelessWidget {
   const CatalogCard(this.entries, {super.key, required this.widthClass, required this.group, required this.onGroup});
 
   /// Everything that can be installed.
-  final List<CatalogEntry> entries;
+  final List<ToolchainsCatalogEntry> entries;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -67,7 +67,7 @@ class CatalogCard extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, CatalogEntry entry) {
+  Widget _row(BuildContext context, ToolchainsCatalogEntry entry) {
     final version = context.t.catalogVersion(entry);
     final regular = widthClass == WidthClass.regular;
     return AppRow(

@@ -1,7 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../../../i18n/translations.g.dart';
-import '../../../schema/toolchains.dart';
 import '../../words/common_words.dart';
 
 /// Lines for a config file, with what they do.
@@ -23,55 +22,68 @@ enum RepoCoverage {
 }
 
 /// The coverage of a repository.
-extension RepoInspectionCoverage on RepoInspection {
+extension RepoInspectionCoverage on ToolchainsInspection {
   /// Whether the configuration declares what the files need.
   RepoCoverage get coverage {
     if (problem != null) return RepoCoverage.notInspected;
-    if (recommended.isEmpty) return RepoCoverage.noRecommendations;
-    return missing.isEmpty ? RepoCoverage.covered : RepoCoverage.missing;
+    if (recommended.names.isEmpty) return RepoCoverage.noRecommendations;
+    return missing.names.isEmpty ? RepoCoverage.covered : RepoCoverage.missing;
   }
+}
+
+/// The tools and stacks of a set, in one list.
+extension ToolchainsNames on ToolchainsSet {
+  /// Their names as the config has them.
+  List<String> get names => [...specs, ...stacks];
 }
 
 /// The words of the Toolchains page.
 extension ToolchainsText on Translations {
   /// Where a repository's toolchains come from, in a few words.
-  String toolchainSource(RepoToolchains repo) => switch (repo) {
-    RepoToolchains(pattern: null) => toolchains.repos.source.others,
-    RepoToolchains(source: ToolchainSource.repoFile) => toolchains.repos.source.repoFile,
-    RepoToolchains(source: ToolchainSource.project) => toolchains.repos.source.project,
-    RepoToolchains(source: ToolchainSource.none) => toolchains.repos.source.none,
+  String toolchainSource(ToolchainsProject repo) => switch (repo) {
+    ToolchainsProject(pattern: null) => toolchains.repos.source.others,
+    ToolchainsProject(source: ToolchainsSource.repoFile) => toolchains.repos.source.repoFile,
+    ToolchainsProject(source: ToolchainsSource.project) => toolchains.repos.source.project,
+    _ => toolchains.repos.source.none,
   };
 
   /// What that means for its jobs.
-  String toolchainDetail(RepoToolchains repo) {
+  String toolchainDetail(ToolchainsProject repo) {
     final words = toolchains.repos.detail;
     return switch (repo) {
-      RepoToolchains(pattern: null) => words.others.withoutTicks,
-      RepoToolchains(source: ToolchainSource.repoFile) =>
+      ToolchainsProject(pattern: null) => words.others.withoutTicks,
+      ToolchainsProject(source: ToolchainsSource.repoFile) =>
         repo.specs.isEmpty && repo.brew.isEmpty && repo.stacks.isEmpty ? words.repoFile : words.repoFileWithFallback,
-      RepoToolchains(source: ToolchainSource.project) => words.project,
-      RepoToolchains(source: ToolchainSource.none) => words.none,
+      ToolchainsProject(source: ToolchainsSource.project) => words.project,
+      _ => words.none,
     };
   }
 
   /// `Tools node@22 pnpm · Homebrew jq`; empty when none are configured.
-  String toolchainNames(RepoToolchains repo) => [
+  String toolchainNames(ToolchainsProject repo) => [
     if (repo.specs.isNotEmpty) toolchains.repos.tools(names: repo.specs.join(' ')),
     if (repo.brew.isNotEmpty) toolchains.repos.homebrew(names: repo.brew.join(' ')),
     if (repo.stacks.isNotEmpty) toolchains.repos.stacks(names: repo.stacks.join(' ')),
   ].join(' · ');
 
   /// The base image and the images baked from it, one line each.
-  List<String> imageLines(RepoToolchains repo, DateTime now) => [
-    if (repo.baseImage case final image?) toolchains.repos.baseImage(name: imageLine(image, now)),
+  List<String> imageLines(ToolchainsProject repo, DateTime now) => [
+    if (repo.baseImage case final image?) toolchains.repos.baseImage(name: image),
     for (final image in repo.images) toolchains.repos.derivedImage(name: imageLine(image, now)),
   ];
 
   /// `kinhin-web-abc123 · 9.1 GB · last used 2 hours ago`, without what is not known.
-  String imageLine(ToolchainImage image, DateTime now) => [
+  String imageLine(ToolchainsImage image, DateTime now) => [
     image.name,
-    if (image.sizeGb case final size?) toolchains.images.size(n: size.toStringAsFixed(size % 1 == 0 ? 0 : 1)),
-    if (image.lastUsed case final date?) toolchains.images.lastUsed(when: _ago(now.difference(date))),
+    if (image.sizeGb case final size?) toolchains.images.size(n: size),
+    if (image.lastUsed case final date?) toolchains.images.lastUsed(when: _ago(now.difference(date.toDateTime()))),
+    ?switch (image.state) {
+      ToolchainsImageState.building => toolchains.images.building,
+      ToolchainsImageState.missing => toolchains.images.missing,
+      ToolchainsImageState.failed => toolchains.images.failed(reason: image.problem ?? ''),
+      ToolchainsImageState.unclear => toolchains.images.unclear(reason: image.problem ?? ''),
+      _ => null,
+    },
   ].join(' · ');
 
   String _ago(Duration time) => switch (time) {
@@ -100,26 +112,26 @@ extension ToolchainsText on Translations {
   };
 
   /// The version an entry gets when none is written.
-  String catalogVersion(CatalogEntry entry) =>
+  String catalogVersion(ToolchainsCatalogEntry entry) =>
       entry.takesVersion ? entry.defaultVersion ?? toolchains.catalog.latest : toolchains.catalog.noVersion;
 
   /// What an entry is, where it installs and what it needs, one line each.
-  List<String> catalogLines(CatalogEntry entry) => [
+  List<String> catalogLines(ToolchainsCatalogEntry entry) => [
     entry.summary,
     switch (entry) {
-      CatalogEntry(macos: true, linux: true) => toolchains.catalog.bothSystems,
-      CatalogEntry(macos: true) => toolchains.catalog.macosOnly,
+      ToolchainsCatalogEntry(macos: true, linux: true) => toolchains.catalog.bothSystems,
+      ToolchainsCatalogEntry(macos: true) => toolchains.catalog.macosOnly,
       _ => toolchains.catalog.linuxOnly,
     },
     if (entry.requires.isNotEmpty) toolchains.catalog.requires(names: entry.requires.join(', ')),
   ];
 
   /// What was found in a repository, in one line.
-  String inspectionSummary(RepoInspection repo) {
-    final names = repo.recommended.join(', ');
+  String inspectionSummary(ToolchainsInspection repo) {
+    final names = repo.recommended.names.join(', ');
     return switch (repo.coverage) {
       RepoCoverage.covered => toolchains.inspect.allDeclared(names: names),
-      RepoCoverage.missing => toolchains.inspect.someMissing(names: names, missing: repo.missing.join(', ')),
+      RepoCoverage.missing => toolchains.inspect.someMissing(names: names, missing: repo.missing.names.join(', ')),
       RepoCoverage.noRecommendations => toolchains.inspect.nothingFound,
       RepoCoverage.notInspected => repo.problem!,
     };

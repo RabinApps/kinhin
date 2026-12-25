@@ -121,10 +121,25 @@ void main() {
     });
   });
 
+  test('reads a workflow file', () async {
+    channel.answers = {
+      'workflow_read': {
+        'path': '/web/ci.yml',
+        'name': 'CI',
+        'folder': '/web',
+        'jobs': [
+          {'id': 'ios', 'name': 'iOS', 'steps': 2, 'runsOn': 'macos-latest', 'unsupported': 'needs a Mac'},
+        ],
+      },
+    };
+    final file = await client.workflow('/web/ci.yml');
+    expect((file.name, file.folder, file.jobs.single.unsupported), ('CI', '/web', 'needs a Mac'));
+  });
+
   test('the rest needs a newer daemon', () {
     const track = MusicTrack(id: 'a', title: 'A', source: 'b', license: 'CC0');
     for (final call in [
-      client.workflow('ci.yml'), client.workflowReport('ci.yml'), client.videos('/web'), //
+      client.videos('/web'), //
       client.createVideo('/web', 'launch'), client.searchMusic('lofi'), client.addMusic('/web', 'launch', track),
     ]) {
       expect(call, throwsA(isA<DaemonTooOld>()));

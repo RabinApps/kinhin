@@ -569,6 +569,53 @@ ${_start}tasks:
     await expectLater(it.client.runtimes.pinImage('localhost:1/a/b:latest'), throwsA(isA<DaemonRefused>()));
   });
 
+  test('the toolchains of the repositories, and the test of a workflow', () async {
+    final it = await _World.start('''
+${_start}projects:
+  - {pattern: acme/web, repo_file: true}
+''');
+    final overview = await it.client.toolchains.overview();
+    expect(overview.repos.map((repo) => repo.pattern), ['acme/web', null]);
+    expect(overview.repos.first.source, ToolchainsSource.repoFile);
+    expect(overview.projectImages, Platform.isMacOS ? anything : isFalse);
+    expect(overview.catalog.map((entry) => entry.id), containsAll(['node', 'go', 'flutter']));
+    // Nothing answers at the address of the account.
+    final [web] = await it.client.toolchains.inspectRepos();
+    expect(web.repository, 'acme/web');
+    expect(web.problem, isNotNull);
+
+    final project = Directory('${it.folder.path}/web/.github/workflows')..createSync(recursive: true);
+    Directory('${it.folder.path}/web/.git').createSync();
+    final path = '${project.path}/ci.yml';
+    File(path).writeAsStringSync('''
+name: CI
+on: push
+jobs:
+  build: {runs-on: ubuntu-latest, steps: [{run: echo one}]}
+  ios: {runs-on: macos-latest, steps: [{run: xcodebuild}]}
+''');
+    final pipelines = it.client.pipelines;
+    await expectLater(pipelines.workflow('${it.folder.path}/none.yml'), throwsA(isA<DaemonRefused>()));
+    final file = await pipelines.workflow(path);
+    expect(file.name, 'CI');
+    expect(file.jobs.map((job) => (job.id, job.unsupported == null)), [('build', true), ('ios', false)]);
+    final jobs = it.client.jobs;
+    final id = await jobs.start(JobRequest(JobKind.testWorkflow, arguments: {'path': path}));
+    var status = await jobs.status(id, fromLine: 0);
+    for (var tries = 0; status.state == JobState.running && tries < 300; tries++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      status = await jobs.status(id, fromLine: 0);
+    }
+    expect(status.workflow!.path, path);
+    if (status.error?.contains('ocker') ?? false) {
+      expect((status.state, status.workflow!.outcome), (JobState.failed, null), reason: 'there is no Docker');
+    } else {
+      expect(status.workflow!.outcome, WorkflowTestOutcome.partial, reason: '${status.error} ${status.lines}');
+      expect(status.state, JobState.succeeded);
+      expect(status.lines.join(), contains('one'));
+    }
+  });
+
   test('the choices of the wizard', () async {
     final it = await _World.start('accounts: [] # none yet\n');
     if (Platform.isLinux) {

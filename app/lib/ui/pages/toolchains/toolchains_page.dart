@@ -47,7 +47,7 @@ class _ToolchainsPageState extends State<ToolchainsPage> {
     final system = context.select((HostController host) => host.value?.system);
     final widthClass = widget.widthClass;
     final overview = toolchains.value;
-    final problem = config.value?.problem;
+    final problem = config.value?.problem ?? overview?.problem;
     final readable = problem == null;
     final now = widget.now();
     // What the daemon said last stays on screen, greyed, while it does not answer.
@@ -80,7 +80,14 @@ class _ToolchainsPageState extends State<ToolchainsPage> {
             : _columns(
                 guide: guide,
                 repos: [
-                  known(ReposCard(readable ? overview.repos : null, widthClass: widthClass, now: now)),
+                  known(
+                    ReposCard(
+                      readable ? overview.repos : null,
+                      makesImages: overview.projectImages,
+                      widthClass: widthClass,
+                      now: now,
+                    ),
+                  ),
                   if (readable) ...[
                     if (overview.repoFileImages.isNotEmpty)
                       known(RepoFileImagesCard(overview.repoFileImages, widthClass: widthClass, now: now)),

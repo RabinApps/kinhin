@@ -49,7 +49,8 @@
       "project": "Se ignora el .kinhin/config.yml del repositorio (repo_file está desactivado); se aplican estas versiones.",
       "none": "Esta entrada de proyecto no tiene toolchains y repo_file está desactivado: los trabajos usan la imagen base.",
       "others": "Sin toolchains preparados: los trabajos usan la imagen base (aún pueden ejecutar `kinhin-toolchain install` en cada trabajo)."
-    }
+    },
+    "noProjectImages": "Aquí ningún trabajo se ejecuta en una VM de Tart, así que no se crean imágenes para repositorios concretos. Sus trabajos usan la imagen base."
   },
   "images": {
     "size": "{n} GB",
@@ -71,7 +72,11 @@
       "other": "hace {n} días"
     },
     "repoFileTitle": "Imágenes de archivos .kinhin/config.yml",
-    "repoFileSubtitle": "Imágenes derivadas que ninguna lista fija de toolchains contempla. Sus versiones provienen de archivos del repositorio en el momento del trabajo."
+    "repoFileSubtitle": "Imágenes derivadas que ninguna lista fija de toolchains contempla. Sus versiones provienen de archivos del repositorio en el momento del trabajo.",
+    "building": "en creación",
+    "missing": "se crea antes del primer trabajo que la necesite",
+    "failed": "no se pudo crear: {reason}",
+    "unclear": "se desconoce: {reason}"
   },
   "inspect": {
     "title": "Inspeccionar repositorios",
@@ -119,13 +124,13 @@
     "addMissing": "Falta: {names}. Agrégalo a la entrada projects: de este repositorio.",
     "image": "Imagen",
     "imageNote": "La imagen derivada que usan los trabajos de este repositorio.",
-    "noImage": "Aún no hay imagen derivada. El primer trabajo de este repositorio crea una."
+    "noImage": "Aún no hay imagen derivada. El primer trabajo de este repositorio crea una.",
+    "unmatched": "kinhin no conoce: {names}"
   },
   "base": {
     "title": "Imágenes base",
     "subtitle": "La imagen de la que parte cada trabajo. Las imágenes por repositorio con toolchains se clonan a partir de ella.",
     "none": "Aún no hay ningún entorno de ejecución configurado. Configura uno en Entornos de ejecución.",
-    "defaultImage": "predeterminado",
     "macos": "Imagen de macOS (tart)",
     "appleContainer": "Imagen de Linux (contenedor de Apple)",
     "docker": "Imagen de Linux (Docker)",

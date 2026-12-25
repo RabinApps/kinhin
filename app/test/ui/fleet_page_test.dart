@@ -12,7 +12,6 @@ import 'package:kinhin_app/client/host_client.dart';
 import 'package:kinhin_app/client/isolation_client.dart';
 import 'package:kinhin_app/client/jobs_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
-import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/client/pipelines_client.dart';
 import 'package:kinhin_app/client/rpc_kinhin_client.dart';
 import 'package:kinhin_app/client/settings_client.dart';
@@ -26,6 +25,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_driver.dart';
+import '../support/not_in_daemon.dart';
 import '../support/recorded_daemon.dart';
 
 Finder _button(String label) => find.widgetWithText(AppButton, label);

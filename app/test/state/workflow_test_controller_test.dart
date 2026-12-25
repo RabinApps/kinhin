@@ -2,6 +2,8 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/background_job.dart';
+import 'package:kinhin_app/state/job_places.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
 import 'package:kinhin_app/state/workflow_test_controller.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -26,21 +28,37 @@ void main() {
       test.run().ignore();
       async.flushMicrotasks();
       expect(client.jobs.requests.single.arguments, {'path': _path, 'job': 'build'});
-      expect((test.isRunning, test.report!.state), (true, PipelineStepState.running));
+      expect((test.isRunning, test.report!.jobs.single.state), (true, PipelineStepState.running));
+      expect(test.report!.outcome, isNull);
       async.elapse(const Duration(seconds: 5));
-      expect((test.isRunning, test.report!.state), (false, PipelineStepState.succeeded));
+      expect((test.isRunning, test.report!.outcome), (false, WorkflowTestOutcome.succeeded));
 
       // A sheet that is opened again finds the test.
-      final again = WorkflowTestController(client.pipelines, jobs);
+      final again = WorkflowTestController(client.pipelines, jobs)..resume().ignore();
       async.flushMicrotasks();
-      expect((again.file!.path, again.report!.state), (_path, PipelineStepState.succeeded));
+      expect((again.file!.path, again.report!.outcome), (_path, WorkflowTestOutcome.succeeded));
       again.open('/web/other.yml').ignore();
       async.flushMicrotasks();
-      expect((again.report, jobs[WorkflowTestController.place]), (null, null));
+      expect((again.report, jobs[JobPlaces.workflow]), (null, null));
       test.dispose();
       again.dispose();
       jobs.dispose();
     });
+  });
+
+  test('finds the test that went on while the app was closed', () async {
+    await client.jobs.start(const JobRequest(JobKind.testWorkflow, arguments: {'path': _path}));
+    final test = WorkflowTestController(client.pipelines, jobs);
+    expect(await test.resume(), isTrue);
+    expect((test.file!.path, test.isRunning), (_path, true));
+    test.dispose();
+    jobs.dispose();
+    final closed = JobsController(client.jobs);
+    final late = WorkflowTestController(client.pipelines, closed);
+    final resuming = late.resume();
+    late.dispose();
+    expect(await resuming, isFalse);
+    closed.dispose();
   });
 
   test('says why a file cannot be read, and why a test did not start', () async {

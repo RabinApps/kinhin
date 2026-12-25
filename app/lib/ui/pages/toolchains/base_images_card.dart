@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../i18n/translations.g.dart';
 import '../../../schema/background_job.dart';
-import '../../../schema/toolchains.dart';
 import '../../../state/jobs_controller.dart';
 import '../../components/app_card.dart';
 import '../../components/app_dialog.dart';
@@ -22,7 +21,7 @@ class BaseImagesCard extends StatelessWidget {
   const BaseImagesCard(this.images, {super.key, required this.widthClass, required this.canRebuild});
 
   /// The images, one for each runtime that is set up.
-  final List<BaseImage> images;
+  final List<ToolchainsBaseImage> images;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -65,10 +64,7 @@ class BaseImagesCard extends StatelessWidget {
         for (final image in images)
           AppRow(
             title: context.t.baseImageName(image.runtime),
-            lines: [
-              if (image.runtime != RuntimeId.tart)
-                context.t.toolchains.repos.baseImage(name: image.name ?? t.defaultImage),
-            ],
+            lines: [context.t.toolchains.repos.baseImage(name: image.name)],
             buttons: [
               AppButton(
                 t.rebuild,

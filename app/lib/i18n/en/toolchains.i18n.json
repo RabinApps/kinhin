@@ -48,7 +48,8 @@
       "project": "The repo's .kinhin/config.yml is ignored (repo_file is off); these versions apply.",
       "none": "No toolchains on this project entry and repo_file is off: jobs use the base image.",
       "others": "No toolchains baked: jobs use the base image (they can still run `kinhin-toolchain install` per job)."
-    }
+    },
+    "noProjectImages": "No job here runs in a Tart VM, so no image is made for single repos. Their jobs use the base image."
   },
   "images": {
     "size": "{n} GB",
@@ -67,7 +68,11 @@
       "other": "{n} days ago"
     },
     "repoFileTitle": "Images from .kinhin/config.yml files",
-    "repoFileSubtitle": "Derived images that no fixed toolchain list accounts for. Their versions came from repo files at job time."
+    "repoFileSubtitle": "Derived images that no fixed toolchain list accounts for. Their versions came from repo files at job time.",
+    "building": "being built",
+    "missing": "made before the first job that needs it",
+    "failed": "could not be built: {reason}",
+    "unclear": "not known: {reason}"
   },
   "inspect": {
     "title": "Inspect repos",
@@ -113,13 +118,13 @@
     "addMissing": "Missing: {names}. Add them to the projects: entry for this repo.",
     "image": "Image",
     "imageNote": "The derived image this repo's jobs use.",
-    "noImage": "No derived image yet. The first job for this repo builds one."
+    "noImage": "No derived image yet. The first job for this repo builds one.",
+    "unmatched": "kinhin does not know: {names}"
   },
   "base": {
     "title": "Base images",
     "subtitle": "The image every job starts from. Per-repo images with toolchains are cloned from it.",
     "none": "No runtime is set up yet. Set one up in Runtimes.",
-    "defaultImage": "default",
     "macos": "macOS image (tart)",
     "appleContainer": "Linux image (Apple container)",
     "docker": "Linux image (Docker)",

@@ -3,7 +3,6 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import '../schema/pipeline.dart';
 import '../schema/queue_eta.dart';
 import '../schema/video.dart';
-import '../schema/workflow_test.dart';
 
 /// Pipelines with their jobs, steps and output, the queue's work on the forges and its ETA, and the two tools that run
 /// beside the fleet: the test of a workflow and the video builder.
@@ -23,12 +22,8 @@ abstract interface class PipelinesClient {
   /// When the queue will be clear.
   Future<QueueEta> eta();
 
-  /// Reads the workflow file at [path].
-  Future<WorkflowFile> workflow(String path);
-
-  /// How the jobs of the last test of the workflow at [path] did so far. `JobKind.testWorkflow` starts a test, with the
-  /// arguments `path` and `job`.
-  Future<WorkflowReport> workflowReport(String path);
+  /// Reads the workflow file at [path]. `JobKind.testWorkflow` tests it, with the arguments `path` and `job`.
+  Future<WorkflowReadReply> workflow(String path);
 
   /// The videos in the folder [repository]. `JobKind.makeVideo` builds one, with the arguments `repository`, `video` and
   /// `fast`.

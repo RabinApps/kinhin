@@ -15,7 +15,30 @@ function brewMissing() { return dlg("Homebrew isn't installed", "kinhin installs
 function linuxPicker() { return dlg("Choose a Linux runtime", "Pick where Linux jobs run. You can change it later in Runtimes.", 720, (f, y, w) => { const cw = (w - 24) / 3; [["Apple container", "Untested", "Fast starts, light isolation. Apple's signed package.", "Start install"], ["Docker", "Untested", "Docker Desktop or Colima.", "Start install"], ["Tart (Linux VM)", null, "Strong isolation, slower starts.", "Start install"]].forEach((r, i) => { const k = frame(f, "Option", 20 + i * (cw + 12), y, cw, 150, { r: 12, stroke: LINE(), fill: P(K.surf) }); text(k, r[0], 14, 14, { size: 14, weight: 600 }); if (r[1]) badge(k, r[1], cw - 14 - tw(r[1], 12) - 16, 12, "warn"); text(k, r[2], 14, 44, { size: 12, color: K.mut, w: cw - 28 }); button(k, r[3], 14, 102, { primary: true }); }); return foot(f, y + 170, w, [["Cancel"]]); }); }
 function confirm(title, body, action, danger, extra) { return dlg(title, body, 360, (f, y, w) => { if (extra) { field(f, "", "reset", 20, y, w, { mono: true }); y += 46; } const b = button(f, action, 20, y, { danger, primary: !danger }); const c = button(f, "Cancel", 20, y + 40, {}); return y + 84; }); }
 function jobDetail(steps) { return dlg(steps ? "build — steps" : "GitHub · build — acme/web", steps ? null : "Running for 2m 10s · ≈ 48s left", 620, (f, y, w) => { if (steps) { [["Set up job", "✓ 4 s"], ["Checkout", "✓ 6 s"], ["pnpm build", "1m 52s · ≈ 12s left"], ["Test", "pending · ≈ 36s left"]].forEach((r) => y = item(f, y, w + 40, r[0], { value: r[1] })); text(f, "Steps are loaded from the forge. Open in browser for the full log.", 20, y, { size: 12, color: K.mut, w }); y += 24; } else { text(f, "Runner vm-a1 · macOS (Tart) · acme/web", 20, y, { size: 13, color: K.mut }); y += 28; codeBox(f, 20, y, w, ["$ pnpm build", "vite v5 building for production…", "✓ 214 modules transformed"]); y += 90; text(f, "Output from the runner's last 500 lines.", 20, y, { size: 12, color: K.dim }); y += 24; } return foot(f, y + 4, w, [["Open in Browser"], ["Close", true]]); }); }
-function testWorkflow() { return dlg("Test a workflow", "@actions/workflows/build.yml", 560, (f, y, w) => { button(f, "Choose Workflow File…", 20, y, {}); y += 44; field(f, "Job", "All jobs", 20, y, 240, { select: true }); y += 66; [["build", "pending"], ["test", "running"], ["lint", "pending"]].forEach((r) => y = item(f, y, w + 40, r[0], { value: r[1] })); return foot(f, y + 4, w, [["Run Workflow", false], ["Cancel"], ["Done", true]]); }); }
+const REACH = "The jobs run in Linux containers with a copy of ~/web, including .git and files such as .env. Their steps can read all of it and reach the internet, so test only files you trust.";
+// Before a test, and after one that left something out.
+function testWorkflow(ended, w = 560) {
+  return dlg("Test a workflow", "~/web/.github/workflows/ci.yml", w, (f, y, iw) => {
+    button(f, "Choose Workflow File…", 20, y, {}); y += 44;
+    y = sRow(f, y, "Workflow", { x: 20, w: iw, value: "CI" });
+    field(f, "Job", "All jobs", 20, y, Math.min(iw, 240), { select: true }); y += 66;
+    for (const [n, v, sub] of [["build", ended ? "✓ 42s" : "pending"], ["test", ended ? "✓ 1m 11s" : "pending"], ["ios", ended ? "– Skipped" : "pending", "runs on macos-latest, which is no Linux container"]]) y = sRow(f, y, n, { x: 20, w: iw, value: v, sub });
+    if (ended) { y = para(f, "partial — 1 skipped as unsupported", 20, y + 2, iw, { color: K.warn }) + 6; y = para(f, "ios: runs on macos-latest, which is no Linux container", 20, y, iw) + 6; y = para(f, "Done.", 20, y, iw, { color: K.ok }) + 12; }
+    else y = para(f, REACH, 20, y + 2, iw, { color: K.warn }) + 12;
+    return foot(f, y, iw, [[ended ? "Run again" : "Run Workflow"], ["Done", true]]);
+  });
+}
+// The Repos card with images in each state, and where no image can be made.
+function toolchainImages(w) {
+  return page(w, "macOS", () => narrow("Toolchains", "macOS", (b, y) => {
+    y = nCard(b, y, "Repos", "3 repos use derived images", (k, by) => {
+      for (const [n, s, i] of [["acme/web", "Project toolchains", "kinhin-macos-15-p1a2 · being built"], ["acme/api", "Project toolchains", "kinhin-macos-15-p3b4 · made before the first job that needs it"], ["acme/app", "Project toolchains", "kinhin-macos-15-p5c6 · could not be built: no space left on the disk"]]) by = sRow(k, by, n, { sub: [s, "Base image: kinhin-macos-15", "Derived image: " + i] });
+      return by - 8; });
+    return nCard(b, y, "Repos, without a Tart VM", "0 repos use derived images", (k, by) => {
+      by = nNote(k, by, "No job here runs in a Tart VM, so no image is made for single repos. Their jobs use the base image.");
+      return sRow(k, by, "acme/web", { sub: [".kinhin/config.yml honored", "Base image: kinhin-ci-linux"] }) - 8; });
+  }));
+}
 function makeVideo() { return dlg("Make a video", "Launch videos built in a container", 560, (f, y, w) => { button(f, "Choose Video Config…", 20, y, {}); y += 44; field(f, "Video", "Select video config (kinhin.yml)", 20, y, w, { ph: true }); y += 62; segmented(f, ["Fast preview", "Build", "Cloud"], 1, 20, y, { iw: 110 }); y += 44; check(f, 20, y, true); text(f, "Show in Finder when done", 46, y, { size: 13 }); y += 32; text(f, "Builds download the video image on first run.", 20, y, { size: 12, color: K.mut, w }); return foot(f, y + 28, w, [["Make Video", true], ["Close"]]); }); }
 function runCommand(w = 520) { return dlg("Run a Command", "Runs once in a sandbox: in an empty folder, without network or your files. Nothing is scheduled.", w, (f, y, iw) => { y = fld(f, "Command", "for i in 1 2 3; do echo $i; done", y, iw, { mono: true }); y = fld(f, "Timeout", "30 min", y, iw, { select: true }); return foot(f, y + 4, iw, [["Cancel"], ["Run", true]]); }); }
 // A strict sandboxed task needs the sandbox users: what is wrong with them, and the command that puts it right.

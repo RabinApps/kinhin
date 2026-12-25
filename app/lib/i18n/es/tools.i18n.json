@@ -14,7 +14,8 @@
     "pending": "pendiente",
     "running": "en ejecución",
     "partial": "parcial: {n} omitidos por no ser compatibles",
-    "failedJobs": "{n} fallidos"
+    "failedJobs": "{n} fallidos",
+    "reach": "Los trabajos se ejecutan en contenedores Linux con una copia de {folder}, incluidos .git y archivos como .env. Sus pasos pueden leerla entera y acceder a internet, así que prueba solo archivos de confianza."
   },
   "video": {
     "title": "Crear un video",

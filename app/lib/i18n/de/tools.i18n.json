@@ -14,7 +14,8 @@
     "pending": "ausstehend",
     "running": "läuft",
     "partial": "teilweise – {n} als nicht unterstützt übersprungen",
-    "failedJobs": "{n} fehlgeschlagen"
+    "failedJobs": "{n} fehlgeschlagen",
+    "reach": "Die Jobs laufen in Linux-Containern mit einer Kopie von {folder}, samt .git und Dateien wie .env. Ihre Schritte können alles davon lesen und das Internet erreichen. Teste nur Dateien, denen du vertraust."
   },
   "video": {
     "title": "Video erstellen",

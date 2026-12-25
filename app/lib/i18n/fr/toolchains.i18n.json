@@ -49,7 +49,8 @@
       "project": "Le .kinhin/config.yml du dépôt est ignoré (repo_file est désactivé) ; ces versions s’appliquent.",
       "none": "Aucune toolchain sur cette entrée de projet et repo_file est désactivé : les jobs utilisent l’image de base.",
       "others": "Aucune toolchain construite : les jobs utilisent l’image de base (ils peuvent toujours exécuter `kinhin-toolchain install` par job)."
-    }
+    },
+    "noProjectImages": "Aucun job ne s’exécute ici dans une VM Tart : aucune image n’est donc créée pour un dépôt particulier. Leurs jobs utilisent l’image de base."
   },
   "images": {
     "size": "{n} Go",
@@ -71,7 +72,11 @@
       "other": "il y a {n} jours"
     },
     "repoFileTitle": "Images issues des fichiers .kinhin/config.yml",
-    "repoFileSubtitle": "Images dérivées qu’aucune liste de toolchains fixe ne couvre. Leurs versions proviennent de fichiers du dépôt au moment du job."
+    "repoFileSubtitle": "Images dérivées qu’aucune liste de toolchains fixe ne couvre. Leurs versions proviennent de fichiers du dépôt au moment du job.",
+    "building": "en cours de construction",
+    "missing": "construite avant le premier job qui en a besoin",
+    "failed": "n’a pas pu être construite : {reason}",
+    "unclear": "inconnu : {reason}"
   },
   "inspect": {
     "title": "Inspecter les dépôts",
@@ -119,13 +124,13 @@
     "addMissing": "Manquant : {names}. Ajoutez-les à l’entrée projects: de ce dépôt.",
     "image": "Image",
     "imageNote": "L’image dérivée qu’utilisent les jobs de ce dépôt.",
-    "noImage": "Pas encore d’image dérivée. Le premier job de ce dépôt en construit une."
+    "noImage": "Pas encore d’image dérivée. Le premier job de ce dépôt en construit une.",
+    "unmatched": "kinhin ne connaît pas : {names}"
   },
   "base": {
     "title": "Images de base",
     "subtitle": "L’image de départ de chaque job. Les images par dépôt avec toolchains en sont clonées.",
     "none": "Aucun runtime n’est encore configuré. Configurez-en un dans Runtimes.",
-    "defaultImage": "par défaut",
     "macos": "Image macOS (tart)",
     "appleContainer": "Image Linux (conteneur Apple)",
     "docker": "Image Linux (Docker)",

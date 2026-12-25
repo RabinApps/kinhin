@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/kinhin_client.dart';
-import 'package:kinhin_app/client/not_in_daemon.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
 import 'package:kinhin_app/state/config_controller.dart';
@@ -14,6 +13,8 @@ import 'package:kinhin_app/state/host_controller.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/state/setup_controller.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
+
+import '../support/not_in_daemon.dart';
 
 /// Notes the commands on their way to a fleet in memory, which can also be slow or refuse one of them.
 final class _Daemon implements KinhinClient {

@@ -5,7 +5,6 @@ import '../../schema/background_job.dart';
 import '../../schema/pipeline.dart';
 import '../../schema/queue_eta.dart';
 import '../../schema/video.dart';
-import '../../schema/workflow_test.dart';
 import '../pipelines_client.dart';
 import 'fake_connection.dart';
 import 'fake_jobs_client.dart';
@@ -17,6 +16,7 @@ final class FakePipelinesClient implements PipelinesClient {
   FakePipelinesClient(this.connection, this._records, this._queue, this._jobs, {required DateTime Function() now})
     : _now = now,
       _started = now() {
+    _jobs.workflowOf = _workflowAfter;
     _jobs.output[JobKind.testWorkflow] = const [
       'build: pnpm build',
       'test: pnpm test',
@@ -57,16 +57,23 @@ final class FakePipelinesClient implements PipelinesClient {
   );
 
   /// The jobs of every workflow file.
-  Map<String, String> workflowJobs = const {'build': 'build', 'test': 'test', 'lint': 'lint'};
+  List<WorkflowReadJob> workflowJobs = const [
+    WorkflowReadJob(id: 'build', name: 'build', runsOn: 'ubuntu-latest', steps: 4),
+    WorkflowReadJob(id: 'test', name: 'test', runsOn: 'ubuntu-latest', steps: 3),
+    WorkflowReadJob(id: 'lint', name: 'lint', runsOn: 'ubuntu-latest', steps: 2),
+  ];
 
-  /// How a test of a workflow ends.
-  WorkflowReport workflowResult = const WorkflowReport(
-    state: PipelineStepState.succeeded,
-    jobs: {
-      'build': WorkflowJobResult(PipelineStepState.succeeded, duration: Duration(seconds: 42)),
-      'test': WorkflowJobResult(PipelineStepState.succeeded, duration: Duration(seconds: 71)),
-      'lint': WorkflowJobResult(PipelineStepState.succeeded, duration: Duration(seconds: 9)),
-    },
+  /// How a test of all jobs of a workflow ends.
+  WorkflowTestStatus workflowResult = const WorkflowTestStatus(
+    path: '',
+    outcome: WorkflowTestOutcome.succeeded,
+    jobs: [
+      WorkflowTestJob(id: 'build', name: 'build', state: PipelineStepState.succeeded, durationSeconds: 42),
+      WorkflowTestJob(id: 'test', name: 'test', state: PipelineStepState.succeeded, durationSeconds: 71),
+      WorkflowTestJob(id: 'lint', name: 'lint', state: PipelineStepState.succeeded, durationSeconds: 9),
+    ],
+    notices: [],
+    unsupportedSkips: [],
   );
 
   /// The videos of the repository.
@@ -243,37 +250,37 @@ final class FakePipelinesClient implements PipelinesClient {
     };
   }
 
-  int _testLooks = 0;
-  int _testsSeen = 0;
-
   @override
-  Future<WorkflowFile> workflow(String path) async {
+  Future<WorkflowReadReply> workflow(String path) async {
     connection.check();
     if (!path.endsWith('.yml') && !path.endsWith('.yaml')) throw DaemonRefused('$path is not a workflow');
-    return WorkflowFile(path: path, name: 'CI', jobs: workflowJobs);
+    return WorkflowReadReply(path: path, name: 'CI', folder: '/web', jobs: workflowJobs);
   }
 
-  /// Each look finds one more job done, and the last job of the test ends it.
-  @override
-  Future<WorkflowReport> workflowReport(String path) async {
-    connection.check();
-    final tests = _jobs.requests.where((request) => request.kind == JobKind.testWorkflow).length;
-    if (tests != _testsSeen) {
-      _testsSeen = tests;
-      _testLooks = 0;
-    }
-    final done = _testLooks++;
-    if (done >= workflowResult.jobs.length) return workflowResult;
-    return WorkflowReport(
-      state: PipelineStepState.running,
-      jobs: {
-        for (final (index, MapEntry(:key, :value)) in workflowResult.jobs.entries.indexed)
-          key: switch (index.compareTo(done)) {
-            < 0 => value,
-            0 => const WorkflowJobResult(PipelineStepState.running),
-            _ => const WorkflowJobResult(PipelineStepState.pending),
-          },
-      },
+  /// Each look finds one more job done, and the end of the output finds all of them done.
+  WorkflowTestStatus _workflowAfter(JobRequest request, int looks) {
+    final WorkflowTestStatus(:jobs, :outcome, :notices, :unsupportedSkips) = workflowResult;
+    final asked = [
+      for (final job in jobs)
+        if (request.arguments['job'] == null || request.arguments['job'] == job.id) job,
+    ];
+    final hasEnded = looks >= _jobs.output[JobKind.testWorkflow]!.length;
+    final done = hasEnded ? asked.length : looks - 1;
+    return WorkflowTestStatus(
+      path: request.arguments['path']! as String,
+      outcome: hasEnded ? outcome : null,
+      notices: hasEnded ? notices : const [],
+      unsupportedSkips: hasEnded ? unsupportedSkips : const [],
+      jobs: [
+        for (final (index, job) in asked.indexed)
+          index < done
+              ? job
+              : WorkflowTestJob(
+                  id: job.id,
+                  name: job.name,
+                  state: index == done ? PipelineStepState.running : PipelineStepState.pending,
+                ),
+      ],
     );
   }
 

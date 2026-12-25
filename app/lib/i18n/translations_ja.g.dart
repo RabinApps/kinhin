@@ -5158,6 +5158,8 @@ class _Translations$toolchains$repos$ja extends Translations$toolchains$repos$en
   late final _Translations$toolchains$repos$source$ja source = _Translations$toolchains$repos$source$ja._(_root);
   @override
   late final _Translations$toolchains$repos$detail$ja detail = _Translations$toolchains$repos$detail$ja._(_root);
+  @override
+  String get noProjectImages => 'ここでは Tart VM で実行されるジョブがないため、リポジトリごとのイメージは作成されません。ジョブはベースイメージを使用します。';
 }
 
 // Path: toolchains.images
@@ -5186,6 +5188,14 @@ class _Translations$toolchains$images$ja extends Translations$toolchains$images$
   String get repoFileTitle => '次の .kinhin/config.yml ファイルのイメージ';
   @override
   String get repoFileSubtitle => '固定のツールチェーンリストに含まれない派生イメージです。バージョンはジョブ実行時にリポジトリのファイルから取得されました。';
+  @override
+  String get building => 'ビルド中';
+  @override
+  String get missing => '必要とする最初のジョブの前に作成されます';
+  @override
+  String failed({required Object reason}) => 'ビルドできませんでした: ${reason}';
+  @override
+  String unclear({required Object reason}) => '不明: ${reason}';
 }
 
 // Path: toolchains.inspect
@@ -5273,6 +5283,8 @@ class _Translations$toolchains$inspect$ja extends Translations$toolchains$inspec
   String get imageNote => 'このリポジトリのジョブが使用する派生イメージです。';
   @override
   String get noImage => '派生イメージはまだありません。このリポジトリの最初のジョブがビルドします。';
+  @override
+  String unmatched({required Object names}) => 'kinhin が認識できないもの: ${names}';
 }
 
 // Path: toolchains.base
@@ -5288,8 +5300,6 @@ class _Translations$toolchains$base$ja extends Translations$toolchains$base$en {
   String get subtitle => 'すべてのジョブが開始時に使用するイメージです。ツールチェーンを含むリポジトリごとのイメージは、これからクローンされます。';
   @override
   String get none => 'ランタイムはまだセットアップされていません。「ランタイム」でセットアップしてください。';
-  @override
-  String get defaultImage => 'デフォルト';
   @override
   String get macos => 'macOS イメージ (tart)';
   @override
@@ -5413,6 +5423,9 @@ class _Translations$tools$workflow$ja extends Translations$tools$workflow$en {
   String partial({required Object n}) => '一部 — ${n} 件を未対応のためスキップ';
   @override
   String failedJobs({required Object n}) => '${n} 件失敗';
+  @override
+  String reach({required Object folder}) =>
+      'ジョブは ${folder} のコピーを含む Linux コンテナで実行されます。コピーには .git や .env などのファイルも含まれます。ステップはそのすべてを読み取り、インターネットに接続できるため、信頼できるファイルだけをテストしてください。';
 }
 
 // Path: tools.video
