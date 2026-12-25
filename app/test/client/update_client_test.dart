@@ -35,7 +35,8 @@ void main() {
 
     test('finds what kinhin installs itself, also with the line ends of Windows', () async {
       answer(
-        '{"current":"0.9.2","latest":"0.9.3","available":true,"source":"msi","canApply":true,"command":null}\r\n',
+        '{\r\n  "current": "0.9.2",\r\n  "latest": "0.9.3",\r\n  "available": true,\r\n  "source": "msi",\r\n'
+        '  "canApply": true,\r\n  "command": null\r\n}\r\n',
         exitCode: 1,
       );
       final found = await client.check();
@@ -53,9 +54,9 @@ void main() {
       expect((await client.check()).isKnown, isFalse);
     });
 
-    test('says why it failed', () async {
+    test('says why it failed, over several lines', () async {
       answer(
-        '{"code":4,"error":"this build has no update key, so it cannot verify a release; install a release build"}\n',
+        '{\n  "code": 4,\n  "error": "this build has no update key, so it cannot verify a release; install a release build"\n}\n',
         exitCode: 4,
       );
       await expectLater(
@@ -131,7 +132,10 @@ void main() {
     });
 
     test('says why nothing was installed', () async {
-      answer('{"step":"download","fraction":0.1}\n{"code":4,"error":"the signature does not match"}', exitCode: 4);
+      answer(
+        '{"step":"download","fraction":0.1}\n{\n  "code": 4,\n  "error": "the signature does not match"\n}\n',
+        exitCode: 4,
+      );
       await expectLater(install(), refused('the signature does not match'));
       answer('{"code":4}', exitCode: 4);
       await expectLater(install(), throwsA(isA<UnreadableAnswer>()));

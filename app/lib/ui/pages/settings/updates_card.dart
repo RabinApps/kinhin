@@ -88,6 +88,7 @@ class UpdatesCard extends StatelessWidget {
         ),
         if (_commandOf(state) case final command?) ...[
           CodeBox(command),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -98,12 +99,18 @@ class UpdatesCard extends StatelessWidget {
           ),
         ],
         if (state is UpdateInstalling)
-          ShareBar(
-            state.step == UpdateStep.download ? state.fraction ?? 0 : 1,
-            label: t.installing(version: state.version),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: ShareBar(
+              state.step == UpdateStep.download ? state.fraction ?? 0 : 1,
+              label: t.installing(version: state.version),
+            ),
           ),
         if (updates is CommandUpdates && updates.canUpdate)
-          AppCheckbox(t.automatic, value: updates.isAutomatic, onChanged: (on) => updates.isAutomatic = on),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: AppCheckbox(t.automatic, value: updates.isAutomatic, onChanged: (on) => updates.isAutomatic = on),
+          ),
       ],
     );
   }

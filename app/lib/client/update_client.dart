@@ -93,7 +93,9 @@ final class CliUpdateClient implements UpdateClient {
     return answer;
   }
 
-  static Map<String, Object?>? _last(CliResult result) => _object(result.output.trimRight().split('\n').last);
+  /// It takes several lines, unless the CLI prints one for each step.
+  static Map<String, Object?>? _last(CliResult result) =>
+      _object(result.output.substring('\n${result.output}'.lastIndexOf('\n{').clamp(0, result.output.length)));
 
   static Map<String, Object?>? _object(String line) {
     try {
