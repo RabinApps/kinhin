@@ -203,7 +203,13 @@ void main() {
     );
     final rows = health(report);
     expect(rows.map((row) => row.title), [
-      'Host', 'storage-tart_home', 'Tart (macOS VMs)', 'image', 'Apple container (Linux)', 'container-kernel', 'Docker (Linux)', //
+      'Host',
+      'storage-tart_home',
+      'Tart (macOS VMs)',
+      'image',
+      'Apple container (Linux)',
+      'container-kernel',
+      'Docker (Linux)', //
       'room-docker', 'Isolation & transport',
     ]);
     expect(_row(rows, 'Tart (macOS VMs)'), 'bad | only needed for macOS jobs');
