@@ -11,7 +11,8 @@ fn command(folder: &Path, arguments: &[&str]) -> Command {
         .args(arguments)
         .env("KINHIN_SUPPORT_DIR", folder)
         .env("KINHIN_TOKEN_STORE", "env")
-        // Nothing here may find the services of whoever runs the tests.
+        // Nothing here may find the instances and services of whoever runs the tests.
+        .env("KINHIN_INSTANCE_PREFIX", "clitest-")
         .env("KINHIN_LAUNCH_AGENTS_DIR", folder)
         .env("XDG_CONFIG_HOME", folder);
     command
