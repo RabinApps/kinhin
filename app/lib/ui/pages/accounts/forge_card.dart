@@ -127,7 +127,10 @@ class ForgeCard extends StatelessWidget {
             RefusedAccounts(form, only: account.name, enabled: enabled && !account.isChecking),
             TokenNeedsPanel(
               t.tokenNeeds(forge, scope: account.scope, server: account.server),
-              tokenRefused: account.status is TokenRefused,
+              tokenRefused: switch (account.status) {
+                TokenRefused(:final blamesToken) => blamesToken,
+                _ => false,
+              },
             ),
           ],
         );

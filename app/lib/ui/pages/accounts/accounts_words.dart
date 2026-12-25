@@ -51,6 +51,22 @@ extension AccountsWords on Translations {
   /// The name of [account]: its forge for a forge's own account.
   String accountName(AccountForm account) => account.isMain ? forgeName(account.forge) : account.name;
 
+  /// Which part of the connection to [forge] to repair, in the user's language. Null when the daemon has no [code], or
+  /// one that says nothing of the kind: then only its own words do.
+  String? probeText(ForgeProbeCode? code, String forge) {
+    final t = accounts.status.probe;
+    return switch (code) {
+      ForgeProbeCode.unreachable => t.unreachable(forge: forge),
+      ForgeProbeCode.tokenRefused => t.tokenRefused(forge: forge),
+      ForgeProbeCode.missingPermission => t.missingPermission(forge: forge),
+      ForgeProbeCode.notFound => t.notFound(forge: forge),
+      ForgeProbeCode.rateLimited => t.rateLimited(forge: forge),
+      ForgeProbeCode.serverError => t.serverError(forge: forge),
+      ForgeProbeCode.insecureAddress => t.insecureAddress,
+      _ => null,
+    };
+  }
+
   /// The line of [account].
   String accountStatus(AccountForm account, {required bool onMac}) {
     final t = accounts.status;
@@ -63,12 +79,15 @@ extension AccountsWords on Translations {
       NeedsToken() => t.needsToken,
       NeedsScope() => t.needsScope(field: scopeLabel(account.forge)),
       CheckingToken() => t.checking,
-      TokenRefused(:final reason) => t.refused(
-        reason: reason,
-        needs: tokenNeeds(account.forge, scope: account.scope, server: account.server).summary,
-      ),
+      TokenRefused(:final reason, :final code) => switch (probeText(code, forge)) {
+        final repair? => '$repair\n$reason',
+        null => t.refused(
+          reason: reason,
+          needs: tokenNeeds(account.forge, scope: account.scope, server: account.server).summary,
+        ),
+      },
       Connected(:final visible) => t.connected(n: visible),
-      TokenChecked(:final check) => check.message,
+      TokenChecked(:final check, :final code) => [if (!check.ok) ?probeText(code, forge), check.message].join('\n'),
       TokenNotInUse(:final reason) => t.notInUse(reason: reason),
       NowServing(:final scope) when account.forge == ForgeId.github => t.serving(scope: scope),
       NowServing(:final scope) => t.servingOn(scope: scope, forge: forge),

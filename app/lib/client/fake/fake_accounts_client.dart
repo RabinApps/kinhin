@@ -24,6 +24,9 @@ final class FakeAccountsClient implements AccountsClient {
   /// Whether the forges refuse a token. They accept all but `bad`.
   bool Function(String token) refuses = (token) => token == 'bad';
 
+  /// What to repair when a forge refuses a token or its scope; null for a daemon that does not say.
+  ForgeProbeCode? code;
+
   /// While set, no token can manage runners, for this reason.
   String? scopeProblem;
 
@@ -100,7 +103,7 @@ final class FakeAccountsClient implements AccountsClient {
     connection.check();
     asked.add(ForgeProbeRequest.fromJson(request.toJson()..remove('token')));
     if (request.token case final token? when refuses(token)) {
-      return ForgeProbeReply(problem: '401 unauthorized', strictRefusal: strictRefusal);
+      return ForgeProbeReply(code: code, problem: '401 unauthorized', strictRefusal: strictRefusal);
     }
     final repositories = [
       for (final name in const ['web', 'api', 'infra', 'docs', 'mobile', 'platform']) 'acme/$name',
@@ -111,6 +114,7 @@ final class FakeAccountsClient implements AccountsClient {
       return ForgeProbeReply(problem: 'kinhin can only check a ${request.forge.raw} token together with a scope');
     }
     return ForgeProbeReply(
+      code: scopeProblem == null ? null : code,
       strictRefusal: strictRefusal,
       repositories: lists ? repositories : null,
       visible: lists ? repositories.length : null,
