@@ -175,6 +175,12 @@ fn the_containers_of_a_mac_have_a_section() {
             "broken",
             "it sleeps",
         ),
+        (
+            RuntimeHealth::TimedOut("it is slow".to_owned()),
+            None,
+            "broken",
+            "it is slow",
+        ),
     ] {
         let found = section(
             one,
@@ -214,11 +220,18 @@ fn tart_has_a_section() {
             repair,
         ),
         (
-            RuntimeHealth::Broken("timed out".to_owned()),
+            RuntimeHealth::Broken("it crashed".to_owned()),
             None,
             "broken",
-            Some("timed out"),
+            Some("it crashed"),
             repair,
+        ),
+        (
+            RuntimeHealth::TimedOut("it is slow".to_owned()),
+            None,
+            "timedOut",
+            Some("it is slow"),
+            &[],
         ),
     ] {
         let is_ready = health.is_ready();

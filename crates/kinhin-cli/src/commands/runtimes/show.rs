@@ -101,7 +101,7 @@ fn state(health: &RuntimeHealth) -> String {
     match health {
         RuntimeHealth::Ready => "ready".to_owned(),
         RuntimeHealth::Missing { tool, .. } => format!("missing:{tool}"),
-        RuntimeHealth::Broken(why) => format!("broken:{why}"),
+        RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why) => format!("broken:{why}"),
     }
 }
 
@@ -110,7 +110,7 @@ fn note(health: &RuntimeHealth) -> Option<String> {
     match health {
         RuntimeHealth::Ready => None,
         RuntimeHealth::Missing { tool, fix } => Some(format!("{tool}: not installed — {fix}")),
-        RuntimeHealth::Broken(why) => Some(why.clone()),
+        RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why) => Some(why.clone()),
     }
 }
 

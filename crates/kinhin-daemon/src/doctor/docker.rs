@@ -33,7 +33,7 @@ pub(super) fn section(
     let (state, fix) = match health {
         RuntimeHealth::Ready => ("ready", image_fix(docker, found.image.as_ref())),
         RuntimeHealth::Missing { fix, .. } => ("missing", Some(fix.clone())),
-        RuntimeHealth::Broken(why) => ("broken", Some(why.clone())),
+        RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why) => ("broken", Some(why.clone())),
     };
     let architecture = match &found.image {
         Some(ImageFound::Yes(architecture)) => Some(architecture.clone()),
@@ -115,7 +115,7 @@ pub(crate) fn checks(
             };
             (detail.to_owned(), Some("install_docker"))
         }
-        RuntimeHealth::Broken(why) => (why.clone(), None),
+        RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why) => (why.clone(), None),
     };
     let name = &docker.image;
     let (is_good, mut found) = match image {

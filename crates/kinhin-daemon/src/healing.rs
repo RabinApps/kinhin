@@ -284,6 +284,10 @@ mod tests {
         assert_eq!(ids(&found), ["tart", "image"]);
         found.health = RuntimeHealth::Broken("it sleeps".to_owned());
         assert_eq!(ids(&found), ["tart"]);
+        // Nothing to repair, so it is no signal.
+        found.health = RuntimeHealth::TimedOut("it is slow".to_owned());
+        let slow = tart_problems(&config, Some(&found));
+        assert!(matches!(&slow[..], [check] if !check.ok && check.action.is_none()));
         assert!(tart_problems(&config, None).is_empty());
     }
 

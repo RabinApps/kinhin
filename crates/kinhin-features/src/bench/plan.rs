@@ -95,7 +95,7 @@ impl Bench {
             RuntimeHealth::Missing { tool, fix } => {
                 return Ok(Status::Unusable(format!("{tool} is not installed ({fix})")));
             }
-            RuntimeHealth::Broken(why) => return Ok(Status::Unusable(why)),
+            RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why) => return Ok(Status::Unusable(why)),
         }
         let image = self.image(runtime);
         let is_there = if runtime == RuntimeId::Tart {

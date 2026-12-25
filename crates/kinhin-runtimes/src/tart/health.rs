@@ -18,8 +18,19 @@ pub const TART_INSTALL_COMMAND: &str =
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const LOG_TIMEOUT: Duration = Duration::from_secs(15);
 /// What macOS logs when it does not let a program run because of its signature.
-const KILLS: &str = "eventMessage CONTAINS[c] 'tart' AND (eventMessage CONTAINS[c] 'AMFI' OR eventMessage CONTAINS[c] \
-                     'Code Signature Invalid' OR eventMessage CONTAINS[c] 'notari')";
+///
+/// `log` writes its own arguments to the log, so a search for these words always finds itself: its entries are left out.
+/// `tart` has to be a whole word, as "start" contains it.
+const KILLS: &str = concat!(
+    r"process != 'log' AND eventMessage MATCHES[c] '(?s).*\\btart\\b.*' AND ",
+    "(eventMessage CONTAINS[c] 'AMFI' OR eventMessage CONTAINS[c] 'Code Signature Invalid' ",
+    "OR eventMessage CONTAINS[c] 'notari')",
+);
+/// Some versions of `log` first repeat the search, which has the very words looked for.
+const REPEATED: &str = "Filtering the log data";
+/// What every surface says about a Tart that did not answer.
+const NO_ANSWER: &str =
+    "`tart --version` did not answer in time. The Mac may be busy: check again before you reinstall anything";
 /// SIGKILL, as a shell tells it and as it is.
 const KILLED: [i32; 2] = [137, 9];
 
@@ -41,7 +52,7 @@ impl TartRuntime {
         }
         let why = match result {
             Err(error) => error.to_string(),
-            Ok(result) if result.exit_code == TIMED_OUT => "timed out".to_owned(),
+            Ok(result) if result.exit_code == TIMED_OUT => return RuntimeHealth::TimedOut(NO_ANSWER.to_owned()),
             Ok(result) => format!("exited with code {}: {}", result.exit_code, tool.excerpt(&result)),
         };
         RuntimeHealth::Broken(why)
@@ -68,8 +79,10 @@ impl TartRuntime {
         };
         match log.run(&show, &CancellationToken::new()).await {
             Ok(said) => {
-                let said = said.stdout.to_lowercase();
-                said.contains("amfi") || said.contains("code signature invalid")
+                let entries = said.stdout.lines().filter(|line| !line.starts_with(REPEATED));
+                entries
+                    .map(str::to_lowercase)
+                    .any(|entry| entry.contains("amfi") || entry.contains("code signature invalid"))
             }
             Err(error) => {
                 let text = format!("could not read the unified log for AMFI evidence: {error}");

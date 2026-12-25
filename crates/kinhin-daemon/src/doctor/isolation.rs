@@ -231,7 +231,7 @@ pub(crate) fn task_problem(
         (Placement::Docker, _, Some(RuntimeHealth::Missing { tool, fix })) => {
             Some(format!("{tool} is not installed: {fix}"))
         }
-        (Placement::Docker, _, Some(RuntimeHealth::Broken(why))) => Some(why.clone()),
+        (Placement::Docker, _, Some(RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why))) => Some(why.clone()),
         (Placement::Host | Placement::Docker, _, _) => None,
     }
 }

@@ -242,6 +242,7 @@ fn a_task_runs_where_all_it_needs_is_there() {
         fix: "install it".to_owned(),
     };
     let broken = RuntimeHealth::Broken("it does not answer".to_owned());
+    let slow = RuntimeHealth::TimedOut("it is slow".to_owned());
     let (host, sandboxed, docker) = (
         "isolation: none",
         "isolation: shared",
@@ -260,6 +261,7 @@ fn a_task_runs_where_all_it_needs_is_there() {
             "docker is not installed: install it",
         ),
         (linux(docker, None, Some(&broken)), "it does not answer"),
+        (linux(docker, None, Some(&slow)), "it is slow"),
         (
             linux("isolation: strict, runtime: tart", None, None),
             "this Linux host has no Tart VMs",

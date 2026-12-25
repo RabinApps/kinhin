@@ -17,6 +17,7 @@ pub(super) fn tart(found: &DoctorReplyTart, text: &mut Text) {
         (true, ..) => "installed and launches ✓".to_owned(),
         (false, "missing", Some(command)) => format!("NOT FOUND ✗ — install with: {command}"),
         (false, "missing", None) => format!("NOT FOUND ✗ ({})", why.unwrap_or("unknown")),
+        (false, "timedOut", _) => format!("NO ANSWER ✗ ({})", why.unwrap_or("timed out")),
         (false, ..) => format!("BROKEN ✗ ({})", why.unwrap_or("unknown")),
     };
     text.row("tart", &state);

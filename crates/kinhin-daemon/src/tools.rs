@@ -50,7 +50,9 @@ pub struct Programs {
 fn setup_state(health: Option<&RuntimeHealth>, blocked: Option<String>) -> (SetupToolState, Option<String>) {
     match (health, blocked) {
         (Some(RuntimeHealth::Ready), _) => (SetupToolState::Installed, None),
-        (Some(RuntimeHealth::Broken(why)), _) => (SetupToolState::Stopped, Some(why.clone())),
+        (Some(RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why)), _) => {
+            (SetupToolState::Stopped, Some(why.clone()))
+        }
         (Some(RuntimeHealth::Missing { .. }) | None, Some(why)) => (SetupToolState::Unsupported, Some(why)),
         (Some(RuntimeHealth::Missing { .. }) | None, None) => (SetupToolState::Missing, None),
     }
@@ -60,7 +62,9 @@ fn setup_state(health: Option<&RuntimeHealth>, blocked: Option<String>) -> (Setu
 fn tool_health(health: Option<&RuntimeHealth>) -> (RuntimeToolHealth, Option<String>) {
     match health {
         Some(RuntimeHealth::Ready) => (RuntimeToolHealth::Ready, None),
-        Some(RuntimeHealth::Broken(why)) => (RuntimeToolHealth::Broken, Some(why.clone())),
+        Some(RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why)) => {
+            (RuntimeToolHealth::Broken, Some(why.clone()))
+        }
         Some(RuntimeHealth::Missing { .. }) | None => (RuntimeToolHealth::Missing, None),
     }
 }

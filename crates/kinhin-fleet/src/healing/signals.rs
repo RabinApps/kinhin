@@ -75,7 +75,8 @@ impl Fleet {
         }
         let repairs = self.healer.repairs();
         let evidence = match self.runtime(id).health().await {
-            RuntimeHealth::Ready => None,
+            // One that is only slow says nothing about its install, so it must not lead to a new one.
+            RuntimeHealth::Ready | RuntimeHealth::TimedOut(_) => None,
             RuntimeHealth::Missing { .. } => Some(Evidence::RuntimeMissing),
             RuntimeHealth::Broken(_) => Some(Evidence::RuntimeBroken),
         };

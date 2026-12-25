@@ -217,7 +217,7 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 - **`hostRuntime`, `sandbox` and `security` in `doctor`:** the routes to the machine itself, the task sandbox, and what weakens isolation: a runtime or kernel with a known escape, plain http, and
   accounts that `strict` refuses. `hostRuntime` is absent when no route needs it.
 - **More sections of `doctor`, as in Swift's document:** `storage` (`ok`, and `paths` with `key`, `path`, `mountPoint`, `ok`, `problem` and `fix`) when the config puts a folder elsewhere. On a Mac `tart` (`state`: `healthy`, `missing`,
-  `killedOnLaunch` or `broken`), `tartBaseImage` (`state`: `known`, `local` or `unknown`) and `container` (`state`: `ready`, `missing` or `broken`; `pools` when the config names some, each with `fits`), each only when the config
+  `killedOnLaunch`, `timedOut` or `broken`), `tartBaseImage` (`state`: `known`, `local` or `unknown`) and `container` (`state`: `ready`, `missing` or `broken`; `pools` when the config names some, each with `fits`), each only when the config
   uses it. `imageTotalGB` has the GB of the images for `tart`, `container` and `docker`, and `imagePrune` what `kinhin image prune` could remove. When a runtime could not list its images, both are named in `notChecked`, and what the others said is
   there. `security` has `softnetEnabled`, `softnetRequired` and `softnetInstalled` where jobs run in Tart VMs.
 - **`blockedTasks` in `doctor`:** the tasks that cannot run on this machine, and why. `ready` is false while there is one, or while an account can get no runner.

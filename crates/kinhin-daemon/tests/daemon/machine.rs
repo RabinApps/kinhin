@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use kinhin_config::{Account, Container, Pool};
 #[cfg(unix)]
-use kinhin_core::command::{Command, CommandError};
+use kinhin_core::command::{Command, CommandError, Reach, SystemRunner};
 use kinhin_core::host;
 #[cfg(unix)]
 use kinhin_daemon::JobOutput;
@@ -296,6 +296,44 @@ async fn the_doctor_asks_apples_container() {
     assert_eq!(machine.examine_container(Some(&config), any).await.is_some(), is_mac);
 }
 
+/// Real programs in the place of Tart: one that hangs, and one that fails. On a Mac this also searches the real log, twice,
+/// because the second search finds what the first one wrote there about itself.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_tart_that_hangs_or_fails_was_not_killed_by_gatekeeper() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    machine.runner = Arc::new(SystemRunner::new(Reach::Group));
+    world.configure(CONFIG);
+    let mut config = workshop.config().unwrap();
+    config.tart_enabled = true;
+    let mac = HostFacts {
+        os: HostOs::MacOs,
+        ..host::facts()
+    };
+    let program = |name: &str, script: &str| {
+        let program = world.folder.path().join(name);
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Some(program.to_string_lossy().into_owned())
+    };
+    config.guest.tart_path = program("fails", "#!/bin/sh\necho no >&2\nexit 1\n");
+    for _ in 0..2 {
+        let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+        assert_eq!(found.health, RuntimeHealth::Broken("exited with code 1: no".to_owned()));
+    }
+    config.guest.tart_path = program("hangs", "#!/bin/sh\nexec sleep 600\n");
+    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+    assert!(
+        matches!(&found.health, RuntimeHealth::TimedOut(why) if why.contains("did not answer in time")),
+        "{:?}",
+        found.health
+    );
+}
+
 /// The Tart parts of `SetupStatusComputerTests`, and what an engine gets.
 #[tokio::test]
 async fn the_doctor_asks_tart() {
@@ -304,18 +342,9 @@ async fn the_doctor_asks_tart() {
     let folder = world.folder.path();
     workshop.home = folder.join("home");
     let runner = Arc::new(FakeRunner::new());
-    let version = || Reply::says("2.40.0");
-    runner.on(
-        "--version",
-        [
-            version(),
-            version(),
-            version(),
-            version(),
-            version(),
-            Reply::fails(1, "no"),
-        ],
-    );
+    let versions = (0..5).map(|_| Reply::says("2.40.0"));
+    let versions = versions.chain([Reply::fails(1, "no"), Reply::fails(124, "")]);
+    runner.on("--version", versions);
     let list = r#"[{"Name": "base", "Source": "local", "State": "stopped"}]"#;
     let denied = Reply::fails(1, "denied");
     runner.on(
@@ -386,7 +415,9 @@ async fn the_doctor_asks_tart() {
     assert!(found.image.unwrap().unwrap_err().contains("denied"));
     // One that does not work is not asked about images.
     let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
-    assert!(!found.health.is_ready() && found.image.is_none());
+    assert!(matches!(found.health, RuntimeHealth::Broken(_)) && found.image.is_none());
+    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+    assert!(matches!(found.health, RuntimeHealth::TimedOut(_)) && found.image.is_none());
 
     assert!(machine.vms_on(HostOs::Linux, &config).is_none());
     let vms = machine.vms_on(HostOs::MacOs, &config).unwrap();

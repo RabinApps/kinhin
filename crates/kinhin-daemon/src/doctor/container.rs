@@ -20,7 +20,9 @@ pub(crate) fn checks(container: &Container, found: &ContainerFindings) -> Vec<Do
             "the container CLI is required for Linux container runners",
             Some("install_container_cli"),
         ),
-        (RuntimeHealth::Broken(why), _) => (why.as_str(), Some("start_container_system")),
+        (RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why), _) => {
+            (why.as_str(), Some("start_container_system"))
+        }
     };
     let mut checks = vec![check("container-cli", "Apple container", is_ready, detail, action)];
     // The container system also runs without a kernel, and then no container can start.
@@ -66,7 +68,7 @@ pub(super) fn section(
         (RuntimeHealth::Ready, _) => ("ready", None),
         (RuntimeHealth::Missing { .. }, Some(why)) => ("missing", Some(why.clone())),
         (RuntimeHealth::Missing { fix, .. }, None) => ("missing", Some(fix.clone())),
-        (RuntimeHealth::Broken(why), _) => ("broken", Some(why.clone())),
+        (RuntimeHealth::Broken(why) | RuntimeHealth::TimedOut(why), _) => ("broken", Some(why.clone())),
     };
     let unbuilt = container.enabled_pools().find(|pool| !has(&pool.image));
     let prepare = unbuilt.map(|pool| match &pool.name {
@@ -180,6 +182,12 @@ mod tests {
                 RuntimeHealth::Broken("it sleeps".to_owned()),
                 None,
                 "it sleeps",
+                Some("start_container_system"),
+            ),
+            (
+                RuntimeHealth::TimedOut("it is slow".to_owned()),
+                None,
+                "it is slow",
                 Some("start_container_system"),
             ),
         ] {

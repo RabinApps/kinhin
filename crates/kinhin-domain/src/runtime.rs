@@ -71,6 +71,8 @@ pub enum RuntimeHealth {
     },
     /// It is installed and does not work, with the reason.
     Broken(String),
+    /// It did not answer in time, which says nothing about whether it works. Its text says what to do.
+    TimedOut(String),
 }
 
 impl RuntimeHealth {

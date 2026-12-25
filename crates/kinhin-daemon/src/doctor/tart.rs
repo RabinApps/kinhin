@@ -60,6 +60,8 @@ fn program(config: &Config, found: &TartFindings) -> DoctorReplyCheck {
             let detail = format!("{why} — reinstall from the OpenAI tap");
             check("tart", "Tart is not working", false, detail, Some("reinstall_tart"))
         }
+        // It may work, so nothing offers to install it again.
+        (RuntimeHealth::TimedOut(why), _) => check("tart", "Tart did not answer", false, why, None),
     }
 }
 
@@ -71,10 +73,12 @@ pub(super) fn section(found: &TartFindings) -> DoctorReplyTart {
         (RuntimeHealth::Missing { tool, .. }, None) if tool != "tart" => ("killedOnLaunch", Some(KILLED.to_owned())),
         (RuntimeHealth::Missing { .. }, None) => ("missing", None),
         (RuntimeHealth::Broken(why), _) => ("broken", Some(why.clone())),
+        (RuntimeHealth::TimedOut(why), _) => ("timedOut", Some(why.clone())),
     };
     let is_ready = found.health.is_ready();
+    let has_repair = !is_ready && found.blocked.is_none() && !matches!(found.health, RuntimeHealth::TimedOut(_));
     // Swift has the commands of Homebrew here, which this one runs.
-    let repair = (!is_ready && found.blocked.is_none()).then(|| "kinhin setup repair tart".to_owned());
+    let repair = has_repair.then(|| "kinhin setup repair tart".to_owned());
     DoctorReplyTart {
         ok: is_ready,
         reason,
@@ -284,15 +288,20 @@ mod tests {
         ] {
             assert_eq!(rows(more, found), [first, later.clone()]);
         }
-        let broken = unhealthy(RuntimeHealth::Broken("timed out".to_owned()));
-        let why = "timed out — reinstall from the OpenAI tap";
-        assert_eq!(
-            rows("", &broken),
-            [
+        let why = "it crashed — reinstall from the OpenAI tap";
+        for (health, first) in [
+            (
+                RuntimeHealth::Broken("it crashed".to_owned()),
                 row("tart", false, why, Some("reinstall_tart")),
-                row("image", false, "could not launch tart", prepare)
-            ]
-        );
+            ),
+            (
+                RuntimeHealth::TimedOut("it is slow".to_owned()),
+                row("tart", false, "it is slow", None),
+            ),
+        ] {
+            let image = row("image", false, "could not launch tart", prepare);
+            assert_eq!(rows("", &unhealthy(health)), [first, image]);
+        }
     }
 
     #[test]

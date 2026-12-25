@@ -303,17 +303,39 @@ async fn health_says_what_to_do() {
     };
     let nothing = || Answer::Result(ok(""));
     let amfi = || Answer::Result(ok("kernel: AMFI: code signature validation failed"));
+    let repeated = "Filtering the log data using \"eventMessage CONTAINS[c] 'AMFI'\"\nTimestamp  Ty Process";
+    let slow = RuntimeHealth::TimedOut(
+        "`tart --version` did not answer in time. The Mac may be busy: check again before you reinstall anything"
+            .to_owned(),
+    );
     for (version, log, expected) in [
         (ended(137), nothing(), killed.clone()),
         (ended(9), nothing(), killed.clone()),
-        (ended(1), amfi(), killed),
+        (ended(1), amfi(), killed.clone()),
+        (ended(124), amfi(), killed),
         (ended(1), nothing(), broken("exited with code 1: dyld: no")),
-        (ended(124), Answer::Missing, broken("timed out")),
+        (
+            ended(1),
+            Answer::Result(ok(repeated)),
+            broken("exited with code 1: dyld: no"),
+        ),
+        (ended(124), nothing(), slow.clone()),
+        (ended(124), Answer::Missing, slow),
     ] {
         let mac = Mac::new();
+        let is_signal = matches!(&version, Answer::Result(result) if [137, 9].contains(&result.exit_code));
         mac.tool().next("--version", [version]);
         mac.tool().next("show", [log]);
         assert_eq!(mac.runtime().health().await, expected);
+        // The log has the search itself, which must not count, and "start" is no Tart.
+        let calls = mac.tool().calls();
+        let words = calls.iter().flat_map(|call| &call.arguments);
+        let searches: Vec<_> = words.filter(|word| word.contains("eventMessage")).collect();
+        assert_eq!(searches.len(), usize::from(!is_signal));
+        for search in searches {
+            let start = r"process != 'log' AND eventMessage MATCHES[c] '(?s).*\\btart\\b.*' AND (";
+            assert!(search.starts_with(start), "{search}");
+        }
     }
     let mac = Mac::new();
     assert_eq!(mac.runtime().health().await, RuntimeHealth::Ready);

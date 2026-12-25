@@ -30,10 +30,12 @@ fn tart_says_how_to_repair_it() {
         ["  tart:       NOT FOUND ✗ (too old)"]
     );
     let expected = [
-        "  tart:       BROKEN ✗ (timed out)",
+        "  tart:       BROKEN ✗ (it crashed)",
         "              repair with: kinhin setup repair tart",
     ];
-    assert_eq!(tart("broken", json!("timed out"), repair), expected);
+    assert_eq!(tart("broken", json!("it crashed"), repair), expected);
+    let slow = "  tart:       NO ANSWER ✗ (it is slow)";
+    assert_eq!(tart("timedOut", json!("it is slow"), &[]), [slow]);
 }
 
 #[test]

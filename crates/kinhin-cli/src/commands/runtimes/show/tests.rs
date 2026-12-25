@@ -118,6 +118,17 @@ fn a_script_sees_what_is_there_and_what_is_not() {
     assert_eq!(found, expected);
 }
 
+#[test]
+fn a_tart_that_did_not_answer_says_so() {
+    let mut found = mac();
+    let slow = RuntimeHealth::TimedOut("it is slow".to_owned());
+    found.health.insert(RuntimeId::Tart, slow);
+    let shown = text(&found);
+    assert!(shown.contains("health: ⚠︎ it is slow"), "{shown}");
+    let found = serde_json::to_value(document(&found)).unwrap();
+    assert_eq!(found["availability"]["tart"], "broken:it is slow");
+}
+
 /// The first answers of `scripts/golden/expected/runtimes.txt`, word for word.
 #[test]
 fn a_single_pool_is_shown_as_swift_does() {

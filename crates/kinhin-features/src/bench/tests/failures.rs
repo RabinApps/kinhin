@@ -48,6 +48,8 @@ async fn a_runtime_that_was_asked_for_has_to_work() {
     assert_eq!(refusal(&rig).await, why);
     rig.guests.apple.set_health(RuntimeHealth::Broken("stopped".to_owned()));
     assert_eq!(refusal(&rig).await, "the appleContainer runtime is not ready: stopped");
+    rig.guests.apple.set_health(RuntimeHealth::TimedOut("slow".to_owned()));
+    assert_eq!(refusal(&rig).await, "the appleContainer runtime is not ready: slow");
     rig.guests.apple.set_health(RuntimeHealth::Ready);
     rig.commands.on("inspect", [Reply::Missing]);
     let why = "image 'kinhin-ci-linux' is not on this Mac for appleContainer; run `kinhin image prepare` first";

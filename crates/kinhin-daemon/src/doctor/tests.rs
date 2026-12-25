@@ -454,7 +454,8 @@ fn docker_has_to_work() {
         tool: "docker".to_owned(),
         fix: "install it".to_owned(),
     };
-    let broken = || RuntimeHealth::Broken("start it".to_owned());
+    let broken = RuntimeHealth::Broken("start it".to_owned());
+    let slow = RuntimeHealth::TimedOut("it is slow".to_owned());
     for (os, health, state, fix, detail, action) in [
         (
             HostOs::Linux,
@@ -480,7 +481,8 @@ fn docker_has_to_work() {
             "the docker CLI is required for Linux container runners (Docker Desktop, OrbStack, or colima)",
             Some("install_docker"),
         ),
-        (HostOs::Linux, broken(), "broken", "start it", "start it", None),
+        (HostOs::Linux, broken, "broken", "start it", "start it", None),
+        (HostOs::Linux, slow, "broken", "it is slow", "it is slow", None),
     ] {
         let mut exam = healthy();
         exam.os = os;

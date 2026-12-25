@@ -250,6 +250,7 @@ async fn the_health_of_a_runtime_explains_its_failures(mode: Mode) {
     };
     for (health, evidence) in [
         (RuntimeHealth::Ready, None),
+        (RuntimeHealth::TimedOut("slow".to_owned()), None),
         (
             RuntimeHealth::Broken("no answer".to_owned()),
             Some(Evidence::RuntimeBroken),

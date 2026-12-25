@@ -85,6 +85,12 @@ fn what_is_not_known_has_a_problem() {
             Some("permission denied"),
         ),
         (
+            Some(RuntimeHealth::TimedOut("it is slow".to_owned())),
+            SetupToolState::Stopped,
+            RuntimeToolHealth::Broken,
+            Some("it is slow"),
+        ),
+        (
             Some(missing()),
             SetupToolState::Missing,
             RuntimeToolHealth::Missing,
