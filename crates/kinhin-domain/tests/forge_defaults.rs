@@ -91,6 +91,14 @@ fn names(names: &[&str]) -> Vec<String> {
 
 // ForgeTests.testScopeAttributionFollowsTheScopeShape
 #[test]
+fn a_forge_with_one_server_is_its_own_name() {
+    let mut credentials = Minimal::new(ForgeId::GitHub, "acme/api").credentials;
+    assert_eq!(credentials.server(), "github");
+    credentials.instance = Some("https://git.example.com".to_owned());
+    assert_eq!(credentials.server(), "https://git.example.com");
+}
+
+#[test]
 fn attribution_follows_the_shape_of_the_scope() {
     let org = Minimal::new(ForgeId::GitHub, "acme");
     let repo = Minimal::new(ForgeId::GitHub, "acme/widgets");

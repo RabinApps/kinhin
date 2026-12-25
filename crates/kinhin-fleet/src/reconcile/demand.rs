@@ -130,11 +130,9 @@ impl Fleet {
                 Ok(jobs) => {
                     self.board.alert(&source, None);
                     let forge = forges.get(&account);
-                    let credentials = forge.map(|forge| forge.credentials());
-                    let server =
-                        credentials.map(|it| it.instance.clone().unwrap_or_else(|| it.forge.as_str().to_owned()));
+                    let server = forge.map(|forge| forge.credentials().server());
                     answers.push(Answer {
-                        server: server.unwrap_or_default(),
+                        server: server.unwrap_or_default().to_owned(),
                         is_refused: refusals.refuse_all_of(&account),
                         attributes_by_repo: forge.is_some_and(|forge| forge.attributes_by_repo()),
                         jobs,

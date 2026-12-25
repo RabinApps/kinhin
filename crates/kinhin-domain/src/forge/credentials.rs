@@ -15,6 +15,14 @@ pub struct ForgeCredentials {
     pub instance: Option<String>,
 }
 
+impl ForgeCredentials {
+    /// What tells the server from every other one: its URL, or the forge itself where it has only one.
+    #[must_use]
+    pub fn server(&self) -> &str {
+        self.instance.as_deref().unwrap_or(self.forge.as_str())
+    }
+}
+
 /// How a forge hands out runner registration credentials.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForgeRegistration {
