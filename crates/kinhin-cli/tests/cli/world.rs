@@ -356,3 +356,18 @@ impl World {
         }
     }
 }
+
+/// What says that the daemon is installed on Windows.
+pub fn task(world: &World) -> PathBuf {
+    world.support().join("daemon-service.json")
+}
+
+/// A user whom Windows knows, and a kinhin with all its programs.
+pub fn give_task_scheduler(world: &mut World) {
+    let who = kinhin_testkit::command::Reply::says("\"pc\\me\",\"S-1-5-21-1\"\r\n");
+    world.runner.on("/user", [who]);
+    let folder = world.folder.path().join("program");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("kinhin-background.exe"), "").unwrap();
+    world.executable = Arc::new(move || Ok(folder.join("kinhin.exe")));
+}

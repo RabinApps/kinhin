@@ -16,6 +16,14 @@ pub(crate) struct ProvisionScript {
     pub(crate) text: Vec<u8>,
 }
 
+/// Where the script at `path` is, if an image can be made with it. `~` in it is `home`.
+///
+/// # Errors
+/// When it is missing, unreadable, too large or empty.
+pub fn find_script(os: &dyn Os, path: &str, home: &Path) -> Result<PathBuf, ImageError> {
+    ProvisionScript::read(os, path, home).map(|script| script.path)
+}
+
 impl ProvisionScript {
     /// The script at `path`, where `~` is `home`.
     pub(crate) fn read(os: &dyn Os, path: &str, home: &Path) -> Result<Self, ImageError> {
@@ -35,7 +43,9 @@ impl ProvisionScript {
         }
         let text = read_bounded(os, &place, MAX_BYTES).map_err(|error| unusable(error.to_string()))?;
         if text.trim_ascii().is_empty() {
-            return Err(unusable("script is empty".to_owned()));
+            return Err(ImageError::EmptyProvisionScript {
+                path: place.display().to_string(),
+            });
         }
         Ok(Self { path: place, text })
     }

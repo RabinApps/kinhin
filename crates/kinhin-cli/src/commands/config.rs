@@ -1,4 +1,4 @@
-//! `config`: the first config file, and moving one to another machine. `ConfigCommands.swift`.
+//! `config`: the first config file, checking it, and moving one to another version or machine. `ConfigCommands.swift`.
 
 use std::fs;
 use std::io::{Error, ErrorKind};
@@ -10,18 +10,20 @@ use kinhin_core::state_file::read_bounded;
 use kinhin_core::{Error as FileError, host};
 use kinhin_daemon::{ImportPlan, MAX_IMPORT_BYTES, SetupError, TransferError, Workshop};
 use kinhin_domain::counted;
-use kinhin_schema::rpc::{FleetStatus, VmPhase, VmRecord};
+use kinhin_schema::rpc::{ConfigValidation, FleetStatus, VmPhase, VmRecord};
 use tokio::task::spawn_blocking;
 
 use super::control::refused;
 use crate::arguments::ConfigCommand;
-use crate::failure::{Failure, NEEDS_ATTENTION, USAGE};
+use crate::failure::{CONFIG, Failure, NEEDS_ATTENTION, USAGE};
 use crate::output::Output;
 use crate::process::{Input, Machine};
 
 pub(super) async fn run(machine: Machine, command: ConfigCommand, output: &mut Output) -> Result<u8, Failure> {
     match command {
         ConfigCommand::Init { force } => init(machine, force, output).await,
+        ConfigCommand::Validate { file, json } => validate(machine, file, json, output).await,
+        ConfigCommand::Migrate { write } => migrate(machine, write, output).await,
         ConfigCommand::Export { file, force } => export(machine, file, force, output).await,
         ConfigCommand::Import { file, yes } => import(machine, file, yes, output).await,
         ConfigCommand::Reload { yes } => reload(machine, yes, output).await,
@@ -40,6 +42,78 @@ async fn init(machine: Machine, force: bool, output: &mut Output) -> Result<u8, 
         output.print(&format!("next: set your repo in {path}, then `kinhin auth set`"));
     } else {
         output.print(&format!("config already exists at {path} (use --force to overwrite)"));
+    }
+    Ok(0)
+}
+
+/// Checks `file`, or the config of this machine. `ConfigCommands.runValidate`.
+async fn validate(machine: Machine, file: Option<PathBuf>, json: bool, output: &mut Output) -> Result<u8, Failure> {
+    let file = file.map(|file| machine.working_directory.join(file).components().collect());
+    let (workshop, _) = machine.workshop()?;
+    let work = spawn_blocking(move || {
+        let file: PathBuf = file.unwrap_or_else(|| workshop.paths.config());
+        workshop.validate_file(&file)
+    });
+    let found = work.await.map_err(SetupError::from).map_err(Failure::from);
+    found.and_then(|found| show_validation(&found, json, output))
+}
+
+fn show_validation(found: &ConfigValidation, json: bool, output: &mut Output) -> Result<u8, Failure> {
+    if json {
+        output.print_json(found);
+        return Ok(if found.valid { 0 } else { CONFIG });
+    }
+    if let Some(error) = &found.error {
+        return Err(Failure::new(error.clone(), CONFIG));
+    }
+    output.print(&summary(found));
+    for note in found.notes.iter().flatten() {
+        output.note(&format!("note: {note}"));
+    }
+    Ok(0)
+}
+
+/// `ConfigCommands.validate`
+fn summary(found: &ConfigValidation) -> String {
+    let accounts = found.accounts.iter();
+    let accounts = accounts.map(|account| format!("{} ({}, {})", account.name, account.forge, account.scope));
+    format!(
+        "config OK: {}: {} account(s) — {}; labels {}; {} runtime route(s)",
+        found.path,
+        found.accounts.len(),
+        accounts.collect::<Vec<_>>().join(", "),
+        found.labels.join(","),
+        found.runtime_routes
+    )
+}
+
+/// Translates the old keys. Without `write` it only shows the result. `ConfigCommands.migrate`.
+async fn migrate(machine: Machine, write: bool, output: &mut Output) -> Result<u8, Failure> {
+    let (workshop, _) = machine.workshop()?;
+    let plan = workshop.plan_migration().await?;
+    for change in &plan.changes {
+        output.note(&format!("migrated: {change}"));
+    }
+    for warning in &plan.warnings {
+        output.warn(warning);
+    }
+    if plan.changes.is_empty() {
+        // Swift also says that nothing is old when it had to leave an old key.
+        output.note(if plan.warnings.is_empty() {
+            "config already uses the current schema; nothing to migrate"
+        } else {
+            "nothing was migrated"
+        });
+    } else if write {
+        let (path, backup) = (plan.path.clone(), plan.backup.clone());
+        workshop.write_migration(plan).await?;
+        output.print(&format!(
+            "wrote {} (original kept at {})",
+            path.display(),
+            backup.display()
+        ));
+    } else {
+        output.print(plan.text.strip_suffix('\n').unwrap_or(&plan.text));
     }
     Ok(0)
 }

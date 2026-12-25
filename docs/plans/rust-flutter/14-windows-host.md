@@ -14,8 +14,8 @@ Run the fleet on a Windows host in **Docker** and in **host mode**, and ship the
 |---|---|
 | Docker provider (from [05](05-runtimes-images.md)) | Reused, running Linux containers through Docker Desktop |
 | Host provider (from [05](05-runtimes-images.md)) | Extended: Windows runner agents, process tree and paths |
-| Credential backend: Credential Manager | From [03](03-core-config-state.md), done. It is closed to a network logon, so a daemon started by a task or service must log on with the user's password, or run while the user is signed in |
-| Windows service and named-pipe RPC | New in `kinhin-daemon` |
+| Credential backend: Credential Manager | From [03](03-core-config-state.md), done. It is closed to a network logon, so the daemon runs while the user is signed in |
+| Windows service and named-pipe RPC | New in `kinhin-daemon`. The service is a task of the Task Scheduler for the signed-in user ([08](08-cli.md#the-daemon-on-windows)) |
 
 ## Interfaces and contracts
 - RPC is identical. The transport is a named pipe whose ACL equals the Unix socket's `0600` rule. Config lives under `%LOCALAPPDATA%`.
@@ -53,4 +53,4 @@ New platform; beta first. Rollback is not shipping.
 - [ ] Every Windows cell of the e2e matrix in [test-strategy.md](test-strategy.md) passes, happy and unhappy.
 - [ ] Docs for Windows hosts written, with host mode's lack of isolation stated.
 
-**Open questions:** Windows containers (Windows Server images) after Linux containers; Docker Engine without Docker Desktop; whether the daemon runs as a service account or as the signed-in user, which decides what host jobs and Docker Desktop can reach.
+**Open questions:** Windows containers (Windows Server images) after Linux containers; Docker Engine without Docker Desktop.

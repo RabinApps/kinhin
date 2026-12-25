@@ -107,7 +107,11 @@ pub async fn update_to(
 ) -> (Result<(), UpdateError>, Vec<Progress>) {
     let mut steps = Vec::new();
     let mut on_progress = |step| steps.push(step);
-    let done = updater.install(release, cancel, &mut on_progress).await;
+    let done = async {
+        let package = updater.download(release, cancel, &mut on_progress).await?;
+        updater.install(package, cancel, &mut on_progress).await
+    };
+    let done = done.await;
     (done, steps)
 }
 

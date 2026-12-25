@@ -214,23 +214,11 @@ fn the_unit_follows_xdg_config_home() {
             xdg_config_home: Some(config.into()),
             ..world.host()
         };
-        InstalledDaemon::new(host).unwrap().is_installed()
+        InstalledDaemon::new(host).is_installed()
     };
     let config = world.folder.path().join("cfg");
     write(&config.join("systemd/user/kinhin.service"), UNIT);
     assert!(is_installed(&config));
     // A relative one does not count.
     assert!(!is_installed(Path::new("cfg")));
-}
-
-#[test]
-fn windows_has_no_service_yet() {
-    let refused = InstalledDaemon::new(World::new(Platform::Windows).host());
-    let error = refused.err().unwrap();
-    assert!(
-        error
-            .to_string()
-            .starts_with("kinhin cannot run as a service on Windows yet")
-    );
-    assert_eq!(error.category(), ErrorCategory::Runtime);
 }

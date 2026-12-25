@@ -14,7 +14,8 @@ use kinhin_core::host;
 #[cfg(unix)]
 use kinhin_daemon::JobOutput;
 use kinhin_daemon::{
-    HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine, WantedContainers, Workshop,
+    CommandLineTools, HostAgentSource, ImageFound, Outside, RunnerFeeds, SwapGate, TartImage, ThisMachine,
+    WantedContainers, Workshop,
 };
 use kinhin_domain::{
     AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RepoRoute,
@@ -294,6 +295,54 @@ async fn the_doctor_asks_apples_container() {
     machine.path = None;
     machine.home = folder.join("nobody");
     assert_eq!(machine.examine_container(Some(&config), any).await.is_some(), is_mac);
+}
+
+/// `CLTProbeTests`
+#[tokio::test]
+async fn the_doctor_asks_for_the_command_line_tools() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let runner = Arc::new(FakeRunner::new());
+    let receipt = "package-id: com.apple.pkg.CLTools_Executables\nversion: 26.6.0.0.1781586589\nvolume: /\n";
+    let receipts = [
+        Reply::Missing,
+        Reply::fails(1, "No receipt"),
+        Reply::says("version:\n"),
+        Reply::says(receipt),
+        Reply::says(receipt),
+        Reply::says(receipt),
+    ];
+    runner.on("--pkg-info=com.apple.pkg.CLTools_Executables", receipts);
+    let folder = "/Library/Developer/CommandLineTools\n";
+    runner.on("-p", [Reply::fails(2, "error"), Reply::says("\n"), Reply::says(folder)]);
+    let machine = this_machine(&world, &workshop, runner.clone());
+    let linux = HostFacts {
+        os: HostOs::Linux,
+        ..host::facts()
+    };
+    let mac = HostFacts {
+        os: HostOs::MacOs,
+        ..linux
+    };
+    assert_eq!(machine.command_line_tools(&linux).await, None);
+    assert_eq!(runner.calls().len(), 0);
+    let installed = CommandLineTools::Installed {
+        version: "26.6.0".to_owned(),
+        system: mac.os_version,
+    };
+    for expected in [
+        CommandLineTools::Missing,
+        CommandLineTools::Missing,
+        CommandLineTools::Missing,
+        CommandLineTools::Unselected,
+        CommandLineTools::Unselected,
+        installed,
+    ] {
+        assert_eq!(machine.command_line_tools(&mac).await, Some(expected));
+    }
+    let is_mac = cfg!(target_os = "macos");
+    runner.on("--pkg-info=com.apple.pkg.CLTools_Executables", [Reply::says("")]);
+    assert_eq!(machine.examine_command_line_tools().await.is_some(), is_mac);
 }
 
 /// The Tart parts of `SetupStatusComputerTests`, and what an engine gets.
@@ -630,4 +679,89 @@ async fn a_forge_lists_what_a_token_sees() {
         .mount(&server)
         .await;
     assert_eq!(ask().await, Ok(Some(vec!["acme/api".to_owned()])));
+}
+
+/// The doctor's row about the task that starts the daemon, which only Windows has.
+#[tokio::test]
+async fn the_doctor_asks_windows_about_the_task() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let look = async |os, runner: FakeRunner| {
+        let mut machine = this_machine(&world, &workshop, Arc::new(runner));
+        machine.facts.os = os;
+        machine.environment = [("SystemRoot".to_owned(), "windows".to_owned())].into();
+        machine.examine_daemon_task().await.map(|row| (row.ok, row.detail))
+    };
+    assert_eq!(look(HostOs::Linux, FakeRunner::new()).await, None);
+    let (ok, detail) = look(HostOs::Windows, FakeRunner::new()).await.unwrap();
+    assert!(ok && detail.starts_with("not installed"), "{detail}");
+    std::fs::write(world.folder.path().join("daemon-service.json"), "{}").unwrap();
+
+    let who = || Reply::says("\"pc\\me\",\"S-1-5-21-1\"\r\n");
+    let ended = |result: &str| {
+        Reply::says(format!(
+            "\"PC\",\"x\",\"N/A\",\"x\",\"x\",\"x\",\"{result}\",\"me\"\r\n"
+        ))
+    };
+    let task = |xml: &str| Reply::says(xml);
+    for (who, state, xml, ok, text) in [
+        (who(), ended("267009"), task(""), true, "the scheduled task runs"),
+        (
+            who(),
+            ended("1"),
+            task(""),
+            false,
+            "the scheduled task does not run (last result 1)",
+        ),
+        (who(), ended("?"), task(""), false, "the scheduled task does not run —"),
+        (
+            who(),
+            ended("0"),
+            task("<Settings><Enabled>false</Enabled></Settings>"),
+            false,
+            "the scheduled task is switched off",
+        ),
+        (
+            who(),
+            Reply::fails(1, "no"),
+            task(""),
+            false,
+            "the scheduled task is gone",
+        ),
+        (
+            who(),
+            Reply::Missing,
+            task(""),
+            false,
+            "could not ask the Task Scheduler: ",
+        ),
+        (
+            who(),
+            ended("0"),
+            Reply::Missing,
+            false,
+            "could not ask the Task Scheduler: ",
+        ),
+        (
+            Reply::Missing,
+            ended("0"),
+            task(""),
+            false,
+            "could not ask the Task Scheduler: ",
+        ),
+        (
+            task(""),
+            ended("0"),
+            task(""),
+            false,
+            "could not ask the Task Scheduler: Windows did not say",
+        ),
+    ] {
+        let runner = FakeRunner::new();
+        runner.on("/user", [who]);
+        runner.on("/V", [state]);
+        runner.on("/XML", [xml]);
+        let (is_ok, detail) = look(HostOs::Windows, runner).await.unwrap();
+        assert!(is_ok == ok && detail.starts_with(text), "{detail}");
+    }
 }

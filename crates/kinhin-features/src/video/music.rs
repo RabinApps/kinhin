@@ -12,7 +12,7 @@ mod service;
 mod track;
 
 pub use address::{Lookup, SystemLookup};
-pub(super) use config::quoted;
+pub(crate) use config::quoted;
 pub use error::MusicError;
 pub use library::{MusicSource, SavedTrack};
 pub use listing::{MusicListing, MusicUse, SavedMusic, list_music};

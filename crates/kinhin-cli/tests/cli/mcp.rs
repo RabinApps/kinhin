@@ -302,11 +302,11 @@ async fn the_daemon_is_installed_as_the_command_does() {
         (on(Platform::Linux, BuildKind::Debug), why),
         (
             on(Platform::Windows, BuildKind::Release),
-            "kinhin cannot run as a service on Windows yet",
+            "kinhin-background.exe is missing",
         ),
     ] {
         let (text, is_error) = call(&mut world, "daemon_install", json!({})).await;
-        assert!(is_error && text.starts_with(why), "{text}");
+        assert!(is_error && text.contains(why), "{text}");
     }
     linux
         .runner

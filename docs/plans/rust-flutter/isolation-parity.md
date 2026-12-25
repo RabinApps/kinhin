@@ -163,7 +163,7 @@ makes their images with `kinhin image prepare --container`, which a Mac has run 
 | A wizard learns that `strict` refuses | `StrictRefusal` | Same, `strictRefusal` of `forge_probe` | all | no |
 | Doctor: Apple container | `kinhin doctor` | Same, `daemon/doctor/container.rs`. Not its Docker Hub cache, which is not there, nor its kernel and how it was installed | M | try |
 | Doctor: sandbox user | `kinhin doctor` | Same, `sandboxUser` | M | try |
-| Doctor: command line tools (`clt`) | `kinhin doctor` | Only named in `notChecked` | M | try |
+| Doctor: command line tools (`clt`) | `kinhin doctor` | A row, which is only bad while Tart is missing | M | try |
 
 ## Weaker than Swift
 

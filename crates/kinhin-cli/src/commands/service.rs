@@ -15,7 +15,7 @@ use crate::output::Output;
 use crate::process::{EndRequest, Machine, Service};
 
 /// How long a restart waits for instances that are still starting and for tasks.
-const DRAIN: Duration = Duration::from_mins(10);
+pub(super) const DRAIN: Duration = Duration::from_mins(10);
 
 /// Runs `command` until it is done, or until the user asks it to end: then it puts back what it held.
 pub(super) async fn run(machine: Machine, command: ServiceCommand, output: &mut Output) -> Result<u8, Failure> {
@@ -43,11 +43,7 @@ pub(super) async fn run(machine: Machine, command: ServiceCommand, output: &mut 
             }
             ServiceCommand::Restart { force } => {
                 let patience = Patience::new((!force).then_some(DRAIN));
-                let done = match daemon.restart(&client, patience, &cancel).await? {
-                    Some(version) => format!("daemon restarted (version {version})"),
-                    None => "daemon restarted".to_owned(),
-                };
-                output.print(&done);
+                output.print(&restarted(daemon.restart(&client, patience, &cancel).await?));
             }
             ServiceCommand::Uninstall => {
                 daemon.uninstall(&cancel).await?;
@@ -69,6 +65,14 @@ pub(super) async fn run(machine: Machine, command: ServiceCommand, output: &mut 
         }
         Err(Stopped::Abandoned) => Ok(CANCELLED),
     }
+}
+
+/// What to say about a new daemon of this version.
+pub(super) fn restarted(version: Option<String>) -> String {
+    version.map_or_else(
+        || "daemon restarted".to_owned(),
+        |version| format!("daemon restarted (version {version})"),
+    )
 }
 
 /// Installs the daemon, and prints only warnings.

@@ -2,7 +2,7 @@
 
 use std::time::SystemTime;
 
-use kinhin_daemon::{Client, Error, Room, SetupError};
+use kinhin_daemon::{Cleanup, Client, Error, Orphans, Room, SetupError};
 use kinhin_schema::Timestamp;
 use kinhin_schema::rpc::{EtaStatus, FleetStatus};
 use serde::Serialize;
@@ -98,7 +98,7 @@ pub(super) async fn run(machine: Machine, format: Format, output: &mut Output) -
         }
         None => {
             output.print("daemon: not running");
-            show_room(machine, output)?;
+            show_the_rest(machine, client, output).await?;
         }
     }
     Ok(if fleet.is_some() { 0 } else { NEEDS_ATTENTION })
@@ -118,8 +118,8 @@ async fn warn_about_another_version(machine: &Machine, output: &mut Output) {
     }
 }
 
-/// Without a daemon nobody else says how many instances there is room for, or that the config is wrong.
-fn show_room(machine: Machine, output: &mut Output) -> Result<(), Failure> {
+/// Without a daemon nobody else says how many instances there is room for, that the config is wrong, and what still runs.
+async fn show_the_rest(machine: Machine, daemon: Client, output: &mut Output) -> Result<(), Failure> {
     let (workshop, _) = machine.workshop()?;
     match workshop.config() {
         Ok(config) => workshop
@@ -130,7 +130,42 @@ fn show_room(machine: Machine, output: &mut Output) -> Result<(), Failure> {
         Err(SetupError::NoConfig(_)) => {}
         Err(error) => output.warn(&format!("could not read the config ({error}); capacity is not shown")),
     }
+    match (Cleanup { workshop, daemon }).orphans().await {
+        Ok(orphans) => {
+            for line in lines_of(&orphans) {
+                output.print(&line);
+            }
+            for why in &orphans.unseen {
+                output.warn(why);
+            }
+        }
+        // That is no reason to say less about the daemon.
+        Err(error) => output.warn(&format!(
+            "could not check for orphaned instances: {}",
+            error.into_reason()
+        )),
+    }
     Ok(())
+}
+
+/// The instances that no daemon manages, below a title. `RunCommands.orphanScan`, which goes by the name alone, and
+/// `CleanupCommand.outsideOrphans`.
+fn lines_of(orphans: &Orphans) -> Vec<String> {
+    let instances = orphans.instances.iter().map(|found| {
+        let outside = if found.keeps_runner_outside {
+            ", its runner is on this machine"
+        } else {
+            ""
+        };
+        format!("  {}  {}{outside}", found.name, found.runtime.as_str())
+    });
+    let scratch = orphans.scratch_vms.iter();
+    let scratch = scratch.map(|name| format!("  {name}  of an image that is being made, or was"));
+    let strays = orphans.strays.iter();
+    let strays = strays.map(|name| format!("  {name}  (no record says that kinhin made it)"));
+    let rows: Vec<_> = instances.chain(scratch).chain(strays).collect();
+    let title = (!rows.is_empty()).then(|| "orphaned kinhin instances (daemon not managing them):".to_owned());
+    title.into_iter().chain(rows).collect()
 }
 
 fn room(room: &Room) -> Vec<String> {

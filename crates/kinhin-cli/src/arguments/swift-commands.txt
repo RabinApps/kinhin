@@ -1,0 +1,118 @@
+# The commands, aliases and flags of CommandCatalog.swift. In parentheses: other names. `=`: takes a value, `=?`: may take one.
+config: --force
+config init: --force
+config validate: --json
+config reload:
+config migrate: --write
+config export: --force
+config import: --yes
+auth:
+auth set: --github --gitea --forgejo --gitlab --buildkite --azuredevops --bitbucket --account= --token-stdin --token=
+auth add: --github --gitea --forgejo --gitlab --buildkite --azuredevops --bitbucket --scope= --instance= --token-stdin --token=
+auth list: --json
+auth remove:
+auth repair:
+auth status: --github --gitea --forgejo --gitlab --buildkite --azuredevops --bitbucket --account= --json --quiet,-q
+auth clear: --github --gitea --forgejo --gitlab --buildkite --azuredevops --bitbucket --account=
+doctor: --json --bundle=? --check-tokens --quiet,-q
+setup:
+setup status: --json --quiet,-q
+setup repair:
+setup repair host-agent:
+setup repair docker: --method= --yes
+setup repair container:
+setup repair tart:
+setup-status: --json --quiet,-q
+runtimes: --json --no-health
+runtimes route:
+runtimes route add: --consent
+runtimes route remove:
+runtimes size: --pool= --cpu= --memory= --json
+image:
+image prepare: --provision-script= --image= --all --project= --ref= --container --pool= --clean-builder --docker --platform= --container-image= --docker-image= --linux --target= --iso= --from=? --runner-version= --timeout= --source=
+image list (ls): --json --runtime=
+image delete (rm): --yes
+image prune: --yes
+image digest: --ref=
+image update: --check --apply --image= --all
+image rollback: --image=
+toolchains: --json --project= --ref=
+toolchains add: --pool=
+toolchains detect: --json --write --force
+toolchains inspect: --json --project= --ref=
+toolchains list-images:
+toolchains prune: --dry-run
+toolchains helper: --linux
+mobile:
+mobile init: --framework= --ci= --force --dry-run
+start:
+daemon:
+daemon install:
+daemon restart:
+daemon uninstall:
+status: --json --quiet,-q
+pause: --json --quiet,-q
+resume: --json --quiet,-q
+stop: --json --quiet,-q
+logs: -n=
+watch:
+pipeline (pipelines): --job= --step= --log --follow,-f --watch --json
+jobs: --running --queued --forge= --watch --json
+queue: --forge= --watch --json
+queue next: --at=
+queue clear:
+requeue: --yes
+skip: --yes
+heal: --json --quiet,-q
+heal approve:
+heal dismiss:
+telemetry: --json --quiet,-q
+alerts:
+alerts test: --webhook=
+alerts set-token: --token-stdin
+sandbox:
+sandbox setup: --users= --dry-run --verify
+sandbox install: --users= --dry-run --verify
+sandbox uninstall: --dry-run
+sandbox status: --json --quiet,-q
+sandbox allow-own-user:
+sandbox refuse-own-user:
+task:
+task add: --run= --cron= --timezone= --every= --isolation= --runtime= --image= --profile= --timeout= --retries= --concurrency= --missed= --env= --secret= --env-secret= --network= --inspect-tls --artifact= --no-notify --json
+task analyze: --json
+task check: --timeout= --json
+task list: --json
+task run: --json
+task logs: --run= --tail= --json
+task history: --limit= --json
+task enable: --json
+task disable: --json
+task set-secret: --token-stdin --from-file=
+task secrets:
+cleanup: --vms --image --cache --all --yes --json
+bench: --quick --thorough --iterations= --runtime= --toolchains= --all-toolchains --include-host --network= --project= --keep --force --yes --json
+reset: --scope= --yes
+video:
+video init: --dir= --workflow --ci= --runs-on= --image=
+video list: --dir= --json
+video build: --dir= --theme= --format= --captions= --caption-style= --music= --fast --scene= --watch --quality= --fps= --runtime= --image= --on-fleet --ref= --ci=
+video validate: --dir= --all --runtime= --image=
+video theme:
+video theme list: --dir= --json
+video theme new: --dir= --from=
+video record: --window= --seconds= --out= --pointer= --list-windows --json
+video music:
+video music search: --limit= --min-seconds= --max-seconds= --license= --json
+video music preview:
+video music add: --dir= --video= --volume= --license= --no-config
+video music list: --dir= --json
+workflow:
+workflow test: --job= --list --lenient --json
+workflow route: --job= --pool= --dry-run --json --consent
+support (sponsor):
+issue: --print --json
+mcp:
+update: --check --force --version=
+version (--version, -v):
+keychain-verify (--keychain-verify):
+help (--help, -h):

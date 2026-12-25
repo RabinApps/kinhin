@@ -8,6 +8,7 @@ use std::time::Duration;
 use kinhin_core::os::SystemOs;
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_daemon::{DaemonLock, lock_path};
+use kinhin_domain::HostOs;
 use kinhin_testkit::command::Reply;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::unbounded_channel;
@@ -326,7 +327,9 @@ async fn a_wrong_command_line_is_refused_before_anything_starts() {
 
 /// A machine with a Docker that works and has no images.
 fn with_docker() -> World {
-    let world = crate::image::world(CONFIG);
+    let mut world = crate::image::world(CONFIG);
+    // Docker on Windows would also be asked which containers it runs.
+    world.tools.facts.os = HostOs::Linux;
     // It still can be run. Some systems take an empty file for a script that works.
     let docker = world.folder.path().join(format!("docker{EXE_SUFFIX}"));
     fs::write(docker, "#!/bin/sh\nexit 1\n").unwrap();

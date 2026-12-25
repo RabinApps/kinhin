@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use kinhin_core::command::TIMED_OUT;
 use kinhin_core::host::ARCH;
+use kinhin_core::os::SystemOs;
 use kinhin_domain::{CategorizedError, ErrorCategory, ForgeId, LinuxPlatform, ToolchainsConfig};
-use kinhin_images::{DockerBake, ImageError};
+use kinhin_images::{DockerBake, ImageError, find_script};
 use kinhin_testkit::command::Reply;
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::path;
@@ -202,6 +203,21 @@ async fn a_script_that_cannot_run_is_found_before_anything_starts() {
         assert!(error.contains(&expected), "{error}");
     }
     assert!(bench.docker.calls().is_empty());
+}
+
+#[test]
+fn a_script_can_be_looked_for_before() {
+    let home = tempfile::tempdir().unwrap();
+    let script = home.path().join("setup.sh");
+    fs::write(&script, "true\n").unwrap();
+    assert_eq!(find_script(&SystemOs, "~/setup.sh", home.path()).unwrap(), script);
+    fs::write(&script, "").unwrap();
+    let error = find_script(&SystemOs, "~/setup.sh", home.path()).unwrap_err();
+    let shown = script.display().to_string();
+    assert!(
+        matches!(&error, ImageError::EmptyProvisionScript { path } if *path == shown),
+        "{error}"
+    );
 }
 
 #[tokio::test]

@@ -250,6 +250,15 @@ Run this checklist on a fixture project before you trust a release:
 4. Trigger `mobile-release` with `lane: beta` against a test app and confirm the TestFlight or internal track build.
 5. Re-run `kinhin mobile init` and confirm existing files are kept.
 
+## kinhin in Rust
+
+The [early version in Rust](plans/rust-flutter/README.md) has the same command and writes the same files, byte for byte. What differs:
+
+- It looks at every path before it writes the first file. When a link in one of them leads out of the repository, nothing is written, not even the Gemfile.
+- A Gemfile with the line ends of Windows that has fastlane already is left alone.
+- A file is replaced in one step, so it is never half written.
+- It reads and searches within bounds: a project file of more than 16 MB is not looked at, and a Gemfile of more than 1 MB is an error.
+
 ## Sources
 
 Checked 2026-10-11. The versions and dates below are what those pages showed.

@@ -2,7 +2,7 @@
 //! `RuntimesCommand.swift`.
 
 mod route;
-mod show;
+pub(super) mod show;
 mod size;
 
 use kinhin_daemon::{Client, SetupError, Workshop};
@@ -42,7 +42,7 @@ pub(super) async fn document(workshop: &Workshop, looks: bool) -> Result<Value, 
 }
 
 /// Why the config file is of no use here.
-fn without_config(error: SetupError, code: u8) -> Failure {
+pub(super) fn without_config(error: SetupError, code: u8) -> Failure {
     let text = match error {
         SetupError::NoConfig(path) => format!("no config at {} — run: kinhin config init", path.display()),
         error => format!("config.yaml can't be used — {error}"),
@@ -56,7 +56,7 @@ fn unchangeable(error: SetupError) -> Failure {
 }
 
 /// Has a daemon that runs use the new config file. Returns whether it does, or `None` when none runs.
-async fn reload(client: &Client) -> Option<Result<(), String>> {
+pub(super) async fn reload(client: &Client) -> Option<Result<(), String>> {
     if !client.is_alive().await {
         return None;
     }

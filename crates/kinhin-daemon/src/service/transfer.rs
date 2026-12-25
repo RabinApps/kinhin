@@ -36,7 +36,7 @@ impl TransferError {
         Self::config(format!("config: the config to import is larger than {most} KB"))
     }
 
-    fn config(text: impl Into<String>) -> Self {
+    pub(super) fn config(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
             category: ErrorCategory::Config,
@@ -114,7 +114,7 @@ impl Workshop {
     }
 
     /// Does `work` away from the async threads.
-    async fn transfer<T: Send + 'static>(
+    pub(super) async fn transfer<T: Send + 'static>(
         &self,
         work: impl FnOnce(&Self) -> Result<T, TransferError> + Send + 'static,
     ) -> Result<T, TransferError> {
@@ -124,7 +124,7 @@ impl Workshop {
     }
 
     /// `error` without what it quotes of a secret.
-    fn untransferred(&self, error: &SetupError) -> TransferError {
+    pub(super) fn untransferred(&self, error: &SetupError) -> TransferError {
         TransferError {
             text: self.without_secrets(&error.to_string(), None),
             category: error.category(),
@@ -207,7 +207,7 @@ impl Workshop {
             is_unchanged: before == Some(text),
             text: text.to_owned(),
             path: self.paths.config(),
-            backup: self.paths.support().join("config.yaml.bak"),
+            backup: self.config_backup(),
             warnings: harmless(warnings),
             review: harmless(review(&config, host::OS)),
             without_token,
@@ -221,7 +221,7 @@ impl Workshop {
         // The new file would take the place of the link, and the one it leads to would silently be of no use any more.
         let found = self.os.symlink_metadata(&path);
         if found.is_ok_and(|found| found.kind == FileKind::Symlink) {
-            let text = format!("{} is a link, which an import does not replace", path.display());
+            let text = format!("{} is a link, which kinhin does not replace", path.display());
             return Err(TransferError::config(text));
         }
         match self.config_bytes() {
@@ -240,19 +240,29 @@ impl Workshop {
     }
 
     fn import(&self, plan: &ImportPlan) -> Result<(), TransferError> {
-        if self.current_config()? != plan.current {
-            return Err(TransferError::config(
-                "config.yaml was changed by someone else at the same moment, so nothing was imported. Try again",
-            ));
+        self.replace_config(plan.current.as_deref(), &plan.text, "imported")
+    }
+
+    /// Where the config is kept that another one replaces.
+    pub(super) fn config_backup(&self) -> PathBuf {
+        self.paths.support().join("config.yaml.bak")
+    }
+
+    /// Makes `new` the config file, if that still holds `current`, which is kept. `done` says what this was to do.
+    pub(super) fn replace_config(&self, current: Option<&[u8]>, new: &str, done: &str) -> Result<(), TransferError> {
+        if self.current_config()?.as_deref() != current {
+            return Err(TransferError::config(format!(
+                "config.yaml was changed by someone else at the same moment, so nothing was {done}. Try again"
+            )));
         }
         let os = &*self.os;
         let kept = create_private_directory(os, self.paths.support()).and_then(|()| {
-            let keep = |bytes: &Vec<u8>| write_private_file(os, bytes, &plan.backup);
-            plan.current.as_ref().map_or(Ok(()), keep)
+            let keep = |bytes: &[u8]| write_private_file(os, bytes, &self.config_backup());
+            current.map_or(Ok(()), keep)
         });
-        let written = kept.and_then(|()| write_private_file(os, plan.text.as_bytes(), &plan.path));
+        let written = kept.and_then(|()| write_private_file(os, new.as_bytes(), &self.paths.config()));
         written.map_err(|error| TransferError {
-            text: format!("nothing was imported: {error}"),
+            text: format!("nothing was {done}: {error}"),
             category: error.category(),
         })
     }

@@ -23,6 +23,12 @@ pub enum ImageError {
         /// Why not.
         why: String,
     },
+    /// There is nothing in it.
+    #[error("user provision script '{path}': script is empty")]
+    EmptyProvisionScript {
+        /// The script.
+        path: String,
+    },
     /// A release feed or a registry did not give a usable answer.
     #[error("runner release feed '{feed}' returned an unusable payload: {why}")]
     MalformedFeed {

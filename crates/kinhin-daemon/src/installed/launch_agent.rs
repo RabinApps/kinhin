@@ -12,7 +12,7 @@ use kinhin_domain::ShellResult;
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
-use super::{InstalledDaemon, MAX_FILE_BYTES, ServiceError, ServiceHost};
+use super::{InstalledDaemon, MAX_FILE_BYTES, ServiceError, ServiceHost, escaped};
 
 const LABEL: &str = "com.kinhin.daemon";
 /// The path, because a bare name would be looked for in the working directory or in PATH.
@@ -85,14 +85,6 @@ fn plist(binary: &str, logs: &Path, variables: &Variables) -> String {
 {variables}</dict>
 </plist>"#
     )
-}
-
-fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
 }
 
 /// The `EnvironmentVariables` of an agent, as far as they are text.

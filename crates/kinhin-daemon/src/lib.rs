@@ -109,19 +109,24 @@ pub use call::{
     Call, ConfigChange, ContainerAction, ContainerCall, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner,
     VideoCall,
 };
-pub use cleanup::{Cleanup, CleanupPlan, CleanupTargets, LeftInstance};
+pub use cleanup::{Cleanup, CleanupPlan, CleanupTargets, LeftInstance, Orphans};
 pub use client::{Client, document};
+pub use doctor::CommandLineTools;
 pub use error::Error;
 pub use fresh_tokens::{TokenRow, tokens_of_new_process};
 pub use handler::{Answer, Handler, Refusal};
-pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
+pub use installed::{
+    HandoffError, InstalledDaemon, Patience, ProgramInUse, ServiceError, ServiceHost, ServiceVariables, TartHome,
+    service_binary, service_variables,
+};
 pub use lock::DaemonLock;
 pub use machine_jobs::{JobOutput, SandboxPart};
 pub use reset::{RESET_WORD, Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
 pub use service::{
-    AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, Room, RuntimesOverview, TokenKey, TransferError,
+    AccountToken, ConfigExport, ConfigMigration, ImportPlan, MAX_IMPORT_BYTES, Room, RuntimesOverview, TokenKey,
+    TransferError,
 };
 pub use signals::EndRequests;
 pub use toolchains::{

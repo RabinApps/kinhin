@@ -31,7 +31,7 @@ RPC methods `bench_*`, `healing_*`, `telemetry_status`; task definitions in `con
 4. Telemetry and alerting. Exit: emitted metric and span names equal Swift. Test: OTel capture test.
 5. Cache and workflow test. Exit: parity on fixtures. Test: ported suites. The workflow test is done, in Docker and not on the machine itself ([what differs](../../workflow-testing.md#kinhin-in-rust)).
 6. Healing advisors. Exit: decisions equal Swift on recorded prompts (Ollama); Foundation Models decision implemented. Test: advisor tests.
-7. Benchmarks, mobile, video. Exit: each CLI entry produces the same artifacts. Test: `mobile-e2e.sh`, `video-check.sh`. Benchmarks are done ([what differs](../../benchmarks.md#kinhin-in-rust)). Video is done but for `record` ([what differs](../../videos-for-your-project.md#kinhin-in-rust)), and was not run with the real image yet.
+7. Benchmarks, mobile, video. Exit: each CLI entry produces the same artifacts. Test: `mobile-e2e.sh`, `video-check.sh`. Benchmarks are done ([what differs](../../benchmarks.md#kinhin-in-rust)). Video is done but for `record` ([what differs](../../videos-for-your-project.md#kinhin-in-rust)), and was not run with the real image yet. Mobile is done: its templates are files of the crate, and tests compare them with the Swift source and with what Swift wrote into `examples/` ([what differs](../../mobile-fastlane.md#kinhin-in-rust)).
 
 ### What exists
 

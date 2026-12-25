@@ -303,3 +303,21 @@ fn the_isolation_and_its_weak_places_are_shown() {
         ]
     );
 }
+
+/// A script that is fine is no news, but what Homebrew needs is always shown, as in Swift.
+#[test]
+fn the_tools_and_a_bad_script_have_a_row() {
+    let checks = json!({"checks": [
+        {"id": "clt", "title": "Command Line Tools", "ok": true, "detail": "version 26.1.0 — up to date"},
+        {"id": "docker-provision-script", "title": "Docker provision script", "ok": true, "detail": "script found: /a"},
+        {
+            "id": "image-provision-script-web", "title": "Image web provision script", "ok": false,
+            "detail": "/b is empty", "action": "repair_provision_script",
+        },
+    ]});
+    let expected = [
+        "  clt:        version 26.1.0 — up to date ✓",
+        "  script:     /b is empty ✗",
+    ];
+    assert_eq!(added(checks), expected);
+}

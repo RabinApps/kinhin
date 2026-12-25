@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use kinhin_core::clock::Clock;
 use kinhin_core::redact::LogRedactor;
-use kinhin_daemon::{Client, InstalledDaemon, ServiceError, Workshop};
+use kinhin_daemon::{Client, InstalledDaemon, Workshop};
 use kinhin_domain::Redactor;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
@@ -179,8 +179,8 @@ pub(super) struct Tools {
     client: Client,
     clock: Arc<dyn Clock>,
     workshop: Workshop,
-    /// The daemon as a service, and the program it would run, where there can be one.
-    daemon: Result<InstalledDaemon, ServiceError>,
+    /// The daemon as a service, and the program it would run, if it may.
+    daemon: InstalledDaemon,
     binary: Result<String, Failure>,
 }
 
@@ -266,10 +266,8 @@ impl Tools {
     async fn install(&self, output: &mut Output) -> Result<Value, Failure> {
         let binary = self.binary.as_ref();
         let binary = binary.map_err(|refused| Failure::new(refused.message.clone(), refused.code))?;
-        let daemon = self.daemon.as_ref();
-        let daemon = daemon.map_err(|error| Failure::new(error.to_string(), RUNTIME))?;
         let cancel = CancellationToken::new();
-        service::install(daemon, binary, self.workshop.clone(), &cancel, output).await?;
+        service::install(&self.daemon, binary, self.workshop.clone(), &cancel, output).await?;
         Ok(message("daemon installed and started"))
     }
 }

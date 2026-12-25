@@ -141,3 +141,39 @@ async fn a_daemon_that_does_not_say_how_it_is_stops_it() {
     assert_eq!(outcome.code, 4, "{outcome:?}");
     assert!(world.support().join("toolchain-cache/npm/file").exists());
 }
+
+/// `RunControlTests.testOrphanScanListsOnlyKinhinVMs`, `testOrphanScanReportsAFailingTartInsteadOfNoOrphans`
+#[tokio::test]
+async fn status_names_what_no_daemon_manages() {
+    const OUTSIDE: &str = "kinhin-1797000000-00000002";
+    const SCRATCH: &str = "kinhin-prepare-tmp-1797000000-00000004";
+    let world = mac(&["vm", RUNNER, OUTSIDE, SCRATCH, "kinhin-db"], "");
+    let record = |name: &str, runtime: &str, is_outside: bool| {
+        json!({
+            "id": name, "phase": "busy", "createdAt": 0, "updatedAt": 0, "runtime": runtime, "outsideRunner": is_outside,
+        })
+    };
+    let records = json!([record(RUNNER, "tart", false), record(OUTSIDE, "tart", true)]);
+    world.write("state/fleet.json", &records.to_string());
+    let shown = world.run(&["status"]).await;
+    let expected = format!(
+        "orphaned kinhin instances (daemon not managing them):\n  {RUNNER}  tart\n  {OUTSIDE}  tart, its runner is on this \
+         machine\n  {SCRATCH}  of an image that is being made, or was\n  kinhin-db  (no record says that kinhin made it)\n"
+    );
+    assert_eq!((shown.code, shown.stderr.as_str()), (1, ""));
+    assert!(shown.stdout.ends_with(&expected), "{shown:?}");
+
+    // Without a config that uses Tart nobody looks for its VMs.
+    let world = World::new();
+    world.write("state/fleet.json", &json!([record(RUNNER, "tart", false)]).to_string());
+    let shown = world.run(&["status"]).await;
+    assert_eq!((shown.code, shown.stdout.as_str()), (1, "daemon: not running\n"));
+    let why = format!("warning: {RUNNER} may still be there: ");
+    assert!(shown.stderr.starts_with(&why), "{shown:?}");
+
+    world.write("state/fleet.json", "nonsense");
+    let shown = world.run(&["status"]).await;
+    assert_eq!((shown.code, shown.stdout.as_str()), (1, "daemon: not running\n"));
+    let why = "warning: could not check for orphaned instances: ";
+    assert!(shown.stderr.starts_with(why), "{shown:?}");
+}

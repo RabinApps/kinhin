@@ -69,6 +69,18 @@ impl Handoff {
 
     /// Reads and removes the one in `support`, so that it counts once. An old or unreadable one counts as none.
     pub(crate) fn take(os: &dyn Os, support: &Path, now: Timestamp, log: &Log) -> Option<Self> {
+        let handoff = Self::take_any(os, support, log)?;
+        (now.seconds_since(handoff.written_at.timestamp()) < LIFETIME).then_some(handoff)
+    }
+
+    /// Gives the one in `support` the date `now`, after work that may have taken longer than it lasts.
+    pub(crate) fn renew(os: &dyn Os, support: &Path, now: Timestamp, log: &Log) -> Result<(), Error> {
+        Self::take_any(os, support, log)
+            .map_or(Ok(()), |old| Self::new(old.paused, old.stopped, now).write(os, support))
+    }
+
+    /// Reads and removes the one in `support`, however old it is.
+    fn take_any(os: &dyn Os, support: &Path, log: &Log) -> Option<Self> {
         let read = match read_bounded(os, &file(support), MAX_BYTES) {
             Err(Error::Os(error)) if error.kind() == ErrorKind::NotFound => return None,
             Ok(bytes) => serde_json::from_slice::<Self>(&bytes).map_err(|error| error.to_string()),
@@ -76,7 +88,7 @@ impl Handoff {
         };
         Self::remove(os, support, log);
         match read {
-            Ok(handoff) => (now.seconds_since(handoff.written_at.timestamp()) < LIFETIME).then_some(handoff),
+            Ok(handoff) => Some(handoff),
             Err(why) => {
                 log.warn("daemon", &format!("ignoring an unreadable restart handoff: {why}"));
                 None

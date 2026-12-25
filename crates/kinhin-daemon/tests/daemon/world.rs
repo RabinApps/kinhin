@@ -18,9 +18,9 @@ use kinhin_core::log::{Log, LogOptions, LogWriter};
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
-    BoundedCache, Client, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error, FindProgram,
-    HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Repositories, RepositoryFile, Stream,
-    TartFindings, Terminal, ThisMachine, ToolInstaller, WantedContainers, Workshop,
+    BoundedCache, Client, CommandLineTools, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error,
+    FindProgram, HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Repositories,
+    RepositoryFile, Stream, TartFindings, Terminal, ThisMachine, ToolInstaller, WantedContainers, Workshop,
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
@@ -30,7 +30,7 @@ use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::{ContainerTool, HostAgent};
-use kinhin_schema::rpc::{FleetStatus, RpcMethod, RpcResponse};
+use kinhin_schema::rpc::{DoctorReplyCheck, FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::{FakeForge, FakeQueue};
@@ -281,6 +281,14 @@ impl Outside for TestOutside {
     fn container_tools(&self) -> Vec<ContainerTool> {
         assert!(!self.panics.load(Ordering::SeqCst), "the probe panics");
         self.container_tools.lock().unwrap().clone()
+    }
+
+    async fn examine_command_line_tools(&self) -> Option<CommandLineTools> {
+        None
+    }
+
+    async fn examine_daemon_task(&self) -> Option<DoctorReplyCheck> {
+        None
     }
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {

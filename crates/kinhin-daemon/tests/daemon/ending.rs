@@ -44,6 +44,18 @@ async fn a_daemon_that_is_still_starting_ends() {
     daemon.end().await.unwrap();
 }
 
+/// What the Task Scheduler of Windows cannot do. The client still gets its answer, and the instances stay.
+#[tokio::test]
+async fn a_client_can_ask_it_to_end() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let answer = daemon.client.command(RpcMethod::Shutdown, None).await.unwrap();
+    assert_eq!(answer.payload, None);
+    assert!(daemon.logged("a client asked the daemon to end"));
+    daemon.ended().await.unwrap();
+    assert!(world.file("fleet-running").exists());
+}
+
 /// A teardown that hangs must not keep the process: launchd would kill it.
 #[tokio::test]
 async fn an_engine_that_does_not_let_go_is_left_behind() {

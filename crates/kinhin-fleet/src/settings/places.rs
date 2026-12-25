@@ -2,7 +2,7 @@
 
 use kinhin_domain::RuntimeId;
 
-use super::Settings;
+use super::{Settings, labels};
 
 /// A runtime that takes jobs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,7 +15,33 @@ pub struct RuntimePlace {
     pub cap: Option<i64>,
 }
 
+/// The labels of one pool.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PoolLabels {
+    /// Those that say what it is.
+    pub labels: Vec<String>,
+    /// All that its runners register with: those, and the general names of `placement:`.
+    pub registered: Vec<String>,
+}
+
 impl Settings {
+    /// What a job can ask for to run on `runtime`: the labels of each pool there that takes jobs, those of its default one
+    /// first. The machine itself answers also when no route sends jobs to it yet, as if there were one.
+    #[must_use]
+    pub fn pool_labels(&self, runtime: RuntimeId) -> Vec<PoolLabels> {
+        if runtime == RuntimeId::Host {
+            let labels = labels::of_host(&self.fleet_labels);
+            let registered = labels.clone();
+            return vec![PoolLabels { labels, registered }];
+        }
+        let pools = self.pools.on(runtime).filter(|pool| pool.is_enabled);
+        let labels = pools.map(|pool| PoolLabels {
+            labels: pool.labels.clone(),
+            registered: pool.registered.clone(),
+        });
+        labels.collect()
+    }
+
     /// Every runtime that takes jobs, in the order of their names. The machine itself is among them also when its jobs wait
     /// because a route asks for an isolation that it cannot give.
     #[must_use]
@@ -72,6 +98,25 @@ mod tests {
             );
             assert!(place.labels.contains(&"self-hosted".to_owned()), "{place:?}");
         }
+    }
+
+    #[test]
+    fn each_pool_says_what_a_job_can_ask_for() {
+        let more = "container:
+  cpus: 1
+  memory_gb: 2
+  pools: {small: {default: true, image: a}, big: {image: b, labels: [gpu]}, off: {image: c, labels: [x], enabled: false}}
+runtimes: {default: appleContainer}
+";
+        let text = config(&gitea(more), HostOs::MacOs);
+        let fleet = Settings::on(HostOs::MacOs, &text, &host()).unwrap();
+        let of = |runtime| -> Vec<String> {
+            let pools = fleet.pool_labels(runtime).into_iter();
+            pools.filter_map(|pool| pool.labels.last().cloned()).collect()
+        };
+        assert_eq!(of(AppleContainer), ["kinhin-container-small", "kinhin-container-big"]);
+        assert_eq!(of(Docker).len(), 0);
+        assert_eq!(of(Host), ["kinhin-host"]);
     }
 
     #[test]

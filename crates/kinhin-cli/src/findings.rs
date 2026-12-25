@@ -5,7 +5,8 @@ mod runtimes;
 use kinhin_daemon::megabytes;
 use kinhin_domain::{HostFacts, HostOs, LinuxPlatform, counted};
 use kinhin_schema::rpc::{
-    DoctorReply, DoctorReplyAlertsWebhook, DoctorReplyCapacity, DoctorReplyDocker, DoctorReplySecurity,
+    DoctorReply, DoctorReplyAlertsWebhook, DoctorReplyCapacity, DoctorReplyCheck, DoctorReplyDocker,
+    DoctorReplySecurity,
 };
 
 /// How wide the names of the rows are.
@@ -29,11 +30,19 @@ impl Text {
 pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
     let mut text = Text(vec!["kinhin doctor".to_owned()]);
     machine(found, facts, &mut text);
+    for check in found.checks.iter().filter(|check| check.id == "clt") {
+        text.row("clt", &marked(check));
+    }
     // Swift does not show these two. Its daemon does not run without them.
     for (id, name) in [("config", "config"), ("daemon", "fleet")] {
         for check in found.checks.iter().filter(|check| check.id == id) {
-            text.row(name, &format!("{} {}", check.detail, if check.ok { "✓" } else { "✗" }));
+            text.row(name, &marked(check));
         }
+    }
+    // Nor these. It only shows them in `setup status`, and one that is fine is no news.
+    let is_script = |check: &&DoctorReplyCheck| check.action.as_deref() == Some("repair_provision_script");
+    for check in found.checks.iter().filter(is_script) {
+        text.row("script", &marked(check));
     }
     if let Some(found) = &found.tart {
         runtimes::tart(found, &mut text);
@@ -81,6 +90,10 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
     // Swift looks at all of it. A gap must not look like good news.
     text.row("not checked", &found.not_checked.join(", "));
     text.0.join("\n")
+}
+
+fn marked(check: &DoctorReplyCheck) -> String {
+    format!("{} {}", check.detail, if check.ok { "✓" } else { "✗" })
 }
 
 fn machine(found: &DoctorReply, facts: &HostFacts, text: &mut Text) {

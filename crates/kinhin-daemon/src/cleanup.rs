@@ -37,6 +37,19 @@ pub struct LeftInstance {
     pub keeps_runner_outside: bool,
 }
 
+/// The instances that are there although no daemon manages them. A fleet in a terminal has its own among them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Orphans {
+    /// Those that kinhin made, by name.
+    pub instances: Vec<LeftInstance>,
+    /// The VMs in which an image is made, or was when that broke off.
+    pub scratch_vms: Vec<String>,
+    /// Those that have such a name, but no record says that kinhin made them.
+    pub strays: Vec<String>,
+    /// For each that has a record and that nobody could look for, a sentence that says why.
+    pub unseen: Vec<String>,
+}
+
 /// What a cleanup would remove.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CleanupPlan {
@@ -118,6 +131,15 @@ pub struct Cleanup {
 }
 
 impl Cleanup {
+    /// What there is while no daemon runs. It only looks. `RunCommands.orphanScan`
+    ///
+    /// # Errors
+    /// When the records of the instances cannot be read.
+    pub async fn orphans(&self) -> Result<Orphans, Refusal> {
+        let (config, _) = self.workshop.outlined().await;
+        self.look_for_orphans(config.as_ref()).await
+    }
+
     /// What a cleanup would remove. It only looks.
     ///
     /// # Errors

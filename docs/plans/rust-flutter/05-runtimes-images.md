@@ -107,13 +107,13 @@ What it does otherwise than Swift:
 - `image prepare --project` is refused by name. The engine makes those images itself ([below](#images-for-single-projects-in-rust)).
 - `prepare` pulls the version of the base that the registry has at that moment and records it. When the registry does not answer it takes the tag, says
   so in the log, and records no version.
-- `image prepare --linux` needs `--from` or `--iso`. Swift also makes a VM without a system, and has a menu of images.
+- `image prepare --linux` needs `--from` or `--iso`. Swift also makes a VM without a system. `--from` without a name shows the same menu of images as there.
 - With `--iso` the VM has a window, and the command waits until it is shut down.
 - The size of an image counts blocks in full that it shares with others, so removing one can free less.
 - `image prepare --image NAME` and `--all` make the images of `images:`, from which the engine starts VMs ([below](#tart-in-rust)).
 - An image that is not on this Mac is looked for a second time, with a new list, before an alert says so: it may just have been replaced.
 
-There is no `--runner-version`.
+There is no `--runner-version`: in Swift it does nothing ([bugs](swift-bugs.md)).
 
 ### Images for single projects in Rust
 

@@ -127,7 +127,7 @@ async fn what_makes_no_sense_makes_no_image() {
         ),
         (&["--platform", "arm64"], "--docker|--container"),
         (&["--linux", "--from", "a/b"], "--target <NAME>"),
-        (&["--linux", "--target", "a"], "--from <IMAGE>|--iso <PATH>"),
+        (&["--linux", "--target", "a"], "--from [<IMAGE>]|--iso <PATH>"),
         (
             &["--linux", "--target=", "--from", "a/b"],
             "--target \"\" is not usable: must not be empty",
@@ -160,6 +160,10 @@ async fn what_makes_no_sense_makes_no_image() {
     world.tools.facts.os = HostOs::Linux;
     let text = "Tart VMs only run on a Mac. To make the image of the Docker containers, add --docker";
     assert_eq!(prepare(&world, &[]).await, failed(2, text));
+    assert_eq!(
+        prepare(&world, &["--linux", "--target", "a", "--from"]).await,
+        failed(2, text)
+    );
     let text = "images for projects are made for Tart VMs, which only run on a Mac";
     assert_eq!(prepare(&world, &["--project", "a/b"]).await, failed(2, text));
 }
@@ -167,7 +171,7 @@ async fn what_makes_no_sense_makes_no_image() {
 /// `TartLinuxVMCreatorTests`
 #[tokio::test]
 async fn a_linux_vm_is_made_for_a_later_image() {
-    let world = mac(&["taken"], "");
+    let mut world = mac(&["taken"], "");
     let linux = ["image", "prepare", "--linux", "--target"];
     let text = "Linux VM ready: mine\nput the runner agents into an image made from it with:\n  kinhin image prepare \
                 --source mine\n";
@@ -180,6 +184,24 @@ async fn a_linux_vm_is_made_for_a_later_image() {
         .run(&[&linux[..], &["taken", "--from", "ghcr.io/me/linux:1"]].concat())
         .await;
     assert_eq!((taken.code, taken.stdout.as_str()), (4, ""));
+
+    // Without an image there are some to choose from.
+    let choose = [&linux[..], &["chosen", "--from"]].concat();
+    world.answers = "2\n".to_owned();
+    let made = world.run(&choose).await;
+    let menu = "Linux images for Tart, all with the user admin and the password admin:\n  \
+                1. Ubuntu (latest) — ghcr.io/cirruslabs/ubuntu:latest\n  \
+                2. Debian (latest) — ghcr.io/cirruslabs/debian:latest\n  \
+                3. Fedora (latest) — ghcr.io/cirruslabs/fedora:latest\nChoice [1-3]: ";
+    assert_eq!(made, printed(&format!("{menu}{}", text.replace("mine", "chosen"))));
+    assert!(has_call(&world, "clone ghcr.io/cirruslabs/debian:latest chosen"));
+    for answer in ["", "0\n", "4\n", "ubuntu\n"] {
+        world.answers = answer.to_owned();
+        let refused = world.run(&choose).await;
+        assert_eq!((refused.code, refused.stdout.as_str()), (2, menu), "{answer:?}");
+        let why = "kinhin: pick a number between 1 and 3, or name an image: --from IMAGE\n";
+        assert_eq!(refused.stderr, why);
+    }
 
     let installer = world.folder.path().join("linux.iso");
     std::fs::write(&installer, "").unwrap();

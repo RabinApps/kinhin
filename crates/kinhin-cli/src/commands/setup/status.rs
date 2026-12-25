@@ -1,8 +1,6 @@
 //! `setup status`, and `setup-status` as it was called first. `SetupStatusCommand.swift`.
 
-use kinhin_core::host;
 use kinhin_daemon::Workshop;
-use kinhin_domain::HostOs;
 use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck};
 use serde::Serialize;
 use serde_json::Value;
@@ -12,16 +10,12 @@ use crate::failure::{Failure, NEEDS_ATTENTION};
 use crate::output::Output;
 use crate::process::Machine;
 
-/// Rows of Swift's list that nobody can fill in yet. A gap must not look like good news.
-const NOT_CHECKED: &[&str] = &["host-agent", "docker-provision-script"];
-/// Those that only a Mac has.
-const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "image-provision-script"];
-
 /// What a new setup still lacks. `SetupStatus` in Swift, which has no `notChecked`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Checklist {
     checks: Vec<DoctorReplyCheck>,
+    /// A gap must not look like good news.
     not_checked: Vec<&'static str>,
     ready: bool,
 }
@@ -52,16 +46,18 @@ pub(crate) async fn document(workshop: &Workshop) -> Result<Value, Failure> {
     document.map_err(Failure::from)
 }
 
-fn not_checked(os: HostOs) -> Vec<&'static str> {
-    let of_a_mac = if os == HostOs::MacOs { NOT_CHECKED_ON_A_MAC } else { &[] };
-    [NOT_CHECKED, of_a_mac].concat()
+/// The rows of Swift's list that nobody could fill in: without a config that says so, or while it is refused, nobody knows
+/// what the machine itself has to have for host mode.
+fn not_checked(found: &DoctorReply) -> Vec<&'static str> {
+    let lacks_host = found.not_checked.iter().any(|name| name == "hostRuntime");
+    lacks_host.then_some("host-agent").into_iter().collect()
 }
 
 impl Checklist {
     fn new(found: DoctorReply) -> Self {
         Self {
+            not_checked: not_checked(&found),
             checks: found.checks,
-            not_checked: not_checked(host::facts().os),
             ready: found.ready,
         }
     }
@@ -180,7 +176,7 @@ mod tests {
         };
         Checklist {
             checks: vec![check],
-            not_checked: vec!["clt"],
+            not_checked: vec!["host-agent"],
             ready,
         }
     }
@@ -219,7 +215,7 @@ mod tests {
 
     #[test]
     fn the_verdict_says_where_to_look() {
-        let first = "  [✓] Something: found  → rename_me\nnot checked: clt\nready: ";
+        let first = "  [✓] Something: found  → rename_me\nnot checked: host-agent\nready: ";
         let ready = checklist(true, true);
         assert_eq!(ready.text(), format!("{first}yes — kinhin start when you're ready"));
         assert_eq!(ready.exit_code(), 0);
@@ -227,11 +223,5 @@ mod tests {
         assert_eq!(other.text(), format!("{first}no — kinhin doctor says why"));
         assert_eq!(other.exit_code(), 1);
         assert!(checklist(false, false).text().ends_with("\nready: no"));
-    }
-
-    #[test]
-    fn a_mac_has_more_that_nobody_looks_at() {
-        assert_eq!(not_checked(HostOs::Linux), NOT_CHECKED);
-        assert_eq!(not_checked(HostOs::MacOs).len(), 4);
     }
 }

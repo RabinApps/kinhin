@@ -46,13 +46,8 @@ fn the_exit_code_and_the_streams_are_those_of_the_command() {
     }
     // There is no service in this folder, so nothing is restarted.
     let (code, stdout, stderr) = kinhin(folder.path(), &["daemon", "restart"]);
-    let (expected, why) = if cfg!(windows) {
-        (4, "kinhin cannot run as a service on Windows yet")
-    } else {
-        (1, "no daemon is installed")
-    };
-    assert_eq!((code, stdout.as_str()), (Some(expected), ""));
-    assert!(stderr.starts_with(&format!("kinhin: {why}")), "{stderr}");
+    assert_eq!((code, stdout.as_str()), (Some(1), ""));
+    assert!(stderr.starts_with("kinhin: no daemon is installed"), "{stderr}");
 }
 
 /// The daemon starts this program again beside each runner on the machine itself.

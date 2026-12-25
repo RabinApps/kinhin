@@ -8,7 +8,7 @@ use kinhin_domain::{HostSandboxMode, InstanceId, InstanceNaming, Runtime, Runtim
 use kinhin_fleet::ImageSource as _;
 use kinhin_runtimes::InstanceLedger;
 
-use super::{Cleanup, CleanupPlan, Fleet, LeftInstance};
+use super::{Cleanup, CleanupPlan, Fleet, LeftInstance, Orphans};
 use crate::tasks::usual_docker;
 use crate::{Refusal, Workshop};
 
@@ -62,6 +62,15 @@ struct Survey {
 }
 
 impl Cleanup {
+    pub(super) async fn look_for_orphans(&self, config: Option<&Config>) -> Result<Orphans, Refusal> {
+        self.survey(config).await.map(|survey| Orphans {
+            instances: survey.owned.into_iter().map(|found| found.instance).collect(),
+            scratch_vms: survey.scratch_vms,
+            strays: survey.strays,
+            unseen: survey.unseen.into_iter().map(|(_, why)| why).collect(),
+        })
+    }
+
     pub(super) async fn look_at_instances(
         &self,
         config: Option<&Config>,

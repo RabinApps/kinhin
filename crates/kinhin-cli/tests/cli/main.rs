@@ -3,6 +3,7 @@
 
 mod alerts;
 mod auth;
+mod background;
 mod bare;
 mod bench;
 mod binary;
@@ -18,6 +19,7 @@ mod image;
 mod jobs;
 mod live;
 mod mcp;
+mod mobile;
 #[cfg(target_os = "linux")]
 mod outside;
 mod pipeline;
@@ -41,4 +43,5 @@ mod video;
 mod vm_image;
 mod watch;
 mod workflow;
+mod workflow_route;
 mod world;

@@ -40,6 +40,7 @@ pub use project::{
     is_project_key, plan_project_prune, project_image_base,
 };
 pub use registry::Registry;
+pub use script::find_script;
 pub use store::{BakedImage, BakedImages};
 pub use tart::{TartBake, TartBase, TartImages};
 pub use updates::{Candidate, ImageUpdates, UpdateStatus, container_image_key, docker_image_key};

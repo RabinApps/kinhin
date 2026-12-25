@@ -251,3 +251,63 @@ async fn work_that_breaks_down_is_an_error() {
     let error = workshop.export_config().await.unwrap_err();
     assert_eq!(error.category(), ErrorCategory::Runtime);
 }
+
+/// `ConfigMigratorTests`, for what the file adds to it
+#[tokio::test]
+async fn a_migration_keeps_the_config_it_replaces() {
+    let old =
+        format!("{CONFIG}toolchains:\n  cache: {{max_gb: 5}}\nalerts: {{webhooks: [{{name: chat, url: '{HOOK}'}}]}}\n");
+    let world = World::new();
+    world.configure(&old);
+    let (workshop, _) = world.workshop();
+    let plan = workshop.plan_migration().await.unwrap();
+    assert_eq!(plan.changes.len(), 1, "{:?}", plan.changes);
+    assert_eq!(plan.warnings, Vec::<String>::new());
+    assert!(
+        plan.text.contains("toolchain_cache:") && plan.text.contains(HOOK),
+        "{}",
+        plan.text
+    );
+    assert_eq!((config_of(&world), plan.backup.exists()), (old.clone(), false));
+    let (text, path, backup) = (plan.text.clone(), plan.path.clone(), plan.backup.clone());
+    assert_eq!(path, world.file("config.yaml"));
+    workshop.write_migration(plan.clone()).await.unwrap();
+    assert_eq!(config_of(&world), text);
+    assert_eq!(fs::read_to_string(&backup).unwrap(), old);
+
+    // Another time there is nothing to do, and what was planned before is not for this file.
+    let again = workshop.plan_migration().await.unwrap();
+    assert_eq!((again.changes.len(), &again.text), (0, &text));
+    let late = workshop.write_migration(plan).await.unwrap_err();
+    assert_config(&late, "nothing was migrated. Try again");
+    assert_eq!(fs::read_to_string(&backup).unwrap(), old);
+}
+
+#[tokio::test]
+async fn a_migration_says_what_is_still_wrong() {
+    let world = World::new();
+    let (workshop, _) = world.workshop();
+    // Neither knows its new place, nor would the rest load.
+    world.configure(&format!(
+        "{CONFIG}toolchains: {{cache: /big/cache}}\nnonsense: '{HOOK}'\n"
+    ));
+    let plan = workshop.plan_migration().await.unwrap();
+    let [warning] = &plan.warnings[..] else {
+        panic!("{:?}", plan.warnings);
+    };
+    assert!(
+        warning.starts_with("the migrated config does not validate yet: "),
+        "{warning}"
+    );
+    assert!(!warning.contains("T1"), "{warning}");
+
+    world.configure("a: [");
+    let error = workshop.plan_migration().await.unwrap_err();
+    assert_config(&error, "config is not valid YAML");
+    fs::remove_file(world.file("config.yaml")).unwrap();
+    let error = workshop.plan_migration().await.unwrap_err();
+    assert_config(&error, "config not found");
+    fs::write(world.file("config.yaml"), [0xff]).unwrap();
+    let error = workshop.plan_migration().await.unwrap_err();
+    assert_config(&error, "config could not be read");
+}

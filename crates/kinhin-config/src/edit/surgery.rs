@@ -81,13 +81,11 @@ impl Document {
     pub(super) fn read(text: &str) -> Result<Self, EditError> {
         let root = parse(text)?.filter(|root| matches!(**root, Node::Mapping(_)));
         let (root, spots) = root.zip(locate(text)).ok_or(EditError::NotAMapping)?;
-        // An added line ends as most lines do.
-        let is_windows = text.matches("\r\n").count() * 2 > text.matches('\n').count();
         Ok(Self {
             text: text.to_owned(),
             root,
             spots,
-            newline: if is_windows { "\r\n" } else { "\n" },
+            newline: newline(text),
             fresh: BTreeSet::new(),
         })
     }
@@ -191,6 +189,18 @@ impl Document {
         self.cut(place, false)
     }
 
+    /// The same as [`remove`](Self::remove), and returns the comments that went with it.
+    pub(super) fn take(&mut self, place: &[Step]) -> Result<Vec<String>, EditError> {
+        let removed = self
+            .removal(&self.find(place)?, true)
+            .map_or(0..0, |operation| operation.removed);
+        let comments = comments(&self.text).into_iter();
+        let gone = comments.filter(|(start, _)| removed.contains(start));
+        let gone = gone.map(|(start, _)| slice(&self.text, start, self.line_end(start)).trim_end().to_owned());
+        let gone = gone.collect();
+        self.remove(place).map(|()| gone)
+    }
+
     /// Whether there is an empty collection at `place`.
     pub(super) fn is_empty_at(&self, place: &[Step]) -> bool {
         let found = self.find(place).ok();
@@ -199,10 +209,17 @@ impl Document {
 
     fn cut(&mut self, place: &[Step], takes_comments: bool) -> Result<(), EditError> {
         let found = self.find(place)?;
-        if !found.missing.is_empty() {
-            return Ok(());
+        if found.missing.is_empty() {
+            let operation = self.removal(&found, takes_comments);
+            self.apply(place, operation)?;
         }
-        let operation = found.holder.as_ref().and_then(|holder| {
+        Ok(())
+    }
+
+    /// What to do to take away what was `found`. Nothing when it is not there, or cannot be cut out.
+    fn removal(&self, found: &Found, takes_comments: bool) -> Option<Operation> {
+        let holder = found.holder.as_ref().filter(|_| found.missing.is_empty());
+        holder.and_then(|holder| {
             let (removed, splices) = if holder.collection.is_flow() {
                 holder.cut_from_flow()
             } else {
@@ -215,8 +232,7 @@ impl Document {
                 part: None,
                 removed: if takes_comments { removed } else { 0..0 },
             })
-        });
-        self.apply(place, operation)
+        })
     }
 
     /// Gives the entry at `place` another key.
@@ -520,7 +536,7 @@ fn names(node: &Node) -> impl Iterator<Item = String> {
 }
 
 /// The value of the key `name`, with what `<<` merges in.
-fn value_of(node: &Node, name: &str) -> Option<Rc<Node>> {
+pub(super) fn value_of(node: &Node, name: &str) -> Option<Rc<Node>> {
     let entries = node.entries()?;
     let is_named = |(other, _): &Entry| other.text() == Some(name);
     entries.into_iter().rev().find(is_named).map(|(_, value)| value)
@@ -566,9 +582,15 @@ fn parent(path: &[usize]) -> Vec<usize> {
     path.iter().copied().take(path.len().saturating_sub(1)).collect()
 }
 
+/// The line break of an added line: the one that most lines of `text` have.
+pub(super) fn newline(text: &str) -> &'static str {
+    let is_windows = text.matches("\r\n").count() * 2 > text.matches('\n').count();
+    if is_windows { "\r\n" } else { "\n" }
+}
+
 /// Whether two documents hold the same. A pair of nodes is compared once, however many aliases lead to it: `seen` has
 /// those that are equal or end the comparison.
-fn is_equal(one: &Rc<Node>, other: &Rc<Node>, seen: &mut BTreeSet<(*const Node, *const Node)>) -> bool {
+pub(super) fn is_equal(one: &Rc<Node>, other: &Rc<Node>, seen: &mut BTreeSet<(*const Node, *const Node)>) -> bool {
     if !seen.insert((Rc::as_ptr(one), Rc::as_ptr(other))) {
         return true;
     }

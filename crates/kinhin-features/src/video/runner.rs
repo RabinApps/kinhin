@@ -456,8 +456,8 @@ mod tests {
     #[tokio::test]
     async fn a_folder_with_a_colon_is_refused_before_anything_runs() {
         let mut bench = Bench::new();
-        // Windows cannot make such a folder.
-        let folder = bench.rig.repository.folder().join("a:b");
+        // Windows cannot make such a folder, and takes one letter before a colon for a drive.
+        let folder = bench.rig.repository.folder().join("ab:c");
         bench.rig.repository = Repository::new(Arc::clone(&bench.rig.repository.os), &folder);
         let refused = VideoError::UnmountablePath(folder.display().to_string());
         assert_eq!(bench.plan("launch", None).await.unwrap_err(), refused);

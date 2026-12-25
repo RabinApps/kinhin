@@ -92,11 +92,19 @@ impl Workshop {
     /// # Errors
     /// When it cannot be made, or the file would not load with it. Nothing is changed then.
     pub async fn edit_config(&self, edit: Edit) -> Result<(), Refusal> {
+        self.edit_config_at_once(vec![edit]).await
+    }
+
+    /// Makes all `edits`, or none of them. As [`edit_config`](Self::edit_config).
+    ///
+    /// # Errors
+    /// As for that.
+    pub async fn edit_config_at_once(&self, edits: Vec<Edit>) -> Result<(), Refusal> {
         let change = move |workshop: &Self| {
             // Without a file `change_config` would make one.
             let changed = workshop.config_bytes().map_err(ChangeError::from).and_then(|_| {
                 let revision = workshop.config_revision();
-                workshop.change_config(&revision, &ConfigChange::Edits(vec![edit]))
+                workshop.change_config(&revision, &ConfigChange::Edits(edits))
             });
             let outcome = changed.map_err(|error| Refusal::new(workshop.without_secrets(&error.to_string(), None)));
             outcome.and_then(|outcome| saved(&outcome))

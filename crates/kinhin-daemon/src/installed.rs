@@ -1,14 +1,21 @@
 //! The daemon as a service of the user's, which runs at login and is started again when it ends: a `LaunchAgent` of launchd on
-//! macOS (`Daemon+LaunchAgent.swift`), a user unit of systemd on Linux (`Daemon+Systemd.swift`).
+//! macOS (`Daemon+LaunchAgent.swift`), a user unit of systemd on Linux (`Daemon+Systemd.swift`), a task of the Task Scheduler
+//! on Windows, which Swift does not have.
 //!
 //! It has the names that the Swift command gives it, so installing one kinhin puts it in the place of the other: only one
 //! daemon can look after a host.
 
 mod binary;
+mod error;
 mod launch_agent;
 mod restart;
+mod scheduler;
+mod settings;
 mod systemd;
+mod task;
+mod task_xml;
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -24,131 +31,21 @@ use kinhin_core::paths::{Paths, Platform};
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
-use kinhin_domain::{CategorizedError, ErrorCategory, ShellResult, counted};
+use kinhin_domain::ShellResult;
 use tokio_util::sync::CancellationToken;
 
+use crate::Client;
 pub use crate::handoff::HandoffError;
 pub use binary::service_binary;
 pub(crate) use binary::stable_path;
+pub use error::ServiceError;
 pub use launch_agent::TartHome;
-pub use restart::Patience;
+pub use restart::{Patience, ProgramInUse};
+pub use settings::{ServiceVariables, service_variables};
+pub(crate) use task::{TaskPlace, task_check};
 
 /// Far more than an agent or a unit takes.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
-
-/// Why the service was not installed, restarted or removed. `Daemon.DaemonError`.
-#[derive(Debug, thiserror::Error)]
-pub enum ServiceError {
-    /// This system has no service for it yet.
-    #[error(
-        "kinhin cannot run as a service on Windows yet: run `kinhin daemon` in a terminal, and leave that open for as long \
-         as the fleet should run"
-    )]
-    NoServiceOnWindows,
-    /// A service must not run this program. Holds why.
-    #[error("{0}")]
-    Refused(String),
-    /// Nothing is installed.
-    #[error("no daemon is installed — run `kinhin daemon install`")]
-    NotInstalled,
-    /// launchd still has the old agent, so the new one would not replace it.
-    #[error(
-        "could not stop the running daemon (launchctl bootout failed: {0}) — run `launchctl bootout \
-         gui/$(id -u)/com.kinhin.daemon` and retry"
-    )]
-    BootoutFailed(String),
-    /// launchd did not take the agent.
-    #[error("launchctl bootstrap failed: {0}")]
-    BootstrapFailed(String),
-    /// The service was started, but the daemon does not run.
-    #[error("launchctl bootstrapped the daemon but it is not healthy: {0}")]
-    StartFailed(String),
-    /// systemd did not start the unit. Holds the step and why.
-    #[error("systemd did not start the daemon: {0}")]
-    UnitFailed(String),
-    /// The path of the program holds characters that a systemd unit cannot carry.
-    #[error(
-        "systemd cannot run a program whose path has quotes, backslashes or control characters ({0:?}); install kinhin in \
-         another folder"
-    )]
-    UnusablePath(String),
-    /// The old daemon still runs.
-    #[error("could not restart the daemon for this build ({step} failed: {why})")]
-    RestartFailed {
-        /// The command that was to do it.
-        step: &'static str,
-        /// What it said.
-        why: String,
-    },
-    /// The drain ended with tasks that a restart would lose.
-    #[error(
-        "{} still going, so the daemon was not restarted — try again when they end, or `kinhin daemon restart --force` to \
-         cancel them",
-        counted(*.0, "task run is", "task runs are")
-    )]
-    TasksStillRunning(i64),
-    /// The drain ended while the daemon still did long work on the machine. Holds what.
-    #[error(
-        "the daemon is still busy with '{0}', so it was not restarted — try again when that has ended, or `kinhin daemon \
-         restart --force` to cancel it"
-    )]
-    WorkStillRunning(&'static str),
-    /// It was restarted, but no daemon answers. Holds the newest error in its log.
-    #[error(
-        "the daemon was restarted but did not answer afterwards, so it is not running.{} If it cannot read its tokens, run \
-         `kinhin auth repair`; `kinhin logs` shows more",
-        .0.as_ref().map(|error| format!(" The last daemon error: {error}.")).unwrap_or_default()
-    )]
-    NotAnswering(Option<String>),
-    /// A file of the service could not be written or removed.
-    #[error("could not change {}: {source}", path.display())]
-    File {
-        /// The file.
-        path: PathBuf,
-        /// Why.
-        source: kinhin_core::Error,
-    },
-    /// `launchctl` or `systemctl` did not run.
-    #[error(transparent)]
-    Command(CommandError),
-    /// What the user had set could not be written down for the new daemon.
-    #[error("could not hand the fleet over to the new daemon: {0}")]
-    Handoff(#[from] HandoffError),
-    /// The user asked to stop. What was held back runs again.
-    #[error("cancelled")]
-    Cancelled,
-}
-
-impl CategorizedError for ServiceError {
-    fn category(&self) -> ErrorCategory {
-        match self {
-            Self::NoServiceOnWindows
-            | Self::BootoutFailed(_)
-            | Self::BootstrapFailed(_)
-            | Self::StartFailed(_)
-            | Self::UnitFailed(_)
-            | Self::UnusablePath(_)
-            | Self::RestartFailed { .. }
-            | Self::TasksStillRunning(_)
-            | Self::WorkStillRunning(_)
-            | Self::NotAnswering(_)
-            | Self::Command(_) => ErrorCategory::Runtime,
-            // The command line, or what is on the disk.
-            Self::Refused(_) | Self::NotInstalled | Self::File { .. } | Self::Handoff(_) | Self::Cancelled => {
-                ErrorCategory::Other
-            }
-        }
-    }
-}
-
-impl From<CommandError> for ServiceError {
-    fn from(error: CommandError) -> Self {
-        match error {
-            CommandError::Cancelled => Self::Cancelled,
-            error => Self::Command(error),
-        }
-    }
-}
 
 /// What the service of this user is made with.
 pub struct ServiceHost {
@@ -164,11 +61,19 @@ pub struct ServiceHost {
     pub launch_agents: Option<OsString>,
     /// The value of `PATH`, where `systemctl` is.
     pub path: Option<OsString>,
+    /// `SystemRoot`: the folder of Windows, where `schtasks` is.
+    pub system_root: Option<OsString>,
+    /// The variables of this process. The task on Windows passes a few of them on.
+    pub environment: BTreeMap<String, String>,
+    /// The name of the task on Windows in the place of the usual one, so that a test never touches the user's own.
+    pub task: Option<String>,
+    /// Reaches the daemon, which on Windows only ends in order when it is asked over the RPC.
+    pub daemon: Client,
     /// The file system.
     pub os: Arc<dyn Os>,
     /// The date.
     pub clock: Arc<dyn Clock>,
-    /// Runs `launchctl` and `systemctl`.
+    /// Runs `launchctl`, `systemctl` and `schtasks`.
     pub runner: Arc<dyn CommandRunner>,
     /// The log of the process.
     pub log: Log,
@@ -181,6 +86,7 @@ pub struct ServiceHost {
 enum Manager {
     Launchd,
     Systemd,
+    TaskScheduler,
 }
 
 /// What was there before an install.
@@ -201,16 +107,14 @@ pub struct InstalledDaemon {
 
 impl InstalledDaemon {
     /// The service of this user. Nothing is read or changed yet.
-    ///
-    /// # Errors
-    /// [`ServiceError::NoServiceOnWindows`].
-    pub fn new(host: ServiceHost) -> Result<Self, ServiceError> {
+    #[must_use]
+    pub fn new(host: ServiceHost) -> Self {
         let (manager, file) = match host.platform {
             Platform::MacOs => (Manager::Launchd, launch_agent::file(&host)),
             Platform::Linux => (Manager::Systemd, systemd::file(&host)),
-            Platform::Windows => return Err(ServiceError::NoServiceOnWindows),
+            Platform::Windows => (Manager::TaskScheduler, task::file(host.paths.support())),
         };
-        Ok(Self { host, manager, file })
+        Self { host, manager, file }
     }
 
     /// Whether the file that describes it is there.
@@ -224,6 +128,7 @@ impl InstalledDaemon {
         match self.manager {
             Manager::Launchd => "LaunchAgent (com.kinhin.daemon)",
             Manager::Systemd => "service (kinhin.service)",
+            Manager::TaskScheduler => "scheduled task (kinhin-daemon)",
         }
     }
 
@@ -248,16 +153,21 @@ impl InstalledDaemon {
         cancel: &CancellationToken,
     ) -> Result<(), ServiceError> {
         let (text, name) = match self.manager {
-            Manager::Launchd => (self.agent(binary, tart_home), "launchagent"),
-            Manager::Systemd => (systemd::unit(binary)?, "systemd unit"),
+            Manager::Launchd => (self.agent(binary, tart_home).into_bytes(), "launchagent"),
+            Manager::Systemd => (systemd::unit(binary)?.into_bytes(), "systemd unit"),
+            Manager::TaskScheduler => (
+                self.task_settings(binary, cancel).await?,
+                "settings of the scheduled task",
+            ),
         };
         let before = self.before();
-        self.write_file(text.as_bytes())?;
+        self.write_file(&text)?;
         let written = format!("{name} written to {}", self.file.display());
         self.log().info("daemon", &written);
         let loaded = match self.manager {
             Manager::Launchd => self.load_agent(cancel).await,
             Manager::Systemd => self.load_unit(cancel).await,
+            Manager::TaskScheduler => self.load_task(cancel).await,
         };
         if loaded.is_err() {
             self.undo(before).await;
@@ -285,6 +195,7 @@ impl InstalledDaemon {
                     match self.manager {
                         Manager::Launchd => self.reload_agent(cancel).await,
                         Manager::Systemd => self.reload_unit(cancel).await,
+                        Manager::TaskScheduler => self.reload_task(cancel).await,
                     }
                     Ok(())
                 }
@@ -307,11 +218,12 @@ impl InstalledDaemon {
     /// matters. The instances and their jobs stay, for the next daemon.
     ///
     /// # Errors
-    /// When the file cannot be removed.
+    /// When the file or the task cannot be removed.
     pub async fn uninstall(&self, cancel: &CancellationToken) -> Result<(), ServiceError> {
         match self.manager {
             Manager::Launchd => self.uninstall_agent(cancel).await,
             Manager::Systemd => self.uninstall_unit(cancel).await,
+            Manager::TaskScheduler => self.uninstall_task(cancel).await,
         }
     }
 
@@ -365,4 +277,13 @@ impl InstalledDaemon {
             source,
         }
     }
+}
+
+/// `text` in an XML file, also between quotes.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }

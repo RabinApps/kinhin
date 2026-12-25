@@ -148,7 +148,7 @@ fn payload(document: &Value) -> Value {
     json!({"id": 1, "ok": true, "payload": payload})
 }
 
-struct Address(Arc<FakeDaemon>);
+pub struct Address(pub Arc<FakeDaemon>);
 
 pub fn client(daemon: &Arc<FakeDaemon>) -> Client {
     Client::over(Arc::new(Address(daemon.clone())))

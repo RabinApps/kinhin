@@ -11,9 +11,9 @@ use super::error::name_of;
 use super::{WorkflowDocument, WorkflowError};
 
 /// The largest file that is read, in bytes. GitHub takes half of it.
-const LARGEST: u64 = 1024 * 1024;
+pub(super) const LARGEST: u64 = 1024 * 1024;
 /// Where workflows are in a project.
-const FOLDER: [&str; 2] = [".github", "workflows"];
+pub(super) const FOLDER: [&str; 2] = [".github", "workflows"];
 /// The most files and folders that are copied into a container.
 const MOST_ENTRIES: usize = 1_000_000;
 /// The most bytes that are.
@@ -45,13 +45,10 @@ pub struct Reader<'a> {
 /// When there is none, or more than one.
 pub fn locate(os: &dyn Os, folder: &Path) -> Result<PathBuf, WorkflowError> {
     let folder = FOLDER.iter().fold(folder.to_owned(), |folder, name| folder.join(name));
-    let is_workflow = |path: &PathBuf| {
-        let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
-        extension == "yml" || extension == "yaml"
-    };
     // A folder that cannot be read has none either.
     let names = os.read_dir(&folder).unwrap_or_default();
-    let mut found: Vec<_> = names.iter().map(|name| folder.join(name)).filter(is_workflow).collect();
+    let mut found: Vec<_> = names.iter().map(|name| folder.join(name)).collect();
+    found.retain(|path| is_workflow(path));
     found.sort();
     match (found.pop(), found.is_empty()) {
         (Some(only), true) => Ok(only),
@@ -63,6 +60,13 @@ pub fn locate(os: &dyn Os, folder: &Path) -> Result<PathBuf, WorkflowError> {
         }
         (None, _) => Err(WorkflowError::NoneFound(folder.display().to_string())),
     }
+}
+
+/// Whether the file at `path` has the name of a workflow.
+#[must_use]
+pub fn is_workflow(path: &Path) -> bool {
+    let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
+    extension == "yml" || extension == "yaml"
 }
 
 impl Reader<'_> {

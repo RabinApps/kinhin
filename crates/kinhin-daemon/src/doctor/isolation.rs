@@ -12,10 +12,11 @@ use kinhin_features::sandbox::{Check, SandboxLimit, install_command};
 use kinhin_features::tasks::{Placement, RuntimeProblem, SandboxProblem, TaskProblem, placement};
 use kinhin_fleet::StrictRefusals;
 use kinhin_schema::rpc::{
-    DoctorReplyBlockedTask, DoctorReplyHostRuntime, DoctorReplySandbox, DoctorReplySecurity,
+    DoctorReplyBlockedTask, DoctorReplyCheck, DoctorReplyHostRuntime, DoctorReplySandbox, DoctorReplySecurity,
     DoctorReplySecurityIsolation, IsolationEngineCheck, IsolationUsers,
 };
 
+use super::check;
 use crate::DockerFindings;
 
 /// What was looked at for a config that loads.
@@ -47,6 +48,19 @@ pub(crate) struct HostFindings {
     pub(crate) refusal: Option<String>,
     /// Whether all their agents are installed, or why nobody can tell.
     pub(crate) has_agents: Result<bool, String>,
+}
+
+/// The same as a row. `SetupStatusComputer.hostAgentChecks`.
+pub(super) fn host_agent(found: &DoctorReplyHostRuntime) -> DoctorReplyCheck {
+    let (detail, action) = match found.state.as_str() {
+        "ready" => ("installed — host routes run repo code directly on this machine", None),
+        "missing" => (
+            "not all runner agents that the host routes need are installed",
+            Some("install_host_agent"),
+        ),
+        _ => (found.fix.as_deref().unwrap_or_default(), None),
+    };
+    check("host-agent", "Host runner agent", found.ok, detail, action)
 }
 
 pub(super) fn host_runtime(os: HostOs, config: &Config, found: &HostFindings) -> DoctorReplyHostRuntime {

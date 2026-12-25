@@ -70,7 +70,7 @@ fn is_inside(line: &str) -> bool {
 }
 
 /// `text` in the double quotes of YAML and JSON, whatever is in it.
-pub(in crate::video) fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let mut quoted = String::from("\"");
     for letter in text.chars() {
         // Writing to a string cannot fail.

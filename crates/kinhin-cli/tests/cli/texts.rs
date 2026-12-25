@@ -43,6 +43,7 @@ async fn the_help_says_that_this_is_an_early_version() {
         "update",
         "bench",
         "video",
+        "mobile",
         "workflow",
     ] {
         assert!(help.stdout.contains(&format!("\n  {command} ")), "{command}");

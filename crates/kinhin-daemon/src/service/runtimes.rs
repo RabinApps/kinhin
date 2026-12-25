@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use kinhin_config::{Config, Docker, LINUX_IMAGE, NewSize, resize};
 use kinhin_core::host;
 use kinhin_domain::{HostSandboxMode, LinuxPlatform, RuntimeHealth, RuntimeId};
-use kinhin_fleet::RuntimePlace;
+use kinhin_features::workflow::route::Offer;
+use kinhin_fleet::{PoolLabels, RuntimePlace};
 use tokio::task::spawn_blocking;
 
 use super::accounts::saved;
@@ -58,6 +59,18 @@ impl Workshop {
             default,
             health,
         })
+    }
+
+    /// Where a job of `config` runs that no route is about, and what one can ask for to run on `runtime`: the labels of each
+    /// pool there that takes jobs, the usual one first. The machine itself answers also when no route leads to it yet.
+    ///
+    /// # Errors
+    /// When this engine cannot serve `config`.
+    pub fn offers(&self, config: &Config, runtime: RuntimeId) -> Result<(RuntimeId, Vec<Offer>), SetupError> {
+        let settings = self.fleet_settings(config, &self.outside.resources())?;
+        let offers = settings.pool_labels(runtime).into_iter();
+        let offer = |PoolLabels { labels, registered }| Offer { labels, registered };
+        Ok((settings.default_runtime(), offers.map(offer).collect()))
     }
 
     async fn health_of_runtimes(&self, config: &Config, has_host: bool) -> BTreeMap<RuntimeId, RuntimeHealth> {

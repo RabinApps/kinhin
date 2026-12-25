@@ -65,7 +65,7 @@ pub use containers::{Container, InnerDocker, Pool};
 pub use cron::{CronError, CronExpression, CronField, CronFieldProblem};
 pub use detect::{Detection, Finding, MOST_FILE_BYTES, ProjectFiles, RepositoryFiles, XCODE_IMAGE, XcodeNeed, detect};
 pub use docker::{ContainerSandbox, Docker};
-pub use edit::{Edit, EditError, EntryList, LINUX_IMAGE, NewSize, Setting, Values, edit, resize};
+pub use edit::{Edit, EditError, EntryList, LINUX_IMAGE, Migration, NewSize, Setting, Values, edit, migrate, resize};
 pub use error::ConfigError;
 pub use eta::Eta;
 pub use facts::{Facts, FileId, HostProbe, expand_home};
@@ -82,6 +82,7 @@ pub use read_rules::ReadRules;
 pub use runtimes::{Route, Runtimes};
 pub use shown::{Document, RestoreError, Restored, Secrets, Shown};
 pub use storage::Storage;
+pub use tart_image::LINUX_VM_IMAGES;
 pub use task_draft::{ScheduleDraft, TaskDraft, duration_seconds};
 pub use tasks::{
     MissedRuns, SandboxProfile, Task, TaskConcurrency, TaskIsolation, TaskRuntime, TaskSchedule, TaskSecret,

@@ -5,6 +5,9 @@ mod bench;
 mod cleanup;
 mod fleet;
 mod image;
+mod mobile;
+#[cfg(test)]
+mod parity;
 mod runtimes;
 mod sandbox;
 mod task;
@@ -26,6 +29,7 @@ pub(crate) use bench::Benchmark;
 pub(crate) use cleanup::{CleanupArguments, CleanupParts};
 pub(crate) use fleet::{ForgeJobs, Jobs, Pipeline, QueueCommand, Shown};
 pub(crate) use image::{ImageCommand, Prepare};
+pub(crate) use mobile::{ChosenFramework, MobileCommand, StartMobile};
 pub(crate) use runtimes::{RouteCommand, Runtimes, RuntimesCommand, Size};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
@@ -35,7 +39,7 @@ pub(crate) use video::{
     AddMusic, Amount, BuildVideo, CheckVideo, ChosenCi, Ci, Look, MusicCommand, Project, RecordWindow, SearchMusic,
     ShowProject, StartVideo, ThemeCommand, VideoCommand,
 };
-pub(crate) use workflow::{TestWorkflow, WorkflowCommand};
+pub(crate) use workflow::{RouteWorkflow, TestWorkflow, WorkflowCommand};
 
 /// Run and control kinhin's fleet of CI runners.
 ///
@@ -181,7 +185,7 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: Option<AuthCommand>,
     },
-    /// Create the config file, or move it to another machine
+    /// Create the config file, check it, or move it to another machine
     #[command(args_conflicts_with_subcommands = true)]
     Config {
         /// Overwrite an existing config
@@ -194,7 +198,7 @@ pub(crate) enum Command {
     ///
     /// It shows what goes and asks twice. Exits 1 when something was left behind.
     Reset {
-        /// How much: config, daemon or all
+        /// How much: config, daemon or all, and on a Mac also sandbox
         #[arg(long)]
         scope: Option<String>,
         /// Do not ask
@@ -254,7 +258,12 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: Option<VideoCommand>,
     },
-    /// Run the jobs of a GitHub Actions workflow file on this machine
+    /// Set up fastlane store releases for a mobile app
+    Mobile {
+        #[command(subcommand)]
+        command: MobileCommand,
+    },
+    /// Run the jobs of a GitHub Actions workflow file on this machine, or route them to a runtime
     Workflow {
         #[command(subcommand)]
         command: WorkflowCommand,
@@ -381,6 +390,27 @@ pub(crate) enum ConfigCommand {
         #[arg(long)]
         force: bool,
     },
+    /// Check the config without starting anything
+    ///
+    /// Exits 3 when it does not load, or has no accounts yet.
+    Validate {
+        /// Check this file instead of the config of this machine
+        #[arg(allow_negative_numbers = true)]
+        file: Option<PathBuf>,
+        /// Machine-readable output on stdout
+        #[arg(long)]
+        json: bool,
+    },
+    /// Translate the keys of an older kinhin to those of this one
+    ///
+    /// These are `repo`, `gitea`, `forgejo`, `provision_script` and the cache in `toolchains`. Everything else stays as it
+    /// is, and so does each comment. The new config goes to standard output, and what became of the keys to standard
+    /// error.
+    Migrate {
+        /// Replace the config. It is kept as config.yaml.bak
+        #[arg(long)]
+        write: bool,
+    },
     /// Export the config for another machine
     ///
     /// Tokens are not in it. The address of a webhook gives access too, so it is cut out: write it in again before the
@@ -463,7 +493,8 @@ pub(crate) enum RepairTarget {
 /// What to do with the daemon as a service, which runs at login. `DaemonCommand` of the catalog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum ServiceCommand {
-    /// Install and start the daemon as a service of yours: with launchd on macOS, with systemd on Linux
+    /// Install and start the daemon as a service of yours: with launchd on macOS, with systemd on Linux, with the Task
+    /// Scheduler on Windows
     Install,
     /// Restart the installed daemon, draining first
     ///
@@ -529,10 +560,9 @@ impl Command {
             Self::Sandbox { command } => command.is_json(),
             Self::Task { command } => command.is_json(),
             Self::Video { command } => command.as_ref().is_some_and(VideoCommand::is_json),
-            Self::Workflow {
-                command: WorkflowCommand::Test(test),
-            } => test.json,
+            Self::Workflow { command } => command.is_json(),
             Self::Auth { command, .. } => command.as_ref().is_some_and(AuthCommand::is_json),
+            Self::Config { command, .. } => matches!(command, Some(ConfigCommand::Validate { json: true, .. })),
             Self::Daemon { .. }
             | Self::Start
             | Self::Logs { .. }
@@ -540,9 +570,9 @@ impl Command {
             | Self::Requeue(_)
             | Self::Skip(_)
             | Self::Mcp
+            | Self::Mobile { .. }
             | Self::Support
             | Self::Alerts { .. }
-            | Self::Config { .. }
             | Self::Reset { .. }
             | Self::KeychainVerify
             | Self::Version
