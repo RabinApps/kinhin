@@ -54,8 +54,9 @@ impl Bench {
         let program = self.agents().join(format!("{name}{EXE_SUFFIX}"));
         fs::create_dir_all(program.parent().unwrap()).unwrap();
         let own = env::current_exe().unwrap();
-        // The disk for short-lived files can be another one.
-        if !program.exists() && fs::hard_link(&own, &program).is_err() {
+        // The disk for short-lived files can be another one. macOS kills a program that starts just as its file gets another
+        // name, such as the next test, and copies without using space.
+        if !program.exists() && (cfg!(target_os = "macos") || fs::hard_link(&own, &program).is_err()) {
             fs::copy(own, &program).unwrap();
         }
         program

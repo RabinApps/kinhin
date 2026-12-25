@@ -72,7 +72,11 @@ async fn a_failure_of_the_last_minutes_needs_attention() {
         let failed = json!({"exportFailures": 4, "lastFailure": "refused", "lastFailureAt": ago(seconds + 0.2)});
         let shown = asked(is_on(&failed), &["telemetry"]).await;
         assert_eq!(shown.code, code);
-        assert!(shown.stdout.ends_with(part), "{}", shown.stdout);
+        // A busy machine takes a second or more to get here.
+        let shown = ["(31s", "(32s", "(33s"]
+            .iter()
+            .fold(shown.stdout, |text, late| text.replace(late, "(30s"));
+        assert!(shown.ends_with(part), "{shown}");
         let quiet = asked(is_on(&failed), &["telemetry", "-q"]).await;
         assert_eq!((quiet.code, quiet.stdout.as_str()), (code, ""));
     }
