@@ -6,6 +6,7 @@ import '../../../i18n/translations.g.dart';
 import '../../../models/task_template.dart';
 import '../../../rpc/rpc_failure.dart';
 import '../../../schema/background_job.dart';
+import '../../../schema/host_info.dart';
 import '../../../state/config_controller.dart';
 import '../../../state/host_controller.dart';
 import '../../../state/jobs_controller.dart';
@@ -126,19 +127,14 @@ class _TasksPageState extends State<TasksPage> {
           )
         else
           const EditTasksButton(kind: ButtonKind.primary),
-        if (context.read<JobsController>().canStart(JobKind.runCommand))
-          AppButton(t.runCommand, onPressed: () => showRunCommandSheet(context, host: host)),
+        // There is no sandbox for Windows.
+        if (host.system != HostSystem.windows && context.read<JobsController>().canStart(JobKind.runCommand))
+          AppButton(t.runCommand, onPressed: () => showRunCommandSheet(context)),
         if (tasks.canSave && TaskTemplate.of(host).isNotEmpty)
           AppButton(t.gallery.button, onPressed: _shell.showGallery),
       ],
     ];
-    final banners = _banners(
-      context,
-      tasks,
-      // Beside the open task there is no room for a button next to large text.
-      widthClass: split && MediaQuery.textScalerOf(context).scale(13) > 17 ? WidthClass.narrow : widthClass,
-      stopped: stopped,
-    );
+    final banners = _banners(context, tasks, widthClass: widthClass, stopped: stopped);
     final cards = [
       if (stopped)
         PlainCard(

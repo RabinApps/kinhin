@@ -36,12 +36,28 @@ void main() {
     expect(await jobs.start(image), '7');
     await jobs.start(const JobRequest(JobKind.installTool, arguments: {'runtime': 'tart', 'method': 'brew'}));
     await jobs.start(const JobRequest(JobKind.startContainerService, arguments: {'runtime': 'appleContainer'}));
+    await jobs.start(const JobRequest(JobKind.installSandbox));
+    await jobs.start(
+      const JobRequest(
+        JobKind.runCommand,
+        arguments: {
+          'arguments': ['/bin/sh', '-c', 'true'],
+          'timeoutSeconds': 60,
+        },
+      ),
+    );
     await jobs.cancel('7');
-    expect(daemon.calls.map((call) => call.$1), ['job_start', 'job_start', 'job_start', 'job_cancel']);
+    expect(daemon.calls.map((call) => call.$1), [...List.filled(5, 'job_start'), 'job_cancel']);
     expect(daemon.calls.map((call) => call.$2), [
       {'kind': 'prepare_image', 'runtime': 'docker', 'image': 'x'},
       {'kind': 'install', 'runtime': 'tart', 'method': 'brew'},
       {'kind': 'start_container_service'},
+      {'kind': 'install_sandbox'},
+      {
+        'kind': 'run_command',
+        'arguments': ['/bin/sh', '-c', 'true'],
+        'timeoutSeconds': 60,
+      },
       {'id': '7'},
     ]);
   });
@@ -51,6 +67,8 @@ void main() {
       JobKind.installTool,
       JobKind.startContainerService,
       JobKind.buildImage,
+      JobKind.installSandbox,
+      JobKind.runCommand,
     ]);
     await expectLater(jobs.start(const JobRequest(JobKind.makeVideo)), throwsA(isA<DaemonTooOld>()));
     expect(daemon.calls, isEmpty);

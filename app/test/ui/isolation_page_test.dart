@@ -7,6 +7,7 @@ import 'package:kinhin_app/client/fake/fake_isolation_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/desktop/fake_desktop.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/host_info.dart';
 import 'package:kinhin_app/state/shell_model.dart';
 import 'package:kinhin_app/ui/components/app_card.dart';
@@ -251,6 +252,30 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('installs what the sandbox engine lacks, and looks again', (tester) async {
+    final client = await _open(
+      tester,
+      prepare: (client) {
+        client.isolation.loseEngine();
+        client.jobs.onSucceeded.add((_) => client.isolation.becomeLinux());
+      },
+    );
+    await _tap(tester, _inCard(EngineCard, _button('Install')));
+    expect(client.jobs.requests.single.kind, JobKind.installSandbox);
+    expect(_inCard(EngineCard, _button('Install')), findsNothing, reason: 'it runs');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(_inCard(EngineCard, find.text('Done.')), findsOneWidget);
+    expect(_inRow('srt', '0.0.83 ✓'), findsOneWidget);
+  });
+
+  testWidgets('says why the install did not start', (tester) async {
+    final client = await _open(tester, prepare: (client) => client.isolation.loseEngine());
+    client.connection.failOnce = const DaemonRefused('an image is being made');
+    await _tap(tester, _inCard(EngineCard, _button('Install')));
+    expect(find.text("Couldn't start the install"), findsOneWidget);
+  });
+
   group('sandboxing as the own user', () {
     bool allowed(WidgetTester tester) => tester.widget<AppSwitch>(_inCard(OwnUserCard, find.byType(AppSwitch))).value;
 
@@ -484,6 +509,7 @@ void main() {
       for (final name in ['bubblewrap', 'socat', 'srt']) {
         expect(_inRow(name, 'not installed'), findsOneWidget);
       }
+      expect(_inCard(EngineCard, _button('Install')), findsNothing, reason: 'it takes root');
       await _tap(tester, _inCard(EngineCard, _button('Copy command')));
       expect(copied.single, startsWith('sudo apt-get install -y bubblewrap socat ripgrep'));
       await tester.pump(const Duration(seconds: 2));

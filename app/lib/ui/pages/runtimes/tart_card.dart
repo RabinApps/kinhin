@@ -8,6 +8,7 @@ import '../../../models/runtimes/capacity_draft.dart';
 import '../../../models/runtimes/idle_floors.dart';
 import '../../../schema/config_file.dart';
 import '../../../state/capacity_controller.dart';
+import '../../../state/job_places.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/basics.dart';
 import '../../components/choices.dart';
@@ -113,7 +114,7 @@ class TartSettings extends StatelessWidget {
               ),
           ],
         ),
-        JobPanel(RuntimesController.imagePlace(RuntimeId.tart, settings.image)),
+        JobPanel(JobPlaces.image(RuntimeId.tart, settings.image)),
         RowBox(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../i18n/translations.g.dart';
 import '../../../models/runtimes/base_images.dart';
 import '../../../schema/config_file.dart';
+import '../../../state/job_places.dart';
 import '../../../state/runtimes_controller.dart';
 import '../../components/job_panel.dart';
 import '../../components/terminal_command.dart';
@@ -95,7 +96,7 @@ class LinuxImageBox extends StatelessWidget {
               TerminalCommand(docker.imageCommand, why: words.image.byHand, name: image),
           ],
         ),
-        JobPanel(RuntimesController.imagePlace(runtime, image)),
+        JobPanel(JobPlaces.image(runtime, image)),
       ],
     );
   }

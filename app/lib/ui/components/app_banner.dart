@@ -26,6 +26,8 @@ class AppBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = Selectable(child: Words(message, style: Theme.of(context).textTheme.bodyMedium));
+    // Beside large text there is no room for buttons.
+    final isStacked = widthClass.isNarrow || MediaQuery.textScalerOf(context).scale(13) > 17;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -39,15 +41,15 @@ class AppBanner extends StatelessWidget {
         ),
         child: Row(
           spacing: 10,
-          crossAxisAlignment: widthClass.isNarrow ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          crossAxisAlignment: isStacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           children: [
             LineIconView(color == context.colors.accentText ? LineIcon.info : LineIcon.alert, color: color),
             Expanded(
-              child: widthClass.isNarrow
+              child: isStacked
                   ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [words, ?action])
                   : words,
             ),
-            if (!widthClass.isNarrow) ?action,
+            if (!isStacked) ?action,
           ],
         ),
       ),

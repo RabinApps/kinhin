@@ -3,6 +3,7 @@ import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/runtimes_status.dart';
+import 'package:kinhin_app/state/job_places.dart';
 import 'package:kinhin_app/state/jobs_controller.dart';
 import 'package:kinhin_app/state/runtimes_controller.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
@@ -67,12 +68,10 @@ void main() {
     for (final (request, place) in [
       (
         const JobRequest(JobKind.buildImage, arguments: {'runtime': 'docker', 'image': 'x'}),
-        RuntimesController.imagePlace(RuntimeId.docker, 'x'),
+        JobPlaces.image(RuntimeId.docker, 'x'),
       ),
-      (
-        const JobRequest(JobKind.installTool, arguments: {'runtime': 'tart'}),
-        RuntimesController.installPlace(RuntimeId.tart),
-      ),
+      (const JobRequest(JobKind.installTool, arguments: {'runtime': 'tart'}), JobPlaces.install(RuntimeId.tart)),
+      (const JobRequest(JobKind.installSandbox), JobPlaces.sandboxEngine),
     ]) {
       final id = await client.jobs.start(request);
       final (again, controller) = switch (JobsController(client.jobs, interval: Duration.zero)) {

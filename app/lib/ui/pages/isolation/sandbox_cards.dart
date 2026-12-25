@@ -2,6 +2,7 @@ import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/translations.g.dart';
+import '../../../state/job_places.dart';
 import '../../components/app_banner.dart';
 import '../../components/app_card.dart';
 import '../../components/app_row.dart';
@@ -10,6 +11,7 @@ import '../../components/choices.dart';
 import '../../components/code_box.dart';
 import '../../components/copy_button.dart';
 import '../../components/fields.dart';
+import '../../components/job_panel.dart';
 import '../../theme/colors.dart';
 import '../../theme/width_class.dart';
 import '../../words/common_words.dart';
@@ -120,6 +122,7 @@ class EngineCard extends StatelessWidget {
     this.checks, {
     super.key,
     required this.installCommand,
+    this.onInstall,
     required this.widthClass,
     required this.onMac,
   });
@@ -129,6 +132,9 @@ class EngineCard extends StatelessWidget {
 
   /// The command that installs what is missing; null when no command helps.
   final String? installCommand;
+
+  /// Installs what is missing; null where the user has to run the command.
+  final VoidCallback? onInstall;
 
   /// The window's class.
   final WidthClass widthClass;
@@ -152,12 +158,21 @@ class EngineCard extends StatelessWidget {
             widthClass: widthClass,
             color: colors.warn,
             action: switch (installCommand) {
-              final command? => CopyButton(command, label: t.copyCommand),
+              final command? => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (onInstall case final install?)
+                    AppButton(t.install, kind: ButtonKind.primary, small: true, onPressed: install),
+                  CopyButton(command, label: t.copyCommand),
+                ],
+              ),
               null => null,
             },
           ),
           if (installCommand case final command?) CodeBox(command),
         ],
+        const JobPanel(JobPlaces.sandboxEngine),
         for (final check in checks)
           AppRow(
             title: check.name,

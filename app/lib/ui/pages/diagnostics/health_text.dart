@@ -144,13 +144,11 @@ extension HealthText on Translations {
         CheckView(t.blockedTasks, [
           for (final task in blockedTasks) t.blockedTask(name: task.name, problem: task.problem),
         ], ok: false),
-      if (report.toolchainCache case final cache?)
-        CheckView(t.toolchainCache, [
-          if (cache.sharedButEmpty)
-            t.cachedEmpty(size: fileSize(cache.bytes))
-          else
-            t.cached(size: fileSize(cache.bytes)),
-        ], ok: cache.usable),
+      if (report.reply.toolchainCache case DoctorReplyToolchainCache(:final totalBytes, :final sharedWithRunners))
+        if (sharedWithRunners && totalBytes == 0)
+          CheckView(t.toolchainCache, [t.cachedEmpty(size: fileSize(totalBytes))], ok: false)
+        else
+          CheckView(t.toolchainCache, [t.cached(size: fileSize(totalBytes))], ok: true),
       for (final storage in report.storage) _storage(storage),
       if (report.registryCache case final cache?) _registryCache(cache),
       if (imageNotice case final notice? when notice.isNotEmpty) CheckView(t.projectImages, [notice], ok: true),

@@ -59,8 +59,8 @@ A subclass gives `fetch()` and performs its actions through `act()`. `WhileShown
 
 **Settings** go through `ConfigController`. A page builds a list of `ConfigEdit`s, and the daemon makes all of them or none, for the revision that the page was built from.
 
-**Long work** goes through `JobsController`, one job per place in the app, and `JobPanel` shows it. It goes on when the page or the app closes: Runtimes and the machine step of the wizard ask for the
-work that goes on (`look`) and show it again. A daemon that was started again does not know its old jobs, so they end as failed. `RpcJobsClient` learns from each answer whether the daemon has these
+**Long work** goes through `JobsController`, one job per place in the app, and `JobPanel` shows it. It goes on when the page or the app closes: Runtimes, Isolation, the sheet of a command and the machine step of the wizard ask for the
+work that goes on (`look`) and show it again, each kind at its place in `JobPlaces`. A daemon that was started again does not know its old jobs, so they end as failed. `RpcJobsClient` learns from each answer whether the daemon has these
 methods; for one that does not, the pages offer the command for a terminal.
 
 **Methods the daemon lacks:** `NotInDaemon` stands in for a client and fails every call with `DaemonTooOld`; the page then says "Update the daemon". The fake works, so the page can be

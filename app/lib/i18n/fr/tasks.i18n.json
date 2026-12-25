@@ -423,9 +423,8 @@
   },
   "command": {
     "title": "Exécuter une commande",
-    "subtitle": "S’exécute une fois, dans un nouveau bac à sable. Rien n’est planifié.",
+    "subtitle": "S’exécute une fois dans un bac à sable : dans un dossier vide, sans réseau ni accès à vos fichiers. Rien n’est planifié.",
     "command": "Commande",
-    "isolation": "Isolation",
     "timeout": "Délai d’expiration",
     "run": "Lancer"
   }

@@ -3271,6 +3271,12 @@ class Translations$isolation$engine$en {
   /// en: 'Sandboxed tasks can't start until everything below is ready.'
   String get notReady => 'Sandboxed tasks can\'t start until everything below is ready.';
 
+  /// en: 'Install'
+  String get install => 'Install';
+
+  /// en: 'Couldn't start the install'
+  String get installFailed => 'Couldn\'t start the install';
+
   /// en: 'Copy command'
   String get copyCommand => 'Copy command';
 
@@ -6615,14 +6621,12 @@ class Translations$tasks$command$en {
   /// en: 'Run a Command'
   String get title => 'Run a Command';
 
-  /// en: 'Runs once, in a fresh sandbox. Nothing is scheduled.'
-  String get subtitle => 'Runs once, in a fresh sandbox. Nothing is scheduled.';
+  /// en: 'Runs once in a sandbox: in an empty folder, without network or your files. Nothing is scheduled.'
+  String get subtitle =>
+      'Runs once in a sandbox: in an empty folder, without network or your files. Nothing is scheduled.';
 
   /// en: 'Command'
   String get command => 'Command';
-
-  /// en: 'Isolation'
-  String get isolation => 'Isolation';
 
   /// en: 'Timeout'
   String get timeout => 'Timeout';

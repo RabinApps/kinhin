@@ -417,9 +417,8 @@
   },
   "command": {
     "title": "Befehl ausführen",
-    "subtitle": "Läuft einmal, in einer neuen Sandbox. Es wird nichts geplant.",
+    "subtitle": "Läuft einmal in einer Sandbox: in einem leeren Ordner, ohne Netzwerk und ohne deine Dateien. Es wird nichts geplant.",
     "command": "Befehl",
-    "isolation": "Isolation",
     "timeout": "Zeitlimit",
     "run": "Ausführen"
   }

@@ -178,7 +178,7 @@ void main() {
     final report = await RpcKinhinClient(RecordedDaemon('ready')).diagnostics.doctor();
     expect(report.reply.docker!.state, 'broken');
     expect(report.reply.notChecked, contains('toolchainCache'));
-    expect(report.toolchainCache, isNull);
+    expect(report.reply.toolchainCache, isNull);
   });
 
   test('a method that was not ported means that the daemon is too old', () {

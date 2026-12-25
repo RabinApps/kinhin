@@ -423,9 +423,8 @@
   },
   "command": {
     "title": "Ejecutar un comando",
-    "subtitle": "Se ejecuta una vez, en un sandbox nuevo. No se programa nada.",
+    "subtitle": "Se ejecuta una vez en un sandbox: en una carpeta vacía, sin red ni acceso a tus archivos. No se programa nada.",
     "command": "Comando",
-    "isolation": "Aislamiento",
     "timeout": "Tiempo límite",
     "run": "Ejecutar"
   }

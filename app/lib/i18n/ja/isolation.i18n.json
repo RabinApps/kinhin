@@ -122,6 +122,8 @@
     "subtitle": "kinhin は、サンドボックスの構築に Anthropic のオープンソースの sandbox-runtime (srt、ベータ版) を使用します。",
     "missing": "以下のすべてをインストールするまで、サンドボックス内のタスクは開始できません。",
     "notReady": "以下のすべての準備が整うまで、サンドボックス内のタスクは開始できません。",
+    "install": "インストール",
+    "installFailed": "インストールを開始できませんでした",
     "copyCommand": "コマンドをコピー",
     "minimum": "{version} 以降が必要です",
     "seatbelt": "サンドボックスは Apple の Seatbelt を使用します。Apple はこれを非推奨としていますが、現在も提供しています。"

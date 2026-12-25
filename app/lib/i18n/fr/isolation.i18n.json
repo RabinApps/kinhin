@@ -122,6 +122,8 @@
     "subtitle": "kinhin utilise sandbox-runtime (srt), un projet open source d’Anthropic en bêta, pour construire le bac à sable.",
     "missing": "Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas installé.",
     "notReady": "Les tâches en bac à sable ne peuvent pas démarrer tant que tout ce qui suit n’est pas prêt.",
+    "install": "Installer",
+    "installFailed": "Impossible de lancer l’installation",
     "copyCommand": "Copier la commande",
     "minimum": "Nécessite {version} ou ultérieur",
     "seatbelt": "Les bacs à sable utilisent Seatbelt d’Apple, qu’Apple a déclaré obsolète mais fournit toujours."

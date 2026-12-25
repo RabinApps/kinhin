@@ -2712,6 +2712,10 @@ class _Translations$isolation$engine$he extends Translations$isolation$engine$en
   @override
   String get notReady => 'משימות בארגז חול לא יכולות להתחיל עד שכל מה שלמטה יהיה מוכן.';
   @override
+  String get install => 'התקנה';
+  @override
+  String get installFailed => 'לא ניתן היה להתחיל את ההתקנה';
+  @override
   String get copyCommand => 'העתקת הפקודה';
   @override
   String minimum({required Object version}) => 'נדרשת גרסה ${version} ומעלה';
@@ -5256,11 +5260,9 @@ class _Translations$tasks$command$he extends Translations$tasks$command$en {
   @override
   String get title => 'הרצת פקודה';
   @override
-  String get subtitle => 'רצה פעם אחת, בארגז חול חדש. שום דבר לא מתוזמן.';
+  String get subtitle => 'רצה פעם אחת בארגז חול: בתיקייה ריקה, בלי רשת ובלי גישה לקבצים שלך. שום דבר לא מתוזמן.';
   @override
   String get command => 'פקודה';
-  @override
-  String get isolation => 'בידוד';
   @override
   String get timeout => 'פסק זמן';
   @override

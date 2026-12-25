@@ -16,6 +16,7 @@ import 'package:kinhin_app/ui/components/basics.dart';
 import 'package:kinhin_app/ui/components/choices.dart';
 import 'package:kinhin_app/ui/components/copy_button.dart';
 import 'package:kinhin_app/ui/components/fields.dart';
+import 'package:kinhin_app/ui/components/job_panel.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -389,11 +390,13 @@ void main() {
       await tester.enterText(find.byType(EditableText), ' ./backup.sh ');
       await tester.pumpAndSettle();
       await _select(tester, '30 min', '1 h');
-      await _select(tester, 'Sandbox user', 'VM');
       await _tap(tester, _button('Run'));
       final request = client.jobs.requests.single;
       expect(request.kind, JobKind.runCommand);
-      expect(request.arguments, {'command': './backup.sh', 'runtime': 'tart', 'isolation': 'strict', 'timeout': '60m'});
+      expect(request.arguments, {
+        'arguments': ['/bin/sh', '-c', './backup.sh'],
+        'timeoutSeconds': 3600,
+      });
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(find.textContaining('Starting…\nDone.'), findsOneWidget);
@@ -409,7 +412,6 @@ void main() {
     testWidgets('says why it did not run', (tester) async {
       client.host.system = HostSystem.linux;
       await openSheet(tester, 'Run a Command…');
-      expect(find.text('Sandbox (you)'), findsAtLeast(1));
       await tester.enterText(find.byType(EditableText), 'true');
       await tester.pumpAndSettle();
       client.connection.failOnce = const DaemonRefused('bubblewrap is not installed');
@@ -417,10 +419,21 @@ void main() {
       expect(find.text("Couldn't run the command"), findsOneWidget);
     });
 
-    testWidgets('Windows runs it in Docker', (tester) async {
-      client.host.system = HostSystem.windows;
+    testWidgets('shows the command that went on while the app was closed', (tester) async {
+      client.jobs.output[JobKind.runCommand] = List.filled(50, 'copying');
+      await client.jobs.start(const JobRequest(JobKind.runCommand));
       await openSheet(tester, 'Run a Command…');
-      expect(find.descendant(of: find.byType(AppSheet), matching: find.text('Docker')), findsOneWidget);
+      expect(find.text('Working…'), findsOneWidget);
+      await _tap(tester, find.descendant(of: find.byType(JobPanel), matching: _button('Cancel')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Cancelled.'), findsOneWidget);
+    });
+
+    testWidgets('is not there on Windows, which has no sandbox', (tester) async {
+      client.host.system = HostSystem.windows;
+      await openApp(tester, client, size: tall, desktop: desktop);
+      await goTo(tester, Section.tasks);
+      expect(find.text('Run a Command…'), findsNothing);
     });
   });
 

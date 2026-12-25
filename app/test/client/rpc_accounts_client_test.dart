@@ -146,8 +146,15 @@ void main() {
     ]);
   });
 
-  test('knows what no daemon does yet', () {
-    expect(client.runtimes.pinImage('ghcr.io/a/b'), throwsA(isA<DaemonTooOld>()));
-    expect(channel.calls, isEmpty);
+  test('pins an image to the version that its registry has now', () async {
+    channel.answer = {'reference': 'ghcr.io/a/b@sha256:1', 'message': 'Pinned to sha256:1'};
+    final pinned = await client.runtimes.pinImage('ghcr.io/a/b');
+    expect((pinned.reference, pinned.message), ('ghcr.io/a/b@sha256:1', 'Pinned to sha256:1'));
+    expect(channel.calls, [
+      [
+        'pin_image',
+        {'reference': 'ghcr.io/a/b'},
+      ],
+    ]);
   });
 }

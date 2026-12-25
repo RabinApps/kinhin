@@ -417,9 +417,8 @@
   },
   "command": {
     "title": "Run a Command",
-    "subtitle": "Runs once, in a fresh sandbox. Nothing is scheduled.",
+    "subtitle": "Runs once in a sandbox: in an empty folder, without network or your files. Nothing is scheduled.",
     "command": "Command",
-    "isolation": "Isolation",
     "timeout": "Timeout",
     "run": "Run"
   }
