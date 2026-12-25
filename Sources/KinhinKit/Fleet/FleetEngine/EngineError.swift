@@ -38,6 +38,8 @@ public enum EngineError: LocalizedError, Sendable {
     /// a pull runs). The agent records it as deferred and gives the attempt back, so the fix is tried again after
     /// its cooldown.
     case healingDeferred(String)
+    /// A new config that would end running instances (see `FleetEngine.requireKeepsInstances`).
+    case reloadRefused(String)
     /// The healing agent is stopped with the fleet; nothing can be approved until it starts.
     case healingStopped
     /// A queued job id that is not in the queue (it may have started since the list was read).
@@ -80,6 +82,8 @@ public enum EngineError: LocalizedError, Sendable {
             return reason
         case .healingDeferred(let reason):
             return "deferred: \(reason)"
+        case .reloadRefused(let reason):
+            return reason
         case .healingStopped:
             return "the fleet is stopped; start it before approving a fix"
         }
