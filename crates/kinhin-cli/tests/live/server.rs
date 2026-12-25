@@ -149,23 +149,29 @@ impl Repository {
 
     /// The number of the last job `name`, 0 without one. Only Gitea says.
     pub fn newest(&self, name: &str) -> i64 {
-        let answer = self.ask("jobs?limit=50").unwrap_or_default();
-        let jobs = answer["jobs"].as_array().cloned().unwrap_or_default();
-        let ids = jobs
-            .iter()
-            .filter(|job| job["name"] == name)
-            .filter_map(|job| job["id"].as_i64());
-        ids.max().unwrap_or_default()
+        let last = self.last_listed(name);
+        last.and_then(|job| job["id"].as_i64()).unwrap_or_default()
+    }
+
+    /// The last job `name` as Gitea lists it. It lists the oldest first, 50 at once at most.
+    fn last_listed(&self, name: &str) -> Option<Value> {
+        let count = self.ask("jobs?limit=1").ok()?["total_count"].as_u64()?;
+        let last = count.div_ceil(50).max(1);
+        let pages = last.saturating_sub(1).max(1)..=last;
+        let pages = pages.map(|page| self.ask(&format!("jobs?limit=50&page={page}")).unwrap_or_default());
+        let jobs = pages.flat_map(|page| page["jobs"].as_array().cloned().unwrap_or_default());
+        jobs.filter(|job| job["name"] == name)
+            .max_by_key(|job| job["id"].as_i64())
     }
 
     fn listed_job(&self, name: &str) -> Job {
-        let answer = self.ask("jobs?limit=50").unwrap_or_default();
-        let jobs = answer["jobs"].as_array().cloned().unwrap_or_default();
-        let last = jobs
-            .iter()
-            .filter(|job| job["name"] == name)
-            .max_by_key(|job| job["id"].as_i64());
-        let text = |key: &str| last.and_then(|job| job[key].as_str()).unwrap_or_default().to_owned();
+        let last = self.last_listed(name);
+        let text = |key: &str| {
+            last.as_ref()
+                .and_then(|job| job[key].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
         Job {
             status: text("status"),
             conclusion: text("conclusion"),
