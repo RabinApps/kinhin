@@ -20,18 +20,12 @@ target_folder() {
     if command -v cygpath >/dev/null 2>&1; then cygpath -u "$folder"; else echo "$folder"; fi
 }
 
-# The CLI's file name is `kinhin-rs` until the crate is renamed (docs/plans/rust-flutter/11-packaging-release.md).
 built_cli() {
-    local folder suffix="" name
+    local folder suffix=""
     folder="$(target_folder)/release"
     [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]] && suffix=.exe
-    for name in kinhin kinhin-rs; do
-        if [[ -f "$folder/$name$suffix" ]]; then
-            echo "$folder/$name$suffix"
-            return
-        fi
-    done
-    return 1
+    [[ -f "$folder/kinhin$suffix" ]] || return 1
+    echo "$folder/kinhin$suffix"
 }
 
 # stamp_cargo <Cargo.toml> <version>: the version of every crate of the workspace, which the CLI and the daemon report.
@@ -82,7 +76,6 @@ check_cli() {
     fi
     case "$said" in
         "kinhin $VERSION") ;;
-        "kinhin-rs $VERSION") echo "    note: it calls itself kinhin-rs, until the crate is renamed" ;;
         *) die "$1 says '$said', not 'kinhin $VERSION'" ;;
     esac
 }

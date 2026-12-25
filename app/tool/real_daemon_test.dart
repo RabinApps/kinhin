@@ -1,6 +1,6 @@
 // Every change of config.yaml that the app can make, against a real daemon and a real file.
 //
-//   KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart      from app/, on Linux or macOS
+//   KINHIN_RS=<path of the Rust kinhin> flutter test tool/real_daemon_test.dart      from app/, on Linux or macOS
 //
 // Not part of `flutter test`, because it needs the daemon. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
