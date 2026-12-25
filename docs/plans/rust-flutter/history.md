@@ -47,3 +47,16 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - *Learned while testing:* two end-to-end tests timed out on a machine with less than 10 GB of free disk. That was kinhin's own disk reserve
   at work: it holds new instances back when space is short.
 - *Not tried yet:* the shortcut in the Shortcuts app and the tray's question on a real Mac.
+
+### 2026-12-25: the app asks the daemon for everything
+
+- **The last calls are connected** (`554e37b9`, `3b671ed3`). Videos, the full health report, containers and volumes, saved benchmark reports, the
+  Keychain repair and test alerts now come from the Rust daemon. All were tried with a real daemon on Linux.
+  *Not tried yet:* a finished video, and the Keychain repair on a Mac.
+- **The Health page hides no problem** (`81c872a2`). It left out failing checks that it had no section for, such as a provision script that does
+  not exist. It now shows each of them in the daemon's words, so a newer daemon can report something that the app has never heard of.
+- **The app's check on Windows froze without a log** (`e8f51b00`, `834c104a`), also beyond its own time limits. Since it runs in three steps, below
+  normal priority, and prints its log at the end instead of live, the tests run to their end in 14 minutes. Which of these helped is not known.
+  *Learned:* a guard against full memory or disk had changed nothing, and small steps show where something stands still when no log does.
+- *Learned:* recorded answers of a daemon grow old. One still said that the Rust daemon had no benchmarks, hours after it had them, and only the full
+  test run on GitHub noticed.
