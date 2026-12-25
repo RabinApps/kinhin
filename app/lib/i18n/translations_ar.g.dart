@@ -422,6 +422,8 @@ class _Translations$fleet$ar extends Translations$fleet$en {
   @override
   late final _Translations$fleet$notes$ar notes = _Translations$fleet$notes$ar._(_root);
   @override
+  late final _Translations$fleet$reloadConfig$ar reloadConfig = _Translations$fleet$reloadConfig$ar._(_root);
+  @override
   late final _Translations$fleet$deleteInstance$ar deleteInstance = _Translations$fleet$deleteInstance$ar._(_root);
   @override
   late final _Translations$fleet$summary$ar summary = _Translations$fleet$summary$ar._(_root);
@@ -2051,6 +2053,21 @@ class _Translations$fleet$notes$ar extends Translations$fleet$notes$en {
       'جرى تغيير config.yaml خارج التطبيق ولم يُستخدم بعد. لا يزال الأسطول يستخدم الإعدادات السابقة.';
   @override
   String get useConfig => 'استخدام الإعدادات الجديدة';
+}
+
+// Path: fleet.reloadConfig
+class _Translations$fleet$reloadConfig$ar extends Translations$fleet$reloadConfig$en {
+  _Translations$fleet$reloadConfig$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'هل تريد استخدام الإعدادات الجديدة الآن؟';
+  @override
+  String get message => 'الأسطول قيد التشغيل. تستمر مهامه ومثيلاته؛ ولا يتوقف أي منها.';
+  @override
+  String get confirm => 'استخدام الآن';
 }
 
 // Path: fleet.deleteInstance

@@ -67,6 +67,11 @@
     "configChanged": "config.yaml se cambió fuera de la app y aún no está en uso. La flota sigue usando la configuración anterior.",
     "useConfig": "Usar la nueva configuración"
   },
+  "reloadConfig": {
+    "title": "¿Usar la nueva configuración ahora?",
+    "message": "La flota está en marcha. Sus trabajos e instancias continúan; no se detiene nada.",
+    "confirm": "Usar ahora"
+  },
   "deleteInstance": {
     "title": "¿Eliminar {id}?",
     "message": "Esto detiene la VM y la elimina. Se cancela cualquier trabajo que se esté ejecutando en ella.",

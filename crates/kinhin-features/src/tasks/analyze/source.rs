@@ -81,11 +81,7 @@ fn find<'a>(os: &'a dyn Os, path: &str) -> Result<Source<'a>, SourceProblem> {
 }
 
 fn script(os: &dyn Os, path: &Path) -> Result<String, SourceProblem> {
-    let bytes = read_bounded(os, path, LARGEST_SCRIPT * 1024).map_err(|error| match error {
-        Error::TooLarge { .. } | Error::GrewPastLimit { .. } => SourceProblem::TooLarge,
-        Error::NotARegularFile => SourceProblem::Special,
-        error => SourceProblem::ReadFailed(error.to_string()),
-    })?;
+    let bytes = read_bounded(os, path, LARGEST_SCRIPT * 1024).map_err(unread)?;
     if bytes.contains(&0) {
         return Err(SourceProblem::Binary);
     }
@@ -94,6 +90,14 @@ fn script(os: &dyn Os, path: &Path) -> Result<String, SourceProblem> {
         return Err(SourceProblem::Empty);
     }
     Ok(text)
+}
+
+fn unread(error: Error) -> SourceProblem {
+    match error {
+        Error::TooLarge { .. } | Error::GrewPastLimit { .. } => SourceProblem::TooLarge,
+        Error::NotARegularFile => SourceProblem::Special,
+        error => SourceProblem::ReadFailed(error.to_string()),
+    }
 }
 
 /// A name for the task, in the letters that the config takes.
@@ -200,6 +204,8 @@ mod tests {
         rig.os.fail(Call::Open, 1, io::ErrorKind::PermissionDenied);
         let refusal = rig.refusal("a");
         assert!(refusal.contains("denied"), "{refusal}");
+        // Windows has no such file with a path that a test can make.
+        assert_eq!(unread(Error::NotARegularFile), SourceProblem::Special);
     }
 
     #[cfg(unix)]

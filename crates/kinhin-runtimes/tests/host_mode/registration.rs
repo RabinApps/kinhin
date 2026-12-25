@@ -5,9 +5,10 @@ use std::fs;
 use std::time::Duration;
 
 use kinhin_bootstrap::{HostRefusal, HostRegistration};
-use kinhin_domain::{RegistrationRequest, Runtime, RuntimeError, Secret};
+use kinhin_domain::{InstanceState, RegistrationRequest, Runtime, RuntimeError, Secret};
 use kinhin_runtimes::{Error, HostAgent};
 use kinhin_testkit::forge::FakeForge;
+use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use crate::bench::{Bench, Line, PATIENCE, all_ended, id, provider, register_with, route};
@@ -272,7 +273,11 @@ pub async fn a_runner_gets_its_input_and_time_to_show_that_it_runs() {
     let mut registration = settling(&bench, "reads");
     registration.runners[0].input = Some("a secret".to_owned());
     assert!(bench.register(registration).await.unwrap().succeeded());
-    let programs = line.expect(&["a secret"]);
+    // The runner ends with its second connection, and what looks after it a moment later, by itself.
+    drop(line.expect(&["a secret"]));
+    drop(line.expect(&["agent"]));
+    while bench.runtime().state(&id()).await.unwrap() == InstanceState::Running {
+        sleep(Duration::from_millis(20)).await;
+    }
     bench.teardown().await;
-    assert!(all_ended(programs));
 }

@@ -1,5 +1,6 @@
 //! What is the newest release, who vouches for it, and who can install it.
 
+use kinhin_core::command::CommandError;
 use kinhin_core::os::SystemOs;
 use kinhin_core::update::{Check, Origin, ReleaseSource, UpdateError, Updater};
 use kinhin_domain::{CategorizedError, ErrorCategory, HostArch};
@@ -13,6 +14,13 @@ const DEB: &str = "kinhin_0.9.3_amd64.deb";
 
 async fn refusal(updater: &Updater) -> UpdateError {
     updater.newer().await.unwrap_err()
+}
+
+/// Windows Installer cannot be cancelled, so there no update shows this.
+#[test]
+fn a_cancelled_command_cancels_the_update() {
+    let error = UpdateError::from(CommandError::Cancelled);
+    assert!(matches!(error, UpdateError::Cancelled), "{error}");
 }
 
 #[test]

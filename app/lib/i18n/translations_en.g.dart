@@ -459,6 +459,7 @@ class Translations$fleet$en {
   late final Translations$fleet$actionNamed$en actionNamed = Translations$fleet$actionNamed$en.internal(_root);
   late final Translations$fleet$actionFailed$en actionFailed = Translations$fleet$actionFailed$en.internal(_root);
   late final Translations$fleet$notes$en notes = Translations$fleet$notes$en.internal(_root);
+  late final Translations$fleet$reloadConfig$en reloadConfig = Translations$fleet$reloadConfig$en.internal(_root);
   late final Translations$fleet$deleteInstance$en deleteInstance = Translations$fleet$deleteInstance$en.internal(_root);
   late final Translations$fleet$summary$en summary = Translations$fleet$summary$en.internal(_root);
   late final Translations$fleet$lane$en lane = Translations$fleet$lane$en.internal(_root);
@@ -2426,6 +2427,24 @@ class Translations$fleet$notes$en {
 
   /// en: 'Use the new settings'
   String get useConfig => 'Use the new settings';
+}
+
+// Path: fleet.reloadConfig
+class Translations$fleet$reloadConfig$en {
+  Translations$fleet$reloadConfig$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Use the new settings now?'
+  String get title => 'Use the new settings now?';
+
+  /// en: 'The fleet is running. Its jobs and instances go on; none is stopped.'
+  String get message => 'The fleet is running. Its jobs and instances go on; none is stopped.';
+
+  /// en: 'Use now'
+  String get confirm => 'Use now';
 }
 
 // Path: fleet.deleteInstance

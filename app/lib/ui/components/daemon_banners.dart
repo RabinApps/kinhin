@@ -15,6 +15,7 @@ import '../theme/colors.dart';
 import '../theme/width_class.dart';
 import '../words/common_words.dart';
 import 'app_banner.dart';
+import 'app_dialog.dart';
 import 'basics.dart';
 import 'on_mac.dart';
 import 'run_action.dart';
@@ -145,9 +146,26 @@ Widget? newConfigBanner(BuildContext context, {required WidthClass widthClass}) 
       t.notes.useConfig,
       small: true,
       busy: isReloading,
-      onPressed: isReloading ? null : () => runAction(context, config.reload, failureTitle: t.actionFailed.useConfig),
+      onPressed: isReloading ? null : () => _useNewConfig(context),
     ),
   );
+}
+
+/// Has the fleet use the new `config.yaml`. While it runs, the user is asked first and told that no job ends.
+Future<void> _useNewConfig(BuildContext context) async {
+  final t = context.t.fleet;
+  final config = context.read<ConfigController>();
+  if (context.read<FleetController>().value?.running ?? false) {
+    final confirmed = await confirmDanger(
+      context,
+      title: t.reloadConfig.title,
+      message: t.reloadConfig.message,
+      confirm: t.reloadConfig.confirm,
+      kind: ButtonKind.primary,
+    );
+    if (!confirmed || !context.mounted) return;
+  }
+  await runAction(context, config.reload, failureTitle: t.actionFailed.useConfig);
 }
 
 /// Says that the fleet does not use `config.yaml` as it is, and why. Nothing when the file does not load: each page says

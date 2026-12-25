@@ -67,6 +67,11 @@
     "configChanged": "config.yaml è stato modificato fuori dall’app e non è ancora in uso. La flotta usa ancora le impostazioni precedenti.",
     "useConfig": "Usa le nuove impostazioni"
   },
+  "reloadConfig": {
+    "title": "Usare ora le nuove impostazioni?",
+    "message": "La flotta è in esecuzione. I suoi job e le sue istanze continuano; nulla viene interrotto.",
+    "confirm": "Usa ora"
+  },
   "deleteInstance": {
     "title": "Eliminare {id}?",
     "message": "Questo arresta la VM e la rimuove. Qualsiasi job in esecuzione su di essa viene annullato.",

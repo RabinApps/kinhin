@@ -555,9 +555,15 @@ async fn answer_with_trailers(listener: TcpListener, status: Option<&str>) {
         trailers.extend(b"grpc-status");
         trailers.extend([1, status.as_bytes()[0]]);
         client.write_all(&trailers).await.unwrap();
-        // Until the client has read it.
-        let _ = client.read_to_end(&mut Vec::new()).await;
+    } else {
+        // It gives up on the call (RST_STREAM, internal error). A lost connection could also hide the headers above.
+        client
+            .write_all(&[0, 0, 4, 3, 0, 0, 0, 0, 1, 0, 0, 0, 2])
+            .await
+            .unwrap();
     }
+    // Until the client has read it.
+    let _ = client.read_to_end(&mut Vec::new()).await;
 }
 
 #[tokio::test]

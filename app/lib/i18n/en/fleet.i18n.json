@@ -67,6 +67,11 @@
     "configChanged": "config.yaml was changed outside the app and is not in use yet. The fleet still uses the previous settings.",
     "useConfig": "Use the new settings"
   },
+  "reloadConfig": {
+    "title": "Use the new settings now?",
+    "message": "The fleet is running. Its jobs and instances go on; none is stopped.",
+    "confirm": "Use now"
+  },
   "deleteInstance": {
     "title": "Delete {id}?",
     "message": "This stops the VM and removes it. Any job running on it is cancelled.",

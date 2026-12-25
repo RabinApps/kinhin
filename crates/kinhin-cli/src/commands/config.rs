@@ -9,10 +9,13 @@ use kinhin_core::private_file::write_private_file;
 use kinhin_core::state_file::read_bounded;
 use kinhin_core::{Error as FileError, host};
 use kinhin_daemon::{ImportPlan, MAX_IMPORT_BYTES, SetupError, TransferError, Workshop};
+use kinhin_domain::counted;
+use kinhin_schema::rpc::{FleetStatus, VmPhase, VmRecord};
 use tokio::task::spawn_blocking;
 
+use super::control::refused;
 use crate::arguments::ConfigCommand;
-use crate::failure::{Failure, USAGE};
+use crate::failure::{Failure, NEEDS_ATTENTION, USAGE};
 use crate::output::Output;
 use crate::process::{Input, Machine};
 
@@ -21,6 +24,7 @@ pub(super) async fn run(machine: Machine, command: ConfigCommand, output: &mut O
         ConfigCommand::Init { force } => init(machine, force, output).await,
         ConfigCommand::Export { file, force } => export(machine, file, force, output).await,
         ConfigCommand::Import { file, yes } => import(machine, file, yes, output).await,
+        ConfigCommand::Reload { yes } => reload(machine, yes, output).await,
     }
 }
 
@@ -103,6 +107,48 @@ async fn import(mut machine: Machine, file: Option<PathBuf>, yes: bool, output: 
         output.print(&line);
     }
     Ok(0)
+}
+
+/// Asks when a fleet runs, and says afterwards what still does.
+async fn reload(mut machine: Machine, yes: bool, output: &mut Output) -> Result<u8, Failure> {
+    let (client, input) = (machine.client(), machine.input());
+    if !client.is_alive().await {
+        output.print("no daemon running; the next one starts with the config as it is then");
+        return Ok(NEEDS_ATTENTION);
+    }
+    let status = client.status(false).await.map_err(refused)?;
+    if status.running && !yes {
+        if !machine.is_interactive {
+            return Err(wrong(format!(
+                "the fleet is running ({}); add --yes to reload without a question",
+                at_work(&status)
+            )));
+        }
+        output.print(&format!("The fleet is running: {}. They go on.", at_work(&status)));
+        output.ask("Use the config file as it is now? [y/N]: ");
+        let answer = input.line().await.unwrap_or_default().to_lowercase();
+        if !["y", "yes"].contains(&answer.as_str()) {
+            output.print("cancelled — the config in use did not change");
+            return Ok(0);
+        }
+    }
+    client.reload_config().await.map_err(refused)?;
+    let status = client.status(false).await.map_err(refused)?;
+    output.print(&if status.running {
+        format!("config reloaded; the fleet is still running: {}", at_work(&status))
+    } else {
+        "config reloaded; the fleet is not running".to_owned()
+    });
+    Ok(0)
+}
+
+/// How much the fleet of `status` has going on.
+fn at_work(status: &FleetStatus) -> String {
+    let is_active = |record: &&VmRecord| !matches!(record.phase, VmPhase::Deleting | VmPhase::Failed);
+    let active: Vec<_> = status.records.iter().filter(is_active).collect();
+    let busy = active.iter().filter(|record| record.phase == VmPhase::Busy).count();
+    let instances = counted(active.len(), "instance", "instances");
+    format!("{instances}, {busy} with a job")
 }
 
 async fn read(file: Option<&Path>, input: &Input) -> Result<Vec<u8>, Failure> {

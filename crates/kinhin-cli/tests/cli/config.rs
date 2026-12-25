@@ -3,6 +3,9 @@
 use std::io::BufReader;
 use std::{fs, io};
 
+use serde_json::{Value, json};
+
+use crate::start::status;
 use crate::world::{Script, World};
 
 /// `ConfigCommands.configInit`
@@ -246,5 +249,89 @@ struct Broken;
 impl io::Read for Broken {
     fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
         Err(io::Error::other("broken"))
+    }
+}
+
+/// A fleet with an instance in each of these phases.
+fn fleet(running: bool, phases: &[&str]) -> Value {
+    let mut fleet = status(running, false);
+    let records = phases.iter().enumerate();
+    let records = records.map(|(number, phase)| {
+        json!({"id": format!("kinhin-{number}"), "phase": phase, "createdAt": 0.0, "updatedAt": 0.0, "platform": "gitea"})
+    });
+    fleet["records"] = records.collect();
+    fleet
+}
+
+const RUNNING: &str =
+    "The fleet is running: 2 instances, 1 with a job. They go on.\nUse the config file as it is now? [y/N]: ";
+const RELOADED: &str = "config reloaded; the fleet is still running: 2 instances, 1 with a job\n";
+
+#[tokio::test]
+async fn a_reload_asks_while_the_fleet_runs() {
+    let running = || {
+        (
+            "status",
+            Ok(Some(fleet(true, &["busy", "ready", "deleting", "failed"]))),
+        )
+    };
+    let cancelled = "cancelled — the config in use did not change\n";
+    for (answer, end, is_done) in [
+        ("y\n", RELOADED, true),
+        ("YES\n", RELOADED, true),
+        ("n\n", cancelled, false),
+        ("\n", cancelled, false),
+        ("", cancelled, false),
+    ] {
+        let daemon = Script::new(&[running()]);
+        let mut world = World::with_daemon(&daemon);
+        (world.is_interactive, world.answers) = (true, answer.to_owned());
+        let outcome = world.run(&["config", "reload"]).await;
+        assert_eq!(
+            (outcome.code, outcome.stdout),
+            (0, format!("{RUNNING}{end}")),
+            "{answer:?}"
+        );
+        assert_eq!(
+            daemon.calls().contains(&"reload_config".to_owned()),
+            is_done,
+            "{answer:?}"
+        );
+    }
+
+    // Nobody is there to answer.
+    let daemon = Script::new(&[running()]);
+    let world = World::with_daemon(&daemon);
+    let outcome = world.run(&["config", "reload"]).await;
+    let why = "kinhin: the fleet is running (2 instances, 1 with a job); add --yes to reload without a question\n";
+    assert_eq!((outcome.code, outcome.stderr.as_str()), (2, why));
+    assert_eq!(daemon.calls(), ["status"]);
+    let outcome = world.run(&["config", "reload", "--yes"]).await;
+    assert_eq!((outcome.code, outcome.stdout.as_str()), (0, RELOADED));
+}
+
+#[tokio::test]
+async fn a_reload_needs_no_question_when_nothing_runs() {
+    let outcome = World::new().run(&["config", "reload"]).await;
+    let nobody = "no daemon running; the next one starts with the config as it is then\n";
+    assert_eq!((outcome.code, outcome.stdout.as_str()), (1, nobody));
+
+    let world = World::with_daemon(&Script::new(&[("status", Ok(Some(fleet(false, &[]))))]));
+    let outcome = world.run(&["config", "reload"]).await;
+    let stopped = "config reloaded; the fleet is not running\n";
+    assert_eq!((outcome.code, outcome.stdout.as_str()), (0, stopped));
+}
+
+#[tokio::test]
+async fn a_refused_reload_says_why() {
+    let stopped = || Ok(Some(fleet(false, &[])));
+    for replies in [
+        vec![("status", Err("broken"))],
+        vec![("status", stopped()), ("reload_config", Err("broken"))],
+        vec![("status", stopped()), ("status", Err("broken"))],
+    ] {
+        let world = World::with_daemon(&Script::new(&replies));
+        let outcome = world.run(&["config", "reload"]).await;
+        assert_eq!((outcome.code, outcome.stderr.as_str()), (4, "kinhin: broken\n"));
     }
 }
