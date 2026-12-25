@@ -37915,6 +37915,53 @@
     "Pause the fleet" : {
       "comment" : "VoiceOver label of the Pause button"
     },
+    "Pause the fleet?" : {
+      "comment" : "Confirmation title for pausing the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول مؤقتًا؟"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte pausieren?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Pausar la flota?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre la flotte en pause ?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להשהות את הצי?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettere in pausa la flotta?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを一時停止しますか?"
+          }
+        }
+      }
+    },
     "Paused" : {
       "comment" : "Fleet state chip"
     },
@@ -44635,6 +44682,53 @@
     "running at %@ ✓" : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is the cache's host:port address"
     },
+    "Running jobs finish, but no new ones start until you resume." : {
+      "comment" : "Confirmation body for pausing the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتهي المهام الجارية، لكن لن تبدأ مهام جديدة حتى تستأنف الأسطول."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufende Jobs werden beendet, aber bis zum Fortsetzen starten keine neuen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los trabajos en curso terminan, pero no empieza ninguno nuevo hasta que reanudes la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les jobs en cours se terminent, mais aucun nouveau ne démarre jusqu’à la reprise de la flotte."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות שרצות מסתיימות, אבל לא יתחילו חדשות עד שתחדשו את הצי."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I job in esecuzione terminano, ma non ne partono di nuovi finché non si riprende la flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のジョブは完了しますが、再開するまで新しいジョブは開始されません。"
+          }
+        }
+      }
+    },
     "Running now" : {
       "comment" : "Text in TasksView",
       "localizations" : {
@@ -49735,6 +49829,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "フリートを停止"
+          }
+        }
+      }
+    },
+    "Stop the fleet?" : {
+      "comment" : "Confirmation title for stopping the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول؟"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte stoppen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Detener la flota?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la flotte ?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לעצור את הצי?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrestare la flotta?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを停止しますか?"
           }
         }
       }
@@ -54942,6 +55083,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このプロファイルはアプリ共通の一時フォルダを開きます。信頼できるコードにだけ使ってください。"
+          }
+        }
+      }
+    },
+    "This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead." : {
+      "comment" : "Confirmation body for stopping the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يؤدي هذا إلى إزالة كل المشغّلات وإلغاء أي مهمة تعمل عليها. للسماح للمهام الجارية بالانتهاء، أوقف الأسطول مؤقتًا بدلًا من ذلك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dadurch wird jeder Runner entfernt und jeder darauf laufende Job abgebrochen. Sollen laufende Jobs noch fertig werden, stattdessen die Flotte pausieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto elimina todos los runners y cancela cualquier trabajo que se esté ejecutando en ellos. Para dejar que terminen los trabajos en curso, pausa la flota en su lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela supprime tous les runners et annule tout job en cours sur l’un d’eux. Pour laisser les jobs en cours se terminer, mettez plutôt la flotte en pause."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פעולה זו מסירה את כל ה-runners ומבטלת כל משימה שרצה עליהם. כדי לאפשר למשימות שרצות להסתיים, השהו את הצי במקום זאת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo rimuove tutti i runner e annulla qualsiasi job in esecuzione su di essi. Per lasciare terminare i job in esecuzione, mettere invece in pausa la flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのランナーを削除し、ランナー上で実行中のジョブをキャンセルします。実行中のジョブを完了させるには、代わりにフリートを一時停止してください。"
           }
         }
       }

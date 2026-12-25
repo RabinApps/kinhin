@@ -46,6 +46,7 @@
 
 **Changed**
 
+- The menu bar app asks before it stops or pauses the fleet, from the Fleet screen and from the menu (⌘K, ⌘P). Resume and Shortcuts do not ask.
 - `kinhin config reload` asks first while the fleet runs: it shows how many instances there are and how many have a job, and afterwards says whether the fleet is still running. A script needs the new `--yes`; without a terminal and without it the command exits with 2.
 - **Breaking:** each Tart guest OS has its own provision script: `tart.macos.provision_script` bakes into every macOS Tart image and `tart.linux.provision_script` into every Linux one, picked by the OS the bake finds in the VM, so a script no longer has to branch on `uname -s`. An `images:` entry can set its own `provision_script`, which replaces the `tart:` one for that image. The top-level `provision_script` is refused; `kinhin config migrate` moves it under both `tart.macos` and `tart.linux`. The setup checklist has a row for each script ([runner image recipes](docs/runner-images.md#what-a-recipe-is)).
 - The README, install, hardware, runtimes and architecture docs, the quick start, the install skill, the site metadata and the docs design now say kinhin runs on an Apple Silicon Mac or a Linux machine, and which runtimes each host has (Docker on Linux; Tart, apple/container, Docker and host mode on a Mac).
@@ -129,6 +130,7 @@
 
 **Fixed**
 
+- The Add webhook sheet shows its event types in two columns, each name on one line. They shared one row, so names such as `credentials` broke in the middle of a word.
 - A config reload no longer ends the jobs of an account that the new config removes or moves. When it removed an account that still had instances, or moved it to another forge, server or scope, kinhin deleted them in the middle of their jobs. Such a reload is now refused, from the CLI and after an edit in the app, with a message that names each account and its number of instances. A config is also refused that drops the runtime of a running instance, or whose account with instances cannot connect. See [Live reload](https://kinhin.dev/guide/config#live-reload).
 - `kinhin image prepare --docker` no longer fails with "context canceled" on a slow machine. The base image's start, the agent install, the managed toolchains and the commit were each stopped after 2 minutes; each may now take 30 minutes, as in an Apple container build. A bake step stopped at its limit, on any runtime, now says that it timed out and how to allow more ([#321](https://github.com/RabinApps/kinhin/issues/321)).
 - Pinning a Tart job with `kinhin queue next` no longer marks it unservable when it asks for only some of the main image's `image_labels`. Its VM never started, though the same job ran unpinned.
