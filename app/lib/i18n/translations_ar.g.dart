@@ -1810,6 +1810,8 @@ class _Translations$diagnostics$containers$ar extends Translations$diagnostics$c
   @override
   String get noVolumes => 'لا توجد مجلدات.';
   @override
+  String get managed => 'أنشأه kinhin، لذا لا يمكن إلا حذفه.';
+  @override
   String notInstalledMac({required Object tool}) =>
       '${tool} غير مثبّت على هذا الـ Mac. ثبّت Docker Desktop أو OrbStack أو colima، أو أداة container من Apple.';
   @override
@@ -1833,26 +1835,12 @@ class _Translations$diagnostics$containers$ar extends Translations$diagnostics$c
   @override
   String deleteVolumeNamed({required Object name}) => 'حذف المجلد ${name}';
   @override
-  String stopTitle({required Object name}) => 'إيقاف الحاوية “${name}”؟';
-  @override
-  String get stopMessage => 'يبدو أنه مشغّل CI من kinhin — إيقافه يلغي أي مهمة يشغّلها.';
-  @override
-  String restartTitle({required Object name}) => 'إعادة تشغيل الحاوية “${name}”؟';
-  @override
-  String get restartMessage => 'يبدو أنه مشغّل CI من kinhin — إعادة تشغيله تلغي أي مهمة يشغّلها.';
-  @override
   String deleteTitle({required Object name}) => 'حذف الحاوية “${name}”؟';
   @override
   String deleteMessage({required Object name}) => 'سيتم حذف “${name}” نهائيًا. لا يمكن التراجع عن هذا.';
   @override
   String deleteRunning({required Object name}) =>
       'سيتم حذف “${name}” نهائيًا. إنه قيد التشغيل وسيتم إيقافه أولًا. لا يمكن التراجع عن هذا.';
-  @override
-  String deleteRunner({required Object name}) =>
-      'سيتم حذف “${name}” نهائيًا. يبدو أنه مشغّل CI من kinhin — حذفه يلغي أي مهمة يشغّلها. لا يمكن التراجع عن هذا.';
-  @override
-  String deleteRunningRunner({required Object name}) =>
-      'سيتم حذف “${name}” نهائيًا. إنه قيد التشغيل وسيتم إيقافه أولًا. يبدو أنه مشغّل CI من kinhin — حذفه يلغي أي مهمة يشغّلها. لا يمكن التراجع عن هذا.';
   @override
   String deleted({required Object name}) => 'تم حذف الحاوية “${name}”.';
   @override

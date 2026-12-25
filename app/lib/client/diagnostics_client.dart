@@ -1,6 +1,6 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
-import '../schema/container_listing.dart';
+import '../schema/container_action.dart';
 import '../schema/doctor_report.dart';
 
 /// Health, logs, benchmarks and containers.
@@ -8,8 +8,8 @@ abstract interface class DiagnosticsClient {
   /// Checks the machine. It takes some seconds.
   Future<DoctorReport> doctor();
 
-  /// Asks the Keychain for every stored token, so that the user can allow this build to read them.
-  Future<CredentialRepair> repairCredentials();
+  /// Asks the Keychain for every stored token, so that the user can allow this build to read them. It waits for the user.
+  Future<CredentialRepairReply> repairCredentials();
 
   /// What kinhin repaired by itself, and what waits for the user. The newest event is first.
   Future<HealingSnapshot> healing();
@@ -35,16 +35,16 @@ abstract interface class DiagnosticsClient {
   /// Stops the benchmark [runId]. It removes what it made before it ends.
   Future<void> cancelBenchmark(String runId);
 
-  /// The saved reports by run id, with the time each run started. The newest is first.
-  Future<Map<String, DateTime>> benchmarkHistory();
+  /// The runs that left a report, the newest first.
+  Future<List<BenchReportEntry>> benchmarkHistory();
 
   /// The saved report of the run [runId].
   Future<BenchmarkReport> benchmarkReport(String runId);
 
   /// The containers and volumes of [tool]; without one, of the first tool that is installed.
-  Future<ContainerListing> containers(RuntimeId? tool);
+  Future<ContainersListReply> containers(RuntimeId? tool);
 
-  /// Does [action] with the container [id] of [tool].
+  /// Does [action] with the container [id] of [tool]. The daemon refuses that for one of its own that is in use.
   Future<void> changeContainer(RuntimeId tool, String id, ContainerAction action);
 
   /// Removes the volume [name] of [tool] with everything in it.
