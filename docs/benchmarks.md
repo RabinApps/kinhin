@@ -272,7 +272,8 @@ The Rust `kinhin` has the same suites, flags, exit codes and reports, and reads 
 - The files are in kinhin's support folder of each system, below `bench/`.
 
 It was run for real with Docker on Linux: `boot` and `casual`, alone and through a daemon, with Ctrl-C and with the end of the daemon in the middle, and `boot` and `casual` on the host. Nothing was left behind.
-Tart, Apple container and the suites `xcode`, `large`, `toolchains` and `video` were only run with stand-ins.
+On a Mac, `boot` and `casual` ran for real with a macOS VM and with Apple container, and `large` with Apple container, alone and through a daemon.
+The suites `xcode`, `toolchains` and `video` were only run with stand-ins.
 
 ## Under the hood
 
