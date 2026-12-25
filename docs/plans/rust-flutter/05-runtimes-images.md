@@ -32,7 +32,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 2. Port the shared process runner and CLI wrappers with output parsing. Exit: parsing matches Swift on recorded CLI output. Test: CLI-output fixtures.
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path. The runtime is ported with its pools and `isolation: strict`, and tested with a fake `container` and, with `scripts/rust/container-test.sh`, on a Mac on 2026-12-24 ([what is refused](isolation-parity.md#6-tart-and-apple-container)). Still to do: a real job on a Mac, its images, the Docker caches and the outside runner.
-5. Port Tart and image preparation. Jobs run in VMs, tested with stand-ins for `tart` and `ssh`; no Mac has run it ([what is left](#tart-in-rust)) (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
+5. Port Tart and image preparation. Jobs run in VMs, tested with stand-ins for `tart` and `ssh`; a Mac has run it since ([what is left](#tart-in-rust)) (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo, GitHub and GitLab on macOS, Linux and Windows and for Bitbucket on macOS and Linux, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub, GitLab or Bitbucket has run a job of a real server this way. `kinhin setup repair host-agent` installs the agent. Buildkite and Azure DevOps cannot run there, in Swift neither ([why](04-forges.md#the-other-forges-in-rust)). Still to do: a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
@@ -86,7 +86,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 ### Tart images in Rust
 
 `kinhin image prepare` makes the image of the VMs on a Mac, `image list`, `delete` and `prune` know the images of every runtime, and
-`image update` and the notices of the engine follow them too. **No Mac has run it.** Stand-ins for `tart` and `ssh` tested it
+`image update` and the notices of the engine follow them too. A Mac has run it since: [the results](macos-windows-test-plan.md#513-results-of-tart-and-apple-container-with-the-rust-engine). Stand-ins for `tart` and `ssh` tested it
 (`crates/kinhin-images/tests/images/tart.rs`, `crates/kinhin-cli/tests/cli/vm_image.rs`). `KINHIN_TART_BAKE=1
 scripts/rust/tart-test.sh` tries it on a Mac.
 
@@ -117,7 +117,7 @@ There is no `--runner-version` and no image of a project.
 
 `kinhin image prepare --container` makes the image that Apple's `container` runs jobs from, and with it the image that guards
 `isolation: strict`. `--pool NAME` makes the image of a pool with its own `base_image` or `provision_script`, and `--all` makes every
-image that the config names. `list`, `delete`, `prune`, `update` and the notices of the engine know them too. **No Mac has run it.**
+image that the config names. `list`, `delete`, `prune`, `update` and the notices of the engine know them too. A Mac has run it since: [the results](macos-windows-test-plan.md#513-results-of-tart-and-apple-container-with-the-rust-engine).
 Stand-ins tested it (`crates/kinhin-images/tests/images/apple.rs`, `crates/kinhin-cli/tests/cli/container_image.rs`), and a bake was
 tried on Linux with Docker behind a small `container` script. `KINHIN_CONTAINER_BAKE=1 scripts/rust/container-test.sh` tries it on a Mac.
 
@@ -155,7 +155,7 @@ change the config, and says which `base_image` to write there to stay on that ve
 
 On a Mac jobs run in Tart VMs with `runtimes.tart.enabled`, or when the config has neither `container:` nor `docker:`. Stand-ins
 for `tart` and `ssh` tested the whole way from a waiting job to the removed VM
-(`crates/kinhin-fleet/tests/engine/tart_program.rs`). **No Mac has run it**, nor `scripts/rust/tart-test.sh`. On Linux and Windows
+(`crates/kinhin-fleet/tests/engine/tart_program.rs`). A Mac has run it since, and `scripts/rust/tart-test.sh`: [the results](macos-windows-test-plan.md#513-results-of-tart-and-apple-container-with-the-rust-engine). On Linux and Windows
 Tart is refused by name.
 
 - **Pools:** one for `image` and one for each of `images:`, all with the size in `vm`. A job goes to the image whose labels it asks for.

@@ -122,14 +122,14 @@ use on Linux. On a Mac it does: Tart and Apple container are on the list.
 ## 6. Tart and Apple container
 
 Rust runs jobs in Apple containers on a Mac, with one or several pools. Fakes test the commands and the order of the checks,
-and `scripts/rust/container-test.sh` passed on a Mac on 2026-12-24. **No Mac has run a real job this way yet.** On Linux and Windows
+and `scripts/rust/container-test.sh` passed on a Mac on 2026-12-24. A real `shared` job ran this way on 2026-12-25; no `strict` one has yet. On Linux and Windows
 `container:` stays refused.
 
-It runs them in Tart VMs too, macOS and Linux ones. Stand-ins for `tart` and `ssh` tested that. **No Mac has run it either**,
+It runs them in Tart VMs too, macOS and Linux ones. Stand-ins for `tart` and `ssh` tested that. A Mac has run it since, with real `shared` jobs,
 `scripts/rust/tart-test.sh` is there for that. Some keys are refused by name
 ([which](05-runtimes-images.md#tart-in-rust)). Also refused are, for Apple containers: `docker:` with a
 cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust
-makes their images with `kinhin image prepare --container`, which no Mac has run.
+makes their images with `kinhin image prepare --container`, which a Mac has run since.
 
 | Rule | Swift (`Runtimes/`) | Rust | On | Mac |
 |---|---|---|---|---|
