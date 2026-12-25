@@ -1,5 +1,6 @@
 // Prints a WiX source file with a component for each file of the staged app, except the two programs, which
-// packaging/app/windows/kinhin.wxs describes itself.
+// packaging/app/windows/kinhin.wxs describes itself. The removal also takes the TBM*.tmp files of each folder: Windows Installer
+// sets a file that is open aside under such a name, and does not always come back for it.
 //
 //   node scripts/app-package/wix-files.mjs <staged folder>
 //
@@ -30,8 +31,12 @@ export function tree(folder) {
 /** The source file for `entries`, which come from `tree`. */
 export function fragment(entries) {
     const components = [];
-    const lines = (list, folder, indent) =>
-        list.flatMap(({ name, entries: inside }) => {
+    const lines = (list, folder, indent) => {
+        // One component of each folder has them.
+        let leftovers = [
+            `${indent}  <RemoveFile Id="${id("r", folder)}" Name="TBM*.tmp" On="uninstall" />`,
+        ];
+        return list.flatMap(({ name, entries: inside }) => {
             const path = folder === "" ? name : `${folder}/${name}`;
             if (inside) {
                 const content = lines(inside, path, `${indent}  `);
@@ -42,12 +47,16 @@ export function fragment(entries) {
             if (OWN.has(path)) return [];
             const component = id("c", path);
             components.push(component);
+            const also = leftovers;
+            leftovers = [];
             return [
                 `${indent}<Component Id="${component}" Guid="*">`,
                 `${indent}  <File Id="${id("f", path)}" Source="$(var.Stage)/${quoted(path)}" KeyPath="yes" />`,
+                ...also,
                 `${indent}</Component>`,
             ];
         });
+    };
     const content = lines(entries, "", "      ");
     return [
         '<?xml version="1.0" encoding="UTF-8"?>',
