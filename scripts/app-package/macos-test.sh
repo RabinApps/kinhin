@@ -56,6 +56,12 @@ said="$("$app/Contents/Resources/bin/kinhin" --version)"
 [[ "${said##* }" == "$VERSION" ]] || fail "the CLI says '$said', not $VERSION"
 ok "$said"
 
+shown="$(osascript -l JavaScript -e 'ObjC.import("Foundation"); function run(argv) {
+    return ObjC.unwrap($.NSFileManager.defaultManager.displayNameAtPath(argv[0])) }' "$app")"
+# With "show all filename extensions" in Finder it ends with .app.
+[[ "${shown%.app}" == Kinhin ]] || fail "the system calls the app '$shown', not Kinhin"
+ok "the system calls the app Kinhin"
+
 "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")" >"$T/log" 2>&1 &
 PID=$!
 for _ in $(seq 15); do

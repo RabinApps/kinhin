@@ -51,7 +51,7 @@ Flutter as `KINHIN_VERSION`, and refuses to pack a CLI or an app of another vers
   WiX's own files only, and none is in our MSI. The maintenance fee starts with WiX 6. Community support for WiX 3 has ended: if the runners drop it, version 3.14.1 is on nuget.org.
 - **For the whole machine**, not per user: users cannot change the files there, the path is the same for a later service, and Windows asks for permission, as the table of updates below says. No service or task is set up, because the CLI has none on Windows yet.
 - **The C++ runtime** lies beside the programs on Windows, so no second installer runs.
-- **The macOS app stays `com.RabinApps.kinhinApp` and `kinhin_app.app`**, beside the Swift app. `KINHIN_APP_REPLACES_SWIFT=1` gives it the id and the name of the Swift app and keeps the module name. A build with a Developer ID and without `KINHIN_SPARKLE_PUBLIC_KEY` fails.
+- **The macOS app stays `com.RabinApps.kinhinApp` and `kinhin_app.app`**, beside the Swift app. `KINHIN_APP_REPLACES_SWIFT=1` gives it the id and the name of the Swift app and keeps the module name. Both are the names of the file: Finder and System Settings show "Kinhin" from `InfoPlist.xcstrings`. A build with a Developer ID and without `KINHIN_SPARKLE_PUBLIC_KEY` fails.
 - **`make-dmg.sh` is not reused**, because it builds the Swift app. `notarize.sh` and `bundle-version.sh` are.
 
 **Missing**
