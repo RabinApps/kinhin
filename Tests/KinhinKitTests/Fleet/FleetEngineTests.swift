@@ -160,7 +160,7 @@ final class FleetEngineTests: XCTestCase {
         let engine = makeEngine(tart: tart, github: github, ssh: FakeSSH())
 
         // A VM exists in tart with no record (engine crashed before persisting).
-        tart.vms["kinhin-orphan"] = TartVM(name: "kinhin-orphan", source: "base", status: "running")
+        tart.vms["kinhin-1717000000-a1b2"] = TartVM(name: "kinhin-1717000000-a1b2", source: "base", status: "running")
         // A stale record whose VM is gone.
         engine.store.upsert(VMRecord(id: "kinhin-gone", phase: .ready))
 
@@ -168,7 +168,7 @@ final class FleetEngineTests: XCTestCase {
         try await waitUntil(timeout: 10) {
             let status = await engine.status()
             let ids = status.records.map { $0.id }
-            return ids.contains("kinhin-orphan") && !ids.contains("kinhin-gone")
+            return ids.contains("kinhin-1717000000-a1b2") && !ids.contains("kinhin-gone")
         }
         await engine.stop()
     }
