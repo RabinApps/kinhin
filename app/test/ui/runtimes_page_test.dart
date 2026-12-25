@@ -525,7 +525,9 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, _button('Install'));
       expect(find.text('Install tart?'), findsNothing);
-      expect(client.jobs.requests.single.arguments['prepare_image'], isTrue);
+      expect(client.jobs.requests.single.kind, JobKind.installTool);
+      await _finishJob(tester);
+      expect(client.jobs.requests.last.kind, JobKind.buildImage, reason: 'it follows');
       await _finishJob(tester);
       expect(_inCard('macOS (Tart)', _button('Install…')), findsNothing);
     });
@@ -581,6 +583,28 @@ void main() {
       expect(_button('Install'), findsNothing);
       await _tap(tester, _button('Get Homebrew'));
       expect(desktop.opened.last, 'https://brew.sh');
+    });
+
+    testWidgets('that went on while the app was closed is on the page again, and can be cancelled', (tester) async {
+      client.jobs.output[JobKind.installTool] = List.filled(50, 'Pouring…');
+      await client.jobs.start(const JobRequest(JobKind.installTool, arguments: {'runtime': 'tart'}));
+      await open(tester);
+      expect(_inCard('macOS (Tart)', find.textContaining('Pouring…')), findsOneWidget);
+      expect(tester.widget<AppButton>(_inCard('Docker', _button('Install…'))).onPressed, isNull);
+      await _tap(tester, _inCard('macOS (Tart)', _button('Cancel')));
+      await _finishJob(tester);
+      expect(tester.widget<AppButton>(_inCard('Docker', _button('Install…'))).onPressed, isNotNull);
+    });
+
+    testWidgets('that fails shows the command that the daemon names before the one of the offer', (tester) async {
+      client.jobs
+        ..errors[JobKind.installTool] = 'no network'
+        ..commands[JobKind.installTool] = 'brew install tart softnet';
+      await open(tester);
+      await _tap(tester, _inCard('macOS (Tart)', _button('Install…')));
+      await _tap(tester, _button('Install'));
+      await _finishJob(tester);
+      expect(find.textContaining('You can also run this in Terminal: brew install tart softnet'), findsOneWidget);
     });
 
     testWidgets('that fails names the command to run by hand', (tester) async {
@@ -826,6 +850,7 @@ void main() {
       await _tap(tester, _button('Set up Linux jobs…'));
       await _tap(tester, _button('Use it'));
       expect((await config()).container, isNotNull);
+      await _finishJob(tester);
       expect(client.runtimes.containerServiceRunning, isTrue);
       expect(_button('Set up Linux jobs…'), findsNothing);
     });

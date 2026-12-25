@@ -29,15 +29,16 @@ final class DoctorReport {
   /// config does not use it.
   Iterable<DoctorReplyCheck> get containerChecks => reply.checks.where((check) => check.id.startsWith('container-'));
 
-  /// What the daemon's list of checks says about Tart: its program, Softnet and the image of the VMs. It is empty when the
+  /// What the daemon's list of checks says about Tart: its program, Softnet and the images of the VMs. It is empty when the
   /// config does not use it, or when the daemon has the sections [tart] and [baseImage].
-  Iterable<DoctorReplyCheck> get tartChecks =>
-      tart == null ? reply.checks.where((check) => _tart.contains(check.id)) : const [];
+  Iterable<DoctorReplyCheck> get tartChecks => tart == null
+      ? reply.checks.where((check) => _tart.contains(check.id) || check.id.startsWith(_namedImage))
+      : const [];
 
-  static const _tart = {'tart', 'tart-rollback', 'softnet', imageCheck};
+  static const _tart = {'tart', 'tart-rollback', 'softnet', 'image'};
 
-  /// The id of the check that looks for the image of Tart's VMs.
-  static const imageCheck = 'image';
+  /// The start of the ids of the checks for the images under `images:`.
+  static const _namedImage = 'image-';
 
   /// Apple's Command Line Tools.
   final ToolCheck? commandLineTools;

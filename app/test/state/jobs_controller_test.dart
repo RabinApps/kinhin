@@ -69,6 +69,41 @@ void main() {
     });
   });
 
+  test('a daemon that was started again does not know the job any more, and that ends it', () {
+    fakeAsync((async) {
+      unawaited(jobs.start(#a, request));
+      async.flushMicrotasks();
+      client.connection.failOnce = const DaemonRefused("no job matches '1'");
+      async.elapse(const Duration(seconds: 1));
+      expect((jobs[#a]!.state, jobs[#a]!.error), (JobState.failed, "no job matches '1'"));
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
+  test('finds work that nobody here follows, once', () {
+    fakeAsync((async) {
+      Object? found;
+      void look() => unawaited(jobs.look((request) => request.kind).then((place) => found = place));
+      look();
+      async.flushMicrotasks();
+      expect(found, isNull, reason: 'there is none');
+      unawaited(client.start(request));
+      look();
+      async.flushMicrotasks();
+      expect(found, JobKind.buildImage);
+      expect(jobs[found!]!.lines, ['one']);
+      look();
+      async.flushMicrotasks();
+      expect(found, isNull, reason: 'it is followed');
+      async.elapse(const Duration(seconds: 2));
+      expect((jobs[JobKind.buildImage]!.state, jobs[JobKind.buildImage]!.lines.length), (JobState.succeeded, 3));
+      client.connection.failOnce = const DaemonTooOld();
+      look();
+      async.flushMicrotasks();
+      expect(found, isNull);
+    });
+  });
+
   test('keeps the newest lines, and is quiet after it is disposed', () {
     fakeAsync((async) {
       client.output[JobKind.buildImage] = [for (var i = 0; i < 502; i++) '$i'];

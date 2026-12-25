@@ -130,12 +130,6 @@ final class FakeRuntimesClient implements RuntimesClient {
   }
 
   @override
-  Future<void> startContainerService() async {
-    connection.check();
-    containerServiceRunning = true;
-  }
-
-  @override
   Future<PinnedImage> pinImage(String reference) async {
     connection.check();
     if (!reference.startsWith('ghcr.io/')) throw DaemonRefused("the registry does not know '$reference'");
@@ -151,6 +145,8 @@ final class FakeRuntimesClient implements RuntimesClient {
       case JobRequest(kind: JobKind.installTool, arguments: {'runtime': final String runtime}):
         installed.add(RuntimeId(runtime));
         if (runtime == RuntimeId.docker.raw) dockerRunning = true;
+      case JobRequest(kind: JobKind.startContainerService):
+        containerServiceRunning = true;
       case JobRequest(
         kind: JobKind.buildImage,
         arguments: {'runtime': final String runtime, 'image': final String image},

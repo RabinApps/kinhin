@@ -26,6 +26,7 @@ void main() {
 
   test('the daemon does everything but a reset', () async {
     final id = await jobs.start(const JobRequest(JobKind.installTool));
+    expect((await jobs.current())!.id, id);
     expect((await jobs.status(id, fromLine: 0)).state, JobState.running);
     await jobs.cancel(id);
     expect((await jobs.status(id, fromLine: 0)).state, JobState.cancelled);

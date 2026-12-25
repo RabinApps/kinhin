@@ -85,7 +85,7 @@ for (const theme of ["light", "dark"]) {
   add("Confirm / Use the new settings", 'confirm("Use the new settings now?", "The fleet is running. Its jobs and instances go on; none is stopped.", "Use now", false)', 360, 220, 40);
   n("New Task from a source", "taskSource(350)", 1100, 41); n("Check states", "taskChecks(350)", 1500, 41);
   // Starts and settings that wait, runs without a slot, connections to repair, Tart without images; updates on Linux and Windows. Rows 42 to 44.
-  const signals = [["Fleet / Tries again by itself", "fleetRetries", 560], ["Fleet / Changed config", "fleetConfigChanged", 560], ["Tasks / Waiting for a slot", "tasksWaiting", 760], ["Accounts / Address or token", "probeAnswers", 760], ["Runtimes / Tart without images", "tartWithoutImages", 560], ["Diagnostics / Health with Tart", "doctorTart", 760]];
+  const signals = [["Fleet / Tries again by itself", "fleetRetries", 560], ["Fleet / Changed config", "fleetConfigChanged", 560], ["Tasks / Waiting for a slot", "tasksWaiting", 760], ["Accounts / Address or token", "probeAnswers", 760], ["Runtimes / Tart without images", "tartWithoutImages", 560], ["Diagnostics / Health with Tart", "doctorTart", 760], ["Fleet / Missing images", "fleetMissingImages", 560]];
   for (const [name, fn, h] of signals) { add(name, `${fn}(1000)`, 1000, h, 42); n(name.replace(" / ", " "), `${fn}(350)`, h, 43); }
   add("Setup wizard / Step 2 without images", "setupWithoutImages(720)", 720, 520, 42); n("Setup step 2 without images", "setupWithoutImages(350)", 560, 43);
   add("Updates by command / States 1000", "updatesSteps(1000)", 1584, 1300, 44); add("Updates by command / States 350", "updatesSteps(350)", 1106, 1300, 44);

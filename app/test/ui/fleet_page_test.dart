@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/accounts_client.dart';
 import 'package:kinhin_app/client/config_client.dart';
+import 'package:kinhin_app/client/fake/fake_connection.dart';
+import 'package:kinhin_app/client/fake/fake_jobs_client.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/host_client.dart';
 import 'package:kinhin_app/client/isolation_client.dart';
@@ -60,7 +62,7 @@ final class _SlowClient implements KinhinClient {
   ConfigClient get config => const NotInDaemon();
 
   @override
-  JobsClient get jobs => const NotInDaemon();
+  JobsClient get jobs => FakeJobsClient(FakeConnection());
 
   @override
   PipelinesClient get pipelines => const NotInDaemon();
@@ -367,7 +369,7 @@ final class _SilentClient implements KinhinClient {
   ConfigClient get config => const NotInDaemon();
 
   @override
-  JobsClient get jobs => const NotInDaemon();
+  JobsClient get jobs => FakeJobsClient(FakeConnection());
 
   @override
   PipelinesClient get pipelines => const NotInDaemon();
@@ -397,7 +399,7 @@ final class _FixedClient implements KinhinClient {
   ConfigClient get config => const NotInDaemon();
 
   @override
-  JobsClient get jobs => const NotInDaemon();
+  JobsClient get jobs => FakeJobsClient(FakeConnection());
 
   @override
   PipelinesClient get pipelines => const NotInDaemon();

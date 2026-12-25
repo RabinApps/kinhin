@@ -132,6 +132,17 @@ class FleetPage extends StatelessWidget {
                 )
               : null,
         ),
+      if (missingImages(status) case final images when images.isNotEmpty)
+        AppBanner(
+          images.join('\n'),
+          widthClass: widthClass,
+          color: colors.warn,
+          action: AppButton(
+            t.sections.runtimes,
+            small: true,
+            onPressed: () => context.read<ShellModel>().select(Section.runtimes),
+          ),
+        ),
       ...daemonBanners(context, widthClass: widthClass),
       if (fleet.state == FleetState.checking) note(t.fleet.notes.checking),
       if (fleet.state == FleetState.starting) note(t.fleet.notes.starting),

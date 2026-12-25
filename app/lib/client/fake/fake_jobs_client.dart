@@ -23,6 +23,9 @@ final class FakeJobsClient implements JobsClient {
   /// The kinds that fail at the end, and why.
   final Map<JobKind, String> errors = {};
 
+  /// The command that such a failure comes with.
+  final Map<JobKind, String> commands = {};
+
   /// Called when a job has succeeded, so that other areas can show its effect.
   final List<void Function(JobRequest)> onSucceeded = [];
 
@@ -41,6 +44,13 @@ final class FakeJobsClient implements JobsClient {
     final job = _FakeJob('job-${_jobs.length + 1}', request, output[request.kind] ?? const ['Starting…', 'Done.']);
     _jobs.add(job);
     return job.id;
+  }
+
+  @override
+  Future<CurrentJob?> current() async {
+    connection.check();
+    final job = _jobs.where((job) => job.state == JobState.running).firstOrNull;
+    return job == null ? null : CurrentJob(job.id, job.request);
   }
 
   @override
@@ -63,6 +73,7 @@ final class FakeJobsClient implements JobsClient {
       nextLine: printed.length,
       progress: job.printed / job.output.length,
       error: job.state == JobState.failed ? errors[job.request.kind] : null,
+      command: job.state == JobState.failed ? commands[job.request.kind] : null,
     );
   }
 

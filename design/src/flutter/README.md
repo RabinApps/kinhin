@@ -30,6 +30,6 @@ layout, components and copy on every OS; only the window chrome (control side, t
 `answers.js` what newer daemons answer: Apple container beside Docker, the command that removes the sandbox users, a consent that
 waits, a paused fleet, words on Linux,
 `checks.js` a task made from a source, and its check in every state,
-`signals.js` a start that is tried again, a changed `config.yaml`, a run that waits, an address or a token to repair, and Tart without its images. The width classes and the 350 × 500 minimum are in
+`signals.js` a start that is tried again, a changed `config.yaml`, a run that waits, an address or a token to repair, Tart under a daemon that makes no images, and jobs that wait for one. The width classes and the 350 × 500 minimum are in
 [flutter-design.md](../../../docs/plans/rust-flutter/flutter-design.md). Monospace text is Roboto Mono, which the CLI downloads; offline, register the font in the CLI's
 `BUNDLED_FONTS` as `design/src/headless-fonts.py` does for SF Pro.

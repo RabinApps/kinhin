@@ -36,7 +36,7 @@ final class JobsController extends ChangeNotifier {
   /// job of that place runs. The future ends when the job has started.
   Future<void> start(Object place, JobRequest request) async {
     if (_jobs[place]?.isRunning ?? false) return;
-    final job = FollowedJob._(request);
+    final job = FollowedJob._(request, null);
     _jobs[place] = job;
     _notify();
     try {
@@ -47,6 +47,26 @@ final class JobsController extends ChangeNotifier {
       rethrow;
     }
     unawaited(_follow(job));
+  }
+
+  /// Finds the work that goes on in the daemon and that nobody here follows, such as that of the app before it was
+  /// opened again, and follows it for the place that [placeOf] gives. Returns the place; null when there is none.
+  /// It also finds out what the daemon can start.
+  Future<Object?> look(Object Function(JobRequest request) placeOf) async {
+    final CurrentJob? current;
+    try {
+      current = await _client.current();
+    } on RpcFailure {
+      // Without it the pages offer what is left.
+      _notify();
+      return null;
+    }
+    if (_disposed || current == null || isAtWork || _jobs.values.any((job) => job._id == current!.id)) return null;
+    final place = placeOf(current.request);
+    final job = _jobs[place] = FollowedJob._(current.request, current.id);
+    unawaited(_follow(job));
+    _notify();
+    return place;
   }
 
   /// Stops the job of [place]. Throws an [RpcFailure] when the daemon does not.
@@ -65,6 +85,9 @@ final class JobsController extends ChangeNotifier {
     while (!_disposed && job.isRunning) {
       try {
         job._take(await _client.status(job._id!, fromLine: job._nextLine));
+      } on DaemonRefused catch (failure) {
+        // The daemon was started again, and does not know it any more.
+        job._status = JobStatus(state: JobState.failed, error: failure.message);
       } on RpcFailure catch (failure) {
         // The job goes on in the daemon. Keep asking: the answer may come back.
         job._failure = failure;
@@ -87,7 +110,7 @@ final class JobsController extends ChangeNotifier {
 
 /// A job as the app last saw it.
 final class FollowedJob {
-  FollowedJob._(this.request);
+  FollowedJob._(this.request, this._id);
 
   /// What was asked for.
   final JobRequest request;
@@ -109,6 +132,9 @@ final class FollowedJob {
 
   /// Why it failed, in the daemon's words.
   String? get error => _status.error;
+
+  /// What the user can run in a terminal after it failed; null when nothing is known to help.
+  String? get command => _status.command;
 
   /// Why the last look at it brought no answer; null when it did.
   RpcFailure? get failure => _failure;

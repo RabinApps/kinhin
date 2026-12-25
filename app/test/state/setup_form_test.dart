@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/models/setup_plan.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
+import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/state/accounts_controller.dart';
 import 'package:kinhin_app/state/accounts_form.dart';
 import 'package:kinhin_app/state/app_preferences.dart';
@@ -79,7 +80,7 @@ void main() {
     it.client.accounts.tools[RuntimeId.appleContainer] = SetupToolState.stopped;
     await it.open();
     await it.form.use(LinuxChoice.appleContainer);
-    expect(it.client.jobs.requests.single.arguments, {'runtime': 'appleContainer', 'method': 'start-service'});
+    expect(it.client.jobs.requests.single.kind, JobKind.startContainerService);
     expect([it.form.isWorking, it.form.workedOn], [true, RuntimeId.appleContainer]);
     await pumpEventQueue(times: 100);
     expect(it.form.isWorking, isFalse);

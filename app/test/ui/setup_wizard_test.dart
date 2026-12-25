@@ -306,7 +306,7 @@ void main() {
     await tester.pump();
     expect(canPress(tester, 'Install…'), isFalse, reason: 'one thing at a time');
     await _finishJob(tester);
-    expect(client.jobs.requests.single.arguments['method'], 'start-service');
+    expect(client.jobs.requests.single.kind, JobKind.startContainerService);
     expect(find.text('Done.'), findsOneWidget);
   });
 

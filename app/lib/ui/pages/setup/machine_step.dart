@@ -264,7 +264,7 @@ class _Runtime extends StatelessWidget {
         semanticLabel: context.t.common.about(action: t.tools.install, name: name),
         onPressed: enabled ? () => form.installing = tool.runtime : null,
       ),
-      SetupToolState.stopped when !isTart && form.canInstall => AppButton(
+      SetupToolState.stopped when form.canStartService(tool.runtime) => AppButton(
         t.tools.startService,
         small: true,
         semanticLabel: context.t.common.about(action: t.tools.startService, name: name),
@@ -390,7 +390,7 @@ class _Chooser extends StatelessWidget {
               buttons: [
                 _use(context, choice, switch (plan.tool(choice.runtime)!.state) {
                   SetupToolState.missing => t.linux.installAndUse,
-                  SetupToolState.stopped when form.canInstall => t.linux.startAndUse,
+                  SetupToolState.stopped when form.canStartService(choice.runtime) => t.linux.startAndUse,
                   _ => t.linux.use,
                 }),
               ],

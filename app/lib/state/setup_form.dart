@@ -84,8 +84,12 @@ final class SetupForm extends ChangeNotifier {
   /// Whether the fleet is being started.
   bool get isFinishing => _isFinishing;
 
-  /// Whether the app can install tools here, and start their services. Otherwise the user does it in a terminal.
+  /// Whether the app can install tools here. Otherwise the user does it in a terminal.
   bool get canInstall => _jobs.canStart(JobKind.installTool);
+
+  /// Whether the app can start the service of [runtime], whose tool is installed. Docker starts its own.
+  bool canStartService(RuntimeId runtime) =>
+      runtime == RuntimeId.appleContainer && _jobs.canStart(JobKind.startContainerService);
 
   /// Whether the app can build images here.
   bool get canBuild => _jobs.canStart(JobKind.buildImage);
@@ -114,6 +118,8 @@ final class SetupForm extends ChangeNotifier {
   /// Goes to [step].
   void show(SetupStep step) {
     _step = step;
+    // Work can go on that the app started before it was opened again.
+    if (step == SetupStep.machine) unawaited(_jobs.look((_) => work));
     _follow();
   }
 
@@ -131,7 +137,7 @@ final class SetupForm extends ChangeNotifier {
     if (_failure != null) return;
     if (state == SetupToolState.missing) installing = choice.runtime;
     // Without the job the list says how to do it.
-    if (state == SetupToolState.stopped && canInstall) await startService(choice.runtime);
+    if (state == SetupToolState.stopped && canStartService(choice.runtime)) await startService(choice.runtime);
   }
 
   /// Gives [runtime] a share of [percent] of the machine.
@@ -166,7 +172,8 @@ final class SetupForm extends ChangeNotifier {
 
   /// Starts the background service of [runtime], whose tool is installed. Throws an [RpcFailure] when that does not
   /// start.
-  Future<void> startService(RuntimeId runtime) => install(runtime, 'start-service');
+  Future<void> startService(RuntimeId runtime) =>
+      _jobs.start(work, JobRequest(JobKind.startContainerService, arguments: {'runtime': runtime.raw}));
 
   /// Builds the image of [runtime]. Throws an [RpcFailure] when it does not start.
   Future<void> buildImage(RuntimeId runtime) async {
