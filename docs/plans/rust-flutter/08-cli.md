@@ -146,7 +146,7 @@ neither there nor one of its named exceptions. Everything that is not in this ta
 
 ### The daemon on Windows
 
-Written, and tested with stand-ins for `schtasks` and `whoami`. Nothing of it has run on a real Windows yet; a test with the real Task Scheduler runs in CI.
+Tested with stand-ins for `schtasks` and `whoami`, and with the real Task Scheduler on GitHub's Windows machine, where the MSI's test installs, restarts and removes the daemon (2026-12-25). Not tried: a logon on somebody's own PC.
 
 - **A task of the Task Scheduler that starts at logon**, not a Windows service: a service runs as another user, who sees neither the tokens in the user's Credential
   Manager nor Docker Desktop. The task is for this user alone, so it needs no administrator. It has no time limit and also runs on battery. Its name is `kinhin-daemon-` and the SID of the user,
