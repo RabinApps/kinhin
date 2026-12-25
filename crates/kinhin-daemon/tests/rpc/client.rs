@@ -230,6 +230,18 @@ async fn each_method_reads_its_payload() {
     let run = client.bench_status(None).await.unwrap();
     assert_eq!(run.started_at.timestamp().to_iso8601(), "2026-12-20T16:41:32Z");
 
+    let entry = json!({"runID": "r1", "startedAt": "2026-12-20T16:41:32Z"});
+    engine.answer(Call::BenchReports, json!({"reports": [entry]}));
+    assert_eq!(client.bench_reports().await.unwrap()[0].run_id, "r1");
+    let report = include_str!("../../../kinhin-features/src/bench/samples/swift-report.json");
+    let report: serde_json::Value = serde_json::from_str(report).unwrap();
+    let call = Call::BenchReport {
+        run_id: "r1".to_owned(),
+    };
+    engine.answer(call, report.clone());
+    let read = client.bench_report("r1".to_owned()).await.unwrap();
+    assert_eq!(read.run_id, report["runID"]);
+
     let healing = json!({"automatic": false, "enabled": true, "events": []});
     engine.answer(Call::HealingStatus, healing);
     assert!(client.healing_status().await.unwrap().enabled);
@@ -299,6 +311,8 @@ async fn failures(line: &str) -> Vec<String> {
         client.status(true).await.map(drop),
         client.bench_start(&options()).await.map(drop),
         client.bench_status(None).await.map(drop),
+        client.bench_reports().await.map(drop),
+        client.bench_report("r1".to_owned()).await.map(drop),
         client.healing_status().await.map(drop),
         client.telemetry_status().await.map(drop),
         client.eta_status().await.map(drop),
@@ -317,6 +331,8 @@ async fn a_missing_payload_and_an_older_daemon_have_their_own_messages() {
             "daemon returned no status payload",
             "daemon returned no run id",
             "daemon returned no benchmark status",
+            "daemon returned no benchmark reports",
+            "daemon returned no benchmark report",
             "daemon returned no healing status",
             "daemon returned no telemetry status",
             "daemon returned no eta status",
@@ -333,6 +349,8 @@ async fn a_missing_payload_and_an_older_daemon_have_their_own_messages() {
             "benchmarks are not supported here: this daemon predates benchmarks — restart it after updating kinhin"
                 .to_owned(),
             rejected("undecodable request"),
+            rejected("this daemon predates benchmark reports — restart it after updating kinhin"),
+            rejected("undecodable request"),
             healing.clone(),
             rejected("this daemon predates telemetry status — restart it after updating kinhin"),
             eta.clone(),
@@ -344,7 +362,7 @@ async fn a_missing_payload_and_an_older_daemon_have_their_own_messages() {
     assert_eq!(client.eta_rebuild().await.unwrap_err().to_string(), eta);
 
     let refusal = "{\"id\":1,\"ok\":false,\"error\":\"busy\"}\n";
-    assert_eq!(failures(refusal).await, [(); 6].map(|()| rejected("busy")));
+    assert_eq!(failures(refusal).await, [(); 8].map(|()| rejected("busy")));
     let client = Rogue::answering(refusal);
     for result in [
         client.pipeline_detail("vm").await.map(drop),

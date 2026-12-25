@@ -7,6 +7,7 @@ mod lifecycle;
 mod live;
 mod network;
 mod owner;
+mod phases;
 mod prune;
 mod ssh;
 mod start;

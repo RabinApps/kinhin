@@ -22,7 +22,7 @@ pub struct Trial {
 pub async fn send_test(
     webhooks: impl Iterator<Item = &Webhook> + Send,
     delivery: &dyn Delivery,
-    redactor: &dyn Redactor,
+    redactor: &(dyn Redactor + Sync),
     host: String,
     at: SystemTime,
 ) -> Trial {

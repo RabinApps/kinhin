@@ -7,6 +7,7 @@
 
 mod catalog;
 mod helper;
+mod installation;
 mod mac;
 mod running;
 mod script;
@@ -14,6 +15,7 @@ mod selection;
 mod vm_cache;
 
 pub use helper::{helper_install_script, toolchain_helper};
+pub use installation::{Installation, installation};
 pub use running::{RunningGuest, running_install_script};
 pub use vm_cache::{VM_CACHE_SHARE, vm_cache_prefix};
 

@@ -95,6 +95,30 @@ fn a_task_ends_with_the_exit_code_of_its_script() {
     }
 }
 
+/// A client waits for each answer before it asks for more.
+#[test]
+fn an_mcp_client_is_answered_while_it_is_there() {
+    use std::io::{BufRead, BufReader, Write};
+
+    let folder = tempfile::tempdir().unwrap();
+    let mut server = command(folder.path(), &["mcp"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = server.stdin.take().unwrap();
+    let mut stdout = BufReader::new(server.stdout.take().unwrap()).lines();
+    for id in [1, 2] {
+        writeln!(stdin, r#"{{"id":{id},"method":"ping"}}"#).unwrap();
+        let answer = stdout.next().unwrap().unwrap();
+        assert_eq!(answer, format!(r#"{{"id":{id},"jsonrpc":"2.0","result":{{}}}}"#));
+    }
+    drop(stdin);
+    assert!(stdout.next().is_none());
+    assert_eq!(server.wait().unwrap().code(), Some(0));
+}
+
 /// Over the socket, or the named pipe on Windows. `e2e.rs` has more, on Unix.
 #[test]
 fn a_daemon_and_its_clients_talk() {

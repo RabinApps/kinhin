@@ -56,9 +56,10 @@ fn a_write_that_moves_nothing_or_cannot_cut_the_file_is_an_error() {
 #[test]
 fn a_ledger_that_cannot_be_locked_or_read_admits_no_one() {
     type Use = fn(&InstanceLedger) -> Result<(), LedgerError>;
-    let uses: [(&str, Use, usize); 5] = [
+    let uses: [(&str, Use, usize); 6] = [
         ("hold", |ledger| ledger.hold(&lease("kinhin-1")), 0),
         ("live", |ledger| ledger.live().map(drop), 1),
+        ("recorded", |ledger| ledger.recorded().map(drop), 1),
         ("take over", |ledger| ledger.take_over_dead(|_| true).map(drop), 1),
         (
             "admit",

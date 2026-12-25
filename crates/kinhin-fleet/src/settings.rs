@@ -8,6 +8,7 @@ mod host;
 pub(crate) mod labels;
 mod network;
 mod no_room;
+mod places;
 mod pools;
 mod scale_sets;
 mod unsupported;
@@ -31,6 +32,7 @@ pub(crate) use fitting::no_runner;
 pub(crate) use general::General;
 pub(crate) use host::HostPool;
 pub use no_room::PoolWithoutRoom;
+pub use places::RuntimePlace;
 pub(crate) use pools::{Pool, Pools, Shares};
 pub use unsupported::Unsupported;
 

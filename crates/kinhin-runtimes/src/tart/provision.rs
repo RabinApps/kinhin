@@ -50,20 +50,33 @@ impl TartRuntime {
                 return Ok(());
             }
         } else {
-            // Tart would look for it in a registry, and its error then speaks of that.
-            let is_local = !route.image.contains('/');
-            let has_image = |vms: &[Vm]| vms.iter().any(|vm| vm.name == route.image);
-            // The list can be from the moment in which the image was being replaced.
-            if is_local && !has_image(&vms) && !has_image(&self.vms_now(cancel).await?) {
-                return Err(Error::NoTartImage(route.image.clone()).into());
-            }
-            self.require_home()?;
-            log.info(id.as_str(), &format!("cloning from {}", route.image));
-            self.change(["clone", &route.image, id.as_str()], CLONE, cancel).await?;
+            self.clone_from(&route.image, id, &vms, cancel).await?;
         }
         self.resize(id, cancel).await?;
         let share = self.cache_share(id, route, cancel).await;
         self.boot(tart.program(), id, &network, share.as_deref(), cancel).await
+    }
+
+    /// Makes the VM of `id` from `image`, and does not start it. `vms` are those there were a moment ago.
+    pub(super) async fn clone_from(
+        &self,
+        image: &str,
+        id: &InstanceId,
+        vms: &[Vm],
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        // Tart would look for it in a registry, and its error then speaks of that.
+        let is_local = !image.contains('/');
+        let has_image = |vms: &[Vm]| vms.iter().any(|vm| vm.name == image);
+        // The list can be from the moment in which the image was being replaced.
+        if is_local && !has_image(vms) && !has_image(&self.vms_now(cancel).await?) {
+            return Err(Error::NoTartImage(image.to_owned()).into());
+        }
+        self.require_home()?;
+        self.services.log.info(id.as_str(), &format!("cloning from {image}"));
+        self.change(["clone", image, id.as_str()], CLONE, cancel)
+            .await
+            .map(drop)
     }
 
     /// Tart makes its folder where there is none. On a disk that is away that would fill the start disk.

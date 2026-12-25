@@ -1,0 +1,17 @@
+{
+  "name": "Benchmark",
+  "theme": "paper",
+  "format": "16:9",
+  "voice": { "engine": "kokoro", "name": "af_heart" },
+  "scenes": [
+    { "id": "hello", "type": "title",
+      "props": { "title": "Benchmark", "subtitle": "timing the video pipeline" },
+      "narration": "This is a short video that times the pipeline." },
+    { "id": "idea", "type": "statement",
+      "props": { "text": "Write the words. Pick a look.", "sub": "The pictures follow the voice." },
+      "narration": "Write the words, pick a look, and the pictures follow the voice." },
+    { "id": "bye", "type": "outro",
+      "props": { "line": "Make yours.", "url": "example.com", "facts": ["Open source", "Runs locally"] },
+      "narration": "Make yours." }
+  ]
+}

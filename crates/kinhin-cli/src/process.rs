@@ -280,6 +280,12 @@ impl Input {
 }
 
 impl Input {
+    /// Lets `read` have the rest of it on this thread, which has to be one that may wait.
+    pub(crate) fn with_rest(&self, read: impl FnOnce(&mut dyn BufRead)) {
+        let mut input = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        read(&mut **input);
+    }
+
     /// All there is, or its first bytes when there are more than `most`: one more than that, so that the caller can tell.
     pub(crate) async fn all(&self, most: u64) -> io::Result<Vec<u8>> {
         let input = Arc::clone(&self.0);
@@ -444,7 +450,7 @@ impl Machine {
     }
 
     /// The daemon as a service, where there can be one, and what else a [`Service`] is made of.
-    fn installed(self) -> Result<(Result<InstalledDaemon, ServiceError>, Workshop, LogWriter), Failure> {
+    pub(crate) fn installed(self) -> Result<(Result<InstalledDaemon, ServiceError>, Workshop, LogWriter), Failure> {
         let (platform, runner) = (self.platform, Arc::clone(&self.runner));
         let [xdg_config_home, launch_agents, path] =
             ["XDG_CONFIG_HOME", "KINHIN_LAUNCH_AGENTS_DIR", "PATH"].map(|name| self.variable(name));
@@ -508,7 +514,7 @@ impl Machine {
     }
 
     /// The path by which a service runs this program.
-    fn service_binary(&self) -> Result<String, Failure> {
+    pub(crate) fn service_binary(&self) -> Result<String, Failure> {
         let executable = self.program()?;
         service_binary(&SystemOs, self.platform, self.build, &executable)
             .map_err(|refused| Failure::new(refused.to_string(), USAGE))

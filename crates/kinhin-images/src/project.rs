@@ -127,6 +127,12 @@ pub fn project_image_base(name: &str) -> Option<&str> {
     (!base.is_empty() && is_hex(key, KEY_LENGTH)).then_some(base)
 }
 
+/// Whether `text` can be the key of an image for projects, which its part of the toolchain cache is called after.
+#[must_use]
+pub fn is_project_key(text: &str) -> bool {
+    text.strip_prefix('p').is_some_and(|digits| is_hex(digits, KEY_LENGTH))
+}
+
 fn is_hex(text: &str, length: usize) -> bool {
     text.len() == length && text.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }

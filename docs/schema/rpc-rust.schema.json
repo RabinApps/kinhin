@@ -1796,7 +1796,8 @@
         "run_command",
         "reset",
         "test_workflow",
-        "make_video"
+        "make_video",
+        "benchmark"
       ],
       "type": "string"
     },
@@ -3388,6 +3389,200 @@
           "type": "string"
         }
       }
+    },
+    "ContainersListRequest": {
+      "type": "object",
+      "properties": {
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        }
+      }
+    },
+    "ContainersListReply": {
+      "type": "object",
+      "properties": {
+        "containers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContainersListReplyContainer"
+          }
+        },
+        "installed": {
+          "type": "array",
+          "items": {
+            "$ref": "rpc.schema.json#/$defs/RuntimeID"
+          }
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "volumes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "containers",
+        "installed",
+        "runtime",
+        "volumes"
+      ]
+    },
+    "ContainersListReplyContainer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "managed": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pool": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "rpc.schema.json#/$defs/ResourceUsage"
+        }
+      },
+      "required": [
+        "id",
+        "image",
+        "managed",
+        "name",
+        "state"
+      ]
+    },
+    "ContainerRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        }
+      },
+      "required": [
+        "id",
+        "runtime"
+      ]
+    },
+    "VolumeDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        }
+      },
+      "required": [
+        "name",
+        "runtime"
+      ]
+    },
+    "AlertsTestRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "CredentialRepairReply": {
+      "type": "object",
+      "properties": {
+        "blocked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "environmentMode": {
+          "type": "boolean"
+        },
+        "gone": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "restored": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "blocked",
+        "environmentMode",
+        "gone",
+        "restored",
+        "total",
+        "verified"
+      ]
+    },
+    "BenchReportsReply": {
+      "type": "object",
+      "properties": {
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BenchReportEntry"
+          }
+        }
+      },
+      "required": [
+        "reports"
+      ]
+    },
+    "BenchReportEntry": {
+      "type": "object",
+      "properties": {
+        "runID": {
+          "type": "string"
+        },
+        "startedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        }
+      },
+      "required": [
+        "runID",
+        "startedAt"
+      ]
+    },
+    "BenchReportRequest": {
+      "type": "object",
+      "properties": {
+        "runID": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "runID"
+      ]
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -3423,9 +3618,22 @@
     }
   },
   "x-methods": {
+    "alerts_test": {
+      "gated": false,
+      "request": "AlertsTestRequest"
+    },
     "allow_own_user_sandbox": {
       "gated": true,
       "request": "AllowOwnUserSandboxRequest"
+    },
+    "bench_report": {
+      "gated": false,
+      "request": "BenchReportRequest",
+      "response": "BenchmarkReport"
+    },
+    "bench_reports": {
+      "gated": false,
+      "response": "BenchReportsReply"
     },
     "config_edit": {
       "gated": true,
@@ -3442,9 +3650,35 @@
       "requestOptional": true,
       "response": "ConfigValidation"
     },
+    "container_delete": {
+      "gated": true,
+      "request": "ContainerRequest"
+    },
+    "container_restart": {
+      "gated": true,
+      "request": "ContainerRequest"
+    },
+    "container_start": {
+      "gated": true,
+      "request": "ContainerRequest"
+    },
+    "container_stop": {
+      "gated": true,
+      "request": "ContainerRequest"
+    },
+    "containers_list": {
+      "gated": false,
+      "request": "ContainersListRequest",
+      "requestOptional": true,
+      "response": "ContainersListReply"
+    },
     "credential_delete": {
       "gated": true,
       "request": "CredentialDeleteRequest"
+    },
+    "credential_repair": {
+      "gated": false,
+      "response": "CredentialRepairReply"
     },
     "credential_set": {
       "gated": true,
@@ -3596,6 +3830,10 @@
       "gated": false,
       "request": "VideoProjectsRequest",
       "response": "VideoProjectsReply"
+    },
+    "volume_delete": {
+      "gated": true,
+      "request": "VolumeDeleteRequest"
     },
     "workflow_read": {
       "gated": false,

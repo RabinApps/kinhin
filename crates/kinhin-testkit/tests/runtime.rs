@@ -8,7 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_domain::{
     ErrorCategory, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationRequest, RepoRoute,
-    ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+    ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult, VmPhases,
 };
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::FakeForge;
@@ -493,4 +493,57 @@ async fn usage_is_what_the_test_says() {
     assert_eq!(fake.usage(&cancel).await.unwrap_err().to_string(), "down");
     cancel.cancel();
     assert!(matches!(fake.usage(&cancel).await, Err(RuntimeError::Cancelled)));
+}
+
+#[tokio::test]
+async fn an_image_can_be_missing() {
+    let fake = FakeRuntime::new(RuntimeId::Tart);
+    let images = ["a", "b"].map(str::to_owned);
+    assert!(fake.vm_images_missing(&images).await.unwrap().is_empty());
+    fake.lose_image("b");
+    let missing = fake.vm_images_missing(&images).await.unwrap();
+    assert_eq!(missing.into_iter().collect::<Vec<_>>(), ["b"]);
+}
+
+#[tokio::test]
+async fn a_reply_can_be_given_once() {
+    let (fake, name, go) = (
+        FakeRuntime::new(RuntimeId::Docker),
+        id("kinhin-1"),
+        CancellationToken::new(),
+    );
+    fake.provision(&name, &route(), &go).await.unwrap();
+    fake.respond_to("version", output(0, "2"));
+    fake.respond_once_to("version", output(1, "1"));
+    let mut codes = Vec::new();
+    for script in ["other", "version", "version"] {
+        let script = Secret::new(script.to_owned());
+        let result = fake.exec_registration(&name, None, script, TIMEOUT, &go).await;
+        codes.push(result.unwrap().stdout);
+    }
+    assert_eq!(codes, ["", "1", "2"]);
+}
+
+#[tokio::test]
+async fn an_instance_can_start_in_steps() {
+    let (fake, vm, go) = (
+        FakeRuntime::new(RuntimeId::Tart),
+        id("kinhin-1"),
+        CancellationToken::new(),
+    );
+    assert!(fake.stop(&vm, &go).await.is_err());
+    fake.clone_image(&vm, &route(), &go).await.unwrap();
+    assert_eq!(fake.state(&vm).await.unwrap(), InstanceState::Stopped);
+    assert!(fake.address(&vm, TIMEOUT, &go).await.is_err());
+    fake.provision(&vm, &route(), &go).await.unwrap();
+    assert_eq!(fake.address(&vm, TIMEOUT, &go).await.unwrap(), "192.168.64.5");
+    fake.stop(&vm, &go).await.unwrap();
+    assert_eq!(fake.state(&vm).await.unwrap(), InstanceState::Stopped);
+    go.cancel();
+    let clone = fake.clone_image(&vm, &route(), &go).await.unwrap_err();
+    let address = fake.address(&vm, TIMEOUT, &go).await.unwrap_err();
+    assert_eq!(
+        [clone, address].map(|error| error.to_string()),
+        ["the operation was cancelled"; 2]
+    );
 }

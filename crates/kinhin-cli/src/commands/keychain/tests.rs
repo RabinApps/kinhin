@@ -82,7 +82,7 @@ fn the_exit_code_says_whether_all_can_be_read() {
     assert_eq!(code(Ok(vec![good.clone(), bad])), NEEDS_ATTENTION);
     assert_eq!(code(Ok(Vec::new())), USAGE);
     assert_eq!(code(Err(Refusal::new("locked"))), USAGE);
-    let row = serde_json::to_value(Row::from(good)).unwrap();
+    let row = serde_json::to_value(TokenRow::from(good)).unwrap();
     assert_eq!(
         row,
         serde_json::json!({"account": "github-pat", "legacy": false, "ok": true})

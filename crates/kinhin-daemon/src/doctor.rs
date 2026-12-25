@@ -30,6 +30,8 @@ pub(crate) use container::{checks as container_checks, image_problem as containe
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
 pub(crate) use images::ImageFindings;
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
+pub use room::Room;
+pub(crate) use room::room;
 pub(crate) use tart::{checks as tart_checks, missing_image as missing_tart_image};
 
 use crate::workshop::{Gap, labels};

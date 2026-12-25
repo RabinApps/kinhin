@@ -106,12 +106,9 @@ impl Workshop {
             return Err(AlertTestError::NoWebhook);
         }
         let is_asked = |webhook: &str| name.is_none_or(|name| name == webhook);
-        let mut asked = alerts
-            .webhooks
-            .iter()
-            .filter(|webhook| is_asked(&webhook.name))
-            .peekable();
-        if asked.peek().is_none() {
+        let webhooks = alerts.webhooks.iter();
+        let asked: Vec<_> = webhooks.filter(|webhook| is_asked(&webhook.name)).collect();
+        if asked.is_empty() {
             return Err(AlertTestError::UnknownWebhook {
                 name: name.unwrap_or_default().to_owned(),
                 configured: alerts.webhooks.iter().map(|webhook| webhook.name.clone()).collect(),
@@ -119,7 +116,7 @@ impl Workshop {
         }
         let item = self.credentials.item_noun();
         let delivery = self.outside.alerts(self.alert_tokens(), item)?;
-        let trial = send_test(asked, &*delivery, &*self.redactor, host, self.clock.wall()).await;
+        let trial = send_test(asked.into_iter(), &*delivery, &*self.redactor, host, self.clock.wall()).await;
         if !trial.arrived {
             return Err(AlertTestError::NotDelivered(trial.lines));
         }

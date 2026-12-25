@@ -3,19 +3,28 @@
 
 mod alerts;
 mod auth;
+mod bare;
+mod bench;
 mod binary;
+mod cleanup;
 mod config;
 mod container_image;
 mod control;
 mod doctor;
 mod eta;
+mod forge_jobs;
 mod heal;
 mod image;
+mod jobs;
+mod live;
+mod mcp;
 #[cfg(target_os = "linux")]
 mod outside;
+mod pipeline;
 mod projects;
 mod repair;
 mod reset;
+mod runtimes;
 mod sandbox;
 mod service;
 mod setup;
@@ -30,5 +39,6 @@ mod toolchains;
 mod update;
 mod video;
 mod vm_image;
+mod watch;
 mod workflow;
 mod world;

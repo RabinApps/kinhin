@@ -50,6 +50,20 @@ pub struct Plan {
     mounts: Mounts,
 }
 
+impl Plan {
+    /// The image that it runs in.
+    #[must_use]
+    pub fn image(&self) -> &str {
+        &self.image
+    }
+
+    /// The same with other options.
+    #[must_use]
+    pub fn with(self, options: BuildOptions) -> Self {
+        Self { options, ..self }
+    }
+}
+
 impl fmt::Display for Plan {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (video, runtime) = (&self.options.video, self.engine.runtime.name());
@@ -82,8 +96,8 @@ impl VideoRunner {
         image: &str,
         cancel: &CancellationToken,
     ) -> Result<Plan, VideoError> {
-        repository.require_video(&options.video)?;
         let mounts = Mounts::of(repository)?;
+        repository.require_video(&options.video)?;
         require_image(image)?;
         let engine = self.engine(runtime, cancel).await?;
         Ok(Plan {
@@ -137,17 +151,40 @@ impl VideoRunner {
         cancel: &CancellationToken,
         on_event: &mut OnVideoEvent<'_>,
     ) -> Result<i32, VideoError> {
+        let mounts = Mounts::of(repository)?;
         match video {
             Some(video) => drop(repository.require_video(video)?),
             None => repository.require_videos()?,
         }
         require_image(image)?;
         let name = container_name(repository)?;
-        let mounts = Mounts::of(repository)?;
         let engine = self.engine(runtime, cancel).await?;
         let words = self.container(&engine, &name, image).check(&mounts, video);
         self.require_image(&engine, image, cancel, on_event).await?;
         self.contain(&engine, &name, words, cancel, on_event).await
+    }
+
+    /// Whether the image is on this machine. One that nobody can ask for is not.
+    ///
+    /// # Errors
+    ///
+    /// When it is cancelled.
+    pub async fn has_image(&self, plan: &Plan, cancel: &CancellationToken) -> Result<bool, VideoError> {
+        self.finds(&plan.engine, &plan.image, cancel).await
+    }
+
+    /// Gets the image, whether it is here or not.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be had.
+    pub async fn pull_image(
+        &self,
+        plan: &Plan,
+        cancel: &CancellationToken,
+        on_event: &mut OnVideoEvent<'_>,
+    ) -> Result<(), VideoError> {
+        self.pull(&plan.engine, &plan.image, cancel, on_event).await
     }
 
     const fn container<'a>(&self, engine: &Engine, name: &'a str, image: &'a str) -> Container<'a> {
@@ -209,10 +246,24 @@ impl VideoRunner {
         cancel: &CancellationToken,
         on_event: &mut OnVideoEvent<'_>,
     ) -> Result<(), VideoError> {
-        let inspect = ["image", "inspect", image];
-        if self.agrees(engine, &inspect, INSPECT_TIME, cancel).await? {
+        if self.finds(engine, image, cancel).await? {
             return Ok(());
         }
+        self.pull(engine, image, cancel, on_event).await
+    }
+
+    async fn finds(&self, engine: &Engine, image: &str, cancel: &CancellationToken) -> Result<bool, VideoError> {
+        let inspect = ["image", "inspect", image];
+        self.agrees(engine, &inspect, INSPECT_TIME, cancel).await
+    }
+
+    async fn pull(
+        &self,
+        engine: &Engine,
+        image: &str,
+        cancel: &CancellationToken,
+        on_event: &mut OnVideoEvent<'_>,
+    ) -> Result<(), VideoError> {
         on_event(VideoEvent::Note(&format!("==> pulling {image} (first build only)")));
         let pull = ["image", "pull", image].map(str::to_owned).to_vec();
         let refused = |why: String| VideoError::NoImage(image.to_owned(), why);
@@ -402,12 +453,11 @@ mod tests {
     }
 
     /// `VideoTests.testARepositoryPathWithAColonIsRefusedBeforeAnythingRuns`
-    #[cfg(unix)]
     #[tokio::test]
     async fn a_folder_with_a_colon_is_refused_before_anything_runs() {
         let mut bench = Bench::new();
+        // Windows cannot make such a folder.
         let folder = bench.rig.repository.folder().join("a:b");
-        bench.rig.write("a:b/.kinhin/videos/launch.yml", "");
         bench.rig.repository = Repository::new(Arc::clone(&bench.rig.repository.os), &folder);
         let refused = VideoError::UnmountablePath(folder.display().to_string());
         assert_eq!(bench.plan("launch", None).await.unwrap_err(), refused);

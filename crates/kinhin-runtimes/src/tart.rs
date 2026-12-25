@@ -20,6 +20,7 @@ mod launch;
 mod list;
 mod network;
 mod owner;
+mod phases;
 mod pins;
 mod provision;
 mod prune;
@@ -27,6 +28,7 @@ mod ssh;
 mod start;
 mod usage;
 
+pub(crate) use cache::JOBS;
 pub use gate::SwapGate;
 pub use health::TART_INSTALL_COMMAND;
 pub use image::{ImageWork, TartImage, VmSource};

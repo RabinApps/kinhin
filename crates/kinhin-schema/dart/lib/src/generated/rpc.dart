@@ -10,15 +10,24 @@ const int protocol = 1;
 
 /// Every method, by name.
 const List<MethodSpec> methods = [
+  MethodSpec(RpcMethod.alertsTest, gated: false, request: PayloadSpec('AlertsTestRequest', optional: false)),
   MethodSpec(RpcMethod.allowOwnUserSandbox, gated: true, request: PayloadSpec('AllowOwnUserSandboxRequest', optional: false)),
   MethodSpec(RpcMethod.benchCancel, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true)),
+  MethodSpec(RpcMethod.benchReport, gated: false, request: PayloadSpec('BenchReportRequest', optional: false), response: PayloadSpec('BenchmarkReport', optional: false)),
+  MethodSpec(RpcMethod.benchReports, gated: false, response: PayloadSpec('BenchReportsReply', optional: false)),
   MethodSpec(RpcMethod.benchStart, gated: true, request: PayloadSpec('BenchmarkOptions', optional: false), response: PayloadSpec('BenchStartReply', optional: false)),
   MethodSpec(RpcMethod.benchStatus, gated: false, request: PayloadSpec('BenchStatusRequest', optional: true), response: PayloadSpec('BenchmarkRunStatus', optional: false)),
   MethodSpec(RpcMethod.cancelTasks, gated: false),
   MethodSpec(RpcMethod.configEdit, gated: true, request: PayloadSpec('ConfigEditRequest', optional: false), response: PayloadSpec('ConfigEditReply', optional: false)),
   MethodSpec(RpcMethod.configGet, gated: false, response: PayloadSpec('ConfigReply', optional: false)),
   MethodSpec(RpcMethod.configValidate, gated: false, request: PayloadSpec('ConfigValidateRequest', optional: true), response: PayloadSpec('ConfigValidation', optional: false)),
+  MethodSpec(RpcMethod.containerDelete, gated: true, request: PayloadSpec('ContainerRequest', optional: false)),
+  MethodSpec(RpcMethod.containerRestart, gated: true, request: PayloadSpec('ContainerRequest', optional: false)),
+  MethodSpec(RpcMethod.containerStart, gated: true, request: PayloadSpec('ContainerRequest', optional: false)),
+  MethodSpec(RpcMethod.containerStop, gated: true, request: PayloadSpec('ContainerRequest', optional: false)),
+  MethodSpec(RpcMethod.containersList, gated: false, request: PayloadSpec('ContainersListRequest', optional: true), response: PayloadSpec('ContainersListReply', optional: false)),
   MethodSpec(RpcMethod.credentialDelete, gated: true, request: PayloadSpec('CredentialDeleteRequest', optional: false)),
+  MethodSpec(RpcMethod.credentialRepair, gated: false, response: PayloadSpec('CredentialRepairReply', optional: false)),
   MethodSpec(RpcMethod.credentialSet, gated: true, request: PayloadSpec('CredentialSetRequest', optional: false), response: PayloadSpec('CredentialSetReply', optional: false)),
   MethodSpec(RpcMethod.credentialStatus, gated: false, response: PayloadSpec('CredentialStatusReply', optional: false)),
   MethodSpec(RpcMethod.deleteVm, gated: true, request: PayloadSpec('VMDeleteRequest', optional: false)),
@@ -76,6 +85,7 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.videoMusicAdd, gated: false, request: PayloadSpec('VideoMusicAddRequest', optional: false), response: PayloadSpec('VideoMusicAddReply', optional: false)),
   MethodSpec(RpcMethod.videoMusicSearch, gated: false, request: PayloadSpec('VideoMusicSearchRequest', optional: false), response: PayloadSpec('VideoMusicSearchReply', optional: false)),
   MethodSpec(RpcMethod.videoProjects, gated: false, request: PayloadSpec('VideoProjectsRequest', optional: false), response: PayloadSpec('VideoProjectsReply', optional: false)),
+  MethodSpec(RpcMethod.volumeDelete, gated: true, request: PayloadSpec('VolumeDeleteRequest', optional: false)),
   MethodSpec(RpcMethod.workflowRead, gated: false, request: PayloadSpec('WorkflowReadRequest', optional: false), response: PayloadSpec('WorkflowReadReply', optional: false)),
 ];
 
@@ -107,6 +117,31 @@ final class AccountTokenReplaceRequest {
   Map<String, Object?> toJson() => {
     'account': account,
     'token': token,
+  };
+}
+
+/// `AlertsTestRequest`.
+final class AlertsTestRequest {
+  /// Creates the value from its fields.
+  const AlertsTestRequest({
+    required this.name,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory AlertsTestRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return AlertsTestRequest(
+      name: readField(object, 'name', readString),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
   };
 }
 
@@ -169,6 +204,87 @@ final class AttachedForge {
     'account': account,
     'attributesByRepo': attributesByRepo,
     'forge': forge,
+  };
+}
+
+/// `BenchReportEntry`.
+final class BenchReportEntry {
+  /// Creates the value from its fields.
+  const BenchReportEntry({
+    required this.runId,
+    required this.startedAt,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchReportEntry.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchReportEntry(
+      runId: readField(object, 'runID', readString),
+      startedAt: readField(object, 'startedAt', Iso8601Date.fromJson),
+    );
+  }
+
+  /// `runID`.
+  final String runId;
+
+  /// `startedAt`.
+  final Iso8601Date startedAt;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'runID': runId,
+    'startedAt': startedAt,
+  };
+}
+
+/// `BenchReportRequest`.
+final class BenchReportRequest {
+  /// Creates the value from its fields.
+  const BenchReportRequest({
+    required this.runId,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchReportRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchReportRequest(
+      runId: readField(object, 'runID', readString),
+    );
+  }
+
+  /// `runID`.
+  final String runId;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'runID': runId,
+  };
+}
+
+/// `BenchReportsReply`.
+final class BenchReportsReply {
+  /// Creates the value from its fields.
+  const BenchReportsReply({
+    required this.reports,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory BenchReportsReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return BenchReportsReply(
+      reports: readField(object, 'reports', listOf(BenchReportEntry.fromJson)),
+    );
+  }
+
+  /// `reports`.
+  final List<BenchReportEntry> reports;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'reports': reports,
   };
 }
 
@@ -1468,6 +1584,172 @@ final class ConfiguredTaskSecret {
   };
 }
 
+/// `ContainerRequest`.
+final class ContainerRequest {
+  /// Creates the value from its fields.
+  const ContainerRequest({
+    required this.id,
+    required this.runtime,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ContainerRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ContainerRequest(
+      id: readField(object, 'id', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'runtime': runtime,
+  };
+}
+
+/// `ContainersListReply`.
+final class ContainersListReply {
+  /// Creates the value from its fields.
+  const ContainersListReply({
+    required this.containers,
+    required this.installed,
+    required this.runtime,
+    required this.volumes,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ContainersListReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return ContainersListReply(
+      containers: readField(object, 'containers', listOf(ContainersListReplyContainer.fromJson)),
+      installed: readField(object, 'installed', listOf(RuntimeId.fromJson)),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+      volumes: readField(object, 'volumes', listOf(readString)),
+    );
+  }
+
+  /// `containers`.
+  final List<ContainersListReplyContainer> containers;
+
+  /// `installed`.
+  final List<RuntimeId> installed;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// `volumes`.
+  final List<String> volumes;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'containers': containers,
+    'installed': installed,
+    'runtime': runtime,
+    'volumes': volumes,
+  };
+}
+
+/// `ContainersListReplyContainer`.
+final class ContainersListReplyContainer {
+  /// Creates the value from its fields.
+  const ContainersListReplyContainer({
+    required this.id,
+    required this.image,
+    required this.managed,
+    required this.name,
+    this.pool,
+    required this.state,
+    this.status,
+    this.usage,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ContainersListReplyContainer.fromJson(Object? json) {
+    final object = readObject(json);
+    return ContainersListReplyContainer(
+      id: readField(object, 'id', readString),
+      image: readField(object, 'image', readString),
+      managed: readField(object, 'managed', readBool),
+      name: readField(object, 'name', readString),
+      pool: readOptional(object, 'pool', readString),
+      state: readField(object, 'state', readString),
+      status: readOptional(object, 'status', readString),
+      usage: readOptional(object, 'usage', ResourceUsage.fromJson),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// `image`.
+  final String image;
+
+  /// `managed`.
+  final bool managed;
+
+  /// `name`.
+  final String name;
+
+  /// `pool`.
+  final String? pool;
+
+  /// `state`.
+  final String state;
+
+  /// `status`.
+  final String? status;
+
+  /// `usage`.
+  final ResourceUsage? usage;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'image': image,
+    'managed': managed,
+    'name': name,
+    'pool': ?pool,
+    'state': state,
+    'status': ?status,
+    'usage': ?usage,
+  };
+}
+
+/// `ContainersListRequest`.
+final class ContainersListRequest {
+  /// Creates the value from its fields.
+  const ContainersListRequest({
+    this.runtime,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ContainersListRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return ContainersListRequest(
+      runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
+    );
+  }
+
+  /// `runtime`.
+  final RuntimeId? runtime;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'runtime': ?runtime,
+  };
+}
+
 /// `CredentialDeleteRequest`.
 final class CredentialDeleteRequest {
   /// Creates the value from its fields.
@@ -1502,6 +1784,61 @@ final class CredentialDeleteRequest {
     'forge': ?forge,
     'name': ?name,
     'webhook': ?webhook,
+  };
+}
+
+/// `CredentialRepairReply`.
+final class CredentialRepairReply {
+  /// Creates the value from its fields.
+  const CredentialRepairReply({
+    required this.blocked,
+    required this.environmentMode,
+    required this.gone,
+    required this.restored,
+    required this.total,
+    required this.verified,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory CredentialRepairReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return CredentialRepairReply(
+      blocked: readField(object, 'blocked', listOf(readString)),
+      environmentMode: readField(object, 'environmentMode', readBool),
+      gone: readField(object, 'gone', listOf(readString)),
+      restored: readField(object, 'restored', readInt),
+      total: readField(object, 'total', readInt),
+      verified: readField(object, 'verified', readBool),
+    );
+  }
+
+  /// `blocked`.
+  final List<String> blocked;
+
+  /// `environmentMode`.
+  final bool environmentMode;
+
+  /// `gone`.
+  final List<String> gone;
+
+  /// `restored`.
+  final int restored;
+
+  /// `total`.
+  final int total;
+
+  /// `verified`.
+  final bool verified;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'blocked': blocked,
+    'environmentMode': environmentMode,
+    'gone': gone,
+    'restored': restored,
+    'total': total,
+    'verified': verified,
   };
 }
 
@@ -5050,9 +5387,11 @@ extension type const MachineJobKind(String raw) {
   static const testWorkflow = MachineJobKind('test_workflow');
   /// `make_video`.
   static const makeVideo = MachineJobKind('make_video');
+  /// `benchmark`.
+  static const benchmark = MachineJobKind('benchmark');
 
   /// Every value this version knows.
-  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow, makeVideo];
+  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow, makeVideo, benchmark];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -5744,16 +6083,34 @@ extension type const RpcMethod(String raw) {
   static const healingDismiss = RpcMethod('healing_dismiss');
   /// `telemetry_status`.
   static const telemetryStatus = RpcMethod('telemetry_status');
+  /// `alerts_test`.
+  static const alertsTest = RpcMethod('alerts_test');
   /// `allow_own_user_sandbox`.
   static const allowOwnUserSandbox = RpcMethod('allow_own_user_sandbox');
+  /// `bench_report`.
+  static const benchReport = RpcMethod('bench_report');
+  /// `bench_reports`.
+  static const benchReports = RpcMethod('bench_reports');
   /// `config_edit`.
   static const configEdit = RpcMethod('config_edit');
   /// `config_get`.
   static const configGet = RpcMethod('config_get');
   /// `config_validate`.
   static const configValidate = RpcMethod('config_validate');
+  /// `container_delete`.
+  static const containerDelete = RpcMethod('container_delete');
+  /// `container_restart`.
+  static const containerRestart = RpcMethod('container_restart');
+  /// `container_start`.
+  static const containerStart = RpcMethod('container_start');
+  /// `container_stop`.
+  static const containerStop = RpcMethod('container_stop');
+  /// `containers_list`.
+  static const containersList = RpcMethod('containers_list');
   /// `credential_delete`.
   static const credentialDelete = RpcMethod('credential_delete');
+  /// `credential_repair`.
+  static const credentialRepair = RpcMethod('credential_repair');
   /// `credential_set`.
   static const credentialSet = RpcMethod('credential_set');
   /// `credential_status`.
@@ -5818,11 +6175,13 @@ extension type const RpcMethod(String raw) {
   static const videoMusicSearch = RpcMethod('video_music_search');
   /// `video_projects`.
   static const videoProjects = RpcMethod('video_projects');
+  /// `volume_delete`.
+  static const volumeDelete = RpcMethod('volume_delete');
   /// `workflow_read`.
   static const workflowRead = RpcMethod('workflow_read');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, allowOwnUserSandbox, configEdit, configGet, configValidate, credentialDelete, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, workflowRead];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, alertsTest, allowOwnUserSandbox, benchReport, benchReports, configEdit, configGet, configValidate, containerDelete, containerRestart, containerStart, containerStop, containersList, credentialDelete, credentialRepair, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, volumeDelete, workflowRead];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -9037,6 +9396,37 @@ final class VideoSavedTrack {
     'source': source,
     'title': title,
     'usedBy': usedBy,
+  };
+}
+
+/// `VolumeDeleteRequest`.
+final class VolumeDeleteRequest {
+  /// Creates the value from its fields.
+  const VolumeDeleteRequest({
+    required this.name,
+    required this.runtime,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory VolumeDeleteRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return VolumeDeleteRequest(
+      name: readField(object, 'name', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'runtime': runtime,
   };
 }
 

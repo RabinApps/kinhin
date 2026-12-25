@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::daemon::{FakeDaemon, Nobody, at_work, client, fleet, with_tasks};
+use crate::daemon::{FakeDaemon, Nobody, at_work, client, fleet, measuring, with_tasks};
 use crate::world::{World, write};
 
 const DRAIN: Duration = Duration::from_secs(30);
@@ -172,6 +172,43 @@ async fn a_forced_restart_cancels_the_tasks_and_does_not_wait() {
     let daemon = Arc::new(FakeDaemon::new([Some(booting())]));
     restart(&world, &daemon, None).await.unwrap();
     assert!(daemon.sent().is_empty(), "nothing runs that it could lose");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_forced_restart_does_not_hand_over_the_pause_of_a_benchmark() {
+    let world = linux();
+    let daemon = Arc::new(FakeDaemon::new([Some(measuring()), Some(measuring()), Some(idle())]));
+    restart(&world, &daemon, None).await.unwrap();
+    assert_eq!(daemon.sent(), ["bench_cancel"]);
+    assert_eq!(handoff(&world), Some((false, false)));
+
+    // Without --force it is waited for.
+    let world = linux();
+    let daemon = Arc::new(FakeDaemon::new([Some(measuring()), Some(measuring()), Some(idle())]));
+    restart(&world, &daemon, Some(DRAIN)).await.unwrap();
+    assert!(world.logged("waiting for this work: a benchmark; --force cancels it"));
+
+    // One that hangs does not stop it.
+    let world = linux();
+    let daemon = Arc::new(FakeDaemon::new([Some(measuring())]));
+    restart(&world, &daemon, None).await.unwrap();
+    assert!(world.logged("the benchmark does not end; restarting anyway"));
+    assert_eq!(world.commands(), [RESTART]);
+
+    // The user gives up during a question, or between two.
+    for nth in [2, usize::MAX] {
+        let (world, cancel) = (linux(), CancellationToken::new());
+        let daemon = Arc::new(FakeDaemon::new([Some(measuring())]).giving_up_at(nth, &cancel));
+        let (service, address) = (world.service(), client(&daemon));
+        let gives_up = async {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            cancel.cancel();
+        };
+        let restart = service.restart(&address, Patience::new(None), &cancel);
+        let (result, ()) = tokio::join!(restart, gives_up);
+        assert_eq!(result.unwrap_err().to_string(), "cancelled");
+        assert!(world.commands().is_empty());
+    }
 }
 
 #[tokio::test(start_paused = true)]

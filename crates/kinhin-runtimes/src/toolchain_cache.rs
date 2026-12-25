@@ -14,6 +14,8 @@ use std::time::{Duration, SystemTime};
 
 use disk::Stamp;
 
+use crate::tart::JOBS;
+
 const DAY: Duration = Duration::from_hours(24);
 const GB: u64 = 1024 * 1024 * 1024;
 /// A file that changed this short a time ago stays: it may be a download that still goes on.
@@ -93,6 +95,20 @@ impl ToolchainCache {
         let files = self.files(now);
         let total = total(&files);
         self.remove(doomed(files, total, bounds, now), total, is_dry)
+    }
+
+    /// Removes every file in the folders that `is_ours` accepts, however new. It gets the name of the folder without what the
+    /// one for jobs has at its end. The folders stay, as a VM can have one as its share. With `is_dry` it only says what would
+    /// go.
+    #[must_use]
+    pub fn clear(&self, is_ours: impl Fn(&str) -> bool, is_dry: bool) -> CachePrune {
+        let mut files = self.files(SystemTime::now());
+        files.retain(|file| {
+            let folder = folder_of(&file.path);
+            is_ours(folder.strip_suffix(JOBS).unwrap_or(&folder))
+        });
+        let total = total(&files);
+        self.remove(files, total, is_dry)
     }
 
     /// Removes `files` from a cache of `total` bytes.

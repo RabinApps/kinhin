@@ -5,6 +5,8 @@
 //! `start`). That is setup mode.
 
 mod accounts;
+mod bench;
+mod containers;
 mod credentials;
 mod examine;
 mod isolation;
@@ -12,10 +14,12 @@ mod jobs;
 mod pin;
 mod probe;
 mod reload;
+mod runtimes;
 mod task_check;
 mod task_edit;
 mod tools;
 mod transfer;
+mod upkeep;
 mod video;
 mod workflow;
 
@@ -31,11 +35,14 @@ use kinhin_features::alerts::Situation;
 use kinhin_features::sandbox::no_own_user_choice;
 use kinhin_features::telemetry::Service as Telemetry;
 use kinhin_fleet::{Engine, ProjectBuild, StartError};
+use kinhin_runtimes::CpuMeter;
 use kinhin_schema::SecretText;
-use kinhin_schema::rpc::{self, EtaRebuildReply, RpcMethod, SetupProblem};
+use kinhin_schema::rpc::{self, EtaRebuildReply, MachineJobKind, RpcMethod, SetupProblem};
 use tokio::task::spawn_blocking;
+use tokio_util::sync::CancellationToken;
 
 use crate::alerting::situation;
+use crate::bench::Benchmarks;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
 use crate::machine_jobs::MachineJobs;
@@ -48,19 +55,15 @@ use crate::{
 
 pub(crate) use accounts::saved;
 pub use accounts::{AccountToken, TokenKey};
+pub use runtimes::{Room, RuntimesOverview};
 pub use transfer::{ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TransferError};
 
-/// The methods that do nothing on `os`: of features that are not ported, and about what that system does not have.
+/// The methods that do nothing on `os`, which are about what that system does not have.
 const fn unported_on(os: HostOs) -> &'static [RpcMethod] {
     if no_own_user_choice(os).is_none() {
-        &[RpcMethod::BenchStart, RpcMethod::BenchStatus, RpcMethod::BenchCancel]
+        &[]
     } else {
-        &[
-            RpcMethod::BenchStart,
-            RpcMethod::BenchStatus,
-            RpcMethod::BenchCancel,
-            RpcMethod::AllowOwnUserSandbox,
-        ]
+        &[RpcMethod::AllowOwnUserSandbox]
     }
 }
 
@@ -69,8 +72,11 @@ pub(crate) struct Service {
     workshop: Workshop,
     tasks: Tasks,
     jobs: MachineJobs,
+    benchmarks: Benchmarks,
     /// Reaches this daemon, for work that is one of its clients.
     daemon: Client,
+    /// Is cancelled when this daemon ends.
+    stop: CancellationToken,
     telemetry: Telemetry,
     /// Of kinhin, for clients.
     version: String,
@@ -80,6 +86,19 @@ pub(crate) struct Service {
     handoff: Mutex<Option<Handoff>>,
     /// A leaf lock too.
     file: Mutex<FileNotes>,
+    /// What Apple's containers used at the last `containers_list`.
+    meter: CpuMeter,
+    /// Whoever repairs the access to the tokens has it.
+    repair: tokio::sync::Mutex<()>,
+}
+
+/// What the daemon does beside its fleet.
+pub(crate) struct Work {
+    pub(crate) tasks: Tasks,
+    pub(crate) jobs: MachineJobs,
+    pub(crate) benchmarks: Benchmarks,
+    /// Is cancelled when the daemon ends.
+    pub(crate) stop: CancellationToken,
 }
 
 /// What is known about the config file while the fleet runs with an older one.
@@ -129,8 +148,12 @@ impl Service {
     /// A service without an engine. [`open`](Self::open) makes it.
     pub(crate) fn new(
         workshop: Workshop,
-        tasks: Tasks,
-        jobs: MachineJobs,
+        Work {
+            tasks,
+            jobs,
+            benchmarks,
+            stop,
+        }: Work,
         daemon: Client,
         handoff: Option<Handoff>,
         version: String,
@@ -140,7 +163,9 @@ impl Service {
             workshop,
             tasks,
             jobs,
+            benchmarks,
             daemon,
+            stop,
             version,
             fleet: Mutex::new(Fleet::Missing(Gap {
                 problem: SetupProblem::Other,
@@ -148,6 +173,8 @@ impl Service {
             })),
             handoff: Mutex::new(handoff),
             file: Mutex::default(),
+            meter: CpuMeter::new(),
+            repair: tokio::sync::Mutex::default(),
         }
     }
 
@@ -369,7 +396,8 @@ impl Service {
             }
         };
         status.running_tasks = Some(fleet_status::number(self.tasks.running()));
-        status.machine_job = self.jobs.running();
+        let benchmark = self.benchmarks.is_running().then_some(MachineJobKind::Benchmark);
+        status.machine_job = self.jobs.running().or(benchmark);
         Answer::with(&status)
     }
 }
@@ -431,9 +459,11 @@ impl Handler for Service {
                 None => self.engine()?.pin_job(&asked.id)?,
             },
             Call::UnpinQueuedJob { id } => self.engine()?.unpin_job(&id)?,
-            Call::BenchStart(_) | Call::BenchStatus { .. } | Call::BenchCancel { .. } => {
-                return Err(not_ported("benchmarks"));
-            }
+            Call::BenchStart(options) => return self.start_benchmark(options).await,
+            Call::BenchStatus { run_id } => return Answer::with(&self.benchmarks.status(run_id.as_deref())?),
+            Call::BenchCancel { run_id } => self.benchmarks.cancel(run_id.as_deref())?,
+            Call::BenchReports => return self.bench_reports().await,
+            Call::BenchReport { run_id } => return self.bench_report(run_id).await,
             Call::HealingStatus => return Answer::with(&healing::on_the_wire(self.engine()?.healing())),
             Call::HealingApprove { id } => self.engine()?.approve_healing(&id).await?,
             Call::HealingDismiss { id } => self.engine()?.dismiss_healing(&id).await?,
@@ -454,6 +484,9 @@ impl Handler for Service {
             Call::CredentialStatus => return self.credential_status().await,
             Call::CredentialSet { owner, token } => return self.set_credential(owner, token).await,
             Call::CredentialDelete { owner } => return self.delete_credential(owner).await,
+            Call::CredentialRepair => return self.repair_credentials().await,
+            Call::AlertsTest { name } => return self.test_alerts(&name).await,
+            Call::Container(asked) => return self.containers(asked).await,
             Call::ForgeProbe(target) => return self.probe_forge(target).await,
             Call::ConfigGet => return self.config_file().await,
             Call::ConfigValidate { text } => return self.validate_config(text).await,
@@ -496,12 +529,6 @@ fn starts_fleet(handoff: Option<Handoff>, autostart: bool, ran_this_boot: bool) 
     handoff.map_or(autostart || ran_this_boot, |handoff| !handoff.stopped)
 }
 
-fn not_ported(feature: &str) -> Refusal {
-    Refusal::new(format!(
-        "kinhin's Rust daemon does not have {feature} yet: use the Swift daemon (`kinhin daemon`) for that"
-    ))
-}
-
 /// The answer to a start that came to nothing.
 fn not_started(error: &StartError) -> String {
     let goes_on = match error {
@@ -527,6 +554,7 @@ mod tests {
     #[test]
     fn only_a_mac_names_the_question_for_an_administrator() {
         let is_named = |os| !unported_on(os).contains(&RpcMethod::AllowOwnUserSandbox);
+        assert_eq!(unported_on(HostOs::MacOs), []);
         assert_eq!(
             [HostOs::MacOs, HostOs::Linux, HostOs::Windows].map(is_named),
             [true, false, false]

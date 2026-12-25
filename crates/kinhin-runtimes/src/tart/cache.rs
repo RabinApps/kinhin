@@ -29,7 +29,7 @@ const COPIES: &str = "toolchain-layers";
 /// What the name of a copy ends with that is not complete.
 const PARTIAL: &str = ".partial";
 /// What the folder ends with that jobs share.
-const JOBS: &str = "-jobs";
+pub(crate) const JOBS: &str = "-jobs";
 const COPY: Duration = Duration::from_mins(10);
 /// More than any key of an image has.
 const MAX_SCOPE: usize = 64;

@@ -1,0 +1,71 @@
+{
+  "finishedAt" : "2027-01-15T09:01:30Z",
+  "host" : {
+    "arm64" : true,
+    "chip" : "Apple M2 Max",
+    "cores" : 12,
+    "freeDiskGB" : 410,
+    "memoryGB" : 64,
+    "os" : "Version 26.2 (Build 25C56)"
+  },
+  "intensity" : "quick",
+  "kinhinVersion" : "0.9.0",
+  "runID" : "bench-20270115-090000-a3f1",
+  "setup" : {
+    "containerImage" : "kinhin-ci-linux",
+    "image" : "kinhin-macos",
+    "runtimes" : [
+      "appleContainer"
+    ],
+    "softnet" : false,
+    "vmCPU" : 4,
+    "vmMemoryGB" : 8
+  },
+  "startedAt" : "2027-01-15T09:00:00Z",
+  "suites" : [
+    {
+      "name" : "boot",
+      "notes" : [
+
+      ],
+      "platform" : "linux\/arm64",
+      "runtime" : "appleContainer",
+      "status" : "ran",
+      "steps" : [
+        {
+          "durationMs" : 812.5,
+          "maxMs" : 812.5,
+          "minMs" : 812.5,
+          "name" : "start",
+          "note" : "create + start",
+          "samples" : 1
+        }
+      ]
+    },
+    {
+      "name" : "toolchains",
+      "notes" : [
+
+      ],
+      "platform" : "linux",
+      "runtime" : "appleContainer",
+      "status" : "ran",
+      "steps" : [
+
+      ],
+      "toolchains" : [
+        {
+          "installer" : "mise node@22",
+          "note" : "preinstalled",
+          "platform" : "linux",
+          "runtime" : "appleContainer",
+          "status" : "ran",
+          "tool" : "node",
+          "verifyMs" : 90.25,
+          "workload" : "node script",
+          "workloadMs" : 61.5
+        }
+      ]
+    }
+  ]
+}

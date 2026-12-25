@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use kinhin_domain::{Redactor, counted};
-use kinhin_schema::rpc::{FleetStatus, RpcMethod, VmPhase};
+use kinhin_schema::rpc::{FleetStatus, MachineJobKind, RpcMethod, VmPhase};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -132,6 +132,9 @@ impl Restart<'_> {
 
     /// Waits for what a restart would lose, and writes down for the new daemon what the user had set.
     async fn hand_over(&self, before: &FleetStatus, release: &mut Option<RpcMethod>) -> Result<(), ServiceError> {
+        if self.patience.drain.is_none() && before.machine_job == Some(MachineJobKind::Benchmark) {
+            self.end_benchmark().await?;
+        }
         let has_tasks = before.running_tasks.is_some_and(|tasks| tasks > 0);
         if let Some(limit) = self.patience.drain {
             *release = self.hold_new_instances(before.paused).await;
@@ -157,6 +160,25 @@ impl Restart<'_> {
         let handoff = Handoff::new(paused, !latest.running && !failed_to_start, now);
         let written = handoff.write(&*host.os, host.paths.support());
         written.map_err(|error| super::HandoffError::from(error).into())
+    }
+
+    /// Cancels the benchmark that runs, and waits until it has cleaned up: it pauses the fleet, and the new daemon would take
+    /// that for a pause of the user.
+    async fn end_benchmark(&self) -> Result<(), ServiceError> {
+        self.try_to("cancel the running benchmark", RpcMethod::BenchCancel)
+            .await;
+        let deadline = Instant::now() + self.patience.answer;
+        while Instant::now() < deadline {
+            let status = self.or_cancelled(self.daemon.status(true)).await?;
+            let kind = status.ok().and_then(|status| status.machine_job);
+            if kind != Some(MachineJobKind::Benchmark) {
+                return Ok(());
+            }
+            self.or_cancelled(sleep(self.patience.poll)).await?;
+        }
+        let log = self.service.log();
+        log.warn("daemon", "the benchmark does not end; restarting anyway");
+        Ok(())
     }
 
     /// Returns the call that undoes it, or `None` when nothing was changed. A daemon from before `drain` is paused instead.

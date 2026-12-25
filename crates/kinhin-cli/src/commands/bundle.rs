@@ -24,7 +24,7 @@ pub(super) async fn run(machine: Machine, file: Option<&PathBuf>, output: &mut O
     let usual = || format!("kinhin-support-{}.txt", created.replace(':', "-")).into();
     let file = machine.working_directory.join(file.cloned().unwrap_or_else(usual));
     let redactor = machine.redactor()?;
-    let log = newest_lines(&machine, LOG_LINES).join("\n");
+    let log = newest_lines(&machine.paths(), LOG_LINES).join("\n");
     let (workshop, _) = machine.workshop()?;
     let config = std::fs::read(workshop.paths.config());
     let config = config.map_or("(no config file)".to_owned(), |text| {

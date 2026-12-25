@@ -9,11 +9,12 @@ use std::sync::Arc;
 use kinhin_config::{Config, Container, LINUX_IMAGE, Pool};
 use kinhin_domain::{HostFacts, HostOs, LinuxPlatform, Runtime, RuntimeHealth};
 use kinhin_images::{AppleImages, BakedImages};
-use kinhin_runtimes::{AppleContainerRuntime, ApplePool, AppleSettings};
+use kinhin_runtimes::{AppleContainerRuntime, ApplePool, AppleSettings, ContainerTool};
 
 use super::ThisMachine;
 use super::machine::size;
 use crate::healing::used_container;
+use crate::tasks::usual_docker;
 use crate::tools::container_blocked;
 
 /// Apple's `container` on a Mac.
@@ -56,6 +57,17 @@ impl ThisMachine {
     #[must_use]
     pub fn containers_on(&self, os: HostOs, config: Option<&Config>) -> Option<Arc<dyn Runtime>> {
         (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.apple(config)) })
+    }
+
+    /// The command line tools that have containers and are installed, on a machine with `os`.
+    #[must_use]
+    pub fn container_tools_on(&self, os: HostOs) -> Vec<ContainerTool> {
+        let docker = self.docker_runtime(&usual_docker()).tool();
+        let apple = (os == HostOs::MacOs).then(|| self.apple(None).tool());
+        // The only error is that it is not installed.
+        let docker = docker.ok().map(ContainerTool::docker);
+        let apple = apple.and_then(Result::ok).map(ContainerTool::apple);
+        docker.into_iter().chain(apple).collect()
     }
 
     /// The images of those containers, on a machine that `self.facts` describes. `None` when that is no Mac.

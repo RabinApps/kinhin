@@ -23,6 +23,14 @@ async fn the_help_says_that_this_is_an_early_version() {
         "resume",
         "logs",
         "doctor",
+        "jobs",
+        "mcp",
+        "pipeline",
+        "requeue",
+        "runtimes",
+        "skip",
+        "support",
+        "watch",
         "heal",
         "eta",
         "alerts",
@@ -33,6 +41,7 @@ async fn the_help_says_that_this_is_an_early_version() {
         "setup",
         "telemetry",
         "update",
+        "bench",
         "video",
         "workflow",
     ] {
@@ -54,6 +63,34 @@ async fn the_help_says_that_this_is_an_early_version() {
     }
 }
 
+/// `kinhin help` and `kinhin help COMMAND` are the same as with `--help`.
+#[tokio::test]
+async fn the_word_help_is_a_command_too() {
+    let world = World::new();
+    for (words, flags) in [
+        (&["help"][..], &["--help"][..]),
+        (&["help", "status"], &["status", "--help"]),
+        (&["help", "queue", "next"], &["queue", "next", "--help"]),
+    ] {
+        let help = world.run(words).await;
+        assert_eq!(help.code, 0);
+        assert_eq!(help, world.run(flags).await);
+    }
+}
+
+/// `scripts/golden/expected/support.txt`
+#[tokio::test]
+async fn support_says_how_to_support_kinhin() {
+    let world = World::new();
+    let golden = include_str!("../../../../scripts/golden/expected/support.txt").replace("\r\n", "\n");
+    let text = golden.split("--- stdout\n").nth(1).unwrap();
+    let text = text.split("\n$ ").next().unwrap();
+    for word in ["support", "sponsor"] {
+        let outcome = world.run(&[word]).await;
+        assert_eq!((outcome.code, outcome.stdout.as_str()), (0, text));
+    }
+}
+
 /// `scripts/golden/expected/version.txt`. The app and `install.sh` read it.
 #[tokio::test]
 async fn the_version_is_printed_as_swift_does() {
@@ -72,7 +109,19 @@ async fn a_wrong_command_line_has_the_exit_code_2() {
     for arguments in [
         &["status", "--nope"][..],
         &["nope"],
-        &[],
+        &["help", "nope"],
+        &["watch", "--nope"],
+        &["jobs", "--forge"],
+        &["jobs", "bogus"],
+        &["queue", "--running"],
+        &["queue", "next"],
+        &["queue", "next", "a", "--at", "0"],
+        &["pipeline", "--step"],
+        &["pipeline", "a", "b"],
+        &["requeue"],
+        &["runtimes", "route"],
+        &["runtimes", "size", "a", "b"],
+        &["mcp", "--nope"],
         &["logs", "-n"],
         &["stop", "now"],
         &["daemon", "reinstall"],

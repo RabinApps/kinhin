@@ -180,3 +180,19 @@ fn a_cache_belongs_to_a_repository_on_a_server() {
         assert_eq!((owner.server.as_str(), owner.name.as_str()), (expected, "acme/api"));
     }
 }
+
+#[test]
+fn only_what_has_the_shape_of_a_key_is_one() {
+    assert!(is_project_key(OLD));
+    for other in [
+        "",
+        "p",
+        "p00000000000000a",
+        "p00000000000000aaa",
+        "x00000000000000aa",
+        "p00000000000000AG",
+        "photos",
+    ] {
+        assert!(!is_project_key(other), "{other}");
+    }
+}

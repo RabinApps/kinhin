@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use kinhin_daemon::Error;
+use kinhin_daemon::{Client, Error, Workshop};
 use kinhin_schema::Timestamp;
 use kinhin_schema::rpc::{HealingEvent, HealingEventOutcome, HealingEventSource, HealingSnapshot};
 use serde::Serialize;
@@ -69,21 +69,34 @@ fn with<'a>(
     found.events.iter().filter(move |event| event.outcome == *outcome)
 }
 
+/// The `--json` document.
+pub(super) async fn document(client: &Client, workshop: &Workshop) -> Result<Value, Failure> {
+    if !client.is_alive().await {
+        return Ok(without_daemon(workshop));
+    }
+    let found = client.healing_status().await.map_err(refused)?;
+    Ok(serde_json::to_value(Document::new(&found, None)).unwrap_or_default())
+}
+
+fn without_daemon(workshop: &Workshop) -> Value {
+    let healing = workshop.config().ok().map(|config| config.healing);
+    // The defaults of the config.
+    let nothing = HealingSnapshot {
+        advisor: None,
+        automatic: healing.as_ref().is_none_or(|healing| healing.auto.as_str() == "safe"),
+        enabled: healing.as_ref().is_none_or(|healing| healing.enabled),
+        events: Vec::new(),
+    };
+    serde_json::to_value(Document::new(&nothing, Some(NO_DAEMON))).unwrap_or_default()
+}
+
 /// Exits with 0 when nothing waits for the user, and 1 when something does or no daemon runs.
 pub(super) async fn show(machine: Machine, format: Format, output: &mut Output) -> Result<u8, Failure> {
     let client = machine.client();
     if !client.is_alive().await {
         if format.json && !format.quiet {
             let (workshop, _) = machine.workshop()?;
-            let healing = workshop.config().ok().map(|config| config.healing);
-            // The defaults of the config.
-            let nothing = HealingSnapshot {
-                advisor: None,
-                automatic: healing.as_ref().is_none_or(|healing| healing.auto.as_str() == "safe"),
-                enabled: healing.as_ref().is_none_or(|healing| healing.enabled),
-                events: Vec::new(),
-            };
-            output.print_json(&Document::new(&nothing, Some(NO_DAEMON)));
+            output.print_json(&without_daemon(&workshop));
         } else if !format.quiet {
             output.print(NO_DAEMON);
         }

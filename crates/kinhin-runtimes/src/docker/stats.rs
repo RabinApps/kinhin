@@ -8,6 +8,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use super::DockerRuntime;
+use crate::Tool;
 
 /// Docker measures for a second or two before it answers.
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -51,21 +52,29 @@ impl Line {
     }
 }
 
+/// What each running container uses now, by its name, also of those that are not kinhin's.
+pub(crate) async fn read(
+    tool: &Tool,
+    cancel: &CancellationToken,
+) -> Result<BTreeMap<String, ResourceUsage>, RuntimeError> {
+    let arguments = ["stats", "--no-stream", "--no-trunc", "--format", "{{json .}}"];
+    let result = tool.run(&tool.command(arguments, TIMEOUT), cancel).await?;
+    let result = tool.require(result, "docker: reading container stats")?;
+    // Docker mixes warnings in.
+    let lines = result
+        .output_lines()
+        .filter_map(|line| serde_json::from_str::<Line>(line).ok());
+    Ok(lines.map(|line| (line.name.clone(), line.usage())).collect())
+}
+
 impl DockerRuntime {
     /// What each container of this fleet uses now.
     pub(super) async fn stats(
         &self,
         cancel: &CancellationToken,
     ) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
-        let tool = self.tool()?;
-        let arguments = ["stats", "--no-stream", "--no-trunc", "--format", "{{json .}}"];
-        let result = tool.run(&tool.command(arguments, TIMEOUT), cancel).await?;
-        let result = tool.require(result, "docker: reading container stats")?;
-        // Docker mixes warnings in.
-        let lines = result
-            .output_lines()
-            .filter_map(|line| serde_json::from_str::<Line>(line).ok());
-        let ours = lines.filter_map(|line| Some((self.naming.existing_instance_id(&line.name).ok()?, line.usage())));
+        let all = read(&self.tool()?, cancel).await?.into_iter();
+        let ours = all.filter_map(|(name, usage)| Some((self.naming.existing_instance_id(&name).ok()?, usage)));
         Ok(ours.collect())
     }
 }

@@ -53,6 +53,11 @@ impl Output {
         write_line(&mut *self.stdout, text);
     }
 
+    /// Empties the terminal for the next view, and prints `end`, which is ours too.
+    pub(crate) fn clear_screen(&mut self, end: &str) {
+        write(&mut *self.stdout, &format!("\u{1b}[2J\u{1b}[H{end}"));
+    }
+
     /// Prints `text` and stays behind it, for the answer.
     pub(crate) fn ask(&mut self, text: &str) {
         write(&mut *self.stdout, &sanitize(text));
@@ -77,6 +82,12 @@ impl Output {
     /// Prints `text` for the user, not for a script that reads the output.
     pub(crate) fn note(&mut self, text: &str) {
         write_line(&mut *self.stderr, text);
+    }
+
+    /// Prints `line`, a message of a protocol, as it is. Only for one that has no text in it that could drive a terminal, or
+    /// that no terminal gets.
+    pub(crate) fn print_message(&mut self, line: &str) {
+        write(&mut *self.stdout, &format!("{line}\n"));
     }
 
     /// Prints a problem that does not stop the command. It goes to standard error, so that a document stays readable.

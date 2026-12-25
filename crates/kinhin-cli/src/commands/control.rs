@@ -1,6 +1,6 @@
 //! `stop`, `pause` and `resume`.
 
-use kinhin_daemon::Error;
+use kinhin_daemon::{Client, Error};
 use kinhin_schema::rpc::RpcMethod;
 use serde::Serialize;
 
@@ -9,7 +9,7 @@ use crate::failure::{Failure, NEEDS_ATTENTION, RUNTIME};
 use crate::output::Output;
 use crate::process::Machine;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Action {
     Stop,
     Pause,
@@ -49,16 +49,18 @@ impl Action {
     }
 }
 
+/// Has the daemon do it. Returns whether one runs, and what to say.
+pub(super) async fn act(client: &Client, action: Action) -> Result<(bool, &'static str), Failure> {
+    if !client.is_alive().await {
+        return Ok((false, action.without_daemon()));
+    }
+    client.command(action.method(), None).await.map_err(refused)?;
+    Ok((true, action.done()))
+}
+
 /// Exits with 0 when the daemon did it, 1 when there is none, and 4 when it refused.
 pub(super) async fn run(machine: &Machine, action: Action, format: Format, output: &mut Output) -> Result<u8, Failure> {
-    let client = machine.client();
-    let ok = client.is_alive().await;
-    let message = if ok {
-        client.command(action.method(), None).await.map_err(refused)?;
-        action.done()
-    } else {
-        action.without_daemon()
-    };
+    let (ok, message) = act(&machine.client(), action).await?;
     if format.quiet {
         // The exit code is the answer.
     } else if format.json {

@@ -9,6 +9,7 @@ mod raw_enum;
 
 mod account;
 mod agent_tag;
+pub mod bench;
 mod capability;
 mod counted;
 mod error;
@@ -18,6 +19,7 @@ mod host_sandbox;
 mod instance;
 mod isolation;
 mod job;
+mod phases;
 mod pipeline;
 mod platform;
 mod record;
@@ -48,6 +50,7 @@ pub use instance::{BuildKind, InstanceId, InstanceNaming, InvalidInstanceId, Inv
 pub use isolation::{CacheAccess, IsolationMode, IsolationPolicy, JobOrigin};
 pub use job::{JobCorrelation, JobOutcome, JobResult};
 pub use kinhin_schema::{DateError, EpochMillisDate, Iso8601Date, ReferenceDate, Timestamp};
+pub use phases::VmPhases;
 pub use pipeline::{
     PipelineDetail, PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, PipelineStepState,
 };

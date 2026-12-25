@@ -5,10 +5,11 @@
 
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, BenchStartReply, BenchStatusRequest, BenchmarkOptions, BenchmarkRunStatus,
-    CredentialDeleteRequest, CredentialSetReply, CredentialSetRequest, EtaRebuildReply, EtaStatus, EtaStoreRequest,
-    FleetStatus, HealingEventRequest, HealingSnapshot, LogEntry, PingReply, PipelineDetail, PipelineLog,
-    PipelineLogRequest, RpcMethod, StatusRequest, TelemetryStatus, TokenReplaceRequest, VmDeleteRequest,
+    AccountTokenReplaceRequest, BenchReportEntry, BenchReportRequest, BenchReportsReply, BenchStartReply,
+    BenchStatusRequest, BenchmarkOptions, BenchmarkReport, BenchmarkRunStatus, CredentialDeleteRequest,
+    CredentialSetReply, CredentialSetRequest, EtaRebuildReply, EtaStatus, EtaStoreRequest, FleetStatus,
+    HealingEventRequest, HealingSnapshot, LogEntry, PingReply, PipelineDetail, PipelineLog, PipelineLogRequest,
+    RpcMethod, StatusRequest, TelemetryStatus, TokenReplaceRequest, VmDeleteRequest,
 };
 
 use super::{Client, accepted, optional, required};
@@ -82,6 +83,20 @@ impl Client {
             Err(Error::Rejected(reason)) if reason.contains("no benchmark run") => Ok(false),
             result => result.map(|_| true),
         }
+    }
+
+    /// The benchmarks that left a report, the newest first.
+    pub async fn bench_reports(&self) -> Result<Vec<BenchReportEntry>, Error> {
+        let response = self.command(RpcMethod::BenchReports, None).await;
+        let response = response.map_err(|error| too_old_for("benchmark reports", error))?;
+        required(&response, "benchmark reports").map(|reply: BenchReportsReply| reply.reports)
+    }
+
+    /// The report of a benchmark.
+    pub async fn bench_report(&self, run_id: String) -> Result<BenchmarkReport, Error> {
+        let asked = BenchReportRequest { run_id };
+        let response = self.command_with(RpcMethod::BenchReport, &asked).await?;
+        required(&response, "benchmark report")
     }
 
     /// The healing agent's policy and journal.

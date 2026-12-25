@@ -519,22 +519,6 @@ fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
             account("work"),
         ),
         (
-            RpcMethod::BenchStart,
-            Some(options(|_| ())),
-            Call::BenchStart(benchmark()),
-        ),
-        (
-            RpcMethod::BenchStatus,
-            Some(json!({"runID": "r"})),
-            Call::BenchStatus { run_id: Some(id("r")) },
-        ),
-        (RpcMethod::BenchStatus, None, Call::BenchStatus { run_id: None }),
-        (
-            RpcMethod::BenchCancel,
-            Some(json!({"runID": "r"})),
-            Call::BenchCancel { run_id: Some(id("r")) },
-        ),
-        (
             RpcMethod::HealingApprove,
             named.clone(),
             Call::HealingApprove { id: id("vm") },
@@ -556,16 +540,45 @@ fn calls_with_parameters() -> Vec<(RpcMethod, Option<Value>, Call)> {
     ]
 }
 
+fn calls_about_benchmarks() -> Vec<(RpcMethod, Option<Value>, Call)> {
+    vec![
+        (
+            RpcMethod::BenchStart,
+            Some(options(|_| ())),
+            Call::BenchStart(benchmark()),
+        ),
+        (
+            RpcMethod::BenchStatus,
+            Some(json!({"runID": "r"})),
+            Call::BenchStatus { run_id: Some(id("r")) },
+        ),
+        (RpcMethod::BenchStatus, None, Call::BenchStatus { run_id: None }),
+        (
+            RpcMethod::BenchCancel,
+            Some(json!({"runID": "r"})),
+            Call::BenchCancel { run_id: Some(id("r")) },
+        ),
+        (RpcMethod::BenchReports, None, Call::BenchReports),
+        (
+            RpcMethod::BenchReport,
+            Some(json!({"runID": "r"})),
+            Call::BenchReport { run_id: id("r") },
+        ),
+    ]
+}
+
 #[tokio::test]
 async fn every_method_reaches_the_engine_with_its_parameters() {
     let daemon = Daemon::start();
     let mut cases = calls_with_parameters();
+    cases.extend(calls_about_benchmarks());
     cases.extend(calls_about_tokens());
     cases.extend(calls_about_work());
     cases.push(own_user());
     cases.push(pinned_image());
     cases.extend(calls_about_toolchains());
     cases.extend(calls_about_tasks());
+    cases.extend(crate::containers::calls());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
     for method in RpcMethod::KNOWN {
@@ -603,6 +616,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
             r#"expected {"account": "...", "token": "..."}"#,
         ),
         (RpcMethod::BenchStart, "expected benchmark options"),
+        (RpcMethod::BenchReport, r#"expected {"runID": "..."}"#),
         (RpcMethod::JobStart, NEEDS_WORK),
         (RpcMethod::JobCancel, NEEDS_ID),
         (RpcMethod::PinImage, r#"expected {"reference": "..."}"#),
@@ -650,7 +664,7 @@ async fn wrong_or_missing_parameters_get_the_methods_hint() {
     assert_eq!(daemon.engine.calls(), []);
     assert_eq!(
         lines(&daemon.log).len(),
-        32,
+        33,
         "one line per wrong payload, none for a missing one"
     );
 }

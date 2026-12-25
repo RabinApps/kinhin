@@ -12,15 +12,15 @@ mod exec;
 mod provision;
 mod refusal;
 mod root;
-mod stats;
+pub(crate) mod stats;
 
 pub use refusal::strict_refusal;
 pub use root::ContainerStart;
 use root::start_hint;
+use stats::CpuMeter;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -31,7 +31,6 @@ use kinhin_domain::{
     RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
     ShellResult, Timestamp,
 };
-use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::firewall::{FirewallImages, init_image};
@@ -103,8 +102,7 @@ pub struct AppleContainerRuntime {
     host: Host,
     services: Services,
     firewall: FirewallImages,
-    /// The CPU time each container had used when it was last measured. Held only to compare and replace it.
-    cpu: Mutex<BTreeMap<InstanceId, (Duration, Instant)>>,
+    cpu: CpuMeter,
 }
 
 impl AppleContainerRuntime {
@@ -117,7 +115,7 @@ impl AppleContainerRuntime {
             host,
             services,
             firewall: FirewallImages::new(),
-            cpu: Mutex::new(BTreeMap::new()),
+            cpu: CpuMeter::new(),
         }
     }
 

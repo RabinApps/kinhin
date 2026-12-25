@@ -51,6 +51,13 @@ pub fn at_work(is_working: bool) -> Value {
     fleet
 }
 
+/// A daemon whose benchmark holds its fleet.
+pub fn measuring() -> Value {
+    let mut fleet = fleet(true, true, &[]);
+    fleet["machineJob"] = json!("benchmark");
+    fleet
+}
+
 impl FakeDaemon {
     /// Answers `status` with each of these in turn, then with the last.
     pub fn new(statuses: impl IntoIterator<Item = Said>) -> Self {

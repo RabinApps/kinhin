@@ -110,6 +110,18 @@ impl InstanceLedger {
         self.files.exclusive(|| self.leases()).map(|leases| leases.live)
     }
 
+    /// Every instance there is a record of, those of dead processes included, by name.
+    ///
+    /// # Errors
+    /// When the records cannot be read.
+    pub fn recorded(&self) -> Result<Vec<Lease>, LedgerError> {
+        let leases = self.files.exclusive(|| self.leases())?;
+        let mut all = leases.live;
+        all.extend(leases.dead);
+        all.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(all)
+    }
+
     /// Takes over every record of a dead process that `matching` accepts, so that only this caller acts on it. The caller
     /// must release each of them.
     ///

@@ -24,12 +24,12 @@ use kinhin_daemon::{
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
-    RuntimeHealth, RuntimeId, Secret, StepPairings,
+    RuntimeHealth, RuntimeId, Secret, StepPairings, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::HostAgent;
+use kinhin_runtimes::{ContainerTool, HostAgent};
 use kinhin_schema::rpc::{FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
 use kinhin_testkit::control::FakeError;
@@ -93,6 +93,10 @@ pub struct TestOutside {
     pub images: Mutex<Option<ThisMachine>>,
     /// Has those that a test is not about, for the doctor.
     pub spare: OnceLock<ThisMachine>,
+    /// The VMs of Tart, on a Mac.
+    pub vms: Mutex<Option<Arc<FakeRuntime>>>,
+    /// The tools that have containers.
+    pub container_tools: Mutex<Vec<ContainerTool>>,
     /// Runs the containers of tasks.
     pub task_runtime: Arc<FakeRuntime>,
     /// The image and the size of each, and whether it may share its kernel.
@@ -220,8 +224,9 @@ impl Outside for TestOutside {
         self.container.lock().unwrap().clone()
     }
 
-    fn tart_runtime(&self, _config: &Config) -> Option<Arc<dyn Runtime>> {
-        None
+    fn tart_runtime(&self, _config: &Config) -> Option<Arc<dyn VmPhases>> {
+        let vms = self.vms.lock().unwrap().clone();
+        vms.map(|vms| -> Arc<dyn VmPhases> { vms })
     }
 
     fn pulled_images(&self, _config: &Config) -> Option<Arc<dyn BoundedCache>> {
@@ -271,6 +276,11 @@ impl Outside for TestOutside {
 
     fn host_runtime(&self, _sandbox: HostSandboxMode) -> Arc<dyn Runtime> {
         self.host.clone()
+    }
+
+    fn container_tools(&self) -> Vec<ContainerTool> {
+        assert!(!self.panics.load(Ordering::SeqCst), "the probe panics");
+        self.container_tools.lock().unwrap().clone()
     }
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {
@@ -522,6 +532,8 @@ impl World {
                 tart: Mutex::default(),
                 pulled: Mutex::default(),
                 downloads: Mutex::default(),
+                vms: Mutex::default(),
+                container_tools: Mutex::default(),
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),

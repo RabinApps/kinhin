@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::{Config, DEFAULT_IMAGE};
-use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeError, RuntimeHealth, Timestamp};
+use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeError, RuntimeHealth, Timestamp, VmPhases};
 use kinhin_images::{BakedImages, TartImages};
 use kinhin_runtimes::{Host, NetworkOverlap, TartRuntime, TartServices, TartSettings};
 
@@ -101,8 +101,8 @@ impl ThisMachine {
 
     /// Runs the VMs that `config` describes on a machine with `os`. `None` when that is no Mac.
     #[must_use]
-    pub fn vms_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn Runtime>> {
-        (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.tart(os, self.tart_settings(config))) })
+    pub fn vms_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn VmPhases>> {
+        (os == HostOs::MacOs).then(|| -> Arc<dyn VmPhases> { Arc::new(self.tart(os, self.tart_settings(config))) })
     }
 
     /// What Tart pulled on a machine with `os`. `None` when that is no Mac, or `tart_cache:` in `config` has no bound.

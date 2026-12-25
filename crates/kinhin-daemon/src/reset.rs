@@ -258,7 +258,7 @@ fn look_at_virtual_machines(workshop: &Workshop, path: Option<&OsStr>, plan: &mu
     let has_tart = configured.is_some() || executable::find(&*workshop.os, "tart", None, path, &[]).is_some();
     if has_tart {
         let text = "this version cannot remove Tart VMs that an earlier daemon left, nor images that kinhin did not make; \
-                    they stay (`kinhin cleanup --yes` removes them)";
+                    they stay. `kinhin cleanup --yes` before the reset removes the VMs that kinhin has a record of";
         plan.problems.push(text.to_owned());
     }
     has_tart

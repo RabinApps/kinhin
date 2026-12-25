@@ -34,14 +34,14 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
     AccountName, CategorizedError, ErrorCategory, ForgeId, HostFacts, HostSandboxMode, InstanceNaming, LinuxPlatform,
-    Redactor, Runtime, Secret, StepPairings,
+    Redactor, Runtime, Secret, StepPairings, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::HostAgent;
+use kinhin_runtimes::{ContainerTool, HostAgent};
 use kinhin_schema::rpc::SetupProblem;
 use tokio::task::{JoinError, spawn_blocking};
 
@@ -180,7 +180,7 @@ pub trait Outside: Send + Sync {
 
     /// Runs the Tart VMs that `config` describes, on a Mac. Also when it has none: the runtime then finds and removes what an
     /// earlier config left. `None` on another system.
-    fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>>;
+    fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn VmPhases>>;
 
     /// What Tart pulled, with the bounds of `tart_cache:` in `config`. `None` without any, and on another system than a
     /// Mac's.
@@ -217,6 +217,9 @@ pub trait Outside: Send + Sync {
 
     /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;
+
+    /// The command line tools that have containers and are installed here: Docker's first. It waits for the disk.
+    fn container_tools(&self) -> Vec<ContainerTool>;
 
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
@@ -410,7 +413,7 @@ impl Workshop {
             host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
             apple: self.outside.apple_runtime(config),
-            tart: self.outside.tart_runtime(config),
+            tart: self.outside.tart_runtime(config).map(|vms| -> Arc<dyn Runtime> { vms }),
             runtime: self
                 .outside
                 .runtime(&docker, u32::try_from(config.reserve.disk_gb).unwrap_or(u32::MAX)),

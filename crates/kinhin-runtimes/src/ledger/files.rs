@@ -7,6 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use kinhin_core::Error;
 use kinhin_core::file_lock::{FileLock, IfHeld, is_held};
 use kinhin_core::log::Log;
 use kinhin_core::os::{OpenHow, Os};
@@ -206,7 +207,8 @@ impl Files {
 
     /// Every record of one kind, in no particular order. Only within [`Files::exclusive`].
     ///
-    /// A dead file that cannot be read is removed: its owner died while writing it, before it could create anything.
+    /// A dead file without a whole record is removed: its owner died while writing it, before it could create anything. One
+    /// that the machine does not read just now stays, because it can be all that says who made an instance.
     pub(super) fn read_all<R: Record>(&self) -> Result<Records<R>, LedgerError> {
         let folder = self.folder(R::FOLDER);
         let mut records = Records {
@@ -217,25 +219,28 @@ impl Files {
         let files = files.iter().map(|name| folder.join(name));
         for file in files.filter(|file| file.extension() == Some(OsStr::new("json"))) {
             let is_alive = is_held(&*self.os, &self.place.lock_path(&file));
+            let name = file.file_name().unwrap_or_default().display();
             match self.read::<R>(&file) {
-                Some(record) if is_alive => records.live.push(record),
-                Some(record) => records.dead.push(record),
-                None if is_alive => {}
-                None => {
-                    let what = format!("removing {}", file.file_name().unwrap_or_default().display());
-                    self.log_failure(&what, self.remove_file(&file));
-                }
+                Ok(Some(record)) if is_alive => records.live.push(record),
+                Ok(Some(record)) => records.dead.push(record),
+                Ok(None) if is_alive => {}
+                Ok(None) => self.log_failure(&format!("removing {name}"), self.remove_file(&file)),
+                Err(error) => self.log_failure(&format!("reading {name}"), Err(error)),
             }
         }
         Ok(records)
     }
 
     /// `None` when the file does not hold the record that its name promises.
-    fn read<R: Record>(&self, file: &Path) -> Option<R> {
-        read_bounded(&*self.os, file, MAX_RECORD_BYTES)
-            .ok()
-            .and_then(|data| serde_json::from_slice::<R>(&data).ok())
-            .filter(|record| file.file_stem() == Some(OsStr::new(record.name())))
+    fn read<R: Record>(&self, file: &Path) -> Result<Option<R>, LedgerError> {
+        let data = match read_bounded(&*self.os, file, MAX_RECORD_BYTES) {
+            Ok(data) => data,
+            Err(Error::Os(error)) => return Err(LedgerError::Read(error)),
+            // It is no record, whatever it is.
+            Err(_) => return Ok(None),
+        };
+        let record = serde_json::from_slice::<R>(&data).ok();
+        Ok(record.filter(|record| file.file_stem() == Some(OsStr::new(record.name()))))
     }
 
     /// Logs that `what` failed, if it did.
@@ -342,6 +347,17 @@ mod tests {
         other.exclusive(|| other.remove(Folder::Leases, &lease().name)).unwrap();
         drop(held);
         assert!(files.iter().all(|file| !file.exists()));
+    }
+
+    #[test]
+    fn a_dead_record_that_cannot_be_read_now_is_there_later() {
+        let (root, other, os, owner) = processes(LockPlace::Beside);
+        owner.exclusive(|| owner.write(&lease())).unwrap();
+        drop(owner);
+        let file = root.path().join("leases/kinhin-1.x.json");
+        os.fail_for(&file, Call::Open, 1, io::ErrorKind::Other);
+        assert_eq!(read(&other), (vec![], vec![]));
+        assert_eq!(read(&other), (vec![], vec![lease()]));
     }
 
     #[test]

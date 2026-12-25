@@ -1,9 +1,11 @@
 //! `setup status`, and `setup-status` as it was called first. `SetupStatusCommand.swift`.
 
 use kinhin_core::host;
+use kinhin_daemon::Workshop;
 use kinhin_domain::HostOs;
 use kinhin_schema::rpc::{DoctorReply, DoctorReplyCheck};
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::arguments::Format;
 use crate::failure::{Failure, NEEDS_ATTENTION};
@@ -30,11 +32,7 @@ pub(super) async fn status(machine: Machine, format: Format, output: &mut Output
     let (workshop, _) = machine.workshop()?;
     let found = workshop.doctor(false).await;
     let show = |found: DoctorReply| {
-        let list = Checklist {
-            checks: found.checks,
-            not_checked: not_checked(host::facts().os),
-            ready: found.ready,
-        };
+        let list = Checklist::new(found);
         if format.quiet {
             // The exit code is the answer.
         } else if format.json {
@@ -47,12 +45,27 @@ pub(super) async fn status(machine: Machine, format: Format, output: &mut Output
     found.map(show).map_err(Failure::from)
 }
 
+/// The `--json` document.
+pub(crate) async fn document(workshop: &Workshop) -> Result<Value, Failure> {
+    let list = workshop.doctor(false).await.map(Checklist::new);
+    let document = list.map(|list| serde_json::to_value(list).unwrap_or_default());
+    document.map_err(Failure::from)
+}
+
 fn not_checked(os: HostOs) -> Vec<&'static str> {
     let of_a_mac = if os == HostOs::MacOs { NOT_CHECKED_ON_A_MAC } else { &[] };
     [NOT_CHECKED, of_a_mac].concat()
 }
 
 impl Checklist {
+    fn new(found: DoctorReply) -> Self {
+        Self {
+            checks: found.checks,
+            not_checked: not_checked(host::facts().os),
+            ready: found.ready,
+        }
+    }
+
     const fn exit_code(&self) -> u8 {
         if self.ready { 0 } else { NEEDS_ATTENTION }
     }
@@ -113,7 +126,7 @@ fn title(action: &str) -> &str {
 }
 
 /// The command that does it, if there is one.
-fn command(action: &str) -> Option<&'static str> {
+pub(crate) fn command(action: &str) -> Option<&'static str> {
     match action {
         "install_tart" => Some("kinhin setup repair tart"),
         "install_container_cli" => Some("kinhin setup repair container"),

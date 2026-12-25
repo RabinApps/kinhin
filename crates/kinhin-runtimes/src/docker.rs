@@ -13,7 +13,7 @@ mod exec;
 mod health;
 mod outside;
 mod provision;
-mod stats;
+pub(crate) mod stats;
 mod step;
 mod versions;
 

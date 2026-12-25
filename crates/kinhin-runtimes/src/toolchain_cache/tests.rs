@@ -133,3 +133,22 @@ fn a_cache_that_is_not_there_is_empty() {
     assert_eq!(folder_of(Path::new("")), "");
     assert_eq!(folder_of(Path::new("\u{1b}[2Jp1/file")), "[2Jp1");
 }
+
+/// A file is not too new to go here, and what is not a folder of the cache is left alone.
+#[test]
+fn a_cache_is_cleared_of_its_own_folders() {
+    let disk = Disk::new();
+    for file in ["p1/npm/new", "p1-jobs/go/new", "photos/cat", "note"] {
+        disk.file(file, 5, 0);
+    }
+    let cache = disk.cache();
+    let is_ours = |folder: &str| folder == "p1";
+    let planned = cache.clear(is_ours, true);
+    assert_eq!(removed(&planned), [("p1", 1, 5), ("p1-jobs", 1, 5)]);
+    assert!(disk.has("p1/npm/new"));
+
+    let done = cache.clear(is_ours, false);
+    assert_eq!((&done, done.total(), done.left), (&planned, (2, 10), 0));
+    assert!(disk.has("p1") && !disk.has("p1/npm") && !disk.has("p1-jobs/go"));
+    assert!(disk.has("photos/cat") && disk.has("note"));
+}

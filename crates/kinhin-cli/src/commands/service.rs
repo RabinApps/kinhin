@@ -5,7 +5,7 @@ use std::pin::pin;
 use std::time::Duration;
 
 use kinhin_core::paths::Platform;
-use kinhin_daemon::{Patience, ServiceError, SetupError, TartHome, Workshop};
+use kinhin_daemon::{InstalledDaemon, Patience, ServiceError, SetupError, TartHome, Workshop};
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
@@ -35,12 +35,7 @@ pub(super) async fn run(machine: Machine, command: ServiceCommand, output: &mut 
         match command {
             ServiceCommand::Install => {
                 let binary = binary?;
-                let tart_home = if daemon.carries_tart_home() {
-                    tart_home(workshop, output).await
-                } else {
-                    TartHome::Unknown
-                };
-                daemon.install(&binary, tart_home, &cancel).await?;
+                install(&daemon, &binary, workshop, &cancel, output).await?;
                 output.print("daemon installed and started");
                 if platform == Platform::Linux {
                     output.print("to keep it running after you log out: loginctl enable-linger");
@@ -74,6 +69,22 @@ pub(super) async fn run(machine: Machine, command: ServiceCommand, output: &mut 
         }
         Err(Stopped::Abandoned) => Ok(CANCELLED),
     }
+}
+
+/// Installs the daemon, and prints only warnings.
+pub(super) async fn install(
+    daemon: &InstalledDaemon,
+    binary: &str,
+    workshop: Workshop,
+    cancel: &CancellationToken,
+    output: &mut Output,
+) -> Result<(), ServiceError> {
+    let tart_home = if daemon.carries_tart_home() {
+        tart_home(workshop, output).await
+    } else {
+        TartHome::Unknown
+    };
+    daemon.install(binary, tart_home, cancel).await
 }
 
 /// Why the work did not get done.

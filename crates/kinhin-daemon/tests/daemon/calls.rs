@@ -6,8 +6,8 @@ use kinhin_domain::{InstanceNaming, ResourceUsage};
 use kinhin_features::sandbox::no_own_user_choice;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, BenchStatusRequest, ForgeId, ForgeJobsRequest,
-    PipelineLogRequest, QueuedJobRequest, RpcMethod, TokenReplaceRequest,
+    AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, ForgeId, ForgeJobsRequest, PipelineLogRequest,
+    QueuedJobRequest, RpcMethod, TokenReplaceRequest,
 };
 use kinhin_testkit::command::Reply;
 use kinhin_testkit::runtime::RuntimeOperation;
@@ -139,30 +139,14 @@ async fn what_cannot_be_done_is_refused_with_the_reason() {
 }
 
 #[tokio::test]
-async fn features_that_are_not_ported_are_refused_and_not_advertised() {
+async fn what_this_system_does_not_have_is_refused_and_not_advertised() {
     let world = World::new();
     let daemon = world.start().await;
     let client = &daemon.client;
-    let run = BenchStatusRequest { run_id: None };
-    let options = serde_json::json!({"intensity": "quick", "suites": []});
-    let benchmarks = "kinhin's Rust daemon does not have benchmarks yet";
-    assert!(refusal(client, RpcMethod::BenchStart, &options).await.contains("bench"));
-    assert!(
-        refusal(client, RpcMethod::BenchStatus, &run)
-            .await
-            .starts_with(benchmarks)
-    );
-    assert!(
-        refusal(client, RpcMethod::BenchCancel, &run)
-            .await
-            .starts_with(benchmarks)
-    );
-
     let capabilities = client.ping().await.unwrap().capabilities.unwrap();
-    assert!(!capabilities.iter().any(|name| name.starts_with("bench")));
     // Only a Mac asks an administrator. Who asks for it elsewhere hears why.
     let refusal_here = no_own_user_choice(host::OS);
-    let missing = if refusal_here.is_some() { 4 } else { 3 };
+    let missing = usize::from(refusal_here.is_some());
     assert_eq!(capabilities.len(), RpcMethod::KNOWN.len() - missing);
     let is_named = capabilities.contains(&"allow_own_user_sandbox".to_owned());
     assert_eq!(is_named, refusal_here.is_none());

@@ -37,6 +37,7 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 
 - It has the name of the Swift program. Cargo builds it in `target/`, Swift in `.build/`, and the scripts name the one that they mean by its path. `--version`, `-v` and `version`
   print the line that Swift prints. A debug build never installs itself as a service and is never replaced by an update, so it cannot take the place of a release by accident.
+- `bench` makes a relative `--project` a full path before the daemon gets it. More about it is in [Benchmarks](../../benchmarks.md#kinhin-in-rust).
 - `update` also works for an MSI and for the tar archive of the app. It has no `--version` and no `--force`, because it never goes back to an older version, and it cannot be pointed at another
   server ([11](11-packaging-release.md#linux-and-windows)).
 - `doctor` has the document of the RPC, so it leaves out the same parts and names them in "not checked". It asks no daemon. `--bundle [FILE]` writes the file for a bug report,
@@ -53,12 +54,26 @@ as Swift's, so installing one replaces the other. What differs from Swift:
 - `reset` has the scopes `config`, `daemon` and `all`. It refuses `sandbox`, and says on a Mac that the VMs and the sandbox users stay: this version cannot remove
   them. Its plan says what happens to the fleet: `config` stops the engine, and the running jobs end with it. A daemon then waits for a new config,
   where Swift goes on with the tokens it just removed. It refuses to empty the home folder or a folder above it, follows no links, and claims only what it did. On Windows `all` works, and `daemon` refuses.
+- `cleanup` has Swift's flags, texts and document, with `notes` in the document and `--dry-run` for what it does without `--yes`. It says "instance" where Swift says "VM", because it also removes
+  containers. It is stricter than Swift:
+  - Nothing goes while a fleet runs, also one in a terminal. A daemon with a stopped fleet keeps its instances, and only images and the cache go.
+  - An instance goes only when kinhin's own record says that it made it. Others with such a name are listed in a warning and stay.
+  - Of the images those go that kinhin made or downloaded, with those for projects. One that the user made stays, also when the config names it, and so does one that is in use.
+  - A cache folder that the config names is emptied only of the parts that kinhin made.
+  - It exits with 1 when something of the plan stays, and with 4 when it refuses.
 - The words fit the system: a LaunchAgent, a systemd user unit, or a scheduled task on Windows.
 - An install that fails leaves nothing behind: it removes the service, or puts back the service that was there and starts it again. Swift leaves the new file.
 - The service file is only readable by its user, and a variable that is not text is left out of it instead of dropping all of them.
 - A debug build refuses to install itself because of how it was built, not because of its path.
 - On Windows the three commands refuse with exit code 4 until the service exists ([below](#the-daemon-on-windows)).
-- `status` does not say yet that the daemon has another version than the command.
+- `status` without a daemon says how many instances and jobs there is room for, as Swift does. It does not look for VMs that no daemon manages.
+- `watch`, `jobs`, `queue` (with `next` and `clear`), `pipeline`, `requeue`, `skip`, `runtimes` (with `route` and `size`), `support`, `mcp` and `kinhin` alone are there, with Swift's texts,
+  documents and exit codes. The usage texts are clap's. A name from a forge is shown on one line, so it cannot look like another row. What else differs:
+  - `pipeline --job NAME --json` has only that job, and only the instances that run it. Swift prints every job.
+  - `runtimes` with a config that no fleet can come of exits with 3 and says why, where Swift shows an empty list. `availability` names only the runtimes that this system can have.
+    `repo` is the scope of the first GitHub account.
+  - `mcp` has the tools, schemas and descriptions of Swift, byte for byte. `arguments` that are not an object are refused, also a list. A message has at most 4 MiB and 64 levels. Every text
+    of an answer goes through the redaction and loses its control characters, and only a string or a number comes back as `id`.
 - The systemd unit has `KillMode=process`, so that a restart of the service leaves the runners of [host mode](13-linux-host.md) alone.
 - `eta status`, `clear` and `rebuild` are those of pull request 284 ([rust-core](rust-core.md#queue-eta)). The flags can also come before the subcommand.
 - `alerts test` and `alerts set-token` work without a daemon.

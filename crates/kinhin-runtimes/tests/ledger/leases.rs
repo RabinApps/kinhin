@@ -6,6 +6,12 @@ fn an_instance_is_live_while_its_owner_is_and_dead_afterwards() {
     let (owner, other) = (bench.ledger(), bench.ledger());
     owner.hold(&lease("kinhin-2")).unwrap();
     owner.hold(&lease("kinhin-1")).unwrap();
+    other.hold(&lease("kinhin-0")).unwrap();
+    other.release_keeping_record("kinhin-0");
+    let recorded = other.recorded().unwrap();
+    assert_eq!(names(&recorded), ["kinhin-0", "kinhin-1", "kinhin-2"]);
+    assert_eq!(names(&other.take_over_dead(|_| true).unwrap()), ["kinhin-0"]);
+    other.release("kinhin-0");
 
     assert_eq!(other.live().unwrap(), [lease("kinhin-1"), lease("kinhin-2")]);
     assert_eq!(owner.live().unwrap(), other.live().unwrap());

@@ -75,7 +75,7 @@ pub(crate) fn add_usage(status: &mut rpc::FleetStatus, usage: &Usage) {
     }
 }
 
-fn resource_usage(usage: ResourceUsage) -> rpc::ResourceUsage {
+pub(crate) fn resource_usage(usage: ResourceUsage) -> rpc::ResourceUsage {
     rpc::ResourceUsage {
         cpu_percent: usage.cpu_percent,
         disk_used_gb: usage.disk_used_gb,

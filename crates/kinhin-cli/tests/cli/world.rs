@@ -51,7 +51,11 @@ pub type Reply = Result<Option<Value>, &'static str>;
 
 /// A daemon that gives the next of its answers for each method, and the last one again and again.
 #[derive(Default)]
-pub struct Script(Mutex<BTreeMap<&'static str, Vec<Reply>>>, Mutex<Vec<String>>);
+pub struct Script(
+    Mutex<BTreeMap<&'static str, Vec<Reply>>>,
+    Mutex<Vec<String>>,
+    Mutex<Vec<Value>>,
+);
 
 impl Script {
     pub fn new(replies: &[(&'static str, Reply)]) -> Arc<Self> {
@@ -68,8 +72,19 @@ impl Script {
         calls.into_iter().filter(|method| method != "ping").collect()
     }
 
+    /// What the calls said that said something.
+    pub fn requests(&self) -> Vec<Value> {
+        self.2.lock().unwrap().clone()
+    }
+
     fn answer(&self, request: &Value) -> Value {
         let method = request["method"].as_str().unwrap();
+        let payload = request.get("payload").filter(|payload| !payload.is_null());
+        let payload = payload.map(|payload| {
+            let payload: kinhin_schema::Base64Json = serde_json::from_value(payload.clone()).unwrap();
+            serde_json::from_slice(payload.document()).unwrap()
+        });
+        self.2.lock().unwrap().extend(payload);
         self.1.lock().unwrap().push(method.to_owned());
         let mut replies = self.0.lock().unwrap();
         let replies = replies.get_mut(method);

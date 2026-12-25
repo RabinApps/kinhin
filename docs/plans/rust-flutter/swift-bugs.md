@@ -39,6 +39,11 @@ The paths are below `Sources/KinhinKit/`, unless they begin with `Sources/`.
 | `Video/VideoStarter.swift:19`, `Video/Music/VideoConfigEditor.swift:54` | The title goes into YAML without escapes in one place, and `quoted` leaves `\r` and control characters as they are | Escapes both | Verified by reading |
 | `Video/Music/VideoMusicService.swift:186` | The lines to add by hand are YAML, also for a video whose file is JSON | Gives JSON for JSON | Verified by reading |
 | `Video/VideoRunPlan.swift:53,88` | The container has no name, so nothing can remove it when the build is cancelled and the client dies first | Names it, and removes it | Verified by reading |
+| `Cache/CleanupPlan.swift:78,148` | `cleanup --yes` deletes every VM whose name looks like one of kinhin, also while the fleet runs its jobs. Only a text says to stop it first | Refuses while a fleet runs, and wants a record of the instance | Verified by reading |
+| `Cache/CleanupPlan.swift:89` | `cleanup --image` deletes the images that the config names, also one that the user made and kinhin cannot make again | Deletes only images that kinhin made or downloaded | Verified by reading |
+| `Cache/CleanupPlan.swift:155` | `cleanup --cache` empties the folder of `toolchain_cache_path`, whatever else is in it | Removes only the parts whose names kinhin gives | Verified by reading |
+| `Runtimes/ContainerManager.swift:136-167` | The app stops and deletes containers of running instances without the fleet, so the job dies and the runner stays on the forge | Refuses and names `delete_vm` | Verified by reading |
+| `Runtimes/ContainerManager.swift:45` | A container of the user whose name begins with `kinhin` counts as a runner | Goes by the records | Verified by reading |
 
 ## `workflow run`
 
@@ -49,3 +54,7 @@ The paths are below `Sources/KinhinKit/`, unless they begin with `Sources/`.
 | `Workflow/LocalWorkflowRunner.swift:264`, `Workflow/ExpressionEvaluator.swift:29` | `RUNNER_OS`, `RUNNER_ARCH`, `runner.os` and `runner.arch` are always `macOS` and `arm64`, whatever the job runs on | Has those of the container | Verified by reading |
 | `Workflow/LocalWorkflowRunner.swift:317` | The file of `GITHUB_PATH` is not emptied between the steps, so its entries are added again after each | Reads the whole file each time and replaces what it had | Verified by reading |
 | `Workflow/WorkflowDocument.swift:109` | With `runs-on: {group: X, labels: Y}` the group is shown as `group`, not as `X` | Shows `X` | Verified by reading |
+| `Sources/kinhin/Commands/PipelineCommand.swift:234` | `pipeline --job NAME --json`, and so the `pipeline` tool of `kinhin mcp` with `job`, prints every job, although its help says "Only this job's steps" | Prints only that job | Verified by reading |
+| `Sources/kinhin/Commands/BenchCommand.swift:63` | A relative `--project` goes to the daemon as it is, which looks for it in its own working directory | Makes it a full path first | Verified by reading |
+| `Benchmarks/BenchmarkRunner.swift:128-151` | The sweep before a run removes every `*-bench-*` guest. Two processes that measure at the same time, such as `kinhin bench` and the app's daemon, remove each other's | Lets one benchmark run at a time on the machine, by a lock on a file | Verified by reading |
+| `Benchmarks/BenchmarkRunner.swift:199-206` | A plain `kinhin bench` wants room for a VM, 50 GB, also when Tart cannot run here | Counts VMs only when they can run | Verified by reading |

@@ -1,7 +1,11 @@
 //! The command line. `CommandCatalog` for the commands that are ported.
 
 mod auth;
+mod bench;
+mod cleanup;
+mod fleet;
 mod image;
+mod runtimes;
 mod sandbox;
 mod task;
 mod toolchains;
@@ -18,7 +22,11 @@ use clap::{ArgAction, Args, Parser, Subcommand};
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
 pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
+pub(crate) use bench::Benchmark;
+pub(crate) use cleanup::{CleanupArguments, CleanupParts};
+pub(crate) use fleet::{ForgeJobs, Jobs, Pipeline, QueueCommand, Shown};
 pub(crate) use image::{ImageCommand, Prepare};
+pub(crate) use runtimes::{RouteCommand, Runtimes, RuntimesCommand, Size};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
 pub(crate) use toolchains::{Detect, Toolchains, ToolchainsCommand};
@@ -46,8 +54,9 @@ pub(crate) struct Arguments {
     // Not the `-V` of clap: `-v` is what Swift's command takes.
     #[arg(short = 'v', long, action = ArgAction::Version)]
     version: Option<bool>,
+    /// Without one, how far the setup is and what comes next is shown.
     #[command(subcommand)]
-    pub(crate) command: Command,
+    pub(crate) command: Option<Command>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
@@ -78,6 +87,38 @@ pub(crate) enum Command {
         #[arg(short = 'n', value_name = "N", default_value = "50", allow_hyphen_values = true)]
         count: String,
     },
+    /// Live status view (refreshes every 2s)
+    Watch,
+    /// Live jobs and steps of the VMs that are busy
+    ///
+    /// Needs a running daemon. With no VM, every busy VM is shown.
+    #[command(alias = "pipelines")]
+    Pipeline(Pipeline),
+    /// Running and queued jobs, and where each came from
+    ///
+    /// Queued jobs are listed first in, first out: the job the forge created first is #1. `kinhin queue` is the same as
+    /// --queued. Exits 0 when a daemon answers, 1 when none is running.
+    Jobs(Jobs),
+    /// The queued jobs, oldest first, with their forge
+    ///
+    /// Same as `kinhin jobs --queued`. Exits 0 when a daemon answers, 1 when none is running.
+    ///
+    /// `next ID` pins a queued job: that job's runtime gets priority for the next VM when it can take one, but the forge
+    /// still decides which job a free runner takes. A pin lasts until the job leaves the queue or the daemon restarts. Pinned
+    /// jobs are ordered: the first one's runtime gets priority, then the second's; `next ID --at N` places or moves a job.
+    #[command(hide = true, args_conflicts_with_subcommands = true)]
+    Queue {
+        #[command(flatten)]
+        shown: Shown,
+        #[command(subcommand)]
+        command: Option<QueueCommand>,
+    },
+    /// Re-queue the fleet's queued jobs on a forge
+    Requeue(ForgeJobs),
+    /// Mark the fleet's queued jobs as skipped on a forge
+    Skip(ForgeJobs),
+    /// Pools, capacity, budget, health and routes
+    Runtimes(Runtimes),
     /// Check this machine, the config and the tokens
     ///
     /// Works without a daemon. Exits 0 when a fleet can run, 1 when something needs attention.
@@ -160,6 +201,18 @@ pub(crate) enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Remove what kinhin left behind: instances, images and downloads
+    ///
+    /// Without --yes it only shows what would go. It removes what kinhin has a record of, never something that just has such a
+    /// name, and nothing while the fleet runs. Exits 1 when something stays that should go.
+    Cleanup(CleanupArguments),
+    /// Measure how fast runtimes, workloads and toolchains are here
+    ///
+    /// SUITE is boot, casual, xcode, large, toolchains or video. Without one, the first four run. A thorough run of all
+    /// toolchains takes 15 to 30 minutes, and the video suite makes a short video in a container, so you have to ask for these
+    /// two. A fleet that runs is paused meanwhile. Everything that a run makes is removed at its end, also when it fails or
+    /// Ctrl-C ends it. Its report stays: the newest 20 do. Exits 1 when a suite or a toolchain failed.
+    Bench(Benchmark),
     /// Make the image that the runners start from, keep it up to date, and clean up
     Image {
         #[command(subcommand)]
@@ -212,6 +265,14 @@ pub(crate) enum Command {
     /// 2 when there is nothing to check.
     #[command(hide = true)]
     KeychainVerify,
+    /// Serve kinhin to an agent: the Model Context Protocol on standard input and output
+    ///
+    /// The tools answer with the --json documents of the commands and can pause, resume and stop the fleet. Nothing that
+    /// cannot be undone or takes a token is among them.
+    Mcp,
+    /// Support kinhin's development
+    #[command(alias = "sponsor")]
+    Support,
     /// Print the version
     Version,
     /// Show the first-run checklist, under its older name
@@ -456,8 +517,13 @@ impl Command {
                     .or(command.map(TelemetryCommand::format).unwrap_or_default())
                     .json
             }
+            Self::Pipeline(pipeline) => pipeline.json,
+            Self::Jobs(Jobs { shown, .. }) | Self::Queue { shown, .. } => shown.json,
+            Self::Runtimes(runtimes) => runtimes.is_json(),
             Self::Toolchains(toolchains) => toolchains.is_json(),
             Self::Update(update) => update.json,
+            Self::Cleanup(cleanup) => cleanup.json,
+            Self::Bench(asked) => asked.json,
             Self::Issue { json, .. } => *json,
             Self::Image { command } => command.is_json(),
             Self::Sandbox { command } => command.is_json(),
@@ -470,6 +536,11 @@ impl Command {
             Self::Daemon { .. }
             | Self::Start
             | Self::Logs { .. }
+            | Self::Watch
+            | Self::Requeue(_)
+            | Self::Skip(_)
+            | Self::Mcp
+            | Self::Support
             | Self::Alerts { .. }
             | Self::Config { .. }
             | Self::Reset { .. }
@@ -514,8 +585,15 @@ impl Stop {
 pub(crate) fn parse(arguments: &[OsString]) -> Result<Arguments, Stop> {
     // What Swift runs to check the Keychain, and scripts may too.
     let is_old_verify = arguments.iter().skip(1).eq(["--keychain-verify"]);
+    let in_other_words: Vec<OsString>;
     let arguments = if is_old_verify {
         &["kinhin".into(), "keychain-verify".into()][..]
+    } else if let [program, help, command @ ..] = arguments
+        && help == "help"
+    {
+        // `kinhin help status` is `kinhin status --help`. That of clap would also be below each command.
+        in_other_words = [std::slice::from_ref(program), command, &["--help".into()]].concat();
+        &in_other_words
     } else {
         arguments
     };

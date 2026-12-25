@@ -259,6 +259,21 @@ a sortable toolchains table (skip reasons inline) and the history of earlier rep
 opens it. The app polls the run every two seconds, so closing the window does not stop it; reopening the section
 re-attaches.
 
+## kinhin in Rust
+
+The Rust `kinhin` has the same suites, flags, exit codes and reports, and reads the reports of the Swift one. On Linux and Windows it measures Docker, and on Linux also the host. What differs:
+
+- What needs a Mac says so: `Tart VMs only run on a Mac`, `Apple containers only run on a Mac`. In a run over all runtimes these are `skipped`; named with `--runtime`, they are an error.
+- `--include-host` is refused on Windows, whose shell cannot run the scripts, and when the config asks for isolation of jobs on the machine itself. The scripts get an empty environment.
+- One benchmark runs at a time on a machine, also with a daemon and a terminal side by side.
+- Without a daemon, no daemon can start while `kinhin bench` measures, and it refuses to measure while a fleet runs in another terminal.
+- A fleet that ends during its benchmark is not started again just to go on.
+- Tart images whose name has a `/`, from a registry, count as present. When one is missing, the first VM says so.
+- The files are in kinhin's support folder of each system, below `bench/`.
+
+It was run for real with Docker on Linux: `boot` and `casual`, alone and through a daemon, with Ctrl-C and with the end of the daemon in the middle, and `boot` and `casual` on the host. Nothing was left behind.
+Tart, Apple container and the suites `xcode`, `large`, `toolchains` and `video` were only run with stand-ins.
+
 ## Under the hood
 
 `bench_start`, `bench_status` and `bench_cancel` are daemon RPC methods (see [architecture](architecture.md)): a run

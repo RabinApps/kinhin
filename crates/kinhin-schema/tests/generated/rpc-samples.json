@@ -23,6 +23,26 @@
       "token": "text / \"quoted\" 🦀"
     }
   },
+  "AlertsTestRequest": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀"
+    }
+  },
   "AllowOwnUserSandboxRequest": {
     "filled": {
       "allowed": true
@@ -69,6 +89,91 @@
       "account": "text / \"quoted\" 🦀",
       "attributesByRepo": true,
       "forge": "github"
+    }
+  },
+  "BenchReportEntry": {
+    "filled": {
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z"
+    },
+    "futureRead": {
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z"
+    },
+    "minimal": {
+      "runID": "text / \"quoted\" 🦀",
+      "startedAt": "2026-12-20T16:41:32Z"
+    }
+  },
+  "BenchReportRequest": {
+    "filled": {
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "runID": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "runID": "text / \"quoted\" 🦀"
+    }
+  },
+  "BenchReportsReply": {
+    "filled": {
+      "reports": [
+        {
+          "runID": "text / \"quoted\" 🦀",
+          "startedAt": "2026-12-20T16:41:32Z"
+        }
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "reports": [
+        {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "runID": "text / \"quoted\" 🦀",
+          "startedAt": "2026-12-20T16:41:32Z"
+        }
+      ]
+    },
+    "futureRead": {
+      "reports": [
+        {
+          "runID": "text / \"quoted\" 🦀",
+          "startedAt": "2026-12-20T16:41:32Z"
+        }
+      ]
+    },
+    "minimal": {
+      "reports": []
     }
   },
   "BenchStartReply": {
@@ -5029,6 +5134,218 @@
       "item": "text / \"quoted\" 🦀"
     }
   },
+  "ContainerRequest": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runtime": "value-from-the-future"
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    }
+  },
+  "ContainersListReply": {
+    "filled": {
+      "containers": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "managed": true,
+          "name": "text / \"quoted\" 🦀",
+          "pool": "text / \"quoted\" 🦀",
+          "state": "text / \"quoted\" 🦀",
+          "status": "text / \"quoted\" 🦀",
+          "usage": {
+            "cpuPercent": 1.5,
+            "diskUsedGB": -3,
+            "memoryLimitMB": -3,
+            "memoryUsedMB": -3
+          }
+        }
+      ],
+      "installed": [
+        "tart"
+      ],
+      "runtime": "tart",
+      "volumes": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "containers": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "managed": true,
+          "name": "text / \"quoted\" 🦀",
+          "pool": "text / \"quoted\" 🦀",
+          "state": "text / \"quoted\" 🦀",
+          "status": "text / \"quoted\" 🦀",
+          "usage": {
+            "cpuPercent": 1.5,
+            "diskUsedGB": -3,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "memoryLimitMB": -3,
+            "memoryUsedMB": -3
+          }
+        }
+      ],
+      "installed": [
+        "value-from-the-future"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runtime": "value-from-the-future",
+      "volumes": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "containers": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "image": "text / \"quoted\" 🦀",
+          "managed": true,
+          "name": "text / \"quoted\" 🦀",
+          "pool": "text / \"quoted\" 🦀",
+          "state": "text / \"quoted\" 🦀",
+          "status": "text / \"quoted\" 🦀",
+          "usage": {
+            "cpuPercent": 1.5,
+            "diskUsedGB": -3,
+            "memoryLimitMB": -3,
+            "memoryUsedMB": -3
+          }
+        }
+      ],
+      "installed": [
+        "value-from-the-future"
+      ],
+      "runtime": "value-from-the-future",
+      "volumes": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "containers": [],
+      "installed": [],
+      "runtime": "tart",
+      "volumes": []
+    }
+  },
+  "ContainersListReplyContainer": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "managed": true,
+      "name": "text / \"quoted\" 🦀",
+      "pool": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀",
+      "status": "text / \"quoted\" 🦀",
+      "usage": {
+        "cpuPercent": 1.5,
+        "diskUsedGB": -3,
+        "memoryLimitMB": -3,
+        "memoryUsedMB": -3
+      }
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "managed": true,
+      "name": "text / \"quoted\" 🦀",
+      "pool": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀",
+      "status": "text / \"quoted\" 🦀",
+      "usage": {
+        "cpuPercent": 1.5,
+        "diskUsedGB": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "memoryLimitMB": -3,
+        "memoryUsedMB": -3
+      }
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "managed": true,
+      "name": "text / \"quoted\" 🦀",
+      "pool": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀",
+      "status": "text / \"quoted\" 🦀",
+      "usage": {
+        "cpuPercent": 1.5,
+        "diskUsedGB": -3,
+        "memoryLimitMB": -3,
+        "memoryUsedMB": -3
+      }
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "managed": true,
+      "name": "text / \"quoted\" 🦀",
+      "state": "text / \"quoted\" 🦀"
+    }
+  },
+  "ContainersListRequest": {
+    "filled": {
+      "runtime": "tart"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "runtime": "value-from-the-future"
+    },
+    "futureRead": {
+      "runtime": "value-from-the-future"
+    },
+    "minimal": {}
+  },
   "CredentialDeleteRequest": {
     "filled": {
       "forge": "github",
@@ -5052,6 +5369,58 @@
       "webhook": "text / \"quoted\" 🦀"
     },
     "minimal": {}
+  },
+  "CredentialRepairReply": {
+    "filled": {
+      "blocked": [
+        "text / \"quoted\" 🦀"
+      ],
+      "environmentMode": true,
+      "gone": [
+        "text / \"quoted\" 🦀"
+      ],
+      "restored": -3,
+      "total": -3,
+      "verified": true
+    },
+    "future": {
+      "blocked": [
+        "text / \"quoted\" 🦀"
+      ],
+      "environmentMode": true,
+      "gone": [
+        "text / \"quoted\" 🦀"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "restored": -3,
+      "total": -3,
+      "verified": true
+    },
+    "futureRead": {
+      "blocked": [
+        "text / \"quoted\" 🦀"
+      ],
+      "environmentMode": true,
+      "gone": [
+        "text / \"quoted\" 🦀"
+      ],
+      "restored": -3,
+      "total": -3,
+      "verified": true
+    },
+    "minimal": {
+      "blocked": [],
+      "environmentMode": true,
+      "gone": [],
+      "restored": -3,
+      "total": -3,
+      "verified": true
+    }
   },
   "CredentialSetReply": {
     "filled": {
@@ -15100,6 +15469,30 @@
       "source": "text / \"quoted\" 🦀",
       "title": "text / \"quoted\" 🦀",
       "usedBy": []
+    }
+  },
+  "VolumeDeleteRequest": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "tart"
     }
   },
   "WorkflowReadJob": {

@@ -71,9 +71,9 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 | E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Each forge lists its finished jobs ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
 | E3 Tasks | Done: the schedule, the runs on the host and in Docker, secrets, alerts, and the RPC methods to look at tasks and run them ([what differs](07-features.md#tasks-in-rust)). Also done: `task_save`, `task_preview`, `task_analyze`, `task_check`, `task_check_report`, the `task` commands, and `isolation: none` on Windows. Still to do: the templates, and real runs on a Mac and on Windows (Linux with a real Docker works) | `kinhin-features`, `kinhin-daemon`, `kinhin-cli` |
 | E4 Telemetry and alerts | Same names as Swift. Done: the webhooks, `kinhin alerts` and [telemetry](07-features.md#telemetry-in-rust). Still to do: a run against a real collector | `kinhin-features`, `kinhin-cli` |
-| E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked` | `kinhin-features` |
+| E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked`. Benchmarks are done ([what differs](../../benchmarks.md#kinhin-in-rust)); still to do: a run on a real Mac and one of the `video` suite | `kinhin-features` |
 | E6 Config | The migrator, and the editors of tasks and workflows. Editing `config.yaml` and the music of a video is done | `kinhin-config` |
-| E7 Commands | Every command of `kinhin`, with the same output. `doctor`, `heal` and `reset` are done ([what differs](08-cli.md#what-exists)) | `kinhin-cli`, after the feature of each |
+| E7 Commands | Every command of `kinhin`, with the same output. Done: all but `mobile`, `workflow route`, `config validate`, `config migrate` and `video record` ([what differs](08-cli.md#what-exists)) | `kinhin-cli`, after the feature of each |
 
 These came from the [comparison with the Swift product](parity.md). X1 and X2 come first, because the Flutter app cannot be used on a clean machine without them.
 

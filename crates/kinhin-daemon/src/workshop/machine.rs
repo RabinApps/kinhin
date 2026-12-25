@@ -16,14 +16,14 @@ use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{HostFacts, HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings};
+use kinhin_domain::{HostFacts, HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings, VmPhases};
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_images::{AppleImages, BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
 use kinhin_runtimes::{
-    ContainerSandbox, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller, HostAgentSource, HostRuntime,
-    HostSettings, Launcher, SwapGate, system_interfaces,
+    ContainerSandbox, ContainerTool, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller,
+    HostAgentSource, HostRuntime, HostSettings, Launcher, SwapGate, system_interfaces,
 };
 
 use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, WantedContainers, repositories};
@@ -158,7 +158,7 @@ impl Outside for ThisMachine {
         self.container_findings(&self.facts, config, wanted).await
     }
 
-    fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
+    fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn VmPhases>> {
         self.vms_on(self.facts.os, config)
     }
 
@@ -214,6 +214,10 @@ impl Outside for ThisMachine {
         };
         let files = Arc::clone(&self.os);
         Arc::new(HostRuntime::new(settings, self.naming.clone(), files, self.services()))
+    }
+
+    fn container_tools(&self) -> Vec<ContainerTool> {
+        self.container_tools_on(self.facts.os)
     }
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {

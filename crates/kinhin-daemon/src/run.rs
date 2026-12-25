@@ -18,11 +18,12 @@ use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
 use crate::alerting::tell_webhooks;
+use crate::bench::Benchmarks;
 use crate::cache_sweep::Sweep;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
 use crate::machine_jobs::MachineJobs;
-use crate::service::Service;
+use crate::service::{Service, Work};
 use crate::tasks::Tasks;
 use crate::{Client, DaemonLock, Error, Limits, Listen, Server, Stopped, Workshop, bind, lock_path, socket_path};
 
@@ -198,14 +199,19 @@ async fn serve(
     let (tasks, tasks_end) = Tasks::start(&workshop, end_tasks.clone());
     let (clock, redactor) = (Arc::clone(&workshop.clock), Arc::clone(&workshop.redactor));
     let jobs = MachineJobs::new(log.clone(), clock, redactor, stop.child_token());
-    let service = Service::new(
-        workshop.clone(),
-        tasks.clone(),
-        jobs.clone(),
-        doorway.client(),
-        handoff,
-        version.clone(),
+    let benchmarks = Benchmarks::new(
+        log.clone(),
+        Arc::clone(&workshop.clock),
+        Arc::clone(&workshop.redactor),
+        stop.child_token(),
     );
+    let work = Work {
+        tasks: tasks.clone(),
+        jobs: jobs.clone(),
+        benchmarks: benchmarks.clone(),
+        stop: stop.clone(),
+    };
+    let service = Service::new(workshop.clone(), work, doorway.client(), handoff, version.clone());
     let service = Arc::new(service);
     let look = Arc::clone(&service);
     let mut telling = tell_webhooks(&workshop, move || look.situation()).await;
@@ -244,10 +250,11 @@ async fn serve(
     telling_of_tasks.shutdown().await;
     end_tasks.cancel();
     let end = Instant::now() + DETACH;
-    let (detached, tasks_ended, jobs_ended, _) = tokio::join!(
+    let (detached, tasks_ended, jobs_ended, benchmarks_ended, _) = tokio::join!(
         timeout(DETACH, service.detach()),
         timeout(DETACH, tasks_end),
         timeout(DETACH, jobs.end()),
+        timeout(DETACH, benchmarks.end()),
         timeout(DETACH, sweeping.join_next()),
     );
     if detached.is_err() {
@@ -260,6 +267,12 @@ async fn serve(
         log.warn(
             "daemon",
             "a task did not end in time; the next daemon clears up after it",
+        );
+    }
+    if benchmarks_ended.is_err() {
+        log.warn(
+            "daemon",
+            "a benchmark did not end in time; the next one clears up after it",
         );
     }
     if jobs_ended.is_err() {

@@ -17,6 +17,13 @@ pub struct AccountTokenReplaceRequest {
     pub token: SecretText,
 }
 
+/// `AlertsTestRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct AlertsTestRequest {
+    /// `name`.
+    pub name: String,
+}
+
 /// `AllowOwnUserSandboxRequest`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct AllowOwnUserSandboxRequest {
@@ -34,6 +41,32 @@ pub struct AttachedForge {
     pub attributes_by_repo: bool,
     /// `forge`.
     pub forge: ForgeId,
+}
+
+/// `BenchReportEntry`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchReportEntry {
+    /// `runID`.
+    #[serde(rename = "runID")]
+    pub run_id: String,
+    /// `startedAt`.
+    #[serde(rename = "startedAt")]
+    pub started_at: Iso8601Date,
+}
+
+/// `BenchReportRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchReportRequest {
+    /// `runID`.
+    #[serde(rename = "runID")]
+    pub run_id: String,
+}
+
+/// `BenchReportsReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct BenchReportsReply {
+    /// `reports`.
+    pub reports: Vec<BenchReportEntry>,
 }
 
 /// `BenchStartReply`.
@@ -818,6 +851,60 @@ pub struct ConfiguredTaskSecret {
     pub item: String,
 }
 
+/// `ContainerRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ContainerRequest {
+    /// `id`.
+    pub id: String,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+}
+
+/// `ContainersListReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ContainersListReply {
+    /// `containers`.
+    pub containers: Vec<ContainersListReplyContainer>,
+    /// `installed`.
+    pub installed: Vec<RuntimeId>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `volumes`.
+    pub volumes: Vec<String>,
+}
+
+/// `ContainersListReplyContainer`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ContainersListReplyContainer {
+    /// `id`.
+    pub id: String,
+    /// `image`.
+    pub image: String,
+    /// `managed`.
+    pub managed: bool,
+    /// `name`.
+    pub name: String,
+    /// `pool`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<String>,
+    /// `state`.
+    pub state: String,
+    /// `status`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    /// `usage`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<ResourceUsage>,
+}
+
+/// `ContainersListRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ContainersListRequest {
+    /// `runtime`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeId>,
+}
+
 /// `CredentialDeleteRequest`.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct CredentialDeleteRequest {
@@ -830,6 +917,24 @@ pub struct CredentialDeleteRequest {
     /// `webhook`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub webhook: Option<String>,
+}
+
+/// `CredentialRepairReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CredentialRepairReply {
+    /// `blocked`.
+    pub blocked: Vec<String>,
+    /// `environmentMode`.
+    #[serde(rename = "environmentMode")]
+    pub environment_mode: bool,
+    /// `gone`.
+    pub gone: Vec<String>,
+    /// `restored`.
+    pub restored: i64,
+    /// `total`.
+    pub total: i64,
+    /// `verified`.
+    pub verified: bool,
 }
 
 /// `CredentialSetReply`.
@@ -2691,6 +2796,8 @@ pub enum MachineJobKind {
     TestWorkflow,
     /// `make_video`.
     MakeVideo,
+    /// `benchmark`.
+    Benchmark,
     /// A value this version does not know, as it was read.
     Unknown(String),
 }
@@ -2706,6 +2813,7 @@ impl MachineJobKind {
         Self::Reset,
         Self::TestWorkflow,
         Self::MakeVideo,
+        Self::Benchmark,
     ];
 
     /// The value as it is written.
@@ -2720,6 +2828,7 @@ impl MachineJobKind {
             Self::Reset => "reset",
             Self::TestWorkflow => "test_workflow",
             Self::MakeVideo => "make_video",
+            Self::Benchmark => "benchmark",
             Self::Unknown(raw) => raw,
         }
     }
@@ -2736,6 +2845,7 @@ impl From<String> for MachineJobKind {
             "reset" => Self::Reset,
             "test_workflow" => Self::TestWorkflow,
             "make_video" => Self::MakeVideo,
+            "benchmark" => Self::Benchmark,
             _ => Self::Unknown(raw),
         }
     }
@@ -3208,16 +3318,34 @@ pub enum RpcMethod {
     HealingDismiss,
     /// `telemetry_status`.
     TelemetryStatus,
+    /// `alerts_test`.
+    AlertsTest,
     /// `allow_own_user_sandbox`.
     AllowOwnUserSandbox,
+    /// `bench_report`.
+    BenchReport,
+    /// `bench_reports`.
+    BenchReports,
     /// `config_edit`.
     ConfigEdit,
     /// `config_get`.
     ConfigGet,
     /// `config_validate`.
     ConfigValidate,
+    /// `container_delete`.
+    ContainerDelete,
+    /// `container_restart`.
+    ContainerRestart,
+    /// `container_start`.
+    ContainerStart,
+    /// `container_stop`.
+    ContainerStop,
+    /// `containers_list`.
+    ContainersList,
     /// `credential_delete`.
     CredentialDelete,
+    /// `credential_repair`.
+    CredentialRepair,
     /// `credential_set`.
     CredentialSet,
     /// `credential_status`.
@@ -3282,6 +3410,8 @@ pub enum RpcMethod {
     VideoMusicSearch,
     /// `video_projects`.
     VideoProjects,
+    /// `volume_delete`.
+    VolumeDelete,
     /// `workflow_read`.
     WorkflowRead,
     /// A value this version does not know, as it was read.
@@ -3320,11 +3450,20 @@ impl RpcMethod {
         Self::HealingApprove,
         Self::HealingDismiss,
         Self::TelemetryStatus,
+        Self::AlertsTest,
         Self::AllowOwnUserSandbox,
+        Self::BenchReport,
+        Self::BenchReports,
         Self::ConfigEdit,
         Self::ConfigGet,
         Self::ConfigValidate,
+        Self::ContainerDelete,
+        Self::ContainerRestart,
+        Self::ContainerStart,
+        Self::ContainerStop,
+        Self::ContainersList,
         Self::CredentialDelete,
+        Self::CredentialRepair,
         Self::CredentialSet,
         Self::CredentialStatus,
         Self::Doctor,
@@ -3357,6 +3496,7 @@ impl RpcMethod {
         Self::VideoMusicAdd,
         Self::VideoMusicSearch,
         Self::VideoProjects,
+        Self::VolumeDelete,
         Self::WorkflowRead,
     ];
 
@@ -3393,11 +3533,20 @@ impl RpcMethod {
             Self::HealingApprove => "healing_approve",
             Self::HealingDismiss => "healing_dismiss",
             Self::TelemetryStatus => "telemetry_status",
+            Self::AlertsTest => "alerts_test",
             Self::AllowOwnUserSandbox => "allow_own_user_sandbox",
+            Self::BenchReport => "bench_report",
+            Self::BenchReports => "bench_reports",
             Self::ConfigEdit => "config_edit",
             Self::ConfigGet => "config_get",
             Self::ConfigValidate => "config_validate",
+            Self::ContainerDelete => "container_delete",
+            Self::ContainerRestart => "container_restart",
+            Self::ContainerStart => "container_start",
+            Self::ContainerStop => "container_stop",
+            Self::ContainersList => "containers_list",
             Self::CredentialDelete => "credential_delete",
+            Self::CredentialRepair => "credential_repair",
             Self::CredentialSet => "credential_set",
             Self::CredentialStatus => "credential_status",
             Self::Doctor => "doctor",
@@ -3430,6 +3579,7 @@ impl RpcMethod {
             Self::VideoMusicAdd => "video_music_add",
             Self::VideoMusicSearch => "video_music_search",
             Self::VideoProjects => "video_projects",
+            Self::VolumeDelete => "volume_delete",
             Self::WorkflowRead => "workflow_read",
             Self::Unknown(raw) => raw,
         }
@@ -3468,11 +3618,20 @@ impl From<String> for RpcMethod {
             "healing_approve" => Self::HealingApprove,
             "healing_dismiss" => Self::HealingDismiss,
             "telemetry_status" => Self::TelemetryStatus,
+            "alerts_test" => Self::AlertsTest,
             "allow_own_user_sandbox" => Self::AllowOwnUserSandbox,
+            "bench_report" => Self::BenchReport,
+            "bench_reports" => Self::BenchReports,
             "config_edit" => Self::ConfigEdit,
             "config_get" => Self::ConfigGet,
             "config_validate" => Self::ConfigValidate,
+            "container_delete" => Self::ContainerDelete,
+            "container_restart" => Self::ContainerRestart,
+            "container_start" => Self::ContainerStart,
+            "container_stop" => Self::ContainerStop,
+            "containers_list" => Self::ContainersList,
             "credential_delete" => Self::CredentialDelete,
+            "credential_repair" => Self::CredentialRepair,
             "credential_set" => Self::CredentialSet,
             "credential_status" => Self::CredentialStatus,
             "doctor" => Self::Doctor,
@@ -3505,6 +3664,7 @@ impl From<String> for RpcMethod {
             "video_music_add" => Self::VideoMusicAdd,
             "video_music_search" => Self::VideoMusicSearch,
             "video_projects" => Self::VideoProjects,
+            "volume_delete" => Self::VolumeDelete,
             "workflow_read" => Self::WorkflowRead,
             _ => Self::Unknown(raw),
         }
@@ -5424,6 +5584,15 @@ pub struct VideoSavedTrack {
     pub used_by: Vec<String>,
 }
 
+/// `VolumeDeleteRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct VolumeDeleteRequest {
+    /// `name`.
+    pub name: String,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+}
+
 /// `WorkflowReadJob`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct WorkflowReadJob {
@@ -5549,6 +5718,12 @@ pub const PROTOCOL: i64 = 1;
 /// Every method, by name.
 pub const METHODS: &[MethodSpec] = &[
     MethodSpec {
+        method: RpcMethod::AlertsTest,
+        gated: false,
+        request: Some(PayloadSpec::required("AlertsTestRequest")),
+        response: None,
+    },
+    MethodSpec {
         method: RpcMethod::AllowOwnUserSandbox,
         gated: true,
         request: Some(PayloadSpec::required("AllowOwnUserSandboxRequest")),
@@ -5559,6 +5734,18 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: Some(PayloadSpec::optional("BenchStatusRequest")),
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::BenchReport,
+        gated: false,
+        request: Some(PayloadSpec::required("BenchReportRequest")),
+        response: Some(PayloadSpec::required("BenchmarkReport")),
+    },
+    MethodSpec {
+        method: RpcMethod::BenchReports,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("BenchReportsReply")),
     },
     MethodSpec {
         method: RpcMethod::BenchStart,
@@ -5597,10 +5784,46 @@ pub const METHODS: &[MethodSpec] = &[
         response: Some(PayloadSpec::required("ConfigValidation")),
     },
     MethodSpec {
+        method: RpcMethod::ContainerDelete,
+        gated: true,
+        request: Some(PayloadSpec::required("ContainerRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ContainerRestart,
+        gated: true,
+        request: Some(PayloadSpec::required("ContainerRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ContainerStart,
+        gated: true,
+        request: Some(PayloadSpec::required("ContainerRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ContainerStop,
+        gated: true,
+        request: Some(PayloadSpec::required("ContainerRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::ContainersList,
+        gated: false,
+        request: Some(PayloadSpec::optional("ContainersListRequest")),
+        response: Some(PayloadSpec::required("ContainersListReply")),
+    },
+    MethodSpec {
         method: RpcMethod::CredentialDelete,
         gated: true,
         request: Some(PayloadSpec::required("CredentialDeleteRequest")),
         response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::CredentialRepair,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("CredentialRepairReply")),
     },
     MethodSpec {
         method: RpcMethod::CredentialSet,
@@ -5943,6 +6166,12 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: Some(PayloadSpec::required("VideoProjectsRequest")),
         response: Some(PayloadSpec::required("VideoProjectsReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::VolumeDelete,
+        gated: true,
+        request: Some(PayloadSpec::required("VolumeDeleteRequest")),
+        response: None,
     },
     MethodSpec {
         method: RpcMethod::WorkflowRead,

@@ -2,14 +2,14 @@
 
 pub mod conformance;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{
     InstanceId, InstanceState, OutputSink, RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError,
-    RuntimeHealth, RuntimeId, Secret, ShellResult,
+    RuntimeHealth, RuntimeId, Secret, ShellResult, VmPhases,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -36,11 +36,19 @@ pub enum RuntimeOperation {
     RegistrationScript,
     /// [`Runtime::teardown`].
     Teardown,
+    /// [`Runtime::vm_images_missing`].
+    Images,
+    /// [`VmPhases::clone_image`].
+    CloneImage,
+    /// [`VmPhases::address`].
+    Address,
+    /// [`VmPhases::stop`].
+    Stop,
 }
 
 impl RuntimeOperation {
     /// Every operation.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 13] = [
         Self::Provision,
         Self::AwaitReady,
         Self::RequireVerifiedConnections,
@@ -50,6 +58,10 @@ impl RuntimeOperation {
         Self::Usage,
         Self::RegistrationScript,
         Self::Teardown,
+        Self::Images,
+        Self::CloneImage,
+        Self::Address,
+        Self::Stop,
     ];
 }
 
@@ -57,6 +69,9 @@ struct State {
     instances: BTreeMap<InstanceId, InstanceState>,
     health: RuntimeHealth,
     address: Option<String>,
+    missing_images: BTreeSet<String>,
+    /// The replies that are given once, then those that stay.
+    once: Vec<(String, ShellResult)>,
     responses: Vec<(String, ShellResult)>,
     live_output: Option<Vec<String>>,
     routes: Vec<RepoRoute>,
@@ -80,6 +95,8 @@ impl FakeRuntime {
             instances: BTreeMap::new(),
             health: RuntimeHealth::Ready,
             address: (id == RuntimeId::Tart).then(|| "192.168.64.5".to_owned()),
+            missing_images: BTreeSet::new(),
+            once: Vec::new(),
             responses: Vec::new(),
             live_output: None,
             routes: Vec::new(),
@@ -128,6 +145,16 @@ impl FakeRuntime {
     /// Answers every command whose script contains `fragment` with `result`. The first match wins.
     pub fn respond_to(&self, fragment: impl Into<String>, result: ShellResult) {
         lock(&self.state).responses.push((fragment.into(), result));
+    }
+
+    /// Answers the next command whose script contains `fragment` with `result`, before what [`FakeRuntime::respond_to`] says.
+    pub fn respond_once_to(&self, fragment: impl Into<String>, result: ShellResult) {
+        lock(&self.state).once.push((fragment.into(), result));
+    }
+
+    /// Takes the VM image `image` away.
+    pub fn lose_image(&self, image: impl Into<String>) {
+        lock(&self.state).missing_images.insert(image.into());
     }
 
     /// Gives the runtime live step output, in these pieces.
@@ -226,10 +253,11 @@ impl Runtime for FakeRuntime {
         self.require_running(id)?;
         let mut state = lock(&self.state);
         state.scripts.push(script.expose().clone());
-        let response = state
-            .responses
-            .iter()
-            .find(|(fragment, _)| script.expose().contains(fragment));
+        let matches = |(fragment, _): &(String, ShellResult)| script.expose().contains(fragment);
+        if let Some(index) = state.once.iter().position(matches) {
+            return Ok(state.once.remove(index).1);
+        }
+        let response = state.responses.iter().find(|response| matches(response));
         Ok(response.map(|(_, result)| result.clone()).unwrap_or_default())
     }
 
@@ -284,6 +312,12 @@ impl Runtime for FakeRuntime {
         Ok(ids.iter().map(|id| (id.clone(), of(id))).collect())
     }
 
+    async fn vm_images_missing(&self, images: &[String]) -> Result<BTreeSet<String>, RuntimeError> {
+        self.control.enter(RuntimeOperation::Images, "").await?;
+        let is_missing = |image: &&String| lock(&self.state).missing_images.contains(*image);
+        Ok(images.iter().filter(is_missing).cloned().collect())
+    }
+
     /// `register <instance> x<count> at <url> with <token>`.
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
         self.control
@@ -303,6 +337,38 @@ impl Runtime for FakeRuntime {
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
         self.control.enter(RuntimeOperation::Teardown, id).await?;
         self.set_state(id, InstanceState::Gone);
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl VmPhases for FakeRuntime {
+    async fn clone_image(
+        &self,
+        id: &InstanceId,
+        _route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        self.enter(RuntimeOperation::CloneImage, id, cancel).await?;
+        self.set_state(id, InstanceState::Stopped);
+        Ok(())
+    }
+
+    async fn address(
+        &self,
+        id: &InstanceId,
+        _timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<String, RuntimeError> {
+        self.enter(RuntimeOperation::Address, id, cancel).await?;
+        self.require_running(id)?;
+        Ok(lock(&self.state).address.clone().unwrap_or_default())
+    }
+
+    async fn stop(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
+        self.enter(RuntimeOperation::Stop, id, cancel).await?;
+        self.require_running(id)?;
+        self.set_state(id, InstanceState::Stopped);
         Ok(())
     }
 }

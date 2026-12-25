@@ -354,13 +354,14 @@ mod tests {
         assert_eq!(without_drive("/", true), "/");
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_folder_with_a_name_that_is_no_text_is_refused() {
-        use std::ffi::OsStr;
-        use std::os::unix::ffi::OsStrExt;
-
-        assert!(mountable(Path::new(OsStr::from_bytes(b"/\xff"))).is_err());
+        #[cfg(unix)]
+        let name = std::os::unix::ffi::OsStringExt::from_vec(vec![b'/', 0xff]);
+        #[cfg(windows)]
+        let name = std::os::windows::ffi::OsStringExt::from_wide(&[0xd800]);
+        let name: std::ffi::OsString = name;
+        assert!(mountable(Path::new(&name)).is_err());
     }
 
     #[test]

@@ -281,6 +281,7 @@ pub(crate) const fn name(kind: &MachineJobKind) -> &'static str {
         MachineJobKind::Reset => "a reset",
         MachineJobKind::TestWorkflow => "testing a workflow",
         MachineJobKind::MakeVideo => "making a video",
+        MachineJobKind::Benchmark => "a benchmark",
         MachineJobKind::Unknown(_) => "long work",
     }
 }

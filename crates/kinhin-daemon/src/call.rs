@@ -2,6 +2,7 @@
 //! `Daemon+Handler.swift`.
 
 mod config_edit;
+mod container;
 mod job;
 mod task;
 mod video;
@@ -13,8 +14,8 @@ use kinhin_core::log::Log;
 use kinhin_domain::AccountName;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    AccountTokenReplaceRequest, AllowOwnUserSandboxRequest, BenchStatusRequest, BenchmarkOptions,
-    BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ConfigValidateRequest, CredentialDeleteRequest,
+    AccountTokenReplaceRequest, AlertsTestRequest, AllowOwnUserSandboxRequest, BenchReportRequest, BenchStatusRequest,
+    BenchmarkOptions, BenchmarkOptionsIntensity, BenchmarkOptionsSuite, ConfigValidateRequest, CredentialDeleteRequest,
     CredentialSetRequest, DoctorRequest, EtaStoreRequest, ForgeId, ForgeJobsRequest, ForgeProbeRequest,
     GiteaTokenReplaceRequest, HealingEventRequest, PinImageRequest, PipelineLogRequest, QueuedJobRequest, RpcMethod,
     RpcRequest, RuntimeId, StatusRequest, TaskAnalyzeRequest, TaskEnabledRequest, TaskNameRequest, TaskRunIdRequest,
@@ -25,6 +26,7 @@ use serde::de::DeserializeOwned;
 use crate::wire::describe;
 
 pub use config_edit::ConfigChange;
+pub use container::{ContainerAction, ContainerCall};
 pub use job::MachineJob;
 pub use task::TaskChange;
 pub use video::VideoCall;
@@ -162,6 +164,13 @@ pub enum Call {
         /// The run, or the most recent one.
         run_id: Option<String>,
     },
+    /// The benchmarks that left a report. Answers a `BenchReportsReply`.
+    BenchReports,
+    /// Answers the `BenchmarkReport` of a run.
+    BenchReport {
+        /// The id, which is never part of a path.
+        run_id: String,
+    },
     /// Cancels a benchmark. It does not wait its turn behind the changes.
     BenchCancel {
         /// The run, or the most recent one.
@@ -233,6 +242,15 @@ pub enum Call {
         /// Whose token it is.
         owner: TokenOwner,
     },
+    /// Reads every stored token, where the system may ask the user for access. Answers a `CredentialRepairReply`.
+    CredentialRepair,
+    /// Sends a test message to a webhook of `alerts:`, also while alerts are off.
+    AlertsTest {
+        /// The name of the webhook.
+        name: String,
+    },
+    /// Something about the containers and volumes of this machine.
+    Container(ContainerCall),
     /// Lets a forge say what a token can do. Answers a `ForgeProbeReply`.
     ForgeProbe(ProbeTarget),
     /// Answers a `ConfigReply`.
@@ -347,6 +365,7 @@ const NEEDS_PLACE: Undecodable = Undecodable::Payload(r#"expected {"id"?: "...",
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
 const NEEDS_PERMISSION: Undecodable = Undecodable::Payload("expected {\"allowed\": bool}");
 const NEEDS_NOTHING: Undecodable = Undecodable::Payload("expected {}");
+const NEEDS_RUN: Undecodable = Undecodable::Payload(r#"expected {"runID": "..."}"#);
 const NEEDS_OPTIONS: Undecodable = Undecodable::Payload("expected benchmark options");
 
 /// Reads the parameters of `request`. It logs why wrong ones are, but never what they hold. Optional ones that are wrong
@@ -393,13 +412,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
             .ok_or(NEEDS_PAT),
         RpcMethod::ReplaceGiteaToken => payload.token_of(&ForgeId::Gitea),
         RpcMethod::ReplaceForgejoToken => payload.token_of(&ForgeId::Forgejo),
-        RpcMethod::ReplaceAccountToken => payload
-            .read()
-            .map(|swap: AccountTokenReplaceRequest| Call::ReplaceAccountToken {
-                account: swap.account,
-                token: swap.token,
-            })
-            .ok_or(NEEDS_ACCOUNT),
+        RpcMethod::ReplaceAccountToken => payload.account_token(),
         RpcMethod::ReloadConfig => Ok(Call::ReloadConfig),
         RpcMethod::BenchStart => payload
             .read()
@@ -407,6 +420,11 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
             .map(Call::BenchStart)
             .ok_or(NEEDS_OPTIONS),
         RpcMethod::BenchStatus => Ok(Call::BenchStatus { run_id: run_id() }),
+        RpcMethod::BenchReports => Ok(Call::BenchReports),
+        RpcMethod::BenchReport => payload
+            .read()
+            .map(|asked: BenchReportRequest| Call::BenchReport { run_id: asked.run_id })
+            .ok_or(NEEDS_RUN),
         RpcMethod::BenchCancel => Ok(Call::BenchCancel { run_id: run_id() }),
         RpcMethod::ToolchainsOverview => Ok(Call::ToolchainsOverview),
         RpcMethod::ToolchainsInspect => payload.repositories(),
@@ -428,20 +446,18 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::JobStatus if request.payload.is_some() => payload.read().map(job::status).ok_or(NEEDS_PLACE),
         RpcMethod::JobStatus => Ok(job::NEWEST),
         RpcMethod::JobCancel => payload.read().map(job::cancel).ok_or(NEEDS_ID),
-        RpcMethod::CredentialStatus => Ok(Call::CredentialStatus),
-        RpcMethod::CredentialSet => payload.credential(),
-        RpcMethod::CredentialDelete => payload
-            .read()
-            .and_then(|asked: CredentialDeleteRequest| {
-                owner(asked.forge.as_ref(), asked.name.as_deref(), asked.webhook.as_deref())
-            })
-            .map(|owner| Call::CredentialDelete { owner })
-            .ok_or(NEEDS_OWNER),
-        RpcMethod::ForgeProbe => payload
-            .read()
-            .and_then(target)
-            .map(Call::ForgeProbe)
-            .ok_or(NEEDS_TARGET),
+        RpcMethod::CredentialStatus
+        | RpcMethod::CredentialSet
+        | RpcMethod::CredentialDelete
+        | RpcMethod::CredentialRepair
+        | RpcMethod::ForgeProbe => payload.about_tokens(),
+        RpcMethod::AlertsTest => payload.webhook().map(|name| Call::AlertsTest { name }),
+        RpcMethod::ContainersList
+        | RpcMethod::ContainerStart
+        | RpcMethod::ContainerStop
+        | RpcMethod::ContainerRestart
+        | RpcMethod::ContainerDelete
+        | RpcMethod::VolumeDelete => payload.about_containers().map(Call::Container),
         RpcMethod::ConfigGet => Ok(Call::ConfigGet),
         RpcMethod::ConfigValidate => payload.text_to_check(),
         RpcMethod::ConfigEdit => payload.read().and_then(config_edit::change).ok_or(NEEDS_CHANGE),
@@ -498,6 +514,19 @@ impl Payload<'_> {
         self.read().map(|asked: TaskNameRequest| asked.name).ok_or(NEEDS_NAME)
     }
 
+    fn account_token(&self) -> Result<Call, Undecodable> {
+        self.read()
+            .map(|swap: AccountTokenReplaceRequest| Call::ReplaceAccountToken {
+                account: swap.account,
+                token: swap.token,
+            })
+            .ok_or(NEEDS_ACCOUNT)
+    }
+
+    fn webhook(&self) -> Result<String, Undecodable> {
+        self.read().map(|asked: AlertsTestRequest| asked.name).ok_or(NEEDS_NAME)
+    }
+
     fn run(&self) -> Result<String, Undecodable> {
         self.read().map(|asked: TaskRunIdRequest| asked.id).ok_or(NEEDS_ID)
     }
@@ -537,6 +566,23 @@ impl Payload<'_> {
                 .map(|asked: TaskAnalyzeRequest| Call::TaskAnalyze { path: asked.path })
                 .ok_or(NEEDS_PATH),
             _ => Ok(Call::TaskList),
+        }
+    }
+
+    /// What the `credential_*` methods ask, and `forge_probe`.
+    fn about_tokens(&self) -> Result<Call, Undecodable> {
+        match &self.request.method {
+            RpcMethod::CredentialSet => self.credential(),
+            RpcMethod::CredentialDelete => self
+                .read()
+                .and_then(|asked: CredentialDeleteRequest| {
+                    owner(asked.forge.as_ref(), asked.name.as_deref(), asked.webhook.as_deref())
+                })
+                .map(|owner| Call::CredentialDelete { owner })
+                .ok_or(NEEDS_OWNER),
+            RpcMethod::CredentialRepair => Ok(Call::CredentialRepair),
+            RpcMethod::ForgeProbe => self.read().and_then(target).map(Call::ForgeProbe).ok_or(NEEDS_TARGET),
+            _ => Ok(Call::CredentialStatus),
         }
     }
 

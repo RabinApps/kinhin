@@ -159,7 +159,7 @@ async fn config(workshop: &Workshop, output: &mut Output) -> Option<Config> {
     config
 }
 
-fn failed(why: Refusal) -> Failure {
+pub(super) fn failed(why: Refusal) -> Failure {
     Failure::new(why.into_reason(), AUTH)
 }
 

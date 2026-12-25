@@ -47,6 +47,8 @@ async fn changes_run_one_after_another_and_nothing_else_waits_for_them() {
                 | RpcMethod::TaskCheckReport
                 | RpcMethod::JobStart
                 | RpcMethod::JobCancel
+                | RpcMethod::AlertsTest
+                | RpcMethod::BenchReport
         );
         if !own_turn && !needs_parameters {
             assert!(daemon.call(method.clone(), None).await.unwrap().ok, "{method:?}");

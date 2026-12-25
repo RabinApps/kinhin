@@ -241,8 +241,8 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` with a code for each refused account, `allow_own_user_sandbox` | Nothing |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
 | Toolchains | Rust: `toolchains_overview`, `toolchains_inspect` | Nothing |
-| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `healing_*`, `doctor`, `video_projects`, `video_create`, `video_music_search`, `video_music_add` (the app does not call those for videos yet) | What `doctor` lists in `notChecked`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `bench_reports`, `bench_report`; workflow report |
-| Settings | `telemetry_status`, also in Rust | `alerts_test` |
+| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `bench_*`, `bench_reports`, `bench_report`, `healing_*`, `doctor`, `video_projects`, `video_create`, `video_music_search`, `video_music_add` (the app does not call those for videos yet), `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete` | What `doctor` lists in `notChecked`; workflow report |
+| Settings | `telemetry_status`, also in Rust; Rust: `alerts_test` | Nothing |
 | Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container, images, the sandbox, one command in it, a reset of the config, a workflow test, with `workflow_read`, and a video. The app uses all but the reset, which its CLI does, and the video | Nothing |
 
 - **Done in the Rust daemon and in the app:** `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_status`, `setup_status`, `runtimes_status`,

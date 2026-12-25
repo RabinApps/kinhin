@@ -47,12 +47,15 @@
 //! | `service` | Carries out calls with that engine, or says why there is none |
 //! | `doctor` | Turns what was found on the machine into the doctor's report |
 //! | `fleet_status` | The engine's status on the wire |
+//! | `fresh_tokens` | Reads the stored tokens in a new process |
 //! | `eta` | The estimates of how long jobs take on the wire |
 //! | `healing` | The setup checks and the model that the healing of the fleet uses, and its state on the wire |
 //! | `handoff` | What a restart passes on |
 //! | `installed` | Installs, restarts and removes the service that runs the daemon |
 //! | `alerting` | Tells the webhooks of `alerts:` about the problems of the fleet |
+//! | `bench` | The benchmarks that clients start, follow and cancel |
 //! | `cache_sweep` | Keeps what Tart pulled within `tart_cache:`, once a day |
+//! | `cleanup` | Removes what the fleet and the images left behind |
 //! | `reset` | Removes what kinhin keeps on this machine |
 //! | `tasks` | Gives the scheduler of `tasks:` the config, the secrets and Docker |
 //! | `run` | The daemon from its start to its end |
@@ -64,14 +67,17 @@
 #![forbid(unsafe_code)]
 
 mod alerting;
+mod bench;
 mod cache_sweep;
 mod call;
+mod cleanup;
 mod client;
 mod dispatch;
 mod doctor;
 mod error;
 mod eta;
 mod fleet_status;
+mod fresh_tokens;
 mod handler;
 mod handoff;
 mod healing;
@@ -97,10 +103,16 @@ use std::path::PathBuf;
 use kinhin_core::paths::Paths;
 
 pub use alerting::{AlertTestError, Tested};
+pub use bench::fleet_load;
 pub use cache_sweep::BoundedCache;
-pub use call::{Call, ConfigChange, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner, VideoCall};
+pub use call::{
+    Call, ConfigChange, ContainerAction, ContainerCall, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner,
+    VideoCall,
+};
+pub use cleanup::{Cleanup, CleanupPlan, CleanupTargets, LeftInstance};
 pub use client::{Client, document};
 pub use error::Error;
+pub use fresh_tokens::{TokenRow, tokens_of_new_process};
 pub use handler::{Answer, Handler, Refusal};
 pub use installed::{HandoffError, InstalledDaemon, Patience, ServiceError, ServiceHost, TartHome, service_binary};
 pub use lock::DaemonLock;
@@ -108,7 +120,9 @@ pub use machine_jobs::{JobOutput, SandboxPart};
 pub use reset::{RESET_WORD, Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};
-pub use service::{AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, TokenKey, TransferError};
+pub use service::{
+    AccountToken, ConfigExport, ImportPlan, MAX_IMPORT_BYTES, Room, RuntimesOverview, TokenKey, TransferError,
+};
 pub use signals::EndRequests;
 pub use toolchains::{
     AddError, AddedTools, ImageOutcome, NotUpdated, ProjectError, ProjectToolchains, ToolchainsOrigin,
@@ -119,9 +133,9 @@ pub use tools::{
 };
 pub use transport::{Connect, DaemonSocket, Incoming, Listen, Stream, bind};
 // What a [`Workshop`] needs of the engine.
-pub use kinhin_fleet::ImageSource;
 pub use kinhin_fleet::Timings;
 pub use kinhin_fleet::healing::HealingTimings;
+pub use kinhin_fleet::{ImageSource, RuntimePlace};
 // For `kinhin image`, which needs no daemon.
 pub use kinhin_images::{
     AppleBake, BaseImage, Candidate, DockerBake, ImageError, InstalledImage, ProjectBake, Refusal as ImageRefusal,

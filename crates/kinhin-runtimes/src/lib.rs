@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod apple;
+mod containers;
 mod docker;
 mod error;
 mod firewall;
@@ -21,6 +22,7 @@ mod tool;
 mod toolchain_cache;
 
 pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, ContainerStart, strict_refusal};
+pub use containers::{Container, ContainerTool, ContainersError, CpuMeter};
 pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
 pub use error::Error;
 pub use firewall::{build_failure, firewall_image, firewall_init_image};

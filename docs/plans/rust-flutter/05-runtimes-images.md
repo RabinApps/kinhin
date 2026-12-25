@@ -326,7 +326,7 @@ The Rust code behaves the same until Alex decides, except where the table says o
 | `ToolchainCatalog+Resolution.swift:88` | `brew:` entries that are npm or gem tools are checked but never installed, on Linux and on macOS |
 | `ProjectImageBuilder.swift` | A bake of an image for a project does not count towards the two VMs of macOS, so it fails while two jobs run |
 | `ImageCommand.swift:350`, `ImageUpdateCommand.swift:81` | Only the command drops the images for projects when their base is made again. When the engine does it, jobs go on with the old runner agents |
-| `CleanupPlan.swift:91` | `kinhin cleanup --image` and `reset --scope all` forget the images for projects. The reset deletes their records too, so nobody removes them later |
+| `CleanupPlan.swift:91` | `kinhin cleanup --image` and `reset --scope all` forget the images for projects. The reset deletes their records too, so nobody removes them later. In Rust `cleanup` takes them too |
 | `RegistryDigestResolver.swift:77` | A registry with a port, such as `localhost:5000/runner:1`, is misread |
 | `LinuxImageBaker.swift` | A Docker base with an entrypoint or another user than root cannot be used, each bake leaves the old image without a name, and `prepare` records no version of the base |
 | `ImageCommand.swift` | `image prepare --docker` without `docker:` in the config makes an arm64 image, also on x86 |

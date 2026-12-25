@@ -67,7 +67,7 @@ impl Workshop {
     /// # Errors
     /// When there is one with its name, or the file would not load with it. Nothing is changed then.
     pub async fn add_account(&self, account: &Account) -> Result<(), Refusal> {
-        self.edit_accounts(Edit::Add {
+        self.edit_config(Edit::Add {
             list: EntryList::Accounts,
             name: account.name.to_string(),
             values: values(account),
@@ -80,14 +80,18 @@ impl Workshop {
     /// # Errors
     /// When there is none, or the file would not load without it. Nothing is changed then.
     pub async fn remove_account(&self, name: &str) -> Result<(), Refusal> {
-        self.edit_accounts(Edit::Remove {
+        self.edit_config(Edit::Remove {
             list: EntryList::Accounts,
             name: name.to_owned(),
         })
         .await
     }
 
-    async fn edit_accounts(&self, edit: Edit) -> Result<(), Refusal> {
+    /// Makes `edit` in the config file, which has to be there. A daemon that runs does not hear of it.
+    ///
+    /// # Errors
+    /// When it cannot be made, or the file would not load with it. Nothing is changed then.
+    pub async fn edit_config(&self, edit: Edit) -> Result<(), Refusal> {
         let change = move |workshop: &Self| {
             // Without a file `change_config` would make one.
             let changed = workshop.config_bytes().map_err(ChangeError::from).and_then(|_| {

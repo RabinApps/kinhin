@@ -21,6 +21,7 @@ kinhin-config.workspace = true
 kinhin-core.workspace = true
 kinhin-domain.workspace = true
 kinhin-fleet.workspace = true
+kinhin-images.workspace = true
 kinhin-runtimes.workspace = true
 percent-encoding.workspace = true
 plist.workspace = true

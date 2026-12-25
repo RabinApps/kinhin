@@ -1,7 +1,7 @@
 //! `setup repair` and `setup status`. `SetupRepairCommand.swift`.
 
 mod docker;
-mod status;
+pub(super) mod status;
 mod tools;
 
 use kinhin_daemon::{HostAgentInstaller, InstallError, InstallableTool, host_agents};

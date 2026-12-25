@@ -180,7 +180,7 @@ fn usage(usage: &ResourceUsage) -> Option<String> {
 }
 
 /// Whole seconds from `then` to `now`; none when the clocks disagree.
-fn age(now: Timestamp, then: ReferenceDate) -> i64 {
+pub(crate) fn age(now: Timestamp, then: ReferenceDate) -> i64 {
     let seconds = std::time::Duration::try_from_secs_f64(now.seconds_since(then.timestamp()));
     seconds.map_or(0, |seconds| i64::try_from(seconds.as_secs()).unwrap_or(i64::MAX))
 }

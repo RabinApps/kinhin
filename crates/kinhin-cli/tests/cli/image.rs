@@ -354,7 +354,7 @@ async fn an_image_that_is_not_followed_is_only_looked_at_by_name() {
 }
 
 /// What Docker has: the image of the runners, one that kinhin made before, one that runs and one of somebody else.
-fn stock(world: &World) {
+pub fn stock(world: &World) {
     let images = "mine:latest\t650MB\nold:latest\t2.5GB\nbusy:latest\t1GB\nnginx:latest\t?\n";
     world.runner.on("images", [Reply::says(images)]);
     let users = "one\tbusy\ntwo\tbusy\nthree\tbusy\nfour\tbusy\n";
@@ -368,7 +368,7 @@ fn stock(world: &World) {
 }
 
 /// Images are told apart by what they run when nobody says anything.
-fn is_idle(world: &World) {
+pub fn is_idle(world: &World) {
     let idle = Reply::says(r#"["/bin/sh","-c","while true; do sleep 3600; done"]"#);
     world.runner.on("{{json .Config.Cmd}}", [idle]);
 }

@@ -28,7 +28,9 @@ async fn without_a_daemon_it_says_so_and_exits_with_1() {
     assert_eq!((quiet.code, quiet.stdout.as_str(), quiet.stderr.as_str()), (1, "", ""));
 
     world.write("config.yaml", "docker: {image: runner}\n");
-    assert_eq!(world.run(&["status"]).await.stderr, "");
+    let room = world.run(&["status"]).await;
+    assert_eq!((room.code, room.stderr.as_str()), (1, ""));
+    assert!(room.stdout.starts_with("daemon: not running\ncapacity: "), "{room:?}");
     world.write("config.yaml", "nonsense: 1\n");
     let broken = world.run(&["status"]).await;
     assert_eq!(broken.stdout, "daemon: not running\n");

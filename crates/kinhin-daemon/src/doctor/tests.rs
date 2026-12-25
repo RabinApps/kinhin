@@ -662,6 +662,17 @@ fn strict_runners_share_a_macos_vm_only() {
     }
 }
 
+/// What `kinhin status` shows without a daemon.
+#[test]
+fn only_a_vm_says_how_much_memory_it_has() {
+    let host = healthy().host;
+    let mac = config_with(HostOs::MacOs, ACCOUNT, "runners_per_vm: 3");
+    let found = room(HostOs::MacOs, &mac, &host).unwrap();
+    assert_eq!((found.runners_each, found.vm_memory_gb), (3, Some(mac.vm.memory_gb)));
+    let found = room(HostOs::Linux, &config(""), &host).unwrap();
+    assert_eq!((found.runners_each, found.vm_memory_gb), (1, None));
+}
+
 #[test]
 fn a_full_disk_is_reported() {
     let pressure = |free| {

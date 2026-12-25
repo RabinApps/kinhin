@@ -2,10 +2,11 @@
 
 use std::time::SystemTime;
 
-use kinhin_daemon::{Error, SetupError};
+use kinhin_daemon::{Client, Error, Room, SetupError};
 use kinhin_schema::Timestamp;
 use kinhin_schema::rpc::{EtaStatus, FleetStatus};
 use serde::Serialize;
+use serde_json::Value;
 
 use super::{VERSION, eta};
 use crate::arguments::Format;
@@ -58,33 +59,46 @@ impl<'a> StatusDocument<'a> {
     }
 }
 
+/// The fleet of the daemon, or `None` when none runs. Only "nobody listens" means that. Everything else is a failure.
+async fn fleet(client: &Client) -> Result<Option<FleetStatus>, Failure> {
+    match client.status(true).await {
+        Ok(fleet) => Ok(Some(fleet)),
+        Err(Error::ConnectionFailed { .. }) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn described(client: &Client, fleet: Option<&FleetStatus>, now: Timestamp) -> Value {
+    // A daemon that has no answer to this one has no estimates.
+    let eta = match fleet {
+        Some(_) => client.eta_status().await.ok(),
+        None => None,
+    };
+    let eta = eta.filter(|eta| eta.enabled);
+    serde_json::to_value(StatusDocument::new(fleet, eta, now)).unwrap_or_default()
+}
+
+/// The `--json` document.
+pub(super) async fn document(client: &Client, now: Timestamp) -> Result<Value, Failure> {
+    let fleet = fleet(client).await?;
+    Ok(described(client, fleet.as_ref(), now).await)
+}
+
 /// Exits with 0 when a daemon answers, whatever its fleet does, and 1 when there is none.
 pub(super) async fn run(machine: Machine, format: Format, output: &mut Output) -> Result<u8, Failure> {
-    // Only "nobody listens" means that no daemon runs. Everything else is a failure.
-    let fleet = match machine.client().status(true).await {
-        Ok(fleet) => Some(fleet),
-        Err(Error::ConnectionFailed { .. }) => None,
-        Err(error) => return Err(error.into()),
-    };
+    let client = machine.client();
+    let fleet = fleet(&client).await?;
     let now = timestamp(machine.clock.wall())?;
     match &fleet {
         _ if format.quiet => {}
-        fleet if format.json => {
-            // A daemon that has no answer to this one has no estimates.
-            let eta = match fleet {
-                Some(_) => machine.client().eta_status().await.ok(),
-                None => None,
-            };
-            let eta = eta.filter(|eta| eta.enabled);
-            output.print_json(&StatusDocument::new(fleet.as_ref(), eta, now));
-        }
+        fleet if format.json => output.print_json(&described(&client, fleet.as_ref(), now).await),
         Some(fleet) => {
             output.print(&report(fleet, now));
             warn_about_another_version(&machine, output).await;
         }
         None => {
             output.print("daemon: not running");
-            warn_about_config(machine, output)?;
+            show_room(machine, output)?;
         }
     }
     Ok(if fleet.is_some() { 0 } else { NEEDS_ATTENTION })
@@ -104,18 +118,77 @@ async fn warn_about_another_version(machine: &Machine, output: &mut Output) {
     }
 }
 
-/// Without a daemon nobody else says that the config is wrong. Swift shows here how many instances there is room for, too.
-fn warn_about_config(machine: Machine, output: &mut Output) -> Result<(), Failure> {
+/// Without a daemon nobody else says how many instances there is room for, or that the config is wrong.
+fn show_room(machine: Machine, output: &mut Output) -> Result<(), Failure> {
     let (workshop, _) = machine.workshop()?;
     match workshop.config() {
-        Ok(_) | Err(SetupError::NoConfig(_)) => {}
+        Ok(config) => workshop
+            .room(&config)
+            .iter()
+            .flat_map(room)
+            .for_each(|line| output.print(&line)),
+        Err(SetupError::NoConfig(_)) => {}
         Err(error) => output.warn(&format!("could not read the config ({error}); capacity is not shown")),
     }
     Ok(())
+}
+
+fn room(room: &Room) -> Vec<String> {
+    let (capacity, each) = (&room.capacity, room.runners_each);
+    let (instances, slots, limit) = (
+        capacity.max_concurrent,
+        capacity.job_slots,
+        &capacity.binding_constraint,
+    );
+    let mut lines = vec![
+        format!("capacity: {instances} concurrent VM(s) available (binding: {limit})"),
+        format!("job slots:  {slots} concurrent jobs ({instances} instance(s), up to {each} runner(s) each)"),
+    ];
+    // Only builds with Xcode need that much, so containers can have less.
+    if let Some(memory) = room.vm_memory_gb.filter(|memory| each >= 3 && *memory < 8) {
+        lines.push(format!(
+            "  note: {each} runners per VM with {memory} GB/VM risks memory contention — Xcode jobs want ~2-3 GB each"
+        ));
+    }
+    lines
 }
 
 pub(super) fn timestamp(time: SystemTime) -> Result<Timestamp, Failure> {
     let seconds = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
     Timestamp::from_unix_seconds(seconds.as_secs_f64())
         .map_err(|error| Failure::new(format!("the clock of this machine is wrong: {error}"), NEEDS_ATTENTION))
+}
+
+#[cfg(test)]
+mod tests {
+    use kinhin_schema::rpc::DoctorReplyCapacity;
+
+    use super::*;
+
+    #[test]
+    fn many_runners_in_a_small_vm_are_worth_a_note() {
+        let lines = |runners_each, vm_memory_gb| {
+            let capacity = DoctorReplyCapacity {
+                binding_constraint: "cpu".to_owned(),
+                fits: true,
+                job_slots: 2 * runners_each,
+                max_concurrent: 2,
+                runners_per_vm_ignored: false,
+            };
+            room(&Room {
+                capacity,
+                runners_each,
+                vm_memory_gb,
+            })
+        };
+        let expected = [
+            "capacity: 2 concurrent VM(s) available (binding: cpu)",
+            "job slots:  6 concurrent jobs (2 instance(s), up to 3 runner(s) each)",
+            "  note: 3 runners per VM with 7 GB/VM risks memory contention — Xcode jobs want ~2-3 GB each",
+        ];
+        assert_eq!(lines(3, Some(7)), expected);
+        for (runners, memory) in [(3, Some(8)), (2, Some(7)), (3, None)] {
+            assert_eq!(lines(runners, memory).len(), 2);
+        }
+    }
 }

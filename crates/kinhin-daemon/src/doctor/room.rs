@@ -68,7 +68,22 @@ fn pool(os: HostOs, config: &Config) -> Option<Pool> {
     pools.into_iter().next()
 }
 
+/// How much fits, for somebody who asks while no daemon runs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Room {
+    /// The instances and the jobs in them, and what limits them.
+    pub capacity: DoctorReplyCapacity,
+    /// How many runners an instance has.
+    pub runners_each: i64,
+    /// The memory of a VM, when the instances are VMs.
+    pub vm_memory_gb: Option<i64>,
+}
+
 pub(super) fn capacity(os: HostOs, config: &Config, host: &HostResources) -> Option<DoctorReplyCapacity> {
+    room(os, config, host).map(|room| room.capacity)
+}
+
+pub(crate) fn room(os: HostOs, config: &Config, host: &HostResources) -> Option<Room> {
     let pool = pool(os, config)?;
     let usable_cpu = (i64::from(host.logical_cores) - config.reserve.cpu).max(0);
     let usable_memory = (i64::from(host.memory_gb) - config.reserve.memory_gb).max(0);
@@ -90,12 +105,16 @@ pub(super) fn capacity(os: HostOs, config: &Config, host: &HostResources) -> Opt
     };
     let instances = room.min(pool.max).min(config.fleet.max_runners);
     let runners = runners(config, pool.runtime);
-    Some(DoctorReplyCapacity {
-        binding_constraint: limit,
-        fits: pool.cpus <= usable_cpu && pool.memory_gb <= usable_memory,
-        job_slots: instances.saturating_mul(runners),
-        max_concurrent: instances,
-        runners_per_vm_ignored: config.fleet.runners_per_vm > 1 && runners == 1,
+    Some(Room {
+        capacity: DoctorReplyCapacity {
+            binding_constraint: limit,
+            fits: pool.cpus <= usable_cpu && pool.memory_gb <= usable_memory,
+            job_slots: instances.saturating_mul(runners),
+            max_concurrent: instances,
+            runners_per_vm_ignored: config.fleet.runners_per_vm > 1 && runners == 1,
+        },
+        runners_each: runners,
+        vm_memory_gb: (pool.runtime == RuntimeId::Tart).then_some(pool.memory_gb),
     })
 }
 

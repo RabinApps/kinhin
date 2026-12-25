@@ -113,6 +113,8 @@ pub(super) fn start(asked: JobStartRequest) -> Option<Call> {
                 ..BuildOptions::of(&asked.video?)
             }),
         },
+        // Its options are those of `bench_start`.
+        MachineJobKind::Benchmark => MachineJob::Unknown(asked.kind.as_str().to_owned()),
         MachineJobKind::Unknown(kind) => MachineJob::Unknown(kind),
     };
     Some(Call::JobStart(job))

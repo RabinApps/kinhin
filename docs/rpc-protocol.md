@@ -80,7 +80,7 @@ Encoding quirks every implementation must reproduce when it writes, and tolerate
 - The server writes the response envelope with sorted keys. Key order inside a payload is not stable. Clients must not depend on either.
 - JSON strings may contain escaped slashes (`\/`); parsers must accept them.
 - **Dates in payloads use Swift's default encoding**: a JSON number of seconds since 2001-01-01T00:00:00Z (the Foundation reference date), as a floating
-  point value (`ReferenceDate` in the schema). The exception is `bench_status`, which encodes dates as ISO 8601 strings in UTC with whole seconds, such as
+  point value (`ReferenceDate` in the schema). The exception are `bench_status`, `bench_reports` and `bench_report`, which encode dates as ISO 8601 strings in UTC with whole seconds, such as
   `2026-12-20T16:41:32Z` (`ISO8601Date`). A new implementation reads and writes these exactly until the protocol version is bumped.
 - Inner payload JSON is encoded with the default encoder (camelCase Swift property names such as `includeUsage`, `jobID`, `runID`), except where a
   `CodingKeys` rename applies (`protocol` in `ping`).
@@ -142,7 +142,7 @@ gives each method's request and response type. Types marked * are defined in the
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
 
 Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
-`eta_*` also work when the daemon has no engine. `config_edit`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild`, `task_save` and `task_set_enabled` change something and take the gate; the others do not.
+`eta_*` also work when the daemon has no engine. `config_edit`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild`, `task_save` and `task_set_enabled` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
@@ -153,6 +153,13 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `credential_status` | none | `CredentialStatusReply`: `{"place", "credentials"}` | Which tokens are stored: `present`, `missing` or `locked`, the last with a `problem`. Never a token |
 | `credential_set` | `{"forge", "name", "token"}` or `{"webhook", "token"}` | `CredentialSetReply`: `{"problem"?}` | Stores a token and lets the fleet use it ([below](#tokens)) |
 | `credential_delete` | `{"forge", "name"}` or `{"webhook"}` | none | Removes a stored token. One that is not there is no error |
+| `credential_repair` | none | `CredentialRepairReply`: `{"environmentMode", "total", "restored", "blocked", "gone", "verified"}` | Reads every stored token, where macOS can ask the user for access, and once more in a new process ([below](#tokens)). Never a token |
+| `alerts_test` | `{"name"}` | none | Sends a test message to the saved webhook of this name, also while alerts are off. An error says why it did not arrive, without the address of the webhook |
+| `bench_reports` | none | `BenchReportsReply`: `{"reports"}` | The benchmarks that left a report, the newest first: each a `runID` and `startedAt` ([below](#benchmarks)) |
+| `bench_report` | `{"runID"}` | `BenchmarkReport` | The report of one of them, as `bench_status` has it in `report`. Any other id is an error: it is only compared, never part of a path |
+| `containers_list` | optional `{"runtime"?}` (absent = the first one that is installed) | `ContainersListReply`: `{"runtime", "installed", "containers", "volumes"}` | All containers and volumes of a runtime on this machine, not only those of kinhin ([below](#containers)) |
+| `container_start`, `container_stop`, `container_restart`, `container_delete` | `{"runtime", "id"}` | none | Changes one container and answers once it is done. Deleting one that runs stops it first |
+| `volume_delete` | `{"runtime", "name"}` | none | Deletes one volume. One that a container uses is an error |
 | `forge_probe` | `{"forge", "name", "scope"?, "instance"?, "allowInsecureHTTP"?, "token"?}` | `ForgeProbeReply`: `{"problem"?, "code"?, "repositories"?, "visible"?, "check"?, "strictRefusal"?}` | What a token sees, and whether it can serve the scope ([below](#tokens)) |
 | `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load. Without a file, or one that cannot be read, the `revision` is `none` |
 | `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error. `unsupported` names the settings that this engine does not have: with one of them a config is `valid`, but no fleet starts from it |
@@ -313,6 +320,14 @@ A request may take 120 seconds and an image build takes up to an hour, so `job_s
 - **A restart:** `machineJob` in `status` has the `kind` while a job goes on. `kinhin daemon restart` waits for it and then refuses, as for tasks; `--force` cancels it. During a drain `job_start` is an error.
   When the daemon ends, it cancels the job and gives it 8 seconds to clean up.
 
+### Benchmarks
+- **Reports:** `bench_reports` and `bench_report` read the files that `kinhin bench` and the app keep, also those of the Swift product: the newest 20 of this machine, with or without a daemon.
+- **Dates** in both are ISO 8601 strings, as in `bench_status`.
+- **While one runs**, `machineJob` in `status` is `benchmark`, so `kinhin daemon restart` waits for it. With `--force` it cancels the benchmark first and waits until the fleet goes on, so that the new daemon
+  does not take its pause for one of the user. `job_start` does not take this kind: `bench_start` starts one.
+- **`projectPath`** has to be a full path or begin with `~`: the daemon has a working directory of its own.
+- **During a drain** `bench_start` is an error. When the daemon ends, it cancels the benchmark and gives it 8 seconds to remove what it made. The next benchmark removes what is left even then.
+
 ### One command in the sandbox
 - **Where:** in the sandbox of a task with `isolation: shared` and `runtime: sandboxed`, with the profile `generic`: an empty folder that goes with the command, no network, and nothing of the
   user's home. `isolation_status` says what that allows, and whether it works here. Where it does not, on Windows for example, the job is `failed` and nothing has run. It never runs without.
@@ -414,6 +429,22 @@ A token goes in and never comes out: no answer, error or log line has one, not e
   Without a `scope` a list that fails takes a second look at the server to find the code.
 - **Plain http:** without `allowInsecureHTTP` a server at an `http` address gets no token. `problem` then names `allow_insecure_http`. A server on this machine needs no consent.
 - **`strictRefusal`:** why `isolation: strict` would give this account no runner here. A setup that ignores it ends with a fleet that runs no job, so offer `isolation: shared`.
+
+- **`credential_repair`:** `total` counts the tokens that are still stored, `restored` those of them that can be read, and `blocked` names the others. `gone` names those that were there at
+  the first look and not at the second. A name that starts with `legacy:` is an item of an older version. `verified`: the numbers are those of a new process, so the access stays. Without it only the
+  daemon has read them, and the user may have to choose "Always Allow". With tokens from the environment `environmentMode` is true and there is nothing to repair. A repair can wait for the user
+  for longer than an answer may take: it then goes on in the daemon, and a second one is an error until the first is over.
+
+### Containers
+Runtimes are `docker` and `appleContainer`. Nothing here touches Tart VMs.
+
+- **`containers_list`:** `installed` can be empty, and `runtime` is then `docker` with empty lists. A container has `id`, `name`, `image`, `state` and `managed`, and where they are known `status` (Docker's
+  words for it), `pool` and `usage` (only while it runs). `usage` of Apple's `container` has no CPU load at the first look, because that is a difference between two.
+- **`managed`:** kinhin has a record that it made this container. Its name alone says nothing. When the records cannot be read, nothing is marked and nothing can be changed.
+- **What an `id` is:** the whole `id` from the list. A name or a short form of an id is an error, and so is one that is not there any more, except while it is being deleted.
+- **What is refused:** an instance of the fleet, with a text that names `delete_vm`, which also ends its job and removes its runner. And the container of a task or check that goes on, with a
+  text that names `task_cancel`. One that a killed daemon left can be deleted.
+- **Volumes** stay when a container is deleted, also those without a name. `volume_delete` is the only way to remove one.
 
 ### Isolation
 `isolation_status` looks at the machine and at `config.yaml` each time. It also works without a config. A part that is absent was not checked, or is nothing that this system has: say so, and do not guess.
@@ -523,7 +554,7 @@ fails when the file is stale or does not match what the Swift encoders write, an
 | Known method, required payload absent or malformed | `ok:false` with the method's hint, below (a decode failure is logged server-side) |
 | Optional payload malformed (`status`, `bench_status`, `bench_cancel`) | Read as absent |
 | Operation failed | `ok:false`, `error` is the error's localized description (for example `reload failed: ...`, `restart failed: ...`) |
-| Benchmark run unknown or none running | `ok:false`, error contains `no benchmark run` (clients treat `bench_cancel` with this text as "nothing to cancel") |
+| Benchmark run or report unknown, or none running | `ok:false`, error contains `no benchmark run` (clients treat `bench_cancel` with this text as "nothing to cancel") |
 | Handler exceeded 120 s | `ok:false`, `daemon timed out handling <method>` |
 | Server cannot answer (limits in section 1) | Connection closed with no bytes; clients report a timeout or connection failure |
 
@@ -539,6 +570,7 @@ fails when the file is stale or does not match what the Swift encoders write, an
 | `job_status` | `expected {"id"?: "...", "afterLine"?: 0}` |
 | `job_cancel` | `expected {"id": "..."}` |
 | `bench_start` | `expected benchmark options` (every non-optional `BenchmarkOptions` field is required) |
+| `bench_report` | `expected {"runID": "..."}` |
 
 Client-side errors (not on the wire): socket missing ("is `kinhin daemon` running?"), path too long, timeout, response too large.
 

@@ -1353,6 +1353,7 @@ dependencies = [
  "kinhin-core",
  "kinhin-domain",
  "kinhin-fleet",
+ "kinhin-images",
  "kinhin-runtimes",
  "kinhin-testkit",
  "percent-encoding",

@@ -3,6 +3,7 @@
 
 mod calls;
 mod client;
+mod containers;
 mod doorway;
 mod limits;
 mod lock;

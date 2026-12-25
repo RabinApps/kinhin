@@ -49,7 +49,7 @@ pub async fn run(process: Process) -> u8 {
     let (machine, mut output) = process.split();
     match parse(&machine.arguments) {
         Ok(arguments) => {
-            output.use_json(arguments.command.is_json());
+            output.use_json(arguments.command.as_ref().is_some_and(arguments::Command::is_json));
             // On Windows it is too large to keep in the one of the caller.
             match Box::pin(commands::run(arguments.command, machine, &mut output)).await {
                 Ok(code) => code,

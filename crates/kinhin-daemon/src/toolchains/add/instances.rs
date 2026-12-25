@@ -93,7 +93,7 @@ fn not_ready(record: &VmRecord) -> Option<String> {
 
 impl Workshop {
     /// The instances of the fleet, also of one that runs. Only the engine changes that file or moves it away.
-    pub(super) fn instance_records(&self) -> Result<Vec<VmRecord>, String> {
+    pub(crate) fn instance_records(&self) -> Result<Vec<VmRecord>, String> {
         let file = self.paths.state().join("fleet.json");
         let bytes = match read_bounded(&*self.os, &file, MAX_BYTES) {
             Ok(bytes) => bytes,

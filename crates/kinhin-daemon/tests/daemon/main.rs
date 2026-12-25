@@ -3,8 +3,11 @@
 
 mod accounts;
 mod alerts;
+mod bench;
 mod calls;
+mod cleanup;
 mod config_types;
+mod containers;
 mod credentials;
 mod edit;
 mod ending;
@@ -18,6 +21,7 @@ mod machine;
 mod pulled;
 mod reload;
 mod reset;
+mod runtimes;
 mod setup;
 mod starting;
 mod task_check;
@@ -28,6 +32,7 @@ mod terminal;
 mod toolchains;
 mod tools;
 mod transfer;
+mod upkeep;
 mod video;
 mod workflow;
 mod world;
