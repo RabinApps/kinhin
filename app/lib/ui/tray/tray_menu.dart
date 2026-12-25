@@ -9,9 +9,9 @@ import '../../schema/tasks.dart';
 import '../../state/config_controller.dart';
 import '../../state/daemon_problem.dart';
 import '../../state/fleet_controller.dart';
+import '../../state/update_controller.dart';
 import '../pages/fleet/fleet_text.dart';
 import '../pages/tasks/task_text.dart';
-import '../system/update_controller.dart';
 import '../words/common_words.dart';
 import 'tray_text.dart';
 
@@ -32,8 +32,11 @@ abstract interface class TrayActions {
   /// Opens the logs, or their folder while the wizard is the whole window.
   void openLogs();
 
-  /// Opens the updater, which installs the release that waits.
+  /// Opens what installs the release that waits: the updater, or Settings where the system has none.
   void update();
+
+  /// Restarts the app, because another version is installed than the one that runs.
+  void restart();
 
   /// Opens the ways to support kinhin.
   void openSupport();
@@ -145,9 +148,11 @@ TrayMenu trayMenu(
       ],
       const TraySeparator(),
       if (updates.pendingVersion case final newer?) TrayAction(t.tray.update(version: newer), onChosen: actions.update),
+      if (updates.state case UpdateInstalled(version: final installed))
+        TrayAction(t.tray.restart(version: installed), onChosen: actions.restart),
       if (version.text.isNotEmpty)
         TrayAction(
-          updates.canUpdate && updates.pendingVersion == null
+          updates.canUpdate && updates.pendingVersion == null && updates.state is! UpdateInstalled
               ? t.tray.upToDate(version: version.text)
               : t.tray.version(version: version.text),
         ),

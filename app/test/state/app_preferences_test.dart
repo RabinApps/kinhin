@@ -17,6 +17,8 @@ void main() {
     expect(preferences.language, isNull);
     expect(preferences.lastSection, Section.fleet);
     expect(preferences.sidebarFolded, isFalse);
+    expect(preferences.checksForUpdates, isTrue, reason: 'as Sparkle does on macOS');
+    expect((preferences.lastUpdateCheck, preferences.announcedUpdate), (null, null));
   }
 
   test('starts with the defaults, and keeps every choice in the file', () {
@@ -29,13 +31,18 @@ void main() {
       ..addListener(() => told++)
       ..launchMode = LaunchMode.windowOnly
       ..language = 'de'
+      ..checksForUpdates = false
+      ..lastUpdateCheck = DateTime(2026, 12, 24, 9, 10)
+      ..announcedUpdate = '0.9.3'
       ..lastSection = Section.settings
       ..sidebarFolded = true
       ..sidebarFolded = true;
-    expect(told, 4);
+    expect(told, 7);
     final again = AppPreferences(store);
     expect(again.launchMode, LaunchMode.windowOnly);
     expect(again.language, 'de');
+    expect((again.checksForUpdates, again.announcedUpdate), (false, '0.9.3'));
+    expect(again.lastUpdateCheck, DateTime(2026, 12, 24, 9, 10));
     expect((again.lastSection, again.sidebarFolded), (Section.settings, true));
     expect(Directory('${directory.path}/Kinhin').listSync(), hasLength(1), reason: 'no temporary file stays');
     again.language = null;
@@ -49,7 +56,7 @@ void main() {
     for (final text in const [
       '{"launchMode": ',
       '[1]',
-      '{"launchMode": "hologram", "language": 3, "lastSection": 1}',
+      '{"launchMode": "hologram", "language": 3, "checksForUpdates": 1, "lastUpdateCheck": "soon", "announcedUpdate": 9, "lastSection": 1}',
     ]) {
       file().writeAsStringSync(text);
       expectDefaults(AppPreferences(store));

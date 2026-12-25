@@ -68,6 +68,24 @@ final class AppPreferences extends ChangeNotifier {
   bool get isSettingUp => _values['settingUp'] == true;
   set isSettingUp(bool on) => _set('settingUp', on ? true : null);
 
+  /// Whether the app looks for updates once a day. On macOS Sparkle has this choice, and stores it itself.
+  bool get checksForUpdates => _values['checksForUpdates'] != false;
+  set checksForUpdates(bool on) => _set('checksForUpdates', on ? null : false);
+
+  /// When it was last found out whether there is an update; null when never. Not on macOS either.
+  DateTime? get lastUpdateCheck => switch (_values['lastUpdateCheck']) {
+    final String time => DateTime.tryParse(time)?.toLocal(),
+    _ => null,
+  };
+  set lastUpdateCheck(DateTime? time) => _set('lastUpdateCheck', time?.toUtc().toIso8601String());
+
+  /// The release that the user already knows of.
+  String? get announcedUpdate => switch (_values['announcedUpdate']) {
+    final String version => version,
+    _ => null,
+  };
+  set announcedUpdate(String? version) => _set('announcedUpdate', version);
+
   /// Where the window was; null when it never moved.
   WindowPlace? get windowPlace => WindowPlace.fromJson(_values['window']);
   set windowPlace(WindowPlace? place) => _set('window', place?.toJson());

@@ -9,6 +9,7 @@ import '../../state/daemon_controller.dart';
 import '../../state/daemon_problem.dart';
 import '../../state/fleet_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../state/update_controller.dart';
 import '../pages/fleet/fleet_text.dart';
 import '../theme/colors.dart';
 import '../theme/width_class.dart';
@@ -106,6 +107,7 @@ List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass
   final t = context.t;
   final installation = context.watch<SettingsController>().value;
   final color = context.colors.warn;
+  final isReplacing = context.select((UpdateController updates) => updates.isReplacing);
   return [
     if (installation?.daemonBinaryMissing ?? false)
       AppBanner(
@@ -113,7 +115,7 @@ List<Widget> daemonBanners(BuildContext context, {required WidthClass widthClass
         widthClass: widthClass,
         color: color,
       ),
-    if (installation?.mismatch case final mismatch?)
+    if (installation?.mismatch case final mismatch? when !isReplacing)
       AppBanner(
         [
           t.daemonMismatch(mismatch),

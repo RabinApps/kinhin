@@ -23,6 +23,7 @@ import 'state/app_preferences.dart';
 import 'state/autostart_migration.dart';
 import 'state/benchmarks_controller.dart';
 import 'state/capacity_controller.dart';
+import 'state/command_updates.dart';
 import 'state/config_controller.dart';
 import 'state/containers_controller.dart';
 import 'state/daemon_controller.dart';
@@ -46,6 +47,7 @@ import 'state/split_controller.dart';
 import 'state/tasks_controller.dart';
 import 'state/telemetry_controller.dart';
 import 'state/toolchains_controller.dart';
+import 'state/update_controller.dart';
 import 'ui/components/focus_marks.dart';
 import 'ui/pages/settings/language.dart';
 import 'ui/shell/app_shell.dart';
@@ -56,7 +58,7 @@ import 'ui/system/keep_awake_host.dart';
 import 'ui/system/login_item_host.dart';
 import 'ui/system/login_switch.dart';
 import 'ui/system/menu_host.dart';
-import 'ui/system/update_controller.dart';
+import 'ui/system/native_updates.dart';
 import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
@@ -188,7 +190,13 @@ class KinhinApp extends StatelessWidget {
       ChangeNotifierProvider(lazy: false, create: _daemonOf),
       ChangeNotifierProvider(create: (_) => LoginSwitch(services.loginItem, log: log)),
       // Its checks start with the app, whatever page is open.
-      ChangeNotifierProvider(lazy: false, create: (_) => UpdateController(services.updater, log: log)),
+      ChangeNotifierProvider<UpdateController>(
+        lazy: false,
+        create: (context) => switch (local?.updates) {
+          final updates? => CommandUpdates(updates, context.read(), version: version.text, log: log),
+          null => NativeUpdates(services.updater, log: log),
+        },
+      ),
       ChangeNotifierProvider(create: (_) => TasksController(client.tasks, log: log)),
       ChangeNotifierProvider(create: (_) => AccountsController(client.accounts, log: log)),
       ChangeNotifierProvider(create: (context) => RuntimesController(client.runtimes, context.read())),

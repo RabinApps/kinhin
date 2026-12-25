@@ -23,6 +23,9 @@ final class JobsController extends ChangeNotifier {
   final Map<Object, FollowedJob> _jobs = {};
   bool _disposed = false;
 
+  /// Whether any job runs.
+  bool get isAtWork => _jobs.values.any((job) => job.isRunning);
+
   /// The last job of [place]; null when it had none, or it was dismissed.
   FollowedJob? operator [](Object place) => _jobs[place];
 

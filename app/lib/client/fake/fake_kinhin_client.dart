@@ -160,6 +160,7 @@ final class FakeKinhinClient implements KinhinClient {
       queuedJobs: List.of(_queue),
       records: List.of(_records),
       lastError: lastError ?? strictRefusal,
+      runningTasks: runningTasks,
       startRetryAt: _running ? null : startRetryAt,
       configChanged: config.isChanged,
       healing: diagnostics.healingSnapshot,
@@ -173,6 +174,9 @@ final class FakeKinhinClient implements KinhinClient {
       updatedAt: ReferenceDate.fromDateTime(_now()),
     );
   }
+
+  /// How many runs of tasks are going, which a restart of the daemon waits for.
+  int runningTasks = 0;
 
   /// When a start that was blocked is tried again; null when it is not.
   ReferenceDate? startRetryAt;

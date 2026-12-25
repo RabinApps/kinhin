@@ -16,6 +16,7 @@ import 'kinhin_client.dart';
 import 'local_jobs_client.dart';
 import 'local_settings_client.dart';
 import 'settings_client.dart';
+import 'update_client.dart';
 
 /// The daemon on this machine, which the app also installs, restarts and removes. Demos and tests have none, so they
 /// never run the CLI.
@@ -27,6 +28,7 @@ final class LocalDaemon {
     required this.doctor,
     required this.installs,
     required this.config,
+    this.updates,
   });
 
   /// Creates it for this user. The rest is asked from [daemon], which answers on [channel]. The app is the program at
@@ -62,6 +64,8 @@ final class LocalDaemon {
       // With a runner of its own, so that cancelling what is done to the daemon does not stop this instead.
       doctor: () => runDoctor(CliRunner(cli)),
       installs: !isDebug,
+      // Also with a runner of its own. On macOS Sparkle updates the app.
+      updates: system == 'macos' ? null : CliUpdateClient(CliRunner(cli)),
       config: File(p.join(supportDirectory, 'config.yaml')),
     );
   }
@@ -84,4 +88,7 @@ final class LocalDaemon {
 
   /// The daemon's settings file.
   final File config;
+
+  /// Updates kinhin; null where the system has an updater for that.
+  final UpdateClient? updates;
 }
