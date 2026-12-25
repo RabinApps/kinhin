@@ -5,17 +5,19 @@ use std::env::consts::EXE_SUFFIX;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use kinhin_config::{Account, Container, Pool};
 use kinhin_core::host;
-use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, ThisMachine, Workshop};
+use kinhin_daemon::{HostAgentSource, ImageFound, Outside, RunnerFeeds, TartImage, ThisMachine, Workshop};
 use kinhin_domain::{
-    AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RuntimeHealth,
-    RuntimeId, Secret, StepPairings,
+    AccountName, BuildKind, ForgeId, HostArch, HostFacts, HostOs, InstanceNaming, LinuxPlatform, RepoRoute,
+    RuntimeHealth, RuntimeId, Secret, StepPairings,
 };
 use kinhin_runtimes::HostAgent;
 use kinhin_testkit::command::{FakeRunner, Reply};
 use kinhin_testkit::os::{Call, FaultyOs};
+use tokio_util::sync::CancellationToken;
 use wiremock::matchers::path;
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -184,6 +186,92 @@ async fn the_doctor_asks_apples_container() {
     machine.path = None;
     machine.home = folder.join("nobody");
     assert_eq!(machine.examine_container(Some(&container)).await.is_some(), is_mac);
+}
+
+/// The Tart parts of `SetupStatusComputerTests`, and what an engine gets.
+#[tokio::test]
+async fn the_doctor_asks_tart() {
+    let world = World::empty();
+    let (mut workshop, _writer) = world.workshop();
+    let folder = world.folder.path();
+    workshop.home = folder.join("home");
+    let runner = Arc::new(FakeRunner::new());
+    let version = || Reply::says("2.40.0");
+    runner.on(
+        "--version",
+        [version(), version(), version(), version(), Reply::fails(1, "no")],
+    );
+    let list = r#"[{"Name": "base", "Source": "local", "State": "stopped"}]"#;
+    let denied = Reply::fails(1, "denied");
+    runner.on(
+        "list",
+        [
+            Reply::says(list),
+            Reply::says(list),
+            Reply::says(list),
+            denied,
+            Reply::says(list),
+        ],
+    );
+    let mut machine = this_machine(&world, &workshop, runner.clone());
+    machine.path = Some(folder.into());
+    let mac = HostFacts {
+        os: HostOs::MacOs,
+        arch: HostArch::X86_64,
+        ..host::facts()
+    };
+    let linux = HostFacts {
+        os: HostOs::Linux,
+        ..mac
+    };
+    assert_eq!(machine.tart_findings(&linux, None).await, None);
+    let found = machine.tart_findings(&mac, None).await.unwrap();
+    assert!(matches!(found.health, RuntimeHealth::Missing { .. }));
+    assert_eq!((found.program, found.image, found.has_softnet), (None, None, false));
+
+    let tart = install(folder, "tart");
+    install(folder, "softnet");
+    world.configure(CONFIG);
+    let mut config = workshop.config().unwrap();
+    assert_eq!(machine.tart_findings(&mac, Some(&config)).await, None);
+    config.tart_enabled = true;
+    for (image, expected) in [
+        ("base", TartImage::Local),
+        ("other", TartImage::Missing),
+        ("ghcr.io/a/b", TartImage::Registry),
+    ] {
+        config.image.name = image.to_owned();
+        let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+        assert_eq!((found.health, found.image), (RuntimeHealth::Ready, Some(Ok(expected))));
+        assert!(found.has_softnet && found.blocked.is_some() && found.program.is_some());
+    }
+    // Where the config says that it is.
+    config.guest.tart_path = Some(tart.to_string_lossy().into_owned());
+    config.storage.tart_home = Some("/Volumes/big/tart".to_owned());
+    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+    assert!(found.image.unwrap().unwrap_err().contains("denied"));
+    // One that does not work is not asked about images.
+    let found = machine.tart_findings(&mac, Some(&config)).await.unwrap();
+    assert!(!found.health.is_ready() && found.image.is_none());
+
+    assert!(machine.vms_on(HostOs::Linux, &config).is_none());
+    let vms = machine.vms_on(HostOs::MacOs, &config).unwrap();
+    assert_eq!(vms.id(), RuntimeId::Tart);
+    let route = RepoRoute::new("acme/web", "ghcr.io/a/b", true, Duration::from_secs(30));
+    let started = vms
+        .provision(
+            &InstanceNaming::default().instance_id("kinhin-1").unwrap(),
+            &route,
+            &CancellationToken::new(),
+        )
+        .await;
+    let away = started.unwrap_err().to_string();
+    assert!(away.contains("big is not there, so no VM was made"), "{away}");
+    let is_mac = cfg!(target_os = "macos");
+    assert_eq!(machine.tart_runtime(&config).is_some(), is_mac);
+    machine.path = None;
+    machine.home = folder.join("nobody");
+    assert_eq!(machine.examine_tart(None).await.is_some(), is_mac);
 }
 
 /// `HostRunnerInstallerTests`, as healing uses it.

@@ -33,6 +33,8 @@ async fn a_daemon_tells_the_webhooks_of_the_config_it_has() {
     // The first config has no webhooks.
     assert_eq!(world.outside.told.lock().unwrap().len(), 0);
     world.configure(&format!("{CONFIG}{HOOK}"));
+    // The reload tries the start again.
+    world.refuse("the token was refused");
     daemon.client.command(RpcMethod::ReloadConfig, None).await.unwrap();
     let fired = r#"ops startup Firing Some(Ok(Some("a-token")))"#;
     until("the webhook hears it", async || has_told(&world, fired)).await;

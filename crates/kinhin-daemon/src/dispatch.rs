@@ -17,6 +17,7 @@ use tokio_util::task::TaskTracker;
 
 use crate::call::{Decoded, Undecodable, decode};
 use crate::wire::describe;
+use crate::without_commands;
 use crate::{Answer, Call, Handler, Limits, Refusal};
 
 /// How many log lines `logs` answers.
@@ -93,10 +94,15 @@ impl Dispatcher {
             Err(Undecodable::Payload(hint)) => Err(Refusal::new(hint)),
             Err(Undecodable::Method) => return self.undecodable("unknown method"),
         };
-        let (payload, error) = match outcome {
+        let (mut payload, mut error) = match outcome {
             Ok(answer) => (answer.into_payload(), None),
             Err(refusal) => (None, Some(refusal.into_reason())),
         };
+        // The lines of a log stay as they were written.
+        if request.without_commands == Some(true) && !matches!(request.method, RpcMethod::Logs) {
+            error = error.map(|error| without_commands::in_text(&error));
+            payload = payload.map(without_commands::in_answer);
+        }
         RpcResponse {
             ok: error.is_none(),
             error,

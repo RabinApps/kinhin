@@ -4,11 +4,13 @@ mod auth;
 mod image;
 mod sandbox;
 mod task;
+mod update;
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 use clap::error::ErrorKind;
-use clap::{Args, Parser, Subcommand};
+use clap::{ArgAction, Args, Parser, Subcommand};
 
 use crate::failure::{Failure, USAGE};
 use crate::output::Output;
@@ -16,15 +18,25 @@ pub(crate) use auth::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarge
 pub(crate) use image::{ImageCommand, Prepare};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
+pub(crate) use update::Update;
 
 /// Run and control kinhin's fleet of CI runners.
 ///
 /// This is an early version of kinhin in Rust. It runs jobs of GitHub, GitLab, Gitea, Forgejo, Buildkite, Azure
 /// DevOps and Bitbucket, so far only in Docker containers or, for GitHub, Gitea and Forgejo, on this machine itself, and has
-/// only the commands below. Use `kinhin` for everything else.
+/// only the commands below. The kinhin that is released has the rest.
 #[derive(Debug, Parser)]
-#[command(name = "kinhin-rs", version, disable_help_subcommand = true)]
+#[command(
+    name = "kinhin",
+    version,
+    disable_help_subcommand = true,
+    disable_version_flag = true
+)]
 pub(crate) struct Arguments {
+    /// Print the version
+    // Not the `-V` of clap: `-v` is what Swift's command takes.
+    #[arg(short = 'v', long, action = ArgAction::Version)]
+    version: Option<bool>,
     #[command(subcommand)]
     pub(crate) command: Command,
 }
@@ -66,6 +78,11 @@ pub(crate) enum Command {
         /// Also ask each forge whether it takes its token
         #[arg(long)]
         check_tokens: bool,
+        /// Write one file for a bug report instead: the versions, this report, the config and the end of the log
+        ///
+        /// Credentials are masked. FILE is `kinhin-support-<time>.txt` in this folder unless you name one.
+        #[arg(long, value_name = "FILE", num_args = 0..=1, conflicts_with_all = ["json", "quiet", "check_tokens"])]
+        bundle: Option<Vec<PathBuf>>,
     },
     /// Show what healing did and what waits for you, or decide about it
     ///
@@ -149,6 +166,24 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: TaskCommand,
     },
+    /// Replace kinhin itself by the newest release
+    ///
+    /// It has to be newer, and the project's key has to vouch for it. What a package manager or the app installed is left to
+    /// them. Exits 1 when --check finds a newer version, or when someone else has to install it.
+    Update(Update),
+    /// Report a bug or ask for a feature, in the browser
+    ///
+    /// It opens the page on GitHub and sends nothing. `kinhin doctor --bundle` writes a file to attach.
+    Issue {
+        /// Print the address instead of opening it
+        #[arg(long)]
+        print: bool,
+        /// Machine-readable output on stdout: the address, and nothing opens
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print the version
+    Version,
     /// Install what is missing
     Setup {
         #[command(subcommand)]
@@ -328,6 +363,8 @@ impl Command {
                     .or(command.map(TelemetryCommand::format).unwrap_or_default())
                     .json
             }
+            Self::Update(update) => update.json,
+            Self::Issue { json, .. } => *json,
             Self::Image { command } => command.is_json(),
             Self::Sandbox { command } => command.is_json(),
             Self::Task { command } => command.is_json(),
@@ -338,6 +375,7 @@ impl Command {
             | Self::Alerts { .. }
             | Self::Config { .. }
             | Self::Reset { .. }
+            | Self::Version
             | Self::Setup { .. } => false,
         }
     }

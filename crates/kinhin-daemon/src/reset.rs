@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use kinhin_core::os::{FileKind, Os};
 use kinhin_core::paths::{Platform, prepare_support_directories};
 use kinhin_core::{credentials, executable};
-use kinhin_domain::{CategorizedError, ErrorCategory};
+use kinhin_domain::{CategorizedError, ErrorCategory, counted};
 use kinhin_schema::rpc::{HostInfoReply, RpcMethod, VmPhase};
 use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
@@ -164,7 +164,8 @@ impl Reset {
                 wipe(&workshop, &plan, is_config_gone, &mut report);
             }
             let (scope, count) = (plan.scope.as_str(), report.left_behind.len());
-            let text = format!("kinhin was reset (scope: {scope}), and {count} item(s) were left behind");
+            let items = counted(count, "item was", "items were");
+            let text = format!("kinhin was reset (scope: {scope}), and {items} left behind");
             workshop.log.info("reset", &text);
             report
         });

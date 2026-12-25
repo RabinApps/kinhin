@@ -206,7 +206,7 @@ say a phrase to Siri; and open a shortcut that was made with the Swift app.
 over the channel `kinhin/updates`; `UpdateController` keeps where things stand for the Updates card, the badge in the navigation and the tray.
 
 - A build without `KINHIN_SPARKLE_PUBLIC_KEY` never starts Sparkle, and the card then says that this copy does not update itself. `KINHIN_UPDATE_FEED` replaces the feed, to try an update.
-- Linux and Windows have no updater yet, so they show the same card without a button. They get one through `kinhin update`; [11](11-packaging-release.md#updates) says what it must offer.
+- Linux and Windows show the same card without a button until the app runs `kinhin update`, which exists; [11](11-packaging-release.md#linux-and-windows) says what it prints.
 - Sparkle ends the app through `NSApp.terminate`, like "Quit", so `WindowHost` stores the window's place. It waits for the old process to end before it installs and relaunches, so `app.lock`
   is free by then.
 - Nothing of the macOS side was built or run yet: the project file was only checked for consistency, on Linux. Try on a Mac: that it builds with the pinned Sparkle; a check with nothing newer, offline, and one that
@@ -242,7 +242,7 @@ A daemon that runs this app's CLI in another version is restarted, because the a
 
 | | Swift | Rust, today |
 |---|---|---|
-| Program and `--version` | `kinhin 0.9.2` | `kinhin-rs 0.0.0`: the release must set both |
+| Program and `--version` | `kinhin 0.9.2` | `kinhin 0.0.0`: `app-package.sh` sets the version |
 | `reset` | Yes | Yes, but it refuses the scope `sandbox`. On a Mac the app asks for that plan first, and offers the scope only when it gets one |
 | `doctor --json` | A document of its own | The `DoctorReply` of the RPC |
 | `heal` without a daemon | The last journal, and exit 1 | An error, so the app has no use for it |
@@ -273,7 +273,7 @@ session, on macOS or on Windows, or with the Swift CLI.
 `test/support/recorded_daemon.dart`:
 
 1. `cargo build -p kinhin-cli`, and write a `config.yaml` into an empty folder of your own, with `autostart: false`.
-2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin-rs daemon`. The prefix keeps it away from the
+2. Start `KINHIN_SUPPORT_DIR=<folder> KINHIN_TOKEN_STORE=env KINHIN_TOKEN_GITEA=x KINHIN_INSTANCE_PREFIX=try- target/debug/kinhin daemon`. The prefix keeps it away from the
    containers of a real fleet.
 3. In `app/`, run `dart run tool/record_daemon.dart <folder>/daemon.sock test/fixtures/rust_daemon/<name>.json`. It only asks, and replaces the machine's name and folders.
    For `not_in_use`, start with the config of `ready`, then add `warm_pool: 1` and wait 7 seconds. `live` needs a forge with jobs and `eta: {enabled: true, min_samples: 1}`; record it while the third
@@ -281,6 +281,7 @@ session, on macOS or on Windows, or with the Swift CLI.
    With `--edits` it changes the `config.yaml` of that daemon and records the answers (`edits.json`); with `--healing` it approves the first fix that waits (`healing.json`);
    with `--tokens`, on a daemon with an empty folder and without `KINHIN_TOKEN_STORE`, it stores and removes an invented token (`tokens.json`).
    With `--task-save`, on a daemon with `quietFleet` and `maskedTask` of `test/support/task_examples.dart` and without `KINHIN_TOKEN_STORE`, it adds and changes tasks (`task_save.json`).
+   With `--task-check`, on a daemon with only `quietFleet`, it reads folders that it makes itself and runs harmless commands on the machine itself (`task_check.json`).
    With `--tasks`, on a daemon with the tasks of `test/support/task_examples.dart` and with `telemetry:` on, it runs them (`tasks.json`); that one needs Docker with `debian:12-slim`. Set `DOCKER_HOST=unix:///nowhere.sock` for all but `live` and `tasks`:
    the recordings are of a machine whose Docker is stopped. Run the daemon and the tool as the same ordinary user, because the task sandbox refuses root; for the tool that takes `dart compile exe`.
    `no_config` and `no_token` have no `KINHIN_TOKEN_GITEA`. `strict` has `isolation: strict`, a server at a private address and a task with `runtime: sandboxed`; `strict_accounts` has
@@ -288,11 +289,11 @@ session, on macOS or on Windows, or with the Swift CLI.
    `runtime: host` and `consent: true`, and no `isolation:`. `sandbox_ready` is `ready` with a task that has `runtime: sandboxed`, on a machine with bubblewrap, socat and srt. The sandbox hides `/tmp`, so these
    programs must not be there.
 
-`KINHIN_RS=<path of kinhin-rs> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
+`KINHIN_RS=<path of the Rust kinhin> flutter test tool/real_daemon_test.dart` makes every change of `config.yaml` that the app can make, through the app's own controllers, on a daemon
 with a folder of its own, and looks at the file afterwards. It also runs tasks (in Docker only when that has `debian:12-slim`), and checks each reason for having no fleet, the sandbox, host routes for each kind of forge, the estimates, the telemetry, and, on Linux, `doctor` and `reset`
 of the CLI without a daemon. It is not part of `flutter test`. Run it after a change of the edits here or of `kinhin-config/src/edit`.
 
-`KINHIN_RS=<path of kinhin-rs> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
+`KINHIN_RS=<path of the Rust kinhin> app/tool/live_setup.sh` does the setup for real: a throwaway Gitea, this machine's Docker, and the app's own wizard on a daemon with an empty folder, up to a job that
 ran. On the way a forge does not answer, a token is wrong, Docker stops, the user leaves halfway and changes the file by hand, and in the end resets the settings and starts over. It takes about two minutes. Run it after a
 change of the wizard, or of what the daemon does for it.
 
@@ -339,9 +340,14 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
     The Rust daemon has all three. With an older one, a check and a source are off in the form and say why. There is no method to delete a task.
   - The form asks `task_preview` when the user rests, and drops an answer that a newer question overtook. While the name or the command is missing it asks with something in their place, to have the next runs.
   - What the daemon hid (`masked`) is shown hidden and sent back as it was shown. The daemon then keeps the real value, and refuses a mask anywhere else. `masked` is always false in what the app sends.
-  - The values of secrets go only into `secretValues`. The form forgets them when they are saved or when it closes; after a refusal they stay for the next try.
-  - A change is compared with the task in the file first (`task_detail`). When someone changed that in the meantime, the form says so and saves only the second time. What the form does not show then comes
-    from the file.
+  - The values of secrets go only into `secretValues`. The form forgets them when they are saved or when it closes. After a refusal they stay for the next try, and after a check too, because the daemon does
+    not store what a check was given.
+  - `task_save` gets the `revision` that the task was read with. On a `conflict` the form reads the task again. When only something else in the file changed, it saves with the new revision. When the task
+    itself changed, the form says so and saves only the second time, and what it does not show then comes from the file. For a daemon without revisions it compares the task before it saves.
+  - `task_analyze` fills in the form (`TaskDraft.apply`). A typed name stays. When it replaces something else that the user had set, the form names it and offers it back (`overwritten`, `restore`). A given
+    consent is taken back, because it was for another command.
+  - `TaskChecker` starts a check, asks for its report every second, and stops it with `task_cancel`, also when the daemon had not said its id yet. While the daemon does not answer, the check counts as going
+    on (`silence`). Closing the form asks first and then stops the check. A check on the page of a saved task goes on when the page closes, because it is in the run history.
   - A config that does not load makes `task_list` fail. The page then shows the reason and no list, never an empty one.
   - Where a task runs is the daemon's `place`. For `unavailable` there is no button to run it, and `placeProblem` says why.
   - `TaskAlerts` tells once of a run that failed, took too long or was missed, when the task is on and has `notify`. Runs from before the app started are not told.
@@ -363,7 +369,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   without the image; a job then waits for it.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds their types until `DoctorReply` has them. What the answer has (`sandbox`, `security`, `hostRuntime`, `blockedTasks`) comes from the generated types.
-- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `isolation_status`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, every level of isolation, a host route with consent, and what it refuses), also with
+- **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `isolation_status`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, `task_analyze`, `task_check` on the machine itself, every level of isolation, a host route with consent, and what it refuses), also with
   jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Only with fakes in the daemon's form** (`test/ui/apple_container_test.dart` and the tests of Isolation, Settings and Diagnostics): Apple container beside Docker in `runtimes_status`, `setup_status`, `capacityByRuntime` and
   the `container-` rows of `doctor`, the sandbox users, and the administrator's consent. They need a Mac.
@@ -372,7 +378,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
 - **After a reset of the config** the Rust daemon ends its fleet and waits: `host_info` says `setupComplete: false` at once, so the wizard can come without a restart.
-- **Settings:** updates on Linux and Windows wait for `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
+- **Settings:** updates on Linux and Windows wait for the app to run `kinhin update`; on macOS they were not tried. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).

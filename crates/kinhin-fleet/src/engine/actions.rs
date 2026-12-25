@@ -73,7 +73,11 @@ impl Engine {
             self.fleet.warn("engine", &text);
             return Ok(());
         };
-        self.fleet.attach_again(settings.clone(), token).await
+        self.fleet.attach_again(settings.clone(), token).await?;
+        if self.fleet.board.is_waiting() {
+            self.poll_now();
+        }
+        Ok(())
     }
 
     /// Makes the next instance one for the waiting job `id`, after those of the jobs pinned before. `id` may be the start

@@ -72,6 +72,7 @@ final Map<String, Object? Function(Object?)> rpcTypes = {
   'ForgeID': ForgeId.fromJson,
   'ForgeJobsRequest': ForgeJobsRequest.fromJson,
   'ForgeProbeCheck': ForgeProbeCheck.fromJson,
+  'ForgeProbeCode': ForgeProbeCode.fromJson,
   'ForgeProbeReply': ForgeProbeReply.fromJson,
   'ForgeProbeRequest': ForgeProbeRequest.fromJson,
   'ForgejoTokenReplaceRequest': ForgejoTokenReplaceRequest.fromJson,

@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+# The signature of a release. rustls has it built in anyway.
+aws-lc-rs.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 jiff.workspace = true
@@ -19,7 +21,10 @@ keyring-core.workspace = true
 kinhin-domain.workspace = true
 percent-encoding.workspace = true
 regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "process"] }
@@ -30,8 +35,10 @@ unicode-segmentation.workspace = true
 [target.'cfg(unix)'.dependencies]
 aes-gcm.workspace = true
 hkdf.workspace = true
-sha2.workspace = true
 rustix = { workspace = true, features = ["fs", "process", "system", "time"] }
+# The archive of a new version, for one that was unpacked by hand.
+flate2.workspace = true
+tar.workspace = true
 
 # Foundation is what the Swift engine asks about the Mac, and has the only figure for disk space that macOS can clear.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -51,3 +58,4 @@ winsafe.workspace = true
 kinhin-testkit.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
+wiremock.workspace = true

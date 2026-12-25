@@ -1,13 +1,14 @@
 //! Attaching an account: the connecting part of `MultiAccountEngineTests`.
 
 use std::io;
+use std::time::Duration;
 
 use kinhin_core::clock::SystemClock;
 use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::os::SystemOs;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{CategorizedError, ErrorCategory, ForgeRegistration};
-use kinhin_forges::SystemPacer;
+use kinhin_domain::{AccessProblem, CategorizedError, ErrorCategory, ForgeRegistration};
+use kinhin_forges::Pacer;
 use wiremock::matchers::{header, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -34,6 +35,18 @@ impl TokenSource for Tokens {
     }
 }
 
+/// Tries again without a pause.
+struct AtOnce;
+
+#[async_trait]
+impl Pacer for AtOnce {
+    async fn pause(&self, _: Duration) {}
+
+    fn jitter(&self) -> f64 {
+        0.0
+    }
+}
+
 struct Fixture {
     /// The folder for the state of scale sets.
     _folder: tempfile::TempDir,
@@ -55,7 +68,7 @@ impl Fixture {
         let services = Services {
             redactor,
             clock,
-            pacer: Arc::new(SystemPacer),
+            pacer: Arc::new(AtOnce),
             log: log.clone(),
         };
         let connector = HttpConnector::new(services, Arc::new(Tokens), Arc::new(SystemOs), folder.path().to_owned());
@@ -371,6 +384,46 @@ async fn an_account_that_cannot_be_connected_says_why() {
     let account = &settings.accounts[0];
     let odd = fixture.connector.connect(account, &settings, None).await.err().unwrap();
     assert!(odd.to_string().contains("git.example.com"), "{odd}");
+}
+
+/// Swift only has the message, which each forge words differently.
+#[tokio::test]
+async fn every_forge_tells_an_absent_server_from_a_refused_token() {
+    // Nobody listens there any more once it is dropped.
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let absent = format!("http://{}", gone.local_addr().unwrap());
+    drop(gone);
+    for (status, expected) in [
+        (None, AccessProblem::Unreachable),
+        (Some(401), AccessProblem::TokenRefused),
+        (Some(403), AccessProblem::MissingPermission),
+        (Some(503), AccessProblem::ServerError),
+    ] {
+        let server = MockServer::start().await;
+        if let Some(status) = status {
+            let answer = ResponseTemplate::new(status).set_body_string("{}");
+            Mock::given(wiremock::matchers::any())
+                .respond_with(answer)
+                .mount(&server)
+                .await;
+        }
+        let address = if status.is_some() { server.uri() } else { absent.clone() };
+        let mut fixture = Fixture::new();
+        fixture.connector.hosted = Some(address.clone());
+        for forge in ForgeId::ALL {
+            let instance = match forge {
+                ForgeId::Bitbucket | ForgeId::Buildkite => String::new(),
+                ForgeId::AzureDevOps => format!(", instance: '{address}/acme', labels: [mine]"),
+                _ => format!(", instance: '{address}'"),
+            };
+            let more = format!("isolation: shared, forge: {}{instance}", forge.as_str());
+            let error = fixture.connect("main", &more).await.err().unwrap();
+            assert_eq!(error.access_problem(), Some(expected), "{status:?} {error}");
+        }
+    }
+    let fixture = Fixture::new();
+    let tokenless = fixture.connect("new", "forge: gitea, instance: 'https://git.example.com'");
+    assert_eq!(tokenless.await.err().unwrap().access_problem(), None);
 }
 
 #[test]

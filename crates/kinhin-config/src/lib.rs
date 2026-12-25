@@ -73,6 +73,7 @@ pub use healing::{AiMode, AutoMode, Healing, IdleReclaim, Ollama};
 pub use image_updates::{ImageUpdateMode, ImageUpdates};
 pub use images::{DEFAULT_IMAGE, Image};
 pub use machine::Machine;
+pub use min_idle::MACOS_VMS;
 pub use placement::{Placement, Size};
 pub use project_file::{PROJECT_FILE_MAX_BYTES, PROJECT_FILE_PATHS, read_project_file};
 pub use projects::Project;

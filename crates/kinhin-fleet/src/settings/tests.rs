@@ -158,13 +158,16 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let github = accounts("{name: lab, forge: bitbucket, scope: acme/ci}");
     let routes = "[{pattern: acme/web, runtime: tart}]";
     let text = format!("{github}container: {{image: runner}}\nruntimes: {{default: appleContainer, routes: {routes}}}");
-    let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();
+    let mut mac = config(&text, HostOs::MacOs);
+    // A config file for Tart does not load here, but the engine does not trust that.
+    mac.tart_enabled = true;
+    let refusal = Settings::on(HostOs::Linux, &mac, &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker, in Apple containers on a Mac or, for GitHub, GitLab, Gitea, \
-         Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: a fleet without docker:, container, Tart VMs \
-         (runtimes.tart.enabled), runtimes.default, runtimes.routes to a VM or an Apple container. Remove these \
-         settings or use the Swift engine"
+        "the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac or, for GitHub, GitLab, \
+         Gitea, Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: a fleet without \
+         docker:, Tart VMs (runtimes.tart.enabled), which only run on a Mac, container, runtimes.default, \
+         runtimes.routes to a VM or an Apple container. Remove these settings or use the Swift engine"
     );
     let text = gitea("docker: {image: runner, enabled: false}");
     let refusal = Settings::on(HostOs::Linux, &config(&text, HostOs::MacOs), &host()).unwrap_err();

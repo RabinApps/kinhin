@@ -82,10 +82,6 @@ fn pinned_jobs_are_listed_first_in_the_order_of_the_pins() {
     assert_eq!(shown(&listed), [(3, true), (2, true), (1, false), (4, false)]);
     let listed = pins(&[]).arrange(listed);
     assert_eq!(shown(&listed), [(1, false), (2, false), (3, false), (4, false)]);
-
-    // Jobs without an id of their own can share one.
-    let listed = pins(&["x"]).arrange(jobs(&["x", "y", "x", "y"]));
-    assert_eq!(shown(&listed), [(1, true), (2, false), (4, false)]);
 }
 
 #[test]

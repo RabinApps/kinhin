@@ -34,6 +34,9 @@ mod starting;
 mod strict_host;
 mod sweeps;
 mod swift_files;
+mod tart;
+#[cfg(unix)]
+mod tart_program;
 mod telemetry;
 mod usage;
 mod watching;

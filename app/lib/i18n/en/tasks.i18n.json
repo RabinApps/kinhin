@@ -224,6 +224,13 @@
     "subtitle": "Runs the task once on its runner and lists the tools it finds. It is a real run, with no retries.",
     "button": "Check",
     "running": "Checking on the runner…",
+    "silent": "The daemon doesn't say how the check is going, and it may still run: {reason}",
+    "cancel": "Cancel check",
+    "close": {
+      "title": "Stop the check?",
+      "message": "Closing the form stops the check. It is a real run, so what it has done until now stays done.",
+      "confirm": "Stop and Close"
+    },
     "checked": "Checked {time}",
     "never": "Not checked yet. A check starts the task's VM, container or sandbox once and runs the command as written.",
     "neverMachine": "Not checked yet. A check starts the task's container or sandbox once and runs the command as written.",
@@ -329,7 +336,9 @@
       "detected": "detected",
       "called": "the script calls {command}",
       "origin": "{spec} · {source}",
-      "noTools": "No tool was detected; the command below is a starting point."
+      "noTools": "No tool was detected; the command below is a starting point.",
+      "replaced": "The source replaced what you had set: {fields}.",
+      "putBack": "Put mine back"
     },
     "task": "Task",
     "masked": "What looks like a credential is hidden here as [REDACTED]. What you leave as it is keeps its value.",

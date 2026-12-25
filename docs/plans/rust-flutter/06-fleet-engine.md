@@ -70,6 +70,13 @@ Found by reading while porting, not reproduced in Swift. The Rust port behaves t
 - `min_runners` can pass a runtime's cap, Tart's limit of two VMs included (`ScalePlan.swift`). This may be intended.
 - While borrowing, `topUpOverfills` leaves out the reserved instances (`ScalePlan+Resized.swift`).
 
+## Suspected bugs in the Swift start
+Found with the app and a real forge, read in Swift. Rust does not have them.
+- A fleet that starts while its forge is down never starts later: `start` gives up after one attempt (`FleetEngine+Control.swift`, `prepareStart`). Rust tries again with growing pauses.
+- `start` answers `ok` also when the fleet did not start (`Daemon+Handler.swift`, `.start`). Rust answers why.
+
+Both engines take a changed `config.yaml` over on `reload_config` only. Rust shows in `status` that a changed file waits (`configChanged`).
+
 ## Suspected bugs in the Swift healing code
 Found by reading while porting, not reproduced in Swift.
 - `prune_images` offers every unused Docker image of the user, not only kinhin's, and the text to approve does not say so (`ImageInventory.swift:302-318`, `ImagePrunePlan.swift:75-98`). Rust does not have this repair.

@@ -43,7 +43,10 @@
         "isolation_status",
         "runtimes_status",
         "setup_status",
+        "task_analyze",
         "task_cancel",
+        "task_check",
+        "task_check_report",
         "task_detail",
         "task_list",
         "task_log",
@@ -62,11 +65,12 @@
       "failed": 0,
       "localTimeZone": "Etc/UTC",
       "missed": 0,
+      "revision": "d4dd9db69d2175c0",
       "succeeded": 0,
       "tasks": [
         {
           "enabled": true,
-          "nextRun": "2026-12-25T01:00:00Z",
+          "nextRun": "2026-12-26T01:00:00Z",
           "place": "unisolated",
           "running": 0,
           "task": {
@@ -104,11 +108,12 @@
   },
   "task_detail": {
     "payload": {
+      "revision": "d4dd9db69d2175c0",
       "runs": [],
       "storedSecrets": [],
       "summary": {
         "enabled": true,
-        "nextRun": "2026-12-25T01:00:00Z",
+        "nextRun": "2026-12-26T01:00:00Z",
         "place": "unisolated",
         "running": 0,
         "task": {
@@ -142,20 +147,34 @@
   "task_preview": {
     "payload": {
       "nextRuns": [
-        "2026-12-25T01:00:00Z",
         "2026-12-26T01:00:00Z",
-        "2026-12-27T01:00:00Z"
+        "2026-12-27T01:00:00Z",
+        "2026-12-28T01:00:00Z"
       ],
       "storedSecrets": []
     }
   },
-  "task_save": {},
+  "task_save": {
+    "payload": {
+      "outcome": "saved"
+    }
+  },
+  "save_unchanged": {
+    "payload": {
+      "outcome": "unchanged"
+    }
+  },
+  "save_conflict": {
+    "payload": {
+      "outcome": "conflict"
+    }
+  },
   "preview_stored": {
     "payload": {
       "nextRuns": [
-        "2026-12-25T01:00:00Z",
         "2026-12-26T01:00:00Z",
-        "2026-12-27T01:00:00Z"
+        "2026-12-27T01:00:00Z",
+        "2026-12-28T01:00:00Z"
       ],
       "storedSecrets": [
         "report-TOKEN"
@@ -165,9 +184,9 @@
   "preview_elsewhere": {
     "payload": {
       "nextRuns": [
-        "2026-12-25T01:00:00Z",
         "2026-12-26T01:00:00Z",
-        "2026-12-27T01:00:00Z"
+        "2026-12-27T01:00:00Z",
+        "2026-12-28T01:00:00Z"
       ],
       "placeProblem": "this Linux host has no Tart VMs or Apple containers, so the task was not run. Use runtime: docker, or isolation: shared with runtime: sandboxed",
       "storedSecrets": []

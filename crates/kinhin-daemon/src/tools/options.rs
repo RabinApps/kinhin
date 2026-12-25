@@ -1,6 +1,7 @@
-//! The ways to install Docker and Apple's `container`. `RuntimeInstaller.options` and `HostRequirements`.
+//! The ways to install Docker, Apple's `container` and Tart. `RuntimeInstaller.options` and `HostRequirements`.
 
 use kinhin_domain::{HostArch, HostFacts, HostOs};
+use kinhin_runtimes::TART_INSTALL_COMMAND;
 use kinhin_schema::rpc::InstallChoice;
 
 /// Docker Desktop supports the current macOS and the two before it, so this moves yearly. Below it, it may still work.
@@ -11,6 +12,11 @@ const DESKTOP_URL: &str = "https://www.docker.com/products/docker-desktop/";
 
 /// The makers of Apple's `container` do not support older ones.
 const CONTAINER_MACOS: u32 = 26;
+/// Softnet, which Tart is installed with, needs it.
+const TART_MACOS: u32 = 26;
+/// Softnet runs as root, which Tart cannot arrange without a password.
+const SOFTNET_ROOT: &str = "sudo chown root \"$(readlink -f \"$(which softnet)\")\" && sudo chmod u+s \"$(readlink -f \
+                            \"$(which softnet)\")\"";
 
 /// Why a Mac with these facts cannot run Apple's `container`, if it cannot.
 pub(crate) fn container_blocked(host: &HostFacts) -> Option<String> {
@@ -24,6 +30,38 @@ pub(crate) fn container_blocked(host: &HostFacts) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Why a Mac with these facts cannot run Tart, if it cannot.
+pub(crate) fn tart_blocked(host: &HostFacts) -> Option<String> {
+    let version = host.os_version;
+    if host.arch != HostArch::Arm64 {
+        Some("Tart needs a Mac with Apple silicon.".to_owned())
+    } else if version.major < TART_MACOS {
+        Some(format!(
+            "Tart needs macOS {TART_MACOS} or later — its Softnet dependency requires it (this Mac runs {version})."
+        ))
+    } else {
+        None
+    }
+}
+
+/// The ways to install Tart.
+pub(super) fn tart() -> Vec<InstallChoice> {
+    let detail = "Runs macOS jobs in virtual machines. Adds the openai/tools tap, then installs tart and Softnet (the \
+                  default isolation: strict boots every VM behind Softnet, so VMs won't start without it). One more \
+                  one-time step, which needs sudo, lets Tart run Softnet as root: SOFTNET_ROOT. This version runs VMs \
+                  and cannot make their images: that takes the Swift engine.";
+    vec![InstallChoice {
+        command: Some(format!("{TART_INSTALL_COMMAND} && brew install openai/tools/softnet")),
+        needs_homebrew: true,
+        ..option(
+            "tart-brew",
+            "tart via Homebrew",
+            &detail.replace("SOFTNET_ROOT", SOFTNET_ROOT),
+            "https://tart.run/",
+        )
+    }]
 }
 
 /// The ways to install Apple's `container`.

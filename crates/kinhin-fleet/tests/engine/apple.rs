@@ -95,9 +95,8 @@ async fn a_pool_without_an_image_is_left_out(mode: Mode) {
     world.passes(3).await;
     assert_eq!(pools(&world), ["small", "small"]);
     assert!(
-        world.logged(
-            "container pool big skipped: its image ci is not built (kinhin image prepare --container --pool big)"
-        )
+        world
+            .logged("container pool big skipped: its image ci is not there, and this version of kinhin cannot make it")
     );
     world.forge().queue(0);
     world.stop_clean().await;

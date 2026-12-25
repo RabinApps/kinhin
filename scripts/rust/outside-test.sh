@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs steps with a runner that stays outside its containers, as `isolation: strict` has it for Bitbucket on a Linux host:
-# the real `kinhin-rs`, bubblewrap, Landlock, fuse2fs and Docker, with stand-ins for Bitbucket's server and runner
+# the real `kinhin`, bubblewrap, Landlock, fuse2fs and Docker, with stand-ins for Bitbucket's server and runner
 # (crates/kinhin-cli/tests/outside).
 #
 #   scripts/rust/outside-test.sh [test options]    such as `crash` (only tests with that in their name)

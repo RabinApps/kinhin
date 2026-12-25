@@ -1,0 +1,197 @@
+//! Tart in the report: the rows of `SetupStatusComputer.swift` about it, and one about Softnet. They appear when the config
+//! uses it.
+
+use kinhin_config::Config;
+use kinhin_domain::{IsolationMode, RuntimeHealth};
+use kinhin_schema::rpc::DoctorReplyCheck;
+
+use super::check;
+use crate::{TartFindings, TartImage};
+
+/// The rows for the VMs of `config`.
+pub(crate) fn checks(config: &Config, found: &TartFindings) -> Vec<DoctorReplyCheck> {
+    let mut checks = vec![program(config, found)];
+    if found.health.is_ready() && !found.has_softnet && needs_softnet(config) {
+        checks.push(check(
+            "softnet",
+            "Softnet installed",
+            false,
+            "not found, and isolation: strict and tart_softnet: true start no VM without it",
+            Some("install_tart"),
+        ));
+    }
+    checks.push(image(&config.image.name, found));
+    checks
+}
+
+fn program(config: &Config, found: &TartFindings) -> DoctorReplyCheck {
+    let installed = "Tart installed";
+    match (&found.health, &found.blocked) {
+        (RuntimeHealth::Ready, _) => check("tart", installed, true, "installed and launches", None),
+        (RuntimeHealth::Missing { .. }, Some(why)) => check("tart", installed, false, why, None),
+        // The runtime calls this Tart by another name.
+        (RuntimeHealth::Missing { tool, .. }, None) if tool != "tart" => check(
+            "tart-rollback",
+            "Tart is killed on launch",
+            false,
+            "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — reinstall from the OpenAI tap",
+            Some("rollback_tart"),
+        ),
+        (RuntimeHealth::Missing { .. }, None) => {
+            let has_containers = config.container.is_some() || config.docker.is_some();
+            let detail = if has_containers {
+                "not installed — only needed for macOS jobs"
+            } else {
+                "required to run macOS VMs"
+            };
+            check("tart", installed, false, detail, Some("install_tart"))
+        }
+        (RuntimeHealth::Broken(why), _) => {
+            let detail = format!("{why} — reinstall from the OpenAI tap");
+            check("tart", "Tart is not working", false, detail, Some("reinstall_tart"))
+        }
+    }
+}
+
+/// Whether some VM has to be kept off the network of the Mac.
+fn needs_softnet(config: &Config) -> bool {
+    let mut modes = config.accounts.iter().map(|account| config.required_isolation(account));
+    config.guest.softnet || modes.any(|mode| mode == IsolationMode::Strict)
+}
+
+fn image(name: &str, found: &TartFindings) -> DoctorReplyCheck {
+    let (is_there, detail) = match &found.image {
+        None if matches!(found.health, RuntimeHealth::Missing { .. }) => {
+            (false, "run after tart is installed".to_owned())
+        }
+        None => (false, "could not launch tart".to_owned()),
+        Some(Ok(TartImage::Local)) => (true, format!("image '{name}' found")),
+        Some(Ok(TartImage::Registry)) => (
+            true,
+            format!("image '{name}' comes from its registry with the first VM"),
+        ),
+        Some(Ok(TartImage::Missing)) => (false, missing_image(name)),
+        Some(Err(why)) => (false, format!("could not look for image '{name}': {why}")),
+    };
+    let action = (!is_there).then_some("prepare_image");
+    check("image", "Runner image prepared", is_there, detail, action)
+}
+
+/// What is wrong with the image `name` when it is nowhere. Swift offers to make it.
+pub(crate) fn missing_image(name: &str) -> String {
+    format!(
+        "image '{name}' not local yet, and this version cannot make it: run `kinhin image prepare` of the Swift engine, \
+         or set `image:` to one that `tart list` shows"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::doctor::tests::{apple_config, tart_found};
+
+    type Row = (String, bool, String, Option<String>);
+
+    fn rows(more: &str, found: &TartFindings) -> Vec<Row> {
+        let rows = checks(&apple_config(&format!("image: base\n{more}")), found).into_iter();
+        rows.map(|row| (row.id, row.ok, row.detail, row.action)).collect()
+    }
+
+    fn row(id: &str, ok: bool, detail: &str, action: Option<&str>) -> Row {
+        (id.to_owned(), ok, detail.to_owned(), action.map(str::to_owned))
+    }
+
+    fn unhealthy(health: RuntimeHealth) -> TartFindings {
+        TartFindings {
+            health,
+            image: None,
+            ..tart_found()
+        }
+    }
+
+    fn missing(tool: &str) -> TartFindings {
+        unhealthy(RuntimeHealth::Missing {
+            tool: tool.to_owned(),
+            fix: "install it".to_owned(),
+        })
+    }
+
+    /// `SetupStatusComputerTests`
+    #[test]
+    fn a_tart_that_does_not_work_says_why() {
+        let good = row("tart", true, "installed and launches", None);
+        let image = row("image", true, "image 'base' found", None);
+        assert_eq!(rows("", &tart_found()), [good, image]);
+
+        let (install, prepare) = (Some("install_tart"), Some("prepare_image"));
+        let later = row("image", false, "run after tart is installed", prepare);
+        let blocked = TartFindings {
+            blocked: Some("too old".to_owned()),
+            ..missing("tart")
+        };
+        let killed = "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — reinstall from the OpenAI \
+                      tap";
+        for (more, found, first) in [
+            (
+                "",
+                &missing("tart"),
+                row("tart", false, "required to run macOS VMs", install),
+            ),
+            (
+                "docker: {image: runner}\nruntimes: {default: tart}",
+                &missing("tart"),
+                row("tart", false, "not installed — only needed for macOS jobs", install),
+            ),
+            ("", &blocked, row("tart", false, "too old", None)),
+            (
+                "",
+                &missing("tart (notarization rollback)"),
+                row("tart-rollback", false, killed, Some("rollback_tart")),
+            ),
+        ] {
+            assert_eq!(rows(more, found), [first, later.clone()]);
+        }
+        let broken = unhealthy(RuntimeHealth::Broken("timed out".to_owned()));
+        let why = "timed out — reinstall from the OpenAI tap";
+        assert_eq!(
+            rows("", &broken),
+            [
+                row("tart", false, why, Some("reinstall_tart")),
+                row("image", false, "could not launch tart", prepare)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_vm_needs_its_image_and_often_softnet() {
+        let last = |image| {
+            let found = TartFindings {
+                image: Some(image),
+                ..tart_found()
+            };
+            rows("", &found).remove(1)
+        };
+        let far = "image 'base' comes from its registry with the first VM";
+        assert_eq!(last(Ok(TartImage::Registry)), row("image", true, far, None));
+        let (_, is_there, detail, action) = last(Ok(TartImage::Missing));
+        assert!(
+            !is_there && detail.starts_with("image 'base' not local yet"),
+            "{detail}"
+        );
+        assert_eq!(action.as_deref(), Some("prepare_image"));
+        let unknown = "could not look for image 'base': denied";
+        assert_eq!(last(Err("denied".to_owned())).2, unknown);
+
+        let bare = TartFindings {
+            has_softnet: false,
+            ..tart_found()
+        };
+        let ids = |more| rows(more, &bare).into_iter().map(|row| row.0).collect::<Vec<_>>();
+        assert_eq!(ids(""), ["tart", "softnet", "image"]);
+        assert_eq!(ids("isolation: shared"), ["tart", "image"]);
+        assert_eq!(
+            ids("isolation: shared\ntart_softnet: true"),
+            ["tart", "softnet", "image"]
+        );
+    }
+}

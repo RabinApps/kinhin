@@ -99,11 +99,11 @@ the helper, and a Mac that is there for tests:
 
 ```bash
 cargo build -p kinhin-cli                          # and put kinhin-macos-helper into target/debug
-sudo target/debug/kinhin-rs sandbox allow-own-user
-sudo target/debug/kinhin-rs sandbox install
+sudo target/debug/kinhin sandbox allow-own-user
+sudo target/debug/kinhin sandbox install
 scripts/rust/sandbox-mac-test.sh
-sudo target/debug/kinhin-rs sandbox uninstall
-sudo target/debug/kinhin-rs sandbox refuse-own-user
+sudo target/debug/kinhin sandbox uninstall
+sudo target/debug/kinhin sandbox refuse-own-user
 ```
 
 `sandbox install` checks every file of `sudo` and stops when one of them is wrong, also one that is not kinhin's. The Tart image had such

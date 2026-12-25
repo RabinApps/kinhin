@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::{AutoMode, Healing, IdleReclaim};
-use kinhin_domain::InstanceState;
+use kinhin_domain::{InstanceState, counted};
 use kinhin_plan::healing::{Agent, Journal, Moment, NotOpen, Policy, Step};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
@@ -284,7 +284,10 @@ impl Fleet {
     /// Shows what changed, and writes it down. The file is written beside the caller, and before the engine has ended.
     fn publish_healing(self: &Arc<Self>) {
         let pending = lock(&self.healer.agent).journal().pending();
-        let alert = format!("{pending} fix(es) need approval — run `kinhin heal`");
+        let alert = format!(
+            "{} — run `kinhin heal`",
+            counted(pending, "fix needs approval", "fixes need approval")
+        );
         self.board.alert(ALERT, (pending > 0).then_some(alert));
         let fleet = Arc::clone(self);
         self.tasks.spawn_blocking(move || {

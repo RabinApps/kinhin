@@ -15,10 +15,10 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{Secret, Timestamp};
 use kinhin_testkit::os::FaultyOs;
 use tempfile::TempDir;
-use tokio::time::Instant;
+use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
-use super::{Attempt, Execution, Executor, LostError, StartError, TaskRunner, TaskSecrets, TaskStore};
+use super::{Attempt, Execution, Executor, LostError, Note, StartError, TaskRunner, TaskSecrets, TaskStore};
 
 /// Noon on the day of the tests.
 pub(super) const NOON: &str = "2026-06-10T12:00:00Z";
@@ -125,6 +125,10 @@ impl Clock for TestClock {
 pub(super) struct Script {
     /// It does not start.
     pub(super) refusal: Option<StartError>,
+    /// What it tells before it starts.
+    pub(super) tells: Vec<Note>,
+    /// What it tells at the very moment it starts or is refused.
+    pub(super) tells_last: Option<Note>,
     pub(super) prints: Vec<String>,
     /// It goes on until it is stopped.
     pub(super) holds: bool,
@@ -154,16 +158,28 @@ impl FakeExecutor {
             ..Self::default()
         })
     }
+
+    fn next(&self) -> Script {
+        let mut scripts = self.scripts.lock().unwrap();
+        let script = scripts.pop_front().unwrap_or_default();
+        if scripts.is_empty() {
+            scripts.push_back(script.clone());
+        }
+        script
+    }
 }
 
 #[async_trait]
 impl Executor for FakeExecutor {
     async fn start(&self, attempt: Attempt, _: &CancellationToken) -> Result<Box<dyn Execution>, StartError> {
-        self.attempts.lock().unwrap().push(attempt);
-        let mut scripts = self.scripts.lock().unwrap();
-        let script = scripts.pop_front().unwrap_or_default();
-        if scripts.is_empty() {
-            scripts.push_back(script.clone());
+        self.attempts.lock().unwrap().push(attempt.clone());
+        let script = self.next();
+        for note in script.tells.clone() {
+            attempt.tell(note);
+            sleep(Duration::from_secs(1)).await;
+        }
+        if let Some(note) = script.tells_last.clone() {
+            attempt.tell(note);
         }
         match script.refusal.clone() {
             Some(error) => Err(error),

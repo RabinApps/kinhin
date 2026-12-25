@@ -9,6 +9,7 @@ use kinhin_schema::rpc::{DoctorReplyCapacity, SetupProblem};
 
 use super::*;
 use crate::ImageFound;
+use crate::TartImage;
 
 const ACCOUNT: &str = "{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
 const DOCKER: &str = "docker: {image: runner, cpus: 2, memory_gb: 4, max_slots: 20, platform: linux/amd64}";
@@ -72,6 +73,7 @@ pub(super) fn healthy() -> Exam {
             has_sandbox: None,
         },
         container: None,
+        tart: None,
         isolation: IsolationFindings::default(),
         tokens: tokens(TokenState::Stored),
         token_checks: None,
@@ -91,6 +93,17 @@ pub(crate) fn container_found() -> ContainerFindings {
         blocked: None,
         has_kernel: true,
         missing_images: Some(Ok(Vec::new())),
+    }
+}
+
+/// Tart with everything it needs.
+pub(crate) fn tart_found() -> TartFindings {
+    TartFindings {
+        program: Some("/opt/homebrew/bin/tart".into()),
+        health: RuntimeHealth::Ready,
+        blocked: None,
+        has_softnet: true,
+        image: Some(Ok(TartImage::Local)),
     }
 }
 
@@ -556,13 +569,13 @@ fn capacity(cores: u32, memory_gb: u32, free_disk_gb: u32, more: &str) -> Doctor
 #[test]
 fn the_scarcest_resource_limits_the_containers() {
     for ((cores, memory, disk), instances, limit, fits) in [
-        ((8, 64, 500), 3, "cpu (need 2 cores per VM, 6 usable)", true),
-        ((64, 16, 500), 3, "memory (need 4 GB per VM, 12 GB usable)", true),
-        ((64, 128, 17), 2, "free disk (8 GB per VM, 17 GB free)", true),
-        ((3, 64, 500), 0, "cpu (need 2 cores per VM, 1 usable)", false),
-        ((1, 2, 500), 0, "cpu (need 2 cores per VM, 0 usable)", false),
+        ((8, 64, 500), 3, "cpu (need 2 cores per instance, 6 usable)", true),
+        ((64, 16, 500), 3, "memory (need 4 GB per instance, 12 GB usable)", true),
+        ((64, 128, 17), 2, "free disk (8 GB per instance, 17 GB free)", true),
+        ((3, 64, 500), 0, "cpu (need 2 cores per instance, 1 usable)", false),
+        ((1, 2, 500), 0, "cpu (need 2 cores per instance, 0 usable)", false),
         // max_runners
-        ((64, 128, 500), 10, "cpu (need 2 cores per VM, 62 usable)", true),
+        ((64, 128, 500), 10, "cpu (need 2 cores per instance, 62 usable)", true),
     ] {
         let found = capacity(cores, memory, disk, "");
         assert_eq!((found.max_concurrent, found.fits), (instances, fits), "{limit}");
@@ -611,7 +624,9 @@ fn a_config_without_docker_has_no_docker_in_it() {
         exam.os = HostOs::MacOs;
         exam.config = ConfigFound::Good(Box::new(config_with(HostOs::MacOs, ACCOUNT, more)));
         let reply = report(exam);
-        assert_eq!((reply.docker, reply.capacity, reply.disk_pressure), (None, None, None));
+        assert_eq!((reply.docker, reply.disk_pressure), (None, None));
+        // A Mac then has VMs.
+        assert_eq!(reply.capacity.unwrap().max_concurrent, 2);
         assert!(reply.checks.iter().all(|check| !check.id.starts_with("docker")));
     }
 }
@@ -631,7 +646,10 @@ fn apple_containers_are_looked_at_on_a_mac() {
     let ids: Vec<_> = ids.filter(|id| id.contains("cli") || id.contains("image")).collect();
     assert_eq!(ids, ["container-cli", "container-image"]);
     let capacity = reply.capacity.unwrap();
-    assert_eq!(capacity.binding_constraint, "cpu (need 4 cores per VM, 14 usable)");
+    assert_eq!(
+        capacity.binding_constraint,
+        "cpu (need 4 cores per instance, 14 usable)"
+    );
     assert_eq!((capacity.max_concurrent, capacity.fits), (3, true));
 
     let mut full = exam(HostOs::MacOs, one);
@@ -658,6 +676,45 @@ fn apple_containers_are_looked_at_on_a_mac() {
         let reply = report(exam(os, &format!("{both}\n{more}")));
         assert_eq!(reply.capacity.unwrap().max_concurrent, slots, "{os:?} {more}");
     }
+}
+
+/// The same for VMs, of which a Mac runs two with macOS.
+#[test]
+fn vms_are_looked_at_on_a_mac() {
+    let exam = |os, more: &str| {
+        let mut exam = healthy();
+        exam.host.arch = HostArch::Arm64;
+        Exam {
+            os,
+            config: ConfigFound::Good(Box::new(apple_config(&format!("max_runners: 50\n{more}")))),
+            tart: Some(tart_found()),
+            ..exam
+        }
+    };
+    let reply = report(exam(HostOs::MacOs, "vm: {cpu: 1, memory_gb: 2}"));
+    assert!(row(&reply, "tart").0 && row(&reply, "image").0 && reply.ready);
+    let left_out = ["softnet", "tart", "tartBaseImage"];
+    assert!(
+        left_out
+            .iter()
+            .all(|part| reply.not_checked.iter().any(|name| name == part))
+    );
+    assert_eq!(reply.capacity.unwrap().max_concurrent, 2);
+    let linux = "vm: {cpu: 2, memory_gb: 4}\nbase_image: 'ghcr.io/cirruslabs/ubuntu:latest'";
+    assert_eq!(report(exam(HostOs::MacOs, linux)).capacity.unwrap().max_concurrent, 7);
+    assert_eq!(report(exam(HostOs::Linux, "")).capacity, None);
+
+    let mut full = exam(HostOs::MacOs, "");
+    full.host.free_disk_gb = 40;
+    let pressure = report(full).disk_pressure.unwrap();
+    assert_eq!((pressure.runtime.as_str(), pressure.instance_disk_gb), ("tart", 50));
+    // The default runtime comes first, and then the others in the order of the fleet.
+    let both = format!("{DOCKER}\nruntimes: {{default: tart}}\nvm: {{cpu: 7}}");
+    let capacity = report(exam(HostOs::MacOs, &both)).capacity.unwrap();
+    assert_eq!(
+        capacity.binding_constraint,
+        "cpu (need 7 cores per instance, 14 usable)"
+    );
 }
 
 #[test]

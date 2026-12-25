@@ -375,7 +375,7 @@ void main() {
       await resize(tester, const Size(350, 1700));
       expect(find.text('missing'), findsOneWidget, reason: 'a resize keeps the report');
 
-      client.tasks.tools = const [CheckedTool('psql', ToolState.found)];
+      client.tasks.tools = const [TaskCheckResultTool(command: 'psql', state: TaskCheckResultToolState.found)];
       await _tap(tester, _button('Check'));
       expect(find.text('1 tool found · the run succeeded'), findsOneWidget);
       client.connection.failOnce = const DaemonRefused('no room for a check');

@@ -18,9 +18,12 @@ use crate::tasks::Attempt;
 pub const TASK_SUPERVISOR_ARGUMENT: &str = "__task";
 
 /// What the script starts with. An error of a command of PowerShell ends the task, as in the jobs of the forges, and what
-/// programs and PowerShell write is UTF-8. Without a console that cannot be set, and need not be.
+/// programs and PowerShell write is UTF-8. Without a console that cannot be set, and need not be. The two modules that
+/// nearly every script needs are loaded by name: PowerShell would look through every module of the machine for the first
+/// command of theirs, which takes most of a minute on one with many.
 const FIRST: &str = "$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+Import-Module Microsoft.PowerShell.Utility, Microsoft.PowerShell.Management -ErrorAction Ignore
 $OutputEncoding = New-Object System.Text.UTF8Encoding $false
 try { [Console]::OutputEncoding = $OutputEncoding } catch { }
 ";
@@ -191,6 +194,7 @@ mod tests {
             number: 2,
             environment: BTreeMap::from([("A".to_owned(), Secret::new("it's $x\n\u{2019}".to_owned()))]),
             secrets: BTreeMap::new(),
+            notes: tokio::sync::mpsc::unbounded_channel().0,
         };
         let rest = "$env:KINHIN_TASK = 'nightly'\n$env:KINHIN_TASK_RUN_ID = '0a1b'\n$env:KINHIN_TASK_ATTEMPT = '2'\n\
                     npm test\nif (Test-Path -LiteralPath variable:LASTEXITCODE) { exit $LASTEXITCODE }\n";

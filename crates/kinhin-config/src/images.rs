@@ -44,7 +44,8 @@ impl Image {
     }
 
     /// Whether the config says that this is a Linux image.
-    pub(crate) fn is_linux(&self) -> bool {
+    #[must_use]
+    pub fn is_linux(&self) -> bool {
         self.platform() == ToolchainPlatform::Linux
     }
 

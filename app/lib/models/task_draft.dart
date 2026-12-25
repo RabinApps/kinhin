@@ -140,17 +140,62 @@ enum DraftProblem {
   noConsent,
 }
 
+/// What a proposal fills in besides the name.
+enum ProposedField {
+  /// The command.
+  command,
+
+  /// The mode, with the runtime of a VM.
+  isolation,
+
+  /// The image.
+  image,
+
+  /// What the sandbox allows.
+  profile,
+
+  /// The hosts, and whether HTTPS to them is decrypted.
+  network,
+
+  /// How long a run may take.
+  timeout;
+
+  Object? _of(_Runner runner) => switch (this) {
+    command => runner.command,
+    isolation => (runner.mode, runner.vmRuntime),
+    image => runner.image,
+    profile => runner.profile,
+    network => (runner.network, runner.inspectTls),
+    timeout => runner.timeout,
+  };
+}
+
+/// The part of a draft that a proposal fills in besides the name.
+typedef _Runner = ({
+  String command,
+  TaskMode mode,
+  ConfigTaskRuntime? vmRuntime,
+  String image,
+  ConfigTaskProfile profile,
+  String network,
+  bool inspectTls,
+  Duration timeout,
+});
+
 /// What is typed into the New Task form, or into the form of a task that is there already.
 final class TaskDraft {
   /// Creates an empty draft for a machine with [host], whose clock is in [timeZone].
   TaskDraft({required this.host, required this.timeZone})
     : _original = null,
+      _impliedZone = null,
       _mode = TaskMode.of(host).first,
       vmRuntime = TaskMode.vmRuntimes(host).firstOrNull ?? ConfigTaskRuntime.tart;
 
   /// Creates the draft of a change to [task].
   TaskDraft.edit(ConfiguredTask task, {required this.host, required this.timeZone})
     : _original = task,
+      // A zone that the file does not name is that of the machine. The form shows it, and does not write it down.
+      _impliedZone = task.schedule?.cron != null && task.schedule?.timeZone == null ? timeZone : null,
       _mode = TaskMode.ofTask(task),
       vmRuntime = ConfigTaskRuntime.tart,
       name = task.name,
@@ -164,6 +209,13 @@ final class TaskDraft {
 
   /// The machine that will run it.
   final HostInfo host;
+
+  final String? _impliedZone;
+
+  /// What the last proposal filled in, or at first what the form of a new task starts with. All else is the user's.
+  late _Runner _proposed = TaskDraft(host: host, timeZone: timeZone)._runner;
+  String? _proposedName;
+  ({Set<ProposedField> fields, _Runner before})? _overwritten;
 
   ConfiguredTask? _original;
 
@@ -302,14 +354,63 @@ final class TaskDraft {
     artifacts = task.artifacts;
   }
 
-  /// Takes over what [proposal] says. A name that the user typed stays; one from [earlier], the proposal before, does
-  /// not.
-  void apply(ConfiguredTask proposal, {ConfiguredTask? earlier}) {
-    if (name.isEmpty || name == earlier?.name) name = proposal.name;
+  /// Takes over what [proposal] says. A name that the user typed stays; one from the proposal before does not. What else
+  /// the user had set is in [overwritten] then. They confirmed nothing for the new command.
+  void apply(ConfiguredTask proposal) {
+    if (name.isEmpty || name == _proposedName) name = _proposedName = proposal.name;
+    final (before, earlier) = (_runner, _proposed);
     final proposed = TaskMode.ofTask(proposal);
     mode = TaskMode.of(host).contains(proposed) ? proposed : mode;
     _takeRunner(proposal);
+    consent = false;
+    final after = _proposed = _runner;
+    bool isLost(ProposedField field) =>
+        field._of(before) != field._of(earlier) && field._of(before) != field._of(after);
+    _overwritten = (fields: ProposedField.values.where(isLost).toSet(), before: before);
   }
+
+  /// What the user had set and the last proposal replaced. It is empty again once they change one of them.
+  Set<ProposedField> get overwritten => switch (_overwritten) {
+    (:final fields, before: _) when fields.every((field) => field._of(_runner) == field._of(_proposed)) => fields,
+    _ => const {},
+  };
+
+  /// Puts back what is [overwritten], and leaves the rest of the proposal.
+  void restore() {
+    final fields = overwritten;
+    if (fields.isEmpty) return;
+    final before = _overwritten!.before;
+    for (final field in fields) {
+      switch (field) {
+        case ProposedField.command:
+          command = before.command;
+        case ProposedField.isolation:
+          mode = before.mode;
+          vmRuntime = before.vmRuntime ?? vmRuntime;
+        case ProposedField.image:
+          image = before.image;
+        case ProposedField.profile:
+          profile = before.profile;
+        case ProposedField.network:
+          network = before.network;
+          inspectTls = before.inspectTls;
+        case ProposedField.timeout:
+          timeout = before.timeout;
+      }
+    }
+    _overwritten = null;
+  }
+
+  _Runner get _runner => (
+    command: command,
+    mode: mode,
+    vmRuntime: mode == TaskMode.virtualMachine ? vmRuntime : null,
+    image: image,
+    profile: profile,
+    network: network,
+    inspectTls: inspectTls,
+    timeout: timeout,
+  );
 
   /// Fills in all but the name with [template], the task of a ready-made one.
   void fill(ConfiguredTask template) {
@@ -317,6 +418,7 @@ final class TaskDraft {
     _takeRunner(template);
     _takeRest(template);
     artifacts = template.artifacts;
+    _proposed = _runner;
   }
 
   void _takeRest(ConfiguredTask task) {
@@ -376,7 +478,10 @@ final class TaskDraft {
       schedule: switch (schedule) {
         SchedulePreset.byHand => null,
         SchedulePreset.every => ConfiguredTaskSchedule(everySeconds: intervalSeconds(every)),
-        _ => ConfiguredTaskSchedule(cron: schedule.expression ?? cron.trim(), timeZone: timeZone),
+        _ => ConfiguredTaskSchedule(
+          cron: schedule.expression ?? cron.trim(),
+          timeZone: timeZone == _impliedZone ? null : timeZone,
+        ),
       },
       runtime: switch (mode) {
         // Without a runtime it has the usual one of its mode already.

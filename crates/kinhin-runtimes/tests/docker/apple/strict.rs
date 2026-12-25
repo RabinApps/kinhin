@@ -214,7 +214,7 @@ async fn whatever_fails_leaves_nothing_behind() {
     let tag = firewall_init_image(VMINIT);
     assert_eq!(
         error.to_string(),
-        format!("isolation: strict firewall: building {tag} failed: no")
+        format!("isolation: strict firewall: building {tag} failed: no (kinhin's log has the whole output)")
     );
     assert_nothing_left(&mac, "build");
 }

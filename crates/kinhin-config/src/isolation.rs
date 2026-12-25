@@ -92,18 +92,10 @@ impl Config {
                  cannot share a strict VM (GitHub classic runners, Gitea and Forgejo can)"
             )];
         }
-        let mut notes = Vec::new();
-        let is_linux = |linux: bool| self.tart_enabled && self.tart_images().any(|image| image.is_linux() == linux);
-        if is_linux(false) {
-            notes.push(format!(
-                "runners_per_vm is {runners}: that many strict runners share each macOS Tart VM as separate guest \
-                 users without sudo, so there is no VM boundary between those jobs: a kernel exploit, or what users \
-                 share (remote network, /tmp, the disk), reaches the neighbouring job. Set runners_per_vm: 1 for one \
-                 job per VM (docs/isolation.md#several-strict-runners-in-one-vm)"
-            ));
-        }
+        // Swift lets GitHub's classic runners and those of Gitea and Forgejo share a macOS VM. This engine cannot part them
+        // on the network of the VM.
         let single = [
-            (is_linux(true), "Linux Tart VMs"),
+            (self.tart_enabled, "Tart VMs"),
             (self.enabled_pools().next().is_some(), "Apple containers"),
             (self.enabled_docker().is_some(), "Docker containers"),
         ];
@@ -112,14 +104,14 @@ impl Config {
             .filter(|(is_there, _)| *is_there)
             .map(|(_, name)| *name)
             .collect();
-        if !single.is_empty() {
-            let single = listed(single);
-            notes.push(format!(
-                "runners_per_vm is {runners} but strict keeps one runner in each of these: {single} \
-                 (docs/isolation.md#several-strict-runners-in-one-vm)"
-            ));
-        }
-        notes
+        let note = (!single.is_empty()).then(|| {
+            format!(
+                "runners_per_vm is {runners} but strict keeps one runner in each of these: {} \
+                 (docs/isolation.md#several-strict-runners-in-one-vm)",
+                listed(single)
+            )
+        });
+        note.into_iter().collect()
     }
 }
 

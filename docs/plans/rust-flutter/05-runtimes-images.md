@@ -32,7 +32,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 2. Port the shared process runner and CLI wrappers with output parsing. Exit: parsing matches Swift on recorded CLI output. Test: CLI-output fixtures.
 3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
 4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path. The runtime is ported with its pools and `isolation: strict`, and tested with a fake `container` and, with `scripts/rust/container-test.sh`, on a Mac on 2026-12-24 ([what is refused](isolation-parity.md#6-tart-and-apple-container)). Still to do: a real job on a Mac, its images, the Docker caches and the outside runner.
-5. Port Tart and image preparation. The runtime is written, but not used yet ([what is left](#tart-in-rust)) (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
+5. Port Tart and image preparation. Jobs run in VMs, tested with stand-ins for `tart` and `ssh`; no Mac has run it ([what is left](#tart-in-rust)) (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo, GitHub and GitLab on macOS, Linux and Windows and for Bitbucket on macOS and Linux, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub, GitLab or Bitbucket has run a job of a real server this way. `kinhin setup repair host-agent` installs the agent. Buildkite and Azure DevOps cannot run there, in Swift neither ([why](04-forges.md#the-other-forges-in-rust)). Still to do: a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
 8. Port step environments and the outside runner: helper process, broker, sandbox (Seatbelt, bubblewrap and Landlock), step disk. Needs the `outside-runners/` contract from [01](01-contracts.md) step 3. Exit: a Bitbucket job runs under `strict`, and each engine stops a helper the other started. Test: ported outside-runner tests, `BitbucketStrict*` e2e, `OutsideRunnerHostileLiveTests`.
@@ -54,7 +54,7 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 - The jobs do not get kinhin's own variables (`KINHIN_*`, `CREDENTIALS_DIRECTORY`). They have the rights of the user kinhin runs as, and no limits of memory or processors, as in Swift.
 - Isolation on the host is refused: the fleet starts no runner there and says so in an alert, and the runtime refuses too.
 - Live output works on the host. In Swift it does not.
-- Nothing installs the agent by itself: healing asks first, as in Swift, or the user runs `kinhin-rs setup repair host-agent`. The version is Gitea's newest, or 3.5.0 when its
+- Nothing installs the agent by itself: healing asks first, as in Swift, or the user runs `kinhin setup repair host-agent`. The version is Gitea's newest, or 3.5.0 when its
   feed does not answer. The SHA-256 comes from the `checksums.txt` of the same release, so a release that was tampered with at its source passes, as in
   Swift. Without a digest nothing is installed. An agent that is there is never replaced.
 - Rust takes the plain program of Gitea's runner instead of the `.xz` that Swift takes, so it unpacks nothing. Gitea has none for Windows on ARM: the command says so.
@@ -92,16 +92,25 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 
 ### Tart in Rust
 
-`kinhin-runtimes::tart` makes, starts, adopts, measures and removes VMs, registers in them over SSH and prunes Tart's cache. A fake
-`tart` tested it. No Mac has run it, nor `scripts/rust/tart-test.sh`.
+On a Mac jobs run in Tart VMs with `runtimes.tart.enabled`, or when the config has neither `container:` nor `docker:`. Stand-ins
+for `tart` and `ssh` tested the whole way from a waiting job to the removed VM
+(`crates/kinhin-fleet/tests/engine/tart_program.rs`). **No Mac has run it**, nor `scripts/rust/tart-test.sh`. On Linux and Windows
+Tart is refused by name.
 
-What is left, in this order:
+- **Pools:** one, from `image` and `vm`. A fleet has two macOS VMs at most, as many as macOS runs. VMs of others are not counted.
+- **Scripts:** `kinhin-bootstrap` has those of every forge for macOS and Linux guests, compared with the text of Swift's. Several
+  runners in a VM (`runners_per_vm`) are separate users there, as in Swift.
+- **A missing image** holds the VMs, not the other runtimes: the alert `tart-image` and the doctor's row `image` say to prepare it with
+  the Swift engine. An image with a `/` in its name comes from its registry with the first VM.
 
-1. `kinhin-bootstrap`: the scripts for `RegistrationGuest::TartVm`. Without them no VM can register, so the fleet refuses Tart.
-2. The fleet: pools, the limit of two macOS VMs (`TartRuntime::is_macos` tells which count), and the keys that
-   `settings/unsupported.rs` names. Then the daemon: workshop, rows of the doctor and of the tools.
-3. Several runners in one VM, the toolchain cache, and runners and steps outside the VM. The runtime refuses each by name.
-4. Making images. The one of a route has to be there, or in a registry that `tart clone` reaches.
+Refused by name, or held to less than in Swift:
+
+- Several strict runners in one VM. Swift parts them on the network of a macOS VM; here each strict VM has one runner.
+- Bitbucket under `strict`, whose runner has to stay outside the VM.
+- Strict Gitea and Forgejo on a server that does not hold a runner to one job: a job in a VM can be root.
+- `images`, the images and the cache of `projects`, `toolchain_cache`, `tart_cache`, `warm_pool`, `vm.ephemeral: false`,
+  `placement`, and the keys of `storage` but for `tart_home`.
+- Making images. `base_image`, `toolchains` and `tart` load, with a note that this version does not use them.
 
 What it does otherwise than Swift:
 
@@ -109,6 +118,8 @@ What it does otherwise than Swift:
 - A start behind Softnet that fails at once is an error at once, and not only after the wait for an address.
 - `ssh` is tried again only when `ssh` itself failed. There is no look at port 22 before.
 - The folder of the Softnet that was found comes first on the `PATH` of `tart run`.
+- `tart_home` on a disk that is not connected is an error. Tart would make the folder on the start disk.
+- VMs lend their places to other runtimes with `borrow_idle`, and never borrow.
 
 ## Suspected bugs in the Swift runtimes
 

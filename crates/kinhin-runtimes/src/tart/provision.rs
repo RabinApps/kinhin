@@ -3,7 +3,7 @@
 use std::env::{join_paths, split_paths};
 use std::ffi::OsString;
 use std::net::Ipv4Addr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use kinhin_domain::{CacheAccess, InstanceId, IsolationMode, RepoRoute, RuntimeError};
@@ -50,11 +50,31 @@ impl TartRuntime {
                 return Ok(());
             }
         } else {
+            // Tart would look for it in a registry, and its error then speaks of that.
+            let is_local = !route.image.contains('/');
+            if is_local && !vms.iter().any(|vm| vm.name == route.image) {
+                return Err(Error::NoTartImage(route.image.clone()).into());
+            }
+            self.require_home()?;
             log.info(id.as_str(), &format!("cloning from {}", route.image));
             self.change(["clone", &route.image, id.as_str()], CLONE, cancel).await?;
         }
         self.resize(id, cancel).await?;
         self.boot(tart.program(), id, &network, cancel).await
+    }
+
+    /// Tart makes its folder where there is none. On a disk that is away that would fill the start disk.
+    fn require_home(&self) -> Result<(), RuntimeError> {
+        let external = self
+            .settings
+            .tart_home
+            .as_ref()
+            .filter(|home| home.starts_with("/Volumes"));
+        let volume = external.map(|home| home.components().take(3).collect::<PathBuf>());
+        match volume {
+            Some(volume) if self.host.files.metadata(&volume).is_err() => Err(Error::TartHomeAway(volume).into()),
+            Some(_) | None => Ok(()),
+        }
     }
 
     async fn resize(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
@@ -90,6 +110,7 @@ impl TartRuntime {
             program: program.to_path_buf(),
             arguments,
             path: self.run_path(),
+            home: self.settings.tart_home.clone(),
             has_softnet: network.has_softnet(),
         };
         let started = self.runs.start(&*self.host.files, id, &order, &self.services, cancel);

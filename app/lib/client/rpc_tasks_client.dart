@@ -1,25 +1,22 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 import '../rpc/rpc_channel.dart';
-import '../rpc/rpc_failure.dart';
 import '../schema/tasks.dart';
 import 'rpc_ask.dart';
 import 'tasks_client.dart';
 
-/// The tasks of a daemon. It lists, runs, stops, switches and saves them. What it cannot do yet is not in its [abilities],
-/// and fails with [DaemonTooOld].
+/// The tasks of a daemon. What an older one cannot do is not in its [abilities].
 final class RpcTasksClient implements TasksClient {
   /// Creates a client that calls over [_channel].
   const RpcTasksClient(this._channel);
 
   final RpcChannel _channel;
 
-  /// The method that a daemon needs for each kind of work. No daemon has the last two yet, so they are not in
-  /// [RpcMethod].
-  static final _methods = {
-    TaskWork.save: RpcMethod.taskSave.raw,
-    TaskWork.analyze: 'task_analyze',
-    TaskWork.check: 'task_check',
+  /// The method that a daemon needs for each kind of work.
+  static const _methods = {
+    TaskWork.save: RpcMethod.taskSave,
+    TaskWork.analyze: RpcMethod.taskAnalyze,
+    TaskWork.check: RpcMethod.taskCheck,
   };
 
   /// Goes by the methods that the daemon names. It is never tried, because that would change something.
@@ -29,7 +26,7 @@ final class RpcTasksClient implements TasksClient {
     final known = reply.capabilities ?? const [];
     return {
       for (final MapEntry(key: work, value: method) in _methods.entries)
-        if (known.contains(method)) work,
+        if (known.contains(method.raw)) work,
     };
   }
 
@@ -57,13 +54,29 @@ final class RpcTasksClient implements TasksClient {
   );
 
   @override
-  Future<void> save(TaskSaveRequest request) => _channel.call(RpcMethod.taskSave, payload: request.toJson());
+  Future<ConfigEditReplyOutcome> save(TaskSaveRequest request) => _channel.ask(
+    RpcMethod.taskSave,
+    // A daemon from before the revisions answers without a payload when it has saved.
+    (json) => json == null ? ConfigEditReplyOutcome.saved : TaskSaveReply.fromJson(json).outcome,
+    payload: request.toJson(),
+  );
 
   @override
   Future<TaskPreviewReply> preview(TaskPreviewRequest request) =>
       _channel.ask(RpcMethod.taskPreview, TaskPreviewReply.fromJson, payload: request.toJson());
 
-  /// Every other method: they all return futures.
   @override
-  Future<Never> noSuchMethod(Invocation invocation) async => throw const DaemonTooOld();
+  Future<TaskAnalyzeReply> analyze(String path) =>
+      _channel.ask(RpcMethod.taskAnalyze, TaskAnalyzeReply.fromJson, payload: TaskAnalyzeRequest(path: path).toJson());
+
+  @override
+  Future<String> check(TaskCheckRequest request) async =>
+      (await _channel.ask(RpcMethod.taskCheck, TaskCheckReply.fromJson, payload: request.toJson())).id;
+
+  @override
+  Future<TaskCheckResult?> checkReport(String id) async => (await _channel.ask(
+    RpcMethod.taskCheckReport,
+    TaskCheckReportReply.fromJson,
+    payload: TaskRunIdRequest(id: id).toJson(),
+  )).report;
 }

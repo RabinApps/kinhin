@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use kinhin_bootstrap::HOST_MARKER;
+use kinhin_bootstrap::{HOST_MARKER, bitbucket_guest_platform};
 use kinhin_domain::HostOs;
 
 /// The label every runner has that is not Bitbucket's own, and every step that wants one.
@@ -35,15 +35,7 @@ fn platform(pool: &[String], account: &[String], os: HostOs) -> &'static str {
     if pool.iter().any(|label| label == HOST_MARKER) {
         return if os == HostOs::Linux { "linux.shell" } else { "macos" };
     }
-    let is_linux = |label: &String| {
-        let label = label.to_lowercase();
-        matches!(&*label, "kinhin-container" | "kinhin-docker" | "linux" | "linux.shell")
-    };
-    if pool.iter().chain(account).any(is_linux) {
-        "linux.shell"
-    } else {
-        "macos"
-    }
+    bitbucket_guest_platform(&[pool, account].concat())
 }
 
 /// The labels a runner registers with: the two every step needs, those of the account and those of its pool. `os` is the

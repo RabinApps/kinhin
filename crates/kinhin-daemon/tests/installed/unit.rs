@@ -23,7 +23,7 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
-ExecStart=\"/usr/local/bin/kinhin-rs\" daemon
+ExecStart=\"/usr/local/bin/kinhin\" daemon
 Restart=always
 RestartSec=5
 KillMode=process
@@ -101,8 +101,7 @@ async fn a_step_that_fails_ends_the_install_and_says_why() {
     let error = world.install(BINARY, TartHome::Unknown).await.unwrap_err();
     assert_eq!(
         error.to_string(),
-        "launchctl bootstrapped the daemon but it is not healthy: systemctl --user enable kinhin.service: Failed to \
-         connect to bus"
+        "systemd did not start the daemon: systemctl --user enable kinhin.service: Failed to connect to bus"
     );
     // Swift leaves the unit there, and the daemon looks installed.
     assert!(!world.service().is_installed());

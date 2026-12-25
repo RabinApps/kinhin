@@ -82,6 +82,7 @@ fn the_documented_envelopes_round_trip() {
         id: 7,
         method: RpcMethod::Stop,
         payload: None,
+        without_commands: None,
     };
     assert_eq!(
         serde_json::to_string(&bare).unwrap(),

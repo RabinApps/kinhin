@@ -3,7 +3,9 @@
 use std::sync::atomic::Ordering;
 
 use kinhin_daemon::Error;
-use kinhin_schema::rpc::RpcMethod;
+use kinhin_domain::Runtime;
+use kinhin_schema::rpc::{FleetStatus, RpcMethod, VmPhase};
+use kinhin_testkit::runtime::RuntimeOperation;
 
 use crate::world::{CONFIG, Running, World};
 
@@ -122,20 +124,45 @@ async fn the_status_says_that_the_file_is_not_in_use() {
     // One that is good only waits to be loaded.
     world.configure(&format!("{CONFIG}poll_interval: 30\n"));
     assert_eq!(problem().await, <[&str; 0]>::default());
+    assert_eq!(daemon.status().await.config_changed, Some(true));
 
     // The file is good, but the forge refuses its account. Only the reload can know that.
     world.refuse("the token was refused");
     reload(&daemon).await.unwrap_err();
     assert_problem("restart failed: ").await;
     assert_problem("the token was refused").await;
+    assert_eq!(daemon.status().await.config_changed, Some(true));
     reload(&daemon).await.unwrap();
     assert_eq!(problem().await, <[&str; 0]>::default());
+    assert_eq!(daemon.status().await.config_changed, Some(false));
 
     // A status is there also when nobody can look at the file.
     world.configure(&format!("{CONFIG}poll_interval: 31\n"));
     world.outside.panics.store(true, Ordering::SeqCst);
     assert_eq!(problem().await, <[&str; 0]>::default());
     world.outside.panics.store(false, Ordering::SeqCst);
+    daemon.end().await.unwrap();
+}
+
+/// As in Swift, the daemon does not take a file over by itself. A runner goes on when a client asks for it.
+#[tokio::test]
+async fn a_changed_file_waits_for_the_reload_which_ends_no_runner() {
+    let world = World::new();
+    world.wait_for_jobs(1);
+    let daemon = world.start().await;
+    let is_there = |status: &FleetStatus| status.records.iter().any(|record| record.phase == VmPhase::Ready);
+    let status = daemon.until_status("a runner", is_there).await;
+    assert_eq!(status.config_changed, Some(false));
+    let instances = async || world.outside.runtime.existing_instance_ids().await.unwrap();
+    let before = instances().await;
+    world.configure(&format!("{CONFIG}poll_interval: 30\n"));
+    let status = daemon.status().await;
+    assert_eq!((status.config_changed, status.poll_interval), (Some(true), Some(20)));
+    reload(&daemon).await.unwrap();
+    let status = daemon.status().await;
+    assert_eq!((status.config_changed, status.poll_interval), (Some(false), Some(30)));
+    assert_eq!(instances().await, before);
+    assert_eq!(world.outside.runtime.control().count(RuntimeOperation::Teardown), 0);
     daemon.end().await.unwrap();
 }
 

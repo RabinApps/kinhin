@@ -74,6 +74,7 @@ impl World {
             attempts: 1,
             exit_code: None,
             reason,
+            waiting_for: None,
             artifacts: Vec::new(),
         };
         self.table.finished("t", Some(&run));

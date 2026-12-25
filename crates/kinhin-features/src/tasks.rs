@@ -24,7 +24,7 @@ mod timetable;
 pub use analyze::{Images, NeededTool, Proposal, ProposalWarning, SourceError, SourceProblem, analyze};
 pub use check::{CHECK_TIMEOUT, CheckReport, CheckedTool, GivenSecrets, ToolState};
 pub use docker::{DockerExecutor, DockerPlace, DockerSource, image_reference};
-pub use executor::{Attempt, Execution, Executor, LostError, StartError, TaskSecrets};
+pub use executor::{Attempt, Execution, Executor, LostError, Note, StartError, TaskSecrets};
 #[cfg(windows)]
 pub use host::supervise_task;
 pub use host::{HostExecutor, TASK_SUPERVISOR_ARGUMENT};

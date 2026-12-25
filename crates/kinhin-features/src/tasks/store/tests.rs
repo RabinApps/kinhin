@@ -42,6 +42,7 @@ fn run(id: &str) -> RunRecord {
         attempts: 1,
         exit_code: None,
         reason: None,
+        waiting_for: None,
         artifacts: Vec::new(),
     }
 }

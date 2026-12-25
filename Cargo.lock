@@ -1213,6 +1213,8 @@ name = "kinhin-cli"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
  "clap",
  "kinhin-config",
  "kinhin-core",
@@ -1225,6 +1227,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -1257,7 +1260,9 @@ dependencies = [
  "aes-gcm",
  "apple-native-keyring-store",
  "async-trait",
+ "aws-lc-rs",
  "base64 0.23.1",
+ "flate2",
  "getrandom 0.4.4",
  "hkdf",
  "jiff",
@@ -1269,11 +1274,14 @@ dependencies = [
  "percent-encoding",
  "proptest",
  "regex",
+ "reqwest",
  "rustix",
  "security-framework",
+ "serde",
  "serde_json",
  "sha2",
  "sysinfo",
+ "tar",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
@@ -1282,6 +1290,7 @@ dependencies = [
  "windows-native-keyring-store",
  "windows-version",
  "winsafe",
+ "wiremock",
 ]
 
 [[package]]

@@ -228,6 +228,13 @@
     "subtitle": "Esegue l’attività una volta sul suo runner ed elenca gli strumenti trovati. È un’esecuzione reale, senza nuovi tentativi.",
     "button": "Verifica",
     "running": "Verifica sul runner…",
+    "silent": "Il daemon non dice come procede la verifica, che forse è ancora in corso: {reason}",
+    "cancel": "Annulla verifica",
+    "close": {
+      "title": "Interrompere la verifica?",
+      "message": "Chiudendo il modulo la verifica si interrompe. È un’esecuzione reale, quindi ciò che ha fatto finora resta fatto.",
+      "confirm": "Interrompi e chiudi"
+    },
     "checked": "Controllato alle {time}",
     "never": "Non ancora verificato. Una verifica avvia una volta la VM, il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.",
     "neverMachine": "Non ancora verificato. Una verifica avvia una volta il contenitore o la sandbox dell’attività ed esegue il comando così com’è scritto.",
@@ -335,7 +342,9 @@
       "detected": "rilevato",
       "called": "lo script chiama {command}",
       "origin": "{spec} · {source}",
-      "noTools": "Nessuno strumento rilevato; il comando qui sotto è un punto di partenza."
+      "noTools": "Nessuno strumento rilevato; il comando qui sotto è un punto di partenza.",
+      "replaced": "L’origine ha sostituito ciò che avevi impostato: {fields}.",
+      "putBack": "Ripristina i miei valori"
     },
     "task": "Attività",
     "masked": "Ciò che sembra una credenziale è nascosto qui come [REDACTED]. Ciò che lasci com’è mantiene il suo valore.",

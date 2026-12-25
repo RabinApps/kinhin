@@ -286,7 +286,6 @@ fn a_fleet_without_room_says_so() {
 #[test]
 fn what_apple_containers_cannot_do_yet_is_refused_by_name() {
     let refused = |more: &str| load(more).unwrap_err().0;
-    let routes = "routes: [{pattern: acme/web, runtime: tart}]";
     let cache = "container.docker with a cache (write docker: {cache: false})";
     for (more, expected) in [
         (PLAIN.replace("cpus: 4", "docker: true"), vec![cache]),
@@ -295,20 +294,8 @@ fn what_apple_containers_cannot_do_yet_is_refused_by_name() {
             vec![cache],
         ),
         (
-            format!("{PLAIN}runtimes: {{default: appleContainer, {routes}}}"),
-            vec!["Tart VMs (runtimes.tart.enabled)", "runtimes.routes to a VM"],
-        ),
-        (
-            format!("{PLAIN}runtimes: {{}}"),
-            vec!["Tart VMs (runtimes.tart.enabled)", "runtimes.default"],
-        ),
-        (
             format!("{PLAIN}runtimes: {{default: appleContainer, {NO_TART}, budget: {{tart: 0.5}}}}"),
             vec!["runtimes.budget"],
-        ),
-        (
-            String::new(),
-            vec!["a fleet without docker:", "Tart VMs (runtimes.tart.enabled)"],
         ),
     ] {
         assert_eq!(refused(&more), expected, "{more}");
@@ -439,4 +426,166 @@ fn the_doctor_shows_the_labels_of_the_default_pool() {
     let config = config(&text, HostOs::MacOs);
     let found = labels::of_container(&config, config.container.as_ref().unwrap());
     assert_eq!(found, ["team", "fast", "kinhin-container"]);
+}
+
+const IMAGE: &str = "labels: [self-hosted, arm64, macos]\nimage: base\nimage_labels: [Big, arm64]\nimage_min_idle: 1\n";
+/// A base that is known to be Linux.
+const LINUX: &str = "base_image: 'ghcr.io/cirruslabs/ubuntu:latest'\n";
+
+/// `RuntimeRoutingTests`, `CapacityTests` and `ToolchainLabelsTests`, for a fleet of VMs.
+#[test]
+fn vms_are_a_pool_of_their_own() {
+    use RuntimeId::Tart;
+    let fleet = settings(IMAGE);
+    let pool = fleet.pools.default();
+    assert_eq!(
+        (pool.runtime, pool.image.as_str(), pool.name.as_deref()),
+        (Tart, "base", None)
+    );
+    assert_eq!(fleet.labels_on(Tart, None).join(" "), "self-hosted arm64 macos Big");
+    assert_eq!((pool.shape, pool.min_idle, pool.disk_gb), (Budget::new(4, 8), 1, 50));
+    let route = fleet.route(IsolationPolicy::default(), pool);
+    assert_eq!((route.image.as_str(), route.container_pool), ("base", None));
+    assert_eq!(fleet.notes, [""; 0]);
+
+    let linux = settings(&format!(
+        "{IMAGE}{LINUX}toolchains: {{specs: [go@1.22.0]}}\nvm: {{disk_gb: 80}}"
+    ));
+    let labels = linux.labels_on(Tart, None).join(" ");
+    assert!(
+        labels.starts_with("self-hosted arm64 Big ") && labels.contains("go-1-22"),
+        "{labels}"
+    );
+    assert_eq!(linux.pools.default().disk_gb, 80);
+    assert_eq!(settings("disk_gb: 7\nvm: {disk_gb: 80}").pools.default().disk_gb, 7);
+    assert_eq!(
+        linux.notes,
+        [
+            "base_image, toolchains and tart: only say how image base is made, and this version makes no Tart images. \
+             Prepare it with the Swift engine: kinhin image prepare"
+        ]
+    );
+}
+
+/// The host has 8 cores and 32 GB to give, and macOS runs two VMs of its own kind.
+#[test]
+fn a_mac_has_room_for_two_macos_vms() {
+    use RuntimeId::{AppleContainer, Docker, Tart};
+    let caps = |more: &str| {
+        let fleet = settings(&format!("max_runners: 50\nvm: {{cpu: 1, memory_gb: 2}}\n{more}"));
+        let cap = |runtime| fleet.shares.caps.get(&runtime).copied();
+        (cap(Tart), cap(AppleContainer).or(cap(Docker)), fleet.bounds.capacity)
+    };
+    assert_eq!(caps(""), (Some(2), None, 2));
+    assert_eq!(caps(LINUX), (Some(8), None, 8));
+    let both = format!("{PLAIN}runtimes: {{default: tart, budget: {{appleContainer: 0.5}}");
+    assert_eq!(caps(&format!("{both}}}")), (Some(2), Some(1), 3));
+    // VMs lend, and never borrow.
+    assert_eq!(caps(&format!("{both}, borrow_idle: true}}")), (Some(2), Some(1), 4));
+    let docker = format!("{DOCKER}runtimes: {{default: docker, budget: {{tart: 0.5}}, borrow_idle: true}}");
+    assert_eq!(caps(&docker), (Some(2), Some(2), 6));
+
+    let full = settings("reserve: {cpu: 64, memory_gb: 1}");
+    assert_eq!(
+        full.notes,
+        ["this machine has no room for a Tart VM: `reserve`, `runtimes.budget` and the size in `vm` leave none"]
+    );
+}
+
+#[test]
+fn a_mac_runs_vms_when_it_has_nothing_else_or_is_told_to() {
+    use RuntimeId::{AppleContainer, Docker, Host, Tart};
+    let runtimes = |more: &str| settings(more).runtimes().collect::<Vec<_>>();
+    assert_eq!(runtimes(""), [Tart]);
+    assert_eq!(runtimes(PLAIN), [AppleContainer]);
+    assert_eq!(runtimes(DOCKER), [Docker]);
+    let routes = "[{pattern: acme/web, runtime: tart}, {pattern: acme/api, runtime: host, consent: true}]";
+    let all = format!("{PLAIN}{DOCKER}runtimes: {{default: docker, routes: {routes}}}");
+    assert_eq!(runtimes(&all), [AppleContainer, Docker, Tart, Host]);
+    let job = |repository: &str| ForgeJob {
+        repository: Some(repository.to_owned()),
+        ..ForgeJob::new("Build")
+    };
+    let fleet = settings(&all);
+    assert_eq!(
+        [fleet.runtime_for(&job("acme/web")), fleet.runtime_for(&job("acme/x"))],
+        [Tart, Docker]
+    );
+    let set = ScaleSet {
+        name: "ci".to_owned(),
+        runner_group: None,
+    };
+    let sets = settings(&format!("{DOCKER}runtimes: {{default: tart}}")).scale_sets(&set);
+    let names: Vec<_> = sets.into_iter().map(|set| set.name).collect();
+    assert_eq!(names, ["ci-docker", "ci-tart"]);
+}
+
+#[test]
+fn what_vms_cannot_do_yet_is_refused_by_name() {
+    let refused = |more: &str| load(more).unwrap_err().0;
+    for (more, expected) in [
+        ("images: [{name: other, labels: [other]}]", "images"),
+        ("warm_pool: 1", "warm_pool"),
+        ("vm: {ephemeral: false}", "vm.ephemeral: false"),
+        ("toolchain_cache_path: /big/cache", "storage"),
+    ] {
+        assert_eq!(refused(more), [expected], "{more}");
+    }
+    let to_apple = "runtimes: {default: tart, routes: [{pattern: acme/web, runtime: appleContainer}]}";
+    let mut unserved = config(&gitea(&format!("{PLAIN}{to_apple}")), HostOs::MacOs);
+    unserved.container = None;
+    let host = HostResources {
+        logical_cores: 10,
+        memory_gb: 36,
+        free_disk_gb: 1_000,
+        arch: HostArch::Arm64,
+    };
+    let found = Settings::on(HostOs::MacOs, &unserved, &host).unwrap_err();
+    assert_eq!(found.0, ["runtimes.routes to an Apple container"]);
+    let own = "tart_path: /opt/tart\ntart_home: /Volumes/big/tart\ntart_softnet: true\nvm: {cpu: 6}\ntart: {linux: \
+               {provision_script: /setup.sh}}";
+    assert!(load(own).is_ok());
+}
+
+/// `StrictRefusalTests` for `oneJobServerInVM`, and `IsolationStampTests` for `softnet`.
+#[test]
+fn a_vm_is_not_a_place_for_every_strict_job() {
+    use RuntimeId::{AppleContainer, Host, Tart};
+    let both = settings(&format!("{PLAIN}runtimes: {{default: tart}}"));
+    let refusals = both.refusals(|_| OneJob::Missing);
+    let refused = [Tart, AppleContainer, Host].map(|runtime| refusals.refuse("main", runtime));
+    assert_eq!(refused, [true, false, true]);
+    let known = both.strict_refusals(|_| true);
+    let (key, why) = &known.entries[0];
+    assert_eq!(key, "accounts.main on tart");
+    assert!(
+        why.contains("only in a strict container, and a job in a VM can be root and read it"),
+        "{why}"
+    );
+    // No container could take them.
+    let alone = settings("").refusals(|_| OneJob::Missing);
+    assert!(alone.refuse_all_of("main"));
+    assert!(!settings("").refusals(|_| OneJob::Held).refuse("main", Tart));
+
+    let bitbucket = "accounts: [{name: main, forge: bitbucket, scope: acme/ci}]\nimage: base";
+    let known = settings(bitbucket).strict_refusals(|_| false);
+    assert!(
+        known.accounts[0].reason.contains("cannot keep for a Tart VM yet"),
+        "{known:?}"
+    );
+
+    let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+    let stamped = |more: &str| {
+        let fleet = settings(more);
+        let mut record = VmRecord::new("kinhin-1", VmPhase::Ready, created);
+        fleet.stamp(&mut record, Some(fleet.pools.default()), &fleet.accounts[0]);
+        (fleet, record)
+    };
+    let (open, plain) = stamped("isolation: shared");
+    let (sealed, behind) = stamped("isolation: shared\ntart_softnet: true");
+    assert_eq!([plain.softnet, behind.softnet], [Some(false), Some(true)]);
+    assert_eq!(stamped("").1.softnet, Some(true));
+    assert!(!sealed.meets_guest_settings(&plain) && sealed.meets_guest_settings(&behind));
+    assert!(open.meets_guest_settings(&behind));
+    assert!(open.route_of(&behind).isolation.requires_softnet && !open.route_of(&plain).isolation.requires_softnet);
 }

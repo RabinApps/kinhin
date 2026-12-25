@@ -329,6 +329,8 @@ Where the app does not do what the Swift app does, on purpose:
 - **Sandbox users in a reset of everything:** the question comes after the plan was made and whenever the plan names them, so a CLI that cannot remove them does not lead to it. The app shows the command that removes them instead of asking for a password.
 - **Consent for tasks as the own user:** while macOS asks for an administrator, the switch waits and says so, and the rest of the app goes on. Someone who says no sees no error.
 - **Empty queue:** no Requeue and Skip. Swift shows them all the time.
+- **A source in New Task:** when it replaces something that the user had set, the form names it and has "Put mine back". It also takes back the consent for a task without isolation. Swift replaces both without a word.
+- **Checks:** a running check has "Cancel check", and closing the form asks and then stops it. In Swift it goes on unseen. The values of secrets stay in the form after a check, because the daemon does not store them for one.
 - **Missing token:** the banner on Fleet has a button to Accounts.
 - **Words on Linux and Windows:** "instance", "container" or "machine" instead of "VM" and "Mac", "terminal" instead of the app Terminal, "system tray" instead of "menu bar". A Mac keeps Swift's words.
   In the code these are the keys that end in `Machine`.

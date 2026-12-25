@@ -4,7 +4,7 @@
 //!
 //! The scripts find out the guest's system themselves, so they also hold the steps for macOS.
 
-use crate::quote::shell_quote;
+use crate::quote::{path_word, shell_quote};
 use crate::template::render;
 
 /// The functions the other scripts here call, such as `kinhin_as USER CMD…`, which runs a command as a runner user.
@@ -21,6 +21,8 @@ const SUDOERS: &str = include_str!("scripts/runner-user/sudoers.sh");
 const TOOLCHAINS: &str = include_str!("scripts/runner-user/toolchains.sh");
 const DIRECTORY: &str = include_str!("scripts/runner-user/directory.sh");
 const TEMPLATE: &str = include_str!("scripts/runner-user/template.sh");
+const TEMPLATE_OR: &str = include_str!("scripts/runner-user/template-or.sh");
+const SHARED_COPY: &str = include_str!("scripts/runner-user/shared-copy.sh");
 const HAND_OVER: &str = include_str!("scripts/runner-user/hand-over.sh");
 const SECRET_FILE: &str = include_str!("scripts/runner-user/secret-file.sh");
 
@@ -37,9 +39,26 @@ pub(crate) struct Directories<'a> {
 /// An agent as the image has it. A copy removes what was there first, and a registration that came with it.
 #[derive(Clone, Copy)]
 pub(crate) struct Template<'a> {
+    /// Where it is. `~/` is the home directory of the script's user.
     pub(crate) path: &'a str,
     /// The program in it, which shows that a copy is whole.
     pub(crate) program: &'a str,
+    /// What fetches the agent when the image does not have it. Without it the script stops there.
+    pub(crate) fallback: Option<&'a str>,
+}
+
+/// Copies the program `from` the home directory of the script's user, which no runner user can enter, `to` a place where
+/// all of them can run it. Nothing when it is there already. Both are paths as in [`Template`].
+pub(crate) fn shared_copy_script(from: &str, to: &str) -> String {
+    if from == to {
+        return String::new();
+    }
+    let values = [
+        ("from", &*path_word(from)),
+        ("contents", &path_word(&format!("{from}/."))),
+        ("to", &path_word(to)),
+    ];
+    render(SHARED_COPY, &values)
 }
 
 /// The user of one runner. Its name only has to be unique within the guest.
@@ -85,12 +104,17 @@ impl RunnerUser {
                 ("copy_toolchains", &render(TOOLCHAINS, &[user])),
             ],
         )];
-        let copy = |Template { path, program }| {
-            let values = [
-                ("directory", directories.agent),
-                ("template", path),
-                ("program", program),
-            ];
+        let copy = |Template {
+                        path,
+                        program,
+                        fallback,
+                    }| {
+            let from = path_word(&format!("{path}/."));
+            let mut copy = format!("$kinhin_sudo cp -a {from} {}/", shell_quote(directories.agent));
+            if let Some(fallback) = fallback {
+                copy = render(TEMPLATE_OR, &[("copy", &copy), ("fallback", fallback)]);
+            }
+            let values = [("directory", directories.agent), ("copy", &copy), ("program", program)];
             render(TEMPLATE, &values)
         };
         steps.extend(directories.template.map(copy));

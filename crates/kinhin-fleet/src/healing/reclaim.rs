@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use kinhin_domain::{Forge, InstanceId, VmRecord};
+use kinhin_domain::{Forge, InstanceId, VmRecord, counted};
 use tokio_util::sync::CancellationToken;
 
 use super::repair::Setback;
@@ -51,18 +51,19 @@ impl Fleet {
             self.wake.notify_one();
         }
         let count = removed.len();
+        let instances = counted(count, "idle instance", "idle instances");
         if let Some(id) = kept {
-            let problem = format!("could not remove {id}; removed {count} idle instance(s)");
+            let problem = format!("could not remove {id}; removed {instances}");
             return Err(Setback::Failed(problem));
         }
         match (count, is_taken) {
             (0, true) => Err(taken()),
             (0, false) => Ok("no idle instances to reclaim".to_owned()),
             (_, true) => Ok(format!(
-                "reclaimed {count} idle instance(s): {}; the fleet has work again, so the rest was left in place",
+                "reclaimed {instances}: {}; the fleet has work again, so the rest was left in place",
                 removed.join(", ")
             )),
-            (_, false) => Ok(format!("reclaimed {count} idle instance(s): {}", removed.join(", "))),
+            (_, false) => Ok(format!("reclaimed {instances}: {}", removed.join(", "))),
         }
     }
 

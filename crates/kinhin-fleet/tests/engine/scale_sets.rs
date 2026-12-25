@@ -22,6 +22,7 @@ scenarios!(
     no_job_is_asked_for_that_nothing_can_run,
     there_is_only_room_where_runners_can_start,
     a_new_token_listens_after_the_old_one_stopped,
+    a_new_token_starts_a_fleet_that_waits_for_it,
     a_stop_does_not_wait_for_a_connection,
 );
 
@@ -194,6 +195,21 @@ async fn a_new_token_listens_after_the_old_one_stopped(mode: Mode) {
     let log = renewed.scale_set.log();
     assert_eq!(log[3..], ["stop main", "stop main"]);
     world.assert_nothing_left().await;
+}
+
+/// It listens once: the start takes the forge that the new token attached.
+async fn a_new_token_starts_a_fleet_that_waits_for_it(mode: Mode) {
+    // An attempt before the token came would listen with the old one.
+    let setup = Setup::new(mode).quick(|timings| timings.retry = Duration::from_hours(1));
+    let world = built(setup.config(TWO));
+    world.connector.failures.lock().unwrap().insert("main", 1);
+    world.engine.start_or_keep_trying().await.unwrap_err();
+    let token = Secret::new("fresh".to_owned());
+    world.engine.replace_token("main", token).await.unwrap();
+    world.until_so("a fleet that runs", |status| status.running).await;
+    until_room(&world, [Some(2), None]).await;
+    assert_eq!(world.forge().scale_set.log(), ["start main"]);
+    world.stop_clean().await;
 }
 
 async fn a_stop_does_not_wait_for_a_connection(mode: Mode) {

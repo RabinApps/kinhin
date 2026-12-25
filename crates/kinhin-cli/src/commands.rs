@@ -2,12 +2,14 @@
 
 mod alerts;
 mod auth;
+mod bundle;
 mod config;
 mod control;
 mod doctor;
 mod eta;
 mod heal;
 mod image;
+mod issue;
 mod reset;
 mod sandbox;
 mod secret;
@@ -17,6 +19,7 @@ mod start;
 mod status;
 mod task;
 mod telemetry;
+mod update;
 
 use kinhin_daemon::{Daemon, SocketDoorway};
 use kinhin_domain::Redactor;
@@ -27,8 +30,8 @@ use crate::output::Output;
 use crate::process::Machine;
 use control::Action;
 
-/// The version the daemon reports.
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version of this program, which the daemon reports too.
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How many log lines are shown when `-n` is no number, and the most there can be.
 const LOG_LINES: (usize, usize) = (50, 5_000);
 
@@ -43,7 +46,10 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Pause(format) => control::run(&machine, Action::Pause, format, output).await,
         Command::Resume(format) => control::run(&machine, Action::Resume, format, output).await,
         Command::Logs { count } => logs(&machine, &count, output),
-        Command::Doctor { format, check_tokens } => doctor::run(machine, format, check_tokens, output).await,
+        Command::Doctor { bundle: Some(file), .. } => bundle::run(machine, file.first(), output).await,
+        Command::Doctor {
+            format, check_tokens, ..
+        } => doctor::run(machine, format, check_tokens, output).await,
         Command::Heal { format, decision: None } => heal::show(machine, format, output).await,
         Command::Heal {
             decision: Some(decision),
@@ -55,6 +61,7 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
             telemetry::run(machine, format.or(own), output).await
         }
         Command::Image { command } => image::run(machine, command, output).await,
+        Command::Issue { print, json } => issue::run(machine, print, json, output).await,
         Command::Alerts { command } => alerts::run(machine, command, output).await,
         Command::Auth { set, command } => auth::run(machine, command.unwrap_or(AuthCommand::Set(set)), output).await,
         Command::Config { force, command } => {
@@ -64,6 +71,11 @@ pub(crate) async fn run(command: Command, machine: Machine, output: &mut Output)
         Command::Reset { scope, yes } => reset::run(machine, scope.as_deref(), yes, output).await,
         Command::Sandbox { command } => sandbox::run(machine, command, output).await,
         Command::Task { command } => task::run(machine, command, output).await,
+        Command::Update(asked) => update::run(machine, asked, output).await,
+        Command::Version => {
+            output.print(&format!("kinhin {VERSION}"));
+            Ok(0)
+        }
         Command::Setup {
             command: SetupCommand::Repair { target },
         } => setup::repair(machine, target, output).await,
@@ -92,17 +104,25 @@ fn logs(machine: &Machine, count: &str, output: &mut Output) -> Result<u8, Failu
         .map_or(usual, |count| usize::try_from(count).unwrap_or(1));
     let count = count.clamp(1, most);
     let redactor = machine.redactor()?;
-    let folder = machine.paths().logs();
-    // A log that is missing or cannot be read is an empty one, as in Swift.
-    let log = std::fs::read(folder.join("kinhin.log")).unwrap_or_default();
-    let log = String::from_utf8_lossy(&log);
-    let mut newest: Vec<_> = log.lines().rev().filter(|line| !line.is_empty()).take(count).collect();
-    newest.reverse();
+    let newest = newest_lines(machine, count);
     if newest.is_empty() {
-        output.print(&format!("no log lines yet; logs live at {}", folder.display()));
+        output.print(&format!(
+            "no log lines yet; logs live at {}",
+            machine.paths().logs().display()
+        ));
     }
     for line in newest {
-        output.print(&redactor.redact(line));
+        output.print(&redactor.redact(&line));
     }
     Ok(0)
+}
+
+/// The last lines of the log file. A log that is missing or cannot be read is an empty one, as in Swift.
+fn newest_lines(machine: &Machine, count: usize) -> Vec<String> {
+    let log = std::fs::read(machine.paths().logs().join("kinhin.log")).unwrap_or_default();
+    let log = String::from_utf8_lossy(&log);
+    let newest = log.lines().rev().filter(|line| !line.is_empty()).take(count);
+    let mut newest: Vec<_> = newest.map(ToOwned::to_owned).collect();
+    newest.reverse();
+    newest
 }

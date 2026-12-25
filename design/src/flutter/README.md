@@ -12,6 +12,7 @@ node design/src/flutter/build.mjs "Settings launch" # the Launch card in every s
 node design/src/flutter/build.mjs "Connection banners" "Settings daemon" # the app without a daemon, at 1000, 650 and 350
 node design/src/flutter/build.mjs "Isolation / " "Tasks / Cannot run" # what the daemon cannot check, refuses or cannot run
 node design/src/flutter/build.mjs "Isolation / Waiting" "Runtimes / Apple" # what newer daemons answer
+node design/src/flutter/build.mjs "Sheet / New Task from" "Sheet / Check" "Confirm / Stop" # a source and a check in the form of a task
 openpencil lint design/kinhin-flutter.fig
 ```
 
@@ -26,6 +27,7 @@ layout, components and copy on every OS; only the window chrome (control side, t
 `setup.js` setup step 2 once the tools are there,
 `unchecked.js` what the daemon cannot check, save or run, and an account that `strict` refuses,
 `answers.js` what newer daemons answer: Apple container beside Docker, the command that removes the sandbox users, a consent that
-waits, a paused fleet, words on Linux. The width classes and the 350 × 500 minimum are in
+waits, a paused fleet, words on Linux,
+`checks.js` a task made from a source, and its check in every state. The width classes and the 350 × 500 minimum are in
 [flutter-design.md](../../../docs/plans/rust-flutter/flutter-design.md). Monospace text is Roboto Mono, which the CLI downloads; offline, register the font in the CLI's
 `BUNDLED_FONTS` as `design/src/headless-fonts.py` does for SF Pro.

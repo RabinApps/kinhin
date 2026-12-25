@@ -104,7 +104,7 @@ impl Fleet {
         }
         *seen = since(seen, unknown, now);
         let names = seen.keys().map(|(_, id)| id.as_str()).collect::<Vec<_>>().join(", ");
-        let alert = format!("unmanaged instance(s) with no record: {names} (removed if they stay unclaimed)");
+        let alert = format!("instances of kinhin without a record: {names} (removed if they stay unclaimed)");
         self.board.alert("orphans", (!seen.is_empty()).then_some(alert));
         let grace = self.parts.timings.orphan;
         for (runtime, id) in overdue(seen, grace, now) {

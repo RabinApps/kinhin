@@ -135,7 +135,7 @@ async fn root_on_a_mac_looks_after_the_sandbox_users() {
     world.redactor = || Err(regex::Error::Syntax("no such class".to_owned()));
     let refused = world.run(&["sandbox", "setup"]).await;
     assert!(refused.stderr.contains("cannot mask credentials"), "{}", refused.stderr);
-    world.executable = || Err(std::io::ErrorKind::NotFound.into());
+    world.executable = std::sync::Arc::new(|| Err(std::io::ErrorKind::NotFound.into()));
     assert_ne!(world.run(&["sandbox", "setup"]).await.code, 0);
 }
 

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use kinhin_config::IdleReclaim;
-use kinhin_domain::{RuntimeHealth, RuntimeId, VmPhase, VmRecord};
+use kinhin_domain::{RuntimeHealth, RuntimeId, VmPhase, VmRecord, counted};
 use kinhin_plan::cadence::IDLE_INTERVAL;
 use kinhin_plan::healing::{Evidence, IdleClock, Signal, SignalKind, is_auth_failure};
 use tokio::time::Instant;
@@ -128,8 +128,8 @@ impl Fleet {
             lock(&self.healer.probes).idle = IdleClock::default();
             return None;
         }
-        let minutes = grace / 60;
-        let detail = format!("the fleet has been idle for {minutes} minute(s); idle instances can be reclaimed");
+        let minutes = counted(grace / 60, "minute", "minutes");
+        let detail = format!("the fleet has been idle for {minutes}; idle instances can be reclaimed");
         self.is_idle(true).then(|| Signal::new(SignalKind::FleetIdle, detail))
     }
 

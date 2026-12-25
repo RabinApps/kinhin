@@ -15,9 +15,9 @@ use tempfile::TempDir;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
-use super::init_image;
+use super::{build_failure, init_image};
 use crate::tool::Tool;
-use crate::{Error, Host};
+use crate::{Error, Host, Services};
 
 const REPOSITORY: &str = "kinhin-firewall";
 /// The repository of the init image that strict Apple containers start with.
@@ -30,6 +30,8 @@ const SOURCES: [(&str, &str); 4] = [
     ("main.go", include_str!("../../../../firewall/main.go")),
 ];
 const INSPECT_TIMEOUT: Duration = Duration::from_mins(1);
+/// How many characters of the cause of a failed build are shown. It ends with what matters.
+const CAUSE: usize = 300;
 /// The first build downloads the Go toolchain and the modules.
 const BUILD_TIMEOUT: Duration = Duration::from_mins(15);
 
@@ -168,7 +170,26 @@ async fn build(
     }
     arguments.extend(["--tag", tag, &directory]);
     let result = tool.run(&tool.command(arguments, BUILD_TIMEOUT), cancel).await?;
-    require(tool, &result, &format!("building {tag}"))
+    require_built(tool, &result, tag)
+}
+
+/// The error for a failed build is one line, because it is shown with a run or a runner. The rest is in the log.
+fn require_built(tool: &Tool, result: &ShellResult, tag: &str) -> Result<(), RuntimeError> {
+    if result.succeeded() {
+        return Ok(());
+    }
+    let Services { log, redactor, .. } = tool.services();
+    let output = format!("{}\n{}", result.stdout.trim(), result.stderr.trim());
+    // The log masks what it is given.
+    log.error("firewall", &format!("building {tag} failed:\n{}", output.trim()));
+    let cause = match build_failure::cause(result) {
+        Some(cause) => redactor.tail(cause, CAUSE),
+        None => format!("exit {}", result.exit_code),
+    };
+    Err(Error::Firewall(format!(
+        "building {tag} failed: {cause} (kinhin's log has the whole output)"
+    ))
+    .into())
 }
 
 /// The error that says that `what` failed, when it did.

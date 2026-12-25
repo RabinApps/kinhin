@@ -3,13 +3,13 @@
 //! [`registration_script`] builds what turns a guest into a forge's runners; [`gitea_runner_install_script`],
 //! [`github_runner_install_script`], [`gitlab_runner_install_script`], [`buildkite_agent_install_script`],
 //! [`azure_agent_install_script`], [`bitbucket_runner_install_script`] and [`container`] build what goes into a Linux
-//! container image, and what runs before a registration. The text is the one the Swift engine sends, byte for byte: the
+//! container image, and what runs before a registration; [`vm`] has what runs before one in a Tart VM. The text is the one the Swift engine sends, byte for byte: the
 //! files in `src/scripts/`, with the values filled in.
 //!
 //! The machine itself takes no script: [`host_registration`] gives the programs to run there, and [`gitea_runner_asset`]
 //! names the one to install first.
 //!
-//! Ported so far: every forge in Linux containers, and Gitea, Forgejo, GitHub, GitLab and Bitbucket on the
+//! Ported so far: every forge in Linux containers and Tart VMs, and Gitea, Forgejo, GitHub, GitLab and Bitbucket on the
 //! machine itself. Everything else is a
 //! [`BootstrapError::NotPorted`].
 //!
@@ -24,6 +24,7 @@ mod error;
 mod gitea;
 mod github;
 mod gitlab;
+mod guest;
 mod host;
 mod quote;
 mod registration;
@@ -32,12 +33,13 @@ mod template;
 pub mod toolchains;
 mod user_agents;
 mod version;
+pub mod vm;
 
 pub use azure::{AZURE_NOT_HELD_EXIT, AZURE_RELEASE_SCRIPT, azure_agent_install_script};
 pub use bitbucket::{
     BITBUCKET_LOG_HEADER, BITBUCKET_RUNNER_DIGEST, BITBUCKET_RUNNER_DOWNLOADS, BITBUCKET_STEP_COMPLETED,
     BITBUCKET_STEP_FINISHED, BITBUCKET_STEP_LINES, BITBUCKET_STEP_STARTED, BitbucketRunnerParts,
-    bitbucket_runner_install_script, bitbucket_runner_parts,
+    bitbucket_guest_platform, bitbucket_runner_install_script, bitbucket_runner_parts,
 };
 pub use buildkite::{buildkite_agent_install_script, buildkite_tags};
 pub use error::BootstrapError;

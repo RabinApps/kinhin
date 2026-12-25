@@ -106,7 +106,7 @@ pub enum Error {
     #[error("Tart VMs only run on a Mac")]
     TartNeedsMac,
     /// A VM has to be kept off the network of the Mac, and the tool for it is not there.
-    #[error("softnet was not found, and {0} needs it; run `kinhin setup repair tart`")]
+    #[error("softnet was not found, and {0} needs it; install it with: brew install openai/tools/softnet")]
     SoftnetMissing(&'static str),
     /// Nobody knows which addresses a strict VM has to be kept away from, so it does not start.
     #[error("isolation: strict: this Mac's addresses cannot be read, so the VM cannot be kept away from them: {0}")]
@@ -125,8 +125,19 @@ pub enum Error {
         /// Why not.
         reason: String,
     },
-    /// The runners of one VM have to be kept apart by scripts that are not here yet.
-    #[error("{0}: this version cannot keep several runners in one Tart VM apart. Set runners_per_vm: 1 for this fleet")]
+    /// The image that VMs are cloned from is not on this Mac, and this engine does not make it.
+    #[error(
+        "the Tart image {0} is not on this Mac, and this version cannot make it. Prepare it with the Swift engine \
+         (kinhin image prepare), or set `image:` to one that `tart list` shows"
+    )]
+    NoTartImage(String),
+    /// The disk that `tart_home` names is not connected.
+    #[error("tart_home: {} is not there, so no VM was made. Connect that disk, or change tart_home", .0.display())]
+    TartHomeAway(PathBuf),
+    /// Strict runners of one VM have to be kept apart by scripts that are not here yet.
+    #[error(
+        "{0}: this version cannot keep several strict runners in one Tart VM apart. Set runners_per_vm: 1 for this fleet"
+    )]
     SharedVm(InstanceId),
     /// Tart's cache was left as it is, because something may still fill it.
     #[error("skipped: {0}")]

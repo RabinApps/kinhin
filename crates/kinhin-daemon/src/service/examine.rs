@@ -65,7 +65,11 @@ impl Service {
     pub(super) async fn doctor(&self, check_tokens: bool) -> Result<Answer, Refusal> {
         let gap = self.gap();
         // Without a fleet the gap says what is wrong with the file.
-        let problem = if gap.is_none() { self.file_problem().await } else { None };
+        let problem = if gap.is_none() {
+            self.file_state().await.problem
+        } else {
+            None
+        };
         Answer::with(&self.workshop.look_around(gap, problem, check_tokens).await?)
     }
 
@@ -77,11 +81,12 @@ impl Service {
     }
 }
 
-/// The runtimes of this engine on `os`. Tart is not offered: no job could use it yet.
+/// The runtimes of this engine on `os`.
 fn runtimes(os: HostOs) -> Vec<rpc::RuntimeId> {
     let mut runtimes = vec![rpc::RuntimeId::Docker, rpc::RuntimeId::Host];
     if os == HostOs::MacOs {
         runtimes.insert(0, rpc::RuntimeId::AppleContainer);
+        runtimes.push(rpc::RuntimeId::Tart);
     }
     runtimes
 }
@@ -138,6 +143,7 @@ impl Workshop {
             .await;
         let container = config.config().and_then(used_container);
         let container = self.outside.examine_container(container).await;
+        let tart = self.outside.examine_tart(config.config()).await;
         let isolation = match config.config().zip(isolation) {
             Some((config, found)) => self.examine_isolation(config, found, &docker).await,
             None => IsolationFindings::default(),
@@ -159,6 +165,7 @@ impl Workshop {
             file_problem,
             docker,
             container,
+            tart,
             isolation,
             tokens,
             token_checks,
@@ -271,10 +278,11 @@ mod tests {
     }
 
     #[test]
-    fn only_a_mac_has_apple_containers() {
+    fn only_a_mac_has_apple_containers_and_vms() {
         let (docker, host) = (rpc::RuntimeId::Docker, rpc::RuntimeId::Host);
         assert_eq!(runtimes(HostOs::Linux), [docker.clone(), host.clone()]);
         assert_eq!(runtimes(HostOs::Windows), runtimes(HostOs::Linux));
-        assert_eq!(runtimes(HostOs::MacOs), [rpc::RuntimeId::AppleContainer, docker, host]);
+        let (apple, tart) = (rpc::RuntimeId::AppleContainer, rpc::RuntimeId::Tart);
+        assert_eq!(runtimes(HostOs::MacOs), [apple, docker, host, tart]);
     }
 }

@@ -46,7 +46,7 @@ function Expect($code, $allowed, $text) {
 }
 
 # The command, found on the PATH that a new terminal has.
-function Cli([string[]]$arguments) {
+function Run-Kinhin([string[]]$arguments) {
     $kept = $env:Path
     try {
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -61,7 +61,7 @@ function Launch($program, $arguments) {
     (Start-Process $program -PassThru @options).Id
 }
 function Lives($id) { $null -ne (Get-Process -Id $id -ErrorAction SilentlyContinue) }
-function Answers { (Cli @('status', '--json')) -match '"daemonRunning": true' }
+function Answers { (Run-Kinhin @('status', '--json')) -match '"daemonRunning": true' }
 
 $appId = $null
 $daemonId = $null
@@ -85,7 +85,7 @@ try {
     Check (-not (Test-Path $data)) 'the install made files of the user'
     Ok 'nothing was started'
     Check ((PathEntries) -eq 1) "the PATH has $(PathEntries) entries: $(MachinePath)"
-    $said = (Cli @('--version')).Trim()
+    $said = (Run-Kinhin @('--version')).Trim()
     Check ($said.Split(' ')[-1] -eq $Version) "the CLI says '$said', not $Version"
     Ok "$said, from the PATH"
     $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
@@ -108,7 +108,7 @@ try {
     Expect (Installer '/i' $Failing) @(1603) 'the upgrade that must fail'
     Check ((Entries).Count -eq 1 -and (Entries)[0].DisplayVersion -eq $installed) 'a failed upgrade changed the installed version'
     Check ((PathEntries) -eq 1 -and (Test-Path $shortcut)) 'a failed upgrade took the PATH or the start menu'
-    Check ((Cli @('--version')).Trim() -eq $said) 'the CLI is broken after a failed upgrade'
+    Check ((Run-Kinhin @('--version')).Trim() -eq $said) 'the CLI is broken after a failed upgrade'
     Check ((Lives $appId) -and (Lives $daemonId) -and (Answers)) 'a failed upgrade ended the app or the daemon'
     Ok "a failed upgrade leaves $installed, and what runs"
 

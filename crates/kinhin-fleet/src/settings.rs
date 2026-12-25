@@ -10,7 +10,7 @@ mod unsupported;
 
 use std::time::Duration;
 
-use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdates, Route};
+use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdates, Route, Tart};
 use kinhin_core::host::{HostResources, OS};
 use kinhin_domain::{
     BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform, RepoRoute, RuntimeId,
@@ -38,6 +38,15 @@ pub struct AccountSettings {
     pub(crate) has_host_route: bool,
 }
 
+/// What the guests get, whatever job they are for. `strict` knows better.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Guests {
+    sandbox: bool,
+    runner_user_sudo: bool,
+    /// Every VM reaches the internet only.
+    softnet: bool,
+}
+
 /// Everything the engine takes from the config and the machine: the pools of containers that
 /// serve the accounts, and the machine itself for the jobs that a route sends there.
 #[derive(Clone, Debug, PartialEq)]
@@ -57,8 +66,7 @@ pub struct Settings {
     pub(crate) host: Option<HostPool>,
     routes: Vec<Route>,
     pub(crate) boot_timeout: Duration,
-    sandbox: bool,
-    runner_user_sudo: bool,
+    guests: Guests,
     /// How many runners each instance gets.
     pub(crate) runners: i64,
     pub(crate) bounds: Bounds,
@@ -110,8 +118,12 @@ impl Settings {
             routes,
             fleet_labels: config.fleet.labels.clone(),
             boot_timeout: Duration::from_secs(u64::try_from(config.guest.boot_timeout).unwrap_or(0)),
-            sandbox: config.guest.runner_sandbox,
-            runner_user_sudo: config.guest.runner_user_sudo,
+            guests: Guests {
+                sandbox: config.guest.runner_sandbox,
+                runner_user_sudo: config.guest.runner_user_sudo,
+                // Without VMs nobody asks.
+                softnet: config.guest.softnet && pools.on(RuntimeId::Tart).next().is_some(),
+            },
             runners: runners(&accounts, config.fleet.runners_per_vm),
             bounds: Bounds {
                 min_runners: config.fleet.min_runners,
@@ -159,6 +171,11 @@ impl Settings {
         docker.next().map(|pool| pool.image.as_str()).unwrap_or_default()
     }
 
+    /// Whether a VM for jobs that need `mode` reaches the internet only. A container has other means.
+    pub(crate) fn has_softnet(&self, runtime: RuntimeId, mode: IsolationMode) -> bool {
+        runtime == RuntimeId::Tart && (self.guests.softnet || mode == IsolationMode::Strict)
+    }
+
     /// The pool that `record`'s container is from.
     pub(crate) fn pool_of(&self, record: &VmRecord) -> &Pool {
         self.pools.of(runtime_of(record), record.pool.as_deref())
@@ -171,9 +188,9 @@ impl Settings {
 
     /// The same for a new instance from `pool`.
     pub(crate) fn route(&self, isolation: IsolationPolicy, pool: &Pool) -> RepoRoute {
-        let sandbox = self.sandbox && isolation.mode != IsolationMode::Strict;
+        let sandbox = self.guests.sandbox && isolation.mode != IsolationMode::Strict;
         RepoRoute {
-            runner_user_sudo: self.runner_user_sudo && isolation.runner_user_sudo && !sandbox,
+            runner_user_sudo: self.guests.runner_user_sudo && isolation.runner_user_sudo && !sandbox,
             runner_sandbox: sandbox,
             isolation,
             container_pool: pool.name.clone(),
@@ -186,8 +203,10 @@ impl Settings {
     pub(crate) fn meets_guest_settings(&self, record: &VmRecord) -> bool {
         // A runner that is alone and has no sandbox is the guest's own user, who has sudo whatever the setting says.
         let is_shared = record.runners.unwrap_or(self.runners) > 1;
-        let sudo_fits = !is_shared || self.runner_user_sudo || record.runner_sudo == Some(false);
-        (!self.sandbox || record.sandbox == Some(true)) && sudo_fits
+        let sudo_fits = !is_shared || self.guests.runner_user_sudo || record.runner_sudo == Some(false);
+        let softnet_fits =
+            !self.guests.softnet || runtime_of(record) != RuntimeId::Tart || record.softnet == Some(true);
+        (!self.guests.sandbox || record.sandbox == Some(true)) && sudo_fits && softnet_fits
     }
 }
 
@@ -218,10 +237,11 @@ impl AccountSettings {
     }
 }
 
-/// What someone who reads the config would not expect. `image` is not served, which is no reason to refuse a config: it
-/// only names a macOS VM.
+/// What someone who reads the config would not expect. Without Tart `image` is not served, which is no reason to refuse a
+/// config: it only names a macOS VM.
 fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec<String> {
     let image = &config.image.name;
+    let has_tart = pools.on(RuntimeId::Tart).next().is_some();
     let is_emulated = pools
         .iter()
         .any(|pool| pool.is_enabled && pool.platform.is_emulated(arch));
@@ -238,13 +258,29 @@ fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec
              leave none"
                 .to_owned()
         }),
-        (image != DEFAULT_IMAGE)
+        is_full(RuntimeId::Tart).then(|| {
+            "this machine has no room for a Tart VM: `reserve`, `runtimes.budget` and the size in `vm` leave none"
+                .to_owned()
+        }),
+        (has_tart && is_made(config)).then(|| {
+            format!(
+                "base_image, toolchains and tart: only say how image {image} is made, and this version makes no Tart \
+                 images. Prepare it with the Swift engine: kinhin image prepare"
+            )
+        }),
+        (image != DEFAULT_IMAGE && !has_tart)
             .then(|| format!("image: {image} is not used: it is for macOS VMs. Containers run docker.image")),
         (config.uses_host() && config.guest.runner_sandbox).then(|| {
             "runner_sandbox is on, but it is for containers: runners on this machine itself have none".to_owned()
         }),
     ];
     notes.into_iter().flatten().collect()
+}
+
+/// Whether the config says how the Tart image is made.
+fn is_made(config: &Config) -> bool {
+    let image = &config.image;
+    image.base_image.is_some() || image.toolchains.is_some() || config.guest.tart != Tart::default()
 }
 
 /// How many runners each instance gets. A strict container has one, and one strict account is enough for that: the plan

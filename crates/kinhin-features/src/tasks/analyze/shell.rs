@@ -118,7 +118,7 @@ fn is_tool_name(name: &str) -> bool {
 }
 
 /// The environment variables that `script` reads, as it writes them: `$NAME` and `${NAME}`. Only those in capitals: others
-/// are its own.
+/// are its own, and so is `$LASTEXITCODE` of PowerShell.
 pub(super) fn variables(script: &str) -> Vec<String> {
     let mut names = BTreeSet::new();
     for rest in script.split('$').skip(1) {
@@ -126,7 +126,7 @@ pub(super) fn variables(script: &str) -> Vec<String> {
         let is_part = |c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_';
         let length = name.find(|c| !is_part(c)).unwrap_or(name.len());
         let (name, behind) = name.split_at_checked(length).unwrap_or_default();
-        if !name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit()) {
+        if !name.is_empty() && name != "LASTEXITCODE" && !name.starts_with(|c: char| c.is_ascii_digit()) {
             let close = if behind.starts_with('}') { "}" } else { "" };
             names.insert(format!("${open}{name}{close}"));
         }
@@ -185,5 +185,6 @@ mod tests {
             ["$API_TOKEN", "$_A", "${API_TOKEN", "${HOME", "${REPORT_URL}"]
         );
         assert!(variables("echo hi").is_empty());
+        assert!(variables("if ($LASTEXITCODE) { exit $LASTEXITCODE }").is_empty());
     }
 }

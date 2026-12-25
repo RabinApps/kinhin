@@ -8,7 +8,7 @@ use kinhin_domain::{AccountName, ForgeId};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
     self, CredentialDeleteRequest, CredentialSetReply, CredentialSetRequest, CredentialState, CredentialStatusReply,
-    ForgeProbeReply, ForgeProbeRequest, RpcMethod,
+    ForgeProbeCode, ForgeProbeReply, ForgeProbeRequest, RpcMethod,
 };
 
 use crate::world::{CONFIG, Running, World, ask, read};
@@ -46,6 +46,24 @@ async fn end_without_a_trace(world: &World, daemon: Running) {
     assert!(!daemon.logged(SECRET));
     daemon.end().await.unwrap();
     assert!(!world.log_file().contains(SECRET));
+}
+
+/// There is no fleet yet: its config came after the daemon.
+#[tokio::test]
+async fn a_first_start_that_fails_says_why() {
+    let world = World::empty();
+    let daemon = world.start().await;
+    world.configure("accounts: 5\n");
+    let started = daemon.client.command(RpcMethod::Start, None).await;
+    let why = started.unwrap_err().to_string();
+    assert!(why.contains("accounts"), "{why}");
+    world.configure(CONFIG);
+    world.refuse("Gitea did not answer");
+    let problem = set(&daemon.client, &of_account(rpc::ForgeId::Gitea, "gitea", SECRET)).await;
+    let problem = problem.unwrap();
+    assert!(problem.contains("Gitea did not answer"), "{problem}");
+    assert!(daemon.status().await.start_retry_at.is_some());
+    daemon.end().await.unwrap();
 }
 
 #[tokio::test]
@@ -242,6 +260,7 @@ async fn a_probe_lists_what_a_token_sees() {
     *world.outside.repositories.lock().unwrap() = Ok(Some(many));
     let seen = probe(&daemon.client, &target("", Some(SECRET))).await;
     assert_eq!((seen.visible, seen.problem, seen.check), (Some(301), None, None));
+    assert_eq!(seen.code, None);
     let names = seen.repositories.unwrap();
     assert_eq!((names.len(), names[0].as_str()), (300, "acme/0"));
     let (account, token) = world.outside.asked.lock().unwrap().pop().unwrap();
@@ -277,6 +296,7 @@ async fn a_probe_says_why_a_token_is_of_no_use() {
         let answer = probe(&daemon.client, &target("acme/api", Some(token))).await;
         assert!(answer.problem.unwrap().contains(expected));
         assert_eq!((answer.repositories, answer.check, answer.visible), (None, None, None));
+        assert_eq!(answer.code, Some(ForgeProbeCode::NoToken));
     }
     let unknown = ForgeProbeRequest {
         name: "work".to_owned(),
@@ -292,14 +312,43 @@ async fn a_probe_says_why_a_token_is_of_no_use() {
     world.refuse(SECRET);
     let answer = probe(&daemon.client, &target("acme/api", Some(SECRET))).await;
     assert_eq!(answer.problem.as_deref(), Some("401 for [REDACTED]"));
+    assert_eq!(answer.code, Some(ForgeProbeCode::Other));
     let check = answer.check.unwrap();
     assert!(!check.ok && check.message.starts_with("Token check failed: "));
     assert!(!check.message.contains(SECRET), "{}", check.message);
     // A token that may do its work need not be able to list anything.
     let answer = probe(&daemon.client, &target("acme/api", Some(SECRET))).await;
-    assert_eq!((answer.problem, answer.repositories), (None, None));
+    assert_eq!((answer.problem, answer.repositories, answer.code), (None, None, None));
     assert!(answer.check.unwrap().ok);
     end_without_a_trace(&world, daemon).await;
+}
+
+/// Swift's client can only look at the words, which each forge has its own.
+#[tokio::test]
+async fn a_probe_has_a_code_for_the_kind_of_problem() {
+    let world = World::empty();
+    let daemon = world.start().await;
+    *world.outside.repositories.lock().unwrap() = Err("no list".to_owned());
+    for (scope, said, expected) in [
+        ("acme/api", "401", ForgeProbeCode::TokenRefused),
+        ("acme/api", "404", ForgeProbeCode::NotFound),
+        ("acme/api", "who knows", ForgeProbeCode::Other),
+        ("", "401", ForgeProbeCode::TokenRefused),
+        // The scope is one that kinhin made up.
+        ("", "404", ForgeProbeCode::Other),
+    ] {
+        world.refuse(said);
+        let answer = probe(&daemon.client, &target(scope, Some(SECRET))).await;
+        assert_eq!(answer.problem.as_deref(), Some("no list"));
+        assert_eq!(answer.code, Some(expected), "{scope} {said}");
+    }
+    // The scope is not there, although the token sees others.
+    *world.outside.repositories.lock().unwrap() = Ok(Some(vec!["acme/web".to_owned()]));
+    world.refuse("404");
+    let answer = probe(&daemon.client, &target("acme/api", Some(SECRET))).await;
+    assert_eq!((answer.problem, answer.visible), (None, Some(1)));
+    assert_eq!(answer.code, Some(ForgeProbeCode::NotFound));
+    daemon.end().await.unwrap();
 }
 
 /// The rules for a scope and a server are those of the config file.
@@ -332,6 +381,7 @@ async fn a_probe_only_checks_what_the_config_can_have() {
         ..on(rpc::ForgeId::Gitea, "")
     };
     let answer = probe(&daemon.client, &http(None)).await;
+    assert_eq!(answer.code, Some(ForgeProbeCode::InsecureAddress));
     let problem = answer.problem.unwrap();
     assert!(problem.contains("allow_insecure_http: true"), "{problem}");
     assert_eq!(world.outside.asked.lock().unwrap().len(), asked_before);

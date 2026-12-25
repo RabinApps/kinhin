@@ -177,7 +177,7 @@ poll_interval: 10
 
     fn command(&self, arguments: &[&str]) -> Command {
         let path = self.folder.path();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin-rs"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_kinhin"));
         // The rest of the environment stays: the coverage tool passes the name of its file there.
         for (name, _) in std::env::vars_os() {
             let name = name.to_string_lossy();

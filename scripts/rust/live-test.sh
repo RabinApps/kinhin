@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs real jobs with the real `kinhin-rs`: a throwaway Gitea or Forgejo and this machine's Docker
+# Runs real jobs with the real `kinhin`: a throwaway Gitea or Forgejo and this machine's Docker
 # (crates/kinhin-cli/tests/live).
 #
 #   scripts/rust/live-test.sh [test options]    such as `strict` (only that scenario) or `--test-threads=1`

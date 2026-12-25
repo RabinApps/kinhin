@@ -59,7 +59,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `spared` | the instances whose teardown waits because they may run a job, and since when | to copy or replace it |
 /// | `ordered` | the instances a client wants removed, busy or not | to add, find or remove one |
 /// | `refused` | what `isolation: strict` refused at the last look | to replace it |
-/// | `unbuilt` | the container pools without an image, at the last look | to replace it |
+/// | `unbuilt` | the images that are missing, at the last look | to replace it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
 /// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
@@ -188,7 +188,8 @@ impl Fleet {
             (RuntimeId::Docker, &self.parts.runtime),
             (RuntimeId::Host, &self.parts.host),
         ];
-        apple.chain(others)
+        let tart = self.parts.tart.iter().map(|tart| (RuntimeId::Tart, tart));
+        apple.chain(tart).chain(others)
     }
 
     /// Whether it matters that `runtime` does not answer. One that the config does not name may not be installed at all.

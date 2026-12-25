@@ -199,7 +199,7 @@
     "image": "image: {name}",
     "takesNone": "takes no jobs, and its runners drain.",
     "takesNoneMarked": "takes no jobs, and the Default mark applies again when it is back on.",
-    "buildIt": "Not built yet, so its jobs wait. Build it: kinhin image prepare --container --pool {name}",
+    "buildIt": "Not built yet, so its jobs wait. This version of kinhin can't build it; the Swift one for Mac can: kinhin image prepare --container --pool {name}",
     "removeTitle": "Remove container pool “{name}”?",
     "removeMessage": "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk."
   },
@@ -226,7 +226,7 @@
     "image": "Image",
     "baseImage": "Base image",
     "flags": "Run flags (one per line)",
-    "help": "Leave a field blank to use the container: section's value. Run flags take one argument per line. The pool's runners also carry the label kinhin-container-<name>; build its image with kinhin image prepare --container --pool <name>.",
+    "help": "Leave a field blank to use the container: section's value. Run flags take one argument per line. The pool's runners also carry the label kinhin-container-<name>. This version of kinhin can't build a pool's image; the Swift one for Mac can: kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "Enter a pool name.",
       "badName": "A pool name is lowercase letters, digits and inner hyphens, up to 32 characters (it becomes part of a runner label).",

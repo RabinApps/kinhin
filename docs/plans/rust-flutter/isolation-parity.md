@@ -125,17 +125,17 @@ Rust runs jobs in Apple containers on a Mac, with one or several pools. Fakes te
 and `scripts/rust/container-test.sh` passed on a Mac on 2026-12-24. **No Mac has run a real job this way yet.** On Linux and Windows
 `container:` stays refused.
 
-The runtime for Tart is written and tested with a fake `tart`. **No Mac has run it either**, `scripts/rust/tart-test.sh` is there
-for that. The fleet still refuses Tart by name everywhere, in `fleet/settings/unsupported.rs`, because nothing registers a
-runner in a VM yet ([what is left](05-runtimes-images.md#tart-in-rust)). Also refused are, for Apple containers: `docker:` with a
+It runs them in Tart VMs too, macOS and Linux ones. Stand-ins for `tart` and `ssh` tested that. **No Mac has run it either**,
+`scripts/rust/tart-test.sh` is there for that. Some keys are refused by name
+([which](05-runtimes-images.md#tart-in-rust)). Also refused are, for Apple containers: `docker:` with a
 cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust does not
 make or follow their images: `kinhin image prepare --container` of Swift does.
 
 | Rule | Swift (`Runtimes/`) | Rust | On | Mac |
 |---|---|---|---|---|
-| Tart strict: sealed network, only DNS, DHCP | `TartNetwork` | Same, `runtimes/tart/network.rs`. Stronger: no start when the addresses of the Mac cannot be read. Not used by the fleet yet | M | try |
-| Tart strict: pinned SSH host key | `TartRuntime` | Same, `runtimes/tart/pins.rs`. Stronger: a stored key that was changed stops the connection, also when not strict. Not used by the fleet yet | M | try |
-| Tart strict: runners as separate users | `FleetLifecycle+StrictGuest` | Missing. The runtime refuses more than one runner in a VM | M | try |
+| Tart strict: sealed network, only DNS, DHCP | `TartNetwork` | Same, `runtimes/tart/network.rs`. Stronger: no start when the addresses of the Mac cannot be read | M | try |
+| Tart strict: pinned SSH host key | `TartRuntime` | Same, `runtimes/tart/pins.rs`. Stronger: a stored key that was changed stops the connection, also when not strict | M | try |
+| Tart strict: runners as separate users | `FleetLifecycle+StrictGuest` | Missing: one runner in each strict VM. Several `shared` runners in a VM are separate users, as in Swift | M | try |
 | Apple strict: firewall in the init image, probed from inside before a job | `GuestFirewall/` | Same, `runtimes/firewall/init_image.rs`, `runtimes/firewall.rs` | M | try |
 | Apple strict: kernel arguments, own network | `StrictKernelSurface` | Same, `runtimes/firewall/kernel.rs`, `runtimes/networks.rs` | M | try |
 | Apple strict: no `docker: true`, no wider flags | `StrictRefusal` | Same, `runtimes/apple/refusal.rs`, asked by the fleet and again by the runtime | M | try |
@@ -155,7 +155,7 @@ make or follow their images: `kinhin image prepare --container` of Swift does.
 | A wizard learns that `strict` refuses | `StrictRefusal` | Same, `strictRefusal` of `forge_probe` | all | no |
 | Doctor: Apple container | `kinhin doctor` | The rows of the check list, `daemon/doctor/container.rs`. Its section stays in `notChecked` | M | try |
 | Doctor: sandbox user | `kinhin doctor` | Same, `sandboxUser` | M | try |
-| Doctor: command line tools (`clt`), Tart | `kinhin doctor` | Only named in `notChecked` | M | try |
+| Doctor: command line tools (`clt`) | `kinhin doctor` | Only named in `notChecked` | M | try |
 
 ## Weaker than Swift
 

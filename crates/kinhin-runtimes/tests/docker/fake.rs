@@ -20,6 +20,7 @@ pub struct Call {
     pub arguments: Vec<String>,
     pub input: Option<String>,
     pub timeout: Duration,
+    pub tart_home: Option<String>,
 }
 
 impl Call {
@@ -230,6 +231,7 @@ impl CommandRunner for FakeDocker {
             arguments: command.arguments.clone(),
             input: input.map(|bytes| String::from_utf8(bytes).unwrap()),
             timeout: command.timeout,
+            tart_home: command.environment.get("TART_HOME").map(|home| home.expose().clone()),
         };
         self.state.lock().unwrap().calls.push(call.clone());
         let result = match self.planned(&call.line()) {

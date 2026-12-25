@@ -52,6 +52,7 @@ fn attempt(run: &str) -> Attempt {
         number: 2,
         environment: BTreeMap::from([key.clone()]),
         secrets: BTreeMap::from([key]),
+        notes: tokio::sync::mpsc::unbounded_channel().0,
     }
 }
 

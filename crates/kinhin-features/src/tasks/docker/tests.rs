@@ -10,6 +10,8 @@ use kinhin_testkit::os::{Call, FaultyOs};
 use kinhin_testkit::runtime::{FakeRuntime, RuntimeOperation};
 use tempfile::TempDir;
 
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
 use super::*;
 use crate::tasks::samples::{TestClock, date, lines, log, redactor, task};
 
@@ -188,8 +190,18 @@ fn attempt() -> Attempt {
         run: "0a1b2c3d".to_owned(),
         number: 2,
         environment: BTreeMap::from([("KEY".to_owned(), secret("it's"))]),
+        notes: unbounded_channel().0,
         secrets: BTreeMap::from([("BIN".to_owned(), secret("a\\\0b")), ("KEY".to_owned(), secret("it's"))]),
     }
+}
+
+fn attempt_that_is_heard() -> (Attempt, UnboundedReceiver<Note>) {
+    let (notes, told) = unbounded_channel();
+    (Attempt { notes, ..attempt() }, told)
+}
+
+fn notes_of(told: &mut UnboundedReceiver<Note>) -> Vec<Note> {
+    std::iter::from_fn(|| told.try_recv().ok()).collect()
 }
 
 fn ignore(_: &str) {}
@@ -223,7 +235,8 @@ async fn a_task_runs_in_a_closed_container_that_goes_afterwards() {
     let calls = rig.docker.calls.lock().unwrap();
     let commands: Vec<_> = calls.iter().map(|(line, _)| line.as_str()).collect();
     let exec = "exec -i kinhintask-0a1b2c3d-2 /bin/bash -ls";
-    assert_eq!(commands, ["ps --format {{.Names}}", exec, exec]);
+    let look = format!("image inspect {}", firewall_image());
+    assert_eq!(commands, ["ps --format {{.Names}}", &look, exec, exec]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -317,13 +330,17 @@ async fn a_task_waits_for_room() {
     let rig = rig();
     // The database is none of kinhin's instances.
     *rig.docker.names.lock().unwrap() = vec!["kinhin-1\nkinhin-2\n", "kinhin-1\npostgres\n"];
-    let execution = rig.start(attempt()).await.unwrap();
+    let (asked, mut told) = attempt_that_is_heard();
+    let execution = rig.start(asked).await.unwrap();
     assert!(rig.clock.elapsed() >= LOOK_AGAIN);
+    let full = "2 instances are running or about to and this Linux host fits 2";
+    let notes = notes_of(&mut told);
+    assert_eq!(notes, [Note::Waits(full.to_owned()), Note::Goes]);
     execution.destroy().await.unwrap();
 
     *rig.docker.names.lock().unwrap() = vec!["kinhin-1\nkinhintask-2\n"];
-    let why = "no free instance slot: 2 instances are running or about to and this Linux host fits 2";
-    assert_eq!(rig.refusal().await, StartError::Failed(why.to_owned()));
+    let why = format!("no free instance slot: {full}");
+    assert_eq!(rig.refusal().await, StartError::Failed(why));
     let cancel = CancellationToken::new();
     let stopping = async {
         sleep(Duration::from_secs(7)).await;
@@ -331,6 +348,24 @@ async fn a_task_waits_for_room() {
     };
     let (started, ()) = tokio::join!(rig.executor.start(attempt(), &cancel), stopping);
     assert_eq!(started.err(), Some(StartError::Cancelled));
+}
+
+/// It takes minutes, and the log of the run would say nothing all that time.
+#[tokio::test(start_paused = true)]
+async fn the_first_container_says_that_its_firewall_is_built() {
+    let says = Note::Says(BUILDS_FIREWALL.to_owned());
+    for (answer, expected) in [
+        (Answer::Ends(1, "", "No such image"), vec![Note::Goes, says]),
+        (Answer::Ends(0, "[]", ""), vec![Note::Goes]),
+        (Answer::Missing, vec![Note::Goes]),
+    ] {
+        let rig = rig();
+        rig.docker.on("image inspect kinhin-firewall:", answer);
+        let (asked, mut told) = attempt_that_is_heard();
+        let execution = rig.start(asked).await.unwrap();
+        assert_eq!(notes_of(&mut told), expected);
+        execution.destroy().await.unwrap();
+    }
 }
 
 #[tokio::test(start_paused = true)]

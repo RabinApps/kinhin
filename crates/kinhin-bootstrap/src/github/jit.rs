@@ -7,13 +7,19 @@
 use kinhin_domain::RegistrationRequest;
 
 use super::AGENT;
+use super::install::download;
 use crate::BootstrapError;
+use crate::RunnerVersion;
+use crate::guest::Guest;
 use crate::quote::shell_quote;
 use crate::registration::runner_names;
 use crate::runner_user::{Directories, PRELUDE, RunnerUser, SANDBOX, Template};
 use crate::template::render;
 
 const SINGLE: &str = include_str!("../scripts/github/jit.sh");
+const VM: &str = include_str!("../scripts/github/vm-jit.sh");
+/// Fetches the runner for a VM whose image does not have it, which one for a scale set need not.
+const DOWNLOAD: &str = include_str!("../scripts/github/download.sh");
 const ISOLATED: &str = include_str!("../scripts/github/isolated-jit.sh");
 const ISOLATED_START: &str = include_str!("../scripts/github/isolated-jit-start.sh");
 /// What the runner takes the text from.
@@ -31,36 +37,43 @@ pub(super) fn configs<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<&'a s
     runner_names(request).into_iter().map(config_of).collect()
 }
 
-/// The script that starts the runners of a scale set in a Linux container.
-pub(crate) fn container_registration_script(request: &RegistrationRequest<'_>) -> Result<String, BootstrapError> {
+/// The script that starts the runners of a scale set.
+pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Guest) -> Result<String, BootstrapError> {
     let configs: Vec<_> = configs(request)?.into_iter().map(shell_quote).collect();
     let run = shell_quote(RUN);
     match &*configs {
         [config] if !request.route.runner_sandbox => {
             let pid_file = shell_quote(&format!("/var/run/kinhin-{}-r1.pid", request.instance));
+            let template = match guest {
+                Guest::Container => SINGLE,
+                Guest::Vm => VM,
+            };
             Ok(render(
-                SINGLE,
+                template,
                 &[("config", config), ("run", &run), ("pid_file", &pid_file)],
             ))
         }
-        _ => Ok(isolated(request, &configs, &run)),
+        _ => Ok(isolated(request, &configs, &run, guest)),
     }
 }
 
 /// One guest user for each runner. Every directory is ready before the first runner starts, since a runner runs job code
 /// at once.
-fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str) -> String {
+fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str, guest: Guest) -> String {
     let is_sandboxed = request.route.runner_sandbox;
     let start = if is_sandboxed { "kinhin_start" } else { "kinhin_as" };
+    let template = guest.path("actions-runner");
     let (mut users, mut starts) = (Vec::new(), Vec::new());
     for (index, config) in (1..).zip(configs) {
         let user = RunnerUser::new(index);
         let directory = format!("{AGENT}-{index}");
+        let download = (guest == Guest::Vm).then(|| download_script(index, &directory));
         let directories = Directories {
             agent: &directory,
             template: Some(Template {
-                path: AGENT,
+                path: &template,
                 program: "config.sh",
+                fallback: download.as_deref(),
             }),
             // GitHub was told `_work`, which is in the agent's directory.
             work: None,
@@ -92,4 +105,18 @@ fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str) ->
             ("starts", &starts.join("\n")),
         ],
     )
+}
+
+/// Downloads the pinned runner for the system of the guest into the `directory` of runner `index`. Tart only runs on Macs
+/// with Apple silicon, so its VMs have that processor too.
+fn download_script(index: usize, directory: &str) -> String {
+    let version = RunnerVersion::PINNED_GITHUB;
+    let values = [
+        ("version", version.as_str()),
+        ("index", &index.to_string()),
+        ("linux", &download(&version, "linux-arm64")),
+        ("macos", &download(&version, "osx-arm64")),
+        ("directory", &shell_quote(directory)),
+    ];
+    render(DOWNLOAD, &values)
 }

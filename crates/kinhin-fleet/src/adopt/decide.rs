@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_domain::{Forge, ForgeRunner, VmPhase, VmRecord};
+use kinhin_domain::{Forge, ForgeRunner, VmPhase, VmRecord, counted};
 
 use crate::isolation::{UNFIT, is_strict};
 use crate::lifecycle::Entry;
@@ -105,8 +105,8 @@ impl Finding<'_> {
         if self.held < limit {
             return Decision::Hold;
         }
-        let minutes = limit.as_secs() / 60;
-        Decision::Delete(format!("no {account} forge attached for {minutes} minute(s)"))
+        let minutes = counted(limit.as_secs() / 60, "minute", "minutes");
+        Decision::Delete(format!("no {account} forge attached for {minutes}"))
     }
 
     /// No runner of it works, and some are missing: registers all of them. A strict instance is not used again when it

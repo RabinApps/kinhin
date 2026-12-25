@@ -1,7 +1,7 @@
 //! What runs jobs on the machine, for the setup wizard and the page about the runtimes.
 
-use kinhin_config::LINUX_IMAGE;
-use kinhin_daemon::{ContainerFindings, ImageFound, Programs};
+use kinhin_config::{DEFAULT_IMAGE, LINUX_IMAGE};
+use kinhin_daemon::{ContainerFindings, ImageFound, Programs, TartFindings, TartImage};
 use kinhin_domain::RuntimeHealth;
 use kinhin_schema::rpc::{
     RpcMethod, RunnerImageState, RuntimeId, RuntimeToolHealth, RuntimesStatusReply, SetupStatusReply, SetupToolState,
@@ -58,6 +58,34 @@ async fn apple_containers_are_shown_where_they_are() {
         "{:?}",
         apple.labels
     );
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn vms_are_shown_where_they_are() {
+    let world = World::empty();
+    *world.outside.tart.lock().unwrap() = Some(TartFindings {
+        program: Some("/opt/homebrew/bin/tart".into()),
+        health: RuntimeHealth::Ready,
+        blocked: None,
+        has_softnet: true,
+        image: Some(Ok(TartImage::Missing)),
+    });
+    let daemon = world.start().await;
+    let tart = async || {
+        let runtimes: RuntimesStatusReply = ask(&daemon.client, RpcMethod::RuntimesStatus).await;
+        runtimes.tools[1].clone()
+    };
+    let before = tart().await;
+    assert_eq!((before.runtime, before.labels), (RuntimeId::Tart, Vec::new()));
+    assert_eq!(
+        (before.image.name.as_str(), before.image.state),
+        (DEFAULT_IMAGE, RunnerImageState::Missing)
+    );
+    world.configure(&format!("{CONFIG}image: mine\nimage_labels: [big]\n"));
+    let after = tart().await;
+    assert_eq!(after.image.name, "mine");
+    assert!(after.labels.contains(&"big".to_owned()), "{:?}", after.labels);
     daemon.end().await.unwrap();
 }
 

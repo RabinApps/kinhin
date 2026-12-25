@@ -21,19 +21,22 @@ use kinhin_domain::{
     HostOs, InstanceId, InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, RepoRoute, Runtime, RuntimeError,
     RuntimeId, Secret, ShellResult, Timestamp,
 };
-use kinhin_runtimes::{InstanceLedger, Lease, Occupant, SlotLimits};
+use kinhin_runtimes::{InstanceLedger, Lease, Occupant, SlotLimits, firewall_image};
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 use super::host::{COPYING, NO_LIMIT, RETAINED};
 use super::store::COMPONENT;
-use super::{Attempt, Execution, Executor, LostError, RuntimeProblem, StartError, TaskProblem};
+use super::{Attempt, Execution, Executor, LostError, Note, RuntimeProblem, StartError, TaskProblem};
 
 /// How often a task that waits for room looks again.
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
 /// How long Docker may take to name its containers.
 const LISTING: Duration = Duration::from_mins(2);
+/// What a run says while it waits for the first build.
+const BUILDS_FIREWALL: &str = "Building the firewall for containers. This happens once on this machine and can take a few \
+                               minutes.";
 /// How many characters of an error are told.
 const EXCERPT: usize = 500;
 /// How many seconds the record of a dead run is kept when its container is not there: Docker may still pull the image for
@@ -166,9 +169,10 @@ impl DockerExecutor {
         &self,
         place: &DockerPlace,
         id: &InstanceId,
-        longest: Duration,
+        attempt: &Attempt,
         cancel: &CancellationToken,
     ) -> Result<(), StartError> {
+        let longest = Duration::from_secs(u64::try_from(attempt.task.timeout).unwrap_or(0));
         let start = self.clock.elapsed();
         let since = self.clock.wall().into();
         loop {
@@ -192,15 +196,30 @@ impl DockerExecutor {
             // It fails only when the process ends.
             let asked = asking.await.unwrap_or(Err(String::new()));
             let Some(blockage) = asked.map_err(StartError::Failed)? else {
+                attempt.tell(Note::Goes);
                 return Ok(());
             };
+            let why = blockage.explanation(self.system);
             if self.clock.elapsed().saturating_sub(start) >= longest {
-                let why = blockage.explanation(self.system);
                 return Err(StartError::Failed(format!("no free instance slot: {why}")));
             }
+            attempt.tell(Note::Waits(why));
             if cancel.run_until_cancelled(sleep(LOOK_AGAIN)).await.is_none() {
                 return Err(StartError::Cancelled);
             }
+        }
+    }
+
+    /// The first container on a machine waits until its firewall is built, which takes minutes. The log of the run would be
+    /// empty all that time.
+    async fn announce_build(&self, place: &DockerPlace, attempt: &Attempt, cancel: &CancellationToken) {
+        let mut look = Command::new(&place.program, ["image", "inspect", &firewall_image()]);
+        look.timeout = LISTING;
+        // The start of the container tells what is wrong with Docker, if anything is.
+        if let Ok(result) = self.commands.run(&look, cancel).await
+            && result.exit_code != 0
+        {
+            attempt.tell(Note::Says(BUILDS_FIREWALL.to_owned()));
         }
     }
 
@@ -280,13 +299,13 @@ impl Executor for DockerExecutor {
         let name = format!("{}{}-{}", InstanceNaming::tasks().prefix(), attempt.run, attempt.number);
         let id = InstanceNaming::tasks().instance_id(&name);
         let id = id.map_err(|error| StartError::NotPossible(error.to_string()))?;
-        let longest = Duration::from_secs(u64::try_from(attempt.task.timeout).unwrap_or(0));
-        if let Err(error) = self.admit(&place, &id, longest, cancel).await {
+        if let Err(error) = self.admit(&place, &id, &attempt, cancel).await {
             let (ledger, name) = (Arc::clone(&self.ledger), id.to_string());
             // It fails only when the process ends.
             drop(spawn_blocking(move || ledger.withdraw(&name)).await);
             return Err(error);
         }
+        self.announce_build(&place, &attempt, cancel).await;
         let booted = self.boot(&place, &id, cancel).await;
         if booted.is_err() {
             self.remove(&*place.runtime, &id).await;

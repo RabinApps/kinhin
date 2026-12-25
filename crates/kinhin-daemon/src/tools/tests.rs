@@ -4,7 +4,8 @@ use kinhin_domain::{HostArch, HostOs, LinuxPlatform, OsVersion};
 
 use super::*;
 use crate::ContainerFindings;
-use crate::doctor::tests::{apple_config, container_found};
+use crate::doctor::tests::{apple_config, container_found, tart_found};
+use crate::{TartFindings, TartImage};
 
 fn host(os: HostOs, major: u32, memory_gb: u32) -> HostFacts {
     HostFacts {
@@ -48,6 +49,7 @@ fn healthy() -> Survey {
         labels: vec!["docker".to_owned()],
         found: found(Some(RuntimeHealth::Ready), Some(ImageFound::Yes("arm64".to_owned()))),
         container: None,
+        tart: None,
     }
 }
 
@@ -285,6 +287,69 @@ fn a_mac_also_has_apple_containers() {
     }
 }
 
+/// So is Tart.
+#[test]
+fn a_mac_also_has_vms() {
+    let look = |found: TartFindings| {
+        let survey = Survey {
+            tart: Some(TartSurvey {
+                image: "base".to_owned(),
+                labels: vec!["macos".to_owned()],
+                found,
+            }),
+            ..healthy()
+        };
+        let (mut setup, mut runtimes) = (survey.setup().tools, survey.runtimes().tools);
+        assert_eq!((setup.len(), runtimes.len()), (2, 2));
+        (setup.remove(1), runtimes.remove(1))
+    };
+    let (setup, runtime) = look(tart_found());
+    assert_eq!((setup.state, setup.problem), (SetupToolState::Installed, None));
+    assert_eq!((runtime.health, runtime.problem), (RuntimeToolHealth::Ready, None));
+    assert_eq!((setup.runtime, runtime.runtime), (RuntimeId::Tart, RuntimeId::Tart));
+    assert_eq!(
+        (runtime.labels, runtime.source.as_deref()),
+        (vec!["macos".to_owned()], Some("Homebrew"))
+    );
+    let option = &setup.options[0];
+    assert!(
+        option
+            .command
+            .as_ref()
+            .is_some_and(|command| command.ends_with("openai/tools/softnet"))
+    );
+    assert!(
+        option.detail.contains("sudo chown root") && option.needs_homebrew,
+        "{}",
+        option.detail
+    );
+    assert_eq!(setup.options, runtime.install_options);
+
+    let unknown = |why: &str| Some(format!("could not look for image 'base': {why}"));
+    let missing = crate::doctor::missing_tart_image("base");
+    for (image, state, problem, built) in [
+        (Some(Ok(TartImage::Local)), RunnerImageState::Ready, None, Some(1)),
+        (Some(Ok(TartImage::Registry)), RunnerImageState::Ready, None, Some(0)),
+        (
+            Some(Ok(TartImage::Missing)),
+            RunnerImageState::Missing,
+            Some(missing),
+            Some(0),
+        ),
+        (
+            Some(Err("no".to_owned())),
+            RunnerImageState::Unclear,
+            unknown("no"),
+            None,
+        ),
+        (None, RunnerImageState::Unclear, unknown("Tart does not answer"), None),
+    ] {
+        let (setup, runtime) = look(TartFindings { image, ..tart_found() });
+        assert_eq!((setup.image.state, setup.image.problem), (state, problem));
+        assert_eq!(runtime.built_images.map(|built| built.len()), built);
+    }
+}
+
 /// `HostRequirementsTests`
 #[test]
 fn apple_containers_need_a_new_mac() {
@@ -298,5 +363,20 @@ fn apple_containers_need_a_new_mac() {
     let old = "Apple container needs macOS 26 or later (this Mac runs 15.1).";
     assert_eq!(blocked(HostArch::Arm64, 15).as_deref(), Some(old));
     let intel = "Apple container needs a Mac with Apple silicon.";
+    assert_eq!(blocked(HostArch::X86_64, 26).as_deref(), Some(intel));
+}
+
+#[test]
+fn vms_need_a_new_mac() {
+    let blocked = |arch, major| {
+        tart_blocked(&HostFacts {
+            arch,
+            ..host(HostOs::MacOs, major, 16)
+        })
+    };
+    assert_eq!(blocked(HostArch::Arm64, 26), None);
+    let old = "Tart needs macOS 26 or later — its Softnet dependency requires it (this Mac runs 15.1).";
+    assert_eq!(blocked(HostArch::Arm64, 15).as_deref(), Some(old));
+    let intel = "Tart needs a Mac with Apple silicon.";
     assert_eq!(blocked(HostArch::X86_64, 26).as_deref(), Some(intel));
 }

@@ -92,7 +92,7 @@ impl Machine {
             pairings: StepPairings::served(BuildKind::Debug, |name| environment.get(name).cloned()),
             environment,
             runner: Arc::new(SystemRunner::new(Reach::Process)),
-            supervisor: env!("CARGO_BIN_EXE_kinhin-rs").into(),
+            supervisor: env!("CARGO_BIN_EXE_kinhin").into(),
             temporary_directory: env::temp_dir(),
             os: Arc::new(SystemOs),
             clock,

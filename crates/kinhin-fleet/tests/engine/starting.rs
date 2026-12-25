@@ -5,12 +5,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, UNIX_EPOCH};
 
 use kinhin_domain::{LinuxPlatform, VmPhase};
-use kinhin_fleet::StartError;
+use kinhin_fleet::{StartError, Timings};
 use kinhin_testkit::os::Call;
 use kinhin_testkit::runtime::RuntimeOperation;
 
 use crate::scenarios;
-use crate::world::{Mode, Setup, World};
+use crate::world::{Mode, NOW, Setup, World};
 
 scenarios!(
     no_account_means_no_start,
@@ -18,6 +18,9 @@ scenarios!(
     an_engine_that_breaks_down_says_so,
     a_store_that_cannot_be_written_is_told,
     an_unreadable_store_is_told,
+    a_blocked_start_is_tried_again,
+    a_start_that_is_stopped_is_not_tried_again,
+    a_start_that_breaks_down_later_says_so,
 );
 
 const SHARED: &str = "isolation: shared\nmax_runners: 1";
@@ -138,7 +141,7 @@ async fn a_store_that_cannot_be_written_is_told(mode: Mode) {
     world.forge().queue(1);
     let name = world.until_one(VmPhase::Ready).await;
     let alert = world.alert("store").unwrap();
-    assert!(alert.starts_with("persisting 1 VM record(s) failed: "), "{alert}");
+    assert!(alert.starts_with("persisting 1 VM record failed: "), "{alert}");
     assert_eq!(world.engine.status().last_error(), Some(alert.as_str()));
     world.forge().take_job(&name);
     world.until_one(VmPhase::Busy).await;
@@ -158,5 +161,78 @@ async fn an_unreadable_store_is_told(mode: Mode) {
     std::fs::write(world.file(), "[").unwrap();
     world.engine.start().await.unwrap();
     assert_ne!(world.alert("store:fleet"), Some(alert));
+    world.stop_clean().await;
+}
+
+/// Swift gives up: `FleetEngine+Control.swift`, `prepareStart`.
+async fn a_blocked_start_is_tried_again(mode: Mode) {
+    let world = Setup::new(mode).config(SHARED).build();
+    world.connector.failures.lock().unwrap().insert("main", 4);
+    let begin = tokio::time::Instant::now();
+    let problem = "account 'main': the token was refused";
+    assert_eq!(
+        world.engine.start_or_keep_trying().await,
+        Err(StartError::NoForge(problem.to_owned()))
+    );
+    if mode == Mode::Paused {
+        // With threads the next attempts may be over by now.
+        let status = world.engine.status();
+        assert!(!status.running);
+        let next = status.start_retry_at.unwrap();
+        assert!((next.unix_seconds() - NOW - 30.0).abs() < 1.0, "{next:?}");
+        assert_eq!(world.alert("startup").as_deref(), Some(problem));
+    }
+    world.forge().queue(1);
+    world.until_one(VmPhase::Ready).await;
+    let status = world.engine.status();
+    assert!(status.running);
+    assert_eq!((status.start_retry_at, world.alert("startup")), (None, None));
+    assert!(world.logged("the fleet did not start; trying again in "));
+    if mode == Mode::Paused {
+        // After 30, 60, 120 and 240 seconds.
+        let elapsed = begin.elapsed();
+        assert!(
+            elapsed >= Duration::from_secs(450) && elapsed < Duration::from_mins(8),
+            "{elapsed:?}"
+        );
+    }
+    world.stop_clean().await;
+}
+
+/// Otherwise the next attempt can come before the scenario goes on. `poll_now` still brings it.
+fn no_retry_by_itself(timings: &mut Timings) {
+    timings.retry = Duration::from_hours(1);
+}
+
+/// Whoever stops the fleet, or starts it again, ends the attempts.
+async fn a_start_that_is_stopped_is_not_tried_again(mode: Mode) {
+    let world = Setup::new(mode).config(SHARED).quick(no_retry_by_itself).build();
+    world.connector.failures.lock().unwrap().insert("main", 2);
+    world.engine.start_or_keep_trying().await.unwrap_err();
+    world.engine.stop().await;
+    let status = world.engine.status();
+    assert_eq!((status.running, status.start_retry_at), (false, None));
+    // Only one attempt was made: the second one fails now.
+    world.engine.start_or_keep_trying().await.unwrap_err();
+    // An attempt at once instead of in half a minute.
+    world.engine.poll_now();
+    world.until_so("a fleet that runs", |status| status.running).await;
+    world.stop_clean().await;
+}
+
+async fn a_start_that_breaks_down_later_says_so(mode: Mode) {
+    let world = Setup::new(mode).config(SHARED).quick(no_retry_by_itself).build();
+    world.connector.failures.lock().unwrap().insert("main", 1);
+    world.engine.start_or_keep_trying().await.unwrap_err();
+    *world.runtime.panics.lock().unwrap() = Some(RuntimeOperation::List);
+    world.engine.poll_now();
+    world
+        .until_so("no more attempts", |status| {
+            !status.running && status.start_retry_at.is_none()
+        })
+        .await;
+    let alert = world.until_alert("startup").await;
+    assert!(alert.starts_with("the engine failed: "), "{alert}");
+    world.engine.start().await.unwrap();
     world.stop_clean().await;
 }

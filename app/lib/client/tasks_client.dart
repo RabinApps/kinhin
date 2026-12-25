@@ -31,19 +31,20 @@ abstract interface class TasksClient {
   /// Lets the schedule start the task [name], or not.
   Future<void> setEnabled(String name, {required bool enabled});
 
-  /// Adds the task of [request] to `config.yaml`, or puts it in the place of the one that `replaces` names.
-  Future<void> save(TaskSaveRequest request);
+  /// Adds the task of [request] to `config.yaml`, or puts it in the place of the one that `replaces` names. A conflict is
+  /// an answer too: the file is no longer the one that `revision` names, and nothing was saved.
+  Future<ConfigEditReplyOutcome> save(TaskSaveRequest request);
 
   /// What saving the task of [request] would come to. It changes nothing.
   Future<TaskPreviewReply> preview(TaskPreviewRequest request);
 
-  /// Proposes a task made from the file or folder at [path].
-  Future<TaskAnalysis> analyze(String path);
+  /// Proposes a task made from the file or folder at [path], of which nothing is run.
+  Future<TaskAnalyzeReply> analyze(String path);
 
-  /// Starts to run [task] once, with a look at the tools it uses, and returns the id of the check. The task does not
-  /// have to be saved.
-  Future<String> check(ConfiguredTask task, {List<TaskSecretValue> secretValues});
+  /// Starts to run the task of [request] once, with a look at the tools it uses, and returns the id of the check, which
+  /// [cancel] stops. The task does not have to be saved, and the values of its secrets are not stored.
+  Future<String> check(TaskCheckRequest request);
 
   /// What the check [id] found; null while it is going.
-  Future<TaskCheckReport?> checkReport(String id);
+  Future<TaskCheckResult?> checkReport(String id);
 }

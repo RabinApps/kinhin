@@ -1,6 +1,6 @@
 set -euo pipefail
 
-{{prelude}}
+{{guest_check}}{{prelude}}
 {{users}}
 {{starts}}
 {{check}}

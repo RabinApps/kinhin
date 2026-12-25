@@ -9,7 +9,7 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::private_file::write_private_file;
 use kinhin_core::state_file::{Load, MAX_BYTES, load};
-use kinhin_domain::VmRecord;
+use kinhin_domain::{VmRecord, counted};
 
 use crate::lock::lock;
 use crate::now::Now;
@@ -157,9 +157,10 @@ impl Store {
             .map_err(std::io::Error::from)
             .map_err(Error::from)
             .and_then(|data| write_private_file(&*self.os, &data, &self.file));
-        let failure = written
-            .err()
-            .map(|error| format!("persisting {} VM record(s) failed: {error}", records.len()));
+        let failure = written.err().map(|error| {
+            let records = counted(records.len(), "VM record", "VM records");
+            format!("persisting {records} failed: {error}")
+        });
         if let Some(failure) = &failure {
             self.log.error("engine", failure);
         }

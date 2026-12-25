@@ -201,7 +201,7 @@ async fn a_task_that_does_not_fit_is_not_started() {
     let run = newest(&daemon, "report", TaskRunRecordStatus::Failed).await;
     let why = run.reason.unwrap().message;
     assert!(
-        why.contains("no room for the task's instance: cpu (need 65 cores per VM"),
+        why.contains("no room for the task's instance: cpu (need 65 cores per instance"),
         "{why}"
     );
     daemon.end().await.unwrap();
@@ -235,6 +235,39 @@ async fn runs_are_counted_and_cancelled() {
     daemon.client.command(RpcMethod::CancelTasks, None).await.unwrap();
     assert_eq!(daemon.status().await.running_tasks, Some(0));
     assert_eq!(world.outside.task_runtime.existing_instance_ids().await.unwrap(), []);
+    daemon.end().await.unwrap();
+}
+
+/// Swift counts it as one that runs, and nothing says why its log stays empty.
+#[tokio::test]
+async fn a_run_that_waits_for_room_says_so() {
+    let world = world(&[&format!("{REPORT}}}")]);
+    let names: Vec<_> = (1..100).map(|number| format!("kinhin-{number}")).collect();
+    world.outside.task_commands.on("ps", [Reply::says(names.join("\n"))]);
+    let daemon = world.start().await;
+    run(&daemon.client, "report").await;
+    until("it waits", async || {
+        let runs = detail(&daemon.client, "report").await.runs;
+        runs.first().is_some_and(|run| run.waiting_for.is_some())
+    })
+    .await;
+    let tasks = ask::<TaskListReply>(&daemon.client, RpcMethod::TaskList).await.tasks;
+    let [shown] = &tasks[..] else { panic!("one task") };
+    // An older client goes on to see a run.
+    assert_eq!((shown.running, shown.waiting), (1, Some(1)));
+    let last = shown.last_run.clone().unwrap();
+    assert_eq!(last.status, TaskRunRecordStatus::Running);
+    let why = last.waiting_for.unwrap();
+    assert!(
+        why.starts_with("99 instances are running or about to and this "),
+        "{why}"
+    );
+    let run = with_id(&last.id);
+    daemon.client.command_with(RpcMethod::TaskCancel, &run).await.unwrap();
+    let over = newest(&daemon, "report", TaskRunRecordStatus::Cancelled).await;
+    assert_eq!(over.waiting_for, None);
+    let shown = detail(&daemon.client, "report").await.summary;
+    assert_eq!((shown.running, shown.waiting), (0, Some(0)));
     daemon.end().await.unwrap();
 }
 
@@ -328,6 +361,7 @@ async fn the_list_shows_the_tasks_and_the_last_day() {
             attempts: 1,
             exit_code: None,
             reason: Some(RunReason::Cancelled {}),
+            waiting_for: Some("room".to_owned()),
             artifacts: vec!["out/a.txt".to_owned(), "gone".to_owned()],
         };
         store.record(&record).unwrap();

@@ -16,6 +16,8 @@ use crate::healing::HealingStatus;
 pub struct FleetStatus {
     /// Whether the engine looks after the fleet.
     pub running: bool,
+    /// When a start that no forge answered is tried again, while that is so. In the past while it is being tried.
+    pub start_retry_at: Option<Timestamp>,
     /// Whether new instances are held back.
     pub paused: bool,
     /// Whether new instances are held back because a restart is waited for. Unlike a pause, an empty queue never ends
@@ -96,7 +98,7 @@ pub struct AttachedForge {
 /// A job that waits. `FleetJobsReport.Entry` in Swift.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueuedJob {
-    /// What stays the same between two looks at the queue.
+    /// What stays the same between two looks at the queue. No other job in the queue has it.
     pub id: String,
     /// The job's name.
     pub name: String,

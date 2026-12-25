@@ -3359,7 +3359,7 @@ class _Translations$runtimesPage$pools$he extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'לא מקבל משימות, והסימון ברירת מחדל חל שוב כשהוא חוזר.';
   @override
   String buildIt({required Object name}) =>
-      'עדיין לא נבנה, ולכן המשימות שלו ממתינות. לבנייה: kinhin image prepare --container --pool ${name}';
+      'עדיין לא נבנה, ולכן המשימות שלו ממתינות. הגרסה הזו של kinhin אינה יכולה לבנות אותו; גרסת Swift ל-Mac יכולה: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'להסיר את מאגר הקונטיינרים “${name}”?';
   @override
@@ -3422,7 +3422,7 @@ class _Translations$runtimesPage$poolSheet$he extends Translations$runtimesPage$
   String get flags => 'דגלי הרצה (אחד בכל שורה)';
   @override
   String get help =>
-      'השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>; בונים את האימג׳ שלו עם kinhin image prepare --container --pool <name>.';
+      'השארת שדה ריק משתמשת בערך מהמקטע container:. דגלי ההרצה מקבלים ארגומנט אחד בכל שורה. ה-runners של המאגר נושאים גם את התווית kinhin-container-<name>. הגרסה הזו של kinhin אינה יכולה לבנות אימג׳ של מאגר; גרסת Swift ל-Mac יכולה: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$he problem =
       _Translations$runtimesPage$poolSheet$problem$he._(_root);
@@ -4825,6 +4825,12 @@ class _Translations$tasks$check$he extends Translations$tasks$check$en {
   String get button => 'בדיקה';
   @override
   String get running => 'בודק על ה-runner…';
+  @override
+  String silent({required Object reason}) => 'ה-daemon אינו מדווח מה מצב הבדיקה, וייתכן שהיא עדיין נמשכת: ${reason}';
+  @override
+  String get cancel => 'ביטול הבדיקה';
+  @override
+  late final _Translations$tasks$check$close$he close = _Translations$tasks$check$close$he._(_root);
   @override
   String checked({required Object time}) => 'נבדק ${time}';
   @override
@@ -6555,6 +6561,21 @@ class _Translations$tasks$schedule$days$he extends Translations$tasks$schedule$d
   String saturday({required Object time}) => 'בימי שבת בשעה ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$he extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'לעצור את הבדיקה?';
+  @override
+  String get message => 'סגירת הטופס עוצרת את הבדיקה. זו ריצה אמיתית, ולכן מה שהיא עשתה עד עכשיו נשאר.';
+  @override
+  String get confirm => 'עצירה וסגירה';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$he extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$he._(TranslationsHe root) : this._root = root, super.internal(root);
@@ -6637,6 +6658,10 @@ class _Translations$tasks$form$source$he extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'לא זוהה כלי; הפקודה שלמטה היא נקודת פתיחה.';
+  @override
+  String replaced({required Object fields}) => 'המקור החליף את מה שהגדרתם: ${fields}.';
+  @override
+  String get putBack => 'החזרת מה שהגדרתי';
 }
 
 // Path: tasks.form.problems

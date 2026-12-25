@@ -2,7 +2,8 @@
 
 use kinhin_core::credentials::CredentialError;
 use kinhin_domain::{
-    AccountName, CategorizedError, DateError, ErrorCategory, ForgeError, ForgeId, RedactedText, RuntimeError,
+    AccessProblem, AccountName, CategorizedError, DateError, ErrorCategory, ForgeError, ForgeId, RedactedText,
+    RuntimeError,
 };
 use kinhin_plan::healing::Outcome;
 
@@ -74,6 +75,13 @@ impl CategorizedError for ConnectError {
             Self::UnreadableToken { source, .. } => source.category(),
             Self::TokenReadFailed { .. } => ErrorCategory::Runtime,
             Self::Forge(error) => error.category(),
+        }
+    }
+
+    fn access_problem(&self) -> Option<AccessProblem> {
+        match self {
+            Self::NoToken(_) | Self::UnreadableToken { .. } | Self::TokenReadFailed { .. } => None,
+            Self::Forge(error) => error.access_problem(),
         }
     }
 }

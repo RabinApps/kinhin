@@ -10,6 +10,7 @@ mod container;
 mod docker;
 mod isolation;
 mod room;
+mod tart;
 
 use kinhin_config::Config;
 use kinhin_core::host::HostResources;
@@ -22,14 +23,15 @@ pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
 pub(crate) use container::{checks as container_checks, image_problem as container_image_problem};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
+pub(crate) use tart::{checks as tart_checks, missing_image as missing_tart_image};
 
 use crate::workshop::{Gap, labels};
-use crate::{ContainerFindings, DockerFindings};
+use crate::{ContainerFindings, DockerFindings, TartFindings};
 
 /// The parts of Swift's report that this doctor has no checks for, by their names there.
 const NOT_CHECKED: &[&str] = &["imagePrune", "imageTotalGB", "install", "storage", "toolchainCache"];
-/// Those that only a Mac has. The one about Apple's `container` has its size and its flags; what is in the way of its
-/// runners is in the list of checks.
+/// Those that only a Mac has. The ones about Apple's `container`, Tart and Softnet say more than whether they work; what
+/// is in the way of the runners is in the list of checks.
 const NOT_CHECKED_ON_A_MAC: &[&str] = &["clt", "container", "softnet", "tart", "tartBaseImage"];
 
 /// The config file.
@@ -67,6 +69,8 @@ pub(crate) struct Exam {
     pub(crate) docker: DockerFindings,
     /// Apple's `container`, on a Mac whose config uses it.
     pub(crate) container: Option<ContainerFindings>,
+    /// Tart, on a Mac whose config uses it.
+    pub(crate) tart: Option<TartFindings>,
     pub(crate) isolation: IsolationFindings,
     pub(crate) tokens: TokenFindings,
     /// What the forges said about the tokens, if they were asked.
@@ -79,6 +83,8 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     let auth = auth(config, &exam.tokens);
     let mut checks = vec![host(exam.os, &exam.host), config_file(&exam), fleet(&exam)];
     checks.extend(accounts::checks(config, &exam.tokens));
+    let vms = config.zip(exam.tart.as_ref());
+    checks.extend(vms.into_iter().flat_map(|(config, found)| tart_checks(config, found)));
     let apple = config.and_then(|config| config.container.as_ref());
     let apple = apple.zip(exam.container.as_ref());
     checks.extend(

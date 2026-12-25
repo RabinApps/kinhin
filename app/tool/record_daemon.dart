@@ -6,6 +6,7 @@
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tokens
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --tasks
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --task-save
+//   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --task-check
 //   dart run tool/record_daemon.dart <daemon.sock> <fixture.json> --replace=http://10.0.0.5:3000=https://git.example.com
 //
 // It asks only for what changes nothing; with `--edits` it records what the daemon answers to changes of its config.yaml,
@@ -13,12 +14,14 @@
 // one: the test "a fix that waits" of tool/real_daemon_test.dart says how to get it. With `--tokens` it stores and
 // removes an invented token, so give it a daemon with an empty folder and without KINHIN_TOKEN_STORE. With `--tasks` it runs
 // the tasks of `taskExamples` in test/support/task_examples.dart, so give it a daemon with that config.yaml. With `--task-save` it
-// adds and changes tasks, so give it a daemon with `maskedTask` of the same file and without KINHIN_TOKEN_STORE. The name, the chip
+// adds and changes tasks, so give it a daemon with `maskedTask` of the same file and without KINHIN_TOKEN_STORE. With `--task-check`
+// it reads sources that it makes in a folder of its own, and runs harmless commands on the machine itself. The name, the chip
 // and the folders of the machine are replaced, and so is the time; `--replace=<text>=<other>` replaces more. See "Test against a real daemon" in
 // docs/plans/rust-flutter/flutter-architecture.md.
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 const _methods = [
@@ -50,6 +53,8 @@ Future<void> main(List<String> arguments) async {
       ? await _tasks(socket)
       : flags.contains('--task-save')
       ? await _taskSave(socket)
+      : flags.contains('--task-check')
+      ? await _taskCheck(socket)
       : await _all(socket);
   if (answers['host_info'] case {'payload': final Map<String, Object?> host}) {
     host['name'] = 'runner-01';
@@ -212,12 +217,16 @@ Future<Map<String, Object?>> _taskSave(String socket) async {
     RpcMethod.taskPreview,
     payload: TaskPreviewRequest(task: task, replaces: replaces),
   );
-  Future<Map<String, Object?>> save(ConfiguredTask task, {String? replaces, List<TaskSecretValue>? secretValues}) =>
-      _ask(
-        socket,
-        RpcMethod.taskSave,
-        payload: TaskSaveRequest(task: task, replaces: replaces, secretValues: secretValues),
-      );
+  Future<Map<String, Object?>> save(
+    ConfiguredTask task, {
+    String? replaces,
+    String? revision,
+    List<TaskSecretValue>? secretValues,
+  }) => _ask(
+    socket,
+    RpcMethod.taskSave,
+    payload: TaskSaveRequest(task: task, replaces: replaces, revision: revision, secretValues: secretValues),
+  );
   const plain = {'run': 'make', 'env': <String, String>{}};
   final report = task({
     ...plain,
@@ -235,6 +244,8 @@ Future<Map<String, Object?>> _taskSave(String socket) async {
       report,
       secretValues: const [TaskSecretValue(item: 'report-TOKEN', secret: 'invented')],
     ),
+    'save_unchanged': await save(report, replaces: 'report'),
+    'save_conflict': await save(report, replaces: 'report', revision: 'an older one'),
     'preview_stored': await preview(report, replaces: 'report'),
     'preview_elsewhere': await preview(task({...plain, 'name': 'vm', 'isolation': 'strict', 'runtime': 'tart'})),
     'preview_taken': await preview(report),
@@ -250,6 +261,69 @@ Future<Map<String, Object?>> _taskSave(String socket) async {
     'save_mask': await save(task({'name': 'copy'})),
     'save_gone': await save(report, replaces: 'gone'),
   };
+}
+
+/// The answers about what a file or folder would make, and about checks: one that works, one that lacks a tool, one that
+/// fails, one that is stopped, one without the value of its secret, and one that nobody knows.
+Future<Map<String, Object?>> _taskCheck(String socket) async {
+  final folder = await Directory.systemTemp.createTemp('kinhin-record');
+  // Every daemon can run it on the machine itself.
+  final plain = taskWith(name: 'new', run: 'true', isolation: ConfigTaskIsolation.none);
+  Future<Map<String, Object?>> analyze(String name) =>
+      _ask(socket, RpcMethod.taskAnalyze, payload: {'path': '${folder.path}/$name'});
+  Future<Map<String, Object?>> check(String run, {Map<String, Object?> more = const {}}) => _ask(
+    socket,
+    RpcMethod.taskCheck,
+    payload: {
+      'task': {...jsonDecode(jsonEncode(plain)) as Map<String, Object?>, 'run': run, ...more},
+    },
+  );
+  Future<Map<String, Object?>> report(Map<String, Object?> started) =>
+      _ask(socket, RpcMethod.taskCheckReport, payload: started['payload']);
+  Future<Map<String, Object?>> ended(Map<String, Object?> started) async {
+    while (true) {
+      final answer = await report(started);
+      if (TaskCheckReportReply.fromJson(answer['payload']).report != null) return answer;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  try {
+    await Directory('${folder.path}/web').create();
+    await File('${folder.path}/web/package.json')
+        .writeAsString('{"name": "web", "scripts": {"test": "node --test"}, "engines": {"node": "20"}}');
+    await Directory('${folder.path}/empty').create();
+    final going = await check('sleep 60');
+    final running = await report(going);
+    await _ask(socket, RpcMethod.taskCancel, payload: going['payload']);
+    final answers = {
+      RpcMethod.ping.raw: await _ask(socket, RpcMethod.ping),
+      RpcMethod.taskAnalyze.raw: await analyze('web'),
+      'analyze_empty': await analyze('empty'),
+      'analyze_gone': await analyze('gone'),
+      RpcMethod.taskCheck.raw: going,
+      'report_running': running,
+      'report_cancelled': await ended(going),
+      RpcMethod.taskCheckReport.raw: await ended(await check('echo all good')),
+      'report_missing': await ended(await check('no-such-tool --version')),
+      'report_failed': await ended(await check('echo oh no; exit 3')),
+      'report_no_secret': await ended(
+        await check(
+          'true',
+          more: {
+            'secrets': {
+              'TOKEN': {'item': 'nowhere', 'env': false},
+            },
+          },
+        ),
+      ),
+      'report_unknown': await _ask(socket, RpcMethod.taskCheckReport, payload: {'id': 'none'}),
+      'check_refused': await check('true', more: {'name': 'a b'}),
+    };
+    return jsonDecode(jsonEncode(answers).replaceAll(folder.path, '/home/me/src')) as Map<String, Object?>;
+  } finally {
+    await folder.delete(recursive: true);
+  }
 }
 
 /// The answer to [method] in the daemon's own words: `payload`, or `error`.

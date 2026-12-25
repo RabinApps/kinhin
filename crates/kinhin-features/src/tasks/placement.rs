@@ -232,6 +232,7 @@ mod tests {
                 number: 1,
                 environment: std::collections::BTreeMap::new(),
                 secrets: std::collections::BTreeMap::new(),
+                notes: tokio::sync::mpsc::unbounded_channel().0,
             };
             let is_started = executor.start(attempt, &CancellationToken::new()).await.is_ok();
             assert_eq!(is_started, expected.is_some());

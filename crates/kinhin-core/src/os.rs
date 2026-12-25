@@ -66,6 +66,8 @@ pub struct FileInfo {
     pub size: u64,
     /// The user id of its owner; always 0 on Windows, which has none.
     pub owner: u32,
+    /// The group id of its group; always 0 on Windows, which has none.
+    pub group: u32,
     /// Its permission bits (`0o7777`); always 0 on Windows, which has none.
     pub mode: u32,
 }
@@ -83,6 +85,7 @@ impl From<Metadata> for FileInfo {
             kind,
             size: metadata.len(),
             owner: platform::owner(&metadata),
+            group: platform::group(&metadata),
             mode: platform::mode(&metadata),
         }
     }

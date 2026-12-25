@@ -73,7 +73,7 @@ async fn a_forge_that_does_not_answer_holds_its_instances(mode: Mode) {
     control.fail_always(ForgeOperation::Runners, || failure().into());
     world.engine.start().await.unwrap();
     let alert = world.until_alert("adoption").await;
-    let expected = format!("holding 1 recovered instance(s) until their forge answers, not registering them: {OLD}");
+    let expected = format!("holding 1 recovered instance until the forge answers, without registering again: {OLD}");
     assert_eq!(alert, expected);
     world.passes(2).await;
     assert_eq!(world.engine.status().records[0].phase, VmPhase::Registering);
@@ -118,7 +118,7 @@ async fn an_instance_is_not_held_for_ever() {
     world.engine.start().await.unwrap();
     world.until_phase(VmPhase::Ready, 0).await;
     assert!(start.elapsed().as_secs() >= 3_600);
-    assert!(world.logged("deleting instance (no main forge attached for 60 minute(s))"));
+    assert!(world.logged("deleting instance (no main forge attached for 60 minutes)"));
     world.stop_clean().await;
 }
 

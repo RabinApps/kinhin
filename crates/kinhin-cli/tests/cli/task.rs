@@ -455,7 +455,7 @@ async fn a_run_without_a_daemon_ends_in_the_history() {
 /// With the shell of the system. On Windows kinhin's own command looks after it.
 pub fn with_shell(name: &str, run: &str) -> World {
     let mut world = with_tasks(&format!("{{name: {name}, run: {run}, isolation: none}}"));
-    world.executable = || Ok(env!("CARGO_BIN_EXE_kinhin-rs").into());
+    world.executable = std::sync::Arc::new(|| Ok(env!("CARGO_BIN_EXE_kinhin").into()));
     for name in ["SystemRoot", "PATH"] {
         world
             .environment

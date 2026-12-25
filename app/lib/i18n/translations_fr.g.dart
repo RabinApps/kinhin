@@ -3399,7 +3399,7 @@ class _Translations$runtimesPage$pools$fr extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'ne prend aucun job, et la marque Par défaut s\'applique de nouveau quand il revient.';
   @override
   String buildIt({required Object name}) =>
-      'Pas encore construite, ses tâches attendent donc. Construisez-la : kinhin image prepare --container --pool ${name}';
+      'Pas encore construite, ses tâches attendent donc. Cette version de kinhin ne peut pas la construire ; la version Swift pour Mac le peut : kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'Retirer le pool de conteneurs « ${name} » ?';
   @override
@@ -3462,7 +3462,7 @@ class _Translations$runtimesPage$poolSheet$fr extends Translations$runtimesPage$
   String get flags => 'Options d’exécution (une par ligne)';
   @override
   String get help =>
-      'Laissez un champ vide pour reprendre la valeur de la section container:. Les options d’exécution prennent un argument par ligne. Les runners du pool portent aussi le label kinhin-container-<name> ; construisez son image avec kinhin image prepare --container --pool <name>.';
+      'Laissez un champ vide pour reprendre la valeur de la section container:. Les options d’exécution prennent un argument par ligne. Les runners du pool portent aussi le label kinhin-container-<name>. Cette version de kinhin ne peut pas construire l’image d’un pool ; la version Swift pour Mac le peut : kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$fr problem =
       _Translations$runtimesPage$poolSheet$problem$fr._(_root);
@@ -4892,6 +4892,13 @@ class _Translations$tasks$check$fr extends Translations$tasks$check$en {
   String get button => 'Vérification';
   @override
   String get running => 'Vérification sur le runner…';
+  @override
+  String silent({required Object reason}) =>
+      'Le daemon ne dit pas où en est la vérification, et elle est peut-être toujours en cours : ${reason}';
+  @override
+  String get cancel => 'Annuler la vérification';
+  @override
+  late final _Translations$tasks$check$close$fr close = _Translations$tasks$check$close$fr._(_root);
   @override
   String checked({required Object time}) => 'Vérifié à ${time}';
   @override
@@ -6644,6 +6651,22 @@ class _Translations$tasks$schedule$days$fr extends Translations$tasks$schedule$d
   String saturday({required Object time}) => 'Le samedi à ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$fr extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Arrêter la vérification ?';
+  @override
+  String get message =>
+      'Fermer le formulaire arrête la vérification. C’est une exécution réelle : ce qu’elle a fait jusqu’ici reste fait.';
+  @override
+  String get confirm => 'Arrêter et fermer';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$fr extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$fr._(TranslationsFr root) : this._root = root, super.internal(root);
@@ -6725,6 +6748,10 @@ class _Translations$tasks$form$source$fr extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ.';
+  @override
+  String replaced({required Object fields}) => 'La source a remplacé ce que vous aviez réglé : ${fields}.';
+  @override
+  String get putBack => 'Rétablir mes valeurs';
 }
 
 // Path: tasks.form.problems

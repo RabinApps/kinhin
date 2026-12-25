@@ -1,9 +1,5 @@
 set -euo pipefail
-export RUNNER_ALLOW_RUNASROOT=1
-{{stop_agent}}
-stop_agent 'Runner.Listener'
-
-{{prelude}}
+{{as_root}}{{prelude}}
 {{sandbox}}
 
 # One Unix user per runner: its agent directory, _work and credentials are its own.

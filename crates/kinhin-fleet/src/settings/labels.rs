@@ -1,6 +1,6 @@
 //! The labels of each pool. `RuntimePool.labelsFor` in `RuntimeRouting.swift`.
 
-use kinhin_config::{Config, Container, Docker, Pool, ToolchainPlatform, tool_labels};
+use kinhin_config::{Config, Container, Docker, Image, Pool, ToolchainPlatform, tool_labels};
 use kinhin_domain::LinuxPlatform;
 
 /// The label that names the Docker pool, for a workflow that wants a container.
@@ -63,6 +63,19 @@ pub fn of_container(config: &Config, container: &Container) -> Vec<String> {
 /// telling the runtimes of a fleet apart.
 pub(super) const fn inherits(config: &Config, pool: &Pool) -> bool {
     pool.fleet_labels || config.runtimes.is_none()
+}
+
+/// The labels of the runners in the VMs of `image`: those of the fleet, without `macos` where the guests are Linux, and its
+/// own. None names Tart, so a workflow asks for one of these.
+#[must_use]
+pub fn of_tart(fleet: &[String], image: &Image) -> Vec<String> {
+    let labels = if image.is_linux() {
+        without_macos(fleet)
+    } else {
+        fleet.to_vec()
+    };
+    let own = image.advertised_labels().unwrap_or_default();
+    own.iter().fold(labels, |labels, label| marked(labels, label))
 }
 
 /// `labels` with `marker`, once.

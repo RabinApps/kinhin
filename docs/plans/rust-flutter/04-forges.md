@@ -62,6 +62,9 @@ Where Rust differs from Swift:
 - Bitbucket allows about 1,000 requests an hour. Rust keeps its runner list for 15 seconds and the steps for 15 (repository) or 60 (workspace), and a runner that waits for its replacement asks every 15 seconds.
 - The path of a Bitbucket scope has to be lowercase ASCII letters, digits, `.`, `_` and `-`.
 
+- Two waiting jobs never have the same id. Gitea, Forgejo and Bitbucket jobs have the id that the server gives; Swift makes one of the repository, the name and the time.
+- An error says whether the server did not answer, refused the token, lacks a permission or does not have the scope (`AccessProblem`), for `code` in `forge_probe`.
+
 Only a real server can show: that GitLab's runner keeps to the shell that revokes its token under `strict`, that it deletes itself, which scopes a fine-grained GitLab token reports, that a Buildkite agent leaves the list after its job, and that the Stacks API answers as its documentation says. For Azure DevOps: that a job waits in its hold until the agent is disabled, and that the server refuses to delete an agent with a reserved job. For Bitbucket: that its runner works with `linux-shell` or `macos` as its runtime and takes its secret from its standard input (tried only with a stand-in and with Java alone), the wording of the runner's log and how many requests its limit really allows.
 
 ## Suspected bugs in the Swift forges
@@ -92,6 +95,8 @@ The Rust code behaves the same until Alex decides, unless the row says otherwise
 | `HostRuntime+Buildkite.swift`, `HostRuntime+AzureDevOps.swift` | No config reaches them: `ConfigLoader.validateHostScopes` refuses a host route next to such an account |
 | `BitbucketModels.swift:34` | A scope such as `acme/..` is accepted. Rust refuses it |
 | `GitHubClient+History.swift:11` (pull request 284) | The jobs of every finished run are read, also of runs older than the time asked for. Rust skips those |
+| `FleetReconcile+Queue.swift:204` | The id that Gitea and Forgejo's queue has is not read, so a workflow that was dispatched twice gives two jobs with one id: their estimates mix, and "Run next" takes the wrong one. Rust reads it, and Bitbucket's |
+| `FleetReconcile+Queue.swift:119` | Jobs of two servers with the same repository and id count as one. Rust tells the servers apart |
 | Error bodies | An error page larger than the limit of a request is reported as too large, not by its status. Not reproduced |
 
 ## Test migration

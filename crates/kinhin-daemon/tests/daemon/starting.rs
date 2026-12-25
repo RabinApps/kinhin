@@ -4,9 +4,11 @@ use std::fs;
 use std::io::ErrorKind;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use kinhin_daemon::{DaemonLock, Error, lock_path};
+use kinhin_schema::SecretText;
+use kinhin_schema::rpc::{AccountTokenReplaceRequest, RpcMethod};
 use kinhin_testkit::os::Call;
 use serde_json::json;
 
@@ -164,20 +166,99 @@ async fn a_forge_that_refuses_is_in_the_status() {
     assert!(status.last_error.unwrap().contains("the token was refused"));
     assert!(daemon.logged("engine did not start: "));
 
-    // As in Swift, the answer to a start is only that it was tried.
+    // Swift answers yes to a start that came to nothing.
     world.refuse("refused again");
+    let start = async || daemon.client.command(RpcMethod::Start, None).await;
+    let why = start().await.unwrap_err().to_string();
+    assert!(why.contains("the fleet did not start: "), "{why}");
+    assert!(
+        why.contains("refused again") && why.contains("tries again by itself"),
+        "{why}"
+    );
+    let status = daemon.status().await;
+    assert!(status.last_error.unwrap().contains("refused again"));
+    // Within half a minute, the first pause.
+    let wait = status
+        .start_retry_at
+        .unwrap()
+        .timestamp()
+        .seconds_since(SystemTime::now().into());
+    assert!(wait > 0.0 && wait <= 30.0, "{wait}");
+    start().await.unwrap();
+    let status = daemon.status().await;
+    assert!(status.running);
+    assert_eq!(status.start_retry_at, None);
+    daemon.end().await.unwrap();
+}
+
+/// Swift gives up after the first attempt, and the machine that started before its forge never runs a job.
+#[tokio::test]
+async fn a_fleet_whose_forge_comes_back_starts_by_itself() {
+    let mut world = World::new();
+    world.retry = Duration::from_millis(5);
+    for _ in 0..4 {
+        world.refuse("Gitea did not answer");
+    }
+    let daemon = world.start().await;
+    daemon.until_status("the fleet runs", |status| status.running).await;
+    assert!(daemon.logged("the fleet did not start; trying again in "));
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_fleet_that_is_stopped_is_not_started_again() {
+    let world = World::new();
+    world.refuse("the token was refused");
+    let daemon = world.start().await;
+    assert!(daemon.status().await.start_retry_at.is_some());
+    daemon.client.command(RpcMethod::Stop, None).await.unwrap();
+    let status = daemon.status().await;
+    assert_eq!((status.running, status.start_retry_at), (false, None));
+    daemon.end().await.unwrap();
+}
+
+/// The attempts with the old config end, and the new one is tried at once.
+#[tokio::test]
+async fn a_changed_config_is_tried_at_once_by_a_fleet_that_waits() {
+    let world = World::new();
+    world.refuse("the token was refused");
+    let daemon = world.start().await;
+    // Also one that asks nothing else of the engine.
+    for (config, refusals) in [
+        ("poll_interval: 31\n", 1),
+        ("poll_interval: 32\n", 1),
+        ("poll_interval: 32\ntelemetry: {enabled: false}\n", 0),
+    ] {
+        world.configure(&format!("{CONFIG}{config}"));
+        for _ in 0..refusals {
+            world.refuse("refused again");
+        }
+        daemon.client.command(RpcMethod::ReloadConfig, None).await.unwrap();
+        let status = daemon.status().await;
+        if refusals > 0 {
+            assert!(!status.running && status.start_retry_at.is_some(), "{status:?}");
+            assert!(status.last_error.unwrap().contains("refused again"));
+        }
+    }
+    daemon.until_status("the fleet runs", |status| status.running).await;
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_new_token_starts_a_fleet_that_waits_for_it() {
+    let world = World::new();
+    world.refuse("the token was refused");
+    let daemon = world.start().await;
+    let token = AccountTokenReplaceRequest {
+        account: "gitea".to_owned(),
+        token: SecretText::new("a-new-token".to_owned()),
+    };
     daemon
         .client
-        .command(kinhin_schema::rpc::RpcMethod::Start, None)
+        .command_with(RpcMethod::ReplaceAccountToken, &token)
         .await
         .unwrap();
-    assert!(daemon.status().await.last_error.unwrap().contains("refused again"));
-    daemon
-        .client
-        .command(kinhin_schema::rpc::RpcMethod::Start, None)
-        .await
-        .unwrap();
-    assert!(daemon.status().await.running);
+    daemon.until_status("the fleet runs", |status| status.running).await;
     daemon.end().await.unwrap();
 }
 

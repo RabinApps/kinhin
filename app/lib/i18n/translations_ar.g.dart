@@ -3392,7 +3392,7 @@ class _Translations$runtimesPage$pools$ar extends Translations$runtimesPage$pool
   String get takesNoneMarked => 'لا يستقبل مهام، وتعود علامة «افتراضي» للتطبيق عند عودته.';
   @override
   String buildIt({required Object name}) =>
-      'لم تُبنَ بعد، لذا تنتظر مهامه. ابنِها: kinhin image prepare --container --pool ${name}';
+      'لم تُبنَ بعد، لذا تنتظر مهامه. لا يستطيع هذا الإصدار من kinhin بناءها، ويستطيع ذلك إصدار Swift لأجهزة Mac: kinhin image prepare --container --pool ${name}';
   @override
   String removeTitle({required Object name}) => 'إزالة مجمّع الحاويات “${name}”؟';
   @override
@@ -3455,7 +3455,7 @@ class _Translations$runtimesPage$poolSheet$ar extends Translations$runtimesPage$
   String get flags => 'خيارات التشغيل (واحد في كل سطر)';
   @override
   String get help =>
-      'اترك الحقل فارغًا لاستخدام قيمة القسم container:. تأخذ خيارات التشغيل وسيطة واحدة في كل سطر. تحمل مشغّلات المجمّع أيضًا الوسم kinhin-container-<name>؛ ابنِ صورته باستخدام kinhin image prepare --container --pool <name>.';
+      'اترك الحقل فارغًا لاستخدام قيمة القسم container:. تأخذ خيارات التشغيل وسيطة واحدة في كل سطر. تحمل مشغّلات المجمّع أيضًا الوسم kinhin-container-<name>. لا يستطيع هذا الإصدار من kinhin بناء صورة مجمّع، ويستطيع ذلك إصدار Swift لأجهزة Mac: kinhin image prepare --container --pool <name>.';
   @override
   late final _Translations$runtimesPage$poolSheet$problem$ar problem =
       _Translations$runtimesPage$poolSheet$problem$ar._(_root);
@@ -4867,6 +4867,12 @@ class _Translations$tasks$check$ar extends Translations$tasks$check$en {
   String get button => 'فحص';
   @override
   String get running => 'جارٍ الفحص على المشغّل…';
+  @override
+  String silent({required Object reason}) => 'لا يخبر الـ daemon بحال الفحص، وقد يكون ما زال جاريًا: ${reason}';
+  @override
+  String get cancel => 'إلغاء الفحص';
+  @override
+  late final _Translations$tasks$check$close$ar close = _Translations$tasks$check$close$ar._(_root);
   @override
   String checked({required Object time}) => 'تم الفحص ${time}';
   @override
@@ -6612,6 +6618,21 @@ class _Translations$tasks$schedule$days$ar extends Translations$tasks$schedule$d
   String saturday({required Object time}) => 'كل سبت عند ${time}';
 }
 
+// Path: tasks.check.close
+class _Translations$tasks$check$close$ar extends Translations$tasks$check$close$en {
+  _Translations$tasks$check$close$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'هل تريد إيقاف الفحص؟';
+  @override
+  String get message => 'إغلاق النموذج يوقف الفحص. إنه تشغيل حقيقي، لذا يبقى ما فعله حتى الآن.';
+  @override
+  String get confirm => 'إيقاف وإغلاق';
+}
+
 // Path: tasks.check.summary
 class _Translations$tasks$check$summary$ar extends Translations$tasks$check$summary$en {
   _Translations$tasks$check$summary$ar._(TranslationsAr root) : this._root = root, super.internal(root);
@@ -6698,6 +6719,10 @@ class _Translations$tasks$form$source$ar extends Translations$tasks$form$source$
   String origin({required Object spec, required Object source}) => '${spec} · ${source}';
   @override
   String get noTools => 'لم يتم اكتشاف أي أداة؛ الأمر أدناه نقطة بداية.';
+  @override
+  String replaced({required Object fields}) => 'استبدل المصدر ما كنت قد ضبطته: ${fields}.';
+  @override
+  String get putBack => 'استعادة ما أدخلته';
 }
 
 // Path: tasks.form.problems

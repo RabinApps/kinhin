@@ -121,14 +121,14 @@ they merge. The Rust parts:
 | `finishedJobs`, as the trait `FinishedJobsForge` behind `Forge::history`. GitHub, GitLab, Gitea 1.25 or newer, Buildkite, Azure DevOps and Bitbucket have it; Forgejo does not | `kinhin-domain`, `kinhin-forges` | 04 steps 3 to 5, Gitea first | Done, against mock servers |
 | `eta.sqlite`, recording a finished job, merging histories in a rebuild | `kinhin-fleet`, module `eta` | 06 step 9 | Done |
 | `eta_status`, `eta_clear`, `eta_rebuild`, and `estimatedDurationSeconds` on pipeline jobs and steps | `kinhin-schema`, `kinhin-daemon` | 06 step 9 | Done, in `rpc-rust.schema.json`: the pull requests do not add them to `rpc.schema.json`. Once they do, they move there |
-| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | Done. `kinhin-rs status --json` has `eta` while estimates are on |
+| `kinhin eta status`, `clear` and `rebuild`, and `eta` in the status document | `kinhin-cli` | 08 step 2 | Done. `kinhin status --json` has `eta` while estimates are on |
 
 - **Same database file.** Both engines read and write `eta.sqlite` with the tables Swift creates, so a switch keeps the history. `daemon.lock` already
   allows one engine at a time. The file joins [state-format.md](../../state-format.md) and gets a fixture once the pull requests merge.
 - **`rusqlite` with its bundled SQLite.** Our crates stay free of unsafe code; the library wraps C code, as TLS does. Its calls block, so they run on a
   blocking thread, never while a lock of the engine is held.
-- **The caller fills the gaps.** A record without a runtime is a Docker container, because this engine has no Tart VMs yet; it
-  becomes a Tart VM with them. An unknown runtime in a sample is `None`.
+- **The caller fills the gaps.** A record without a runtime is a Docker container, as the first builds of this engine
+  wrote it. Swift takes one for a Tart VM. An unknown runtime in a sample is `None`.
 - **Recording works with telemetry off**, and ETA off writes nothing.
 - **Differences from Swift, on purpose:**
   - Every change is one transaction. Swift deletes the history before it writes the new one, and a crash in between loses it.
@@ -239,7 +239,7 @@ Versions are the current stable releases on crates.io on 2026-12-24; 02 pins the
 | Queue ETA history | `rusqlite` 0.44 with bundled SQLite |
 | Local time in the log | `jiff` 1.1 |
 | OS | `rustix` 1.1; `landlock` 0.4 on Linux; `win32job` 2.1, `interprocess` 2.4 and `windows-native-keyring-store` 1.1 on Windows |
-| Crypto | `aes-gcm`, `hkdf`, `ed25519-dalek` |
+| Crypto | `aes-gcm`, `hkdf`, and `aws-lc-rs` for Ed25519, which `rustls` brings along |
 | CLI | `clap` 4.6 |
 | Telemetry | Own code for OTLP and the Prometheus text, on `reqwest`. The `opentelemetry` SDK starts threads of its own and does not tell why an export failed, which `telemetry_status` shows; [07](07-features.md#telemetry-in-rust) |
 | Tests | `cargo-nextest`, `cargo-llvm-cov` 0.9, `proptest`, `wiremock`, `insta` |

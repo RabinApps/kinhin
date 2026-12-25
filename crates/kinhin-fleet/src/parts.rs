@@ -39,6 +39,8 @@ pub struct Parts {
     pub runtime: Arc<dyn Runtime>,
     /// Runs those in Apple containers, on a Mac. There without a pool for them too: an earlier config may have left some.
     pub apple: Option<Arc<dyn Runtime>>,
+    /// Runs those in VMs of Tart, on a Mac. There without a pool for them too, as above.
+    pub tart: Option<Arc<dyn Runtime>>,
     /// Runs those on the machine itself. There even without a route to it: an earlier config may have left some.
     pub host: Arc<dyn Runtime>,
     /// Gives the forges.

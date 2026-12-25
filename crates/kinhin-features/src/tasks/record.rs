@@ -91,6 +91,9 @@ pub struct RunRecord {
     /// Why it did not succeed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<RunReason>,
+    /// What it waits for before its command starts, while it does. The Swift engine passes over it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waiting_for: Option<String>,
     /// The files it left, by their path in the folder of its artifacts.
     pub artifacts: Vec<String>,
 }
@@ -111,6 +114,7 @@ struct WrittenRun {
     reason: Option<RunReason>,
     /// The reason, before it was more than a text.
     message: Option<String>,
+    waiting_for: Option<String>,
     artifacts: Option<Vec<String>>,
 }
 
@@ -127,6 +131,7 @@ impl From<WrittenRun> for RunRecord {
             attempts: run.attempts,
             exit_code: run.exit_code,
             reason: reason(run.reason, run.message),
+            waiting_for: run.waiting_for,
             artifacts: run.artifacts.unwrap_or_default(),
         }
     }
@@ -257,6 +262,18 @@ mod tests {
         let run: RunRecord = serde_json::from_value(written.clone()).unwrap();
         assert_eq!(run.trigger, RunTrigger::CatchUp);
         assert_eq!(run.reason, Some(RunReason::Exited { code: 7 }));
+        assert_eq!(serde_json::to_value(&run).unwrap(), written);
+    }
+
+    /// The Swift engine reads such a run too, and passes over what it does not know.
+    #[test]
+    fn a_run_that_waits_says_for_what() {
+        let written = json!({
+            "id": "1", "task": "nightly", "trigger": "manual", "startedAt": "2026-06-10T03:00:01Z", "status": "running",
+            "attempts": 1, "waitingFor": "a slot", "artifacts": [],
+        });
+        let run: RunRecord = serde_json::from_value(written.clone()).unwrap();
+        assert_eq!(run.waiting_for.as_deref(), Some("a slot"));
         assert_eq!(serde_json::to_value(&run).unwrap(), written);
     }
 

@@ -40,20 +40,22 @@ impl Service {
         let failed = |why: &dyn std::fmt::Display| Refusal::new(format!("reload failed: {why}"));
         let Fleet::Present(old) = self.fleet() else {
             let setup = self.set_up(Launch::AsConfigured).await;
-            return setup.map_err(|error| failed(&error));
+            // How the start went is in the status.
+            return setup.map(drop).map_err(|error| failed(&error));
         };
-        let workshop = self.workshop.clone();
         // Before the file is loaded: if it changes meanwhile, this says nothing about the new one.
-        let revision = spawn_blocking(move || workshop.config_revision()).await;
+        let revision = self.config_revision().await;
         let replaced = self.replace(&old).await;
-        self.notes().refused = replaced
-            .as_ref()
-            .err()
-            .zip(revision.ok())
-            .map(|(why, revision)| FileNote {
-                revision,
-                problem: Some(why.reason().to_owned()),
-            });
+        let mut notes = self.notes();
+        notes.refused = None;
+        match &replaced {
+            Ok(()) => notes.used = revision,
+            Err(why) => {
+                let problem = Some(why.reason().to_owned());
+                notes.refused = revision.map(|revision| FileNote { revision, problem });
+            }
+        }
+        drop(notes);
         replaced
     }
 
@@ -72,6 +74,7 @@ impl Service {
             }
         };
         let wanted = new.config.telemetry.clone();
+        let status = old.engine.status();
         if needs_no_new_engine(&old.config, &new.config) {
             let current = Built {
                 config: new.config,
@@ -79,9 +82,16 @@ impl Service {
             };
             *self.lock() = Fleet::Present(Arc::new(current));
             self.telemetry.apply(&wanted).await;
+            if status.start_retry_at.is_some() {
+                // What kept the fleet from its start may be what was changed.
+                old.engine.poll_now();
+            }
             return Ok(());
         }
-        let status = old.engine.status();
+        if status.start_retry_at.is_some() {
+            // No more attempts with the old config. Nothing runs that a new one could end, so it is taken in any case.
+            old.engine.detach().await;
+        }
         if status.running {
             self.hand_over(old, &new).await.map_err(|why| {
                 let text = format!("rebuild did not start: {why} — keeping the previous engine");
@@ -89,6 +99,7 @@ impl Service {
                 Refusal::new(format!("restart failed: {why}"))
             })?;
         }
+        let engine = Arc::clone(&new.engine);
         *self.lock() = Fleet::Present(Arc::new(new));
         self.telemetry.apply(&wanted).await;
         let text = format!(
@@ -97,6 +108,10 @@ impl Service {
             status.running && status.paused
         );
         self.log().info("daemon", &text);
+        if status.start_retry_at.is_some() {
+            // How it went is in the status.
+            drop(self.start_engine(&engine).await);
+        }
         Ok(())
     }
 
@@ -122,7 +137,7 @@ impl Service {
 
 /// The old engine worked a moment ago. If it does not start now, its status says why.
 async fn restart(engine: &Arc<Engine>) {
-    drop(engine.start().await);
+    drop(engine.start_or_keep_trying().await);
 }
 
 /// Connects the accounts until one answers.

@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use kinhin_core::host::OS;
 use kinhin_domain::{
     AccountName, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
-    ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobs, GuestJobsForge, PipelineDetail, PipelineJob,
-    PipelineLog, PipelineLogScope, PipelineStep, RedactedText, Secret,
+    ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobs, GuestJobsForge, JobCorrelation, PipelineDetail,
+    PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, RedactedText, Secret,
 };
 
 use super::models::{Active, Step};
@@ -105,8 +105,12 @@ impl BitbucketForge {
         Ok(running.filter(|(_, labels)| labels::are_served(labels)).count())
     }
 
-    /// The steps that `steps` picks and that go to runners like those of the fleet.
-    async fn jobs(&self, steps: impl Fn(&Active) -> Vec<&(Step, Vec<String>)> + Send) -> Result<Vec<ForgeJob>, Error> {
+    /// The steps that `steps` picks and that go to runners like those of the fleet. `named` says what is known of each.
+    async fn jobs(
+        &self,
+        steps: impl Fn(&Active) -> Vec<&(Step, Vec<String>)> + Send,
+        named: impl Fn(&Step) -> Option<JobCorrelation> + Send,
+    ) -> Result<Vec<ForgeJob>, Error> {
         let BitbucketSettings {
             labels, pool_labels, ..
         } = &self.settings;
@@ -119,6 +123,7 @@ impl BitbucketForge {
             served.map(|(step, asked)| ForgeJob {
                 repository: Some(pipeline.repository.clone()),
                 labels: Some(labels::for_routing(asked, &known)),
+                correlation: named(step),
                 ..ForgeJob::new(step.name.as_ref().unwrap_or(&step.uuid))
             })
         });
@@ -233,11 +238,19 @@ impl Forge for BitbucketForge {
     }
 
     async fn queued_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
-        Ok(self.jobs(|pipeline| pipeline.waiting().collect()).await?)
+        // Two pipelines of one commit have the same steps, and only this tells them apart. Swift does not read it.
+        let named = |step: &Step| {
+            Some(JobCorrelation {
+                job_id: Some(step.uuid.clone()),
+                ..JobCorrelation::default()
+            })
+        };
+        Ok(self.jobs(|pipeline| pipeline.waiting().collect(), named).await?)
     }
 
     async fn running_jobs(&self) -> Result<Vec<ForgeJob>, ForgeError> {
-        Ok(self.jobs(|pipeline| pipeline.running().collect()).await?)
+        // The runner tells how its step went, not Bitbucket, so the engine need not follow the step by its id.
+        Ok(self.jobs(|pipeline| pipeline.running().collect(), |_| None).await?)
     }
 
     fn rate_limit(&self) -> Option<ForgeRateLimit> {

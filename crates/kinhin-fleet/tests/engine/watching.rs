@@ -277,7 +277,7 @@ async fn an_instance_goes_on_without_a_runner_that_never_came() {
     world.engine.detach().await;
     let world = world.restarted();
     world.engine.start().await.unwrap();
-    let text = "1 runner(s) never came online; keeping the instance for the other 1";
+    let text = "1 runner never came online; keeping the instance for the other 1";
     world.until_so("a warning", |_| world.logged(text)).await;
     assert_eq!(world.until_one(VmPhase::Busy).await, name);
     world.forge().finish_job(&format!("{name}-r1"), false);

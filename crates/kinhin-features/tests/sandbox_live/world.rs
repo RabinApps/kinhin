@@ -188,6 +188,7 @@ pub fn attempt(run: &str, script: &str) -> Attempt {
         number: 1,
         environment: BTreeMap::new(),
         secrets: BTreeMap::new(),
+        notes: tokio::sync::mpsc::unbounded_channel().0,
     }
 }
 

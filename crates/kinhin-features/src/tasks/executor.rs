@@ -7,9 +7,21 @@ use async_trait::async_trait;
 use kinhin_config::Task;
 use kinhin_core::command::OnText;
 use kinhin_domain::Secret;
+use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
 use super::TaskProblem;
+
+/// What the place of a try tells while it is prepared, which can take many minutes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Note {
+    /// Nothing happens until there is room, and why there is none.
+    Waits(String),
+    /// There is room.
+    Goes,
+    /// A line for the log of the run.
+    Says(String),
+}
 
 /// One try of a run.
 #[derive(Clone, Debug)]
@@ -25,6 +37,16 @@ pub struct Attempt {
     pub environment: BTreeMap<String, Secret<String>>,
     /// Its secrets, each for a file that only the task can read.
     pub secrets: BTreeMap<String, Secret<String>>,
+    /// Takes what there is to tell before the command starts. Nobody has to listen.
+    pub notes: UnboundedSender<Note>,
+}
+
+impl Attempt {
+    /// Tells the run that `note`.
+    pub fn tell(&self, note: Note) {
+        // Whoever does not listen any more has no use for it.
+        drop(self.notes.send(note));
+    }
 }
 
 /// Why a try did not start.

@@ -24,7 +24,7 @@ use kinhin_domain::{ForgeId, HostOs, Redactor, Secret};
 use kinhin_features::alerts::Situation;
 use kinhin_features::sandbox::no_own_user_choice;
 use kinhin_features::telemetry::Service as Telemetry;
-use kinhin_fleet::Engine;
+use kinhin_fleet::{Engine, StartError};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{self, EtaRebuildReply, RpcMethod, SetupProblem};
 use tokio::task::spawn_blocking;
@@ -70,10 +70,21 @@ pub(crate) struct Service {
 /// What is known about the config file while the fleet runs with an older one.
 #[derive(Default)]
 struct FileNotes {
+    /// The revision that was there when the fleet took the file over last.
+    used: Option<String>,
     /// The last look at it, so that it is only read as a config when it changed.
     checked: Option<FileNote>,
     /// Why the last `reload_config` did not use it. That can be more than the file shows, such as a refused token.
     refused: Option<FileNote>,
+}
+
+/// The config file as it is now, next to the one the fleet uses.
+#[derive(Default)]
+struct FileState {
+    /// Why it is not in use, if something is wrong with it.
+    problem: Option<String>,
+    /// It is not the one that was taken over last.
+    is_changed: bool,
 }
 
 #[derive(Clone)]
@@ -155,10 +166,13 @@ impl Service {
         }
     }
 
-    /// Makes the first engine. On failure the reason is in the status from then on.
-    async fn set_up(&self, launch: Launch) -> Result<(), SetupError> {
+    /// Makes the first engine, and says how its start went when that was due. On failure the reason is in the status from
+    /// then on.
+    async fn set_up(&self, launch: Launch) -> Result<Result<(), StartError>, SetupError> {
+        let revision = self.config_revision().await;
         let built = self.workshop.engine().await;
         let built = built.inspect_err(|error| *self.lock() = Fleet::Missing(Gap::from(error)))?;
+        self.notes().used = revision;
         // Before the fleet starts, so that nothing of it is missed.
         self.telemetry.apply(&built.config.telemetry).await;
         let engine = Arc::clone(&built.engine);
@@ -173,9 +187,7 @@ impl Service {
         if launch == Launch::Now || starts_fleet(handoff, autostart, ran_this_boot) {
             let text = format!("starting engine for {}", accounts.join(", "));
             self.log().info("daemon", &text);
-            if let Err(error) = engine.start().await {
-                self.log().error("daemon", &format!("engine did not start: {error}"));
-            }
+            return Ok(self.start_engine(&engine).await);
         } else if handoff.is_some() {
             let text = "the fleet was stopped before the restart; leaving it stopped";
             self.log().info("daemon", text);
@@ -183,16 +195,22 @@ impl Service {
             let text = "autostart is off; leaving the fleet stopped until it is started";
             self.log().info("daemon", text);
         }
-        Ok(())
+        Ok(Ok(()))
     }
 
-    /// Starts the fleet. A start that is blocked is no refusal: the status says why, as in Swift.
+    /// Starts the fleet of `engine`. While no forge answers, it goes on trying by itself.
+    async fn start_engine(&self, engine: &Engine) -> Result<(), StartError> {
+        let started = engine.start_or_keep_trying().await;
+        started.inspect_err(|error| self.log().error("daemon", &format!("engine did not start: {error}")))
+    }
+
+    /// Starts the fleet, or says why it did not start. Swift answers yes then, and only its status tells.
     async fn start(&self) -> Result<Answer, Refusal> {
-        match self.fleet() {
-            // The engine has logged it.
-            Fleet::Present(built) => drop(built.engine.start().await),
+        let started = match self.fleet() {
+            Fleet::Present(built) => self.start_engine(&built.engine).await,
             Fleet::Missing(_) => self.set_up(Launch::Now).await?,
-        }
+        };
+        started.map_err(|error| Refusal::new(self.workshop.without_secrets(&not_started(&error), None)))?;
         Ok(Answer::empty())
     }
 
@@ -203,7 +221,8 @@ impl Service {
                 let token = Secret::new(token.expose().to_owned());
                 built.engine.replace_token(account, token).await?;
             }
-            Fleet::Missing(_) => self.set_up(Launch::AsConfigured).await?,
+            // How the start went is in the status.
+            Fleet::Missing(_) => drop(self.set_up(Launch::AsConfigured).await?),
         }
         Ok(Answer::empty())
     }
@@ -223,7 +242,7 @@ impl Service {
                 account.clone()
             }
             Fleet::Missing(_) => {
-                self.set_up(Launch::AsConfigured).await?;
+                drop(self.set_up(Launch::AsConfigured).await?);
                 return Ok(Answer::empty());
             }
         };
@@ -241,13 +260,21 @@ impl Service {
         }
     }
 
+    /// What says which config file is there now.
+    async fn config_revision(&self) -> Option<String> {
+        let workshop = self.workshop.clone();
+        // It fails only when the process ends.
+        spawn_blocking(move || workshop.config_revision()).await.ok()
+    }
+
     fn notes(&self) -> MutexGuard<'_, FileNotes> {
         self.file.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Why the config file as it is now is not the one the fleet uses, if something is wrong with it. Swift's status does
-    /// not say it. A file that is good but was not loaded yet is no problem.
-    async fn file_problem(&self) -> Option<String> {
+    /// How the config file as it is now differs from the one the fleet uses. Swift's status does not say it. Like Swift,
+    /// the daemon only takes a changed file over when a client asks for it: whoever edits by hand saves more than once,
+    /// and half of a change can be a config too.
+    async fn file_state(&self) -> FileState {
         let (workshop, checked) = (self.workshop.clone(), self.notes().checked.clone());
         let look = spawn_blocking(move || {
             let revision = workshop.config_revision();
@@ -258,25 +285,31 @@ impl Service {
             })
         });
         // Whoever asks for the status gets one, also when this breaks down.
-        let note = look.await.ok()?;
+        let Ok(note) = look.await else {
+            return FileState::default();
+        };
         let mut notes = self.notes();
         let refused = notes
             .refused
             .clone()
             .filter(|refused| refused.revision == note.revision);
+        let is_changed = notes.used.as_ref().is_some_and(|used| *used != note.revision);
         notes.checked = Some(note.clone());
         drop(notes);
-        let problem = refused.unwrap_or(note).problem?;
-        let text = format!("config.yaml is not in use: {problem} — the fleet goes on with the config it had");
-        Some(self.workshop.without_secrets(&text, None))
+        let problem = refused.unwrap_or(note).problem.map(|problem| {
+            let text = format!("config.yaml is not in use: {problem} — the fleet goes on with the config it had");
+            self.workshop.without_secrets(&text, None)
+        });
+        FileState { problem, is_changed }
     }
 
     async fn status(&self, include_usage: bool) -> Result<Answer, Refusal> {
         let mut status: rpc::FleetStatus = match self.fleet() {
             Fleet::Present(built) => {
-                let problem = self.file_problem().await;
+                let FileState { problem, is_changed } = self.file_state().await;
                 let is_partitioned = built.config.runtimes.is_some();
                 let mut status = fleet_status::on_the_wire(built.engine.status(), is_partitioned);
+                status.config_changed = Some(is_changed);
                 if let Some(problem) = problem {
                     fleet_status::add_file_problem(&mut status, problem);
                 }
@@ -405,6 +438,15 @@ fn not_ported(feature: &str) -> Refusal {
     ))
 }
 
+/// The answer to a start that came to nothing.
+fn not_started(error: &StartError) -> String {
+    let goes_on = match error {
+        StartError::NoForge(_) => ". It tries again by itself, with growing pauses",
+        StartError::Stopped | StartError::Failed => "",
+    };
+    format!("the fleet did not start: {error}{goes_on}")
+}
+
 fn payload(payload: Option<&impl serde::Serialize>) -> Result<Answer, Refusal> {
     payload.map_or_else(|| Ok(Answer::empty()), Answer::with)
 }
@@ -425,5 +467,19 @@ mod tests {
             [HostOs::MacOs, HostOs::Linux, HostOs::Windows].map(is_named),
             [true, false, false]
         );
+    }
+
+    #[test]
+    fn only_a_start_without_a_forge_is_tried_again() {
+        for (error, expected) in [
+            (
+                StartError::NoForge("down".to_owned()),
+                "down. It tries again by itself, with growing pauses",
+            ),
+            (StartError::Stopped, "the fleet was stopped before it had started"),
+            (StartError::Failed, "the fleet engine failed while it started"),
+        ] {
+            assert_eq!(not_started(&error), format!("the fleet did not start: {expected}"));
+        }
     }
 }

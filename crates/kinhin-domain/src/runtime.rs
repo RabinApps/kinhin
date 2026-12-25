@@ -194,7 +194,8 @@ pub trait Runtime: Send + Sync {
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError>;
 
     /// The pools of this runtime whose image is not there, so that none of their runners could start. None by default:
-    /// only Apple `container` has pools with images of their own. Fails when the runtime cannot be asked.
+    /// only Apple `container` has pools with images of their own. The only one of Tart goes by the name of its image. Fails
+    /// when the runtime cannot be asked.
     async fn pools_without_image(&self) -> Result<BTreeSet<String>, RuntimeError> {
         Ok(BTreeSet::new())
     }

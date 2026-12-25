@@ -7066,6 +7066,7 @@
         "some/key": "text / \"quoted\" 🦀"
       },
       "capacityCap": -3,
+      "configChanged": true,
       "currentPollInterval": -3,
       "desired": -3,
       "diskPressureNotice": "text / \"quoted\" 🦀",
@@ -7193,6 +7194,7 @@
       },
       "runningTasks": -3,
       "runtime": "text / \"quoted\" 🦀",
+      "startRetryAt": 800000000.5,
       "updatedAt": 800000000.5
     },
     "future": {
@@ -7213,6 +7215,7 @@
         "some/key": "text / \"quoted\" 🦀"
       },
       "capacityCap": -3,
+      "configChanged": true,
       "currentPollInterval": -3,
       "desired": -3,
       "diskPressureNotice": "text / \"quoted\" 🦀",
@@ -7406,6 +7409,7 @@
       },
       "runningTasks": -3,
       "runtime": "text / \"quoted\" 🦀",
+      "startRetryAt": 800000000.5,
       "updatedAt": 800000000.5
     },
     "futureRead": {
@@ -7420,6 +7424,7 @@
         "some/key": "text / \"quoted\" 🦀"
       },
       "capacityCap": -3,
+      "configChanged": true,
       "currentPollInterval": -3,
       "desired": -3,
       "diskPressureNotice": "text / \"quoted\" 🦀",
@@ -7547,6 +7552,7 @@
       },
       "runningTasks": -3,
       "runtime": "text / \"quoted\" 🦀",
+      "startRetryAt": 800000000.5,
       "updatedAt": 800000000.5
     },
     "minimal": {
@@ -7634,12 +7640,19 @@
       "ok": true
     }
   },
+  "ForgeProbeCode": {
+    "filled": "insecure_address",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "insecure_address"
+  },
   "ForgeProbeReply": {
     "filled": {
       "check": {
         "message": "text / \"quoted\" 🦀",
         "ok": true
       },
+      "code": "insecure_address",
       "problem": "text / \"quoted\" 🦀",
       "repositories": [
         "text / \"quoted\" 🦀"
@@ -7658,6 +7671,7 @@
         "message": "text / \"quoted\" 🦀",
         "ok": true
       },
+      "code": "value-from-the-future",
       "keyFromTheFuture": {
         "nested": [
           1,
@@ -7676,6 +7690,7 @@
         "message": "text / \"quoted\" 🦀",
         "ok": true
       },
+      "code": "value-from-the-future",
       "problem": "text / \"quoted\" 🦀",
       "repositories": [
         "text / \"quoted\" 🦀"
@@ -9176,7 +9191,8 @@
     "filled": {
       "id": -3,
       "method": "status",
-      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ==",
+      "withoutCommands": true
     },
     "future": {
       "id": -3,
@@ -9187,12 +9203,14 @@
         ]
       },
       "method": "value-from-the-future",
-      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ==",
+      "withoutCommands": true
     },
     "futureRead": {
       "id": -3,
       "method": "value-from-the-future",
-      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ=="
+      "payload": "eyJpbmNsdWRlVXNhZ2UiOmZhbHNlfQ==",
+      "withoutCommands": true
     },
     "minimal": {
       "id": -3,
@@ -10676,7 +10694,8 @@
           "startedAt": "2026-12-20T16:41:32Z",
           "status": "running",
           "task": "text / \"quoted\" 🦀",
-          "trigger": "schedule"
+          "trigger": "schedule",
+          "waitingFor": "text / \"quoted\" 🦀"
         }
       ],
       "secretsProblem": "text / \"quoted\" 🦀",
@@ -10707,7 +10726,8 @@
           "startedAt": "2026-12-20T16:41:32Z",
           "status": "running",
           "task": "text / \"quoted\" 🦀",
-          "trigger": "schedule"
+          "trigger": "schedule",
+          "waitingFor": "text / \"quoted\" 🦀"
         },
         "nextRun": "2026-12-20T16:41:32Z",
         "place": "virtualMachine",
@@ -10750,7 +10770,8 @@
             }
           },
           "timeoutSeconds": -3
-        }
+        },
+        "waiting": -3
       }
     },
     "future": {
@@ -10802,7 +10823,8 @@
           "startedAt": "2026-12-20T16:41:32Z",
           "status": "value-from-the-future",
           "task": "text / \"quoted\" 🦀",
-          "trigger": "value-from-the-future"
+          "trigger": "value-from-the-future",
+          "waitingFor": "text / \"quoted\" 🦀"
         }
       ],
       "secretsProblem": "text / \"quoted\" 🦀",
@@ -10857,7 +10879,8 @@
           "startedAt": "2026-12-20T16:41:32Z",
           "status": "value-from-the-future",
           "task": "text / \"quoted\" 🦀",
-          "trigger": "value-from-the-future"
+          "trigger": "value-from-the-future",
+          "waitingFor": "text / \"quoted\" 🦀"
         },
         "nextRun": "2026-12-20T16:41:32Z",
         "place": "value-from-the-future",
@@ -10918,7 +10941,8 @@
             }
           },
           "timeoutSeconds": -3
-        }
+        },
+        "waiting": -3
       }
     },
     "futureRead": {
@@ -10946,7 +10970,8 @@
           "startedAt": "2026-12-20T16:41:32Z",
           "status": "value-from-the-future",
           "task": "text / \"quoted\" 🦀",
-          "trigger": "value-from-the-future"
+          "trigger": "value-from-the-future",
+          "waitingFor": "text / \"quoted\" 🦀"
         }
       ],
       "secretsProblem": "text / \"quoted\" 🦀",
@@ -10977,7 +11002,8 @@
           "startedAt": "2026-12-20T16:41:32Z",
           "status": "value-from-the-future",
           "task": "text / \"quoted\" 🦀",
-          "trigger": "value-from-the-future"
+          "trigger": "value-from-the-future",
+          "waitingFor": "text / \"quoted\" 🦀"
         },
         "nextRun": "2026-12-20T16:41:32Z",
         "place": "value-from-the-future",
@@ -11020,7 +11046,8 @@
             }
           },
           "timeoutSeconds": -3
-        }
+        },
+        "waiting": -3
       }
     },
     "minimal": {
@@ -11102,7 +11129,8 @@
         "startedAt": "2026-12-20T16:41:32Z",
         "status": "running",
         "task": "text / \"quoted\" 🦀",
-        "trigger": "schedule"
+        "trigger": "schedule",
+        "waitingFor": "text / \"quoted\" 🦀"
       },
       "revision": "text / \"quoted\" 🦀",
       "succeeded": -3,
@@ -11131,7 +11159,8 @@
             "startedAt": "2026-12-20T16:41:32Z",
             "status": "running",
             "task": "text / \"quoted\" 🦀",
-            "trigger": "schedule"
+            "trigger": "schedule",
+            "waitingFor": "text / \"quoted\" 🦀"
           },
           "nextRun": "2026-12-20T16:41:32Z",
           "place": "virtualMachine",
@@ -11174,7 +11203,8 @@
               }
             },
             "timeoutSeconds": -3
-          }
+          },
+          "waiting": -3
         }
       ],
       "timeZones": [
@@ -11231,7 +11261,8 @@
         "startedAt": "2026-12-20T16:41:32Z",
         "status": "value-from-the-future",
         "task": "text / \"quoted\" 🦀",
-        "trigger": "value-from-the-future"
+        "trigger": "value-from-the-future",
+        "waitingFor": "text / \"quoted\" 🦀"
       },
       "revision": "text / \"quoted\" 🦀",
       "succeeded": -3,
@@ -11284,7 +11315,8 @@
             "startedAt": "2026-12-20T16:41:32Z",
             "status": "value-from-the-future",
             "task": "text / \"quoted\" 🦀",
-            "trigger": "value-from-the-future"
+            "trigger": "value-from-the-future",
+            "waitingFor": "text / \"quoted\" 🦀"
           },
           "nextRun": "2026-12-20T16:41:32Z",
           "place": "value-from-the-future",
@@ -11345,7 +11377,8 @@
               }
             },
             "timeoutSeconds": -3
-          }
+          },
+          "waiting": -3
         }
       ],
       "timeZones": [
@@ -11378,7 +11411,8 @@
         "startedAt": "2026-12-20T16:41:32Z",
         "status": "value-from-the-future",
         "task": "text / \"quoted\" 🦀",
-        "trigger": "value-from-the-future"
+        "trigger": "value-from-the-future",
+        "waitingFor": "text / \"quoted\" 🦀"
       },
       "revision": "text / \"quoted\" 🦀",
       "succeeded": -3,
@@ -11407,7 +11441,8 @@
             "startedAt": "2026-12-20T16:41:32Z",
             "status": "value-from-the-future",
             "task": "text / \"quoted\" 🦀",
-            "trigger": "value-from-the-future"
+            "trigger": "value-from-the-future",
+            "waitingFor": "text / \"quoted\" 🦀"
           },
           "nextRun": "2026-12-20T16:41:32Z",
           "place": "value-from-the-future",
@@ -11450,7 +11485,8 @@
               }
             },
             "timeoutSeconds": -3
-          }
+          },
+          "waiting": -3
         }
       ],
       "timeZones": [
@@ -11491,7 +11527,8 @@
         "startedAt": "2026-12-20T16:41:32Z",
         "status": "running",
         "task": "text / \"quoted\" 🦀",
-        "trigger": "schedule"
+        "trigger": "schedule",
+        "waitingFor": "text / \"quoted\" 🦀"
       },
       "nextRun": "2026-12-20T16:41:32Z",
       "place": "virtualMachine",
@@ -11534,7 +11571,8 @@
           }
         },
         "timeoutSeconds": -3
-      }
+      },
+      "waiting": -3
     },
     "future": {
       "enabled": true,
@@ -11584,7 +11622,8 @@
         "startedAt": "2026-12-20T16:41:32Z",
         "status": "value-from-the-future",
         "task": "text / \"quoted\" 🦀",
-        "trigger": "value-from-the-future"
+        "trigger": "value-from-the-future",
+        "waitingFor": "text / \"quoted\" 🦀"
       },
       "nextRun": "2026-12-20T16:41:32Z",
       "place": "value-from-the-future",
@@ -11645,7 +11684,8 @@
           }
         },
         "timeoutSeconds": -3
-      }
+      },
+      "waiting": -3
     },
     "futureRead": {
       "enabled": true,
@@ -11671,7 +11711,8 @@
         "startedAt": "2026-12-20T16:41:32Z",
         "status": "value-from-the-future",
         "task": "text / \"quoted\" 🦀",
-        "trigger": "value-from-the-future"
+        "trigger": "value-from-the-future",
+        "waitingFor": "text / \"quoted\" 🦀"
       },
       "nextRun": "2026-12-20T16:41:32Z",
       "place": "value-from-the-future",
@@ -11714,7 +11755,8 @@
           }
         },
         "timeoutSeconds": -3
-      }
+      },
+      "waiting": -3
     },
     "minimal": {
       "enabled": true,
@@ -12053,7 +12095,8 @@
       "startedAt": "2026-12-20T16:41:32Z",
       "status": "running",
       "task": "text / \"quoted\" 🦀",
-      "trigger": "schedule"
+      "trigger": "schedule",
+      "waitingFor": "text / \"quoted\" 🦀"
     },
     "future": {
       "artifacts": [
@@ -12095,7 +12138,8 @@
       "startedAt": "2026-12-20T16:41:32Z",
       "status": "value-from-the-future",
       "task": "text / \"quoted\" 🦀",
-      "trigger": "value-from-the-future"
+      "trigger": "value-from-the-future",
+      "waitingFor": "text / \"quoted\" 🦀"
     },
     "futureRead": {
       "artifacts": [
@@ -12119,7 +12163,8 @@
       "startedAt": "2026-12-20T16:41:32Z",
       "status": "value-from-the-future",
       "task": "text / \"quoted\" 🦀",
-      "trigger": "value-from-the-future"
+      "trigger": "value-from-the-future",
+      "waitingFor": "text / \"quoted\" 🦀"
     },
     "minimal": {
       "artifacts": [],

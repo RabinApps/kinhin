@@ -199,7 +199,7 @@
     "image": "Image: {name}",
     "takesNone": "übernimmt keine Jobs, und seine Runner laufen aus.",
     "takesNoneMarked": "übernimmt keine Jobs, und die Standard-Markierung gilt wieder, wenn er zurück ist.",
-    "buildIt": "Noch nicht gebaut, daher warten seine Jobs. Bauen: kinhin image prepare --container --pool {name}",
+    "buildIt": "Noch nicht gebaut, daher warten seine Jobs. Diese Version von kinhin kann es nicht bauen, die Swift-Version für den Mac schon: kinhin image prepare --container --pool {name}",
     "removeTitle": "Container-Pool „{name}“ entfernen?",
     "removeMessage": "kinhin startet keine Runner mehr für diesen Pool, und Jobs, die seine Labels anfordern, warten. Sein Image bleibt auf der Festplatte."
   },
@@ -226,7 +226,7 @@
     "image": "Image",
     "baseImage": "Basis-Image",
     "flags": "Run-Flags (eines pro Zeile)",
-    "help": "Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>; baue sein Image mit kinhin image prepare --container --pool <name>.",
+    "help": "Lass ein Feld leer, um den Wert aus dem Abschnitt container: zu verwenden. Run-Flags nehmen ein Argument pro Zeile. Die Runner des Pools tragen zusätzlich das Label kinhin-container-<name>. Diese Version von kinhin kann das Image eines Pools nicht bauen, die Swift-Version für den Mac schon: kinhin image prepare --container --pool <name>.",
     "problem": {
       "noName": "Gib einen Pool-Namen ein.",
       "badName": "Ein Pool-Name besteht aus Kleinbuchstaben, Ziffern und inneren Bindestrichen, höchstens 32 Zeichen (er wird Teil eines Runner-Labels).",

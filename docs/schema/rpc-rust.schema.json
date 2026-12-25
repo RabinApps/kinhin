@@ -990,11 +990,28 @@
         "ok"
       ]
     },
+    "ForgeProbeCode": {
+      "type": "string",
+      "enum": [
+        "insecure_address",
+        "missing_permission",
+        "no_token",
+        "not_found",
+        "other",
+        "rate_limited",
+        "server_error",
+        "token_refused",
+        "unreachable"
+      ]
+    },
     "ForgeProbeReply": {
       "type": "object",
       "properties": {
         "check": {
           "$ref": "#/$defs/ForgeProbeCheck"
+        },
+        "code": {
+          "$ref": "#/$defs/ForgeProbeCode"
         },
         "problem": {
           "type": "string"
@@ -1939,6 +1956,9 @@
         },
         "task": {
           "$ref": "#/$defs/ConfiguredTask"
+        },
+        "waiting": {
+          "type": "integer"
         }
       },
       "required": [
@@ -2078,6 +2098,9 @@
         },
         "trigger": {
           "$ref": "#/$defs/TaskRunRecordTrigger"
+        },
+        "waitingFor": {
+          "type": "string"
         }
       },
       "required": [
@@ -2249,6 +2272,14 @@
   "description": "Written by hand. The methods that only the Rust daemon has, in the form of rpc.schema.json, which is generated from the Swift types and cannot hold them. Objects are open: a reader ignores keys it does not know.",
   "title": "kinhin daemon RPC, Rust daemon only",
   "x-fields": {
+    "FleetStatus": {
+      "configChanged": {
+        "type": "boolean"
+      },
+      "startRetryAt": {
+        "$ref": "rpc.schema.json#/$defs/ReferenceDate"
+      }
+    },
     "PipelineJob": {
       "estimatedDurationSeconds": {
         "type": "number"
@@ -2257,6 +2288,11 @@
     "PipelineStep": {
       "estimatedDurationSeconds": {
         "type": "number"
+      }
+    },
+    "RPCRequest": {
+      "withoutCommands": {
+        "type": "boolean"
       }
     }
   },

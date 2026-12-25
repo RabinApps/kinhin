@@ -69,6 +69,7 @@ A failed response has `"ok": false` and an `error` string, and no `payload`. An 
 | `id` | integer | Chosen by the client (the Swift client uses a random value in 1...1,000,000); echoed in the response. A response to an undecodable request uses `-1` |
 | `method` | string | One of the method names in section 4. An unknown name fails to decode (see "undecodable request" in section 6) |
 | `payload` | string or absent | **Base64 text of a JSON document**, not a nested JSON object. Swift's `Data` encodes as base64 with the default encoder. Absent when the method takes or returns nothing; a method that takes none ignores one |
+| `withoutCommands` | boolean or absent | Request only, Rust daemon only ([below](#messages-without-commands)). Swift's daemon ignores it |
 | `ok` | boolean | Response only. `false` means `error` is set |
 | `error` | string or absent | Response only, human-readable; set whenever `ok` is `false` |
 
@@ -83,6 +84,11 @@ Encoding quirks every implementation must reproduce when it writes, and tolerate
   `2026-12-20T16:41:32Z` (`ISO8601Date`). A new implementation reads and writes these exactly until the protocol version is bumped.
 - Inner payload JSON is encoded with the default encoder (camelCase Swift property names such as `includeUsage`, `jobID`, `runID`), except where a
   `CodingKeys` rename applies (`protocol` in `ping`).
+
+### Messages without commands
+Many messages end with what to type, such as `the token was refused. Fix: kinhin auth set --account work`. A client that has buttons instead sends `"withoutCommands": true` with its
+requests. The Rust daemon then leaves the part of the sentence with the command out of `error` and of the sentences in the answer (`message`, `problem`, `lastError`, `reason`, `detail` and the like). A member that
+is a command on purpose, such as `fix` or `command`, stays, and so does everything the user wrote. `logs` and `task_log` never change. A message that is nothing but the command stays whole.
 
 ## 3. Versioning and compatibility
 
@@ -107,7 +113,7 @@ gives each method's request and response type. Types marked * are defined in the
 |---|---|---|---|---|
 | `ping` | no | none | `PingReply` | Liveness and version |
 | `status` | no | optional `{"includeUsage": bool}` (absent = true) | `FleetStatus`* | Current fleet snapshot; `includeUsage:false` skips CPU and RAM sampling; adds `runningTasks` |
-| `start` | yes | none | none | Start the fleet |
+| `start` | yes | none | none | Start the fleet. In the Rust daemon a start that came to nothing is an error that says why ([below](#a-start-that-is-tried-again)); Swift answers `ok` |
 | `stop` | yes | none | none | Stop the fleet |
 | `pause` | yes | none | none | Pause provisioning |
 | `resume` | yes | none | none | Clear drain, resume tasks and fleet |
@@ -146,7 +152,7 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `credential_status` | none | `CredentialStatusReply`: `{"place", "credentials"}` | Which tokens are stored: `present`, `missing` or `locked`, the last with a `problem`. Never a token |
 | `credential_set` | `{"forge", "name", "token"}` or `{"webhook", "token"}` | `CredentialSetReply`: `{"problem"?}` | Stores a token and lets the fleet use it ([below](#tokens)) |
 | `credential_delete` | `{"forge", "name"}` or `{"webhook"}` | none | Removes a stored token. One that is not there is no error |
-| `forge_probe` | `{"forge", "name", "scope"?, "instance"?, "allowInsecureHTTP"?, "token"?}` | `ForgeProbeReply`: `{"problem"?, "repositories"?, "visible"?, "check"?, "strictRefusal"?}` | What a token sees, and whether it can serve the scope ([below](#tokens)) |
+| `forge_probe` | `{"forge", "name", "scope"?, "instance"?, "allowInsecureHTTP"?, "token"?}` | `ForgeProbeReply`: `{"problem"?, "code"?, "repositories"?, "visible"?, "check"?, "strictRefusal"?}` | What a token sees, and whether it can serve the scope ([below](#tokens)) |
 | `config_get` | none | `ConfigReply` | `config.yaml` as `text` and as values (`config`), its path, a `revision` that changes with it, and the `problem` when it does not load. Without a file, or one that cannot be read, the `revision` is `none` |
 | `config_validate` | optional `{"text"?}` (absent = the file) | `ConfigValidation` | Whether a config loads: the document of `kinhin config validate --json`. A config that is wrong is an answer with `valid: false`, not an error. `unsupported` names the settings that this engine does not have: with one of them a config is `valid`, but no fleet starts from it |
 | `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
@@ -171,6 +177,9 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   `reload_config`. `masked` in a task is true when something in `run` or `env` looked like a credential and is hidden, so do not save those texts back.
   `place` says where the task really runs on this machine. `unavailable` comes with a `placeProblem`. `attempts` of a run that goes on is the try it is at.
   `reason.message` is for the user, and `reason.kind` with its numbers for a client that has words of its own.
+- **A run that waits:** a run in Docker starts when there is room beside the runners. Until then its `status` is `running`, as in every version, and `waitingFor` says why it does not
+  work yet. The field is absent once it does. `waiting` in a task of `task_list` counts such runs; they are part of `running`, so `running - waiting` of them work. `runningTasks` in `status` counts both.
+- **The first run in Docker** on a machine builds the firewall of the containers, which takes minutes. The log of the run says so.
 - **`eta_*`:** the names and types are those of the Swift engine, which has them in an open pull request. An `eta.sqlite` that cannot be used is an error of `eta_clear` and
   `eta_rebuild`; `eta_status` then has no samples.
 - **`estimatedDurationSeconds`:** with `eta:` on, the jobs and steps of `pipeline_detail` that are not over also say how long they typically take.
@@ -183,11 +192,12 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   file is YAML with a value of the right kind under each key, so that a setup or a repair can go on from it. Otherwise it is absent, and in one rare case without a `problem`: when what has to be hidden is not one value, such as a known secret that goes on over two items of a list. Then only `text` can be shown.
 - **What `doctor` leaves out:** `notChecked` names the parts of Swift's document that the Rust daemon does not check. They are absent, and `ready` says nothing
   about them. Parts that only a Mac has, such as `container`, are named on a Mac only. The check `daemon` is new: it fails while the daemon has no engine, and says why.
+  On a Mac whose jobs run in Tart VMs there are the checks `tart` (or `tart-rollback`), `softnet` when it is missing and needed, and `image`.
   `setupProblem` is the same reason as in `host_info`.
 - **`hostRuntime`, `sandbox` and `security` in `doctor`:** the routes to the machine itself, the task sandbox, and what weakens isolation: a runtime or kernel with a known escape, plain http, and
   accounts that `strict` refuses. `hostRuntime` is absent when no route needs it.
 - **`blockedTasks` in `doctor`:** the tasks that cannot run on this machine, and why. `ready` is false while there is one, or while an account can get no runner.
-- **`alerts` in `doctor`:** whether each webhook has the token that it names. Absent while `alerts.enabled` is off. `kinhin-rs doctor --json` prints the whole document
+- **`alerts` in `doctor`:** whether each webhook has the token that it names. Absent while `alerts.enabled` is off. `kinhin doctor --json` prints the whole document
   without asking a daemon.
 - **Labels in `config_validate`:** without `labels:` in the config they are those of the machine: `macos` and its architecture on a Mac, the labels of the Linux
   instances elsewhere. The note about a missing macOS image comes on a Mac only.
@@ -207,12 +217,24 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 When the file breaks while an engine runs, the engine goes on with the config it has. `status` then has an alert with the source `config`, until the file is good again or
 the change is undone. `lastError` stays that of the engine if it has one. This alert is not sent to the webhooks.
 
+A changed file that is good is not taken over by itself, as in Swift: whoever edits by hand saves more than once, and half of a change can be a valid config too. `configChanged` in `status`
+is true as long as the file is not the one that the engine took over last, also when only a comment changed. Offer `reload_config` then. It ends no running job: the new engine goes on with the instances of the old one.
+Only `tasks:` counts without it.
+
+### A start that is tried again
+When no account can connect, the fleet does not run, and the Rust daemon tries again by itself: after 30 seconds, then after twice as long each time, up to 5 minutes. This goes for a start at
+boot and for one that a client asked for. Swift gives up after the first attempt.
+
+- `running` is false meanwhile. `startRetryAt` in `status` is the time of the next attempt, and `lastError` and the alerts say what went wrong with the last one. It is absent when nothing is tried again.
+- `start` tries at once, and so does a new token for an attached account. `stop` ends the attempts.
+- `reload_config` and `config_edit` take the changed config over in any case, as there is no fleet to keep, and try with it at once. They answer `ok`; `status` says how the attempt went.
+
 ### Tools and images
 `setup_status` and `runtimes_status` look at the machine each time. Both work without a config; then the image and the labels are the usual ones, or empty.
 
-- **`tools`:** one entry per tool this engine can use on this system. Today that is `docker`. Jobs on the machine itself need no tool before the first one, so they have no entry.
+- **`tools`:** one entry per tool this engine can use on this system. That is `docker`, and on a Mac also `appleContainer` and `tart`. Jobs on the machine itself need no tool before the first one, so they have no entry.
 - **`image`:** the image of the runners. `ready`; `missing`, also when the one that is there is for another processor, which `problem` then says; `unclear` when nobody could
-  look, always with a `problem`. An answer never shows what is not known as fine.
+  look, always with a `problem`. That of `tart` is a VM on this Mac or an image in a registry. An answer never shows what is not known as fine.
 - **`blocked`** and `unsupported`: the tool cannot run on this machine, and the text says why.
 - **`options` and `installOptions`:** the same ways to install the tool, the best one first. `method` is what `kinhin setup repair docker --method` takes. `command` is absent when only the user can
   install it, from `manualURL`. `needsHomebrew` belongs to `command`; `homebrew` in the answer says whether it is there. `needsTerminal`: it asks for a password.
@@ -228,6 +250,21 @@ A token goes in and never comes out: no answer, error or log line has one, not e
 - **`forge_probe`** stores nothing, and a token that does not work is an answer. Without `token` it takes the stored one. `problem`: the token is of no use at all, or nothing can be said
   about it. `repositories`: at most 300 names, and `visible` how many there are; both are absent when the forge did not list them. `check` comes with a `scope` only: whether the
   account could serve it, by the rules of the config file and then by connecting as the engine does.
+- **`code`** in the answer of `forge_probe`: the kind of problem, for a client that has words of its own. Absent when the token works. Treat a value you do not know as `other`.
+
+  | `code` | Meaning |
+  |---|---|
+  | `unreachable` | No answer came from the server: a wrong address, no network, a certificate that is not trusted |
+  | `token_refused` | The server does not accept the token (401) |
+  | `missing_permission` | The token is good, but may not do all that kinhin needs |
+  | `not_found` | There is no such scope, or the token does not see it. Only with a `scope` |
+  | `rate_limited` | Too many requests came |
+  | `server_error` | The server failed itself (5xx) |
+  | `no_token` | There is no token to try: none is stored, or it is empty or has white space in it |
+  | `insecure_address` | The address is plain http. Nothing was sent |
+  | `other` | Anything else, with the sentence in `problem` or `check` |
+
+  Without a `scope` a list that fails takes a second look at the server to find the code.
 - **Plain http:** without `allowInsecureHTTP` a server at an `http` address gets no token. `problem` then names `allow_insecure_http`. A server on this machine needs no consent.
 - **`strictRefusal`:** why `isolation: strict` would give this account no runner here. A setup that ignores it ends with a fleet that runs no job, so offer `isolation: shared`.
 
@@ -238,7 +275,7 @@ A token goes in and never comes out: no answer, error or log line has one, not e
 - **`profiles`:** what a task may reach with each profile: where it can write, what it cannot read, and which hosts it reaches. Absent on Windows, which has no sandbox.
 - **`refusedAccounts`:** the names of the accounts that get no runner here, because `strict` cannot hold for them.
 - **`accountRefusals`:** the same accounts, each with the `reason` in words and a `code`: `privateServer` (a strict container cannot reach the server), `sharedVirtualMachine` (all
-  containers here share one), `noOneJobLimit` (the server lets a runner take more than one job) or `outsideRunner` (its runner has to stay outside its guest, which is not served here). Absent when `config.yaml` does not load, as nobody knows the accounts then.
+  containers here share one), `noOneJobLimit` (the server lets a runner take more than one job), `widenedContainer` (the config gives its containers more than strict allows) or `outsideRunner` (its runner has to stay outside its guest, which is not served here). Absent when `config.yaml` does not load, as nobody knows the accounts then.
 - **`gvisorInstalled`:** absent where gVisor cannot run.
 - **`users`:** the sandbox users of macOS, what is wrong with them, and with the programs they need. Absent elsewhere. `doctor` has the same as `sandboxUser`, with `required` when a task runs as one.
 - **`ownUserAllowed`:** whether a task may run in the sandbox as the user themselves. Always true on Linux, the consent of an administrator on a Mac, and absent on Windows.
@@ -297,7 +334,8 @@ Special cases:
   while a task is running, answering `running:false` with a `startup` alert. Every other method answers
   `error: "no engine (rebuild failed) — fix the config and edit again"`.
 - **`status` top-level fields** (nil fields omitted): `running`, `paused`, `draining`, `runningTasks`, `autoResume`, `pollInterval`, `currentPollInterval`,
-  `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
+  `configChanged` and `startRetryAt` (Rust daemon only), `pollSlowdown`, `rateLimitResetAt`, `queuePolledAt`, `queueDepth`, `desired`, `capacityCap`, `jobCapacity`, `queueByRepo`, `queueByForge`, `queuedJobs`,
+  (each `id` is there once and stays the same between two answers; when a server gives several jobs the same id, or none, the later ones end with `~2`, `~3` and so on, in the order of the queue),
   `runningByRepo`, `records` (array of `VMRecord`), `alerts` (array of `{source, message}`), `lastError`, `updatedAt`, `runtime`, `imageNotice`, `diskPressureNotice`,
   `host`, `capacityByRuntime`, `healing`, `forges` (array of `{account, forge, attributesByRepo}`, sorted by account: the
   forge accounts the engine serves; `attributesByRepo` is true when requeue and skip cover the whole forge rather than one repository). `host` (`{memoryUsedGB, memoryTotalGB}` and other usage) is omitted with `includeUsage:false`.

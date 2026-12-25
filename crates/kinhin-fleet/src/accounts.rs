@@ -62,9 +62,8 @@ struct NotAttached {
 }
 
 impl Fleet {
-    /// Attaches every account for the first time. What fails is tried again after the first wait.
+    /// Attaches the accounts that have no forge yet. What fails is tried again after the first wait.
     pub(crate) async fn attach_accounts(self: &Arc<Self>) {
-        lock(&self.forges).clear();
         self.attach_detached().await;
         lock(&self.retry).reset(Instant::now(), self.parts.timings.retry);
     }

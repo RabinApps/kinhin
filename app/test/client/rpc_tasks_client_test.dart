@@ -109,22 +109,37 @@ void main() {
     expect(daemon.calls.map((call) => call.$1).toSet(), {'ping'}, reason: 'it tries nothing');
   });
 
-  test('what no daemon has yet fails without a question', () async {
-    final task = taskWith(name: 'a', run: 'b');
-    for (final work in [() => client.analyze('/src'), () => client.check(task), () => client.checkReport('c')]) {
-      await expectLater(work(), throwsA(isA<DaemonTooOld>()));
-    }
-    expect(daemon.calls, isEmpty);
-  });
-
   group('saving', () {
     setUp(() {
       daemon = RecordedDaemon('task_save');
       client = RpcTasksClient(daemon);
     });
 
-    test('is what this daemon can do, and checking is not', () async {
-      expect(await client.abilities(), {TaskWork.save});
+    test('is what this daemon can do, and says which config a task is from', () async {
+      expect(await client.abilities(), {...TaskWork.values});
+      final list = await client.list();
+      expect(list.revision, isNotEmpty);
+      expect((await client.detail('get')).revision, list.revision);
+    });
+
+    test('says what came of it', () async {
+      final request = TaskSaveRequest(
+        task: taskWith(name: 'report', run: 'make'),
+        replaces: 'report',
+        revision: 'r1',
+      );
+      for (final (answer, outcome) in const [
+        ('task_save', ConfigEditReplyOutcome.saved),
+        ('save_unchanged', ConfigEditReplyOutcome.unchanged),
+        ('save_conflict', ConfigEditReplyOutcome.conflict),
+      ]) {
+        daemon.answers['task_save'] = daemon.answers[answer];
+        expect(await client.save(request), outcome, reason: answer);
+      }
+      expect((daemon.calls.first.$2! as Map)['revision'], 'r1');
+      // A daemon from before the revisions.
+      daemon.answers['task_save'] = <String, Object?>{};
+      expect(await client.save(request), ConfigEditReplyOutcome.saved);
     });
 
     test('sends the task, what it replaces, and the values of its secrets', () async {
@@ -190,6 +205,64 @@ void main() {
         daemon.answers['task_save'] = daemon.answers[answer];
         await expectLater(client.save(request), refused(reason));
       }
+    });
+  });
+
+  group('sources and checks', () {
+    setUp(() {
+      daemon = RecordedDaemon('task_check');
+      client = RpcTasksClient(daemon);
+    });
+
+    Future<TaskCheckResult?> report(String answer) {
+      daemon.answers['task_check_report'] = daemon.answers[answer];
+      return client.checkReport('c1');
+    }
+
+    test('a folder makes a task, with its languages, tools and warnings', () async {
+      final web = await client.analyze('/home/me/src/web');
+      expect((web.languages.single, web.task.name), ('JavaScript', 'web'));
+      expect(web.task.run, contains('npm test'));
+      expect((web.tools.single.command, web.tools.single.spec), ('node', 'node@20'));
+      expect(asked(), [
+        [
+          'task_analyze',
+          {'path': '/home/me/src/web'},
+        ],
+      ]);
+      daemon.answers['task_analyze'] = daemon.answers['analyze_empty'];
+      final empty = await client.analyze('/home/me/src/empty');
+      expect([...empty.languages, ...empty.tools], isEmpty);
+      expect(empty.warnings.first, startsWith('No build or test command was found'));
+      daemon.answers['task_analyze'] = daemon.answers['analyze_gone'];
+      await expectLater(client.analyze('/home/me/src/gone'), throwsA(isA<DaemonRefused>()));
+    });
+
+    test('a check has an id, and a report once it is over', () async {
+      final request = TaskCheckRequest(
+        task: taskWith(name: 'new', run: 'true'),
+        replaces: 'old',
+        secretValues: const [TaskSecretValue(item: 't', secret: 'hush')],
+      );
+      expect(await client.check(request), isNotEmpty);
+      final sent = jsonDecode(jsonEncode(daemon.calls.single.$2)) as Map<String, Object?>;
+      expect((sent['replaces'], '${sent['secretValues']}'), ('old', '[{item: t, secret: hush}]'));
+      final passed = (await client.checkReport('c1'))!;
+      expect((passed.passed, passed.exitCode), (true, 0));
+      expect('${daemon.calls.last}', '(task_check_report, {id: c1})');
+      expect(await report('report_running'), isNull);
+      final missing = (await report('report_missing'))!;
+      expect((missing.passed, missing.exitCode), (false, 127));
+      expect(missing.tools.single.state, TaskCheckResultToolState.missing);
+      expect((await report('report_failed'))!.logTail.last, 'oh no');
+      final cancelled = (await report('report_cancelled'))!;
+      expect((cancelled.runStatus, cancelled.exitCode), (TaskRunRecordStatus.cancelled, null));
+      final lacking = (await report('report_no_secret'))!;
+      expect(lacking.tools.single.state, TaskCheckResultToolState.unchecked);
+      expect(lacking.runReason!.message, startsWith('secrets not stored: TOKEN (nowhere)'));
+      await expectLater(report('report_unknown'), throwsA(isA<DaemonRefused>()));
+      daemon.answers['task_check'] = daemon.answers['check_refused'];
+      await expectLater(client.check(request), throwsA(isA<DaemonRefused>()));
     });
   });
 }

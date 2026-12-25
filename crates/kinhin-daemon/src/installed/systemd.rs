@@ -64,9 +64,7 @@ impl InstalledDaemon {
             if !result.succeeded() {
                 let why = failure_excerpt(&result, &self.host.redactor);
                 let arguments = arguments.join(" ");
-                return Err(ServiceError::StartFailed(format!(
-                    "systemctl --user {arguments}: {why}"
-                )));
+                return Err(ServiceError::UnitFailed(format!("systemctl --user {arguments}: {why}")));
             }
         }
         Ok(())

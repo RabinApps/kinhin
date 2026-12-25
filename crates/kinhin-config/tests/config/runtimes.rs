@@ -285,3 +285,21 @@ fn a_host_without_tart_runs_jobs_in_docker() {
         ],
     );
 }
+
+/// `tartEnabled` in Swift.
+#[test]
+fn vms_are_the_last_resort_unless_runtimes_are_named() {
+    for (text, expected) in [
+        ("labels: [x]", true),
+        ("docker: {image: d}", false),
+        ("docker: {image: d, enabled: false}", true),
+        ("container: {image: c}", false),
+        ("container: {image: c}\nruntimes: {default: tart}", true),
+        (
+            "docker: {image: d}\nruntimes: {default: docker, tart: {enabled: false}}",
+            false,
+        ),
+    ] {
+        assert_eq!(config(text).uses_tart(), expected, "{text}");
+    }
+}
