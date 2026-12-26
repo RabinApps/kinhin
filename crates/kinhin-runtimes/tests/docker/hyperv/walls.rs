@@ -146,7 +146,9 @@ async fn a_vm_that_cannot_be_looked_at_is_not_used() {
             .docker
             .next("-Command", said.chain([Answer::Result(failure("no luck"))]));
         let (machines, cancel) = (pc.machines(), CancellationToken::new());
-        let ready = machines.await_ready(&id("kinhin-a"), Duration::from_mins(5), &cancel);
-        assert!(ready.await.unwrap_err().to_string().ends_with("no luck"));
+        let ready = machines
+            .await_ready(&id("kinhin-a"), Duration::from_mins(5), &cancel)
+            .await;
+        assert!(ready.unwrap_err().to_string().ends_with("no luck"));
     }
 }
