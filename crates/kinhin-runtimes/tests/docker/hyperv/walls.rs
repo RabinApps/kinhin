@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::{Pc, answer, provision, read, verb};
-use crate::fake::Answer;
+use crate::fake::{Answer, failure};
 use crate::{id, provider, route};
 
 fn lan() -> Vec<HostInterface> {
@@ -130,4 +130,23 @@ async fn the_rules_come_before_the_connection() {
     let at = |text: &str| script.rfind(text).unwrap();
     assert!(at("{ Add-Walls $adapter }") < at("| Connect-VMNetworkAdapter"));
     assert!(at("| Connect-VMNetworkAdapter") < at("Start-VM"));
+}
+
+/// Nobody knows then whether the rules hold.
+#[tokio::test]
+async fn a_vm_that_cannot_be_looked_at_is_not_used() {
+    let up = json!({ "exit_code": 0, "stdout": "", "stderr": "" });
+    let listing = json!({
+        "machines": [{ "name": "kinhin-a", "state": "Running", "strict": true }], "folders": [],
+    });
+    for before in [vec![&up], vec![&up, &listing]] {
+        let pc = trying();
+        let said = before.iter().map(|said| Answer::Result(answer(said)));
+        pc.bench
+            .docker
+            .next("-Command", said.chain([Answer::Result(failure("no luck"))]));
+        let (machines, cancel) = (pc.machines(), CancellationToken::new());
+        let ready = machines.await_ready(&id("kinhin-a"), Duration::from_mins(5), &cancel);
+        assert!(ready.await.unwrap_err().to_string().ends_with("no luck"));
+    }
 }

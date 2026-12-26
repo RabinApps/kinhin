@@ -53,8 +53,14 @@ while read -r verb first second; do
         listen) nc -ll -p "$first" -e /bin/true & ;;
         tcp) result=$(tcp "$first" "$second") ;;
         ping) if ping -c 2 -W 2 "$first" >/dev/null 2>&1; then result=answered; else result=silent; fi ;;
-        udp) echo "$first" | nc -u -w 1 "$first" "$second" >/dev/null 2>&1 ;;
-        forge) arping -A -c 3 -I eth0 -s "$first" "$first" >/dev/null 2>&1 ;;
+        # Its question for a file is the packet.
+        udp) timeout 3 tftp -g -r packet -l /packet "$first" "$second" >/dev/null 2>&1 ;;
+        forge)
+            # arping only speaks for an address that the VM has.
+            ip address add "$first/32" dev eth0
+            arping -A -c 3 -I eth0 -s "$first" "$first" >/dev/null 2>&1 || result=failed
+            ip address del "$first/32" dev eth0
+            ;;
         neighbour) result=$(ip neigh show "$first" | sed 's/.*lladdr \([^ ]*\).*/\1/') ;;
         wait) sleep "$first" ;;
         *) result=unknown ;;
