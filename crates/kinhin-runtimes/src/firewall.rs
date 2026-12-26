@@ -35,7 +35,7 @@ const MAXIMUM_PROBED: usize = 4;
 /// How long loading the rules and the probe may take, each.
 const TIMEOUT: Duration = Duration::from_mins(1);
 /// How interfaces that only containers use are named.
-const VIRTUAL: [&str; 4] = ["bridge", "docker", "br-", "veth"];
+const VIRTUAL: [&str; 5] = ["bridge", "docker", "br-", "veth", "vEthernet"];
 
 /// The `run` flags that every strict container has.
 pub(crate) fn run_flags<'a>() -> impl Iterator<Item = &'a str> {
@@ -156,13 +156,13 @@ async fn probe(
 }
 
 /// The networks this machine is on, whatever range they use: a public one is not covered by the private ranges.
-fn blocks(interfaces: &[HostInterface]) -> impl Iterator<Item = String> {
+pub(crate) fn blocks(interfaces: &[HostInterface]) -> impl Iterator<Item = String> {
     let networks: BTreeSet<String> = interfaces.iter().map(HostInterface::network).collect();
     networks.into_iter().take(MAXIMUM_BLOCKS)
 }
 
 /// A few of this machine's own addresses, its LAN interfaces before container bridges.
-fn probe_targets(interfaces: &[HostInterface]) -> Vec<String> {
+pub(crate) fn probe_targets(interfaces: &[HostInterface]) -> Vec<String> {
     let mut ordered: Vec<_> = interfaces
         .iter()
         .map(|interface| {

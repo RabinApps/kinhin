@@ -1,5 +1,7 @@
 Assert-Rights
-$machines = @(Get-Machines | ForEach-Object { @{ name = $_.Name; state = [string]$_.State } })
+$machines = @(Get-Machines | ForEach-Object {
+    @{ name = $_.Name; state = [string]$_.State; strict = [string]$_.Notes -eq 'strict' }
+})
 $folders = @()
 if (Test-Path -LiteralPath $request.machines) {
     $now = [DateTime]::UtcNow

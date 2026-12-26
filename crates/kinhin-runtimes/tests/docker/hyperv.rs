@@ -1,9 +1,11 @@
 //! Hyper-V VMs, over a scripted PowerShell. `powershell.rs` runs the scripts themselves with stand-ins for the commands of
-//! Hyper-V, and `live.rs` makes real VMs.
+//! Hyper-V, and `live.rs` and `attack.rs` make real VMs.
 
+mod attack;
 mod live;
 #[cfg(windows)]
 mod powershell;
+mod walls;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -33,6 +35,12 @@ fn read(call: &Call) -> (String, Value) {
     let decode = |line: &str| String::from_utf8(BASE64_STANDARD.decode(line).unwrap()).unwrap();
     let (script, request) = input.trim_end().split_once('\n').unwrap();
     (decode(script), serde_json::from_str(&decode(request)).unwrap())
+}
+
+/// The script for the VM that is in a request.
+fn script_of(request: &Value) -> String {
+    let script = BASE64_STANDARD.decode(request["script"].as_str().unwrap()).unwrap();
+    String::from_utf8(script).unwrap()
 }
 
 /// Which of the scripts it is, by a command that only it has.
@@ -66,7 +74,7 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
             let machines: Vec<_> = state
                 .containers
                 .iter()
-                .map(|(name, runs)| json!({ "name": name, "state": if *runs { "Running" } else { "Off" } }))
+                .map(|(name, runs)| json!({ "name": name, "state": if *runs { "Running" } else { "Off" }, "strict": false }))
                 .collect();
             answer(&json!({ "machines": machines, "folders": [] }))
         }
@@ -78,8 +86,7 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
             if state.containers.get(&name) != Some(&true) {
                 return failure(&format!("there is no VM {name}"));
             }
-            let script = BASE64_STANDARD.decode(request["script"].as_str().unwrap()).unwrap();
-            let (exit_code, stdout) = match &*String::from_utf8(script).unwrap() {
+            let (exit_code, stdout) = match &*script_of(&request) {
                 OUTPUT_SCRIPT => (0, OUTPUT),
                 EXIT_SCRIPT => (3, ""),
                 _ => (0, ""),
@@ -234,7 +241,7 @@ async fn a_vm_gets_the_settings() {
     provision(&pc, &shared()).await.unwrap();
     let expected = json!({
         "name": "kinhin-a", "cpus": 3, "memory_gb": 6, "image": "base disk.vhdx", "machines": "machines",
-        "switch": "Jobs é",
+        "switch": "Jobs é", "strict": false, "blocks": [],
     });
     assert_eq!(pc.requests(), [("provision", expected)]);
     assert_eq!(
@@ -304,8 +311,7 @@ async fn secrets_go_over_standard_input_and_not_in_the_script() {
         (&request["user"], &request["password"]),
         (&json!("kinhin"), &json!(PASSWORD))
     );
-    let sent = BASE64_STANDARD.decode(request["script"].as_str().unwrap()).unwrap();
-    assert_eq!(sent, "$token = 'geheim é'".as_bytes());
+    assert_eq!(script_of(&request), "$token = 'geheim é'");
 }
 
 #[tokio::test]
@@ -321,7 +327,7 @@ async fn output_that_cannot_be_read_is_not_repeated() {
 
 #[tokio::test]
 async fn only_vms_of_this_fleet_are_listed() {
-    let machine = |name: &str, state: &str| json!({ "name": name, "state": state });
+    let machine = |name: &str, state: &str| json!({ "name": name, "state": state, "strict": false });
     let listing = json!({
         "machines": [machine("kinhin-a", "Off"), machine("Windows 11", "Running")], "folders": [],
     });
@@ -345,7 +351,7 @@ async fn windows_may_take_a_while_to_come_up() {
     let pc = Pc::new();
     let (id, cancel) = (id("kinhin-a"), CancellationToken::new());
     pc.bench.docker.put_container(id.as_str(), true);
-    let listing = json!({ "machines": [{ "name": "kinhin-a", "state": "Running" }], "folders": [] });
+    let listing = json!({ "machines": [{ "name": "kinhin-a", "state": "Running", "strict": false }], "folders": [] });
     let broken = json!({ "exit_code": 5, "stdout": "", "stderr": "not yet" });
     pc.bench.docker.next(
         "-Command",
@@ -368,8 +374,8 @@ async fn a_windows_that_does_not_come_up_says_why() {
         let timeout = Duration::from_mins(minutes);
         pc.machines().await_ready(&id, timeout, cancel).await.unwrap_err()
     };
-    let ended = json!({ "machines": [{ "name": "kinhin-a", "state": "Off" }], "folders": [] });
-    let running = json!({ "machines": [{ "name": "kinhin-a", "state": "Running" }], "folders": [] });
+    let ended = json!({ "machines": [{ "name": "kinhin-a", "state": "Off", "strict": false }], "folders": [] });
+    let running = json!({ "machines": [{ "name": "kinhin-a", "state": "Running", "strict": false }], "folders": [] });
     let invalid = || Answer::Result(failure("The credential is invalid."));
 
     let pc = Pc::new();
@@ -410,7 +416,7 @@ async fn a_windows_that_does_not_come_up_says_why() {
 #[tokio::test(start_paused = true)]
 async fn waiting_can_be_cancelled() {
     let id = id("kinhin-a");
-    let running = json!({ "machines": [{ "name": "kinhin-a", "state": "Running" }], "folders": [] });
+    let running = json!({ "machines": [{ "name": "kinhin-a", "state": "Running", "strict": false }], "folders": [] });
     let failed = || Answer::Result(failure("not yet"));
     // While a script runs, and between two of them.
     for answers in [vec![Answer::Hangs], vec![failed(), Answer::Result(answer(&running))]] {
@@ -428,7 +434,7 @@ async fn waiting_can_be_cancelled() {
 #[tokio::test]
 async fn disks_without_a_vm_are_swept() {
     let listing = json!({
-        "machines": [{ "name": "kinhin-used", "state": "Off" }],
+        "machines": [{ "name": "kinhin-used", "state": "Off", "strict": false }],
         "folders": [
             { "name": "KINHIN-USED", "age": 9000 },
             { "name": "kinhin-old", "age": 9000 },

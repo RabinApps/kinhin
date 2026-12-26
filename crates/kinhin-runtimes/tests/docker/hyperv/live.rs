@@ -28,13 +28,15 @@ use crate::services;
 /// A switch of the test's own: Windows Server has no default one.
 const SWITCH: &str = "krtlive";
 
-fn powershell(script: &str) {
+/// Runs `script` and hands back what it said.
+pub fn powershell(script: &str) -> String {
     let mut command = Command::new("powershell");
     let output = command
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .output();
     let output = output.unwrap();
     assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
 /// Removes the switch, also when a test fails.
@@ -63,6 +65,10 @@ fn machines(folder: &Path, image: PathBuf, guest: GuestAccount) -> HyperVMachine
         switch: SWITCH.to_owned(),
         ..HyperVSettings::new(image, folder.join("machines"), guest)
     };
+    machines_with(settings)
+}
+
+pub fn machines_with(settings: HyperVSettings) -> HyperVMachines {
     let host = Host {
         os: HostOs::Windows,
         home: env::home_dir().unwrap_or_default(),
@@ -76,8 +82,16 @@ fn machines(folder: &Path, image: PathBuf, guest: GuestAccount) -> HyperVMachine
 }
 
 /// A folder with a long name, as Hyper-V tells it. The one for temporary files can have a short one (`RUNNER~1`).
-fn folder() -> TempDir {
+pub fn folder() -> TempDir {
     tempfile::tempdir_in(env::current_dir().unwrap()).unwrap()
+}
+
+/// For VMs that have no account.
+pub fn nobody() -> GuestAccount {
+    GuestAccount {
+        user: "nobody".to_owned(),
+        password: Arc::new(|| Ok(Some(Secret::new("none".to_owned())))),
+    }
 }
 
 async fn use_empty_vm(machines: &HyperVMachines, id: &InstanceId, folder: &Path) -> Result<(), RuntimeError> {
@@ -110,11 +124,7 @@ async fn a_vm_without_windows_lives_and_leaves_nothing() {
     let (folder, _switch) = (folder(), Switch::new());
     let image = folder.path().join("empty.vhdx");
     powershell(&format!("New-VHD -Path '{}' -SizeBytes 1GB -Dynamic", image.display()));
-    let guest = GuestAccount {
-        user: "nobody".to_owned(),
-        password: Arc::new(|| Ok(Some(Secret::new("none".to_owned())))),
-    };
-    let machines = machines(folder.path(), image.clone(), guest);
+    let machines = machines(folder.path(), image.clone(), nobody());
     let health = machines.health().await;
     assert!(health.is_ready(), "{health:?}");
     let [id, leftover] = new_ids();

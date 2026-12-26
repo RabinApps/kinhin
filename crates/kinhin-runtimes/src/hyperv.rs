@@ -6,9 +6,12 @@
 //!
 //! The folder of the machines is kinhin's alone. A VM is ours when its files are in there, not when its name looks like it.
 //!
-//! Base disks are made by hand so far, and `strict` is refused, because nothing keeps a VM off the network of the PC.
+//! Base disks are made by hand so far. Rules in the virtual switch can keep a strict VM off the PC and its networks
+//! (`walls`), but `strict` stays refused until they have held against an attack on a real Windows 11 Pro PC.
 
-use std::collections::BTreeMap;
+mod walls;
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -34,14 +37,15 @@ use crate::tool::Tool;
 use crate::{Error, Host, Services};
 
 /// Why `isolation: strict` starts no Hyper-V VM.
-pub const HYPERV_NOT_STRICT: &str =
-    "kinhin cannot keep Hyper-V VMs off the network yet, so a job could reach this PC and its network";
+pub const HYPERV_NOT_STRICT: &str = "nobody has shown yet that kinhin's rules keep Hyper-V VMs off the network, so a job could reach this PC and its network";
 
 /// What every script starts with.
 const COMMON: &str = include_str!("hyperv/scripts/common.ps1");
 const HEALTH: &str = include_str!("hyperv/scripts/health.ps1");
 const LIST: &str = include_str!("hyperv/scripts/list.ps1");
 const PROVISION: &str = include_str!("hyperv/scripts/provision.ps1");
+/// The rules around a strict VM. Only what makes a VM needs them.
+const WALLS: &str = include_str!("hyperv/scripts/walls.ps1");
 const RUN: &str = include_str!("hyperv/scripts/run.ps1");
 const REMOVE: &str = include_str!("hyperv/scripts/remove.ps1");
 
@@ -82,6 +86,9 @@ pub struct HyperVSettings {
     pub guest: GuestAccount,
     /// Windows PowerShell, when it is not to be looked for.
     pub powershell: Option<PathBuf>,
+    /// Starts a VM for `isolation: strict` too, behind rules that nobody has shown to hold. For the tests that attack
+    /// them, and for nothing else.
+    pub tries_strict: bool,
 }
 
 impl HyperVSettings {
@@ -96,6 +103,7 @@ impl HyperVSettings {
             switch: "Default Switch".to_owned(),
             guest,
             powershell: None,
+            tries_strict: false,
         }
     }
 }
@@ -131,6 +139,8 @@ struct Machine {
     name: String,
     /// `VMState` of Hyper-V.
     state: String,
+    /// Whether it was made for a strict route.
+    strict: bool,
 }
 
 #[derive(Deserialize)]
@@ -188,6 +198,23 @@ impl HyperVMachines {
             stdout: ended.stdout,
             stderr: ended.stderr,
         })
+    }
+
+    /// Looks from inside a strict VM whether its rules hold. When this fails, nothing may run in it and the caller has to
+    /// remove it.
+    async fn check_walls(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
+        if !self.settings.tries_strict {
+            return Ok(());
+        }
+        let machines = self.list().await?.machines;
+        if !machines
+            .iter()
+            .any(|machine| machine.name == id.as_str() && machine.strict)
+        {
+            return Ok(());
+        }
+        let result = self.run(id, &walls::probe(&self.host)?, SHORT, cancel).await?;
+        walls::check(id, &result, |said| self.services.redactor.tail(said, 300))
     }
 
     /// The answer of `script`.
@@ -304,7 +331,8 @@ impl Runtime for HyperVMachines {
         route: &RepoRoute,
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
-        if route.isolation.mode == IsolationMode::Strict {
+        let is_strict = route.isolation.mode == IsolationMode::Strict;
+        if is_strict && !self.settings.tries_strict {
             return Err(Error::StrictRefused(HYPERV_NOT_STRICT.to_owned()).into());
         }
         if route.outside_runner {
@@ -316,6 +344,11 @@ impl Runtime for HyperVMachines {
         let HyperVSettings {
             image, cpus, memory_gb, ..
         } = &self.settings;
+        let closed = if is_strict {
+            walls::closed(&self.host)?
+        } else {
+            BTreeSet::new()
+        };
         let image = image.display();
         let text = format!("starting Hyper-V VM from {image} ({cpus} vCPU, {memory_gb} GB)");
         self.services.log.info(id.as_str(), &text);
@@ -323,8 +356,11 @@ impl Runtime for HyperVMachines {
             ("name", json!(id.as_str())),
             ("cpus", json!(cpus)),
             ("memory_gb", json!(memory_gb)),
+            ("strict", json!(is_strict)),
+            ("blocks", json!(closed)),
         ];
-        self.request(PROVISION, request, CHANGE, "hyper-v: starting the VM", cancel)
+        let script = format!("{WALLS}{PROVISION}");
+        self.request(&script, request, CHANGE, "hyper-v: starting the VM", cancel)
             .await
             .map(drop)
     }
@@ -339,7 +375,7 @@ impl Runtime for HyperVMachines {
         let mut last = None;
         while started.elapsed() < timeout {
             match self.run(id, "exit 0", SHORT, cancel).await {
-                Ok(result) if result.succeeded() => return Ok(None),
+                Ok(result) if result.succeeded() => return self.check_walls(id, cancel).await.map(|()| None),
                 Ok(result) => last = Some(format!("exit status {}: {}", result.exit_code, result.stderr)),
                 Err(RuntimeError::Cancelled) => return Err(RuntimeError::Cancelled),
                 Err(error) => last = Some(error.to_string()),

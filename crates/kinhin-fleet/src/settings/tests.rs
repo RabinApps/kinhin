@@ -223,7 +223,11 @@ fn strict_refuses_hyper_v_vms() {
     let (is_refused, entries) = refusals("isolation: strict");
     assert!(is_refused);
     assert_eq!(entries[0].0, "hyperv");
-    assert!(entries[0].1.contains("cannot keep Hyper-V VMs off the network"));
+    assert!(
+        entries[0]
+            .1
+            .contains("nobody has shown yet that kinhin's rules keep Hyper-V VMs off the network")
+    );
     assert_eq!(refusals("isolation: shared"), (false, Vec::new()));
 }
 

@@ -9,11 +9,13 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use kinhin_domain::{Runtime as _, Secret};
+use kinhin_domain::{IsolationMode, Runtime as _, Secret};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use super::{Pc, id, read, shared};
+use super::walls::trying;
+use super::{Pc, id, read, script_of};
+use crate::route;
 
 /// They write down what they were told. `$vms` are the VMs, and `$allowed` whether the user may manage them.
 const STAND_INS: &str = r"
@@ -34,13 +36,34 @@ function Set-VMProcessor($VM, $Count) { Write-Log ('cpus {0} {1}' -f $VM.Name, $
 function Set-VMMemory($VM, $DynamicMemoryEnabled, $StartupBytes) {
     Write-Log ('memory {0} {1} {2}' -f $VM.Name, $DynamicMemoryEnabled, $StartupBytes)
 }
-function Set-VM($VM, $CheckpointType, $AutomaticStartAction, $AutomaticStopAction) {
+function Set-VM($VM, $CheckpointType, $AutomaticStartAction, $AutomaticStopAction, $Notes) {
+    if ($Notes) { Write-Log ('notes {0} {1}' -f $VM.Name, $Notes); return }
     Write-Log ('set {0} {1} {2} {3}' -f $VM.Name, $CheckpointType, $AutomaticStartAction, $AutomaticStopAction)
 }
 function Get-VMNetworkAdapter($VM) { $VM }
 function Connect-VMNetworkAdapter {
     param([Parameter(ValueFromPipeline)]$Adapter, $SwitchName)
     process { Write-Log ('switch {0} {1}' -f $Adapter.Name, $SwitchName) }
+}
+function Get-NetIPAddress($AddressFamily) {
+    @{ InterfaceAlias = 'Ethernet'; IPAddress = '192.168.1.5' }
+    @{ InterfaceAlias = 'vEthernet (Default Switch)'; IPAddress = '172.30.0.1' }
+}
+$acls = New-Object Collections.ArrayList
+function Disconnect-VMNetworkAdapter($VMNetworkAdapter) { Write-Log ('unplug {0}' -f $VMNetworkAdapter.Name) }
+function Set-VMNetworkAdapter($VMNetworkAdapter, $MacAddressSpoofing, $DhcpGuard, $RouterGuard, $AllowTeaming) {
+    Write-Log ('guard {0} {1} {2} {3}' -f $MacAddressSpoofing, $DhcpGuard, $RouterGuard, $AllowTeaming)
+}
+function Get-VMNetworkAdapterExtendedAcl($VMNetworkAdapter) { @($acls) }
+function Remove-VMNetworkAdapterExtendedAcl {
+    param([Parameter(ValueFromPipeline)]$Acl)
+    process { Write-Log ('forget {0}' -f $Acl); $acls.Remove($Acl) }
+}
+function Add-VMNetworkAdapterExtendedAcl {
+    param($VMNetworkAdapter, $Weight, $Action, $Direction, $RemoteIPAddress, $Protocol, $RemotePort)
+    $rule = $Weight, $Action, $Direction, $RemoteIPAddress, $Protocol, $RemotePort
+    Write-Log ('rule {0} {1} {2} {3} {4} {5}' -f $rule).TrimEnd()
+    [void]$acls.Add($Weight)
 }
 function Start-VM($VM) { Write-Log ('start {0}' -f $VM.Name) }
 function Stop-VM($VM, [switch]$TurnOff, [switch]$Force) {
@@ -69,7 +92,10 @@ struct Desk {
 
 impl Desk {
     fn new() -> Self {
-        let mut pc = Pc::new();
+        Self::of(Pc::new())
+    }
+
+    fn of(mut pc: Pc) -> Self {
         let root = pc.bench.disk.path().join("it's [a] $folder é");
         fs::create_dir_all(root.join("machines")).unwrap();
         pc.settings.image = root.join("base disk.vhdx");
@@ -88,7 +114,7 @@ impl Desk {
         let name = quote(name);
         write!(
             self.setting,
-            "$vms += New-Object PSObject -Property @{{ Id = {number}; Name = {name}; State = '{state}'; Path = {path} }};"
+            "$vms += New-Object PSObject -Property @{{ Id = {number}; Name = {name}; State = '{state}'; Path = {path}; Notes = '' }};"
         )
         .unwrap();
         self
@@ -125,9 +151,11 @@ impl Desk {
     }
 
     async fn provision(&self) -> Output {
-        let (id, cancel) = (id("kinhin-a"), CancellationToken::new());
-        let machines = self.pc.machines();
-        machines.provision(&id, &shared(), &cancel).await.unwrap();
+        self.provision_for(IsolationMode::Shared).await
+    }
+
+    async fn provision_for(&self, mode: IsolationMode) -> Output {
+        super::provision(&self.pc, &route(mode)).await.unwrap();
         self.run_last()
     }
 
@@ -245,7 +273,7 @@ async fn only_vms_in_the_folder_are_kinhins() {
     assert_eq!(
         listing,
         json!({
-            "machines": [{ "name": "kinhin-a", "state": "Off" }],
+            "machines": [{ "name": "kinhin-a", "state": "Off", "strict": false }],
             "folders": [{ "name": "kinhin-a", "age": null }],
         })
     );
@@ -318,4 +346,133 @@ async fn a_user_without_rights_learns_so_from_every_script() {
     for output in outputs {
         assert!(why(&output).starts_with("this user may not manage Hyper-V"));
     }
+}
+
+/// The rules of a VM on the switch at 172.30.0.1, in the words of the stand-ins.
+fn expected_rules() -> Vec<String> {
+    let closed = [
+        "0.0.0.0/8",
+        "10.0.0.0/8",
+        "100.64.0.0/10",
+        "127.0.0.0/8",
+        "168.63.129.16/32",
+        "169.254.0.0/16",
+        "172.16.0.0/12",
+        "172.30.0.0/20",
+        "192.0.0.0/24",
+        "192.0.2.0/24",
+        "192.168.0.0/16",
+        "192.88.99.0/24",
+        "198.18.0.0/15",
+        "198.51.100.0/24",
+        "203.0.113.0/24",
+        "224.0.0.0/4",
+        "240.0.0.0/4",
+        "8.8.4.0/24",
+        "::/0",
+    ];
+    let directions = ["Outbound", "Inbound"];
+    let denied = directions.map(|direction| closed.map(|range| format!("Deny {direction} {range}")));
+    let allowed = directions
+        .map(|direction| ["UDP 53", "TCP 53", "UDP 67"].map(|what| format!("Allow {direction} 172.30.0.1 {what}")));
+    let rules = denied.into_iter().flatten().chain(allowed.into_iter().flatten());
+    let rules = rules.chain(["Allow Outbound 255.255.255.255 UDP 67".to_owned()]);
+    rules
+        .enumerate()
+        .map(|(place, rule)| format!("rule {} {rule}", place + 1))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_strict_vm_has_all_its_rules_before_it_is_connected() {
+    let desk = Desk::of(trying()).with("[void]$acls.Add('an old rule');");
+    done(&desk.provision_for(IsolationMode::Strict).await);
+    let log = desk.log();
+    let from = log.iter().position(|line| line == "notes kinhin-a strict").unwrap();
+    let mut expected: Vec<String> = [
+        "notes kinhin-a strict",
+        "unplug kinhin-a",
+        "guard Off On On Off",
+        "forget an old rule",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    expected.extend(expected_rules());
+    expected.extend(["switch kinhin-a Default Switch".to_owned(), "start kinhin-a".to_owned()]);
+    assert_eq!(log[from..], expected);
+}
+
+#[tokio::test]
+async fn a_strict_vm_without_all_its_rules_does_not_run() {
+    let strict = async |desk: Desk| {
+        let said = why(&desk.provision_for(IsolationMode::Strict).await);
+        let log = desk.log();
+        let is_connected = log
+            .iter()
+            .any(|line| line.starts_with("switch") || line.starts_with("start"));
+        assert!(!is_connected, "{log:?}");
+        said
+    };
+    let ignored = "function Add-VMNetworkAdapterExtendedAcl { };";
+    assert_eq!(
+        strict(Desk::of(trying()).with(ignored)).await,
+        "the network adapter of kinhin-a has 0 of 45 rules"
+    );
+    let refused = "function Add-VMNetworkAdapterExtendedAcl { throw 'Access is denied.' };";
+    assert_eq!(strict(Desk::of(trying()).with(refused)).await, "Access is denied.");
+    let elsewhere = "function Get-NetIPAddress { };";
+    let said = strict(Desk::of(trying()).with(elsewhere)).await;
+    assert!(
+        said.starts_with("this PC has no address on the switch 'Default Switch'"),
+        "{said}"
+    );
+    // One that runs already, whose rules somebody took away.
+    let running = Desk::of(trying()).with_vm(1, "kinhin-a", "Running", "machines");
+    assert_eq!(
+        strict(running).await,
+        "the network adapter of kinhin-a has 0 of 45 rules"
+    );
+}
+
+#[tokio::test]
+async fn a_later_kinhin_knows_which_vms_are_strict() {
+    let desk = Desk::new()
+        .with_vm(1, "kinhin-a", "Off", "machines")
+        .with("$vms[0].Notes = 'strict';");
+    assert_eq!(answer(&desk.list().await)["machines"][0]["strict"], true);
+}
+
+/// The probe in the PowerShell of this machine, whose gateway is said to be this address.
+async fn probe(gateway: &str) -> Output {
+    let mut pc = trying();
+    pc.bench.host.interfaces = || Ok(Vec::new());
+    super::walls::wait(&pc, true, &super::walls::ended(0, "kinhin-walls-hold"))
+        .await
+        .unwrap();
+    let (_, request) = read(&pc.bench.docker.calls().pop().unwrap());
+    let script = format!(
+        "function Get-NetRoute {{ {gateway} | ForEach-Object {{ @{{ NextHop = $_ }} }} }}\n{}",
+        script_of(&request)
+    );
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("probe.ps1");
+    fs::write(&file, script).unwrap();
+    let mut command = Command::new("powershell");
+    command
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(&file);
+    command.output().unwrap()
+}
+
+#[tokio::test]
+async fn the_probe_tells_an_answer_from_silence() {
+    // An address for documentation, where nobody is.
+    let (silent, answered, without) = tokio::join!(probe("'192.0.2.1'"), probe("'127.0.0.1'"), probe("@()"));
+    let said = |output: &Output| String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    assert_eq!(said(&silent), "kinhin-walls-hold", "{silent:?}");
+    // It listens there, or it refuses.
+    assert_eq!(answered.status.code(), Some(1));
+    let answer = said(&answered);
+    assert!(answer.contains("127.0.0.1 port 135"), "{answer}");
+    assert_eq!(said(&without), "no default gateway to probe");
 }

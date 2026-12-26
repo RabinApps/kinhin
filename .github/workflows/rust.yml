@@ -134,9 +134,33 @@ jobs:
       - name: A real container with GitHub's real runner
         run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live
 
+  attack-guest:
+    # A small Linux that tries to get out of a VM. It is built where a kernel with the drivers of Hyper-V is at hand.
+    name: Attack guest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q busybox-static systemd-ukify systemd-boot-efi
+          sudo install -m 644 "/boot/vmlinuz-$(uname -r)" kernel
+          scripts/rust/hyperv-guest/build.sh attack.efi kernel
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hyperv-attack-guest
+          path: attack.efi
+          retention-days: 1
+
   hyper-v:
     # Real VMs without a Windows in them: what the machine's own Hyper-V does with kinhin's scripts. The other jobs skip it.
     name: Hyper-V VMs
+    needs: attack-guest
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -164,3 +188,12 @@ jobs:
 
       - name: Real VMs with an empty disk
         run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture hyperv::live::a_vm_without_windows
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hyperv-attack-guest
+
+      - name: An attack on the rules around a strict VM
+        env:
+          KINHIN_HYPERV_ATTACK_GUEST: ${{ github.workspace }}\attack.efi
+        run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture hyperv::attack
