@@ -23,7 +23,7 @@ fn plan() -> OutsidePlan {
         reserve_disk_gb: 20,
         boot_timeout: Duration::from_secs(90),
         docker: PathBuf::from("/usr/bin/docker"),
-        platform: LinuxPlatform::Amd64,
+        platform: LinuxPlatform::Amd64.into(),
         sandbox: Some(ContainerSandbox::GVisor),
     }
 }

@@ -7,6 +7,8 @@
 //! [`vm`] has what runs before a registration in one. The text is the one the Swift engine sends, byte for byte: the
 //! files in `src/scripts/`, with the values filled in.
 //!
+//! A Windows container takes scripts for PowerShell, which Swift does not have. So far only GitHub's runner has one.
+//!
 //! The machine itself takes no script: [`host_registration`] gives the programs to run there, and [`gitea_runner_asset`]
 //! names the one to install first.
 //!
@@ -36,6 +38,7 @@ mod user_agents;
 mod version;
 pub mod vm;
 pub mod vm_image;
+mod windows;
 
 pub use azure::{AZURE_NOT_HELD_EXIT, AZURE_RELEASE_SCRIPT, azure_agent_install_script};
 pub use bitbucket::{

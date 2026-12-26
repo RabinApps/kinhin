@@ -5,9 +5,14 @@ use std::path::PathBuf;
 use kinhin_domain::{CacheAccess, HostOs, InstanceId, IsolationMode, RepoRoute, RuntimeError};
 use tokio_util::sync::CancellationToken;
 
-use super::{COMMAND_TIMEOUT, DockerRuntime, DockerSettings};
+use super::{COMMAND_TIMEOUT, DockerRuntime, DockerSettings, windows};
 use crate::tool::Tool;
 use crate::{ContainerSandbox, Error, firewall, hardening};
+
+/// Why `isolation: strict` starts no Windows container. Each has a kernel of its own, but the firewall of strict
+/// containers is for Linux.
+pub const WINDOWS_CONTAINERS_NOT_STRICT: &str =
+    "kinhin has no firewall for Windows containers yet, so a job could reach this PC and its network";
 
 /// Stops a fork bomb in one job from starving the host.
 const PIDS_LIMIT: &str = "4096";
@@ -48,13 +53,23 @@ impl DockerRuntime {
                 platform,
                 ..
             } = &self.settings;
+            let kind = if platform.is_windows() { "Windows" } else { "Linux" };
             let platform = platform.as_str();
-            let text = format!("starting Linux container from {image} ({cpus} vCPU, {memory_gb} GB, {platform})");
+            let text = format!("starting {kind} container from {image} ({cpus} vCPU, {memory_gb} GB, {platform})");
             self.services.log.info(id.as_str(), &text);
-            let run = run_arguments(&self.settings, id, route, &[]);
+            let run = if self.settings.platform.is_windows() {
+                windows::run_arguments(&self.settings, id)
+            } else {
+                run_arguments(&self.settings, id, route, &[])
+            };
             (run, format!("docker: starting a container from {image}"))
         };
-        let result = tool.run(&tool.command(arguments, COMMAND_TIMEOUT), cancel).await?;
+        let timeout = if self.settings.platform.is_windows() {
+            windows::START_TIMEOUT
+        } else {
+            COMMAND_TIMEOUT
+        };
+        let result = tool.run(&tool.command(arguments, timeout), cancel).await?;
         tool.require(result, what)?;
         if is_strict {
             // Also after a start: its new network namespace has none of the rules.
@@ -82,6 +97,9 @@ impl DockerRuntime {
     }
 
     pub(super) fn require_strict_support(&self) -> Result<(), Error> {
+        if self.settings.platform.is_windows() {
+            return Err(Error::StrictRefused(WINDOWS_CONTAINERS_NOT_STRICT.to_owned()));
+        }
         if !self.settings.accepts_shared_kernel {
             refuse_shared_kernel(self.host.os)?;
         }
@@ -112,7 +130,7 @@ fn refuse_shared_kernel(os: HostOs) -> Result<(), Error> {
     }
 }
 
-/// The arguments of `docker run`, in Swift's order. `runner_sandbox` adds none: what it needs would weaken a container on
+/// The arguments of `docker run` for a Linux container, in Swift's order. `runner_sandbox` adds none: what it needs would weaken a container on
 /// a shared kernel, so the registration script refuses there instead. `mounts` are those of a step.
 pub(super) fn run_arguments(
     settings: &DockerSettings,

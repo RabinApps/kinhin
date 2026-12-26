@@ -19,7 +19,10 @@ pub(super) async fn prepare(
     output: &mut Output,
 ) -> Result<u8, Halt> {
     let bakes = bakes(images, &order)?;
-    if bakes.iter().any(|bake| bake.linux.platform != LinuxPlatform::Arm64) {
+    if bakes
+        .iter()
+        .any(|bake| bake.linux.platform != LinuxPlatform::Arm64.into())
+    {
         output.warn(LinuxPlatform::CONTAINER_EMULATION_NOTICE);
     }
     for bake in &bakes {

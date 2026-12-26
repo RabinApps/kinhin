@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_config::Docker;
-use kinhin_domain::{ForgeId, LinuxPlatform, RuntimeError, ToolchainsConfig};
+use kinhin_domain::{DockerPlatform, ForgeId, LinuxPlatform, RuntimeError, ToolchainsConfig};
 use kinhin_runtimes::{DockerRuntime, Tool};
 use tokio_util::sync::CancellationToken;
 
@@ -24,8 +24,8 @@ pub struct DockerBake {
     pub base: BaseImage,
     /// Its name.
     pub target: String,
-    /// The architecture of what runs in it.
-    pub platform: LinuxPlatform,
+    /// The system and architecture of what runs in it. There are no images for Windows yet.
+    pub platform: DockerPlatform,
     /// What else is installed.
     pub toolchains: Option<ToolchainsConfig>,
     /// The path of a script that runs last.
@@ -59,6 +59,15 @@ impl DockerBake {
 }
 
 impl DockerBake {
+    /// The architecture of the Linux image.
+    ///
+    /// # Errors
+    /// [`ImageError::Windows`] when it is not one.
+    pub(crate) fn require_linux(&self) -> Result<LinuxPlatform, ImageError> {
+        let platform = self.platform.linux();
+        platform.ok_or_else(|| ImageError::Windows(self.target.clone()))
+    }
+
     /// Why no image can be made from this base.
     pub(crate) fn not_debian(&self) -> String {
         format!(

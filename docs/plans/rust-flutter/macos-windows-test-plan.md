@@ -394,9 +394,22 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 | W23 | + | `kinhin image prepare --docker`, a `shared` route, push the short job | Green; status and log show it; the container is gone; back at zero | Hand. A hosted runner cannot do it | Ready, by CLI |
 | W24 | − | The job that fails; cancel the long job | As M22 | Hand | Ready, by CLI |
 | W25 | − | Docker Desktop not installed; not started; stopped during a job | "install Docker Desktop"; "start Docker Desktop"; the fleet goes on when it is back | CI, stand-in; Hand | Ready, by CLI |
-| W26 | − | Switch Docker Desktop to Windows containers | "Docker runs Windows containers, and kinhin needs Linux ones", with where to change it | CI, stand-in; Hand | Ready, by CLI |
+| W26 | − | Switch Docker Desktop to Windows containers, with a `docker.platform` of Linux | "Docker runs Windows containers, and kinhin needs Linux ones", with where to change it | CI, stand-in; Hand | Ready, by CLI |
 | W27 | − | Sleep and wake during a job; `wsl --shutdown`; a full disk | No double runner; the reason is shown | Hand | Ready, by CLI |
 | W28 | − | A wrong or revoked token; the forge away for five minutes | As M23 and M24 | CI, stand-in; Hand | Ready, by CLI |
+
+**Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. Nobody has tried them on a
+Windows PC. Start with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
+runner in it with a wrong token, and removes it.
+
+| # | | Steps | Expected result | Covered by | Now |
+|---|---|---|---|---|---|
+| W49 | + | `docker.platform: windows/amd64`, `isolation: shared`, a GitHub repository, a job with `runs-on: [self-hosted, windows, x64]` | Green; `docker inspect` shows the isolation `hyperv`; the container is gone afterwards; back at zero | CI, stand-in; `windows_live`; Hand: a real job | Ready, by CLI; never tried |
+| W50 | + | W49 on Windows 11, on Windows 10 and on Windows Server; with an account for all repositories of an organization, which registers with a JIT config | As W49 | Hand | Ready, by CLI; never tried |
+| W51 | + | W49 with the Dockerfile of [runtimes.md](../../runtimes.md#windows-containers) | It builds; no container downloads a runner | Hand | Ready; never tried |
+| W52 | − | Docker Desktop runs Linux containers; Hyper-V is off; an image that is not there | Each says what is wrong and what to do; no container stays | CI, stand-in: the first. Hand | Ready, by CLI |
+| W53 | − | A job that fails; cancel a long job; end the daemon during a job; no network during the download of the runner | As W24; the job survives the daemon; the runner's failure is in the log | CI, stand-in; Hand | Ready, by CLI |
+| W54 | − | `strict`, a Gitea account, `runners_per_vm: 2`, a task in Docker, a benchmark, `image prepare --docker` | Each refused with its reason; nothing starts | CI | Refused |
 
 ### 6.5 Host mode
 

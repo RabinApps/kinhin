@@ -56,11 +56,12 @@ impl LinuxScripts {
             with_docker,
             log,
         } = maker;
+        let platform = order.require_linux()?;
         if !has_agent(forges) {
             return Err(ImageError::NoCredentials);
         }
         let provision = bench.script(order.provision_script.clone()).await?;
-        let guest = Guest::Container(order.platform);
+        let guest = Guest::Container(platform);
         let agents = install_scripts(forges, guest, component, &bench.feeds, log).await;
         let mut install = vec![image_prerequisites_script()];
         install.extend(with_docker.then(image_docker_script));

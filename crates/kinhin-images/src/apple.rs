@@ -62,7 +62,7 @@ impl AppleBake {
             linux: DockerBake {
                 base: BaseImage::choose(&[pool.base_image.as_deref()]),
                 target: image.to_owned(),
-                platform: pool.platform,
+                platform: pool.platform.into(),
                 toolchains: pool.toolchains.clone(),
                 provision_script: pool.provision_script.clone(),
                 step_timeout: step_timeout(limit),
@@ -226,7 +226,7 @@ impl AppleImages {
     /// Says what the build does, because nothing is heard of it until it is over.
     fn announce(&self, order: &DockerBake, scripts: &LinuxScripts) {
         let log = &self.services.log;
-        if order.platform != LinuxPlatform::Arm64 {
+        if order.platform != LinuxPlatform::Arm64.into() {
             log.warn(COMPONENT, LinuxPlatform::CONTAINER_EMULATION_NOTICE);
         }
         let text = format!("building {} as layers on {}", order.target, order.base.argument());
@@ -270,7 +270,8 @@ impl AppleImages {
         limit: Duration,
         cancel: &CancellationToken,
     ) -> Result<(), ImageError> {
-        let platform = (order.platform != LinuxPlatform::Arm64).then_some(["--platform", order.platform.as_str()]);
+        let platform =
+            (order.platform != LinuxPlatform::Arm64.into()).then_some(["--platform", order.platform.as_str()]);
         let context = context.display().to_string();
         let arguments = ["build", "--tag", &order.target].into_iter();
         let arguments = arguments

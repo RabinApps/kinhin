@@ -13,3 +13,4 @@ mod request;
 mod shell;
 mod tart;
 mod vm_image;
+mod windows;

@@ -48,6 +48,12 @@ pub enum ImageError {
         /// The registry.
         host: String,
     },
+    /// An image for Windows containers.
+    #[error(
+        "kinhin does not build Windows images yet, and docker.platform is windows/amd64. Build {0} yourself; \
+         docs/runtimes.md has a Dockerfile"
+    )]
+    Windows(String),
     /// There is no image to add something to.
     #[error("{0} is not built yet")]
     NotBuilt(String),

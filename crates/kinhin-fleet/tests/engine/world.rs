@@ -66,6 +66,8 @@ pub struct Setup {
     pub bitbucket: &'static str,
     /// `strict` serves Bitbucket in Docker containers, as in a trial.
     pub has_trial: bool,
+    /// The system of the machine, unless it is a Mac for `container` or `tart`.
+    pub os: HostOs,
 }
 
 /// From this many samples on, measuring the machine panics.
@@ -131,6 +133,7 @@ impl Setup {
             tart: "",
             bitbucket: "",
             has_trial: false,
+            os: HostOs::Linux,
         }
     }
 
@@ -167,6 +170,13 @@ impl Setup {
         self
     }
 
+    /// It runs on Windows, with Windows containers and with accounts of GitHub, the one forge for them.
+    pub fn windows(mut self) -> Self {
+        self.os = HostOs::Windows;
+        self.docker = ", platform: windows/amd64";
+        self
+    }
+
     /// These accounts, each with its scope.
     pub fn accounts(mut self, accounts: &[(&'static str, &'static str)]) -> Self {
         self.accounts = accounts.to_vec();
@@ -192,6 +202,9 @@ impl Setup {
             if *name == self.bitbucket {
                 return format!("{{name: {name}, forge: bitbucket, scope: {scope}}}");
             }
+            if self.os == HostOs::Windows {
+                return format!("{{name: {name}, forge: github, scope: {scope}}}");
+            }
             let host = if self.is_private {
                 "10.0.0.1".to_owned()
             } else {
@@ -210,7 +223,7 @@ impl Setup {
         let (text, os) = if !self.container.is_empty() {
             (format!("{text}\ncontainer: {{{}}}", self.container), HostOs::MacOs)
         } else if self.tart.is_empty() {
-            (text, HostOs::Linux)
+            (text, self.os)
         } else {
             (format!("{text}\n{}", self.tart), HostOs::MacOs)
         };

@@ -587,6 +587,39 @@ fn emulation_and_known_escapes_are_noted() {
     );
 }
 
+/// kinhin makes no images for Windows, so it does not offer to.
+#[test]
+fn an_image_for_windows_has_to_be_pulled() {
+    let pull = "docker pull runner";
+    let mismatch = format!("image is arm64 but docker.platform is windows/amd64: {pull}");
+    let other = "image 'runner' is arm64 but docker.platform is windows/amd64 — pull the right one";
+    for (image, ok, fix, detail) in [
+        (ImageFound::Yes("amd64".to_owned()), true, None, "image 'runner' found"),
+        (
+            ImageFound::Yes("arm64".to_owned()),
+            false,
+            Some(mismatch.as_str()),
+            other,
+        ),
+        (ImageFound::No, false, Some(pull), "image 'runner' not local yet"),
+    ] {
+        let mut exam = healthy();
+        exam.os = HostOs::Windows;
+        // Windows on ARM runs them too, and the note about emulation is one for Linux.
+        exam.host.arch = HostArch::Arm64;
+        exam.docker.image = Some(image);
+        exam.config = ConfigFound::Good(Box::new(config_with(
+            HostOs::Windows,
+            "{name: main, forge: github, scope: acme/api}",
+            &DOCKER.replace("linux/amd64", "windows/amd64"),
+        )));
+        let reply = report(exam);
+        assert_eq!(row(&reply, "docker-image"), (ok, detail, None));
+        let docker = reply.docker.unwrap();
+        assert_eq!((docker.fix.as_deref(), docker.note), (fix, None));
+    }
+}
+
 #[test]
 fn docker_desktop_needs_memory() {
     for (os, memory_gb, reason) in [

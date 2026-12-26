@@ -7,7 +7,7 @@ use kinhin_domain::{InstanceId, OutputSink, RuntimeError, Secret, ShellResult};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
-use super::DockerRuntime;
+use super::{DockerRuntime, windows};
 use crate::Error;
 use crate::tool::Tool;
 
@@ -44,7 +44,12 @@ impl DockerRuntime {
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
         let tool = self.tool()?;
-        tool.run(&exec_command(&tool, id, script, timeout), cancel).await
+        let command = if self.settings.platform.is_windows() {
+            windows::exec_command(&tool, id, script, timeout)
+        } else {
+            exec_command(&tool, id, script, timeout)
+        };
+        tool.run(&command, cancel).await
     }
 
     /// As [`DockerRuntime::exec`], handing standard output to `out` as the script writes it. How the script ended is not

@@ -10,6 +10,9 @@ pub(super) const APPLE: &str = "kinhin-container";
 /// The one of the runners on the machine itself, as `kinhin_bootstrap::HOST_MARKER`, which adds it too.
 pub(super) const HOST: &str = "kinhin-host";
 
+/// The one of the runners in Windows containers, as GitHub names the system.
+const WINDOWS: &str = "windows";
+
 /// The labels of the runners on the machine itself.
 pub(super) fn of_host(fleet: &[String]) -> Vec<String> {
     marked(fleet.to_vec(), HOST)
@@ -86,16 +89,25 @@ fn marked(mut labels: Vec<String>, marker: &str) -> Vec<String> {
     labels
 }
 
-/// The labels the runners in Docker register with: those of the fleet, without what a Linux container is not, and those
-/// of the toolchains in the image.
+/// The labels the runners in Docker register with: those of the fleet, without what the containers are not, and those of
+/// the toolchains in the image. Runners in Windows containers also have `windows`.
 #[must_use]
 pub fn of_docker(fleet: &[String], docker: &Docker) -> Vec<String> {
-    let labels = if docker.fleet_labels {
+    let architecture = docker.platform.architecture();
+    let mut labels = if docker.fleet_labels {
         without_macos(fleet)
     } else {
-        vec![docker.platform.runner_label().to_owned()]
+        vec![architecture.runner_label().to_owned()]
     };
-    let mut labels = fitting(marked(labels, DOCKER), docker.platform);
+    if docker.platform.is_windows() {
+        labels.retain(|label| {
+            !["linux", WINDOWS]
+                .iter()
+                .any(|system| label.eq_ignore_ascii_case(system))
+        });
+        labels.push(WINDOWS.to_owned());
+    }
+    let mut labels = fitting(marked(labels, DOCKER), architecture);
     let toolchains = docker.toolchains.iter();
     for label in toolchains.flat_map(|toolchains| tool_labels(toolchains, ToolchainPlatform::Linux)) {
         labels = marked(labels, &label);

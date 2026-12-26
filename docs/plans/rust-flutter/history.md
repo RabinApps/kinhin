@@ -134,3 +134,15 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **Telemetry reaches a real OpenTelemetry Collector** over HTTP and gRPC, also what was sent while the collector hung.
 - *Not tried yet:* gitlab.com, and Buildkite, Azure DevOps and Bitbucket on their real servers. All results are in the
   [test plan](macos-windows-test-plan.md#31-results-on-linux).
+
+### 2026-12-26: the first jobs for Windows, in Windows containers
+
+- **`docker.platform: windows/amd64` runs GitHub jobs in Windows containers**, each in a small Hyper-V VM of its own. It extends the Docker
+  provider, so queue, scaling and clean-up are the ones that Linux jobs have. The Swift product has nothing like it.
+- **Whatever does not work yet is refused by name**: other forges, several runners in one container, `strict`, tasks, benchmarks and images made by kinhin.
+- *Learned:* PowerShell reads a script from standard input in the code page of the console, and goes on after an error. So the script travels as base64.
+  A runner that inherits the pipes of `docker exec` keeps it open until the job ends.
+- *Found on the way:* GitHub now refuses runners that are more than about a month old. The version that the Rust code falls back to when it cannot read
+  the list of releases, 2.325.0, is one of them.
+- *Not tried yet:* any of it on a Windows PC. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54.
+- *Open:* whether the license of the Windows images allows CI on Windows 10 and 11. Alex reads it that way; the full text has not been checked.

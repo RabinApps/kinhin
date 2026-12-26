@@ -13,7 +13,7 @@ each job between them.
 | ------------------- | ------------------------------------------------------------ | -------------------------------------------- |
 | **Tart**            | macOS jobs, or Linux jobs on a [Linux base](#tart-linux-vms) | One VM per runner (linked clone)             |
 | **apple/container** | Linux jobs                                                   | One lightweight microVM per runner container |
-| **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
+| **Docker**          | Linux jobs ([Windows jobs](#windows-containers) on Windows)  | Containers in your provider's shared VM      |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
 ## Which runtimes each host has
@@ -575,6 +575,57 @@ any toolchains into it yourself; kinhin bakes none for Docker.
 **amd64 runs under emulation** (Rosetta if enabled in Docker Desktop, otherwise QEMU). Expect slower jobs, and some
 software (JITs, certain Go/Java/.NET builds) fails under emulation. Prefer arm64 unless a job needs x86_64. amd64 slots
 register with an `x64` label instead of `arm64`, and you must rebuild the image after changing `platform`.
+
+#### Windows containers
+
+> Only in the Rust engine, which is not released, and new there. It has its tests, but no real job has run on a Windows PC
+> yet.
+
+On a Windows host, `platform: "windows/amd64"` runs jobs in Windows containers instead of Linux ones:
+
+```yaml
+isolation: shared # strict refuses Windows containers
+docker:
+  image: "mcr.microsoft.com/windows/servercore:ltsc2022"
+  platform: "windows/amd64"
+  cpus: 4
+  memory_gb: 8
+```
+
+You need Windows with Hyper-V, and a Docker that runs Windows containers. In Docker Desktop, choose **Switch to Windows
+containers** in its menu. One Docker runs one kind of container at a time, so a fleet has Linux or Windows ones.
+
+- **Isolation.** Every container runs with Hyper-V isolation (`docker run --isolation hyperv`): a small VM with a kernel of
+  its own. kinhin has no firewall for Windows containers yet, so a job can reach the PC's network. That is why `strict`
+  refuses them.
+- **Forge.** GitHub only, with one runner in each container. Other forges, `runners_per_vm` above 1 and `runner_sandbox` are
+  refused by name.
+- **Labels.** The runners have `windows`, `x64` and `kinhin-docker`, and the fleet `labels:` without `macos`, `linux` and
+  `arm64`. A job opts in with `runs-on: [self-hosted, windows, x64]` or `runs-on: [kinhin-docker]`.
+- **Image.** It needs Windows PowerShell, so Server Core or Server, not Nano Server. kinhin builds no Windows images:
+  `base_image`, `provision_script`, `toolchains`, `runtime_sandbox` and `kinhin image prepare --docker` are refused. Run
+  `docker pull` for the image before the first job, because it has several GB.
+- **Tasks and benchmarks** run in Linux containers, so they are refused in Docker here.
+
+If the image has no GitHub runner in `C:\actions-runner`, each container downloads the newest one and compares its SHA-256
+with the one GitHub publishes. That costs time for every job, and GitHub answers only 60 such questions an hour for each IP
+address. An image of your own saves both, and is the place for the tools that your jobs need, such as Git:
+
+```dockerfile
+# escape=`
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+SHELL ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
+# Both are in the notes of the release: https://github.com/actions/runner/releases
+ARG RUNNER_VERSION
+ARG RUNNER_SHA256
+RUN $url = 'https://github.com/actions/runner/releases/download/v{0}/actions-runner-win-x64-{0}.zip' -f $env:RUNNER_VERSION; `
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile C:\runner.zip; `
+    if ((Get-FileHash C:\runner.zip).Hash -ne $env:RUNNER_SHA256) { throw 'wrong checksum' }; `
+    Expand-Archive C:\runner.zip C:\actions-runner; `
+    Remove-Item C:\runner.zip
+```
+
+Build it again at least once a month: GitHub refuses runners that are too old.
 
 ### Start at login
 

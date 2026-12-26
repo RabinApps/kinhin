@@ -1,9 +1,8 @@
-//! `docker:`: Linux runners in Docker containers.
+//! `docker:`: runners in Docker containers, which are Linux ones or, on a Windows host, Windows ones.
 
-use kinhin_domain::{LinuxPlatform, ToolchainsConfig};
+use kinhin_domain::{DockerPlatform, LinuxPlatform, ToolchainsConfig};
 
 use crate::catalog::ToolchainPlatform;
-use crate::containers::platform;
 use crate::error::Result;
 use crate::value::{Choice, at_least, find, script, unknown_name};
 use crate::{oci, toolchains, written};
@@ -25,8 +24,8 @@ pub struct Docker {
     pub max_slots: i64,
     /// `docker.min_idle`: idle runners to keep.
     pub min_idle: i64,
-    /// `docker.platform`: the architecture of the containers.
-    pub platform: LinuxPlatform,
+    /// `docker.platform`: the system and architecture of the containers.
+    pub platform: DockerPlatform,
     /// `docker.fleet_labels`: the runners also have the labels of the fleet, except `macos`.
     pub fleet_labels: bool,
     /// `docker.enabled`: it takes jobs.
@@ -59,7 +58,7 @@ impl Docker {
             disk_gb: None,
             max_slots: 8,
             min_idle: 0,
-            platform,
+            platform: DockerPlatform::Linux(platform),
             fleet_labels: true,
             enabled: true,
             provision_script: None,
@@ -85,7 +84,10 @@ pub(crate) fn read(written: &written::Docker, native: LinuxPlatform) -> Result<D
         invalid!("docker.min_idle ({min_idle}) must be <= docker.max_slots ({max_slots})");
     }
     let base_image = oci::base_image(written.base_image.as_deref(), "docker.base_image")?;
-    let platform = platform(written.platform.as_deref(), "docker.platform")?;
+    let platform = platform(written.platform.as_deref())?.unwrap_or(usual.platform);
+    if platform.is_windows() {
+        refuse_linux_settings(written)?;
+    }
     let provision_script = script(written.provision_script.as_deref(), "docker.provision_script")?;
     let linux = ToolchainPlatform::Linux;
     let toolchains = toolchains::read_target(written.toolchains.as_ref(), "docker.toolchains", linux)?;
@@ -95,7 +97,7 @@ pub(crate) fn read(written: &written::Docker, native: LinuxPlatform) -> Result<D
         memory_gb,
         max_slots,
         min_idle,
-        platform: platform.unwrap_or(native),
+        platform,
         fleet_labels: written.fleet_labels.unwrap_or(usual.fleet_labels),
         enabled: written.enabled.unwrap_or(usual.enabled),
         provision_script,
@@ -104,6 +106,34 @@ pub(crate) fn read(written: &written::Docker, native: LinuxPlatform) -> Result<D
         disk_gb: at_least(written.disk_gb, 1, "docker.disk_gb", "")?,
         ..usual
     })
+}
+
+fn platform(raw: Option<&str>) -> Result<Option<DockerPlatform>> {
+    let Some(raw) = raw else { return Ok(None) };
+    let platform = DockerPlatform::from_config_value(raw);
+    if platform.is_none() {
+        invalid!("docker.platform must be linux/arm64, linux/amd64 or windows/amd64, got \"{raw}\"");
+    }
+    Ok(platform)
+}
+
+/// What only a Linux container can have, or an image that kinhin makes. It makes none for Windows.
+fn refuse_linux_settings(written: &written::Docker) -> Result<()> {
+    let settings = [
+        ("base_image", written.base_image.is_some()),
+        ("provision_script", written.provision_script.is_some()),
+        ("toolchains", written.toolchains.is_some()),
+        ("runtime_sandbox", written.runtime_sandbox.is_some()),
+    ];
+    for (key, is_set) in settings {
+        if is_set {
+            invalid!(
+                "docker.{key} is for Linux containers, and docker.platform is windows/amd64 (kinhin does not build \
+                 Windows images: put what jobs need into docker.image yourself)"
+            );
+        }
+    }
+    Ok(())
 }
 
 fn sandbox(raw: Option<&str>) -> Result<Option<ContainerSandbox>> {

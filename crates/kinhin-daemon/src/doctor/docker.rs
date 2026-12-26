@@ -58,17 +58,22 @@ pub(super) fn section(
 }
 
 fn emulation(arch: HostArch, docker: &Docker) -> Option<String> {
-    let is_emulated = docker.platform.is_emulated(arch);
+    let is_emulated = !docker.platform.is_windows() && docker.platform.architecture().is_emulated(arch);
     is_emulated.then(|| LinuxPlatform::EMULATION_NOTICE.to_owned())
 }
 
 /// Whether an image for `architecture` is the wrong one. One that does not say counts as right.
 fn is_mismatch(docker: &Docker, architecture: &str) -> bool {
-    !architecture.is_empty() && architecture != docker.platform.docker_architecture()
+    !architecture.is_empty() && architecture != docker.platform.architecture().docker_architecture()
 }
 
 fn image_fix(docker: &Docker, image: Option<&ImageFound>) -> Option<String> {
-    let prepare = format!("kinhin image prepare --docker --target {}", docker.image);
+    // kinhin makes no images for Windows.
+    let prepare = if docker.platform.is_windows() {
+        format!("docker pull {}", docker.image)
+    } else {
+        format!("kinhin image prepare --docker --target {}", docker.image)
+    };
     match image {
         Some(ImageFound::Yes(architecture)) => is_mismatch(docker, architecture).then(|| {
             let platform = docker.platform.as_str();
@@ -122,8 +127,12 @@ pub(crate) fn checks(
         None => (false, "run after the Docker daemon is reachable".to_owned()),
         Some(ImageFound::Yes(architecture)) if is_mismatch(docker, architecture) => {
             let platform = docker.platform.as_str();
-            let detail =
-                format!("image '{name}' is {architecture} but docker.platform is {platform} — run image prepare");
+            let fix = if docker.platform.is_windows() {
+                "pull the right one"
+            } else {
+                "run image prepare"
+            };
+            let detail = format!("image '{name}' is {architecture} but docker.platform is {platform} — {fix}");
             (false, detail)
         }
         Some(ImageFound::Yes(_)) => (true, format!("image '{name}' found")),
@@ -133,7 +142,7 @@ pub(crate) fn checks(
     if let Some(notice) = emulation(arch, docker) {
         found = format!("{found} · {notice}");
     }
-    let prepare = (!is_good).then_some("prepare_docker_image");
+    let prepare = (!is_good && !docker.platform.is_windows()).then_some("prepare_docker_image");
     [
         check("docker-cli", "Docker", health.is_ready(), detail, action),
         check("docker-image", "Docker image prepared", is_good, found, prepare),

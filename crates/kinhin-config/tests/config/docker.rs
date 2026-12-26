@@ -1,7 +1,7 @@
 //! `docker:`.
 
 use kinhin_config::{ContainerSandbox, Docker};
-use kinhin_domain::LinuxPlatform;
+use kinhin_domain::{DockerPlatform, LinuxPlatform};
 
 use crate::support::{assert_refused, config};
 
@@ -20,7 +20,7 @@ fn the_section_is_read_and_has_defaults() {
         disk_gb: None,
         max_slots: 8,
         min_idle: 0,
-        platform: LinuxPlatform::Arm64,
+        platform: LinuxPlatform::Arm64.into(),
         fleet_labels: true,
         enabled: true,
         provision_script: None,
@@ -35,7 +35,7 @@ fn the_section_is_read_and_has_defaults() {
         disk_gb: Some(1),
         max_slots: 3,
         min_idle: 3,
-        platform: LinuxPlatform::Amd64,
+        platform: LinuxPlatform::Amd64.into(),
         fleet_labels: false,
         enabled: false,
         provision_script: Some("/setup.sh".to_owned()),
@@ -77,8 +77,8 @@ fn a_bad_section_is_refused() {
             "docker.base_image must not start with '-' (an image like ubuntu:24.04 or debian:12)",
         ),
         (
-            "docker: {image: i, platform: windows/amd64}",
-            "docker.platform must be linux/arm64 or linux/amd64, got \"windows/amd64\"",
+            "docker: {image: i, platform: windows/arm64}",
+            "docker.platform must be linux/arm64, linux/amd64 or windows/amd64, got \"windows/arm64\"",
         ),
         (
             "docker: {image: i, provision_script: ''}",
@@ -98,4 +98,23 @@ fn a_bad_section_is_refused() {
              write 'dotnet'",
         ),
     ]);
+}
+
+#[test]
+fn windows_containers_have_no_setting_of_linux_ones() {
+    let windows = |more: &str| format!("docker: {{image: i, platform: windows/amd64{more}}}");
+    let docker = config(&windows(", cpus: 4, max_slots: 2")).docker.unwrap();
+    assert_eq!((docker.platform, docker.cpus), (DockerPlatform::WindowsAmd64, 4));
+    for (key, value) in [
+        ("base_image", "'debian:13'"),
+        ("provision_script", "/setup.sh"),
+        ("toolchains", "{specs: [node@22]}"),
+        ("runtime_sandbox", "gvisor"),
+    ] {
+        let message = format!(
+            "docker.{key} is for Linux containers, and docker.platform is windows/amd64 (kinhin does not build Windows \
+             images: put what jobs need into docker.image yourself)"
+        );
+        assert_refused(&[(&*windows(&format!(", {key}: {value}")), &*message)]);
+    }
 }

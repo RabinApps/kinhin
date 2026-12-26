@@ -23,7 +23,7 @@ mod toolchain_cache;
 
 pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, ContainerStart, strict_refusal};
 pub use containers::{Container, ContainerTool, ContainersError, CpuMeter};
-pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
+pub use docker::{DockerRuntime, DockerSettings, DockerVersions, WINDOWS_CONTAINERS_NOT_STRICT};
 pub use error::Error;
 pub use firewall::{build_failure, firewall_image, firewall_init_image};
 pub use host::{Host, HostInterface, system_interfaces};

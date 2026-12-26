@@ -1,7 +1,7 @@
 //! `ImageUpdateCheckerTests`, `RegistryDigestResolverTests` and `ImageBuildServiceUpdateTests` in Swift.
 
 use kinhin_config::Image;
-use kinhin_domain::ToolchainsConfig;
+use kinhin_domain::{DockerPlatform, ToolchainsConfig};
 use kinhin_images::{BaseImage, Candidate, DockerBake, ImageError, ImageUpdates, Registry, UpdateStatus};
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::{header, method, path, query_param};
@@ -215,6 +215,12 @@ fn an_image_that_is_fixed_or_made_from_a_vm_is_no_candidate() {
         ("docker:ci", "ubuntu:24.04")
     );
     assert_eq!(Candidate::docker(&docker(Some("ubuntu@sha256:aa"))), None);
+    // kinhin does not make those for Windows.
+    let windows = kinhin_config::Docker {
+        platform: DockerPlatform::WindowsAmd64,
+        ..docker(None)
+    };
+    assert_eq!(Candidate::docker(&windows), None);
     let image = |base: Option<&str>| {
         Candidate::tart(&Image {
             name: "ci".to_owned(),

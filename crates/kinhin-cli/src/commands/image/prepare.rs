@@ -169,8 +169,12 @@ async fn prepare_docker(
     let mut bake = images.bake.clone();
     LINUX_IMAGE.clone_into(&mut bake.target);
     let bake = with_flags(bake, &order, ("--docker-image", order.docker_image.as_deref()))?;
-    if bake.platform.is_emulated(host::facts().arch) {
-        output.warn(emulation_notice(bake.platform));
+    let emulated = bake
+        .platform
+        .linux()
+        .filter(|platform| platform.is_emulated(host::facts().arch));
+    if let Some(platform) = emulated {
+        output.warn(emulation_notice(platform));
     }
     images.prepare(&bake, cancel).await?;
     output.print(&format!("docker image ready: {}", bake.target));
@@ -207,10 +211,11 @@ fn with_flags(
         bake.target.clone_from(target);
     }
     if let Some(platform) = &order.platform {
-        bake.platform = LinuxPlatform::from_config_value(platform).ok_or_else(|| {
+        let platform = LinuxPlatform::from_config_value(platform).ok_or_else(|| {
             let text = format!("--platform must be linux/arm64 or linux/amd64, got \"{platform}\"");
             Failure::new(text, USAGE)
         })?;
+        bake.platform = platform.into();
     }
     if let Some(timeout) = &order.timeout {
         bake.step_timeout = step_timeout(timeout)?;

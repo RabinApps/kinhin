@@ -10,7 +10,7 @@ use std::time::Duration;
 use kinhin_core::command::TIMED_OUT;
 use kinhin_core::host::ARCH;
 use kinhin_core::os::SystemOs;
-use kinhin_domain::{CategorizedError, ErrorCategory, ForgeId, LinuxPlatform, ToolchainsConfig};
+use kinhin_domain::{CategorizedError, DockerPlatform, ErrorCategory, ForgeId, LinuxPlatform, ToolchainsConfig};
 use kinhin_images::{DockerBake, ImageError, find_script};
 use kinhin_testkit::command::Reply;
 use tokio_util::sync::CancellationToken;
@@ -108,13 +108,46 @@ async fn an_image_is_made_in_a_scratch_container() {
 async fn an_image_for_another_processor_warns() {
     let bench = Bench::new();
     for platform in [LinuxPlatform::Amd64, LinuxPlatform::Arm64] {
-        prepare(&bench, &DockerBake { platform, ..bake() }).await.unwrap();
+        prepare(
+            &bench,
+            &DockerBake {
+                platform: platform.into(),
+                ..bake()
+            },
+        )
+        .await
+        .unwrap();
     }
     let warnings = bench
         .logged()
         .into_iter()
         .filter(|line| line == LinuxPlatform::EMULATION_NOTICE);
     assert_eq!(warnings.count(), 1);
+}
+
+#[tokio::test]
+async fn an_image_for_windows_is_made_by_the_user() {
+    let bench = Bench::new();
+    let order = DockerBake {
+        platform: DockerPlatform::WindowsAmd64,
+        ..bake()
+    };
+    let go = ToolchainsConfig {
+        specs: Some(vec!["go".to_owned()]),
+        ..ToolchainsConfig::default()
+    };
+    let cancel = CancellationToken::new();
+    for error in [
+        prepare(&bench, &order).await.unwrap_err(),
+        bench.images.add(&order, &go, &cancel).await.unwrap_err(),
+    ] {
+        assert!(matches!(&error, ImageError::Windows(image) if image == "ci"), "{error}");
+        assert!(
+            error.to_string().contains("docs/runtimes.md has a Dockerfile"),
+            "{error}"
+        );
+    }
+    assert_eq!(bench.docker.calls().len(), 0);
 }
 
 #[tokio::test]
@@ -470,7 +503,10 @@ async fn a_feed_may_move_on_its_own_server() {
 fn the_config_says_what_to_make() {
     let order = DockerBake::new(&docker(Some("debian:13")), Some(2700));
     assert_eq!(order.base.reference, "debian:13");
-    assert_eq!((order.target.as_str(), order.platform), ("ci", LinuxPlatform::Arm64));
+    assert_eq!(
+        (order.target.as_str(), order.platform),
+        ("ci", LinuxPlatform::Arm64.into())
+    );
     assert_eq!(order.provision_script.unwrap(), "~/provision.sh");
     assert_eq!(order.step_timeout, Duration::from_mins(45));
     assert_eq!(

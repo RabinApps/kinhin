@@ -65,6 +65,7 @@ impl DockerImages {
         toolchains: &ToolchainsConfig,
         cancel: &CancellationToken,
     ) -> Result<(), ImageError> {
+        order.require_linux()?;
         let tool = self.docker.tool()?;
         let scripts = LinuxScripts::only(toolchains);
         let bake = Bake {

@@ -29,11 +29,12 @@ pub struct Candidate {
 }
 
 impl Candidate {
-    /// The image of `docker:`, unless its base is fixed to one version: that means "stay here".
+    /// The image of `docker:`, unless its base is fixed to one version: that means "stay here". kinhin does not make those
+    /// for Windows, so it does not follow them either.
     #[must_use]
     pub fn docker(docker: &Docker) -> Option<Self> {
         let reference = BaseImage::choose(&[docker.base_image.as_deref()]).reference;
-        (!reference.contains('@')).then(|| Self {
+        (!reference.contains('@') && !docker.platform.is_windows()).then(|| Self {
             image: docker_image_key(&docker.image),
             reference,
         })

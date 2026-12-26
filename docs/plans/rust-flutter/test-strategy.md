@@ -47,7 +47,7 @@ Cells that must pass. A forge is in a cell when that forge supports the runtime 
 |---|---|---|
 | macOS | Tart (macOS and Linux guests), Apple container, Docker, host mode | [05](05-runtimes-images.md), [06](06-fleet-engine.md) |
 | Linux | Docker, then the VM provider | [13](13-linux-host.md) |
-| Windows | Docker (Linux containers), host mode | [14](14-windows-host.md) |
+| Windows | Docker (Linux containers, and Windows containers for GitHub), host mode | [14](14-windows-host.md) |
 
 **Happy path, every host × runtime × forge:** install, set up, add an account, start the daemon, run a job, see its status and log, scale back to zero, stop,
 with nothing left behind.

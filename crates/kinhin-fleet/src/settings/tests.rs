@@ -107,6 +107,66 @@ fn everything_this_engine_cannot_do_is_named() {
     }
 }
 
+const WINDOWS: &str = "docker: {image: runner, platform: windows/amd64}\n";
+
+/// A fleet whose config has these accounts and Windows containers, on a machine with `os`.
+fn windows(os: HostOs, entries: &str, more: &str) -> Result<Settings, Unsupported> {
+    let text = format!("{}{WINDOWS}{more}", accounts(entries));
+    Settings::on(os, &config(&text, os), &host())
+}
+
+const GITHUB: &str = "{name: hub, forge: github, scope: acme/api}";
+
+#[test]
+fn windows_containers_need_windows_and_github() {
+    let near = "{name: near, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+    let more = "runners_per_vm: 2\nrunner_sandbox: true\nisolation: shared";
+    let Unsupported(found) = windows(HostOs::Linux, &format!("{GITHUB}, {near}"), more).unwrap_err();
+    assert_eq!(
+        found,
+        [
+            "account 'near' (forge: gitea, with docker.platform: windows/amd64)",
+            "docker.platform: windows/amd64, which only runs on Windows",
+            "runners_per_vm above 1 with docker.platform: windows/amd64",
+            "runner_sandbox with docker.platform: windows/amd64",
+        ]
+    );
+    assert!(windows(HostOs::Windows, GITHUB, "").is_ok());
+}
+
+#[test]
+fn runners_in_windows_containers_say_what_they_are() {
+    for (labels, expected) in [
+        (
+            "labels: [self-hosted, Linux, macos, arm64, Windows, big]",
+            "self-hosted big windows kinhin-docker x64",
+        ),
+        ("labels: [self-hosted, x64]", "self-hosted x64 windows kinhin-docker"),
+    ] {
+        let fleet = windows(HostOs::Windows, GITHUB, labels).unwrap();
+        assert_eq!(fleet.labels_on(RuntimeId::Docker, None).join(" "), expected);
+    }
+}
+
+/// Hyper-V keeps the containers from the machine, but nothing keeps them from the network.
+#[test]
+fn strict_refuses_windows_containers() {
+    let refusals = |isolation: &str| {
+        let fleet = windows(HostOs::Windows, GITHUB, isolation).unwrap();
+        (
+            fleet.refusals(|_| OneJob::Held).refuse("hub", RuntimeId::Docker),
+            fleet.strict_refusals(|_| false).entries,
+        )
+    };
+    let (is_refused, entries) = refusals("isolation: strict");
+    assert!(is_refused);
+    let keys: Vec<_> = entries.iter().map(|(key, _)| key.as_str()).collect();
+    assert_eq!(keys, ["docker"]);
+    let why = &entries[0].1;
+    assert!(why.contains("no firewall for Windows containers"), "{why}");
+    assert_eq!(refusals("isolation: shared"), (false, Vec::new()));
+}
+
 /// It is for the runners outside a container. The plan goes by `disk_gb`, as a container has no limit.
 #[test]
 fn the_disk_in_the_docker_section_does_not_change_the_plan() {

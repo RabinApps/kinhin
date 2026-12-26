@@ -15,7 +15,7 @@
 | Swift after cutover | A thin macOS helper only: sandbox checks, service registration | 2026-12-18 |
 | Migration style | Strangler: Rust and Swift share the RPC and on-disk state; no big-bang rewrite | 2026-12-18 |
 | Hosts | macOS, Linux and Windows | 2026-12-18 |
-| Windows runtimes | Docker and host mode now; Windows VMs later | 2026-12-23 |
+| Windows runtimes | Docker and host mode now, then Windows containers with Hyper-V isolation through Docker; Windows VMs later | 2026-12-23, 2026-12-26 |
 | Tests | 100% coverage of the new code; e2e for happy and unhappy paths ([test strategy](test-strategy.md)) | 2026-12-23 |
 | History | A goal of its own: everything done is recorded for the release and its blog post ([history](history.md)) | 2026-12-25 |
 

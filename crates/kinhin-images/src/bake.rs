@@ -110,7 +110,7 @@ impl Bake<'_> {
         let log = &self.tool.services().log;
         let base = base.argument();
         log.info(COMPONENT, &format!("starting scratch container from {base}"));
-        if *platform != LinuxPlatform::native(ARCH) {
+        if *platform != LinuxPlatform::native(ARCH).into() {
             log.warn(COMPONENT, LinuxPlatform::EMULATION_NOTICE);
         }
         // One hour more than the steps can take together.

@@ -7,6 +7,18 @@ pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 
+/// `value` as one single-quoted word for `PowerShell`, which also takes the typographic quotes for one.
+pub(crate) fn powershell_quote(value: &str) -> String {
+    let mut word = String::from("'");
+    for character in value.chars() {
+        word.push(character);
+        if matches!(character, '\'' | '\u{2018}'..='\u{201b}') {
+            word.push(character);
+        }
+    }
+    word + "'"
+}
+
 /// The path of a file in a guest as one word. One that begins with `~/` is in the home directory of the script's user: a
 /// shell takes a quoted `~` for a name.
 pub(crate) fn path_word(path: &str) -> String {
@@ -51,6 +63,16 @@ mod tests {
         ] {
             assert_eq!(shell_word(value), word);
         }
+    }
+
+    #[test]
+    fn powershell_reads_every_kind_of_single_quote_back() {
+        assert_eq!(powershell_quote("a $(b) `c \"d\""), "'a $(b) `c \"d\"'");
+        assert_eq!(powershell_quote("it's"), "'it''s'");
+        assert_eq!(
+            powershell_quote("\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}"),
+            "'\u{2018}\u{2018}\u{2019}\u{2019}\u{201a}\u{201a}\u{201b}\u{201b}\u{201c}'"
+        );
     }
 
     #[test]
