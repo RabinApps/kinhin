@@ -53,8 +53,18 @@ async fn the_machine_says_what_it_is() {
         RuntimeId::Host,
         RuntimeId::Tart,
     ];
-    let is_mac = host::OS == HostOs::MacOs;
-    assert_eq!(info.runtimes, if is_mac { &of_a_mac[..] } else { &everywhere });
+    // The protocol has no name of its own for it.
+    let of_windows = [
+        RuntimeId::Docker,
+        RuntimeId::Host,
+        RuntimeId::Unknown("hyperV".to_owned()),
+    ];
+    let expected = match host::OS {
+        HostOs::MacOs => &of_a_mac[..],
+        HostOs::Linux => &everywhere,
+        HostOs::Windows => &of_windows,
+    };
+    assert_eq!(info.runtimes, expected);
     assert!(!info.name.is_empty() && !info.chip.is_empty());
     let system = match host::OS {
         HostOs::MacOs => HostInfoReplySystem::Macos,

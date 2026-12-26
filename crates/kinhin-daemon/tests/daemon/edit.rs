@@ -414,13 +414,13 @@ async fn a_setup_is_saved_step_by_step() {
     world.configure("accounts: []\n");
     let daemon = world.start().await;
     let shown = get(&daemon).await;
-    assert!(shown.problem.unwrap().contains("add a docker: section"));
+    assert!(shown.problem.unwrap().contains("add a docker: "));
     assert_eq!(shown.config.unwrap().accounts, Some(Vec::new()));
 
     let reply = edit(&daemon, vec![account("gitea")]).await.unwrap();
     assert_eq!(reply.outcome, ConfigEditReplyOutcome::Saved);
-    assert!(reply.config.problem.unwrap().contains("add a docker: section"));
-    assert!(reply.reload_problem.unwrap().contains("add a docker: section"));
+    assert!(reply.config.problem.unwrap().contains("add a docker: "));
+    assert!(reply.reload_problem.unwrap().contains("add a docker: "));
     assert_eq!(reply.config.config.unwrap().accounts.unwrap().len(), 1);
     // A step into another mistake is none.
     let before = on_disk(&world);

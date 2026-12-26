@@ -113,6 +113,8 @@ impl Desk {
 
     /// A VM with the number `number`, whose files are in `folder` of the machines' or in one beside it.
     fn with_vm(mut self, number: u32, name: &str, state: &str, folder: &str) -> Self {
+        // Windows names the files of a VM with its own separator.
+        let folder: PathBuf = folder.split('/').collect();
         let path = quote(&self.root.join(folder).join(name).display().to_string());
         let name = quote(name);
         write!(
