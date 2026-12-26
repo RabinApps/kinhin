@@ -24,11 +24,12 @@ mod store;
 mod tart;
 mod updates;
 mod web;
+mod windows;
 mod workbench;
 
 pub use agents::RunnerFeeds;
 pub use apple::{AppleBake, AppleImages};
-pub use base::{BaseImage, DEFAULT_BASE_IMAGE, base_image_problem};
+pub use base::{BaseImage, DEFAULT_BASE_IMAGE, DEFAULT_WINDOWS_BASE_IMAGE, base_image_problem};
 pub use docker::{DEFAULT_STEP_TIMEOUT, DockerBake, DockerImages};
 pub use error::ImageError;
 pub use inventory::{InstalledImage, Refusal, plan_deletion, plan_prune};

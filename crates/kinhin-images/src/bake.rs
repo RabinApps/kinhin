@@ -4,6 +4,7 @@
 //! takes as one argument, and the user's may hold a token, which an argument would show to everyone.
 
 mod add;
+mod windows;
 
 use std::time::Duration;
 
@@ -14,7 +15,7 @@ use kinhin_runtimes::Tool;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
-use crate::linux::{LinuxScripts, PROVISION_FAILED, TOOLCHAINS_FAILED, toolchains_notice};
+use crate::linux::{PROVISION_FAILED, Scripts, TOOLCHAINS_FAILED, toolchains_notice};
 use crate::registry::{Reference, is_digest};
 use crate::step::{failure, log_output};
 use crate::{BaseImage, DockerBake, ImageError};
@@ -28,6 +29,15 @@ const READY_PAUSE: Duration = Duration::from_secs(2);
 /// The command of every image kinhin makes, as Swift's scratch container has it. Nothing starts it, but it tells these
 /// images from others.
 pub(crate) const IDLE_COMMAND: &str = r#"["/bin/sh","-c","while true; do sleep 3600; done"]"#;
+/// The same in an image for Windows.
+pub(crate) const WINDOWS_IDLE_COMMAND: &str =
+    r#"["powershell","-NoLogo","-NoProfile","-Command","while ($true) { Start-Sleep -Seconds 3600 }"]"#;
+
+/// Whether `command`, that of an image as Docker shows it, says that kinhin made the image.
+pub(crate) fn is_idle_command(command: &str) -> bool {
+    [IDLE_COMMAND, WINDOWS_IDLE_COMMAND].contains(&command)
+}
+
 /// Runs a script that comes over standard input as a whole, so that nothing in it reads the rest of itself.
 const RUN_SCRIPT: &str = r#"eval "$(cat)""#;
 /// Runs the user's script from a file, as its first line may ask for another shell's rules and `$0` be of use.
@@ -40,7 +50,7 @@ const RUN_USER_SCRIPT: &str = "set -euo pipefail\n\
 pub(crate) struct Bake<'a> {
     pub(crate) tool: &'a Tool,
     pub(crate) order: &'a DockerBake,
-    pub(crate) scripts: LinuxScripts,
+    pub(crate) scripts: Scripts,
     /// The name of the container.
     pub(crate) scratch: String,
 }
@@ -67,6 +77,9 @@ impl Bake<'_> {
     }
 
     async fn make(&self, cancel: &CancellationToken) -> Result<Option<String>, ImageError> {
+        if self.order.platform.is_windows() {
+            return self.make_for_windows(cancel).await;
+        }
         let log = &self.tool.services().log;
         self.start(&self.order.base, cancel).await?;
         self.await_ready(cancel).await?;
@@ -74,7 +87,7 @@ impl Bake<'_> {
         self.require_apt(cancel).await?;
 
         log.info(COMPONENT, "installing runner agents");
-        let LinuxScripts { install, provision, .. } = &self.scripts;
+        let Scripts { install, provision, .. } = &self.scripts;
         self.script("", RUN_SCRIPT, install.clone().into_bytes(), cancel)
             .await?;
 
@@ -113,8 +126,7 @@ impl Bake<'_> {
         if *platform != LinuxPlatform::native(ARCH).into() {
             log.warn(COMPONENT, LinuxPlatform::EMULATION_NOTICE);
         }
-        // One hour more than the steps can take together.
-        let lifetime = format!("sleep {}", self.order.step_timeout.as_secs() * 5 + 3600);
+        let lifetime = format!("sleep {}", self.lifetime());
         let arguments = [
             "run",
             "--detach",
@@ -137,6 +149,15 @@ impl Bake<'_> {
             "-c",
             &lifetime,
         ];
+        self.run_scratch(arguments, &base, cancel).await
+    }
+
+    async fn run_scratch<'a>(
+        &self,
+        arguments: impl IntoIterator<Item = &'a str>,
+        base: &str,
+        cancel: &CancellationToken,
+    ) -> Result<(), ImageError> {
         let result = self.docker(arguments, self.order.step_timeout, cancel).await?;
         if result.succeeded() {
             return Ok(());
@@ -154,9 +175,20 @@ impl Bake<'_> {
         )))
     }
 
+    /// In seconds: one hour more than the steps can take together.
+    const fn lifetime(&self) -> u64 {
+        self.order.step_timeout.as_secs() * 5 + 3600
+    }
+
     async fn await_ready(&self, cancel: &CancellationToken) -> Result<(), ImageError> {
+        let nothing = if self.order.platform.is_windows() {
+            &["cmd", "/c", "exit"][..]
+        } else {
+            &["/bin/true"]
+        };
         for _ in 0..READY_ATTEMPTS {
-            let result = self.docker(["exec", &self.scratch, "/bin/true"], COMMAND_TIMEOUT, cancel);
+            let arguments = ["exec", &self.scratch].into_iter().chain(nothing.iter().copied());
+            let result = self.docker(arguments, COMMAND_TIMEOUT, cancel);
             if result.await?.succeeded() {
                 return Ok(());
             }
@@ -197,9 +229,21 @@ impl Bake<'_> {
         script: Vec<u8>,
         cancel: &CancellationToken,
     ) -> Result<String, ImageError> {
-        let arguments = ["exec", "-i", &self.scratch, "/bin/bash", "-lc", command];
+        self.exec(what, ["/bin/bash", "-lc", command], Secret::new(script), cancel)
+            .await
+    }
+
+    /// Runs `shell` in the container with this `input`.
+    async fn exec<'a>(
+        &'a self,
+        what: &str,
+        shell: impl IntoIterator<Item = &'a str>,
+        input: Secret<Vec<u8>>,
+        cancel: &CancellationToken,
+    ) -> Result<String, ImageError> {
+        let arguments = ["exec", "-i", &self.scratch].into_iter().chain(shell);
         let command = Command {
-            input: Some(Secret::new(script)),
+            input: Some(input),
             ..self.tool.command(arguments, self.order.step_timeout)
         };
         let result = self.tool.run(&command, cancel).await?;
@@ -247,7 +291,11 @@ impl Bake<'_> {
         let format = "{{len .RepoTags}} {{json .Config.Cmd}}";
         let arguments = ["image", "inspect", "--format", format, id];
         let found = self.docker(arguments, COMMAND_TIMEOUT, &cancel).await;
-        if found.is_ok_and(|found| found.stdout.trim() == format!("0 {IDLE_COMMAND}")) {
+        let is_unnamed = |found: ShellResult| {
+            let command = found.stdout.trim().strip_prefix("0 ");
+            command.is_some_and(is_idle_command)
+        };
+        if found.is_ok_and(is_unnamed) {
             // Without --force: Docker keeps an image that a container still runs on.
             let removed = self.docker(["image", "rm", id], COMMAND_TIMEOUT, &cancel).await;
             if !removed.is_ok_and(|removed| removed.succeeded()) {

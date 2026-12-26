@@ -215,12 +215,17 @@ fn an_image_that_is_fixed_or_made_from_a_vm_is_no_candidate() {
         ("docker:ci", "ubuntu:24.04")
     );
     assert_eq!(Candidate::docker(&docker(Some("ubuntu@sha256:aa"))), None);
-    // kinhin does not make those for Windows.
-    let windows = kinhin_config::Docker {
-        platform: DockerPlatform::WindowsAmd64,
-        ..docker(None)
-    };
-    assert_eq!(Candidate::docker(&windows), None);
+    // One of Microsoft's is used as it is.
+    let microsoft = "mcr.microsoft.com/windows/servercore:ltsc2022";
+    for (image, reference) in [("ci", Some(microsoft)), (microsoft, None)] {
+        let windows = kinhin_config::Docker {
+            image: image.to_owned(),
+            platform: DockerPlatform::WindowsAmd64,
+            ..docker(None)
+        };
+        let followed = Candidate::docker(&windows).map(|candidate| candidate.reference);
+        assert_eq!(followed.as_deref(), reference);
+    }
     let image = |base: Option<&str>| {
         Candidate::tart(&Image {
             name: "ci".to_owned(),

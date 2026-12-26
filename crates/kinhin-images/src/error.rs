@@ -48,10 +48,10 @@ pub enum ImageError {
         /// The registry.
         host: String,
     },
-    /// An image for Windows containers.
+    /// Toolchains for an image of Windows containers.
     #[error(
-        "kinhin does not build Windows images yet, and docker.platform is windows/amd64. Build {0} yourself; \
-         docs/runtimes.md has a Dockerfile"
+        "kinhin installs toolchains in Linux images only, and {0} is for Windows. Install what jobs need with \
+         docker.provision_script, a PowerShell script"
     )]
     Windows(String),
     /// There is no image to add something to.

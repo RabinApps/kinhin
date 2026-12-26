@@ -5,10 +5,10 @@ mod container;
 use std::path::Path;
 use std::time::Duration;
 
-use kinhin_config::{LINUX_IMAGE, bake_timeout};
+use kinhin_config::{LINUX_IMAGE, WINDOWS_IMAGE, bake_timeout};
 use kinhin_core::host;
 use kinhin_daemon::{BaseImage, DockerBake, Images, TartBake, TartBase, VmSource, Workshop, base_image_problem};
-use kinhin_domain::{LinuxPlatform, RuntimeId};
+use kinhin_domain::{DockerPlatform, LinuxPlatform, RuntimeId};
 use tokio_util::sync::CancellationToken;
 
 use super::Halt;
@@ -167,7 +167,25 @@ async fn prepare_docker(
     output: &mut Output,
 ) -> Result<u8, Halt> {
     let mut bake = images.bake.clone();
-    LINUX_IMAGE.clone_into(&mut bake.target);
+    if let Some(platform) = &order.platform {
+        let platform = DockerPlatform::from_config_value(platform).ok_or_else(|| {
+            let text = format!("--platform must be linux/arm64, linux/amd64 or windows/amd64, got \"{platform}\"");
+            Failure::new(text, USAGE)
+        })?;
+        if platform.is_windows() != bake.platform.is_windows() {
+            // What the config names is for the other system.
+            bake.base = BaseImage::choose_for(platform, &[]);
+            bake.toolchains = None;
+            bake.provision_script = None;
+        }
+        bake.platform = platform;
+    }
+    let usual = if bake.platform.is_windows() {
+        WINDOWS_IMAGE
+    } else {
+        LINUX_IMAGE
+    };
+    usual.clone_into(&mut bake.target);
     let bake = with_flags(bake, &order, ("--docker-image", order.docker_image.as_deref()))?;
     let emulated = bake
         .platform
@@ -209,13 +227,6 @@ fn with_flags(
     if let Some(target) = &order.target {
         usable("--target", target)?;
         bake.target.clone_from(target);
-    }
-    if let Some(platform) = &order.platform {
-        let platform = LinuxPlatform::from_config_value(platform).ok_or_else(|| {
-            let text = format!("--platform must be linux/arm64 or linux/amd64, got \"{platform}\"");
-            Failure::new(text, USAGE)
-        })?;
-        bake.platform = platform.into();
     }
     if let Some(timeout) = &order.timeout {
         bake.step_timeout = step_timeout(timeout)?;

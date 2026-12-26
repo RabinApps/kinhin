@@ -7,11 +7,13 @@ use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use kinhin_core::command::TIMED_OUT;
 use kinhin_core::host::ARCH;
 use kinhin_core::os::SystemOs;
 use kinhin_domain::{CategorizedError, DockerPlatform, ErrorCategory, ForgeId, LinuxPlatform, ToolchainsConfig};
-use kinhin_images::{DockerBake, ImageError, find_script};
+use kinhin_images::{BaseImage, DockerBake, ImageError, find_script};
 use kinhin_testkit::command::Reply;
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::path;
@@ -23,6 +25,8 @@ const RUN_SCRIPT: &str = r#"eval "$(cat)""#;
 const APT: &str = "command -v apt-get";
 const ID: &str = "{{.Id}}";
 const REPLACED: &str = "{{len .RepoTags}} {{json .Config.Cmd}}";
+const WINDOWS_IDLE: &str =
+    r#"["powershell","-NoLogo","-NoProfile","-Command","while ($true) { Start-Sleep -Seconds 3600 }"]"#;
 const IDLE: &str = r#"["/bin/sh","-c","while true; do sleep 3600; done"]"#;
 
 async fn prepare(bench: &Bench, bake: &DockerBake) -> Result<(), ImageError> {
@@ -125,25 +129,127 @@ async fn an_image_for_another_processor_warns() {
     assert_eq!(warnings.count(), 1);
 }
 
-#[tokio::test]
-async fn an_image_for_windows_is_made_by_the_user() {
-    let bench = Bench::new();
-    let order = DockerBake {
+fn windows() -> DockerBake {
+    DockerBake {
+        base: BaseImage::choose_for(DockerPlatform::WindowsAmd64, &[]),
         platform: DockerPlatform::WindowsAmd64,
         ..bake()
+    }
+}
+
+/// The scripts that went to PowerShell.
+fn windows_scripts(bench: &Bench) -> Vec<String> {
+    let inputs = bench.docker.inputs();
+    let decoded = inputs.iter().map(|input| BASE64_STANDARD.decode(input).unwrap());
+    decoded.map(|script| String::from_utf8(script).unwrap()).collect()
+}
+
+#[tokio::test]
+async fn an_image_for_windows_stops_before_it_is_kept() {
+    let bench = Bench::new();
+    let old = format!("sha256:{}", "b".repeat(64));
+    bench.docker.on(ID, [Reply::says(old.clone())]);
+    bench.docker.on(REPLACED, [Reply::says(format!("0 {WINDOWS_IDLE}"))]);
+    fs::write(bench.disk.path().join("setup.ps1"), "\u{feff}'mine'\n").unwrap();
+    let order = DockerBake {
+        provision_script: Some("~/setup.ps1".to_owned()),
+        ..windows()
     };
+    let forges = BTreeSet::from([ForgeId::GitHub, ForgeId::Bitbucket]);
+    let cancel = CancellationToken::new();
+    bench.images.prepare(&order, &forges, &cancel).await.unwrap();
+
+    let lines: Vec<String> = bench.docker.calls().into_iter().map(|call| call.line).collect();
+    let scratch = lines[0]
+        .split(' ')
+        .find(|word| word.starts_with("kinhin-prepare-tmp-"))
+        .unwrap();
+    let base = "mcr.microsoft.com/windows/servercore:ltsc2022";
+    let is_script = |line: &String| line.starts_with(&format!("exec -i {scratch} powershell -NoLogo "));
+    let others: Vec<_> = lines.iter().filter(|line| !is_script(line)).collect();
+    assert_eq!(
+        others,
+        [
+            &format!(
+                "run --detach --isolation hyperv --memory 4096M --platform windows/amd64 --user ContainerAdministrator \
+                 --entrypoint  --name {scratch} {base} powershell -NoLogo -NoProfile -Command Start-Sleep -Seconds 12600"
+            ),
+            &format!("exec {scratch} cmd /c exit"),
+            &format!("image inspect --format {{{{json .RepoDigests}}}} {base}"),
+            &format!("stop {scratch}"),
+            "image inspect --format {{.Id}} ci",
+            &format!("commit --change CMD {WINDOWS_IDLE} {scratch} ci"),
+            &format!("image inspect --format {REPLACED} {old}"),
+            &format!("image rm {old}"),
+            &format!("rm --force --volumes {scratch}"),
+        ]
+    );
+    let scripts = windows_scripts(&bench);
+    let [install, provision] = scripts.as_slice() else {
+        panic!("two scripts")
+    };
+    assert!(install.contains("PortableGit") && install.contains("repos/actions/runner/releases/latest"));
+    assert_eq!(provision, "'mine'\n");
+    let logged = bench.logged();
+    let skipped = "nobody publishes a checksum of the Bitbucket runner for Windows — skipping its install";
+    assert!(logged.iter().any(|line| line == skipped), "{logged:?}");
+}
+
+#[tokio::test]
+async fn an_image_for_windows_that_fails_is_not_kept() {
+    for (step, what, why) in [
+        ("run", "lost it", "could not start a container from"),
+        ("exec -i", "no network", "no network"),
+        ("stop", "it hangs", "docker stop failed: it hangs"),
+        ("commit", "disk full", "docker commit failed: disk full"),
+    ] {
+        let bench = Bench::new();
+        bench.docker.on(step, [Reply::fails(1, what)]);
+        let error = failure(&bench, &windows()).await;
+        assert!(error.contains(why), "{step}: {error}");
+        assert_eq!(bench.docker.count("commit"), usize::from(step == "commit"));
+    }
+}
+
+#[tokio::test]
+async fn the_users_script_for_windows_says_why_it_failed() {
+    let bench = Bench::new();
+    fs::write(bench.disk.path().join("setup.ps1"), "exit 1\n").unwrap();
+    let order = DockerBake {
+        provision_script: Some("~/setup.ps1".to_owned()),
+        ..windows()
+    };
+    bench
+        .docker
+        .on("exec -i", [Reply::says(""), Reply::fails(1, "no such package")]);
+    let error = failure(&bench, &order).await;
+    assert!(
+        error.contains("user provision script failed: no such package"),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn an_image_for_windows_has_no_managed_toolchains() {
+    let bench = Bench::new();
     let go = ToolchainsConfig {
         specs: Some(vec!["go".to_owned()]),
         ..ToolchainsConfig::default()
     };
     let cancel = CancellationToken::new();
+    let with_go = DockerBake {
+        toolchains: Some(go.clone()),
+        ..windows()
+    };
     for error in [
-        prepare(&bench, &order).await.unwrap_err(),
-        bench.images.add(&order, &go, &cancel).await.unwrap_err(),
+        prepare(&bench, &with_go).await.unwrap_err(),
+        bench.images.add(&windows(), &go, &cancel).await.unwrap_err(),
     ] {
         assert!(matches!(&error, ImageError::Windows(image) if image == "ci"), "{error}");
         assert!(
-            error.to_string().contains("docs/runtimes.md has a Dockerfile"),
+            error
+                .to_string()
+                .contains("docker.provision_script, a PowerShell script"),
             "{error}"
         );
     }
