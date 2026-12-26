@@ -46,7 +46,13 @@ impl Network {
             New-NetIPAddress -InterfaceAlias $name -IPAddress {PC} -PrefixLength 24 | Out-Null
             New-NetIPAddress -InterfaceAlias $name -IPAddress fd77::1 -PrefixLength 64 | Out-Null
             New-NetFirewallRule -Name '{SWITCH}' -DisplayName '{SWITCH}' -Direction Inbound -Action Allow \
-             -InterfaceAlias $name | Out-Null"
+             -InterfaceAlias $name | Out-Null
+            # Windows first asks the network whether somebody has them. Until then nothing can listen there.
+            for ($try = 0; $try -lt 60; $try++) {{
+                $states = (Get-NetIPAddress -InterfaceAlias $name).AddressState
+                if (-not ($states -ne 'Preferred')) {{ break }}
+                Start-Sleep -Milliseconds 500
+            }}"
         ));
         let nat = format!(
             "try {{ New-NetNat -Name '{SWITCH}' -InternalIPInterfaceAddressPrefix 10.77.0.0/24 -ErrorAction Stop | \
