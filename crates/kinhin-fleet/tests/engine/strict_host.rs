@@ -125,8 +125,11 @@ async fn a_registration_that_was_not_for_one_job_refuses_the_server(mode: Mode) 
     world.engine.start().await.unwrap();
     world.forge().queue_named(&["Deploy"]);
     world.until_alert("isolation").await;
+    // The registration task writes this mark before it fails, but a sweep on another thread can remove the instance
+    // first, so wait for the mark itself rather than assume an empty fleet means it was written.
+    let marked = |_: &_| world.folder.path().join("one-job-unenforced/main").exists();
+    world.until_so("the unenforced server is marked", marked).await;
     until_empty(&world).await;
-    assert!(world.folder.path().join("one-job-unenforced/main").exists());
     world.passes(2).await;
     assert_eq!(world.names(), [""; 0]);
     world.stop_clean().await;
