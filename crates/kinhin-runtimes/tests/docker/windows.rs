@@ -6,9 +6,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use kinhin_domain::{
-    DockerPlatform, HostOs, IsolationMode, RegistrationRequest, Runtime, RuntimeError, RuntimeHealth, Secret,
-};
+use kinhin_domain::{DockerPlatform, HostOs, IsolationMode, RegistrationRequest, Runtime, RuntimeHealth, Secret};
 use kinhin_runtimes::Error;
 use kinhin_testkit::forge::FakeForge;
 use tokio_util::sync::CancellationToken;
@@ -177,19 +175,19 @@ async fn powershell_runs_the_whole_script_and_hands_on_how_it_ended() {
 }
 
 #[tokio::test]
-async fn there_is_no_live_output() {
+async fn live_output_comes_from_powershell_too() {
     let bench = bench(HostOs::Windows);
+    bench.docker.put_container("kinhin-a", true);
+    bench.docker.next("exec", [Answer::Result(ok("a step\n"))]);
     let (id, cancel, heard) = (id("kinhin-a"), CancellationToken::new(), Mutex::new(String::new()));
     let sink = |chunk: &str| heard.lock().unwrap().push_str(chunk);
     let runtime = bench.runtime();
-    let ended = runtime
-        .stream_exec(&id, None, "tail", Duration::from_secs(1), &cancel, &sink)
-        .await;
-    assert!(matches!(ended, Err(RuntimeError::StreamUnsupported)));
-    assert_eq!(
-        (bench.docker.calls().len(), heard.into_inner().unwrap()),
-        (0, String::new())
-    );
+    let ended = runtime.stream_exec(&id, None, "tail", Duration::from_secs(1), &cancel, &sink);
+    ended.await.unwrap();
+    let call = bench.docker.calls().pop().unwrap();
+    assert_eq!(call.arguments.get(3).unwrap(), "powershell");
+    assert_eq!(BASE64_STANDARD.decode(call.input.unwrap()).unwrap(), b"tail");
+    assert_eq!(heard.into_inner().unwrap(), "a step\n");
 }
 
 #[tokio::test]
@@ -210,10 +208,20 @@ async fn a_runner_is_registered_with_the_script_for_windows() {
     let containers = bench(HostOs::Windows).runtime();
     let github = script(&containers, &FakeForge::github()).await.unwrap();
     assert!(github.expose().contains("$env:ACTIONS_RUNNER_INPUT_TOKEN = 'GT'"));
-    let gitea = script(&containers, &FakeForge::gitea()).await.unwrap_err();
+    for (forge, program) in [
+        (FakeForge::gitea(), "gitea-runner.exe"),
+        (FakeForge::buildkite(), "buildkite-agent.exe"),
+        (FakeForge::azure_devops(), "Agent.Listener.exe"),
+    ] {
+        let script = script(&containers, &forge).await.unwrap();
+        assert!(script.expose().contains(program), "{program}");
+    }
+    let bitbucket = script(&containers, &FakeForge::bitbucket()).await.unwrap_err();
     assert!(
-        gitea.to_string().contains("a Gitea runner in a Windows container"),
-        "{gitea}"
+        bitbucket
+            .to_string()
+            .contains("a Bitbucket runner in a Windows container"),
+        "{bitbucket}"
     );
     let vms = crate::hyperv::machines();
     let github = script(&vms, &FakeForge::github()).await.unwrap();

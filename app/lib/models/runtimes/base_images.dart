@@ -18,6 +18,9 @@ enum ImageCatalog {
   /// What a Linux container image is built on.
   linuxContainer(_containers, 'ubuntu:24.04'),
 
+  /// What a Windows container image is built on.
+  windowsContainer(_windows, 'mcr.microsoft.com/windows/servercore:ltsc2022'),
+
   /// What a Tart VM is built on.
   tart({..._macs, ..._tartLinux}, 'ghcr.io/cirruslabs/macos-tahoe-base:latest'),
 
@@ -35,6 +38,9 @@ enum ImageCatalog {
   /// Whether the file leaves [usual] out. For Linux on Tart it must name it, since Tart's own default is macOS.
   bool get omitsUsual => this != tartLinux;
 
+  /// Whether an image can be pinned to the version its registry serves, which only Tart needs.
+  bool get canPin => this == tart || this == tartLinux;
+
   /// What to write for [reference]; null to write nothing.
   String? stored(String reference) => omitsUsual && reference == usual ? null : reference;
 
@@ -44,7 +50,7 @@ enum ImageCatalog {
     if (reference.startsWith('-')) return BaseImageProblem.leadingDash;
     if (reference.contains(RegExp(r'\s'))) return BaseImageProblem.containsSpace;
     final digest = reference.indexOf(_digestMark);
-    if (this == linuxContainer || digest < 0) return null;
+    if (!canPin || digest < 0) return null;
     final hex = reference.substring(digest + _digestMark.length);
     return RegExp(r'^[0-9a-f]{64}$').hasMatch(hex) ? null : BaseImageProblem.badDigest;
   }
@@ -65,6 +71,14 @@ enum ImageCatalog {
     'debian:13-slim': 'Debian 13 slim',
     'debian:12': 'Debian 12',
     'debian:12-slim': 'Debian 12 slim',
+  };
+
+  /// Those with Windows PowerShell, which Nano Server lacks.
+  static const _windows = {
+    'mcr.microsoft.com/windows/servercore:ltsc2025': 'Windows Server Core 2025',
+    'mcr.microsoft.com/windows/servercore:ltsc2022': 'Windows Server Core 2022',
+    'mcr.microsoft.com/windows/server:ltsc2025': 'Windows Server 2025',
+    'mcr.microsoft.com/windows/server:ltsc2022': 'Windows Server 2022',
   };
 
   static const _macs = {

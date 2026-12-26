@@ -101,20 +101,34 @@ fn a_bad_section_is_refused() {
 }
 
 #[test]
+fn an_image_of_microsoft_is_used_as_it_is() {
+    for (image, platform, is_ours) in [
+        ("mcr.microsoft.com/windows/servercore:ltsc2022", "windows/amd64", false),
+        ("ci", "windows/amd64", true),
+        ("mcr.microsoft.com/dotnet/sdk:9.0", "linux/amd64", true),
+    ] {
+        let docker = config(&format!("docker: {{image: '{image}', platform: {platform}}}"));
+        assert_eq!(docker.docker.unwrap().is_image_ours(), is_ours, "{image} {platform}");
+    }
+}
+
+#[test]
 fn windows_containers_have_no_setting_of_linux_ones() {
     let windows = |more: &str| format!("docker: {{image: i, platform: windows/amd64{more}}}");
-    let docker = config(&windows(", cpus: 4, max_slots: 2")).docker.unwrap();
+    let of_an_image = ", cpus: 4, base_image: 'my/windows:1', provision_script: /setup.ps1";
+    let docker = config(&windows(of_an_image)).docker.unwrap();
     assert_eq!((docker.platform, docker.cpus), (DockerPlatform::WindowsAmd64, 4));
-    for (key, value) in [
-        ("base_image", "'debian:13'"),
-        ("provision_script", "/setup.sh"),
-        ("toolchains", "{specs: [node@22]}"),
-        ("runtime_sandbox", "gvisor"),
+    assert_eq!(docker.base_image.as_deref(), Some("my/windows:1"));
+    assert_eq!(docker.provision_script.as_deref(), Some("/setup.ps1"));
+    for (key, value, instead) in [
+        (
+            "toolchains",
+            "{specs: [node@22]}",
+            " (install what jobs need with docker.provision_script, a PowerShell script)",
+        ),
+        ("runtime_sandbox", "gvisor", ""),
     ] {
-        let message = format!(
-            "docker.{key} is for Linux containers, and docker.platform is windows/amd64 (kinhin does not build Windows \
-             images: put what jobs need into docker.image yourself)"
-        );
+        let message = format!("docker.{key} is for Linux containers, and docker.platform is windows/amd64{instead}");
         assert_refused(&[(&*windows(&format!(", {key}: {value}")), &*message)]);
     }
 }

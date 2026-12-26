@@ -75,7 +75,7 @@ async fn a_disk_is_made_beside_its_place_and_moves_there_last() {
     let steps = steps(&pc);
     assert_eq!(steps[0], "exit 0");
     assert!(steps[1].contains("OOBEInProgress"));
-    assert_eq!(steps[2], kinhin_bootstrap::windows_agent_script());
+    assert_eq!(steps[2], kinhin_bootstrap::windows_image::github_agent_script());
     assert_eq!(&steps[3..], ["choco install git", "shutdown.exe /s /t 5"]);
     assert_eq!(pc.bench.docker.containers(), [""; 0]);
 }

@@ -93,9 +93,9 @@ impl HyperVMachines {
         self.say(id, "Windows starts for the first time, which takes some minutes");
         self.start(id, None, cancel).await?;
         self.await_ready(id, STARTING, cancel).await?;
-        let agent = kinhin_bootstrap::windows_agent_script();
+        let agent = kinhin_bootstrap::windows_image::github_agent_script();
         self.step(id, "setting up Windows", FIRST_START, cancel).await?;
-        self.step(id, "installing GitHub's runner", agent, cancel).await?;
+        self.step(id, "installing GitHub's runner", &agent, cancel).await?;
         if let Some(script) = &disk.script {
             self.step(id, "running your script", script, cancel).await?;
         }

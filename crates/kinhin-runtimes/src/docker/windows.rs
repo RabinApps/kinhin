@@ -7,11 +7,11 @@
 use std::time::Duration;
 
 use kinhin_core::command::Command;
-use kinhin_domain::{HostOs, InstanceId, RuntimeError, RuntimeHealth, Secret, ShellResult};
+use kinhin_domain::{HostOs, InstanceId, RuntimeError, RuntimeHealth, ShellResult};
 
 use super::DockerSettings;
 use super::health::{broken, start_advice};
-use crate::powershell::{OPTIONS, RUN_INPUT, encode};
+use crate::powershell::powershell;
 use crate::tool::Tool;
 
 /// How long a container may take to start. The first one also downloads its image, which has several GB.
@@ -66,10 +66,10 @@ pub(super) fn run_arguments(settings: &DockerSettings, id: &InstanceId) -> Vec<S
 
 /// Runs `script`, which holds a credential, from standard input: every user of the host can read the arguments.
 pub(super) fn exec_command(tool: &Tool, id: &InstanceId, script: &str, timeout: Duration) -> Command {
-    let start = ["exec", "-i", id.as_str(), "powershell"];
-    let arguments = start.into_iter().chain(OPTIONS).chain([RUN_INPUT]);
+    let (shell, input) = powershell(script.as_bytes());
+    let arguments = ["exec", "-i", id.as_str()].into_iter().chain(shell);
     Command {
-        input: Some(Secret::new(encode(script).into_bytes())),
+        input: Some(input),
         ..tool.command(arguments, timeout)
     }
 }

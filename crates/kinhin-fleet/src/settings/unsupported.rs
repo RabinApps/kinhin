@@ -35,7 +35,11 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
             .flat_map(|docker| windows_containers(os, config, docker)),
     );
     let hyperv = config.enabled_hyperv();
-    found.extend(hyperv.into_iter().flat_map(|_| windows_guests(config, "hyperv")));
+    found.extend(
+        hyperv
+            .into_iter()
+            .flat_map(|_| windows_guests(config, "hyperv", |forge| forge == ForgeId::GitHub)),
+    );
     found.extend(
         container
             .into_iter()
@@ -127,21 +131,22 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
         .collect()
 }
 
+/// What Windows containers cannot do. Nobody vouches for the runner that Bitbucket has for Windows.
 fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<String> {
     if !docker.platform.is_windows() {
         return Vec::new();
     }
     let platform = "docker.platform: windows/amd64";
     let foreign = (os != HostOs::Windows).then(|| format!("{platform}, which only runs on Windows"));
-    foreign.into_iter().chain(windows_guests(config, platform)).collect()
+    foreign
+        .into_iter()
+        .chain(windows_guests(config, platform, |forge| forge != ForgeId::Bitbucket))
+        .collect()
 }
 
-/// What no guest with Windows can do, whose setting is `cause`: only GitHub's runner is there for them, one in each.
-fn windows_guests(config: &Config, cause: &str) -> Vec<String> {
-    let others = config
-        .accounts
-        .iter()
-        .filter(|account| account.forge != ForgeId::GitHub);
+/// What no guest with Windows can do, whose setting is `cause`: each has one runner, and only of the forges that it `takes`.
+fn windows_guests(config: &Config, cause: &str, takes: fn(ForgeId) -> bool) -> Vec<String> {
+    let others = config.accounts.iter().filter(|account| !takes(account.forge));
     let others = others.map(|account| {
         let (name, forge) = (&account.name, account.forge.as_str());
         format!("account '{name}' (forge: {forge}, with {cause})")

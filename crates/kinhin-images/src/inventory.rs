@@ -11,7 +11,7 @@ use kinhin_domain::{InstanceNaming, RuntimeId};
 use kinhin_runtimes::{Tool, firewall_image};
 use tokio_util::sync::CancellationToken;
 
-use crate::bake::IDLE_COMMAND;
+use crate::bake::is_idle_command;
 use crate::{DockerImages, ImageError};
 
 const COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
@@ -224,7 +224,7 @@ pub(crate) fn full_name(name: &str) -> String {
 async fn has_idle_command(tool: &Tool, name: &str, cancel: &CancellationToken) -> Result<bool, ImageError> {
     let arguments = ["image", "inspect", "--format", "{{json .Config.Cmd}}", name];
     let result = tool.run(&tool.command(arguments, COMMAND_TIMEOUT), cancel).await?;
-    Ok(result.succeeded() && result.stdout.trim() == IDLE_COMMAND)
+    Ok(result.succeeded() && is_idle_command(result.stdout.trim()))
 }
 
 /// The two columns of what a command lists.

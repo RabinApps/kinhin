@@ -43,6 +43,7 @@ pub use ledger::{
 };
 pub use networks::{ContainerNetworks, OrphanSweep};
 pub use outside::{OutsidePlan, OutsideRunning, OutsideSteps, ends_step};
+pub use powershell::powershell;
 pub use sandbox::ContainerSandbox;
 pub use tart::{
     ImageWork, Launch, Launched, Launcher, NetworkOverlap, Outcome, OwnerExecError, SwapGate, SystemLauncher,

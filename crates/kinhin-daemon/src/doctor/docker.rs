@@ -68,11 +68,10 @@ fn is_mismatch(docker: &Docker, architecture: &str) -> bool {
 }
 
 fn image_fix(docker: &Docker, image: Option<&ImageFound>) -> Option<String> {
-    // kinhin makes no images for Windows.
-    let prepare = if docker.platform.is_windows() {
-        format!("docker pull {}", docker.image)
-    } else {
+    let prepare = if docker.is_image_ours() {
         format!("kinhin image prepare --docker --target {}", docker.image)
+    } else {
+        format!("docker pull {}", docker.image)
     };
     match image {
         Some(ImageFound::Yes(architecture)) => is_mismatch(docker, architecture).then(|| {
@@ -127,10 +126,10 @@ pub(crate) fn checks(
         None => (false, "run after the Docker daemon is reachable".to_owned()),
         Some(ImageFound::Yes(architecture)) if is_mismatch(docker, architecture) => {
             let platform = docker.platform.as_str();
-            let fix = if docker.platform.is_windows() {
-                "pull the right one"
-            } else {
+            let fix = if docker.is_image_ours() {
                 "run image prepare"
+            } else {
+                "pull the right one"
             };
             let detail = format!("image '{name}' is {architecture} but docker.platform is {platform} — {fix}");
             (false, detail)
@@ -142,7 +141,7 @@ pub(crate) fn checks(
     if let Some(notice) = emulation(arch, docker) {
         found = format!("{found} · {notice}");
     }
-    let prepare = (!is_good && !docker.platform.is_windows()).then_some("prepare_docker_image");
+    let prepare = (!is_good && docker.is_image_ours()).then_some("prepare_docker_image");
     [
         check("docker-cli", "Docker", health.is_ready(), detail, action),
         check("docker-image", "Docker image prepared", is_good, found, prepare),

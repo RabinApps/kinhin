@@ -10,7 +10,7 @@ use kinhin_runtimes::{DockerRuntime, Tool};
 use tokio_util::sync::CancellationToken;
 
 use crate::bake::{Bake, COMPONENT};
-use crate::linux::{LinuxScripts, Maker};
+use crate::linux::{Maker, Scripts};
 use crate::updates::docker_image_key;
 use crate::{BaseImage, ImageError, Registry, Workbench, base_image_problem};
 
@@ -24,7 +24,7 @@ pub struct DockerBake {
     pub base: BaseImage,
     /// Its name.
     pub target: String,
-    /// The system and architecture of what runs in it. There are no images for Windows yet.
+    /// The system and architecture of what runs in it.
     pub platform: DockerPlatform,
     /// What else is installed.
     pub toolchains: Option<ToolchainsConfig>,
@@ -48,7 +48,7 @@ impl DockerBake {
     #[must_use]
     pub fn new(docker: &Docker, limit: Option<i64>) -> Self {
         Self {
-            base: BaseImage::choose(&[docker.base_image.as_deref()]),
+            base: BaseImage::choose_for(docker.platform, &[docker.base_image.as_deref()]),
             target: docker.image.clone(),
             platform: docker.platform,
             toolchains: docker.toolchains.clone(),
@@ -114,7 +114,7 @@ impl DockerImages {
             with_docker: false,
             log: &tool.services().log,
         };
-        let scripts = LinuxScripts::gather(bake, maker, forges, &self.bench).await?;
+        let scripts = Scripts::gather(bake, maker, forges, &self.bench).await?;
         let run = Bake {
             tool: &tool,
             order: bake,

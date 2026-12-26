@@ -588,21 +588,23 @@ fn emulation_and_known_escapes_are_noted() {
     );
 }
 
-/// kinhin makes no images for Windows, so it does not offer to.
+/// kinhin makes images for Windows too, but not those of Microsoft.
 #[test]
-fn an_image_for_windows_has_to_be_pulled() {
-    let pull = "docker pull runner";
+fn an_image_of_microsoft_has_to_be_pulled() {
+    const NAME: &str = "mcr.microsoft.com/windows/servercore:ltsc2022";
+    let pull = format!("docker pull {NAME}");
     let mismatch = format!("image is arm64 but docker.platform is windows/amd64: {pull}");
-    let other = "image 'runner' is arm64 but docker.platform is windows/amd64 — pull the right one";
+    let other = format!("image '{NAME}' is arm64 but docker.platform is windows/amd64 — pull the right one");
+    let (found, missing) = (format!("image '{NAME}' found"), format!("image '{NAME}' not local yet"));
     for (image, ok, fix, detail) in [
-        (ImageFound::Yes("amd64".to_owned()), true, None, "image 'runner' found"),
+        (ImageFound::Yes("amd64".to_owned()), true, None, &*found),
         (
             ImageFound::Yes("arm64".to_owned()),
             false,
             Some(mismatch.as_str()),
-            other,
+            &*other,
         ),
-        (ImageFound::No, false, Some(pull), "image 'runner' not local yet"),
+        (ImageFound::No, false, Some(&*pull), &*missing),
     ] {
         let mut exam = healthy();
         exam.os = HostOs::Windows;
@@ -612,7 +614,7 @@ fn an_image_for_windows_has_to_be_pulled() {
         exam.config = ConfigFound::Good(Box::new(config_with(
             HostOs::Windows,
             "{name: main, forge: github, scope: acme/api}",
-            &DOCKER.replace("linux/amd64", "windows/amd64"),
+            &DOCKER.replace("linux/amd64", "windows/amd64").replace("runner", NAME),
         )));
         let reply = report(exam);
         assert_eq!(row(&reply, "docker-image"), (ok, detail, None));

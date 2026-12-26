@@ -1,5 +1,5 @@
-//! What goes into a Linux image. It is the same whether Docker or Apple's `container` makes it. Ported from
-//! `LinuxImageBaker.swift`.
+//! What goes into an image for containers. For Linux it is the same whether Docker or Apple's `container` makes it. Ported
+//! from `LinuxImageBaker.swift`.
 
 use std::collections::BTreeSet;
 
@@ -10,7 +10,7 @@ use kinhin_domain::{ForgeId, ToolchainsConfig};
 
 use crate::agents::{Guest, has_agent, install_scripts};
 use crate::script::ProvisionScript;
-use crate::{DockerBake, ImageError, Workbench};
+use crate::{DockerBake, ImageError, Workbench, windows};
 
 /// What the error of a step that installs toolchains begins with.
 pub(crate) const TOOLCHAINS_FAILED: &str = "managed toolchain install failed: ";
@@ -27,14 +27,14 @@ pub(crate) struct Maker<'a> {
 }
 
 /// The steps of a bake, in turn.
-pub(crate) struct LinuxScripts {
+pub(crate) struct Scripts {
     /// What every image gets.
     pub(crate) install: String,
     pub(crate) toolchains: Option<ToolchainsInstall>,
     pub(crate) provision: Option<ProvisionScript>,
 }
 
-impl LinuxScripts {
+impl Scripts {
     /// Only `toolchains`, for an image that has the rest.
     pub(crate) fn only(toolchains: &ToolchainsConfig) -> Self {
         Self {
@@ -56,11 +56,18 @@ impl LinuxScripts {
             with_docker,
             log,
         } = maker;
-        let platform = order.require_linux()?;
         if !has_agent(forges) {
             return Err(ImageError::NoCredentials);
         }
         let provision = bench.script(order.provision_script.clone()).await?;
+        let Some(platform) = order.platform.linux() else {
+            let install = windows::install_script(order, component, forges, bench, log).await?;
+            return Ok(Self {
+                install,
+                toolchains: None,
+                provision,
+            });
+        };
         let guest = Guest::Container(platform);
         let agents = install_scripts(forges, guest, component, &bench.feeds, log).await;
         let mut install = vec![image_prerequisites_script()];

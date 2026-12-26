@@ -108,10 +108,10 @@ jobs:
         run: bash scripts/rust-check.sh
 
   windows-containers:
-    # The one test that needs a Docker with Windows containers and a hypervisor. The other jobs skip it.
+    # The tests that need a Docker with Windows containers and a hypervisor. The other jobs skip them.
     name: Windows containers
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash
@@ -131,7 +131,12 @@ jobs:
       - name: What this machine has
         run: docker version && docker info
 
-      - name: A real container with GitHub's real runner
+      - name: Real jobs in an image that kinhin makes
+        run: scripts/rust/windows-container-test.sh
+
+      - name: A real container with the real runner of each forge
+        # Also when the step before failed: it shows whether the runner or the fleet is to blame.
+        if: ${{ !cancelled() }}
         run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live
 
   attack-guest:

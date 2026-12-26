@@ -290,8 +290,8 @@ impl HyperVMachines {
         let request: Value = request.map(|(key, value)| (key.to_owned(), value)).collect();
         let input = format!(
             "{}\n{}\n",
-            encode(&format!("{COMMON}{script}")),
-            encode(&request.to_string())
+            encode(format!("{COMMON}{script}")),
+            encode(request.to_string())
         );
         let command = Command {
             // Over standard input: every user of the PC can read the arguments, and this can hold a credential.

@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use kinhin_domain::Secret;
 
 /// The options before the text of a command. No profile of a user changes what the script does.
 pub(crate) const OPTIONS: [&str; 6] = [
@@ -26,7 +27,24 @@ pub(crate) const RUN_REQUEST: &str = "$lines = @($input); \
     try { & ([ScriptBlock]::Create((& $read $lines[0]))) ((& $read $lines[1]) | ConvertFrom-Json) } \
     catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }";
 
+/// What runs `script`, text in UTF-8, and its standard input. For a container it goes after `docker exec -i <name>`.
+#[must_use]
+pub fn powershell(script: &[u8]) -> ([&'static str; 8], Secret<Vec<u8>>) {
+    let [logo, profile, interactive, policy, bypass, command] = OPTIONS;
+    let shell = [
+        "powershell",
+        logo,
+        profile,
+        interactive,
+        policy,
+        bypass,
+        command,
+        RUN_INPUT,
+    ];
+    (shell, Secret::new(encode(script).into_bytes()))
+}
+
 /// `text` as PowerShell reads it here.
-pub(crate) fn encode(text: &str) -> String {
+pub(crate) fn encode(text: impl AsRef<[u8]>) -> String {
     BASE64_STANDARD.encode(text)
 }

@@ -579,18 +579,25 @@ register with an `x64` label instead of `arm64`, and you must rebuild the image 
 
 #### Windows containers
 
-> Only in the Rust engine, which is not released, and new there. A container and GitHub's runner start on Windows
-> Server in our tests, but no real job has run yet, and nobody has tried Windows 10 or 11.
+> Only in the Rust engine, which is not released, and new there. Real jobs from Gitea run on Windows Server in our tests.
+> With the other forges only the start of the runner is tested, and nobody has tried Windows 10 or 11.
 
-On a Windows host, `platform: "windows/amd64"` runs jobs in Windows containers instead of Linux ones:
+On a Windows host with an x64 processor, Docker can run jobs in Windows containers instead of Linux ones. In the app, choose
+**Windows (amd64)** as the platform on the Docker card of **Runtimes**. Or write it in the config file:
 
 ```yaml
 isolation: shared # strict refuses Windows containers
 docker:
-  image: "mcr.microsoft.com/windows/servercore:ltsc2022"
+  image: "kinhin-ci-windows"
   platform: "windows/amd64"
   cpus: 4
   memory_gb: 8
+```
+
+Then make the image, which takes several GB and some minutes:
+
+```bash
+kinhin image prepare --docker
 ```
 
 You need Windows with Hyper-V, and a Docker that runs Windows containers. In Docker Desktop, choose **Switch to Windows
@@ -599,34 +606,24 @@ containers** in its menu. One Docker runs one kind of container at a time, so a 
 - **Isolation.** Every container runs with Hyper-V isolation (`docker run --isolation hyperv`): a small VM with a kernel of
   its own. kinhin has no firewall for Windows containers yet, so a job can reach the PC's network. That is why `strict`
   refuses them.
-- **Forge.** GitHub only, with one runner in each container. Other forges, `runners_per_vm` above 1 and `runner_sandbox` are
-  refused by name.
+- **Forge.** GitHub, Gitea, Forgejo, GitLab, Buildkite and Azure DevOps, with one runner in each container. Bitbucket is
+  refused, because nobody publishes a checksum of its runner for Windows. So are `runners_per_vm` above 1 and
+  `runner_sandbox`.
 - **Labels.** The runners have `windows`, `x64` and `kinhin-docker`, and the fleet `labels:` without `macos`, `linux` and
   `arm64`. A job opts in with `runs-on: [self-hosted, windows, x64]` or `runs-on: [kinhin-docker]`.
-- **Image.** It needs Windows PowerShell, so Server Core or Server, not Nano Server. kinhin builds no Windows images:
-  `base_image`, `provision_script`, `toolchains`, `runtime_sandbox` and `kinhin image prepare --docker` are refused. Run
-  `docker pull` for the image before the first job, because it has several GB.
+- **Image.** `kinhin image prepare --docker` starts from `mcr.microsoft.com/windows/servercore:ltsc2022` and adds Git with
+  Bash, Node.js and the runners of your forges, each checked with its published SHA-256. Set `base_image:` for another base.
+  It needs Windows PowerShell, so Server Core or Server, not Nano Server, and it can't be newer than the PC's Windows.
+- **Your own tools.** Install them with `provision_script:`, a PowerShell script that runs as an administrator while the
+  image is made. `toolchains` and `runtime_sandbox` are refused.
 - **Tasks and benchmarks** run in Linux containers, so they are refused in Docker here.
 
-If the image has no GitHub runner in `C:\actions-runner`, each container downloads the newest one and compares its SHA-256
-with the one GitHub publishes. That costs time for every job, and GitHub answers only 60 such questions an hour for each IP
-address. An image of your own saves both, and is the place for the tools that your jobs need, such as Git:
+`image:` can also be an image that kinhin did not make, such as Microsoft's own. Run `docker pull` for it before the first
+job. If it has no runner, each container downloads the newest one and checks it. That costs time for every job, and GitHub
+answers only 60 such questions an hour for each IP address.
 
-```dockerfile
-# escape=`
-FROM mcr.microsoft.com/windows/servercore:ltsc2022
-SHELL ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
-# Both are in the notes of the release: https://github.com/actions/runner/releases
-ARG RUNNER_VERSION
-ARG RUNNER_SHA256
-RUN $url = 'https://github.com/actions/runner/releases/download/v{0}/actions-runner-win-x64-{0}.zip' -f $env:RUNNER_VERSION; `
-    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile C:\runner.zip; `
-    if ((Get-FileHash C:\runner.zip).Hash -ne $env:RUNNER_SHA256) { throw 'wrong checksum' }; `
-    Expand-Archive C:\runner.zip C:\actions-runner; `
-    Remove-Item C:\runner.zip
-```
-
-Build it again at least once a month: GitHub refuses runners that are too old.
+Make the image again at least once a month, because GitHub refuses runners that are too old. With
+`image_updates: {mode: auto}` the daemon makes it again when Microsoft updates the base image.
 
 #### Hyper-V VMs
 

@@ -13,8 +13,8 @@ use std::time::Duration;
 use kinhin_core::command::{Reach, SystemRunner};
 use kinhin_core::os::SystemOs;
 use kinhin_domain::{
-    DockerPlatform, HostOs, InstanceId, InstanceState, IsolationMode, RegistrationRequest, RepoRoute, Runtime,
-    RuntimeError, Secret, ShellResult,
+    DockerPlatform, Forge as _, ForgeId, HostOs, InstanceId, InstanceState, IsolationMode, RegistrationRequest,
+    RepoRoute, Runtime, RuntimeError, Secret, ShellResult,
 };
 use kinhin_runtimes::{DockerRuntime, DockerSettings, Host, system_interfaces};
 use kinhin_testkit::forge::FakeForge;
@@ -86,6 +86,56 @@ async fn use_container(runtime: &DockerRuntime, id: &InstanceId, route: &RepoRou
     let still = run("@(Get-Process ping).Count".to_owned()).await?;
     assert_eq!(still.stdout.trim(), "1", "{still:?}");
     Ok(())
+}
+
+/// The real runner of `forge`, downloaded from its publisher and checked. It starts, and its server refuses the wrong token.
+async fn use_runner(runtime: &DockerRuntime, id: &InstanceId, forge: &FakeForge, program: &str) {
+    let (cancel, minutes) = (CancellationToken::new(), Duration::from_mins(10));
+    let run = async |script: String| {
+        let ran = runtime.exec_registration(id, None, Secret::new(script), minutes, &cancel);
+        let result = ran.await.unwrap();
+        println!("{}: {result:?}", forge.credentials().forge.as_str());
+        result
+    };
+    let route = route(IsolationMode::Shared);
+    let request = RegistrationRequest {
+        forge,
+        token: &Secret::new("not-a-token".to_owned()),
+        runner_tokens: &BTreeMap::from([(id.to_string(), Secret::new("not-a-token".to_owned()))]),
+        instance: id,
+        runner_count: 1,
+        route: &route,
+        labels: None,
+    };
+    let script = runtime.registration_script(request).await.unwrap();
+    let registered = run(script.expose().clone()).await;
+    // GitLab's runner was registered by its forge, and goes on asking.
+    let goes_on = forge.credentials().forge == ForgeId::GitLab;
+    assert_eq!(registered.succeeded(), goes_on, "{registered:?}");
+    let said = format!("{}{}", registered.stdout, registered.stderr);
+    assert!(!said.contains("SHA-256"), "{said}");
+    let shown = run(format!("& {program} --version")).await;
+    assert!(shown.succeeded(), "{shown:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs a Docker with Windows containers and a hypervisor"]
+async fn the_runners_of_the_other_forges_run_in_a_windows_container() {
+    let runtime = runtime();
+    let [_, id] = new_ids();
+    let (cancel, minutes) = (CancellationToken::new(), Duration::from_mins(10));
+    let shared = route(IsolationMode::Shared);
+    runtime.provision(&id, &shared, &cancel).await.unwrap();
+    runtime.await_ready(&id, minutes, &cancel).await.unwrap();
+    for (forge, program) in [
+        (FakeForge::gitea(), r"C:\gitea-runner\gitea-runner.exe"),
+        (FakeForge::gitlab(), r"C:\gitlab-runner\gitlab-runner.exe"),
+        (FakeForge::buildkite(), r"C:\buildkite-agent\buildkite-agent.exe"),
+        (FakeForge::azure_devops(), r"C:\azure-agent\bin\Agent.Listener.exe"),
+    ] {
+        use_runner(&runtime, &id, &forge, program).await;
+    }
+    runtime.teardown(&id).await.unwrap();
 }
 
 #[tokio::test]

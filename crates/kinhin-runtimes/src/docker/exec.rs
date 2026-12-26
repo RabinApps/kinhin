@@ -44,12 +44,15 @@ impl DockerRuntime {
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
         let tool = self.tool()?;
-        let command = if self.settings.platform.is_windows() {
-            windows::exec_command(&tool, id, script, timeout)
+        tool.run(&self.script_command(&tool, id, script, timeout), cancel).await
+    }
+
+    fn script_command(&self, tool: &Tool, id: &InstanceId, script: &str, timeout: Duration) -> Command {
+        if self.settings.platform.is_windows() {
+            windows::exec_command(tool, id, script, timeout)
         } else {
-            exec_command(&tool, id, script, timeout)
-        };
-        tool.run(&command, cancel).await
+            exec_command(tool, id, script, timeout)
+        }
     }
 
     /// As [`DockerRuntime::exec`], handing standard output to `out` as the script writes it. How the script ended is not
@@ -66,7 +69,7 @@ impl DockerRuntime {
         let command = Command {
             // It was all handed over already.
             retained_output: Some(0),
-            ..exec_command(&tool, id, script, timeout)
+            ..self.script_command(&tool, id, script, timeout)
         };
         tool.stream(&command, cancel, &mut |chunk| out.write(chunk)).await?;
         Ok(())

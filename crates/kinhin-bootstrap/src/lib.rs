@@ -7,7 +7,8 @@
 //! [`vm`] has what runs before a registration in one. The text is the one the Swift engine sends, byte for byte: the
 //! files in `src/scripts/`, with the values filled in.
 //!
-//! A Windows container takes scripts for PowerShell, which Swift does not have. So far only GitHub's runner has one.
+//! A Windows container takes scripts for PowerShell, which Swift does not have: those of [`registration_script`] too, and
+//! [`windows_image`] for an image.
 //!
 //! The machine itself takes no script: [`host_registration`] gives the programs to run there, and [`gitea_runner_asset`]
 //! names the one to install first.
@@ -39,6 +40,7 @@ mod version;
 pub mod vm;
 pub mod vm_image;
 mod windows;
+pub mod windows_image;
 
 pub use azure::{AZURE_NOT_HELD_EXIT, AZURE_RELEASE_SCRIPT, azure_agent_install_script};
 pub use bitbucket::{
@@ -63,7 +65,6 @@ pub use host::{
 pub use quote::{shell_quote, shell_word};
 pub use registration::registration_script;
 pub use version::{GITLAB_RUNNER_FEED, RunnerVersion};
-pub use windows::windows_agent_script;
 
 /// Defines `stop_agent NAME ARGS…`, which stops the agent of an earlier registration.
 const STOP_AGENT: &str = include_str!("scripts/stop-agent.sh").trim_ascii_end();

@@ -74,11 +74,20 @@ fn bakes(images: &Images, order: &Prepare) -> Result<Vec<AppleBake>, Failure> {
         vec![images.container_bake(order.target.as_deref().unwrap_or(LINUX_IMAGE))]
     };
     let base = ("--container-image", order.apple.container_image.as_deref());
+    let platform = order.platform.as_deref().map(platform).transpose()?;
     let changed = bakes.into_iter().map(|bake| {
-        let linux = with_flags(bake.linux, order, base)?;
+        let mut linux = with_flags(bake.linux, order, base)?;
+        linux.platform = platform.map_or(linux.platform, Into::into);
         Ok(AppleBake { linux, ..bake })
     });
     changed.collect()
+}
+
+fn platform(value: &str) -> Result<LinuxPlatform, Failure> {
+    LinuxPlatform::from_config_value(value).ok_or_else(|| {
+        let text = format!("--platform must be linux/arm64 or linux/amd64, got \"{value}\"");
+        Failure::new(text, USAGE)
+    })
 }
 
 /// The image of the pool `name`.

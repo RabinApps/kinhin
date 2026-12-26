@@ -35,7 +35,7 @@ Run the fleet on a Windows host in **Docker**, with Linux or Windows containers,
 6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children. Written and tested with real processes; tried with a real job on Linux only.
 7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
 8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
-9. [Windows containers](#windows-containers). Exit: a GitHub job runs in one on Windows 11 and on Windows Server. Test: unit and engine tests with stand-ins, the scripts in a real PowerShell on Windows CI, `windows_live` with a real Docker. Written. `windows_live` passes on GitHub's Windows Server machine; no real job has run, and no Windows 10 or 11 PC has tried it.
+9. [Windows containers](#windows-containers). Exit: a GitHub job runs in one on Windows 11 and on Windows Server. Test: unit and engine tests with stand-ins, the scripts in a real PowerShell on Windows CI, `windows_live` with a real Docker. `scripts/rust/windows-container-test.sh` runs real jobs of a Gitea. Written. Both pass on GitHub's Windows Server machine; no job of GitHub has run, and no Windows 10 or 11 PC has tried it.
 H. [Hyper-V VMs](#hyper-v-vms), in the four steps of that section. Steps 1 and 2 are written. Test: `hyperv` in the tests of `kinhin-runtimes`: the logic with a stand-in, the scripts in a real PowerShell on Windows CI with stand-ins for Hyper-V's commands, and `hyperv::live` with a real Hyper-V, which passes on GitHub's Windows Server machine for a VM without a Windows in it.
 
 ## Windows containers
@@ -44,10 +44,12 @@ The first step towards jobs on Windows that are kept from the PC. Swift has noth
 - **Where the code is.** `DockerPlatform` in `kinhin-domain` says which kind of container it is. `crates/kinhin-runtimes/src/docker/windows.rs` has the arguments for Docker, and `crates/kinhin-bootstrap/src/windows.rs` with `scripts/windows/*.ps1` starts the runner.
 - **Always `--isolation hyperv`**, also on Windows Server, where Docker's default shares the kernel of the host. Microsoft calls only Hyper-V isolation a security boundary.
 - **Refused by `strict`**: nothing keeps a job from the PC and its network, as the firewall for containers is for Linux.
-- **GitHub only, one runner in a container.** The other forges need a script each. Several runners in one container need users and a sandbox, which are for Linux.
+- **Every forge but Bitbucket, one runner in a container.** Bitbucket publishes no checksum of its runner for Windows. Several runners in one container need users and a sandbox, which are for Linux.
+- **Images.** `kinhin image prepare --docker` starts a container, runs the scripts of `kinhin-bootstrap/src/windows_image.rs` in it, stops it and commits it: Docker cannot commit a Hyper-V container that runs. Server Core has no Git and no Node.js, so they are added.
+- **In the app** the Docker card and the wizard offer the platform on an x64 PC. A change between Linux and Windows resets the image and its base, because an image is of one system.
 - **Scripts go in as base64 on standard input**: arguments can be read by every user of the PC, and PowerShell reads standard input in the code page of the console.
 - **The runner is the newest release, checked by its published SHA-256.** GitHub refuses old ones, so no version is pinned.
-- **Not there:** a switch in the Flutter app (the config file has it), images made by kinhin, tasks, benchmarks, live logs of a runner outside, ARM64 containers.
+- **Not there:** managed toolchains in the image, tasks, benchmarks, live logs of a runner outside, ARM64 containers (Docker has none).
 - **License, still open.** Alex reads Microsoft's terms so that CI counts as the test and development use that they allow on Windows 10 and 11 (2026-12-26). Nobody has confirmed that in the full license text. Do it before a release offers this.
 
 ## Hyper-V VMs

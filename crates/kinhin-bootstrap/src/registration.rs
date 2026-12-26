@@ -19,8 +19,8 @@ use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab, 
 /// DevOps and Bitbucket cannot: [`BootstrapError::StrictAzureShares`], [`BootstrapError::StrictBitbucket`] and
 /// [`BootstrapError::MissingBitbucketBundle`].
 /// [`BootstrapError::SharedBuildkiteJob`] for several Buildkite agents with the token of one job.
-/// [`BootstrapError::NotPorted`] for a Windows container and another forge than GitHub, and
-/// [`BootstrapError::WindowsGuestShares`] for several runners in one.
+/// [`BootstrapError::NotPorted`] for what no guest with Windows can do: Bitbucket and `isolation: strict` in a container, every
+/// forge but GitHub in a VM. [`BootstrapError::WindowsGuestShares`] for several runners in one.
 /// [`BootstrapError::NotPorted`] for the host itself, which has no script, see
 /// [`host_registration`](crate::host_registration).
 pub fn registration_script(
@@ -31,11 +31,8 @@ pub fn registration_script(
     let in_guest = match guest {
         RegistrationGuest::LinuxContainer => Guest::Container,
         RegistrationGuest::TartVm => Guest::Vm,
-        RegistrationGuest::WindowsContainer => {
-            return windows::registration_script(request, guest, windows::START).map(Secret::new);
-        }
-        RegistrationGuest::HyperVVm => {
-            return windows::registration_script(request, guest, windows::START_TASK).map(Secret::new);
+        RegistrationGuest::WindowsContainer | RegistrationGuest::HyperVVm => {
+            return windows::registration_script(request, guest).map(Secret::new);
         }
         RegistrationGuest::Host => return Err(BootstrapError::NotPorted { forge, guest }),
     };

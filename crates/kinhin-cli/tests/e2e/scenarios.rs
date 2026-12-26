@@ -99,12 +99,8 @@ async fn windows_containers_do_not_start_on_another_system() {
     let daemon = host.daemon(true).await;
     let shown = host.fleet().await["lastError"].as_str().unwrap_or_default().to_owned();
     for said in [stderr, shown] {
-        for reason in [
-            "docker.platform: windows/amd64, which only runs on Windows",
-            "account 'main' (forge: gitea, with docker.platform: windows/amd64)",
-        ] {
-            assert!(said.contains(reason), "{said}");
-        }
+        let reason = "docker.platform: windows/amd64, which only runs on Windows";
+        assert!(said.contains(reason), "{said}");
     }
     assert_eq!(start.status.code(), Some(3));
     assert_eq!((host.containers(), host.runners()), (Vec::new(), Vec::new()));

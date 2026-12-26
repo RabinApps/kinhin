@@ -66,6 +66,13 @@ impl Docker {
             runtime_sandbox: None,
         }
     }
+
+    /// Whether `kinhin image prepare` makes its image. Windows containers can also run one of Microsoft's as it is, and the
+    /// runner is then downloaded for each job.
+    #[must_use]
+    pub fn is_image_ours(&self) -> bool {
+        !self.platform.is_windows() || !self.image.starts_with("mcr.microsoft.com/")
+    }
 }
 
 /// Reads `docker:`. `native` is the architecture of the host.
@@ -117,20 +124,19 @@ fn platform(raw: Option<&str>) -> Result<Option<DockerPlatform>> {
     Ok(platform)
 }
 
-/// What only a Linux container can have, or an image that kinhin makes. It makes none for Windows.
+/// What only a Linux container can have, or an image for one.
 fn refuse_linux_settings(written: &written::Docker) -> Result<()> {
     let settings = [
-        ("base_image", written.base_image.is_some()),
-        ("provision_script", written.provision_script.is_some()),
-        ("toolchains", written.toolchains.is_some()),
-        ("runtime_sandbox", written.runtime_sandbox.is_some()),
+        (
+            "toolchains",
+            written.toolchains.is_some(),
+            " (install what jobs need with docker.provision_script, a PowerShell script)",
+        ),
+        ("runtime_sandbox", written.runtime_sandbox.is_some(), ""),
     ];
-    for (key, is_set) in settings {
+    for (key, is_set, instead) in settings {
         if is_set {
-            invalid!(
-                "docker.{key} is for Linux containers, and docker.platform is windows/amd64 (kinhin does not build \
-                 Windows images: put what jobs need into docker.image yourself)"
-            );
+            invalid!("docker.{key} is for Linux containers, and docker.platform is windows/amd64{instead}");
         }
     }
     Ok(())
