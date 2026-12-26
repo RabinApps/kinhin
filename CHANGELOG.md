@@ -130,6 +130,7 @@
 
 **Fixed**
 
+- A starting daemon no longer takes over, and then deletes, a container or VM that kinhin did not create but whose name starts with `kinhin-`, such as a Gitea server in a container called `kinhin-gitea`. Without a record of an instance, it now takes over only names of the form kinhin generates (`kinhin-<time>-<hex>`).
 - The Stop Fleet action in Shortcuts now says that it cancels running jobs. Its description said that they finish first.
 - GitHub: a runner that never registers no longer uses up the API budget. kinhin searched the workflow runs for it about every second for up to 5 minutes, with up to about 260 requests per search on an organization. It now searches about 7 times in those 5 minutes, reads only the 20 newest completed runs of each repository, and stops while the budget is low. The first search also starts later, because it could hide a runner with a job of a few seconds; its VM was then kept for 5 minutes and deleted as never registered.
 - The Add webhook sheet shows its event types in two columns, each name on one line. They shared one row, so names such as `credentials` broke in the middle of a word.

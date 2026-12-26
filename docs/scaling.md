@@ -289,7 +289,8 @@ running on each runtime before it starts anything new.
   again. A warm VM returns to the warm pool.
 - **Unreadable `fleet.json`.** kinhin moves the file aside to `fleet.json.corrupt-<timestamp>` (it is never overwritten), and
   the status alert and `kinhin status` name the kept copy. The engine starts with no VM records, so job and repo attribution
-  is lost. It then re-adopts each VM it finds and checks that VM's runner with the forge, asking each account once:
+  is lost. It then re-adopts each VM whose name has the form kinhin generates (`kinhin-<time>-<hex>`; any other
+  `kinhin-` container or VM is yours and left alone) and checks that VM's runner with the forge, asking each account once:
   - a runner the forge still has (busy or idle) is **watched, not registered again**, so a running job is not disturbed;
   - a VM with no runner on the forge is registered as normal;
   - a VM whose forge cannot be asked is **held** and not registered until it can be (shown by the `adoption` status alert).
