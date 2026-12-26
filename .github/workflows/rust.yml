@@ -133,3 +133,34 @@ jobs:
 
       - name: A real container with GitHub's real runner
         run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live
+
+  hyper-v:
+    # Real VMs without a Windows in them: what the machine's own Hyper-V does with kinhin's scripts. The other jobs skip it.
+    name: Hyper-V VMs
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as they are in the repository
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          cargo --version
+
+      - name: What this machine has
+        shell: powershell
+        run: |
+          Get-WindowsFeature -Name '*Hyper-V*' | Format-Table -AutoSize Name, InstallState
+          Get-Service -Name vmms
+          Get-VMHost | Format-List Name, LogicalProcessorCount, MemoryCapacity
+
+      - name: Real VMs with an empty disk
+        run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture hyperv::live::a_vm_without_windows

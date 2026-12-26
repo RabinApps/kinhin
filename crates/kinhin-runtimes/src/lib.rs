@@ -13,9 +13,11 @@ mod firewall;
 mod hardening;
 mod host;
 mod host_mode;
+mod hyperv;
 mod ledger;
 mod networks;
 mod outside;
+mod powershell;
 mod sandbox;
 mod tart;
 mod tool;
@@ -34,6 +36,7 @@ pub use host_mode::{
     HostAgentInstaller, HostAgentSource, HostRuntime, HostSettings, InstallError, Installed, agent_folder,
     supervise_host_runner,
 };
+pub use hyperv::{GuestAccount, HYPERV_NOT_STRICT, HyperVMachines, HyperVSettings};
 pub use ledger::{
     Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,
     TASK_INSTANCE_PREFIX, Ticket,

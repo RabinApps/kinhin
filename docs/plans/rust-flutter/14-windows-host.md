@@ -1,13 +1,15 @@
 # 14 Windows host
 
-> **Phase:** P8 · **Status:** Started: host mode, in part, and Windows containers · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
+> **Phase:** P8 · **Status:** Started: host mode, in part, Windows containers, and the first step of Hyper-V VMs · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
 > **Primary sources:** none in Swift for the platform; `Runtimes/HostRuntime/` (per-forge host agents) and `Runtimes/Docker*` for the behavior; [windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md) is separate and out of scope
 > **Destination:** `kinhin-runtimes` providers (`::docker`, `::host`), `kinhin-daemon` service and named-pipe RPC, MSI
 
 ## Goal
 Run the fleet on a Windows host in **Docker**, with Linux or Windows containers, and in **host mode**, and ship the Flutter app, daemon and CLI on Windows.
 
-**Non-goals:** any Windows VM provider for now (Hyper-V VMs, which come after Windows containers, a WSL2 provider, Windows guests on Apple Silicon). VMs are a later sub-plan behind the same `Runtime` trait.
+**Next, not needed for G7:** [Hyper-V VMs](#hyper-v-vms), behind the same `Runtime` trait.
+
+**Non-goals:** a WSL2 provider, Windows guests on Apple Silicon.
 
 ## Keep / replace
 | Item | Fate |
@@ -33,7 +35,7 @@ Run the fleet on a Windows host in **Docker**, with Linux or Windows containers,
 6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children. Written and tested with real processes; tried with a real job on Linux only.
 7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
 8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
-9. [Windows containers](#windows-containers). Exit: a GitHub job runs in one on Windows 11 and on Windows Server. Test: unit and engine tests with stand-ins, the scripts in a real PowerShell on Windows CI, `windows_live` with a real Docker. Written; no Windows PC has tried it.
+H. [Hyper-V VMs](#hyper-v-vms), in the four steps of that section. Step 1 is written. Test: `hyperv` in the tests of `kinhin-runtimes`: the logic with a stand-in, the scripts in a real PowerShell on Windows CI with stand-ins for Hyper-V's commands, and `hyperv::live` with a real Hyper-V.
 
 ## Windows containers
 The first step towards jobs on Windows that are kept from the PC. Swift has nothing like it. The user's side is in [runtimes.md](../../runtimes.md#windows-containers).
@@ -47,6 +49,57 @@ The first step towards jobs on Windows that are kept from the PC. Swift has noth
 - **Not there:** a switch in the Flutter app (the config file has it), images made by kinhin, tasks, benchmarks, live logs of a runner outside, ARM64 containers.
 - **License, still open.** Alex reads Microsoft's terms so that CI counts as the test and development use that they allow on Windows 10 and 11 (2026-12-26). Nobody has confirmed that in the full license text. Do it before a release offers this.
 
+## Hyper-V VMs
+The step after Windows containers: a full Windows for each job, as Tart gives on a Mac. **Written so far:** `HyperVMachines` in `kinhin-runtimes`, which
+makes, starts, lists and removes the VMs and runs scripts in them. **No fleet uses it yet**, and no config can choose it.
+
+**What the host needs**
+- Windows 10 or 11 Pro, Enterprise or Education, or Windows Server, with Hyper-V and its PowerShell module. Windows Home has no Hyper-V.
+- A user in the group *Hyper-V Administrators*, so that the daemon needs no elevation. The membership counts after the next sign-in.
+- A virtual switch. Windows 10 and 11 make the *Default Switch*; on Windows Server one has to be made.
+- Memory for each VM as long as it runs, and a base disk with an installed Windows.
+
+**Provider interface**
+- The methods of `HyperVMachines` are those of the `Runtime` trait, and it passes the shared conformance suite through an adapter in its tests. It becomes a
+  `Runtime` with a `RuntimeId` of its own in step 2. That id reaches the config, the RPC and both apps, so it comes when a fleet can use it.
+- Everything goes through Windows PowerShell: the Hyper-V module for the VMs, and PowerShell Direct for scripts in them, which needs no network and no SSH.
+  Calling Hyper-V's own API would need unsafe code.
+- The scripts are fixed texts in `crates/kinhin-runtimes/src/hyperv/scripts/`. Names, paths, the password and the script for the VM go beside them as JSON on
+  standard input. So nothing needs quoting, and no secret is in an argument or in a script that Windows may log.
+- No VM listed must mean that there is none. Some versions of `Get-VM` are said to list nothing for a user without the rights, so every script checks them first.
+
+**Throwaway VMs**
+- Each has a differencing disk, which holds only what the job changes. Making one copies nothing. The base disk must not change while such disks exist.
+- No checkpoints, no saved memory, fixed memory, and no start with the PC.
+- A VM is kinhin's when its files are in kinhin's folder. The name alone does not count: another tool can use it.
+- `Remove-VM` leaves the disk, so the folder of the VM goes after it. What a crash leaves is a stopped VM, which gets its settings again or is removed, or a folder
+  without a VM, which `sweep_leftovers` removes once it is old enough.
+
+**Building images** (step 3, design only)
+1. The user gives a Windows ISO and says which edition. kinhin does not download or hand out Windows.
+2. kinhin makes a `.vhdx`, unpacks the edition onto it and adds an `unattend.xml`, which skips the questions and makes an administrator with a random
+   password. The password is kept with the other [secrets](../../state-format.md#8-secrets), one for each image.
+3. The first start installs the runner and the toolchains over PowerShell Direct, and shuts Windows down.
+4. The disk becomes read-only and gets a name with its digest. A new image is a new file; the old one goes when no VM uses it.
+
+**Steps**
+
+| # | Step | Exit |
+|---|---|---|
+| 1 | The VMs, as above. Written | `hyperv::live` passes on a Windows PC, also with a Windows in the VM |
+| 2 | `RuntimeId`, a `hyperv:` section in the config, routes, budget, doctor, and GitHub's runner with the scripts of the Windows containers | A GitHub job runs in a VM and nothing stays |
+| 3 | Building images | `kinhin image prepare` makes a base disk that step 2 can use |
+| 4 | A switch and rules that keep the VMs off the PC and its network | `strict` runs, and an attack test holds |
+
+**Not known until a Windows PC has tried it**
+- Whether a runner goes on when the PowerShell Direct session that started it ends. If not, a scheduled task in the VM has to start it.
+- Whether *Hyper-V Administrators* is enough for all of it. The sources disagree about PowerShell Direct.
+- How long a VM takes until it runs a script, which decides whether warm VMs are needed.
+
+**License, still open.** Alex reads the Windows license so that CI counts as test and development use (2026-12-26). Nobody has checked the full text. A Windows in a VM
+also has terms of its own, apart from those of the container images: as far as we know Windows 11 needs a subscription for that, and Windows Server Standard covers two
+VMs. Check both before a release offers this.
+
 ## Test migration
 Windows variants of the contract, conformance and packaging suites are new. Coverage and the happy and unhappy e2e cases follow [test-strategy.md](test-strategy.md); the Windows columns there are this plan's.
 
@@ -59,6 +112,7 @@ New platform; beta first. Rollback is not shipping.
 | Hosted Windows CI runners may be unable to run Linux containers | Settle it in step 1; plan for a self-hosted Windows machine with Docker Desktop |
 | Host jobs have no isolation and the machine is not reset | Same consent and scoping rules as on macOS; Job Objects end leftovers; documented in the Windows guide |
 | The license of the Windows images may not allow CI on Windows 10 and 11 | Confirm it before a release; Windows Server has terms of its own |
+| The license of Windows may not allow CI in a VM | The same check, for the VMs and what runs in them |
 | A forge has no Windows runner | Step 1 lists it; host mode refuses that forge with a clear message |
 | Antivirus and SmartScreen friction | Signing plan from [11](11-packaging-release.md) |
 
@@ -69,4 +123,5 @@ New platform; beta first. Rollback is not shipping.
 
 **Open questions:**
 - Does the license of the Windows container images allow CI on Windows 10 and 11? Alex says yes; confirm it in the full text ([Windows containers](#windows-containers)).
+- The same question for Windows in [Hyper-V VMs](#hyper-v-vms), and which editions may run there.
 - Docker Engine without Docker Desktop.

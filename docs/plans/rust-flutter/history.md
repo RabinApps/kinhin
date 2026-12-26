@@ -146,3 +146,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   the list of releases, 2.325.0, is one of them.
 - *Not tried yet:* any of it on a Windows PC. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54.
 - *Open:* whether the license of the Windows images allows CI on Windows 10 and 11. Alex reads it that way; the full text has not been checked.
+
+### 2026-12-26: the first step of Hyper-V VMs
+
+- **The Rust code can make throwaway Hyper-V VMs**, run scripts in them and remove them with their disks. Each VM only stores what differs from a base disk, so
+  making one copies nothing. It is the first of [four steps](14-windows-host.md#hyper-v-vms): no fleet uses these VMs yet.
+- *Learned:* a script and its values travel apart, both on standard input. So no name or password needs quoting, and none is in a text that Windows may log.
+- *Learned:* a VM is taken for kinhin's by the folder its files are in, not by its name. An earlier mix-up with containers named `kinhin-*` showed why.
+- *Not tried yet:* a VM with a Windows in it, on any machine. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W55 to W57.

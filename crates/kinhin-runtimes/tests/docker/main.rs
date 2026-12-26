@@ -5,6 +5,7 @@
 mod apple;
 mod fake;
 mod health;
+mod hyperv;
 mod lifecycle;
 mod live;
 mod networks;

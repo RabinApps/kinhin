@@ -118,6 +118,15 @@ pub enum Error {
     /// The same for Apple's `container`.
     #[error("Apple containers only run on a Mac")]
     ContainerNeedsMac,
+    /// The same for Hyper-V.
+    #[error("Hyper-V VMs only run on a Windows PC")]
+    HyperVNeedsWindows,
+    /// What a script of kinhin wrote cannot be read.
+    #[error("{what} failed: unexpected output")]
+    UnreadableAnswer {
+        /// What was being done.
+        what: &'static str,
+    },
     /// A VM has to be kept off the network of the Mac, and the tool for it is not there.
     #[error("softnet was not found, and {0} needs it; install it with: brew install openai/tools/softnet")]
     SoftnetMissing(&'static str),

@@ -411,6 +411,15 @@ runner in it with a wrong token, and removes it.
 | W53 | − | A job that fails; cancel a long job; end the daemon during a job; no network during the download of the runner | As W24; the job survives the daemon; the runner's failure is in the log | CI, stand-in; Hand | Ready, by CLI |
 | W54 | − | `strict`, a Gitea account, `runners_per_vm: 2`, a task in Docker, a benchmark, `image prepare --docker` | Each refused with its reason; nothing starts | CI | Refused |
 
+**Hyper-V VMs** ([14](14-windows-host.md#hyper-v-vms)) cannot be chosen in the config yet, so only the tests use them. Run them as a user in the group *Hyper-V
+Administrators*, in a terminal that is not elevated.
+
+| # | | Steps | Expected result | Covered by | Now |
+|---|---|---|---|---|---|
+| W55 | + | `cargo test -p kinhin-runtimes --test docker -- --ignored hyperv::live::a_vm_without_windows` | Passes; Hyper-V Manager shows no VM and no switch `krtlive` afterwards | `Hyper-V VMs` in CI; Hand | Ready |
+| W56 | + | A `.vhdx` with an installed Windows (generation 2) and an administrator in it: set `KINHIN_HYPERV_DISK`, `KINHIN_HYPERV_USER` and `KINHIN_HYPERV_PASSWORD`, then the same with `hyperv::live::windows_in_a_vm` | Passes. If only the last check fails, a runner would end with its session: see the open points in 14 | Hand | Ready; never tried |
+| W57 | − | W55 as a user outside the group; with Hyper-V off | "add it to the group Hyper-V Administrators"; "turn on Hyper-V" | CI, stand-in; Hand | Ready; never tried |
+
 ### 6.5 Host mode
 
 | # | | Steps | Expected result | Covered by | Now |
