@@ -2,14 +2,13 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
 
 use kinhin_daemon::Error;
 use kinhin_schema::rpc::{
     ConfigEditReply, ConfigEditReplyOutcome, ConfigEditRequest, ConfigEditRequestEdit, ConfigEditRequestEditAction,
     ConfigEditRequestEditList, ConfigEditRequestEditValue, ConfigReply, RpcMethod,
 };
-use kinhin_testkit::os::Call;
+use kinhin_testkit::os::{Call, Recorded};
 
 use crate::world::{CONFIG, Running, World, until};
 
@@ -505,15 +504,14 @@ async fn the_first_edit_makes_the_file() {
 async fn a_first_file_does_not_replace_one_that_just_appeared() {
     let world = World::empty();
     let daemon = world.start().await;
-    // The daemon answers before its start is over, which looks at the file too. The ledger is the last thing it opens.
-    let is_ledger = |path: &PathBuf| path.ends_with("ledger.lock");
-    let is_up = async || {
-        world
-            .os
-            .calls()
-            .iter()
-            .any(|call| call.path.as_ref().is_some_and(is_ledger))
+    // The daemon answers before its start is over, and several of its tasks look at the file then, in any order. One that
+    // came later would count as a look of the edit.
+    let looks_of_the_start = 5;
+    let is_look = |call: &&Recorded| {
+        let path = call.path.as_ref();
+        call.call == Call::Open && path.is_some_and(|path| path.ends_with("config.yaml"))
     };
+    let is_up = async || world.os.calls().iter().filter(is_look).count() == looks_of_the_start;
     until("the start is over", is_up).await;
     // The first look at the file finds none, the second one theirs.
     let file = world.file("config.yaml");
