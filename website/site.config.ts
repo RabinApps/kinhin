@@ -163,6 +163,7 @@ export const footer = {
     { text: 'SupDesk', href: 'https://supdesk.app/en' },
     { text: 'Privacy', href: '/privacy' },
     { text: 'Terms', href: '/terms' },
+    { text: 'Code signing policy', href: '/code-signing-policy' },
   ],
 }
 

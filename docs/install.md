@@ -279,9 +279,49 @@ first job ([The network under `strict`](runtimes.md#the-network-under-strict)).
 `loginctl enable-linger`. Tokens are kept in an owner-only file, and kinhin
 asks whether to encrypt it when you store one ([Security](security.md#known-limits)).
 
+## Windows
+
+> **Not released yet.** No release has a kinhin for Windows. This section describes the app that is being built, so details
+> may change. Today, the only way to try kinhin on a Windows PC is [through WSL](#windows-through-wsl).
+
+kinhin for Windows is an app and the `kinhin` command. It runs CI jobs from your forge on your own PC: it starts a runner when
+a job is waiting and removes it when the job ends. You watch the queue, the runners and their logs in the app, and it also runs
+scheduled and one-off [tasks](tasks.md).
+
+**What you need**
+
+- Windows 10 or newer on an x64 PC
+- [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), set to Linux containers, for jobs in Docker
+- An access token for your [forge](forges.md)
+
+**Where jobs run**
+
+| Mode | Jobs | Isolation |
+| --- | --- | --- |
+| Docker | Linux jobs, each in its own container | All containers share Docker Desktop's one Linux VM, so this needs `isolation: shared` |
+| Host mode | Windows jobs, directly on the PC | None: a job can read your files and kinhin's tokens. It is off until you agree to it for a route |
+
+There are no Windows VMs, and the default `isolation: strict` runs no jobs on Windows. The sandbox for tasks is not available
+either.
+
+**Install it, once it is released.** Download the `.msi` file from
+[Releases](https://github.com/RabinApps/kinhin/releases/latest) and open it. Windows asks for an administrator, because
+kinhin is installed for the whole PC, in `C:\Program Files\kinhin`. The installer adds a Start menu entry and puts `kinhin` on
+the `PATH`. It starts nothing.
+
+**Signing.** The installer is not signed yet, so Windows would warn that it does not know the publisher. The
+[Code signing policy](../website/legal/code-signing-policy.md) says what is planned and who approves a signature.
+
+**Updates.** The app will check GitHub for a new version once a day. **Check for updates automatically** in Settings turns
+that off.
+
+**Remove it.** First run `kinhin daemon uninstall`, as each user who runs the daemon. Then uninstall Kinhin in Windows Settings,
+under **Apps**. Your settings and logs stay in `%LOCALAPPDATA%\Kinhin`; to delete those and your tokens too, run
+`kinhin reset --scope all` before you uninstall.
+
 ### Windows, through WSL
 
-There is no kinhin for Windows itself, but the Linux CLI should run inside
+Until then, the Linux CLI should run inside
 [WSL 2](https://learn.microsoft.com/en-us/windows/wsl/install), which is Linux in a virtual machine. **Nobody has tested
 this yet**, and on most PCs it uses the x86_64 build, whose unit tests pass on x86_64 Linux but which has not been run under WSL. Jobs are Linux jobs in Docker: this does
 not give you Windows or macOS runners.
