@@ -35,7 +35,8 @@ Run the fleet on a Windows host in **Docker**, with Linux or Windows containers,
 6. Host teardown: every process a job starts belongs to one Job Object and ends with it, on finish, cancel, timeout and daemon restart. Exit: no process is left behind. Test: host e2e with a job that starts detached children. Written and tested with real processes; tried with a real job on Linux only.
 7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
 8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
-H. [Hyper-V VMs](#hyper-v-vms), in the four steps of that section. Step 1 is written. Test: `hyperv` in the tests of `kinhin-runtimes`: the logic with a stand-in, the scripts in a real PowerShell on Windows CI with stand-ins for Hyper-V's commands, and `hyperv::live` with a real Hyper-V.
+9. [Windows containers](#windows-containers). Exit: a GitHub job runs in one on Windows 11 and on Windows Server. Test: unit and engine tests with stand-ins, the scripts in a real PowerShell on Windows CI, `windows_live` with a real Docker. Written. `windows_live` passes on GitHub's Windows Server machine; no real job has run, and no Windows 10 or 11 PC has tried it.
+H. [Hyper-V VMs](#hyper-v-vms), in the four steps of that section. Step 1 is written. Test: `hyperv` in the tests of `kinhin-runtimes`: the logic with a stand-in, the scripts in a real PowerShell on Windows CI with stand-ins for Hyper-V's commands, and `hyperv::live` with a real Hyper-V, which passes on GitHub's Windows Server machine for a VM without a Windows in it.
 
 ## Windows containers
 The first step towards jobs on Windows that are kept from the PC. Swift has nothing like it. The user's side is in [runtimes.md](../../runtimes.md#windows-containers).
@@ -91,7 +92,7 @@ makes, starts, lists and removes the VMs and runs scripts in them. **No fleet us
 | 3 | Building images | `kinhin image prepare` makes a base disk that step 2 can use |
 | 4 | A switch and rules that keep the VMs off the PC and its network | `strict` runs, and an attack test holds |
 
-**Not known until a Windows PC has tried it**
+**Not known until somebody tries a VM with a Windows in it**
 - Whether a runner goes on when the PowerShell Direct session that started it ends. If not, a scheduled task in the VM has to start it.
 - Whether *Hyper-V Administrators* is enough for all of it. The sources disagree about PowerShell Direct.
 - How long a VM takes until it runs a script, which decides whether warm VMs are needed.

@@ -398,8 +398,8 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 | W27 | − | Sleep and wake during a job; `wsl --shutdown`; a full disk | No double runner; the reason is shown | Hand | Ready, by CLI |
 | W28 | − | A wrong or revoked token; the forge away for five minutes | As M23 and M24 | CI, stand-in; Hand | Ready, by CLI |
 
-**Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. Nobody has tried them on a
-Windows PC. Start with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
+**Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. GitHub's Windows Server
+machine does (`Rust` → `Windows containers`), so CI runs the first test on every change. No Windows 10 or 11 PC and no real job has tried them. Start there with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
 runner in it with a wrong token, and removes it.
 
 | # | | Steps | Expected result | Covered by | Now |
@@ -416,7 +416,7 @@ Administrators*, in a terminal that is not elevated.
 
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
-| W55 | + | `cargo test -p kinhin-runtimes --test docker -- --ignored hyperv::live::a_vm_without_windows` | Passes; Hyper-V Manager shows no VM and no switch `krtlive` afterwards | `Hyper-V VMs` in CI; Hand | Ready |
+| W55 | + | `cargo test -p kinhin-runtimes --test docker -- --ignored hyperv::live::a_vm_without_windows` | Passes; Hyper-V Manager shows no VM and no switch `krtlive` afterwards | `Hyper-V VMs` in CI; Hand | Passes in CI (Windows Server 2025, 2026-12-26); no Windows 10 or 11 PC yet |
 | W56 | + | A `.vhdx` with an installed Windows (generation 2) and an administrator in it: set `KINHIN_HYPERV_DISK`, `KINHIN_HYPERV_USER` and `KINHIN_HYPERV_PASSWORD`, then the same with `hyperv::live::windows_in_a_vm` | Passes. If only the last check fails, a runner would end with its session: see the open points in 14 | Hand | Ready; never tried |
 | W57 | − | W55 as a user outside the group; with Hyper-V off | "add it to the group Hyper-V Administrators"; "turn on Hyper-V" | CI, stand-in; Hand | Ready; never tried |
 
