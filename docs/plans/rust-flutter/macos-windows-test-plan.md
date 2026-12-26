@@ -417,8 +417,10 @@ Administrators*, in a terminal that is not elevated.
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
 | W55 | + | `cargo test -p kinhin-runtimes --test docker -- --ignored hyperv::live::a_vm_without_windows` | Passes; Hyper-V Manager shows no VM and no switch `krtlive` afterwards | `Hyper-V VMs` in CI; Hand | Passes in CI (Windows Server 2025, 2026-12-26); no Windows 10 or 11 PC yet |
-| W56 | + | A `.vhdx` with an installed Windows (generation 2) and an administrator in it: set `KINHIN_HYPERV_DISK`, `KINHIN_HYPERV_USER` and `KINHIN_HYPERV_PASSWORD`, then the same with `hyperv::live::windows_in_a_vm` | Passes. If only the last check fails, a runner would end with its session: see the open points in 14 | Hand | Ready; never tried |
+| W56 | + | A `.vhdx` with an installed Windows (generation 2) and an administrator in it: set `KINHIN_HYPERV_DISK`, `KINHIN_HYPERV_USER` and `KINHIN_HYPERV_PASSWORD`, then the same with `hyperv::live::windows_in_a_vm` | Passes. If only the last check fails, the scheduled task of a runner would not go on: see the open points in 14 | Hand | Ready; never tried |
 | W57 | − | W55 as a user outside the group; with Hyper-V off | "add it to the group Hyper-V Administrators"; "turn on Hyper-V" | CI, stand-in; Hand | Ready; never tried |
+| W58 | + | `hyperv:` with the disk of W56 and `isolation: shared`, `kinhin auth set --hyperv`, a GitHub account; a workflow with `runs-on: [kinhin-hyperv]` | `kinhin doctor` has two good rows about Hyper-V; the job passes; afterwards no VM, no folder in `hyperv` of the support folder, no runner at GitHub | Hand | Ready, by CLI; never tried |
+| W59 | − | W58 without the password, with a wrong one, with `isolation: strict`, with a Gitea account, with `runners_per_vm: 2` | No fleet, and the command that stores it; the VM is given up and the log names the last try; the others are refused by name | CI, stand-in; the wrong password by hand | Ready, by CLI |
 
 ### 6.5 Host mode
 

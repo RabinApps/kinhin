@@ -121,6 +121,12 @@ pub enum Error {
     /// The same for Hyper-V.
     #[error("Hyper-V VMs only run on a Windows PC")]
     HyperVNeedsWindows,
+    /// Nobody can run a script in a VM without it.
+    #[error("the password of the Windows in the VMs is not stored: run `kinhin auth set --hyperv`")]
+    NoGuestPassword,
+    /// The same, for this reason.
+    #[error("the password of the Windows in the VMs cannot be read: {0}")]
+    GuestPassword(String),
     /// What a script of kinhin wrote cannot be read.
     #[error("{what} failed: unexpected output")]
     UnreadableAnswer {

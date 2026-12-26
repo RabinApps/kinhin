@@ -195,7 +195,7 @@ async fn there_is_no_live_output() {
 #[tokio::test]
 async fn a_runner_is_registered_with_the_script_for_windows() {
     let route = route(IsolationMode::Shared);
-    let script = async |forge: &FakeForge| {
+    let script = async |runtime: &dyn Runtime, forge: &FakeForge| {
         let request = RegistrationRequest {
             forge,
             token: &Secret::new("GT".to_owned()),
@@ -205,13 +205,19 @@ async fn a_runner_is_registered_with_the_script_for_windows() {
             route: &route,
             labels: None,
         };
-        bench(HostOs::Windows).runtime().registration_script(request).await
+        runtime.registration_script(request).await
     };
-    let github = script(&FakeForge::github()).await.unwrap();
+    let containers = bench(HostOs::Windows).runtime();
+    let github = script(&containers, &FakeForge::github()).await.unwrap();
     assert!(github.expose().contains("$env:ACTIONS_RUNNER_INPUT_TOKEN = 'GT'"));
-    let gitea = script(&FakeForge::gitea()).await.unwrap_err();
+    let gitea = script(&containers, &FakeForge::gitea()).await.unwrap_err();
     assert!(
         gitea.to_string().contains("a Gitea runner in a Windows container"),
         "{gitea}"
     );
+    let vms = crate::hyperv::machines();
+    let github = script(&vms, &FakeForge::github()).await.unwrap();
+    assert!(github.expose().contains("Start-ScheduledTask"));
+    let gitea = script(&vms, &FakeForge::gitea()).await.unwrap_err();
+    assert!(gitea.to_string().contains("a Gitea runner in a Hyper-V VM"), "{gitea}");
 }

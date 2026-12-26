@@ -64,6 +64,41 @@ async fn a_token_is_stored_here_without_a_daemon() {
     assert!(!world.log.text().contains(SECRET));
 }
 
+/// It has spaces, which no token has, and the daemon that runs hears that it may start now.
+#[tokio::test]
+async fn the_password_of_the_hyper_v_vms_is_stored() {
+    let set = ["auth", "set", "--hyperv", "--token-stdin"];
+    let mut world = world(&[("reload_config", Ok(None))]);
+    world.answers = " a pass phrase \n".to_owned();
+    let stored = world.run(&set).await;
+    let text = format!("password of the Windows in the Hyper-V VMs {IN_MEMORY}");
+    assert_eq!((stored.code, stored.stdout, stored.stderr.as_str()), (0, text, ""));
+    assert_eq!(calls(&world), ["reload_config"]);
+
+    let mut world = self::world(&[]);
+    world.is_interactive = true;
+    let stored = world.run(&["auth", "set", "--hyperv"]).await;
+    assert_eq!(stored.code, 0);
+    assert!(
+        stored.stdout.starts_with("Type the password of hyperv.user"),
+        "{}",
+        stored.stdout
+    );
+    world.answers = "\n".to_owned();
+    assert_eq!(world.run(&set).await.code, 5);
+    assert_eq!(world.run(&["auth", "set", "--hyperv"]).await.code, 5);
+    world.answers = "bell\u{7}\n".to_owned();
+    let refused = world.run(&set).await;
+    assert!(refused.stderr.contains("a password has at least"), "{refused:?}");
+    world.is_hidden = None;
+    let refused = world.run(&["auth", "set", "--hyperv"]).await;
+    assert!(refused.stderr.contains("add --token-stdin"), "{refused:?}");
+    world.redactor = || Err(regex::Error::Syntax("no such class".to_owned()));
+    assert_ne!(world.run(&set).await.code, 0);
+    // It is no token of an account.
+    assert_eq!(world.run(&["auth", "set", "--hyperv", "--gitea"]).await.code, 2);
+}
+
 /// It is the daemon that uses the token, so it says at once what the forge thinks of it.
 #[tokio::test]
 async fn a_daemon_that_runs_stores_the_token() {
@@ -154,6 +189,7 @@ async fn nothing_is_stored_without_a_token() {
     world.is_deaf = true;
     for command in [
         &["auth", "set"][..],
+        &["auth", "set", "--hyperv"],
         &["auth", "add", "x", "--github", "--scope", "a/b"],
     ] {
         assert!(world.run(command).await.stderr.contains("cannot listen for signals"));
@@ -164,7 +200,8 @@ async fn nothing_is_stored_without_a_token() {
 async fn an_interrupt_changes_nothing() {
     let set = ["auth", "set", "--token-stdin"];
     let add = ["auth", "add", "new", "--github", "--scope", "a/b", "--token-stdin"];
-    for command in [&set[..], &["auth", "set"], &add] {
+    let hyperv = ["auth", "set", "--hyperv"];
+    for command in [&set[..], &["auth", "set"], &hyperv, &add] {
         let mut world = world(&[]);
         world.is_interactive = true;
         let (ask, asked) = mpsc::unbounded_channel();

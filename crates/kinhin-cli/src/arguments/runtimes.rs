@@ -39,7 +39,7 @@ pub(crate) enum RouteCommand {
     Add {
         /// A repo (owner/repo) or a workflow (owner/repo@Name)
         pattern: Option<String>,
-        /// tart, appleContainer, docker or host
+        /// tart, appleContainer, docker, hyperV or host
         runtime: Option<String>,
         /// Required for host (jobs run unisolated on this machine)
         #[arg(long)]
@@ -55,7 +55,7 @@ pub(crate) enum RouteCommand {
 /// Whose size, and how large.
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Size {
-    /// tart, appleContainer or docker (default: show every size)
+    /// tart, appleContainer, docker or hyperV (default: show every size)
     pub(crate) runtime: Option<String>,
     /// An Apple container pool
     #[arg(long, value_name = "NAME")]

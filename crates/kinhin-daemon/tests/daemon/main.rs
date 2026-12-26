@@ -14,6 +14,7 @@ mod ending;
 mod eta;
 mod examine;
 mod healing;
+mod hyperv;
 mod images;
 mod isolation;
 mod jobs;

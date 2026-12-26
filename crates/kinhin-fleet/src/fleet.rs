@@ -206,7 +206,8 @@ impl Fleet {
             (RuntimeId::Host, &self.parts.host),
         ];
         let tart = self.parts.tart.iter().map(|tart| (RuntimeId::Tart, tart));
-        apple.chain(tart).chain(others)
+        let hyperv = self.parts.hyperv.iter().map(|hyperv| (RuntimeId::HyperV, hyperv));
+        apple.chain(tart).chain(hyperv).chain(others)
     }
 
     /// Whether it matters that `runtime` does not answer. One that the config does not name may not be installed at all.

@@ -12,6 +12,7 @@ mod document;
 mod edit;
 mod fleet;
 mod healing;
+mod hyperv;
 mod images;
 mod isolation;
 mod machine;

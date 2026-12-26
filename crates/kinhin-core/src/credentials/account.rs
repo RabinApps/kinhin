@@ -47,6 +47,12 @@ impl Account {
         Self::of_kind("task", item)
     }
 
+    /// The password of the Windows in the Hyper-V VMs (`hyperv.user`).
+    #[must_use]
+    pub fn hyperv() -> Self {
+        Self::of_kind("hyperv", "guest")
+    }
+
     fn of_kind(kind: &str, name: &str) -> Self {
         Self {
             key: format!("{kind}:{name}"),

@@ -146,7 +146,7 @@ impl OutsideRunners {
             RuntimeId::Tart => !refused.contains(image),
             RuntimeId::AppleContainer => self.in_containers,
             RuntimeId::Docker => self.on_docker,
-            RuntimeId::Host => false,
+            RuntimeId::HyperV | RuntimeId::Host => false,
         })
     }
 }

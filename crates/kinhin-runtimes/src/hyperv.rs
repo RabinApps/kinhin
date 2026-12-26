@@ -6,21 +6,21 @@
 //!
 //! The folder of the machines is kinhin's alone. A VM is ours when its files are in there, not when its name looks like it.
 //!
-//! Not here yet: a [`RuntimeId`](kinhin_domain::RuntimeId), so no fleet uses these VMs. The methods are those of
-//! [`Runtime`](kinhin_domain::Runtime), which this becomes then. Base disks are made by hand so far, and `strict` is
-//! refused, because nothing keeps a VM off the network of the PC.
+//! Base disks are made by hand so far, and `strict` is refused, because nothing keeps a VM off the network of the PC.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use kinhin_core::command::Command;
 use kinhin_core::executable::find;
 use kinhin_domain::{
-    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, RepoRoute, RuntimeError,
-    RuntimeHealth, Secret, ShellResult,
+    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, RegistrationGuest,
+    RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult, Timestamp,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -52,17 +52,21 @@ const CHANGE: Duration = Duration::from_mins(5);
 /// The pause between two questions whether Windows is up in a VM.
 const POLL: Duration = Duration::from_secs(2);
 
+/// Reads the password of the account in the VMs, or says why it cannot. Each script asks anew, so that a VM that runs
+/// needs no new one after a change. Whoever loads it registers it with the redactor.
+pub type GuestPassword = dyn Fn() -> Result<Option<Secret<String>>, String> + Send + Sync;
+
 /// The account in the VMs that scripts run as. It is part of the base disk.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct GuestAccount {
     /// Its name.
     pub user: String,
-    /// Its password. Whoever loads it registers it with the redactor.
-    pub password: Secret<String>,
+    /// Its password.
+    pub password: Arc<GuestPassword>,
 }
 
 /// What the VMs are.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct HyperVSettings {
     /// The base disk, a `.vhdx` with an installed Windows. It must not change while a VM is made from it.
     pub image: PathBuf,
@@ -155,184 +159,6 @@ impl HyperVMachines {
         }
     }
 
-    /// Whether VMs can be made, and what to do when they cannot.
-    pub async fn health(&self) -> RuntimeHealth {
-        let (settings, cancel) = (&self.settings, CancellationToken::new());
-        let asked = self.ask(HEALTH, [], SHORT, "hyper-v: checking this PC", &cancel);
-        RuntimeHealth::Broken(match asked.await {
-            Ok(Problem::None) => return RuntimeHealth::Ready,
-            Ok(Problem::Module) => {
-                return RuntimeHealth::Missing {
-                    tool: "Hyper-V".to_owned(),
-                    fix: "turn on Hyper-V, with its management tools, in \"Turn Windows features on or off\" and restart \
-                          (Windows Home does not have it)"
-                        .to_owned(),
-                };
-            }
-            Ok(Problem::Service) => {
-                "the Hyper-V service (vmms) does not run: restart the PC, and check that virtualization is on in its \
-                 firmware"
-                    .to_owned()
-            }
-            Ok(Problem::Rights) => {
-                "this user may not manage Hyper-V: add it to the group Hyper-V Administrators, then \
-                                    sign out and in again"
-                    .to_owned()
-            }
-            Ok(Problem::Switch) => format!("Hyper-V has no virtual switch named '{}'", settings.switch),
-            Ok(Problem::Image) => format!("the base disk {} is not there", settings.image.display()),
-            Err(error) => error.to_string(),
-        })
-    }
-
-    /// Makes and starts the VM of `id`. One that exists and is stopped gets its settings again and starts (recovery).
-    ///
-    /// # Errors
-    /// When the route asks for what these VMs cannot do, or Hyper-V does not make or start the VM. Then
-    /// [`teardown`](Self::teardown) removes what there is of it.
-    pub async fn provision(
-        &self,
-        id: &InstanceId,
-        route: &RepoRoute,
-        cancel: &CancellationToken,
-    ) -> Result<(), RuntimeError> {
-        if route.isolation.mode == IsolationMode::Strict {
-            return Err(Error::StrictRefused(HYPERV_NOT_STRICT.to_owned()).into());
-        }
-        if route.outside_runner {
-            return Err(outside_runner(id, "a Hyper-V VM cannot have one"));
-        }
-        if route.cache_access() != CacheAccess::Off {
-            return Err(Error::CacheUnsupported(id.clone()).into());
-        }
-        let HyperVSettings {
-            image, cpus, memory_gb, ..
-        } = &self.settings;
-        let image = image.display();
-        let text = format!("starting Hyper-V VM from {image} ({cpus} vCPU, {memory_gb} GB)");
-        self.services.log.info(id.as_str(), &text);
-        let request = [
-            ("name", json!(id.as_str())),
-            ("cpus", json!(cpus)),
-            ("memory_gb", json!(memory_gb)),
-        ];
-        self.request(PROVISION, request, CHANGE, "hyper-v: starting the VM", cancel)
-            .await
-            .map(drop)
-    }
-
-    /// Waits until Windows is up in the VM and runs scripts. There is no address to dial.
-    ///
-    /// # Errors
-    /// When that takes longer than `timeout`, or the VM ends.
-    pub async fn await_ready(
-        &self,
-        id: &InstanceId,
-        timeout: Duration,
-        cancel: &CancellationToken,
-    ) -> Result<Option<String>, RuntimeError> {
-        let started = Instant::now();
-        let mut last = None;
-        while started.elapsed() < timeout {
-            match self.run(id, "exit 0", SHORT, cancel).await {
-                Ok(result) if result.succeeded() => return Ok(None),
-                Ok(result) => last = Some(format!("exit status {}: {}", result.exit_code, result.stderr)),
-                Err(RuntimeError::Cancelled) => return Err(RuntimeError::Cancelled),
-                Err(error) => last = Some(error.to_string()),
-            }
-            if self.state(id).await? != InstanceState::Running {
-                return Err(Error::EndedAtStart(id.clone()).into());
-            }
-            tokio::select! {
-                () = cancel.cancelled() => return Err(RuntimeError::Cancelled),
-                () = sleep(POLL) => {}
-            }
-        }
-        // A wrong password looks like a Windows that is not up yet, so this is the only hint of it.
-        if let Some(last) = last {
-            let text = format!("the VM did not run a script in time; the last try: {last}");
-            self.services.log.warn(id.as_str(), &text);
-        }
-        Err(Error::NotReady(id.clone()).into())
-    }
-
-    /// Runs the PowerShell `script` in the VM. One that exits with another status than 0 is a result, not an error.
-    ///
-    /// # Errors
-    /// When the script did not run.
-    pub async fn exec_registration(
-        &self,
-        id: &InstanceId,
-        script: Secret<String>,
-        timeout: Duration,
-        cancel: &CancellationToken,
-    ) -> Result<ShellResult, RuntimeError> {
-        self.run(id, script.expose(), timeout, cancel).await
-    }
-
-    /// The VMs of this fleet, whatever their state.
-    ///
-    /// # Errors
-    /// When Hyper-V cannot be asked.
-    pub async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
-        let machines = self.list().await?.machines;
-        let ours = machines
-            .iter()
-            .filter_map(|machine| self.naming.existing_instance_id(&machine.name).ok());
-        Ok(ours.collect())
-    }
-
-    /// Whether the VM is running, stopped or gone.
-    ///
-    /// # Errors
-    /// When Hyper-V cannot be asked.
-    pub async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
-        Ok(state_of(&self.list().await?.machines, id))
-    }
-
-    /// The states of several VMs, from one listing.
-    ///
-    /// # Errors
-    /// When Hyper-V cannot be asked.
-    pub async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
-        let machines = self.list().await?.machines;
-        Ok(ids.iter().map(|id| (id.clone(), state_of(&machines, id))).collect())
-    }
-
-    /// Turns the VM off and removes it with its disk. One that is already gone is success.
-    ///
-    /// # Errors
-    /// When something of it is left.
-    pub async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
-        let request = [("name", json!(id.as_str()))];
-        let what = "hyper-v: removing the VM";
-        self.request(REMOVE, request, CHANGE, what, &CancellationToken::new())
-            .await
-            .map(drop)
-    }
-
-    /// Removes the disks of VMs that are gone or were never finished, once they are older than `grace`.
-    ///
-    /// # Errors
-    /// When Hyper-V cannot be asked, or a disk cannot be removed.
-    pub async fn sweep_leftovers(&self, grace: Duration) -> Result<(), RuntimeError> {
-        let Listing { machines, folders } = self.list().await?;
-        for Folder { name, age } in folders {
-            let is_old = u64::try_from(age).is_ok_and(|age| Duration::from_secs(age) > grace);
-            let is_used = machines.iter().any(|machine| machine.name.eq_ignore_ascii_case(&name));
-            if !is_old || is_used {
-                continue;
-            }
-            if let Ok(id) = self.naming.existing_instance_id(&name) {
-                self.services
-                    .log
-                    .info(id.as_str(), "removing the disk of a VM that is gone");
-                self.teardown(&id).await?;
-            }
-        }
-        Ok(())
-    }
-
     async fn list(&self) -> Result<Listing, RuntimeError> {
         self.ask(LIST, [], SHORT, "hyper-v: listing VMs", &CancellationToken::new())
             .await
@@ -346,6 +172,8 @@ impl HyperVMachines {
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
         let GuestAccount { user, password } = &self.settings.guest;
+        let password = password().map_err(Error::GuestPassword)?;
+        let password = password.ok_or(Error::NoGuestPassword)?;
         let request = [
             ("name", json!(id.as_str())),
             ("user", json!(user)),
@@ -432,6 +260,163 @@ impl HyperVMachines {
             &[],
         );
         Ok(Tool::new(program.ok_or(missing)?, self.services.clone()))
+    }
+}
+
+#[async_trait]
+impl Runtime for HyperVMachines {
+    fn id(&self) -> RuntimeId {
+        RuntimeId::HyperV
+    }
+
+    async fn health(&self) -> RuntimeHealth {
+        let (settings, cancel) = (&self.settings, CancellationToken::new());
+        let asked = self.ask(HEALTH, [], SHORT, "hyper-v: checking this PC", &cancel);
+        RuntimeHealth::Broken(match asked.await {
+            Ok(Problem::None) => return RuntimeHealth::Ready,
+            Ok(Problem::Module) => {
+                return RuntimeHealth::Missing {
+                    tool: "Hyper-V".to_owned(),
+                    fix: "turn on Hyper-V, with its management tools, in \"Turn Windows features on or off\" and restart \
+                          (Windows Home does not have it)"
+                        .to_owned(),
+                };
+            }
+            Ok(Problem::Service) => {
+                "the Hyper-V service (vmms) does not run: restart the PC, and check that virtualization is on in its \
+                 firmware"
+                    .to_owned()
+            }
+            Ok(Problem::Rights) => {
+                "this user may not manage Hyper-V: add it to the group Hyper-V Administrators, then \
+                                    sign out and in again"
+                    .to_owned()
+            }
+            Ok(Problem::Switch) => format!("Hyper-V has no virtual switch named '{}'", settings.switch),
+            Ok(Problem::Image) => format!("the base disk {} is not there", settings.image.display()),
+            Err(error) => error.to_string(),
+        })
+    }
+
+    async fn provision(
+        &self,
+        id: &InstanceId,
+        route: &RepoRoute,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        if route.isolation.mode == IsolationMode::Strict {
+            return Err(Error::StrictRefused(HYPERV_NOT_STRICT.to_owned()).into());
+        }
+        if route.outside_runner {
+            return Err(outside_runner(id, "a Hyper-V VM cannot have one"));
+        }
+        if route.cache_access() != CacheAccess::Off {
+            return Err(Error::CacheUnsupported(id.clone()).into());
+        }
+        let HyperVSettings {
+            image, cpus, memory_gb, ..
+        } = &self.settings;
+        let image = image.display();
+        let text = format!("starting Hyper-V VM from {image} ({cpus} vCPU, {memory_gb} GB)");
+        self.services.log.info(id.as_str(), &text);
+        let request = [
+            ("name", json!(id.as_str())),
+            ("cpus", json!(cpus)),
+            ("memory_gb", json!(memory_gb)),
+        ];
+        self.request(PROVISION, request, CHANGE, "hyper-v: starting the VM", cancel)
+            .await
+            .map(drop)
+    }
+
+    async fn await_ready(
+        &self,
+        id: &InstanceId,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<String>, RuntimeError> {
+        let started = Instant::now();
+        let mut last = None;
+        while started.elapsed() < timeout {
+            match self.run(id, "exit 0", SHORT, cancel).await {
+                Ok(result) if result.succeeded() => return Ok(None),
+                Ok(result) => last = Some(format!("exit status {}: {}", result.exit_code, result.stderr)),
+                Err(RuntimeError::Cancelled) => return Err(RuntimeError::Cancelled),
+                Err(error) => last = Some(error.to_string()),
+            }
+            if self.state(id).await? != InstanceState::Running {
+                return Err(Error::EndedAtStart(id.clone()).into());
+            }
+            tokio::select! {
+                () = cancel.cancelled() => return Err(RuntimeError::Cancelled),
+                () = sleep(POLL) => {}
+            }
+        }
+        // A wrong password looks like a Windows that is not up yet, so this is the only hint of it.
+        if let Some(last) = last {
+            let text = format!("the VM did not run a script in time; the last try: {last}");
+            self.services.log.warn(id.as_str(), &text);
+        }
+        Err(Error::NotReady(id.clone()).into())
+    }
+
+    async fn exec_registration(
+        &self,
+        id: &InstanceId,
+        _ip: Option<&str>,
+        script: Secret<String>,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<ShellResult, RuntimeError> {
+        self.run(id, script.expose(), timeout, cancel).await
+    }
+
+    async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
+        let machines = self.list().await?.machines;
+        let ours = machines
+            .iter()
+            .filter_map(|machine| self.naming.existing_instance_id(&machine.name).ok());
+        Ok(ours.collect())
+    }
+
+    async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        Ok(state_of(&self.list().await?.machines, id))
+    }
+
+    async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
+        let machines = self.list().await?.machines;
+        Ok(ids.iter().map(|id| (id.clone(), state_of(&machines, id))).collect())
+    }
+
+    async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        let request = [("name", json!(id.as_str()))];
+        let what = "hyper-v: removing the VM";
+        self.request(REMOVE, request, CHANGE, what, &CancellationToken::new())
+            .await
+            .map(drop)
+    }
+
+    async fn sweep_leftovers(&self, grace: Duration, _now: Timestamp) -> Result<(), RuntimeError> {
+        let Listing { machines, folders } = self.list().await?;
+        for Folder { name, age } in folders {
+            let is_old = u64::try_from(age).is_ok_and(|age| Duration::from_secs(age) > grace);
+            let is_used = machines.iter().any(|machine| machine.name.eq_ignore_ascii_case(&name));
+            if !is_old || is_used {
+                continue;
+            }
+            if let Ok(id) = self.naming.existing_instance_id(&name) {
+                self.services
+                    .log
+                    .info(id.as_str(), "removing the disk of a VM that is gone");
+                self.teardown(&id).await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
+        let guest = RegistrationGuest::HyperVVm;
+        Ok(kinhin_bootstrap::registration_script(&request, guest)?)
     }
 }
 

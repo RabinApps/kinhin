@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use kinhin_domain::Secret;
+use kinhin_domain::{Runtime as _, Secret};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -145,7 +145,7 @@ impl Desk {
         self.pc.bench.docker.put_container("kinhin-a", true);
         let (script, cancel) = (Secret::new(script.to_owned()), CancellationToken::new());
         let (machines, id) = (self.pc.machines(), id("kinhin-a"));
-        let ran = machines.exec_registration(&id, script, Duration::from_mins(1), &cancel);
+        let ran = machines.exec_registration(&id, None, script, Duration::from_mins(1), &cancel);
         ran.await.unwrap();
         self.run_last()
     }

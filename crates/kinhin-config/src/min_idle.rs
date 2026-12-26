@@ -41,13 +41,22 @@ pub(crate) fn check(config: &Config, findings: &mut Findings) {
     if docker > most {
         findings.add(format!("docker.min_idle ({docker}) must be <= max_runners ({most})"));
     }
+    let hyperv = config.enabled_hyperv().map_or(0, |hyperv| hyperv.min_idle);
+    if hyperv > most {
+        findings.add(format!("hyperv.min_idle ({hyperv}) must be <= max_runners ({most})"));
+    }
     let images = || config.tart_images().filter(|_| config.tart_enabled);
     let pools = config.enabled_pools().map(|pool| pool.min_idle);
-    let all = total(images().map(|image| image.min_idle).chain(pools).chain([docker]));
+    let others = pools.chain([docker, hyperv]);
+    let all = total(images().map(|image| image.min_idle).chain(others));
     if all > limit {
+        let sections = if config.hyperv.is_some() {
+            "docker: and hyperv:"
+        } else {
+            "image_min_idle, images:, container: (every pool) and docker:"
+        };
         findings.add(format!(
-            "min_idle across image_min_idle, images:, container: (every pool) and docker: ({}) must be <= max_runners \
-             ({most})",
+            "min_idle across {sections} ({}) must be <= max_runners ({most})",
             in_words(all)
         ));
     }

@@ -25,7 +25,8 @@ impl General {
             // The default image goes by its own name.
             let name = pool.name.as_deref().or(is_vm(pool).then_some(pool.image.as_str()));
             let is_left_out = is_excluded(section(pool.runtime)) || name.is_some_and(is_excluded);
-            pool.is_enabled && !is_left_out && leads_back(pools, pool)
+            // There is no general name for Windows, and a job that asks for one expects another system.
+            pool.is_enabled && !pool.is_windows && !is_left_out && leads_back(pools, pool)
         };
         let target = |pool: &Pool| Target {
             key: pool.key(),
@@ -66,6 +67,7 @@ const fn section(runtime: RuntimeId) -> &'static str {
     match runtime {
         RuntimeId::Tart => "tart",
         RuntimeId::AppleContainer => "container",
+        RuntimeId::HyperV => "hyperv",
         // The machine itself is no pool.
         RuntimeId::Docker | RuntimeId::Host => "docker",
     }

@@ -272,7 +272,7 @@ fn a_host_without_tart_runs_jobs_in_docker() {
         &[
             (
                 "max_runners: 2",
-                "a Windows PC runs jobs in Docker — add a docker: section with an image",
+                "a Windows PC runs jobs in Docker or in Hyper-V VMs — add a docker: or a hyperv: section with an image",
             ),
             (
                 "container: {image: ci}\ndocker: {image: ci}",
@@ -280,7 +280,7 @@ fn a_host_without_tart_runs_jobs_in_docker() {
             ),
             (
                 "docker: {image: ci}\nruntimes: {tart: {enabled: true}}",
-                "runtimes: 'tart' is Mac only — a Windows PC runs 'docker'",
+                "runtimes: 'tart' is Mac only — a Windows PC runs 'docker' and 'hyperV'",
             ),
         ],
     );

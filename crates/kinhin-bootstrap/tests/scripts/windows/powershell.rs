@@ -88,9 +88,12 @@ impl Guest {
 
     /// Runs the script of `case` after `before`, on the folder of this guest.
     fn register(&self, case: &Case, before: &str) -> Output {
-        let script = case.in_windows().unwrap();
+        self.run(&case.in_windows().unwrap(), before)
+    }
+
+    fn run(&self, script: &str, before: &str) -> Output {
         let moved = script.replace(r"C:\actions-runner", &self.agent().display().to_string());
-        assert_ne!(moved, script);
+        assert_ne!(moved, *script);
         self.powershell(&format!("{before}\n{moved}"))
     }
 
@@ -156,6 +159,44 @@ fn a_runner_of_a_scale_set_gets_its_config_or_says_why_it_died() {
     let guest = Guest::with_runner();
     fs::write(guest.agent().join("dies"), "").unwrap();
     let output = guest.register(&Case::scale_set(), "");
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(said(&output), "runner exited immediately:job was cancelled");
+}
+
+/// Removes the task, also when a test fails.
+struct Task;
+
+impl Drop for Task {
+    fn drop(&mut self) {
+        let remove = "Stop-ScheduledTask kinhin-runner; Unregister-ScheduledTask kinhin-runner -Confirm:$false";
+        let removed = Command::new("powershell")
+            .args(["-NoProfile", "-Command", remove])
+            .output();
+        println!("{removed:?}");
+    }
+}
+
+/// With the real Task Scheduler. It has one task of that name, so this is one test.
+#[test]
+fn in_a_vm_the_runner_goes_on_as_a_task() {
+    let _task = Task;
+    let guest = Guest::with_runner();
+    let output = guest.run(&Case::github().in_vm().unwrap(), "");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(said(&output), "runner started");
+    assert_eq!(guest.read("TOKEN"), "REGTOKEN");
+    assert_eq!(guest.read("started").trim_end(), "[][]");
+
+    // A second one takes the place of the first, and only its process sees its config.
+    let guest = Guest::with_runner();
+    let output = guest.run(&Case::scale_set().in_vm().unwrap(), "");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(guest.read("started").trim_end(), "[eyJhIjoxfQ==][]");
+    assert!(!guest.agent().join("kinhin.jit").exists());
+
+    let guest = Guest::with_runner();
+    fs::write(guest.agent().join("dies"), "").unwrap();
+    let output = guest.run(&Case::scale_set().in_vm().unwrap(), "");
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     assert_eq!(said(&output), "runner exited immediately:job was cancelled");
 }

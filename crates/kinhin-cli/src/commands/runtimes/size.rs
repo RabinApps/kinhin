@@ -36,7 +36,7 @@ pub(super) async fn run(workshop: &Workshop, client: &Client, asked: Size, outpu
     };
     let Some(name) = runtime else {
         if pool.is_some() || size != NewSize::default() {
-            let text = "usage: kinhin runtimes size [<tart|appleContainer|docker> [--pool <name>] [--cpu <n>] \
+            let text = "usage: kinhin runtimes size [<tart|appleContainer|docker|hyperV> [--pool <name>] [--cpu <n>] \
                         [--memory <GB>]]";
             return Err(wrong(text));
         }
@@ -52,7 +52,7 @@ pub(super) async fn run(workshop: &Workshop, client: &Client, asked: Size, outpu
     };
     let runtime = RuntimeId::from_raw(&name).ok_or_else(|| {
         wrong(format!(
-            "unknown runtime '{name}' — expected tart, appleContainer or docker"
+            "unknown runtime '{name}' — expected tart, appleContainer, docker or hyperV"
         ))
     })?;
     workshop.config().map_err(unchangeable)?;
@@ -94,7 +94,7 @@ fn number(flag: &str, text: Option<&str>) -> Result<Option<i64>, Failure> {
     number.map_err(|_| wrong(format!("{flag} takes a whole number")))
 }
 
-/// Tart, then each Apple container pool, then Docker, as far as the config has them.
+/// Tart, then each Apple container pool, Docker and Hyper-V, as far as the config has them.
 fn rows(config: &Config) -> Vec<Row> {
     let row = |runtime: RuntimeId, pool: Option<&String>, cpus, memory_gb| Row {
         cpus,
@@ -110,7 +110,9 @@ fn rows(config: &Config) -> Vec<Row> {
     let pools = pools.map(|pool| row(RuntimeId::AppleContainer, pool.name.as_ref(), pool.cpus, pool.memory_gb));
     let docker = config.docker.iter();
     let docker = docker.map(|docker| row(RuntimeId::Docker, None, docker.cpus, docker.memory_gb));
-    tart.into_iter().chain(pools).chain(docker).collect()
+    let hyperv = config.hyperv.iter();
+    let hyperv = hyperv.map(|hyperv| row(RuntimeId::HyperV, None, hyperv.cpus, hyperv.memory_gb));
+    tart.into_iter().chain(pools).chain(docker).chain(hyperv).collect()
 }
 
 fn line(row: &Row) -> String {
@@ -145,6 +147,16 @@ mod tests {
                 "  docker                           3 CPUs, 4 GB",
             ]
         );
+    }
+
+    #[test]
+    fn hyper_v_vms_have_a_line_on_windows() {
+        let config = config(
+            HostOs::Windows,
+            "hyperv: {image: 'C:\\base.vhdx', cpus: 6, memory_gb: 12}",
+        );
+        let lines: Vec<_> = rows(&config).iter().map(line).collect();
+        assert_eq!(lines, ["  hyperV                           6 CPUs, 12 GB"]);
     }
 
     #[test]

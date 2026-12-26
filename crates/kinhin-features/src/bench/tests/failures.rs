@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 use std::sync::Arc;
 
 use kinhin_config::ToolchainPlatform::{Linux, MacOs};
-use kinhin_domain::RuntimeId::{self, AppleContainer, Docker, Host, Tart};
+use kinhin_domain::RuntimeId::{self, AppleContainer, Docker, Host, HyperV, Tart};
 use kinhin_domain::bench::BenchmarkOutcome as Outcome;
 use kinhin_domain::{CategorizedError, DockerPlatform, ErrorCategory, HostOs, RuntimeHealth, ShellResult};
 use kinhin_images::RunningGuest;
@@ -38,6 +38,11 @@ async fn a_runtime_that_was_asked_for_has_to_work() {
     let why =
         "the docker runtime is not ready: benchmarks run in Linux containers, and docker.platform is windows/amd64";
     assert_eq!(refusal(&rig).await, why);
+    let mut rig = Rig::new(false).only(&["boot"], &[HyperV]);
+    let why = "the hyperV runtime is not ready: kinhin has no benchmarks for Hyper-V VMs yet";
+    assert_eq!(refusal(&rig).await, why);
+    rig.bench.config.hyperv = Some(kinhin_config::HyperV::new("base.vhdx".to_owned()));
+    assert_eq!(rig.bench.image(HyperV), "base.vhdx");
     let mut rig = Rig::new(false).only(&["boot"], &[Host]);
     rig.options.include_host = true;
     rig.bench.facts.os = HostOs::Windows;

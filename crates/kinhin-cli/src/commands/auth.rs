@@ -25,6 +25,7 @@ const PRIMARY: [ForgeId; 3] = [ForgeId::GitHub, ForgeId::Gitea, ForgeId::Forgejo
 
 pub(super) async fn run(machine: Machine, command: AuthCommand, output: &mut Output) -> Result<u8, Failure> {
     match command {
+        AuthCommand::Set(asked) if asked.hyperv => set_guest_password(machine, asked.token_stdin, output).await,
         AuthCommand::Set(asked) => set(machine, asked, output).await,
         AuthCommand::Add(asked) => add(machine, asked, output).await,
         AuthCommand::List { json } => list(machine, json, output).await,
@@ -204,6 +205,27 @@ async fn set(mut machine: Machine, asked: SetToken, output: &mut Output) -> Resu
     if let Some(problem) = stored.problem {
         output.warn(&format!("the daemon does not use it yet: {problem}"));
     }
+    Ok(0)
+}
+
+/// Stores the password of the Windows in the Hyper-V VMs. A fleet that runs reads it for each script, and one that waits
+/// for it starts.
+async fn set_guest_password(mut machine: Machine, is_piped: bool, output: &mut Output) -> Result<u8, Failure> {
+    let (mut prompt, client) = (Prompt::new(&mut machine)?, machine.client());
+    let (workshop, _) = machine.workshop()?;
+    let password = if is_piped {
+        piped(&mut prompt).await?
+    } else {
+        let question = "Type the password of hyperv.user in the base disk (input hidden), then press Enter:";
+        prompt.typed(question, output).await?
+    };
+    let Some(password) = prompt.confirmed(password, &workshop, output).await? else {
+        return Ok(cancelled(output));
+    };
+    let stored = workshop.store_guest_password(&SecretText::new(password)).await;
+    let place = stored.map_err(failed)?;
+    output.print(&format!("password of the Windows in the Hyper-V VMs stored in {place}"));
+    reload(&client, output).await;
     Ok(0)
 }
 

@@ -28,7 +28,7 @@ pub(super) struct Request {
     pub(super) is_json: bool,
 }
 
-const RUNTIMES: &str = "expected one of: tart, appleContainer, docker, host";
+const RUNTIMES: &str = "expected one of: tart, appleContainer, docker, hyperV, host";
 
 impl Request {
     /// Reads `asked` on a machine with `os`.
@@ -120,6 +120,10 @@ pub(super) fn hint(os: HostOs, runtime: RuntimeId, config: &Config) -> String {
                             that runtime as its default:"
                 .to_owned()
         }
+        RuntimeId::HyperV if os != HostOs::Windows => {
+            "it needs a Windows PC; see docs/runtimes.md#hyper-v-vms".to_owned()
+        }
+        RuntimeId::HyperV => "add a hyperv: section with an image; see docs/runtimes.md#hyper-v-vms".to_owned(),
         // It has one with every config, so nobody asks.
         RuntimeId::Host => "see docs/runtimes.md#host-mode-run-jobs-directly-on-your-mac".to_owned(),
     }
@@ -138,7 +142,7 @@ pub(super) fn no_such_pool(name: &str, config: &Config) -> Failure {
 
 #[cfg(test)]
 mod tests {
-    use kinhin_domain::RuntimeId::{AppleContainer, Docker, Host, Tart};
+    use kinhin_domain::RuntimeId::{AppleContainer, Docker, Host, HyperV, Tart};
 
     use super::*;
     use crate::commands::runtimes::show::tests::config;
@@ -194,6 +198,8 @@ mod tests {
                 &(DOCKER.to_owned() + sections),
                 "set runtimes.tart.enabled: true in the config",
             ),
+            (HostOs::Linux, HyperV, DOCKER, "it needs a Windows PC;"),
+            (HostOs::Windows, HyperV, DOCKER, "add a hyperv: section with an image;"),
             (HostOs::MacOs, Host, DOCKER, "see docs/runtimes.md#host-mode"),
         ] {
             let told = hint(os, runtime, &config(os, text));

@@ -79,6 +79,7 @@ pub(super) fn healthy() -> Exam {
             has_sandbox: None,
         },
         container: None,
+        hyperv: None,
         tart: None,
         toolchain_cache: None,
         toolchain_cache_path: "/cache".to_owned(),
@@ -706,6 +707,46 @@ fn only_a_vm_says_how_much_memory_it_has() {
     assert_eq!((found.runners_each, found.vm_memory_gb), (3, Some(mac.vm.memory_gb)));
     let found = room(HostOs::Linux, &config(""), &host).unwrap();
     assert_eq!((found.runners_each, found.vm_memory_gb), (1, None));
+}
+
+const HYPERV: &str = "hyperv: {image: 'C:\\base.vhdx', max_slots: 1}";
+
+#[test]
+fn hyper_v_vms_count_with_their_size() {
+    let host = healthy().host;
+    let windows = config_with(HostOs::Windows, ACCOUNT, HYPERV);
+    let found = room(HostOs::Windows, &windows, &host).unwrap();
+    assert_eq!(found.capacity.max_concurrent, 1);
+    // The file is from another machine.
+    assert_eq!(room(HostOs::Linux, &windows, &host), None);
+}
+
+#[test]
+fn hyper_v_and_its_password_have_a_row_each() {
+    let rows = |health, password| {
+        let mut exam = healthy();
+        exam.hyperv = Some(HyperVFindings { health, password });
+        let rows = report(exam).checks.into_iter();
+        let rows = rows.filter(|row| row.id.starts_with("hyperv"));
+        rows.map(|row| (row.ok, row.detail)).collect::<Vec<_>>()
+    };
+    let good = rows(RuntimeHealth::Ready, TokenState::Stored);
+    assert_eq!(good.iter().map(|row| row.0).collect::<Vec<_>>(), [true, true]);
+    let missing = RuntimeHealth::Missing {
+        tool: "Hyper-V".to_owned(),
+        fix: "turn it on".to_owned(),
+    };
+    let command = "not stored — run: kinhin auth set --hyperv";
+    assert_eq!(
+        rows(missing, TokenState::Missing),
+        [(false, "turn it on".to_owned()), (false, command.to_owned())]
+    );
+    for bad in [RuntimeHealth::Broken, RuntimeHealth::TimedOut] {
+        assert_eq!(
+            rows(bad("no switch".to_owned()), TokenState::Unreadable("locked".to_owned())),
+            [(false, "no switch".to_owned()), (false, "locked".to_owned())]
+        );
+    }
 }
 
 #[test]

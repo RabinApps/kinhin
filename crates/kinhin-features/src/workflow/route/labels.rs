@@ -10,6 +10,7 @@ const APPLE: &str = "kinhin-container";
 const APPLE_POOL: &str = "kinhin-container-";
 /// Those of the other runtimes.
 const DOCKER: &str = "kinhin-docker";
+const HYPERV: &str = "kinhin-hyperv";
 const HOST: &str = "kinhin-host";
 /// What YAML reads as something else than text.
 const RESERVED: [&str; 9] = ["true", "false", "yes", "no", "on", "off", "null", "y", "n"];
@@ -35,6 +36,7 @@ pub const fn marker(runtime: RuntimeId) -> Option<&'static str> {
     match runtime {
         RuntimeId::AppleContainer => Some(APPLE),
         RuntimeId::Docker => Some(DOCKER),
+        RuntimeId::HyperV => Some(HYPERV),
         RuntimeId::Host => Some(HOST),
         RuntimeId::Tart => None,
     }
@@ -82,7 +84,7 @@ fn has(labels: &[String], label: &str) -> bool {
 
 fn is_marker(label: &str) -> bool {
     let label = label.to_ascii_lowercase();
-    [APPLE, DOCKER, HOST].contains(&label.as_str()) || label.starts_with(APPLE_POOL)
+    [APPLE, DOCKER, HYPERV, HOST].contains(&label.as_str()) || label.starts_with(APPLE_POOL)
 }
 
 /// `labels` as a list on one line.
@@ -106,7 +108,7 @@ fn plain_or_quoted(label: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use kinhin_domain::RuntimeId::{AppleContainer, Docker, Host, Tart};
+    use kinhin_domain::RuntimeId::{AppleContainer, Docker, Host, HyperV, Tart};
 
     use super::*;
 
@@ -147,6 +149,7 @@ mod tests {
                 &["linux kinhin-docker"],
                 "linux KINHIN-docker",
             ),
+            ("windows", HyperV, None, &["windows"], "windows kinhin-hyperv"),
             ("general", Host, None, &["self-hosted"], "general kinhin-host"),
             (
                 "a",

@@ -16,12 +16,12 @@ use std::time::Duration;
 
 use kinhin_core::command::{Reach, SystemRunner};
 use kinhin_core::os::SystemOs;
-use kinhin_domain::{HostOs, InstanceId, InstanceState, RuntimeError, Secret};
+use kinhin_domain::{HostOs, InstanceId, InstanceState, Runtime as _, RuntimeError, Secret};
 use kinhin_runtimes::{GuestAccount, Host, HyperVMachines, HyperVSettings, system_interfaces};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
-use super::shared;
+use super::{now, shared};
 use crate::live::{naming, new_ids};
 use crate::services;
 
@@ -89,7 +89,7 @@ async fn use_empty_vm(machines: &HyperVMachines, id: &InstanceId, folder: &Path)
     assert!(disk.is_file(), "{disk:?}");
     // It is there and runs, so nothing changes and nothing is swept.
     machines.provision(id, &shared(), &cancel).await?;
-    machines.sweep_leftovers(Duration::ZERO).await?;
+    machines.sweep_leftovers(Duration::ZERO, now()).await?;
     assert!(disk.is_file(), "{disk:?}");
 
     let waited = machines.await_ready(id, Duration::from_secs(5), &cancel).await;
@@ -112,7 +112,7 @@ async fn a_vm_without_windows_lives_and_leaves_nothing() {
     powershell(&format!("New-VHD -Path '{}' -SizeBytes 1GB -Dynamic", image.display()));
     let guest = GuestAccount {
         user: "nobody".to_owned(),
-        password: Secret::new("none".to_owned()),
+        password: Arc::new(|| Ok(Some(Secret::new("none".to_owned())))),
     };
     let machines = machines(folder.path(), image.clone(), guest);
     let health = machines.health().await;
@@ -128,7 +128,7 @@ async fn a_vm_without_windows_lives_and_leaves_nothing() {
 
     std::fs::create_dir(folder.path().join("machines").join(leftover.as_str())).unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
-    machines.sweep_leftovers(Duration::ZERO).await.unwrap();
+    machines.sweep_leftovers(Duration::ZERO, now()).await.unwrap();
     let left = std::fs::read_dir(folder.path().join("machines")).unwrap().count();
     assert_eq!(left, 0);
     assert!(image.is_file());
@@ -140,15 +140,20 @@ async fn use_windows(machines: &HyperVMachines, id: &InstanceId) -> Result<(), R
     machines.await_ready(id, minutes, &cancel).await?;
     let run = async |script: &str| {
         let script = Secret::new(script.to_owned());
-        machines.exec_registration(id, script, minutes, &cancel).await
+        machines.exec_registration(id, None, script, minutes, &cancel).await
     };
     let result = run("'kinhin'; [Console]::Error.WriteLine('trouble'); exit 3").await?;
     assert_eq!((result.exit_code, &*result.stdout), (3, "kinhin"), "{result:?}");
     assert!(result.stderr.contains("trouble"), "{result:?}");
 
-    // A runner has to go on when the script that started it ends, and with it its session.
-    let start = "Start-Process cmd.exe -ArgumentList '/c ping -n 600 127.0.0.1 > NUL' -WindowStyle Hidden";
-    assert!(run(start).await?.succeeded());
+    // As a runner starts. What a script starts itself may end with its session.
+    let start = "$action = New-ScheduledTaskAction -Execute ping.exe -Argument '-n 600 127.0.0.1'
+        $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType S4U -RunLevel Highest
+        Register-ScheduledTask -TaskName kinhin-test -Action $action -Principal $principal | Out-Null
+        Start-ScheduledTask -TaskName kinhin-test";
+    let started = run(start).await?;
+    assert!(started.succeeded(), "{started:?}");
     let still = run("@(Get-Process ping).Count").await?;
     assert_eq!(still.stdout.trim(), "1", "{still:?}");
     Ok(())
@@ -163,7 +168,7 @@ async fn windows_in_a_vm_runs_scripts() {
     };
     let guest = GuestAccount {
         user: env::var("KINHIN_HYPERV_USER").unwrap(),
-        password: Secret::new(env::var("KINHIN_HYPERV_PASSWORD").unwrap()),
+        password: Arc::new(|| Ok(env::var("KINHIN_HYPERV_PASSWORD").ok().map(Secret::new))),
     };
     let (folder, _switch) = (folder(), Switch::new());
     let machines = machines(folder.path(), image, guest);

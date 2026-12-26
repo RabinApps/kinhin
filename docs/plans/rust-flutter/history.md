@@ -162,3 +162,12 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **GitHub's Windows machine makes a real Hyper-V VM**, starts it again after a stop, removes it with its files and sweeps what a crash would leave, in under
   a minute. Its disk is empty, so no Windows ran in it.
 - *Learned:* GitHub's hosted Windows machines have Hyper-V, so more of this can be tried in CI than we had planned for.
+
+### 2026-12-26: a fleet runs GitHub jobs in Hyper-V VMs
+
+- **A `hyperv:` section in the config gives each GitHub job a Windows VM of its own.** Queue, scaling, routes, doctor and clean-up are the ones that the other
+  runtimes have. It is the second of [four steps](14-windows-host.md#hyper-v-vms). `strict` refuses these VMs until rules keep them off the network.
+- **The password of the Windows in the VMs is stored like a token**, with `kinhin auth set --hyperv`, and never goes into the config file.
+- *Decided:* the runner starts as a scheduled task in the VM. Nobody could tell whether a process outlives the session that started it, and a task does not
+  depend on the answer.
+- *Not tried yet:* a VM with a Windows in it, and so a job. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W56 to W59.

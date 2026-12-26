@@ -36,7 +36,7 @@ Run the fleet on a Windows host in **Docker**, with Linux or Windows containers,
 7. `kinhin doctor` and setup on Windows (Docker missing, stopped or in Windows-container mode; agent missing). Exit: each state has a message and a fix. Test: unit tests with fakes, e2e for Docker stopped.
 8. MSI, winget and the Flutter Windows app. Exit: clean install, upgrade and uninstall; a failed upgrade rolls back; app runs. Test: packaging smoke tests, app `integration_test`.
 9. [Windows containers](#windows-containers). Exit: a GitHub job runs in one on Windows 11 and on Windows Server. Test: unit and engine tests with stand-ins, the scripts in a real PowerShell on Windows CI, `windows_live` with a real Docker. Written. `windows_live` passes on GitHub's Windows Server machine; no real job has run, and no Windows 10 or 11 PC has tried it.
-H. [Hyper-V VMs](#hyper-v-vms), in the four steps of that section. Step 1 is written. Test: `hyperv` in the tests of `kinhin-runtimes`: the logic with a stand-in, the scripts in a real PowerShell on Windows CI with stand-ins for Hyper-V's commands, and `hyperv::live` with a real Hyper-V, which passes on GitHub's Windows Server machine for a VM without a Windows in it.
+H. [Hyper-V VMs](#hyper-v-vms), in the four steps of that section. Steps 1 and 2 are written. Test: `hyperv` in the tests of `kinhin-runtimes`: the logic with a stand-in, the scripts in a real PowerShell on Windows CI with stand-ins for Hyper-V's commands, and `hyperv::live` with a real Hyper-V, which passes on GitHub's Windows Server machine for a VM without a Windows in it.
 
 ## Windows containers
 The first step towards jobs on Windows that are kept from the PC. Swift has nothing like it. The user's side is in [runtimes.md](../../runtimes.md#windows-containers).
@@ -51,8 +51,9 @@ The first step towards jobs on Windows that are kept from the PC. Swift has noth
 - **License, still open.** Alex reads Microsoft's terms so that CI counts as the test and development use that they allow on Windows 10 and 11 (2026-12-26). Nobody has confirmed that in the full license text. Do it before a release offers this.
 
 ## Hyper-V VMs
-The step after Windows containers: a full Windows for each job, as Tart gives on a Mac. **Written so far:** `HyperVMachines` in `kinhin-runtimes`, which
-makes, starts, lists and removes the VMs and runs scripts in them. **No fleet uses it yet**, and no config can choose it.
+The step after Windows containers: a full Windows for each job, as Tart gives on a Mac. The user's side is in [runtimes.md](../../runtimes.md#hyper-v-vms).
+**Written so far:** `HyperVMachines` in `kinhin-runtimes`, which makes, starts, lists and removes the VMs and runs scripts in them, and the fleet that runs
+GitHub's jobs in them. **No VM with a Windows in it has run yet**, so no job has either.
 
 **What the host needs**
 - Windows 10 or 11 Pro, Enterprise or Education, or Windows Server, with Hyper-V and its PowerShell module. Windows Home has no Hyper-V.
@@ -61,8 +62,8 @@ makes, starts, lists and removes the VMs and runs scripts in them. **No fleet us
 - Memory for each VM as long as it runs, and a base disk with an installed Windows.
 
 **Provider interface**
-- The methods of `HyperVMachines` are those of the `Runtime` trait, and it passes the shared conformance suite through an adapter in its tests. It becomes a
-  `Runtime` with a `RuntimeId` of its own in step 2. That id reaches the config, the RPC and both apps, so it comes when a fleet can use it.
+- `HyperVMachines` is a `Runtime` with the id `hyperV`, and it passes the shared conformance suite. The RPC schema comes from Swift, which has no such id. Clients
+  get it as an unknown runtime, which both sides of the protocol pass on as text.
 - Everything goes through Windows PowerShell: the Hyper-V module for the VMs, and PowerShell Direct for scripts in them, which needs no network and no SSH.
   Calling Hyper-V's own API would need unsafe code.
 - The scripts are fixed texts in `crates/kinhin-runtimes/src/hyperv/scripts/`. Names, paths, the password and the script for the VM go beside them as JSON on
@@ -76,7 +77,16 @@ makes, starts, lists and removes the VMs and runs scripts in them. **No fleet us
 - `Remove-VM` leaves the disk, so the folder of the VM goes after it. What a crash leaves is a stopped VM, which gets its settings again or is removed, or a folder
   without a VM, which `sweep_leftovers` removes once it is old enough.
 
-**Building images** (step 3, design only)
+**In a fleet**
+- `hyperv:` in the config names the base disk and the size. Only the Rust loader knows it, and only on Windows.
+- The password of the Windows in the VMs is with the tokens, as `hyperv:guest`. `kinhin auth set --hyperv` stores it in this process, not through the daemon, whose
+  method for tokens knows only forges and webhooks. Every script reads it anew, so a fleet that runs needs no restart.
+- The runner starts as a scheduled task in the VM, because what a PowerShell Direct session starts may end with it. The task has no limit on its time and runs as the
+  same user without a password (S4U). The JIT config goes through a file that is deleted before the runner starts.
+- A VM takes all its memory, so the pool never has more VMs than fit, and it does not borrow from others.
+- Refused by name: other forges, several runners in a VM, `runner_sandbox`, `strict`. Benchmarks, tasks and `kinhin image` do not know these VMs.
+
+**Building images** (step 4, design only)
 1. The user gives a Windows ISO and says which edition. kinhin does not download or hand out Windows.
 2. kinhin makes a `.vhdx`, unpacks the edition onto it and adds an `unattend.xml`, which skips the questions and makes an administrator with a random
    password. The password is kept with the other [secrets](../../state-format.md#8-secrets), one for each image.
@@ -88,12 +98,12 @@ makes, starts, lists and removes the VMs and runs scripts in them. **No fleet us
 | # | Step | Exit |
 |---|---|---|
 | 1 | The VMs, as above. Written | `hyperv::live` passes on a Windows PC, also with a Windows in the VM |
-| 2 | `RuntimeId`, a `hyperv:` section in the config, routes, budget, doctor, and GitHub's runner with the scripts of the Windows containers | A GitHub job runs in a VM and nothing stays |
-| 3 | Building images | `kinhin image prepare` makes a base disk that step 2 can use |
-| 4 | A switch and rules that keep the VMs off the PC and its network | `strict` runs, and an attack test holds |
+| 2 | `RuntimeId`, a `hyperv:` section in the config, routes, budget, doctor, and GitHub's runner with the scripts of the Windows containers. Written | A GitHub job runs in a VM and nothing stays |
+| 3 | Rules that keep the VMs off the PC and its network | An attack test holds on a Windows 11 Pro PC. Only then `strict` may run |
+| 4 | Building images | `kinhin image prepare` makes a base disk that step 2 can use |
 
 **Not known until somebody tries a VM with a Windows in it**
-- Whether a runner goes on when the PowerShell Direct session that started it ends. If not, a scheduled task in the VM has to start it.
+- Whether the scheduled task starts in a PowerShell Direct session, and goes on when that ends.
 - Whether *Hyper-V Administrators* is enough for all of it. The sources disagree about PowerShell Direct.
 - How long a VM takes until it runs a script, which decides whether warm VMs are needed.
 

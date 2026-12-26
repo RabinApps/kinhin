@@ -5,6 +5,7 @@ mod apple;
 mod config_file;
 mod docker;
 mod downloads;
+mod hyperv;
 mod images;
 mod machine;
 #[cfg(not(target_os = "linux"))]
@@ -41,7 +42,7 @@ use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::{ContainerTool, HostAgent};
+use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent};
 use kinhin_schema::rpc::{DoctorReplyCheck, SetupProblem};
 use tokio::task::{JoinError, spawn_blocking};
 
@@ -100,6 +101,9 @@ pub enum SetupError {
     /// No token is stored for any of its accounts.
     #[error("no account has a token in {0} — run `kinhin auth list`, then `kinhin auth set --account NAME`")]
     NoToken(&'static str),
+    /// The config runs jobs in Hyper-V VMs, and nobody can sign in to them.
+    #[error("the password of the Windows in the Hyper-V VMs is not stored — run `kinhin auth set --hyperv`")]
+    NoGuestPassword,
     /// The stored tokens cannot be read.
     #[error(transparent)]
     Credentials(#[from] CredentialError),
@@ -124,7 +128,9 @@ impl SetupError {
             Self::Unsupported(_) => SetupProblem::Unsupported,
             Self::NoAccount => SetupProblem::NoAccounts,
             Self::NoToken(_) => SetupProblem::NoToken,
-            Self::Credentials(_) | Self::Connector(_) | Self::Engine(_) | Self::Broken(_) => SetupProblem::Other,
+            Self::NoGuestPassword | Self::Credentials(_) | Self::Connector(_) | Self::Engine(_) | Self::Broken(_) => {
+                SetupProblem::Other
+            }
         }
     }
 }
@@ -155,7 +161,7 @@ impl CategorizedError for SetupError {
             | Self::Invalid(_)
             | Self::Unsupported(_)
             | Self::NoAccount => ErrorCategory::Config,
-            Self::NoToken(_) => ErrorCategory::Auth,
+            Self::NoToken(_) | Self::NoGuestPassword => ErrorCategory::Auth,
             Self::Credentials(error) => error.category(),
             Self::Connector(_) | Self::Engine(_) | Self::Broken(_) => ErrorCategory::Runtime,
         }
@@ -181,6 +187,11 @@ pub trait Outside: Send + Sync {
     /// Runs the Tart VMs that `config` describes, on a Mac. Also when it has none: the runtime then finds and removes what an
     /// earlier config left. `None` on another system.
     fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn VmPhases>>;
+
+    /// Runs the Hyper-V VMs that `config` describes, on Windows. `password` reads the one of the Windows in them. Without
+    /// `hyperv:` it finds and removes what an earlier config left, and is `None` when there never was a VM. `None` on another
+    /// system.
+    fn hyperv_runtime(&self, config: Option<&Config>, password: Arc<GuestPassword>) -> Option<Arc<dyn Runtime>>;
 
     /// What Tart pulled, with the bounds of `tart_cache:` in `config`. `None` without any, and on another system than a
     /// Mac's.
@@ -416,12 +427,14 @@ impl Workshop {
         let (settings, docker) = self.settings(config)?;
         let tokens = self.tokens(config)?;
         tokens.require_one(self.credentials.place())?;
+        tokens.require_guest_password(config)?;
         let outside = Arc::clone(&self.outside);
         let probe = UsageProbe::new();
         Ok(Parts {
             host: self.outside.host_runtime(settings.host_sandbox()),
             settings,
             apple: self.outside.apple_runtime(config),
+            hyperv: self.hyperv(Some(config)),
             tart: self.outside.tart_runtime(config).map(|vms| -> Arc<dyn Runtime> { vms }),
             runtime: self
                 .outside
@@ -555,6 +568,7 @@ mod tests {
     use kinhin_core::log::LogOptions;
     use kinhin_core::os::SystemOs;
     use kinhin_core::paths::Platform;
+    use kinhin_domain::HostOs;
 
     use super::*;
 
@@ -639,6 +653,7 @@ mod tests {
             ),
             (Unsupported(Vec::new()).into(), SetupProblem::Unsupported),
             (SetupError::NoToken("the token file"), SetupProblem::NoToken),
+            (SetupError::NoGuestPassword, SetupProblem::Other),
             (CredentialError::from(unavailable).into(), SetupProblem::Other),
         ] {
             let gap = Gap::from(&error);
@@ -666,6 +681,20 @@ mod tests {
             };
             assert!(is_expected, "{accounts:?}: {found:?}");
         }
+    }
+
+    #[test]
+    fn the_password_of_the_vms_is_only_needed_with_vms() {
+        let platform = Platform::MacOs;
+        let locked = Tokens {
+            read: Box::new(move |_| Err(StoreError::Unavailable { platform }.into())),
+            accounts: Vec::new(),
+        };
+        let hyperv = "hyperv: {image: 'C:\\base.vhdx'}";
+        let config = |more| crate::doctor::tests::config_with(HostOs::Windows, "", more);
+        let error = locked.require_guest_password(&config(hyperv)).unwrap_err();
+        assert!(error.to_string().contains("cannot keep tokens"), "{error}");
+        locked.require_guest_password(&config("docker: {image: ci}")).unwrap();
     }
 
     #[test]

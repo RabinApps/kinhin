@@ -136,6 +136,7 @@ impl Bench {
                 let runtime = self.guests.tart().ok_or_else(|| of_a_mac("Tart VMs"));
                 runtime.map(Place::Vm)
             }
+            RuntimeId::HyperV => Err("kinhin has no benchmarks for Hyper-V VMs yet".to_owned()),
             RuntimeId::Host => HostPlace::new(self, scratch).map(Place::Host),
         }
     }
@@ -149,6 +150,7 @@ impl Bench {
             RuntimeId::Tart => &self.config.image.name,
             RuntimeId::AppleContainer => container.map_or(LINUX_IMAGE, String::as_str),
             RuntimeId::Docker => docker.map_or(LINUX_IMAGE, String::as_str),
+            RuntimeId::HyperV => self.config.hyperv.as_ref().map_or("", |hyperv| &hyperv.image),
             RuntimeId::Host => "host",
         }
     }

@@ -22,6 +22,7 @@ mod healer;
 mod healing;
 mod held;
 mod host;
+mod hyperv;
 mod images;
 mod outside;
 mod own_tokens;

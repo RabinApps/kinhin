@@ -1,4 +1,4 @@
-//! The scripts for Windows containers. Swift has none, so there is no golden file; on Windows they also run, in the Windows
+//! The scripts for Windows containers and VMs. Swift has none, so there is no golden file; on Windows they also run, in the Windows
 //! PowerShell that the images have.
 
 #[cfg(windows)]
@@ -12,6 +12,11 @@ use crate::request::{Case, strings};
 impl Case {
     fn in_windows(&self) -> Result<String, BootstrapError> {
         let script = self.build(RegistrationGuest::WindowsContainer)?;
+        Ok(script.expose().clone())
+    }
+
+    fn in_vm(&self) -> Result<String, BootstrapError> {
+        let script = self.build(RegistrationGuest::HyperVVm)?;
         Ok(script.expose().clone())
     }
 }
@@ -63,21 +68,34 @@ fn a_runner_of_a_scale_set_only_starts() {
 }
 
 #[test]
-fn what_windows_containers_cannot_do_is_refused() {
-    let not_ported = |forge| BootstrapError::NotPorted {
-        forge,
-        guest: RegistrationGuest::WindowsContainer,
-    };
+fn what_guests_with_windows_cannot_do_is_refused() {
+    let not_ported = |forge, guest| BootstrapError::NotPorted { forge, guest };
+    for (case, forge) in [(Case::default(), ForgeId::Gitea), (Case::gitlab(), ForgeId::GitLab)] {
+        let container = RegistrationGuest::WindowsContainer;
+        assert_eq!(case.in_windows(), Err(not_ported(forge, container)));
+        assert_eq!(case.in_vm(), Err(not_ported(forge, RegistrationGuest::HyperVVm)));
+    }
     let sandboxed = Case {
         sandbox: true,
         ..Case::github()
     };
-    for (case, error) in [
-        (Case::default(), not_ported(ForgeId::Gitea)),
-        (Case::gitlab(), not_ported(ForgeId::GitLab)),
-        (Case::two_of_a_scale_set(), BootstrapError::WindowsContainerShares),
-        (sandboxed, BootstrapError::WindowsContainerShares),
-    ] {
-        assert_eq!(case.in_windows(), Err(error));
+    for case in [Case::two_of_a_scale_set(), sandboxed] {
+        assert_eq!(case.in_windows(), Err(BootstrapError::WindowsGuestShares));
+        assert_eq!(case.in_vm(), Err(BootstrapError::WindowsGuestShares));
+    }
+}
+
+/// All but the start is the same. What a session starts can end with it.
+#[test]
+fn in_a_vm_the_runner_is_a_task() {
+    for case in [Case::github(), Case::scale_set()] {
+        let (container, vm) = (case.in_windows().unwrap(), case.in_vm().unwrap());
+        let start = vm.find("# This script runs in a session").unwrap();
+        assert!(container.starts_with(&vm[..start]), "{vm}");
+        assert!(
+            vm.contains("Start-ScheduledTask") && !vm.contains("Start-Process"),
+            "{vm}"
+        );
+        assert!(container.contains("Start-Process") && !container.contains("ScheduledTask"));
     }
 }

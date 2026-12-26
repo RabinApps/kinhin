@@ -8,6 +8,7 @@ use crate::containers::Container;
 use crate::docker::Docker;
 use crate::error::{ConfigError, Result};
 use crate::findings::Findings;
+use crate::hyperv::HyperV;
 use crate::value::{double, isolation, listed};
 use crate::{suggestion, written};
 
@@ -37,6 +38,36 @@ pub struct Route {
     pub isolation: Option<IsolationMode>,
 }
 
+/// The sections that `runtimes:` can name.
+#[derive(Clone, Copy)]
+pub(crate) struct Sections<'a> {
+    pub(crate) container: Option<&'a Container>,
+    pub(crate) docker: Option<&'a Docker>,
+    pub(crate) hyperv: Option<&'a HyperV>,
+}
+
+impl Sections<'_> {
+    fn has_docker(self) -> bool {
+        self.docker.is_some_and(|docker| docker.enabled)
+    }
+
+    fn has_hyperv(self) -> bool {
+        self.hyperv.is_some_and(|hyperv| hyperv.enabled)
+    }
+
+    /// Where a job runs when neither a route nor `runtimes.default` says so.
+    fn usual(self, host: &HostFacts) -> RuntimeId {
+        let takes_over = self.has_hyperv() && !self.has_docker();
+        // Also when it is off: then that is the problem, not a section that nobody wants.
+        let is_alone = self.hyperv.is_some() && self.docker.is_none();
+        if RuntimeId::HyperV.is_available(host) && (takes_over || is_alone) {
+            RuntimeId::HyperV
+        } else {
+            RuntimeId::platform_default(host)
+        }
+    }
+}
+
 /// A route whose runtime has not been looked up.
 struct NamedRoute<'a> {
     pattern: &'a str,
@@ -45,12 +76,7 @@ struct NamedRoute<'a> {
 }
 
 /// Reads `runtimes:`. It can only name what the other sections configure.
-pub(crate) fn read(
-    written: &written::Runtimes,
-    container: Option<&Container>,
-    docker: Option<&Docker>,
-    host: &HostFacts,
-) -> Result<Runtimes> {
+pub(crate) fn read(written: &written::Runtimes, sections: Sections<'_>, host: &HostFacts) -> Result<Runtimes> {
     let budget = written
         .budget
         .iter()
@@ -66,8 +92,8 @@ pub(crate) fn read(
         }
     }
     let routes = read_routes(written.routes.as_deref().unwrap_or_default(), host.os)?;
-    let platform_default = RuntimeId::platform_default(host);
-    let default = written.default.as_deref().unwrap_or(platform_default.as_str());
+    let usual = sections.usual(host);
+    let default = written.default.as_deref().unwrap_or(usual.as_str());
     let names = budget
         .keys()
         .copied()
@@ -77,19 +103,22 @@ pub(crate) fn read(
     let by_name = names
         .collect::<BTreeSet<&str>>()
         .into_iter()
-        .map(|name| Ok((name, find_runtime(name)?)))
+        .map(|name| Ok((name, find_runtime(name, host)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     let references = |runtime: RuntimeId| by_name.values().any(|other| *other == runtime);
     if written.default.as_deref() == Some(RuntimeId::Host.as_str()) {
         invalid!("runtimes.default cannot be 'host' — host execution is opt-in per route (with consent: true)");
     }
-    if references(RuntimeId::AppleContainer) && container.is_none() {
+    if references(RuntimeId::AppleContainer) && sections.container.is_none() {
         invalid!(
             "runtimes routes reference 'appleContainer' but no container: section is configured (it needs an image)"
         );
     }
-    if references(RuntimeId::Docker) && docker.is_none() {
+    if references(RuntimeId::Docker) && sections.docker.is_none() {
         invalid!("runtimes routes reference 'docker' but no docker: section is configured (it needs an image)");
+    }
+    if references(RuntimeId::HyperV) && RuntimeId::HyperV.is_available(host) && sections.hyperv.is_none() {
+        invalid!("runtimes routes reference 'hyperV' but no hyperv: section is configured (it needs an image)");
     }
     // `by_name` has every name there is.
     let budget = by_name
@@ -104,13 +133,13 @@ pub(crate) fn read(
     });
     let tart_enabled = written.tart.as_ref().and_then(|tart| tart.enabled);
     let runtimes = Runtimes {
-        default: by_name.get(default).copied().unwrap_or(platform_default),
+        default: by_name.get(default).copied().unwrap_or(usual),
         budget: budget.collect(),
         routes: routes.collect(),
         tart_enabled: tart_enabled.unwrap_or(RuntimeId::Tart.is_available(host)),
         borrow_idle: written.borrow_idle.unwrap_or(false),
     };
-    check_enabled(&runtimes, container, docker)?;
+    check_enabled(&runtimes, sections, host)?;
     let total: f64 = runtimes.budget.values().sum();
     if total > 1.0001 {
         invalid!("runtimes.budget weights sum to {total:.2} — the total must be <= 1.0");
@@ -118,9 +147,16 @@ pub(crate) fn read(
     Ok(runtimes)
 }
 
-fn find_runtime(name: &str) -> Result<RuntimeId> {
+fn find_runtime(name: &str, host: &HostFacts) -> Result<RuntimeId> {
     RuntimeId::from_raw(name).ok_or_else(|| {
-        let known = || RuntimeId::ALL.iter().map(|runtime| runtime.as_str());
+        // Another host says what Swift says, which has no Hyper-V.
+        let has_hyperv = RuntimeId::HyperV.is_available(host);
+        let known = || {
+            let known = RuntimeId::ALL
+                .iter()
+                .filter(|runtime| has_hyperv || **runtime != RuntimeId::HyperV);
+            known.map(|runtime| runtime.as_str())
+        };
         let hint = suggestion::hint(name, known());
         ConfigError::Invalid(format!(
             "runtimes: unknown runtime '{name}'{hint} (known: {})",
@@ -131,10 +167,15 @@ fn find_runtime(name: &str) -> Result<RuntimeId> {
 
 /// Some runtime has to take jobs, and so has each one that a job is sent to. A share of the budget for one that takes
 /// none is ignored.
-fn check_enabled(runtimes: &Runtimes, container: Option<&Container>, docker: Option<&Docker>) -> Result<()> {
+fn check_enabled(runtimes: &Runtimes, sections: Sections<'_>, host: &HostFacts) -> Result<()> {
+    let container = sections.container;
     let container_enabled = container.is_some_and(|container| container.enabled_pools().next().is_some());
-    let docker_enabled = docker.is_some_and(|docker| docker.enabled);
-    if !(runtimes.tart_enabled || container_enabled || docker_enabled) {
+    let (docker_enabled, hyperv_enabled) = (sections.has_docker(), sections.has_hyperv());
+    let can_have_hyperv = RuntimeId::HyperV.is_available(host);
+    if can_have_hyperv && !(docker_enabled || hyperv_enabled) {
+        invalid!("every pool is disabled — keep docker or hyperv enabled");
+    }
+    if !(runtimes.tart_enabled || container_enabled || docker_enabled || can_have_hyperv) {
         invalid!("every pool is disabled — keep at least one of runtimes.tart, container or docker enabled");
     }
     let is_used = |runtime| runtimes.default == runtime || runtimes.routes.iter().any(|route| route.runtime == runtime);
@@ -145,6 +186,11 @@ fn check_enabled(runtimes: &Runtimes, container: Option<&Container>, docker: Opt
             "container.enabled is false or every container pool is disabled",
         ),
         (RuntimeId::Docker, docker_enabled, "docker.enabled is false"),
+        (
+            RuntimeId::HyperV,
+            hyperv_enabled || !can_have_hyperv,
+            "hyperv.enabled is false",
+        ),
         (RuntimeId::Tart, runtimes.tart_enabled, "runtimes.tart.enabled is false"),
     ] {
         if !enabled && is_used(runtime) {
@@ -227,25 +273,39 @@ fn read_route(written: &written::Route, os: HostOs) -> Result<NamedRoute<'_>> {
 /// Refuses what this host cannot run. Without `runtimes:`, a host that has no Tart runs jobs in Docker.
 pub(crate) fn for_host(
     runtimes: Option<Runtimes>,
-    container: Option<&Container>,
-    docker: Option<&Docker>,
+    sections: Sections<'_>,
     host: &HostFacts,
     findings: &mut Findings,
 ) -> Option<Runtimes> {
+    let noun = host.os.noun();
+    let has_hyperv = RuntimeId::HyperV.is_available(host);
+    if sections.hyperv.is_some() && !has_hyperv {
+        findings.add(format!("hyperv: is Windows only — remove it on a {noun}"));
+    }
     if RuntimeId::Tart.is_available(host) {
+        let routes = runtimes.iter().flat_map(|runtimes| &runtimes.routes);
+        let mut used = routes
+            .map(|route| route.runtime)
+            .chain(runtimes.as_ref().map(|runtimes| runtimes.default));
+        if used.any(|runtime| runtime == RuntimeId::HyperV) {
+            findings.add(format!("runtimes: 'hyperV' is Windows only — a {noun} runs 'tart'"));
+        }
         return runtimes;
     }
-    let noun = host.os.noun();
-    if container.is_some() {
+    if sections.container.is_some() {
         findings.add(format!("container: is Mac only — use a docker: section on a {noun}"));
     }
-    if !docker.is_some_and(|docker| docker.enabled) {
+    if has_hyperv && !(sections.has_docker() || sections.has_hyperv()) {
+        findings.add(format!(
+            "a {noun} runs jobs in Docker or in Hyper-V VMs — add a docker: or a hyperv: section with an image"
+        ));
+    } else if !has_hyperv && !sections.has_docker() {
         findings.add(format!(
             "a {noun} runs jobs in Docker — add a docker: section with an image"
         ));
     }
     let runtimes = runtimes.unwrap_or(Runtimes {
-        default: RuntimeId::Docker,
+        default: sections.usual(host),
         budget: BTreeMap::new(),
         routes: Vec::new(),
         tart_enabled: false,
@@ -255,8 +315,14 @@ pub(crate) fn for_host(
     let tart = runtimes.tart_enabled.then_some(RuntimeId::Tart);
     let mut used = [runtimes.default].into_iter().chain(routed).chain(tart);
     if let Some(missing) = used.find(|runtime| !runtime.is_available(host)) {
+        let place = if missing == RuntimeId::HyperV { "Windows" } else { "Mac" };
+        let runs = if has_hyperv {
+            "'docker' and 'hyperV'"
+        } else {
+            "'docker'"
+        };
         findings.add(format!(
-            "runtimes: '{}' is Mac only — a {noun} runs 'docker'",
+            "runtimes: '{}' is {place} only — a {noun} runs {runs}",
             missing.as_str()
         ));
     }

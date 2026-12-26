@@ -313,9 +313,15 @@ impl Settings {
             .on(RuntimeId::AppleContainer)
             .filter(|pool| pool.is_enabled)
             .partition(|pool| pool.widened.is_some());
+        let hyperv = self
+            .pools
+            .on(RuntimeId::HyperV)
+            .find_map(|pool| pool.widened.as_deref());
+        let hyperv = hyperv.map(Refusal::widened);
         // Where strict starts nothing, whichever account asks.
         let mut closed = BTreeSet::new();
         closed.extend(docker.as_ref().map(|_| RuntimeId::Docker));
+        closed.extend(hyperv.as_ref().map(|_| RuntimeId::HyperV));
         closed.extend(widened.first().filter(|_| sound.is_empty()).map(|pool| pool.runtime));
         let has_container = refusals
             .places
@@ -357,7 +363,8 @@ impl Settings {
                 refusals.entries.push((pool.container_key(), Refusal::widened(reason)));
             }
             let docker = docker.map(|refusal| ("docker".to_owned(), refusal));
-            refusals.entries.extend(docker);
+            let hyperv = hyperv.map(|refusal| ("hyperv".to_owned(), refusal));
+            refusals.entries.extend(docker.into_iter().chain(hyperv));
         }
         refusals.widened = widened.into_iter().filter_map(|pool| pool.name.clone()).collect();
         refusals.entries.extend(partial);

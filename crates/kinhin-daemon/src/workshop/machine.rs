@@ -22,7 +22,7 @@ use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_images::{AppleImages, BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
 use kinhin_runtimes::{
-    ContainerSandbox, ContainerTool, DockerRuntime, DockerSettings, Host, HostAgent, HostAgentInstaller,
+    ContainerSandbox, ContainerTool, DockerRuntime, DockerSettings, GuestPassword, Host, HostAgent, HostAgentInstaller,
     HostAgentSource, HostRuntime, HostSettings, Launcher, SwapGate, system_interfaces,
 };
 use kinhin_schema::rpc::DoctorReplyCheck;
@@ -166,6 +166,10 @@ impl Outside for ThisMachine {
 
     fn tart_runtime(&self, config: &Config) -> Option<Arc<dyn VmPhases>> {
         self.vms_on(self.facts.os, config)
+    }
+
+    fn hyperv_runtime(&self, config: Option<&Config>, password: Arc<GuestPassword>) -> Option<Arc<dyn Runtime>> {
+        self.hyperv_on(self.facts.os, config, password)
     }
 
     fn pulled_images(&self, config: &Config) -> Option<Arc<dyn BoundedCache>> {

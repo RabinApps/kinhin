@@ -14,6 +14,7 @@ each job between them.
 | **Tart**            | macOS jobs, or Linux jobs on a [Linux base](#tart-linux-vms) | One VM per runner (linked clone)             |
 | **apple/container** | Linux jobs                                                   | One lightweight microVM per runner container |
 | **Docker**          | Linux jobs ([Windows jobs](#windows-containers) on Windows)  | Containers in your provider's shared VM      |
+| **Hyper-V**         | [Windows jobs](#hyper-v-vms) on a Windows PC                 | One VM per runner                            |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
 ## Which runtimes each host has
@@ -626,6 +627,45 @@ RUN $url = 'https://github.com/actions/runner/releases/download/v{0}/actions-run
 ```
 
 Build it again at least once a month: GitHub refuses runners that are too old.
+
+#### Hyper-V VMs
+
+> Only in the Rust engine, which is not released, and new there. Hyper-V makes and removes the VMs in our tests, but
+> nobody has run one with a Windows in it yet, nor a job.
+
+On a Windows PC, a `hyperv:` section runs each job in a VM of its own, with a full Windows. The VM stores only what
+differs from a base disk, and is removed with the job:
+
+```yaml
+isolation: shared # strict refuses Hyper-V VMs
+hyperv:
+  image: 'C:\VMs\windows.vhdx' # the base disk
+  user: Administrator # who scripts and jobs run as in the VM
+  switch: Default Switch
+  cpus: 4
+  memory_gb: 8
+  max_slots: 2
+```
+
+You need an x64 PC with Windows 10 or 11 Pro, Enterprise or Education, or with Windows Server, and Hyper-V turned on with
+its management tools. Add the user that runs kinhin to the group **Hyper-V Administrators**, then sign out and in again.
+Windows Server has no **Default Switch**: make a switch and name it in `switch`.
+
+- **Base disk.** kinhin makes none yet. Install Windows in a generation 2 VM, give an administrator a password, shut it down
+  and use its `.vhdx`. Nothing may change that file while a VM runs from it. With GitHub's runner in `C:\actions-runner`,
+  jobs start faster; without it, each VM downloads and checks the newest one.
+- **Password.** Store the one of `user` with `kinhin auth set --hyperv`. It never goes into the config file. The fleet does
+  not start without it.
+- **Isolation.** A job shares no kernel with the PC, but it can reach the PC's network. That is why `strict` refuses these
+  VMs.
+- **Forge.** GitHub only, with one runner in each VM. Other forges, `runners_per_vm` above 1 and `runner_sandbox` are
+  refused by name.
+- **Labels.** The runners have `windows`, `x64` and `kinhin-hyperv`, and the fleet `labels:` without `macos`, `linux` and
+  `arm64`. `fleet_labels: false` leaves those of the fleet out. A job opts in with `runs-on: [kinhin-hyperv]`.
+- **With Docker.** Jobs go to Docker when the config has both. A [route](#per-repo-and-per-workflow-routing) to `hyperV` or
+  `runtimes.default: hyperV` changes that.
+- **Size.** All the memory of a VM is taken while it runs, so kinhin never starts more than fit, whatever `max_slots` says.
+  `min_idle` keeps VMs ready for the next job.
 
 ### Start at login
 

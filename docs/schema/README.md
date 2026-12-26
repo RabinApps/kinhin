@@ -27,7 +27,8 @@ The Rust daemon sends a config in this form (`Shown::read` in `crates/kinhin-con
 differently, such as `1.10`, is the text `1.10`.
 
 The Rust loader also accepts `docker.platform: windows/amd64`, which the schema and the Swift loader refuse
-([Windows containers](../runtimes.md#windows-containers)).
+([Windows containers](../runtimes.md#windows-containers)), and on Windows a `hyperv:` section and the runtime `hyperV`
+([Hyper-V VMs](../runtimes.md#hyper-v-vms)).
 
 The patterns are ECMA-262 regular expressions with the Unicode flag (`\p{L}`) and use lookahead.
 

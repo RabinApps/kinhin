@@ -62,8 +62,16 @@ fn pool(os: HostOs, config: &Config) -> Option<Pool> {
         },
         disk_gb: sized(None, DISK_PER_VM_GB),
     });
+    let hyperv = config.enabled_hyperv().filter(|_| os == HostOs::Windows);
+    let hyperv = hyperv.map(|hyperv| Pool {
+        runtime: RuntimeId::HyperV,
+        cpus: hyperv.cpus,
+        memory_gb: hyperv.memory_gb,
+        max: hyperv.max_slots,
+        disk_gb: sized(None, DISK_PER_VM_GB),
+    });
     let default = config.runtimes.as_ref().map(|runtimes| runtimes.default);
-    let mut pools: Vec<_> = apple.into_iter().chain(docker).chain(tart).collect();
+    let mut pools: Vec<_> = apple.into_iter().chain(docker).chain(tart).chain(hyperv).collect();
     pools.sort_by_key(|pool| default.is_some_and(|default| pool.runtime != default));
     pools.into_iter().next()
 }

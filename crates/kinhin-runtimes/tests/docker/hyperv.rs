@@ -5,17 +5,15 @@ mod live;
 #[cfg(windows)]
 mod powershell;
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use kinhin_domain::{
-    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, RegistrationRequest, RepoRoute,
-    Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult,
+    CacheAccess, HostOs, InstanceNaming, InstanceState, IsolationMode, RepoRoute, Runtime, RuntimeError, RuntimeHealth,
+    Secret, ShellResult, Timestamp,
 };
 use kinhin_runtimes::{Error, GuestAccount, HYPERV_NOT_STRICT, HyperVMachines, HyperVSettings};
 use kinhin_testkit::runtime::conformance::{
@@ -109,7 +107,7 @@ impl Pc {
         bench.log = bench.services.log.clone();
         let guest = GuestAccount {
             user: "kinhin".to_owned(),
-            password: Secret::new(PASSWORD.to_owned()),
+            password: Arc::new(|| Ok(Some(Secret::new(PASSWORD.to_owned())))),
         };
         let mut settings = HyperVSettings::new(PathBuf::from("base disk.vhdx"), PathBuf::from("machines"), guest);
         settings.powershell.clone_from(&bench.settings.binary);
@@ -141,68 +139,13 @@ impl Pc {
     }
 }
 
-/// The machines as the runtime that they become, for the shared suite.
-struct AsRuntime(HyperVMachines);
+/// The VMs of a PC on which nobody asks for anything.
+pub fn machines() -> HyperVMachines {
+    Pc::new().machines()
+}
 
-#[async_trait]
-impl Runtime for AsRuntime {
-    /// They have none of their own yet, and the suite does not ask.
-    fn id(&self) -> RuntimeId {
-        panic!("Hyper-V has no id yet")
-    }
-
-    async fn health(&self) -> RuntimeHealth {
-        self.0.health().await
-    }
-
-    async fn provision(
-        &self,
-        id: &InstanceId,
-        route: &RepoRoute,
-        cancel: &CancellationToken,
-    ) -> Result<(), RuntimeError> {
-        self.0.provision(id, route, cancel).await
-    }
-
-    async fn await_ready(
-        &self,
-        id: &InstanceId,
-        timeout: Duration,
-        cancel: &CancellationToken,
-    ) -> Result<Option<String>, RuntimeError> {
-        self.0.await_ready(id, timeout, cancel).await
-    }
-
-    async fn exec_registration(
-        &self,
-        id: &InstanceId,
-        _ip: Option<&str>,
-        script: Secret<String>,
-        timeout: Duration,
-        cancel: &CancellationToken,
-    ) -> Result<ShellResult, RuntimeError> {
-        self.0.exec_registration(id, script, timeout, cancel).await
-    }
-
-    async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
-        self.0.existing_instance_ids().await
-    }
-
-    async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
-        self.0.state(id).await
-    }
-
-    async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
-        self.0.states(ids).await
-    }
-
-    async fn registration_script(&self, _request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
-        panic!("Hyper-V has no registration yet")
-    }
-
-    async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
-        self.0.teardown(id).await
-    }
+fn now() -> Timestamp {
+    Timestamp::from_unix_seconds(1_797_000_000.0).unwrap()
 }
 
 fn shared() -> RepoRoute {
@@ -219,7 +162,7 @@ async fn it_does_what_every_runtime_does() {
     let pc = Pc::new();
     let (first, second) = (id("kinhin-a"), id("kinhin-b"));
     let subject = Subject {
-        runtime: &AsRuntime(pc.machines()),
+        runtime: &pc.machines(),
         route: &shared(),
         ids: [&first, &second],
     };
@@ -244,7 +187,7 @@ async fn without_hyper_v_nothing_reads_as_gone() {
         ),
         (&elsewhere, "Hyper-V VMs only run on a Windows PC"),
     ] {
-        let runtime = AsRuntime(pc.machines());
+        let runtime = pc.machines();
         let (first, second) = (id("kinhin-a"), id("kinhin-b"));
         let subject = Subject {
             runtime: &runtime,
@@ -256,7 +199,7 @@ async fn without_hyper_v_nothing_reads_as_gone() {
             panic!("not broken");
         };
         assert!(said.contains(why), "{said}");
-        let swept = pc.machines().sweep_leftovers(Duration::ZERO).await;
+        let swept = pc.machines().sweep_leftovers(Duration::ZERO, now()).await;
         assert!(swept.unwrap_err().to_string().contains(why));
     }
 }
@@ -343,7 +286,7 @@ async fn secrets_go_over_standard_input_and_not_in_the_script() {
     pc.bench.docker.put_container(id.as_str(), true);
     let script = Secret::new("$token = 'geheim é'".to_owned());
     let ran = pc.machines();
-    let ran = ran.exec_registration(&id, script, Duration::from_secs(9), &cancel);
+    let ran = ran.exec_registration(&id, None, script, Duration::from_secs(9), &cancel);
     assert!(ran.await.unwrap().succeeded());
     let call = pc.bench.docker.calls().pop().unwrap();
     assert_eq!(call.timeout, Duration::from_secs(9));
@@ -495,16 +438,36 @@ async fn disks_without_a_vm_are_swept() {
         ],
     });
     let pc = Pc::listing(&listing);
-    pc.machines().sweep_leftovers(Duration::from_mins(10)).await.unwrap();
+    pc.machines()
+        .sweep_leftovers(Duration::from_mins(10), now())
+        .await
+        .unwrap();
     let requests = pc.requests();
     assert_eq!(pc.verbs(), ["list", "remove"]);
     assert_eq!(requests[1].1["name"], "kinhin-old");
 
     let pc = Pc::listing(&listing);
     pc.bench.docker.always("-Command", failure("the disk is in use"));
-    let swept = pc.machines().sweep_leftovers(Duration::from_mins(10)).await;
+    let swept = pc.machines().sweep_leftovers(Duration::from_mins(10), now()).await;
     assert_eq!(
         swept.unwrap_err().to_string(),
         "hyper-v: removing the VM failed: the disk is in use"
     );
+}
+
+#[tokio::test]
+async fn a_script_reads_the_password_anew() {
+    let mut pc = Pc::new();
+    let id = id("kinhin-a");
+    let run = async |pc: &Pc| {
+        let (script, cancel) = (Secret::new("exit 0".to_owned()), CancellationToken::new());
+        let machines = pc.machines();
+        let ran = machines.exec_registration(&id, None, script, Duration::from_mins(1), &cancel);
+        ran.await.unwrap_err().to_string()
+    };
+    pc.settings.guest.password = Arc::new(|| Ok(None));
+    assert!(run(&pc).await.contains("kinhin auth set --hyperv"));
+    pc.settings.guest.password = Arc::new(|| Err("the store is locked".to_owned()));
+    assert!(run(&pc).await.ends_with("cannot be read: the store is locked"));
+    assert!(pc.requests().is_empty());
 }

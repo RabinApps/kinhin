@@ -29,7 +29,7 @@ use kinhin_domain::{
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::{ContainerTool, HostAgent};
+use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent};
 use kinhin_schema::rpc::{DoctorReplyCheck, FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
 use kinhin_testkit::control::FakeError;
@@ -93,6 +93,10 @@ pub struct TestOutside {
     pub images: Mutex<Option<ThisMachine>>,
     /// Has those that a test is not about, for the doctor.
     pub spare: OnceLock<ThisMachine>,
+    /// The password of the Windows in the VMs, as the last runtime for them could read it.
+    pub guest_password: Mutex<Option<Secret<String>>>,
+    /// The VMs of Hyper-V, on Windows.
+    pub hyperv: Mutex<Option<Arc<FakeRuntime>>>,
     /// The VMs of Tart, on a Mac.
     pub vms: Mutex<Option<Arc<FakeRuntime>>>,
     /// The tools that have containers.
@@ -227,6 +231,13 @@ impl Outside for TestOutside {
     fn tart_runtime(&self, _config: &Config) -> Option<Arc<dyn VmPhases>> {
         let vms = self.vms.lock().unwrap().clone();
         vms.map(|vms| -> Arc<dyn VmPhases> { vms })
+    }
+
+    fn hyperv_runtime(&self, _config: Option<&Config>, password: Arc<GuestPassword>) -> Option<Arc<dyn Runtime>> {
+        // A store that cannot be opened is for other tests.
+        *self.guest_password.lock().unwrap() = password().ok().flatten();
+        let machines = self.hyperv.lock().unwrap().clone();
+        machines.map(|machines| -> Arc<dyn Runtime> { machines })
     }
 
     fn pulled_images(&self, _config: &Config) -> Option<Arc<dyn BoundedCache>> {
@@ -540,6 +551,8 @@ impl World {
                 tart: Mutex::default(),
                 pulled: Mutex::default(),
                 downloads: Mutex::default(),
+                guest_password: Mutex::default(),
+                hyperv: Mutex::default(),
                 vms: Mutex::default(),
                 container_tools: Mutex::default(),
                 panics: AtomicBool::new(false),
