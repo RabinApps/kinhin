@@ -1,0 +1,29 @@
+# The jobs of scripts/rust/gitlab-live-test.sh. The variable JOB says which of them a pipeline has.
+default: { tags: [kinhin-docker] }
+passes: { rules: [{ if: '$JOB == "passes"' }], script: ["test -f README.md", "echo it works"] }
+fails: { rules: [{ if: '$JOB == "fails"' }], script: ["exit 3"] }
+long: { rules: [{ if: '$JOB == "long"' }], script: ["sleep 40"] }
+unfit: { rules: [{ if: '$JOB == "unfit"' }], tags: [no-such-label], script: ["echo never"] }
+untagged: { rules: [{ if: '$JOB == "unfit"' }], tags: [], script: ["echo never"] }
+cancelled:
+  rules: [{ if: '$JOB == "cancelled"' }]
+  script: ["sleep 600"]
+  # Longer than kinhin needs to delete a container whose runner has nothing to do.
+  after_script: ["sleep 30", "echo cleaned up"]
+machine:
+  rules: [{ if: '$JOB == "machine"' }]
+  tags: [kinhin-host]
+  script:
+    - test -f README.md
+    - case "$PWD" in */host-instances/*) ;; *) echo "in $PWD"; exit 1 ;; esac
+    - if env | grep -q '^KINHIN_'; then echo "kinhin's variables are here"; exit 1; fi
+    - setsid sleep 600.75 >/dev/null 2>&1 &
+    - sleep 8
+strict:
+  rules: [{ if: '$JOB == "strict"' }]
+  script:
+    - test -f README.md
+    # This machine at its private address, where the server listens too.
+    - if curl -s -m 5 -o /dev/null "$PRIVATE_URL"; then echo "reached $PRIVATE_URL"; exit 1; fi
+    - if env | grep -q '^CI_SERVER_TOKEN='; then echo "the runner's token is here"; exit 1; fi
+    - echo it is shut in
