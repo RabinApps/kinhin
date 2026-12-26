@@ -212,6 +212,16 @@ async fn an_image_for_windows_that_fails_is_not_kept() {
 }
 
 #[tokio::test]
+async fn a_docker_that_disappears_fails_every_step_for_windows() {
+    for step in ["run", "cmd", "{{json .RepoDigests}}", "-i", "stop", "commit"] {
+        let bench = Bench::new();
+        bench.docker.on(step, [Reply::Missing]);
+        let error = failure(&bench, &windows()).await;
+        assert!(error.contains("Failed to launch process"), "{step}: {error}");
+    }
+}
+
+#[tokio::test]
 async fn the_users_script_for_windows_says_why_it_failed() {
     let bench = Bench::new();
     fs::write(bench.disk.path().join("setup.ps1"), "exit 1\n").unwrap();
