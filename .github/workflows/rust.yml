@@ -129,7 +129,10 @@ jobs:
           cargo --version
 
       - name: What this machine has
-        run: docker version && docker info
+        run: |
+          # Some of GitHub's machines come up without it. Nothing happens where it runs.
+          powershell -NoProfile -Command "Start-Service docker"
+          docker version && docker info
 
       - name: Real jobs in an image that kinhin makes
         run: scripts/rust/windows-container-test.sh
