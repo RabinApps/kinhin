@@ -398,8 +398,8 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 | W27 | − | Sleep and wake during a job; `wsl --shutdown`; a full disk | No double runner; the reason is shown | Hand | Ready, by CLI |
 | W28 | − | A wrong or revoked token; the forge away for five minutes | As M23 and M24 | CI, stand-in; Hand | Ready, by CLI |
 
-**Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. Nobody has tried them on a
-Windows PC. Start with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
+**Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. GitHub's Windows Server
+machine does (`Rust` → `Windows containers`), so CI runs the first test on every change. No Windows 10 or 11 PC and no real job has tried them. Start there with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
 runner in it with a wrong token, and removes it.
 
 | # | | Steps | Expected result | Covered by | Now |

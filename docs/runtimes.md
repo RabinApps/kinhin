@@ -578,8 +578,8 @@ register with an `x64` label instead of `arm64`, and you must rebuild the image 
 
 #### Windows containers
 
-> Only in the Rust engine, which is not released, and new there. It has its tests, but no real job has run on a Windows PC
-> yet.
+> Only in the Rust engine, which is not released, and new there. A container and GitHub's runner start on Windows
+> Server in our tests, but no real job has run yet, and nobody has tried Windows 10 or 11.
 
 On a Windows host, `platform: "windows/amd64"` runs jobs in Windows containers instead of Linux ones:
 

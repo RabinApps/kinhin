@@ -144,5 +144,7 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   A runner that inherits the pipes of `docker exec` keeps it open until the job ends.
 - *Found on the way:* GitHub now refuses runners that are more than about a month old. The version that the Rust code falls back to when it cannot read
   the list of releases, 2.325.0, is one of them.
-- *Not tried yet:* any of it on a Windows PC. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54.
+- **GitHub's Windows machine runs it for real**: CI starts a container with Hyper-V isolation, downloads GitHub's runner in it, checks it and asks GitHub with a
+  wrong token, which GitHub refuses. We had expected that a hosted machine could not.
+- *Not tried yet:* a real job, and Windows 10 or 11. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54.
 - *Open:* whether the license of the Windows images allows CI on Windows 10 and 11. Alex reads it that way; the full text has not been checked.
