@@ -399,19 +399,19 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 | W28 | − | A wrong or revoked token; the forge away for five minutes | As M23 and M24 | CI, stand-in; Hand | Ready, by CLI |
 
 **Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. GitHub's Windows Server
-machine does (`Rust` → `Windows containers`), so CI runs the first test on every change. No Windows 10 or 11 PC and no real job has tried them. Start there with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
+machine does (`Rust` → `Windows containers`), so CI runs both tests on every change: `scripts/rust/windows-container-test.sh` makes an image and runs real jobs of a throwaway Gitea, and `windows_live` starts the runners of the other forges. No Windows 10 or 11 PC and no real job of GitHub has tried them. Start there with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
 runner in it with a wrong token, and removes it.
 
 | # | | Steps | Expected result | Covered by | Now |
 |---|---|---|---|---|---|
-| W49 | + | `docker.platform: windows/amd64`, `isolation: shared`, a GitHub repository, a job with `runs-on: [self-hosted, windows, x64]` | Green; `docker inspect` shows the isolation `hyperv`; the container is gone afterwards; back at zero | CI, stand-in; `windows_live`; Hand: a real job | Ready, by CLI; never tried |
+| W49 | + | `docker.platform: windows/amd64`, `isolation: shared`, a GitHub repository, a job with `runs-on: [self-hosted, windows, x64]` | Green; `docker inspect` shows the isolation `hyperv`; the container is gone afterwards; back at zero | CI, stand-in; `windows_live`; a real job of Gitea in `windows-container-test.sh`; Hand: GitHub | Ready, by CLI; passed with Gitea |
 | W50 | + | W49 on Windows 11, on Windows 10 and on Windows Server; with an account for all repositories of an organization, which registers with a JIT config | As W49 | Hand | Ready, by CLI; never tried |
 | W51 | + | `kinhin image prepare --docker` with a `provision_script:`; the same with **Build image…** in the app; then W49 with that image | It builds; no container downloads a runner; the script's tools are there | CI, `windows-container-test.sh`; Hand: the app | Ready |
 | W52 | − | Docker Desktop runs Linux containers; Hyper-V is off; an image that is not there | Each says what is wrong and what to do; no container stays | CI, stand-in: the first. Hand | Ready, by CLI |
-| W53 | − | A job that fails; cancel a long job; end the daemon during a job; no network during the download of the runner | As W24; the job survives the daemon; the runner's failure is in the log | CI, stand-in; Hand | Ready, by CLI |
+| W53 | − | A job that fails; cancel a long job; end the daemon during a job; no network during the download of the runner | As W24; the job survives the daemon; the runner's failure is in the log | CI, stand-in; all but the last with Gitea in `windows-container-test.sh`; Hand | Ready, by CLI |
 | W54 | − | `strict`, a Bitbucket account, `runners_per_vm: 2`, a task in Docker, a benchmark, managed toolchains in the image | Each refused with its reason; nothing starts | CI | Refused |
-| W55 | + | On the Docker card of the app and in the wizard, choose **Windows (amd64)**, and Linux again | The config has the platform and the image of that system; an arm64 PC and other systems do not offer it | CI; Hand | Ready |
-| W56 | + | W49 with a real GitLab, Buildkite and Azure DevOps | As W49 | `windows_live`: the runners start; Hand: a real job | Ready; no real job yet |
+| W64 | + | On the Docker card of the app and in the wizard, choose **Windows (amd64)**, and Linux again | The config has the platform and the image of that system; an arm64 PC and other systems do not offer it | CI; Hand | Ready |
+| W65 | + | W49 with a real GitLab, Buildkite and Azure DevOps | As W49 | `windows_live`: the runners start; Hand: a real job | Ready; no real job yet |
 
 ### 6.5 Host mode
 

@@ -578,8 +578,8 @@ register with an `x64` label instead of `arm64`, and you must rebuild the image 
 
 #### Windows containers
 
-> Only in the Rust engine, which is not released, and new there. A container and GitHub's runner start on Windows
-> Server in our tests, but no real job has run yet, and nobody has tried Windows 10 or 11.
+> Only in the Rust engine, which is not released, and new there. Real jobs from Gitea run on Windows Server in our tests.
+> With the other forges only the start of the runner is tested, and nobody has tried Windows 10 or 11.
 
 On a Windows host with an x64 processor, Docker can run jobs in Windows containers instead of Linux ones. In the app, choose
 **Windows (amd64)** as the platform on the Docker card of **Runtimes**. Or write it in the config file:
