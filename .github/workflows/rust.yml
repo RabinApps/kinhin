@@ -104,7 +104,8 @@ jobs:
           key: ${{ steps.tools.outputs.cache-primary-key }}
 
       - name: Checks, tests and coverage
-        timeout-minutes: 30
+        # Windows takes just under 30 minutes, and some of GitHub's machines are slower.
+        timeout-minutes: 45
         run: bash scripts/rust-check.sh
 
   windows-containers:
