@@ -109,8 +109,7 @@ impl Fleet {
             _ if cancel.is_cancelled() => self.info(id.as_str(), "lifecycle cancelled"),
             Ok(reason) => {
                 self.jobs_over(id, reason == FINISHED);
-                self.update(id, forget_jobs);
-                self.schedule_teardown(id, reason);
+                self.schedule_teardown_after(id, reason, forget_jobs);
             }
             Err(problem) => {
                 self.count_failure(id.as_str(), &problem, Phase::Registration);
