@@ -251,7 +251,11 @@ cargo llvm-cov clean --workspace               # when the gate reports covered c
   what it made. Run it after a change to jobs, containers or state files. It needs Docker and takes about seven minutes;
   as root on Linux it also covers the full disk and `isolation: strict`, which are otherwise skipped with a message. Its
   first lines list the options, such as another server image or a single scenario. After a change to how kinhin talks to
-  the server, run it on Gitea and on Forgejo 11 and 15: 11 has no list of runners.
+  the server, run it on Gitea and on Forgejo 11 and 15: 11 has no list of runners. One scenario sends telemetry to a real
+  OpenTelemetry Collector.
+- `scripts/rust/gitlab-live-test.sh` does the same with a throwaway GitLab, in Docker, under `isolation: strict` and in host
+  mode with the runner that kinhin downloads. Run it after a change to `crates/kinhin-forges/src/gitlab` or to GitLab's
+  scripts in `crates/kinhin-bootstrap`. It needs Linux, root, 5 GB of memory and about ten minutes.
 - `scripts/rust/sandbox-test.sh` attacks the real sandbox for tasks (`crates/kinhin-features/tests/sandbox_live`) with decoys
   that it makes itself. Run it after a change to `crates/kinhin-features/src/sandbox`. It needs Linux and the programs in
   [the guide to tasks](docs/tasks.md#sandboxed-runs-on-linux). Its first lines list the options.

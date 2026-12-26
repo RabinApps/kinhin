@@ -106,7 +106,8 @@ Not checked: the guest firewall together with GitLab, restoring a cache in a lat
 | Runner creation | `POST /user/runners` requires a release that has it (16.0 per the code). |
 | `type=project_type` on group runner lists | GitLab marks it deprecated and scheduled for removal in a future REST version. kinhin uses it on the project list, not the group list, so it is not affected today. |
 | Runner response attributes | `active`, `ip_address`, `version`, `revision`, `platform`, `architecture` are deprecated; moved to the GraphQL `CiRunnerManager`. kinhin should not rely on them. |
-| Jobs listing | `scope` accepts many statuses; `waiting_for_callback` and `canceling` exist on newer releases. kinhin uses only `pending` and `running`. |
+| Jobs listing | `scope` accepts many statuses; `waiting_for_callback` and `canceling` exist on newer releases, and an older one answers 400 to them. The released kinhin uses only `pending` and `running`. The Rust engine also asks for `canceling` from GitLab 17 on: such a job still runs its `after_script`, so its runner is busy. |
+| Token scopes | `manage_runner` does not exist on GitLab 16.11. Such a server needs a token with `api`. |
 
 ## Open notes
 

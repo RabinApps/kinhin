@@ -65,6 +65,29 @@ Results on 2026-12-24, before midnight UTC:
 | `App packages` | First run (`50aaf3eb`) not finished when this was written | The same |
 | `CI` (Swift, `c21cc446`) | Failed, among others `testUninstallAsksStopsTheFleetThenRemovesTheAgent` | Does not run there |
 
+### 3.1 Results on Linux
+
+2026-12-26, on Linux x86_64 with 4 cores and 15 GB of memory, as root, with the code of this commit unless a row names another. **Nothing here counts as a macOS or Windows check:** it shows the engine and the forges, which are the same code, and not what those systems do.
+
+| Check | Result |
+|---|---|
+| `scripts/rust-check.sh` | 4,671 tests passed. The coverage gate named one spot in the new code; with a test for it, the crate `kinhin-bootstrap` passed alone, and the rest was not run again |
+| `scripts/app-check.sh --build` | Passed: 2,038 tests, coverage, a debug build for Linux |
+| `scripts/rust/cross-clippy.sh` for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` | No findings, before the last of the fixes below. It only lints, and runs nothing |
+| `scripts/rust/live-test.sh`, real jobs | Gitea 1.26.4 and Forgejo 15: 19 of 19 each. Forgejo 11: 20 of 20, with the new telemetry scenario. On Gitea one scenario had to be repeated alone, because another check on this machine had stopped its daemon. The scenario that runs for hours was not repeated |
+| Telemetry with a real OpenTelemetry Collector 0.167.0 (new scenario) | Passed over HTTP and gRPC: metrics, a trace and logs of a real job, also those from while the collector hung |
+| `scripts/rust/gitlab-live-test.sh` (new), GitLab CE 19.7.0 | **Failed at first:** a cancelled job lost its container while its `after_script` ran, and stayed `canceling`. Fixed; then every part passed, with a job in host mode |
+| The same, GitLab CE 16.11.10 | Passed. That version ends a cancelled job at once and has no scope `manage_runner`, so the token needs `api` |
+| `kinhin setup repair host-agent`, a real download | GitLab: **installed 19.5.6 at first, although 19.7.0 was the newest.** Fixed; then 19.7.0. Gitea and GitHub could not be tried: the network of this machine does not let them through |
+| `scripts/rust/outside-test.sh`, without the attacks | 5 of 5, after the machine allowed `user_allow_other` for FUSE and had enough free disk |
+| `app/tool/live_setup.sh`, the app's setup against real servers | **Failed at first:** the test expected older texts of the app. The test was updated, then it passed |
+| `app/tool/real_daemon_test.dart`, the app with the real daemon | 54 of 54 |
+| `scripts/app-package-test.sh` | 89 of 89. The packages themselves were not built here, because they have to be built on an older Linux: `App packages` does it |
+
+Found, and open: a GitLab job that is over within seconds makes kinhin log "its runners vanished before they took a job". The job is fine, only the warning is wrong.
+
+Not run again: the attacks of `sandbox-test.sh` and `outside-test.sh`, which passed on 2026-12-25 and 2026-12-26.
+
 ## 4. Machines and preparation
 
 | Machine | Needed for |

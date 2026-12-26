@@ -121,3 +121,16 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   command line and Docker exposing its own mount source — neither crosses the boundary.
   *Note:* strict mode stays refused by name on every host. These tests verify the isolation that mode would build if a
   future release turned it on; they do not turn it on.
+
+### 2026-12-26: a real GitLab, a real collector, and two bugs that no stand-in had shown
+
+- **GitLab runs real jobs with the Rust engine**, versions 19.7.0 and 16.11.10, in Docker, under `strict` and on the machine itself.
+  `scripts/rust/gitlab-live-test.sh` starts a throwaway server and repeats it.
+- **A cancelled job of GitLab now cleans up.** Since version 17 such a job is `canceling` while its `after_script` runs. kinhin asked only for running
+  jobs, took the runner for idle and deleted it, and the job stayed `canceling` for good.
+  *Learned:* the fake server knew only the states we had thought of. An older server answers 400 to a state it does not know, so the question depends on the version.
+- **kinhin takes the newest runner of GitLab, not the one published last.** GitLab publishes fixes for older versions on the same day, and its "latest" was
+  19.5.6 when 19.7.0 was out. The Swift product has both bugs: [swift-bugs.md](swift-bugs.md).
+- **Telemetry reaches a real OpenTelemetry Collector** over HTTP and gRPC, also what was sent while the collector hung.
+- *Not tried yet:* gitlab.com, and Buildkite, Azure DevOps and Bitbucket on their real servers. All results are in the
+  [test plan](macos-windows-test-plan.md#31-results-on-linux).
