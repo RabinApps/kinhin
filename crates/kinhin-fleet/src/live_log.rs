@@ -23,11 +23,17 @@ const TAIL: &str = include_str!("live_log/tail.sh");
 /// The same for a stream after another one: what is in the files already is not printed again.
 const TAIL_AGAIN: &str = concat!("RESUME=1\n", include_str!("live_log/tail.sh"));
 
+/// The two for PowerShell in a Windows container, which has one runner.
+const WINDOWS: &str = include_str!("live_log/tail.ps1");
+const WINDOWS_AGAIN: &str = concat!("$resume = $true\n", include_str!("live_log/tail.ps1"));
+
 /// What prints all output on `runtime`, and what prints only what is new. The machine itself runs no script: its
 /// runtime takes these for `kinhin_runtimes::{HOST_OUTPUT, HOST_OUTPUT_AGAIN}`.
-pub(crate) fn scripts(runtime: RuntimeId) -> (&'static str, &'static str) {
+pub(crate) fn scripts(runtime: RuntimeId, is_windows: bool) -> (&'static str, &'static str) {
     if runtime == RuntimeId::Host {
         ("kinhin-host-output", "kinhin-host-output again")
+    } else if is_windows {
+        (WINDOWS, WINDOWS_AGAIN)
     } else {
         (TAIL, TAIL_AGAIN)
     }

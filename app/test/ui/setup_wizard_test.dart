@@ -389,7 +389,7 @@ void main() {
       await choose(tester, selects.first, 'macOS 14 Sonoma (base)');
       expect((await config()).baseImage?.value, 'ghcr.io/cirruslabs/macos-sonoma-base:latest');
       expect(find.text('Rebuild the Docker image after changing architecture.'), findsOneWidget);
-      await choose(tester, find.byType(AppSelect<bool>), 'amd64 (emulated)');
+      await choose(tester, find.text('arm64 (native)'), 'amd64 (emulated)');
       expect((await config()).docker!.platform, 'linux/amd64');
       expect(find.textContaining('runs under emulation'), findsOneWidget);
       await choose(tester, selects.last, 'Ubuntu 22.04');

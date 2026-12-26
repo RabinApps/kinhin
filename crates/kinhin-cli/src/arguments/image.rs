@@ -91,13 +91,13 @@ pub(crate) struct Prepare {
     /// What to make a Tart image from: a VM on this Mac, or an image in a registry
     #[arg(long, value_name = "NAME")]
     pub(crate) source: Option<String>,
-    /// What to make a Docker image from: a Debian or Ubuntu image
+    /// What to make a Docker image from: a Debian or Ubuntu image, or one with Windows Server Core
     #[arg(long, value_name = "IMAGE", requires = "docker")]
     pub(crate) docker_image: Option<String>,
     /// The name of the new image
     #[arg(long, value_name = "NAME")]
     pub(crate) target: Option<String>,
-    /// linux/arm64 or linux/amd64, with --docker or --container
+    /// linux/arm64 or linux/amd64, with --docker or --container, or windows/amd64 with --docker
     #[arg(long, requires = "for_containers")]
     pub(crate) platform: Option<String>,
     /// A script that runs in the image last

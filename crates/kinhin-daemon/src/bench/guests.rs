@@ -18,7 +18,7 @@ struct GuestsHere {
 /// The Docker that is `configured`, or the usual one for a machine that is `native`. It runs `platform`, if that says one.
 pub(super) fn docker(configured: Option<Docker>, native: LinuxPlatform, platform: Option<LinuxPlatform>) -> Docker {
     let mut docker = configured.unwrap_or_else(|| Docker::new(LINUX_IMAGE.to_owned(), native));
-    docker.platform = platform.unwrap_or(docker.platform);
+    docker.platform = platform.map_or(docker.platform, Into::into);
     docker
 }
 

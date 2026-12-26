@@ -58,7 +58,7 @@ async fn an_image_is_followed_and_made_again() {
     let runner = with_docker(&world);
     let images = world.workshop().0.images().await.unwrap();
     assert_eq!(images.bake.step_timeout.as_secs(), 45 * 60);
-    assert_eq!(images.bake.platform, LinuxPlatform::Arm64);
+    assert_eq!(images.bake.platform, LinuxPlatform::Arm64.into());
     let [followed] = &images.followed[..] else {
         panic!("one image has a base that can move");
     };
@@ -399,7 +399,7 @@ async fn an_image_needs_a_token() {
     let images = world.workshop().0.images().await.unwrap();
     assert_eq!(images.bake.target, "kinhin-ci-linux");
     // That of the machine.
-    assert_eq!(images.bake.platform, LinuxPlatform::Amd64);
+    assert_eq!(images.bake.platform, LinuxPlatform::Amd64.into());
     let cancel = CancellationToken::new();
     let error = images.prepare(&images.bake, &cancel).await.unwrap_err();
     assert!(matches!(error, ImageError::NoCredentials));

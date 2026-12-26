@@ -5,12 +5,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_config::Docker;
-use kinhin_domain::{ForgeId, LinuxPlatform, RuntimeError, ToolchainsConfig};
+use kinhin_domain::{DockerPlatform, ForgeId, LinuxPlatform, RuntimeError, ToolchainsConfig};
 use kinhin_runtimes::{DockerRuntime, Tool};
 use tokio_util::sync::CancellationToken;
 
 use crate::bake::{Bake, COMPONENT};
-use crate::linux::{LinuxScripts, Maker};
+use crate::linux::{Maker, Scripts};
 use crate::updates::docker_image_key;
 use crate::{BaseImage, ImageError, Registry, Workbench, base_image_problem};
 
@@ -24,8 +24,8 @@ pub struct DockerBake {
     pub base: BaseImage,
     /// Its name.
     pub target: String,
-    /// The architecture of what runs in it.
-    pub platform: LinuxPlatform,
+    /// The system and architecture of what runs in it.
+    pub platform: DockerPlatform,
     /// What else is installed.
     pub toolchains: Option<ToolchainsConfig>,
     /// The path of a script that runs last.
@@ -48,7 +48,7 @@ impl DockerBake {
     #[must_use]
     pub fn new(docker: &Docker, limit: Option<i64>) -> Self {
         Self {
-            base: BaseImage::choose(&[docker.base_image.as_deref()]),
+            base: BaseImage::choose_for(docker.platform, &[docker.base_image.as_deref()]),
             target: docker.image.clone(),
             platform: docker.platform,
             toolchains: docker.toolchains.clone(),
@@ -59,6 +59,15 @@ impl DockerBake {
 }
 
 impl DockerBake {
+    /// The architecture of the Linux image.
+    ///
+    /// # Errors
+    /// [`ImageError::Windows`] when it is not one.
+    pub(crate) fn require_linux(&self) -> Result<LinuxPlatform, ImageError> {
+        let platform = self.platform.linux();
+        platform.ok_or_else(|| ImageError::Windows(self.target.clone()))
+    }
+
     /// Why no image can be made from this base.
     pub(crate) fn not_debian(&self) -> String {
         format!(
@@ -105,7 +114,7 @@ impl DockerImages {
             with_docker: false,
             log: &tool.services().log,
         };
-        let scripts = LinuxScripts::gather(bake, maker, forges, &self.bench).await?;
+        let scripts = Scripts::gather(bake, maker, forges, &self.bench).await?;
         let run = Bake {
             tool: &tool,
             order: bake,

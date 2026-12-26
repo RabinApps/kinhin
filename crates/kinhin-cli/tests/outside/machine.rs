@@ -144,9 +144,9 @@ impl Machine {
             max_slots: 1,
             min_idle: 0,
             platform: if cfg!(target_arch = "aarch64") {
-                LinuxPlatform::Arm64
+                LinuxPlatform::Arm64.into()
             } else {
-                LinuxPlatform::Amd64
+                LinuxPlatform::Amd64.into()
             },
             fleet_labels: false,
             enabled: true,

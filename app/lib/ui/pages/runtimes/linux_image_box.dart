@@ -15,10 +15,17 @@ import 'runtime_card.dart';
 import 'save_settings.dart';
 import 'setting_box.dart';
 
-/// What the Linux image of Apple container or Docker is built on.
+/// What the image of Apple container or Docker is built on.
 class LinuxBaseImage extends StatelessWidget {
   /// Creates the field for [runtime], where the file says [baseImage].
-  const LinuxBaseImage(this.runtime, this.baseImage, {super.key, this.label = '', required this.enabled});
+  const LinuxBaseImage(
+    this.runtime,
+    this.baseImage, {
+    super.key,
+    this.label = '',
+    this.catalog = ImageCatalog.linuxContainer,
+    required this.enabled,
+  });
 
   /// Whose image.
   final RuntimeId runtime;
@@ -29,13 +36,16 @@ class LinuxBaseImage extends StatelessWidget {
   /// The label over it.
   final String label;
 
+  /// The images to offer.
+  final ImageCatalog catalog;
+
   /// Whether the user can change it.
   final bool enabled;
 
   @override
   Widget build(BuildContext context) => BaseImageField(
     label: label,
-    catalog: ImageCatalog.linuxContainer,
+    catalog: catalog,
     value: baseImage,
     savedNote: context.t.runtimesPage.image.saved,
     onChanged: enabled
@@ -49,7 +59,7 @@ class LinuxBaseImage extends StatelessWidget {
   );
 }
 
-/// The Linux image of Apple container or Docker: what it is built on, and its build.
+/// The image of Apple container or Docker, a Linux one unless Docker runs Windows containers: what it is built on, and its build.
 class LinuxImageBox extends StatelessWidget {
   /// Creates the box for [runtime].
   const LinuxImageBox(this.runtime, this.view, {super.key, required this.image, required this.baseImage});
@@ -72,6 +82,9 @@ class LinuxImageBox extends StatelessWidget {
     final tool = view.status?.tools[runtime];
     final installed = tool?.installed ?? false;
     final canBuild = context.select((RuntimesController runtimes) => runtimes.canBuild);
+    final docker = runtime == RuntimeId.docker ? view.settings.docker : null;
+    final isWindows = docker?.isWindows ?? false;
+    final isOurs = docker?.isImageOurs ?? true;
     final built = tool?.status.builtImages?.contains(image) ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,20 +92,26 @@ class LinuxImageBox extends StatelessWidget {
         SettingBox(
           title: words.image.base,
           buttons: [
-            if (installed && canBuild)
+            if (installed && canBuild && isOurs)
               BuildImageButton(
                 runtime,
                 image,
                 label: built ? words.image.rebuild : words.image.build,
                 built: built,
-                title: words.rebuild.linuxTitle,
-                message: words.rebuild.linuxMessage,
-                confirm: words.rebuild.linuxConfirm,
+                title: isWindows ? words.rebuild.namedTitle(name: image) : words.rebuild.linuxTitle,
+                message: isWindows ? words.rebuild.namedMessage : words.rebuild.linuxMessage,
+                confirm: isWindows ? words.rebuild.confirm : words.rebuild.linuxConfirm,
               ),
           ],
           children: [
-            LinuxBaseImage(runtime, baseImage, enabled: view.enabled),
-            if (view.settings.docker case final docker? when runtime == RuntimeId.docker && installed && !canBuild)
+            if (isOurs)
+              LinuxBaseImage(
+                runtime,
+                baseImage,
+                catalog: docker?.catalog ?? ImageCatalog.linuxContainer,
+                enabled: view.enabled,
+              ),
+            if (docker != null && installed && (!canBuild || !isOurs))
               TerminalCommand(docker.imageCommand, why: words.image.byHand, name: image),
           ],
         ),

@@ -62,13 +62,13 @@ pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Gues
     })
 }
 
-struct Runner<'a> {
-    name: String,
-    token: &'a Secret<String>,
+pub(crate) struct Runner<'a> {
+    pub(crate) name: String,
+    pub(crate) token: &'a Secret<String>,
 }
 
 /// The runners of the instance, each with the token the forge made for it.
-fn runners<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<Runner<'a>>, BootstrapError> {
+pub(crate) fn runners<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<Runner<'a>>, BootstrapError> {
     let token_of = |name: String| match request.runner_tokens.get(&name) {
         Some(token) => Ok(Runner { name, token }),
         None => Err(BootstrapError::MissingRunnerToken(name)),

@@ -164,7 +164,7 @@ async fn an_instance_is_its_helper_and_not_its_container() {
         reserve_disk_gb: 20,
         boot_timeout: Duration::from_secs(30),
         docker: bench.settings.binary.clone().unwrap(),
-        platform: LinuxPlatform::Arm64,
+        platform: LinuxPlatform::Arm64.into(),
         sandbox: Some(ContainerSandbox::GVisor),
     };
     assert_eq!(runners.0.lock().unwrap().plans, [plan]);

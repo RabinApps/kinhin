@@ -54,7 +54,7 @@ pub use phases::VmPhases;
 pub use pipeline::{
     PipelineDetail, PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, PipelineStepState,
 };
-pub use platform::LinuxPlatform;
+pub use platform::{DockerPlatform, LinuxPlatform};
 pub use record::{RunningJobStamp, VmPhase, VmRecord};
 pub use redacted::{RedactedText, Redactor};
 pub use registration::{RegistrationGuest, RegistrationRequest};

@@ -18,7 +18,7 @@ const _names = {
   ...{'access', 'Agent', 'All', 'API', 'Apple', 'B', 'CLI', 'Command', 'container', 'CPU', 'Daemon', 'Docker', 'GB'},
   ...{'Go', 'Homebrew', 'HTTPS', 'Info', 'JavaScript', 'KB', 'kinhin', 'Line', 'Linux', 'macOS', 'MB', 'Node'},
   ...{'org-slug/cluster', 'Organization', 'RAM', 'repo', 'repositories', 'Repository', 'REST', 'Scope', 'scopes'},
-  ...{'Stacks', 'Tart', 'tart', 'Toolchains', 'TTL', 'uid', 'URL', 'vCPU', 'VM', 'VMs', 'Xcode'},
+  ...{'amd64', 'Stacks', 'Tart', 'tart', 'Toolchains', 'TTL', 'uid', 'URL', 'vCPU', 'VM', 'VMs', 'Windows', 'Xcode'},
 };
 
 /// The words that a language writes as English does. A text of nothing but these and [_names] may equal the English one.
@@ -93,6 +93,7 @@ const _safety = [
   'runtimesPage.addRoute.consentMac',
   'runtimesPage.addRoute.consentOther',
   'runtimesPage.addRoute.problem',
+  'runtimesPage.docker.windowsNotice',
   'runtimesPage.host',
   'settings.daemon.confirmMessage',
   'settings.reset',

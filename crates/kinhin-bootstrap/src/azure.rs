@@ -224,7 +224,7 @@ fn name_of(capability: &str) -> &str {
 
 /// The capabilities of the agents: the labels of the account, and those of the pool whose name the account does not use.
 /// What the pool runs on (`kinhin-docker`) is among them, so a job can ask for it. A plain label is `true`.
-fn capabilities(account_labels: &[String], pool_labels: &[String]) -> Vec<String> {
+pub(crate) fn capabilities(account_labels: &[String], pool_labels: &[String]) -> Vec<String> {
     let mut names = BTreeSet::new();
     let capability = |label: &String| {
         let name = capability_name(label)?;

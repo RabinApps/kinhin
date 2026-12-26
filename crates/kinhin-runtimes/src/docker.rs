@@ -1,9 +1,9 @@
-//! Linux runner containers in Docker. Ported from `DockerRuntime.swift` and `LinuxContainerCLI.swift`.
+//! Runner containers in Docker. Ported from `DockerRuntime.swift` and `LinuxContainerCLI.swift`.
 //!
 //! kinhin runs one container per job slot in whatever Docker the user has (Docker Desktop, `OrbStack`, colima, or Docker
 //! Engine on Linux) and never starts, stops or configures it. Scripts run over `docker exec`: there is no SSH and no
-//! address. On every host the containers are Linux ones, so paths inside them are Unix paths and paths of the host never
-//! get in.
+//! address. The containers are Linux ones on every host, unless `docker.platform` asks for Windows ones, which only a
+//! Windows host has and Swift does not know; see [`windows`]. Paths of the host never get in.
 //!
 //! The runner of some instances stays outside the container; see [`OutsideRunning`](crate::OutsideRunning).
 //!
@@ -16,8 +16,11 @@ mod provision;
 pub(crate) mod stats;
 mod step;
 mod versions;
+mod windows;
 
+pub use provision::WINDOWS_CONTAINERS_NOT_STRICT;
 pub use versions::DockerVersions;
+pub use windows::powershell;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,7 +30,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_core::executable::{find, installer_directories};
 use kinhin_domain::{
-    CacheAccess, InstanceId, InstanceNaming, InstanceState, LinuxPlatform, OutputSink, RegistrationGuest,
+    CacheAccess, DockerPlatform, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationGuest,
     RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
     ShellResult,
 };
@@ -42,14 +45,14 @@ use outside::outside_state;
 /// The `docker:` settings this runtime uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DockerSettings {
-    /// The Linux image with the runner agents. A route's image names a VM image and plays no part here.
+    /// The image with the runner agents. A route's image names a VM image and plays no part here.
     pub image: String,
     /// The CPUs of each container.
     pub cpus: u32,
     /// The memory of each container, in GB.
     pub memory_gb: u32,
-    /// The architecture of the containers.
-    pub platform: LinuxPlatform,
+    /// The system and architecture of the containers.
+    pub platform: DockerPlatform,
     /// `docker.runtime_sandbox`: the kernel strict containers run on; `None` for the host's.
     pub sandbox: Option<ContainerSandbox>,
     /// The `docker` command, when it is not to be looked for.
@@ -62,12 +65,12 @@ pub struct DockerSettings {
 impl DockerSettings {
     /// The defaults: 2 CPUs, 4 GB, the host's kernel.
     #[must_use]
-    pub fn new(image: impl Into<String>, platform: LinuxPlatform) -> Self {
+    pub fn new(image: impl Into<String>, platform: impl Into<DockerPlatform>) -> Self {
         Self {
             image: image.into(),
             cpus: 2,
             memory_gb: 4,
-            platform,
+            platform: platform.into(),
             sandbox: None,
             binary: None,
             accepts_shared_kernel: false,
@@ -284,10 +287,12 @@ impl Runtime for DockerRuntime {
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
         }
-        Ok(kinhin_bootstrap::registration_script(
-            &request,
-            RegistrationGuest::LinuxContainer,
-        )?)
+        let guest = if self.settings.platform.is_windows() {
+            RegistrationGuest::WindowsContainer
+        } else {
+            RegistrationGuest::LinuxContainer
+        };
+        Ok(kinhin_bootstrap::registration_script(&request, guest)?)
     }
 
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {

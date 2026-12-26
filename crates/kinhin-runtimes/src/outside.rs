@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_bootstrap::BITBUCKET_STEP_FINISHED;
-use kinhin_domain::{InstanceId, LinuxPlatform, RuntimeError, Secret};
+use kinhin_domain::{DockerPlatform, InstanceId, RuntimeError, Secret};
 use tokio_util::sync::CancellationToken;
 
 use crate::ContainerSandbox;
@@ -43,8 +43,8 @@ pub struct OutsidePlan {
     pub boot_timeout: Duration,
     /// The `docker` command.
     pub docker: PathBuf,
-    /// The architecture of the containers.
-    pub platform: LinuxPlatform,
+    /// The system and architecture of the containers.
+    pub platform: DockerPlatform,
     /// `docker.runtime_sandbox`: the kernel that the steps run on.
     pub sandbox: Option<ContainerSandbox>,
 }

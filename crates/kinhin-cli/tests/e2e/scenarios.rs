@@ -87,6 +87,30 @@ async fn without_a_config_or_a_token_the_daemon_waits_for_one() {
     assert_eq!(daemon.end(Signal::TERM).await.0.code(), Some(0));
 }
 
+/// The daemon stays, and starts the fleet when the config is right.
+#[tokio::test(flavor = "multi_thread")]
+async fn windows_containers_do_not_start_on_another_system() {
+    let host = TestHost::new().await;
+    let config = host.config();
+    host.configure(&config.replace("image: runner", "image: runner, platform: windows/amd64"));
+    host.queue(1);
+    let start = host.run(&["start"]).await;
+    let stderr = String::from_utf8(start.stderr).unwrap();
+    let daemon = host.daemon(true).await;
+    let shown = host.fleet().await["lastError"].as_str().unwrap_or_default().to_owned();
+    for said in [stderr, shown] {
+        let reason = "docker.platform: windows/amd64, which only runs on Windows";
+        assert!(said.contains(reason), "{said}");
+    }
+    assert_eq!(start.status.code(), Some(3));
+    assert_eq!((host.containers(), host.runners()), (Vec::new(), Vec::new()));
+
+    host.configure(&config);
+    assert_eq!(host.code(&["start"]).await, 0);
+    host.until("a runner", async || !host.runners().is_empty()).await;
+    assert_eq!(daemon.end(Signal::TERM).await.0.code(), Some(0));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fleet_in_the_terminal_takes_its_instances_with_it() {
     let host = TestHost::new().await;

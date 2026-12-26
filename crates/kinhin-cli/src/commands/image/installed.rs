@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use kinhin_config::LINUX_IMAGE;
+use kinhin_config::{LINUX_IMAGE, WINDOWS_IMAGE};
 use kinhin_daemon::{ImageError, ImageRefusal, Images, InstalledImage, plan_prune};
 use kinhin_domain::{RuntimeId, counted};
 use serde::Serialize;
@@ -82,7 +82,10 @@ fn remedy(images: &Images, runtime: RuntimeId, name: &str) -> String {
         }
         RuntimeId::Tart => "kinhin image prepare".to_owned(),
         RuntimeId::AppleContainer => container_remedy(images, name),
-        _ if docker == LINUX_IMAGE => "kinhin image prepare --docker".to_owned(),
+        _ if images.bake.platform.is_windows() && docker.starts_with("mcr.microsoft.com/") => {
+            format!("docker pull {docker}")
+        }
+        _ if docker == LINUX_IMAGE || docker == WINDOWS_IMAGE => "kinhin image prepare --docker".to_owned(),
         _ => format!("kinhin image prepare --docker --target {docker}"),
     }
 }

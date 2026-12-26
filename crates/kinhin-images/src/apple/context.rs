@@ -16,7 +16,7 @@ use tempfile::TempDir;
 
 use super::{COMPONENT, toolchains_script};
 use crate::ImageError;
-use crate::linux::LinuxScripts;
+use crate::linux::Scripts;
 
 /// Held while there is such a folder.
 const LOCK: &str = "container-image.lock";
@@ -35,8 +35,8 @@ pub(super) const NOT_DEBIAN: &str = "kinhin: base image has no apt-get";
 pub(super) type ContextFile = (&'static str, &'static str, Vec<u8>);
 
 /// The files that make an image from `base`. `unique` is what no other bake has.
-pub(super) fn files(base: &str, scripts: &LinuxScripts, unique: &str) -> Vec<ContextFile> {
-    let LinuxScripts {
+pub(super) fn files(base: &str, scripts: &Scripts, unique: &str) -> Vec<ContextFile> {
+    let Scripts {
         install,
         toolchains,
         provision,

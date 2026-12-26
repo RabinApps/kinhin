@@ -134,3 +134,27 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **Telemetry reaches a real OpenTelemetry Collector** over HTTP and gRPC, also what was sent while the collector hung.
 - *Not tried yet:* gitlab.com, and Buildkite, Azure DevOps and Bitbucket on their real servers. All results are in the
   [test plan](macos-windows-test-plan.md#31-results-on-linux).
+
+### 2026-12-26: the first jobs for Windows, in Windows containers
+
+- **`docker.platform: windows/amd64` runs GitHub jobs in Windows containers**, each in a small Hyper-V VM of its own. It extends the Docker
+  provider, so queue, scaling and clean-up are the ones that Linux jobs have. The Swift product has nothing like it.
+- **Whatever does not work yet is refused by name**: other forges, several runners in one container, `strict`, tasks, benchmarks and images made by kinhin.
+- *Learned:* PowerShell reads a script from standard input in the code page of the console, and goes on after an error. So the script travels as base64.
+  A runner that inherits the pipes of `docker exec` keeps it open until the job ends.
+- *Found on the way:* GitHub now refuses runners that are more than about a month old. The version that the Rust code falls back to when it cannot read
+  the list of releases, 2.325.0, is one of them.
+- **GitHub's Windows machine runs it for real**: CI starts a container with Hyper-V isolation, downloads GitHub's runner in it, checks it and asks GitHub with a
+  wrong token, which GitHub refuses. We had expected that a hosted machine could not.
+- *Not tried yet:* a real job of GitHub, and Windows 10 or 11. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54, W64 and W65.
+- *Open:* whether the license of the Windows images allows CI on Windows 10 and 11. Alex reads it that way; the full text has not been checked.
+- **The same day, five more forges.** Gitea, Forgejo, GitLab, Buildkite and Azure DevOps run their jobs in Windows containers too, and the output of a
+  running job is shown live. Bitbucket stays refused, because nobody publishes a checksum of its runner for Windows.
+- **`kinhin image prepare --docker` makes a Windows image** with Git, Bash, Node.js and the runners, and runs the user's own PowerShell script in it.
+  *Learned:* Microsoft's Server Core has neither Git nor Node.js, so the usual `actions/checkout` could not work in it. Docker cannot commit a Hyper-V
+  container that runs, so the container stops first.
+- **The app offers Windows containers** on an x64 Windows PC, on the Docker card and in the wizard. A change between Linux and Windows resets the image,
+  because an image is of one system.
+- **Real jobs run in Windows containers on GitHub's Windows machine**, from a throwaway Gitea, in an image that kinhin made: one that works, one that
+  fails, one that outlives a killed daemon and one that is cancelled. `scripts/rust/windows-container-test.sh` repeats it. Of the other forges, the real
+  runners start there; no job of theirs has run.

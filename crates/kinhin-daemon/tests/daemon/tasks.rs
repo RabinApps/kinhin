@@ -160,6 +160,20 @@ async fn a_task_that_needs_what_is_not_there_says_so() {
     daemon.end().await.unwrap();
 }
 
+/// The fleet does not run on this machine either, but the tasks are read without it.
+#[tokio::test]
+async fn a_task_does_not_run_in_a_windows_container() {
+    let world = world(&[]);
+    let config = with(&[&format!("{REPORT}}}")]);
+    world.configure(&config.replace("image: runner", "image: runner, platform: windows/amd64"));
+    let daemon = world.start().await;
+    run(&daemon.client, "report").await;
+    let run = newest(&daemon, "report", TaskRunRecordStatus::Failed).await;
+    let why = run.reason.unwrap().message;
+    assert!(why.contains("Tasks run in Linux containers"), "{why}");
+    daemon.end().await.unwrap();
+}
+
 /// The programs that it needs are never there, as the ones that this daemon runs only pretend.
 #[tokio::test]
 async fn a_task_never_runs_without_its_sandbox() {

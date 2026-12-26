@@ -159,6 +159,37 @@ async fn a_foreign_platform_comes_with_a_warning() {
     }
 }
 
+/// What the config says about an image that is not there is how to get it.
+#[tokio::test]
+async fn a_missing_image_for_windows_is_made_or_pulled() {
+    let microsoft = "mcr.microsoft.com/windows/servercore:ltsc2022";
+    for (image, remedy) in [
+        ("kinhin-ci-windows", "kinhin image prepare --docker"),
+        (microsoft, "docker pull mcr.microsoft.com/windows/servercore:ltsc2022"),
+    ] {
+        let config = config(", platform: windows/amd64", "").replace("image: mine", &format!("image: '{image}'"));
+        assert!(config.contains(image), "{config}");
+        let listed = world(&config).run(&["image", "list"]).await;
+        assert!(listed.stdout.contains(&format!("run: {remedy}\n")), "{listed:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_image_for_windows_has_a_name_and_a_base_of_its_own() {
+    let world = world(&config(", base_image: 'debian:12'", ""));
+    let command = ["image", "prepare", "--docker", "--platform", "windows/amd64"];
+    let made = world.run(&command).await;
+    assert!(
+        made.stdout.starts_with("docker image ready: kinhin-ci-windows\n"),
+        "{made:?}"
+    );
+    assert_eq!(made.stderr, "");
+    assert!(has_call(
+        &world,
+        "mcr.microsoft.com/windows/servercore:ltsc2022 powershell"
+    ));
+}
+
 #[tokio::test]
 async fn a_flag_that_makes_no_sense_runs_nothing() {
     let world = world(&config("", ""));
@@ -172,7 +203,7 @@ async fn a_flag_that_makes_no_sense_runs_nothing() {
         (
             "--platform",
             "vax",
-            "--platform must be linux/arm64 or linux/amd64, got \"vax\"",
+            "--platform must be linux/arm64, linux/amd64 or windows/amd64, got \"vax\"",
         ),
         (
             "--timeout",

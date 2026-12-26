@@ -11,7 +11,7 @@ use kinhin_domain::{LinuxPlatform, RuntimeId, ToolchainsConfig};
 use kinhin_images::project_image_base;
 use kinhin_plan::labels::{Target, best_target, unservable_reason};
 use kinhin_plan::scale::{Borrow, Budget, IdleKey};
-use kinhin_runtimes::strict_refusal;
+use kinhin_runtimes::{WINDOWS_CONTAINERS_NOT_STRICT, strict_refusal};
 
 use super::{General, labels};
 
@@ -45,6 +45,8 @@ pub(crate) struct Pool {
     pub(crate) warm: i64,
     /// Whether its VMs count for the limit that macOS has. A VM whose image does not say what it is counts.
     pub(crate) is_macos: bool,
+    /// Whether its containers have Windows.
+    pub(crate) is_windows: bool,
     /// How many containers it may have, whatever the host has room for.
     pub(crate) max: Option<i64>,
     /// The disk that each new container is planned with.
@@ -65,15 +67,19 @@ impl Pool {
             registered: Vec::new(),
             own: Vec::new(),
             tools: Vec::new(),
-            platform: docker.platform,
+            platform: docker.platform.architecture(),
             shape: Budget::new(docker.cpus, docker.memory_gb),
             min_idle: docker.min_idle,
             warm: 0,
             is_macos: false,
+            is_windows: docker.platform.is_windows(),
             max: Some(docker.max_slots),
             disk_gb: disk_gb(config, None, DISK_PER_CONTAINER_GB),
             is_enabled: true,
-            widened: None,
+            widened: docker
+                .platform
+                .is_windows()
+                .then(|| WINDOWS_CONTAINERS_NOT_STRICT.to_owned()),
         }
     }
 
@@ -92,6 +98,7 @@ impl Pool {
             min_idle: pool.min_idle,
             warm: 0,
             is_macos: false,
+            is_windows: false,
             max: pool.max,
             disk_gb: disk_gb(config, pool.disk_gb, DISK_PER_CONTAINER_GB),
             is_enabled: pool.enabled,
@@ -116,6 +123,7 @@ impl Pool {
             min_idle: image.min_idle,
             warm: name.map_or(config.fleet.warm_pool, |_| image.warm_pool),
             is_macos: !image.is_linux(),
+            is_windows: false,
             max: None,
             // `vm.disk_gb` is in it already.
             disk_gb: disk_gb(config, None, DISK_PER_VM_GB),
