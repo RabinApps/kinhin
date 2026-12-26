@@ -7,9 +7,8 @@
 use kinhin_domain::RegistrationRequest;
 
 use super::AGENT;
-use super::install::download;
+use super::install::download_newest;
 use crate::BootstrapError;
-use crate::RunnerVersion;
 use crate::guest::Guest;
 use crate::quote::shell_quote;
 use crate::registration::runner_names;
@@ -107,16 +106,11 @@ fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str, gu
     )
 }
 
-/// Downloads the pinned runner for the system of the guest into the `directory` of runner `index`. Tart only runs on Macs
+/// Downloads the newest runner for the system of the guest into the `directory` of runner `index`. Tart only runs on Macs
 /// with Apple silicon, so its VMs have that processor too.
 fn download_script(index: usize, directory: &str) -> String {
-    let version = RunnerVersion::PINNED_GITHUB;
-    let values = [
-        ("version", version.as_str()),
-        ("index", &index.to_string()),
-        ("linux", &download(&version, "linux-arm64")),
-        ("macos", &download(&version, "osx-arm64")),
-        ("directory", &shell_quote(directory)),
-    ];
+    let (index, directory) = (index.to_string(), shell_quote(directory));
+    let download = download_newest();
+    let values = [("index", &*index), ("download", &download), ("directory", &directory)];
     render(DOWNLOAD, &values)
 }

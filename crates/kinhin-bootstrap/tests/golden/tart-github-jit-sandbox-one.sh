@@ -333,13 +333,20 @@ if [ ! -x '/opt/actions-runner-1/config.sh' ]; then
 $kinhin_sudo rm -rf '/opt/actions-runner-1'
 $kinhin_sudo mkdir -p '/opt/actions-runner-1'
 $kinhin_sudo cp -a "$HOME"/'actions-runner/.' '/opt/actions-runner-1'/ 2>/dev/null || {
-# No runner template in this guest: download runner v2.325.0 instead of aborting.
+# No runner template in this guest: download GitHub's newest runner instead of aborting. GitHub refuses old ones, so no
+# version is fixed here.
 rm -rf "$kinhin_template_home/.kinhin-runner-download-1"
 mkdir -p "$kinhin_template_home/.kinhin-runner-download-1"
 cd "$kinhin_template_home/.kinhin-runner-download-1"
-if [ "$(uname -s)" = Linux ]; then
-curl --proto-redir '=https' --tlsv1.2 -fsSL 'https://github.com/actions/runner/releases/download/v2.325.0/actions-runner-linux-arm64-2.325.0.tar.gz' -o 'runner.tar.gz'
-expected="$(curl --proto-redir '=https' --tlsv1.2 -fsSL 'https://api.github.com/repos/actions/runner/releases/tags/v2.325.0' | grep -o 'BEGIN SHA linux-arm64 -->[0-9a-f]*' | head -1 | sed 's/.*-->//' || true)"
+if [ "$(uname -s)" = Linux ]; then kinhin_platform=linux-arm64; else kinhin_platform=osx-arm64; fi
+kinhin_release="$(curl --proto-redir '=https' --tlsv1.2 -fsSL 'https://api.github.com/repos/actions/runner/releases/latest' || true)"
+kinhin_version="$(printf '%s\n' "$kinhin_release" | grep -Eo '"tag_name": *"v[0-9]+(\.[0-9]+)+"' | head -1 | cut -d'"' -f4 | cut -c2- || true)"
+if [ -z "$kinhin_version" ]; then
+  echo "error: GitHub did not say which version of its runner is the newest; refusing to install" >&2
+  exit 1
+fi
+curl --proto-redir '=https' --tlsv1.2 -fsSL "https://github.com/actions/runner/releases/download/v$kinhin_version/actions-runner-$kinhin_platform-$kinhin_version.tar.gz" -o 'runner.tar.gz'
+expected="$(printf '%s\n' "$kinhin_release" | grep -o "BEGIN SHA $kinhin_platform -->[0-9a-f]*" | head -1 | sed 's/.*-->//' || true)"
 if [ -z "$expected" ]; then
   echo "error: could not determine the published SHA-256 for runner.tar.gz; refusing to install" >&2
   rm -f 'runner.tar.gz'
@@ -354,25 +361,6 @@ if [ "$actual" != "$expected" ]; then
   echo "error: SHA-256 mismatch for runner.tar.gz (expected $expected, got $actual)" >&2
   rm -f 'runner.tar.gz'
   exit 1
-fi
-else
-curl --proto-redir '=https' --tlsv1.2 -fsSL 'https://github.com/actions/runner/releases/download/v2.325.0/actions-runner-osx-arm64-2.325.0.tar.gz' -o 'runner.tar.gz'
-expected="$(curl --proto-redir '=https' --tlsv1.2 -fsSL 'https://api.github.com/repos/actions/runner/releases/tags/v2.325.0' | grep -o 'BEGIN SHA osx-arm64 -->[0-9a-f]*' | head -1 | sed 's/.*-->//' || true)"
-if [ -z "$expected" ]; then
-  echo "error: could not determine the published SHA-256 for runner.tar.gz; refusing to install" >&2
-  rm -f 'runner.tar.gz'
-  exit 1
-fi
-if command -v sha256sum >/dev/null 2>&1; then
-  actual="$(sha256sum 'runner.tar.gz' | cut -d' ' -f1)"
-else
-  actual="$(shasum -a 256 'runner.tar.gz' | cut -d' ' -f1)"
-fi
-if [ "$actual" != "$expected" ]; then
-  echo "error: SHA-256 mismatch for runner.tar.gz (expected $expected, got $actual)" >&2
-  rm -f 'runner.tar.gz'
-  exit 1
-fi
 fi
 tar xzf runner.tar.gz
 rm -f runner.tar.gz

@@ -159,6 +159,14 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   fails, one that outlives a killed daemon and one that is cancelled. `scripts/rust/windows-container-test.sh` repeats it. Of the other forges, the real
   runners start there; no job of theirs has run.
 
+### 2026-12-26: GitHub no longer takes our old runner
+
+- **A Tart VM of a GitHub scale set downloads GitHub's newest runner** when its image has none, and checks its published SHA-256. It downloaded 2.325.0 before,
+  which GitHub refuses by now. The version for the time when GitHub's list of releases cannot be read is 2.339.1.
+- *Learned:* GitHub wants a runner that is at most some weeks old, so a version that is fixed in the code stops working by itself. The Swift product still
+  has 2.325.0: [swift-bugs.md](swift-bugs.md).
+- *Not tried yet:* a real scale set in a VM. The download ran in a real shell with a stand-in for GitHub.
+
 ### 2026-12-26: the first step of Hyper-V VMs
 
 - **The Rust code can make throwaway Hyper-V VMs**, run scripts in them and remove them with their disks. Each VM only stores what differs from a base disk, so

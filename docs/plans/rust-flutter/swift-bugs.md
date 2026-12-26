@@ -24,6 +24,7 @@ The paths are below `Sources/KinhinKit/`, unless they begin with `Sources/`.
 
 | Place | What goes wrong | What Rust does | How sure |
 |---|---|---|---|
+| `Images/RunnerVersions.swift:73` | GitHub's runner is fixed to 2.325.0 where the newest version cannot be read, and always in a Tart VM of a scale set whose image has no runner. GitHub no longer registers versions below 2.329.0 | Its version for the first case is 2.339.1; a VM of a scale set downloads the newest | Verified by reading; not tried against GitHub |
 | `Tasks/TaskCheck.swift:73` | A tool that is asked for its `--version` has the rest of the script as its standard input, on the host and in a VM. One that reads it swallows the task | Gives it an empty input | Verified by reading |
 | `Tasks/TaskCheck.swift:95` | Lines that the task itself prints can replace what was found out about the tools | Stops looking for tools when the task starts | Verified by reading |
 | `Runtimes/Tart.swift:291` | The wait for an address ends by the wall clock, so a change of the clock or a sleeping Mac cuts it short | Uses a clock that only goes forward | Verified by reading |
