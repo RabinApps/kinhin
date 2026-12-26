@@ -2,12 +2,18 @@
 
 use std::borrow::Cow;
 
+use serde::Deserialize;
+
 use crate::BootstrapError;
 
 /// The version of a runner release, without its leading `v`. It becomes part of scripts and download URLs, so only a
 /// plain dotted version with an optional `-pre.release` is one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunnerVersion(Cow<'static, str>);
+
+/// Where GitLab's API lists the newest releases of its runner, for [`RunnerVersion::newest_of_gitlab`]. Fixes for older
+/// versions are often published last, so `permalink/latest` is not the newest version.
+pub const GITLAB_RUNNER_FEED: &str = "/projects/gitlab-org%2Fgitlab-runner/releases?per_page=50";
 
 impl RunnerVersion {
     /// The Gitea runner to install when the release feed cannot be read. Its commit is pinned too.
@@ -47,6 +53,28 @@ impl RunnerVersion {
         }
     }
 
+    /// The highest finished version in the answer to [`GITLAB_RUNNER_FEED`].
+    ///
+    /// # Errors
+    /// Why there is none.
+    pub fn newest_of_gitlab(feed: &[u8]) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        struct Release {
+            tag_name: String,
+        }
+        let releases: Vec<Release> = serde_json::from_slice(feed).map_err(|error| error.to_string())?;
+        let versions = releases.iter().filter_map(|release| {
+            let version = Self::new(release.tag_name.strip_prefix('v')?).ok()?;
+            // A version that is not finished has a dash, so it has no numbers here.
+            let numbers: Result<Vec<u64>, _> = version.as_str().split('.').map(str::parse).collect();
+            Some((numbers.ok()?, version))
+        });
+        let newest = versions.max_by(|(left, _), (right, _)| left.cmp(right));
+        newest
+            .map(|(_, version)| version)
+            .ok_or_else(|| "no release has a stable v-prefixed version".to_owned())
+    }
+
     /// The version as text.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -57,6 +85,28 @@ impl RunnerVersion {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_newest_runner_of_gitlab_is_the_highest_version_not_the_last_one_published() {
+        let newest = |tags: &[&str]| {
+            let releases: Vec<_> = tags.iter().map(|tag| serde_json::json!({ "tag_name": tag })).collect();
+            RunnerVersion::newest_of_gitlab(&serde_json::to_vec(&releases).unwrap())
+        };
+        for (tags, expected) in [
+            // As published on 2026-12-16.
+            (vec!["v19.5.6", "v19.6.3", "v19.7.0", "v19.5.5"], "19.7.0"),
+            (vec!["v19.9.1", "v19.10.0"], "19.10.0"),
+            (vec!["v20.0.0-rc1", "21.0.0", "vnightly", "v19.7.0"], "19.7.0"),
+        ] {
+            assert_eq!(newest(&tags).unwrap().as_str(), expected, "{tags:?}");
+        }
+        for tags in [vec![], vec!["v20.0.0-rc1"], vec!["v99999999999999999999.0"]] {
+            let why = newest(&tags).unwrap_err();
+            assert_eq!(why, "no release has a stable v-prefixed version", "{tags:?}");
+        }
+        let why = RunnerVersion::newest_of_gitlab(b"<html>").unwrap_err();
+        assert!(why.starts_with("expected value"), "{why}");
+    }
 
     // RunnerVersionResolver.stableTag, whose pattern is `^v[0-9]+(\.[0-9]+)+(-[A-Za-z0-9.]+)?\z` with the `v`.
     #[test]

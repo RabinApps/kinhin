@@ -16,9 +16,9 @@ use std::time::Duration;
 
 use kinhin_bootstrap::{
     BITBUCKET_RUNNER_DIGEST, BITBUCKET_RUNNER_DOWNLOADS, BootstrapError, GITEA_RUNNER_RELEASES, GITHUB_API,
-    GITHUB_RELEASES, GITLAB_API, GITLAB_RUNNER_RELEASES, HostAgent, RunnerVersion, bitbucket_runner_parts,
-    gitea_runner_asset, gitea_runner_platform, github_runner_asset, github_runner_digest, github_runner_platform,
-    gitlab_runner_asset, published_digest,
+    GITHUB_RELEASES, GITLAB_API, GITLAB_RUNNER_FEED, GITLAB_RUNNER_RELEASES, HostAgent, RunnerVersion,
+    bitbucket_runner_parts, gitea_runner_asset, gitea_runner_platform, github_runner_asset, github_runner_digest,
+    github_runner_platform, gitlab_runner_asset, published_digest,
 };
 use kinhin_core::host::{ARCH, OS};
 use kinhin_core::log::Log;
@@ -37,7 +37,6 @@ use super::{agent_folder, agent_path, folder};
 /// The newest releases.
 const GITEA_FEED: &str = "/api/v1/repos/gitea/runner/releases/latest";
 const GITHUB_FEED: &str = "/repos/actions/runner/releases/latest";
-const GITLAB_FEED: &str = "/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest";
 /// How long a server may stay silent, and how long one download may take in all.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const TOTAL_TIMEOUT: Duration = Duration::from_mins(15);
@@ -244,7 +243,9 @@ impl HostAgentInstaller {
         // Before anything is asked: a system without an agent has none in any version.
         let platform = gitea_runner_platform(self.source.os, self.source.arch)?;
         let feed = format!("{}{GITEA_FEED}", self.source.releases);
-        let version = self.latest("Gitea", feed, RunnerVersion::PINNED_GITEA).await;
+        let version = self
+            .latest("Gitea", feed, only_version_in, RunnerVersion::PINNED_GITEA)
+            .await;
         let asset = gitea_runner_asset(&version, platform);
         let folder = format!(
             "{}/gitea/runner/releases/download/v{}",
@@ -260,8 +261,15 @@ impl HostAgentInstaller {
     }
 
     async fn install_gitlab(&self) -> Result<RunnerVersion, InstallError> {
-        let feed = format!("{}{GITLAB_FEED}", self.source.gitlab_api);
-        let version = self.latest("GitLab", feed, RunnerVersion::PINNED_GITLAB).await;
+        let feed = format!("{}{GITLAB_RUNNER_FEED}", self.source.gitlab_api);
+        let version = self
+            .latest(
+                "GitLab",
+                feed,
+                RunnerVersion::newest_of_gitlab,
+                RunnerVersion::PINNED_GITLAB,
+            )
+            .await;
         let asset = gitlab_runner_asset(self.source.os, self.source.arch).to_owned();
         let folder = format!("{}/v{}", self.source.gitlab, version.as_str());
         let checksums = self.fetch(format!("{folder}/release.sha256"), MAX_TEXT).await?;
@@ -272,14 +280,13 @@ impl HostAgentInstaller {
         Ok(version)
     }
 
-    /// The newest version, or the `pinned` one when the `feed` of `publisher` does not say. `RunnerVersionResolver.swift`.
-    async fn latest(&self, publisher: &str, feed: String, pinned: RunnerVersion) -> RunnerVersion {
+    /// The newest version, or the `pinned` one when `read` finds none in the `feed` of `publisher`.
+    /// `RunnerVersionResolver.swift`.
+    async fn latest(&self, publisher: &str, feed: String, read: ReadFeed, pinned: RunnerVersion) -> RunnerVersion {
         let feed = self.fetch(feed, MAX_TEXT).await;
-        let version = feed
-            .map_err(|error| error.to_string())
-            .and_then(|feed| release_in(&feed));
+        let version = feed.map_err(|error| error.to_string()).and_then(|feed| read(&feed));
         match version {
-            Ok((version, _)) => version,
+            Ok(version) => version,
             Err(why) => {
                 let text = format!(
                     "{publisher} runner version lookup failed, using pinned {}: {why}",
@@ -487,7 +494,15 @@ fn unpack(os: &dyn Os, part: Part, agent: &Path) -> Result<(), InstallError> {
     })
 }
 
-/// The version and the notes in the answer of a feed, or why there is no version. All feeds have the same form.
+/// Finds the newest version in the answer of a feed, or says why there is none.
+type ReadFeed = fn(&[u8]) -> Result<RunnerVersion, String>;
+
+/// The version in the answer of a feed that names one release.
+fn only_version_in(feed: &[u8]) -> Result<RunnerVersion, String> {
+    release_in(feed).map(|(version, _)| version)
+}
+
+/// The version and the notes in the answer of a feed that names one release, or why there is no version.
 fn release_in(feed: &[u8]) -> Result<(RunnerVersion, String), String> {
     #[derive(Deserialize)]
     struct Release {
@@ -546,7 +561,7 @@ mod tests {
     /// `RunnerVersionsTests`: a tag becomes part of an address.
     #[test]
     fn only_a_stable_tag_is_a_version() {
-        let version = |feed: &str| release_in(feed.as_bytes()).map(|(version, _)| version.as_str().to_owned());
+        let version = |feed: &str| only_version_in(feed.as_bytes()).map(|version| version.as_str().to_owned());
         assert_eq!(version(r#"{"tag_name": "v3.6.1", "id": 1}"#), Ok("3.6.1".to_owned()));
         for tag in ["3.6.1", "v3", "nightly", "v3.6.1/../../x"] {
             let why = version(&format!(r#"{{"tag_name": "{tag}"}}"#)).unwrap_err();

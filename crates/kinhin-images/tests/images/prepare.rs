@@ -384,16 +384,18 @@ async fn the_newest_agents_are_installed() {
     for (feed, tag) in [
         ("/repos/actions/runner/releases/latest", "v2.999.1"),
         ("/repos/gitea/runner/releases/latest", "v9.9.9-rc1"),
-        (
-            "/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest",
-            "v99.1.0-rc1",
-        ),
         ("/repos/buildkite/agent/releases/latest", "4.8.8"),
         ("/repos/microsoft/azure-pipelines-agent/releases/latest", "v5.300.0"),
     ] {
         let answer = ResponseTemplate::new(200).set_body_string(format!(r#"{{"tag_name":"{tag}"}}"#));
         Mock::given(path(feed)).respond_with(answer).mount(&server).await;
     }
+    // A fix for an older version was published last.
+    let releases = r#"[{"tag_name":"v98.9.9"},{"tag_name":"v99.1.0"},{"tag_name":"v99.2.0-rc1"}]"#;
+    Mock::given(path("/projects/gitlab-org%2Fgitlab-runner/releases"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(releases))
+        .mount(&server)
+        .await;
     let bench = Bench::with_feeds(&server.uri());
     let mut forges = BTreeSet::from([ForgeId::GitHub, ForgeId::Forgejo, ForgeId::GitLab]);
     forges.extend([ForgeId::Buildkite, ForgeId::AzureDevOps, ForgeId::Bitbucket]);
@@ -408,8 +410,7 @@ async fn the_newest_agents_are_installed() {
         "Gitea token found — baking gitea-runner 9.9.9-rc1",
         "Azure DevOps token found — baking the Azure Pipelines agent 5.300.0",
         "Bitbucket token found — baking the Bitbucket runner 6.0.8",
-        "GitLab runner version lookup failed, using pinned 19.4.1: tag 'v99.1.0-rc1' is not a stable v-prefixed \
-         version",
+        "GitLab token found — baking gitlab-runner 99.1.0",
         "Buildkite runner version lookup failed, using pinned 4.0.9: tag '4.8.8' is not a stable v-prefixed version",
     ] {
         assert!(logged.iter().any(|line| line == expected), "{expected}: {logged:?}");

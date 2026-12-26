@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use futures_util::future::join_all;
 use kinhin_bootstrap::vm_image::{VmSystem, agent_script};
 use kinhin_bootstrap::{
-    RunnerVersion, azure_agent_install_script, bitbucket_runner_install_script, buildkite_agent_install_script,
-    gitea_runner_install_script, github_runner_install_script, gitlab_runner_install_script,
+    GITLAB_RUNNER_FEED, RunnerVersion, azure_agent_install_script, bitbucket_runner_install_script,
+    buildkite_agent_install_script, gitea_runner_install_script, github_runner_install_script,
+    gitlab_runner_install_script,
 };
 use kinhin_core::log::Log;
 use kinhin_domain::{ForgeId, LinuxPlatform};
@@ -72,8 +73,8 @@ struct Feed {
     name: &'static str,
     server: fn(&RunnerFeeds) -> &str,
     path: &'static str,
-    /// Whether a version with a dash is not a finished one.
-    only_finished: bool,
+    /// Finds that version in the answer, or says why there is none.
+    read: fn(&[u8]) -> Result<RunnerVersion, String>,
 }
 
 /// In the order in which they are installed.
@@ -87,7 +88,7 @@ static AGENTS: [Agent; 6] = [
             name: "GitHub",
             server: |feeds| &feeds.github,
             path: "/repos/actions/runner/releases/latest",
-            only_finished: false,
+            read: any_version_in,
         }),
         pinned: RunnerVersion::PINNED_GITHUB,
         container: github_runner_install_script,
@@ -101,7 +102,7 @@ static AGENTS: [Agent; 6] = [
             name: "Gitea",
             server: |feeds| &feeds.gitea,
             path: "/repos/gitea/runner/releases/latest",
-            only_finished: false,
+            read: any_version_in,
         }),
         pinned: RunnerVersion::PINNED_GITEA,
         container: gitea_runner_install_script,
@@ -114,8 +115,8 @@ static AGENTS: [Agent; 6] = [
         feed: Some(Feed {
             name: "GitLab",
             server: |feeds| &feeds.gitlab,
-            path: "/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest",
-            only_finished: true,
+            path: GITLAB_RUNNER_FEED,
+            read: RunnerVersion::newest_of_gitlab,
         }),
         pinned: RunnerVersion::PINNED_GITLAB,
         container: gitlab_runner_install_script,
@@ -129,7 +130,7 @@ static AGENTS: [Agent; 6] = [
             name: "Buildkite",
             server: |feeds| &feeds.github,
             path: "/repos/buildkite/agent/releases/latest",
-            only_finished: true,
+            read: finished_version_in,
         }),
         pinned: RunnerVersion::PINNED_BUILDKITE,
         container: buildkite_agent_install_script,
@@ -143,7 +144,7 @@ static AGENTS: [Agent; 6] = [
             name: "Azure Pipelines",
             server: |feeds| &feeds.github,
             path: "/repos/microsoft/azure-pipelines-agent/releases/latest",
-            only_finished: true,
+            read: finished_version_in,
         }),
         pinned: RunnerVersion::PINNED_AZURE,
         container: azure_agent_install_script,
@@ -222,11 +223,21 @@ impl Feed {
         let url = format!("{}{}", (self.server)(feeds), self.path);
         let answer = ask(Method::GET, &url, HeaderMap::new()).await?;
         if answer.status.is_success() {
-            version_in(&answer.body, self.only_finished)
+            (self.read)(&answer.body)
         } else {
             Err(format!("HTTP {}", answer.status.as_u16()))
         }
     }
+}
+
+/// The version of the one release in the answer.
+fn any_version_in(feed: &[u8]) -> Result<RunnerVersion, String> {
+    version_in(feed, false)
+}
+
+/// The same, but a version with a dash is not a finished one.
+fn finished_version_in(feed: &[u8]) -> Result<RunnerVersion, String> {
+    version_in(feed, true)
 }
 
 fn version_in(feed: &[u8], only_finished: bool) -> Result<RunnerVersion, String> {

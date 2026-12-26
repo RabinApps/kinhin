@@ -420,11 +420,11 @@ pub async fn github_has_no_pinned_version() {
 
 pub async fn gitlab_s_runner_is_checked_against_the_list_of_its_release() {
     for (feed, version) in [
-        (text(r#"{"tag_name": "v19.9.9"}"#), "19.9.9"),
+        (text(r#"[{"tag_name": "v19.8.12"}, {"tag_name": "v19.9.9"}]"#), "19.9.9"),
         (ResponseTemplate::new(503), "19.4.1"),
     ] {
         let (place, server) = (Place::new(), MockServer::start().await);
-        let latest = "/api/v4/projects/gitlab-org%2Fgitlab-runner/releases/permalink/latest";
+        let latest = "/api/v4/projects/gitlab-org%2Fgitlab-runner/releases";
         serve(&server, latest, feed).await;
         let program = "binaries/gitlab-runner-linux-arm64";
         let list = format!("{}\t{program}\n", digest(PROGRAM));
