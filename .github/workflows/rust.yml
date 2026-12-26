@@ -135,7 +135,7 @@ jobs:
         run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live
 
   attack-guest:
-    # A small Linux that tries to get out of a VM. It is built where a kernel with the drivers of Hyper-V is at hand.
+    # A small Linux that tries to get out of a VM. It is built on Linux, with a kernel that has the drivers of Hyper-V.
     name: Attack guest
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -148,8 +148,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q busybox-static systemd-ukify systemd-boot-efi
-          sudo install -m 644 "/boot/vmlinuz-$(uname -r)" kernel
-          scripts/rust/hyperv-guest/build.sh attack.efi kernel
+          scripts/rust/hyperv-guest/build.sh attack.efi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
