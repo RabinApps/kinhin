@@ -23,7 +23,7 @@ export MSYS_NO_PATHCONV=1
 version=1.26.4
 port="${KINHIN_LIVE_PORT:-3001}"
 # Never kinhin-*: a kinhin that runs on this PC takes such a container for one of its own.
-prefix=krtlive-win-
+prefix=krtwin-
 image=krtlive-windows
 rule="kinhin windows container test"
 # Containers reach the PC there.
@@ -101,7 +101,8 @@ ENABLED = true
 EOF
 gitea() { "$folder/$program" --config "$native/gitea/app.ini" "$@"; }
 netsh advfirewall firewall add rule name="$rule" dir=in action=allow protocol=TCP localport="$port" >/dev/null
-gitea web >"$folder/server.txt" 2>&1 &
+# Not with the function: that would be a shell of its own, and to kill it leaves the server.
+"$folder/$program" --config "$native/gitea/app.ini" web >"$folder/server.txt" 2>&1 &
 server=$!
 
 # Waits up to $1 seconds until the rest of the arguments succeed.

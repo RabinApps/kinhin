@@ -131,8 +131,10 @@ jobs:
       - name: What this machine has
         run: docker version && docker info
 
-      - name: A real container with the real runner of each forge
-        run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live
-
       - name: Real jobs in an image that kinhin makes
         run: scripts/rust/windows-container-test.sh
+
+      - name: A real container with the real runner of each forge
+        # Also when the step before failed: it shows whether the runner or the fleet is to blame.
+        if: ${{ !cancelled() }}
+        run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live
