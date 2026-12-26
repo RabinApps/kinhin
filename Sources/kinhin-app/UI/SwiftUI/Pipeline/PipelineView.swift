@@ -32,6 +32,7 @@ struct PipelineView: View {
         )
         .frame(height: Self.size.height)
         .task {
+            await model.refresh()
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(2))
@@ -110,6 +111,7 @@ struct PipelineView: View {
                     Text(
                         verbatim: [
                             PipelineModel.label(for: job.state), model.timing(of: job, now: context.date),
+                            model.eta(of: job, now: context.date),
                             job.isCurrent
                                 ? String(
                                     localized: "this VM", bundle: .l10n,
@@ -186,7 +188,9 @@ struct PipelineView: View {
             Text(step.name).typeStyle(.caption).lineLimit(2)
             Spacer(minLength: 8)
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                if let timing = model.timing(of: step, now: context.date) {
+                let timing = [model.timing(of: step, now: context.date), model.eta(of: step, now: context.date)]
+                    .compactMap { $0 }.joined(separator: " · ")
+                if !timing.isEmpty {
                     Text(timing).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                 }
             }
@@ -213,7 +217,9 @@ struct PipelineView: View {
             }
             if let step = model.openStep {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    if let timing = model.timing(of: step, now: context.date) { HintText(verbatim: timing) }
+                    let timing = [model.timing(of: step, now: context.date), model.eta(of: step, now: context.date)]
+                        .compactMap { $0 }.joined(separator: " · ")
+                    if !timing.isEmpty { HintText(verbatim: timing) }
                 }
             }
             if let notice = model.logNotice { HintText(verbatim: notice) }

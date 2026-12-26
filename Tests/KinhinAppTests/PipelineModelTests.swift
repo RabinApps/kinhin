@@ -133,6 +133,33 @@ final class PipelineModelTests: MainWindowTestCase {
         XCTAssertNil(model.selectedJob)
     }
 
+    func testETAForRunningAndPendingJobsAndSteps() async throws {
+        let start = Date().addingTimeInterval(-30)
+        let now = start.addingTimeInterval(30)
+        let job = PipelineJob(
+            id: "1", name: "build", state: .running, startedAt: start,
+            steps: [
+                PipelineStep(name: "Build", state: .running, startedAt: start, estimatedDurationSeconds: 60),
+                PipelineStep(name: "Test", state: .pending, estimatedDurationSeconds: 40),
+                PipelineStep(
+                    name: "Done", state: .succeeded, startedAt: start, finishedAt: start.addingTimeInterval(1),
+                    estimatedDurationSeconds: 5),
+            ], isCurrent: true, estimatedDurationSeconds: 90)
+        fake.pipeline = PipelineDetail(
+            forge: .github, title: "CI", state: .running, startedAt: start, jobs: [job], granularity: .step)
+        let model = models.makePipelineModel(vmID: "kinhin-vm-1")
+        await model.load()
+
+        XCTAssertEqual(model.eta(of: job, now: now), ETAFormat.remaining(60))
+        XCTAssertEqual(model.eta(of: job.steps[0], now: now), ETAFormat.remaining(30))
+        XCTAssertEqual(model.eta(of: job.steps[1], now: now), ETAFormat.remaining(40))
+        XCTAssertNil(model.eta(of: job.steps[2], now: now))
+        XCTAssertNil(
+            PipelineModel.etaLabel(
+                state: .running, startedAt: start, estimatedDurationSeconds: 20, now: now),
+            "a running item past its typical duration hides the estimate")
+    }
+
     // MARK: - Formatting
 
     func testDurationFormatting() {

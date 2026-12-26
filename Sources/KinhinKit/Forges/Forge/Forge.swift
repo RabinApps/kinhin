@@ -196,6 +196,9 @@ public protocol Forge: Sendable {
     /// The same, for the job that ran on the VM `vmID`, for a forge that gives no job identifier to correlate with
     /// (a runner that was never attributed). The forge matches by the runner the VM registered under. Nil by default.
     func jobOutcome(forVM vmID: String) async throws -> JobOutcome?
+    /// Recent finished jobs since `since`, newest first, at most `limit`, for rebuilding the ETA timing
+    /// history. Nil when the forge cannot list finished jobs.
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]?
     /// The output of `step` of `job` (the whole job when `step` is nil) as the
     /// forge has it so far, or nil when the forge can't provide it. `job` and
     /// `step` come from this forge's own `pipelineDetail`.
@@ -249,6 +252,10 @@ extension Forge {
     public func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? { nil }
 
     public func jobOutcome(forVM vmID: String) async throws -> JobOutcome? { nil }
+    /// Recent finished jobs since `since`, newest first, at most `limit`, for
+    /// rebuilding the ETA timing history. Nil when the forge cannot list
+    /// finished jobs.
+    public func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? { nil }
 
     public func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? { nil }
 

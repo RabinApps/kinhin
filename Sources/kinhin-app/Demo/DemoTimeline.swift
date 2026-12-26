@@ -222,15 +222,17 @@
             let names = Self.stepNames
             let done = Int(progress * Double(names.count))
             let started = now.addingTimeInterval(-progress * placement.job.run)
+            let stepEstimate = placement.job.run / Double(max(1, names.count))
             let steps = names.enumerated().map { offset, name in
                 PipelineStep(
                     name: name, state: offset < done ? .succeeded : offset == done ? .running : .pending,
                     startedAt: offset <= done ? started : nil, finishedAt: offset < done ? now : nil,
-                    logRef: "step-\(offset)")
+                    logRef: "step-\(offset)", estimatedDurationSeconds: stepEstimate)
             }
             let job = PipelineJob(
                 id: "job-\(placement.index)", name: placement.job.workflow, state: .running, startedAt: started,
-                steps: steps, isCurrent: true, logRef: "job-\(placement.index)")
+                steps: steps, isCurrent: true, logRef: "job-\(placement.index)",
+                estimatedDurationSeconds: placement.job.run)
             return PipelineDetail(
                 forge: forge, title: placement.job.workflow, repository: placement.job.repo, ref: "main",
                 sha: "9f3c2ab",
