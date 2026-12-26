@@ -1,13 +1,20 @@
 //! The Hyper-V VMs of a config, on a machine that says it runs Windows. What Windows is asked for has its tests in
 //! `kinhin-runtimes`.
 
+use std::io::ErrorKind;
 use std::sync::Arc;
 
-use kinhin_domain::{HostFacts, HostOs, Runtime, RuntimeHealth, RuntimeId, Secret};
+use kinhin_core::paths::Platform;
+use kinhin_daemon::{DiskError, NewDisk};
+use kinhin_domain::{
+    CategorizedError as _, ErrorCategory, HostFacts, HostOs, Runtime, RuntimeHealth, RuntimeId, Secret,
+};
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{DoctorReply, RpcMethod};
 use kinhin_testkit::command::FakeRunner;
+use kinhin_testkit::os::Call;
 use kinhin_testkit::runtime::FakeRuntime;
+use tokio_util::sync::CancellationToken;
 
 use crate::machine::this_machine;
 use crate::world::{World, ask, until};
@@ -113,4 +120,79 @@ async fn a_windows_pc_has_the_vms_of_the_config_and_those_that_are_left() {
     assert!(on(HostOs::Windows, None).is_none());
     std::fs::create_dir(machine.support.join("hyperv")).unwrap();
     assert!(on(HostOs::Windows, None).is_some());
+}
+
+fn new_disk() -> NewDisk {
+    NewDisk {
+        installer: "windows.iso".into(),
+        edition: None,
+        disk_gb: 128,
+        script: None,
+    }
+}
+
+#[tokio::test]
+async fn a_new_disk_gets_the_account_of_the_config_and_the_stored_password() {
+    let world = world();
+    let (workshop, _writer) = world.workshop();
+    let (disk, cancel) = (new_disk(), CancellationToken::new());
+    let made = workshop.make_hyperv_disk("new.vhdx".to_owned(), &disk, &cancel).await;
+    let section = made.unwrap();
+    assert_eq!(
+        (&*section.image, &*section.user, section.cpus),
+        ("new.vhdx", "runner", 2)
+    );
+    let used = || world.outside.guest_password.lock().unwrap().clone().unwrap();
+    assert_eq!(used().expose(), PASSWORD);
+
+    let failed = workshop
+        .make_hyperv_disk(String::new(), &disk, &cancel)
+        .await
+        .unwrap_err();
+    assert!(matches!(failed, DiskError::Runtime(_)));
+    assert_eq!(failed.category(), ErrorCategory::Other);
+}
+
+#[tokio::test]
+async fn a_disk_without_a_stored_password_gets_a_new_one() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let (disk, cancel) = (new_disk(), CancellationToken::new());
+    let make = async || workshop.make_hyperv_disk("new.vhdx".to_owned(), &disk, &cancel).await;
+    assert_eq!(make().await.unwrap().user, "kinhin");
+    let used = || world.outside.guest_password.lock().unwrap().clone().unwrap();
+    let first = used();
+    assert!(first.expose().len() == 28 && first.expose().ends_with("-aA1"));
+    // It is stored, so the next disk has the same.
+    make().await.unwrap();
+    assert_eq!(used().expose(), first.expose());
+}
+
+#[tokio::test]
+async fn a_disk_that_nobody_could_use_is_not_made() {
+    let (disk, cancel) = (new_disk(), CancellationToken::new());
+    let world = world();
+    let make = async |world: &World| {
+        let (workshop, _writer) = world.workshop();
+        let made = workshop.make_hyperv_disk("new.vhdx".to_owned(), &disk, &cancel).await;
+        let error = made.unwrap_err();
+        assert!(world.outside.guest_password.lock().unwrap().is_none());
+        (error.category(), error.to_string())
+    };
+    world.configure(&CONFIG.replace("user: runner", "user: administrator"));
+    let (category, said) = make(&world).await;
+    assert_eq!(category, ErrorCategory::Config);
+    assert!(said.contains("which Windows locks"), "{said}");
+    world.configure("accounts: 7");
+    assert_eq!(make(&world).await.0, ErrorCategory::Config);
+
+    let bare = World::empty();
+    bare.os.fail(Call::Random, 1, ErrorKind::Other);
+    let (category, said) = make(&bare).await;
+    assert_eq!(category, ErrorCategory::Other);
+    assert!(said.contains("no password for the disk could be made"), "{said}");
+    let mut without_store = World::empty();
+    without_store.environment.clear();
+    without_store.platform = Platform::MacOs;
+    assert!(make(&without_store).await.1.contains("cannot keep tokens"));
 }

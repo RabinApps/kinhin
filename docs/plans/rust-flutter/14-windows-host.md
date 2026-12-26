@@ -52,8 +52,8 @@ The first step towards jobs on Windows that are kept from the PC. Swift has noth
 
 ## Hyper-V VMs
 The step after Windows containers: a full Windows for each job, as Tart gives on a Mac. The user's side is in [runtimes.md](../../runtimes.md#hyper-v-vms).
-**Written so far:** `HyperVMachines` in `kinhin-runtimes`, which makes, starts, lists and removes the VMs and runs scripts in them, and the fleet that runs
-GitHub's jobs in them. **No VM with a Windows in it has run yet**, so no job has either.
+**Written so far:** `HyperVMachines` in `kinhin-runtimes`, which makes, starts, lists and removes the VMs and runs scripts in them, the fleet that runs
+GitHub's jobs in them, rules that keep a VM off the network, and `kinhin image prepare --hyperv`, which makes a base disk. **No VM with a Windows in it has run yet**, so no job has either.
 
 **What the host needs**
 - Windows 10 or 11 Pro, Enterprise or Education, or Windows Server, with Hyper-V and its PowerShell module. Windows Home has no Hyper-V.
@@ -84,14 +84,35 @@ GitHub's jobs in them. **No VM with a Windows in it has run yet**, so no job has
 - The runner starts as a scheduled task in the VM, because what a PowerShell Direct session starts may end with it. The task has no limit on its time and runs as the
   same user without a password (S4U). The JIT config goes through a file that is deleted before the runner starts.
 - A VM takes all its memory, so the pool never has more VMs than fit, and it does not borrow from others.
-- Refused by name: other forges, several runners in a VM, `runner_sandbox`, `strict`. Benchmarks, tasks and `kinhin image` do not know these VMs.
+- Refused by name: other forges, several runners in a VM, `runner_sandbox`, `strict`. Benchmarks and tasks do not know these VMs, and of `kinhin image` only `prepare`.
 
-**Building images** (step 4, design only)
-1. The user gives a Windows ISO and says which edition. kinhin does not download or hand out Windows.
-2. kinhin makes a `.vhdx`, unpacks the edition onto it and adds an `unattend.xml`, which skips the questions and makes an administrator with a random
-   password. The password is kept with the other [secrets](../../state-format.md#8-secrets), one for each image.
-3. The first start installs the runner and the toolchains over PowerShell Direct, and shuts Windows down.
-4. The disk becomes read-only and gets a name with its digest. A new image is a new file; the old one goes when no VM uses it.
+**Rules that keep a VM off the network** (step 3; `strict` stays refused)
+- They are extended port ACLs in the Hyper-V switch, which is on the PC. An administrator in the VM cannot change them.
+- Closed in both directions: the ranges that strict containers close (`firewall/main.go`), the PC's own networks, which can be public, and all of IPv6.
+  Open: names and DHCP at the PC's address on the switch, and the public internet over IPv4.
+- `walls.ps1` unplugs the adapter, removes old rules, adds the new ones and counts them. Only then the VM is connected and started. Any error means no VM. The
+  adapter also gets the guards against forged MAC addresses, DHCP servers and routers.
+- The VM's notes say that it is strict, so a later kinhin knows it too. Before anything runs in it, a script inside tries ports 135 and 445 of the gateway and the PC.
+  An answer, also a refusal, means that the VM is not used. A PC whose firewall drops these packets looks the same as rules that hold, so the probe is a second
+  look and no proof.
+- Only a setting that the tests use turns this on (`HyperVSettings::tries_strict`). The fleet and the runtime both refuse `strict`.
+- The attack test (`hyperv::attack`) runs in CI on GitHub's Windows machine: a small Linux guest tries TCP, UDP and ping to the PC, a second VM and IPv6, first without
+  the rules. A target that it cannot reach then would prove nothing.
+- Not covered by CI: the Default Switch, which Windows Server does not have and whose address changes at a restart; the probe, which needs a Windows in the VM; and ARP,
+  which rules about addresses do not see. The guest forges a claim to the PC's address and the test prints what a second VM then believes.
+
+**Building images** (step 4)
+1. The user gives a Windows ISO for x64 and says which edition: `kinhin image prepare --hyperv --windows-iso … --edition … --target ….vhdx`. kinhin does not
+   download or hand out Windows. It takes an elevated terminal, because only an administrator may attach disks.
+2. `unpack.ps1` makes a `.vhdx`, unpacks the edition onto it, makes it start with `bcdboot`, and adds an `unattend.xml`, which skips the questions and makes the
+   administrator `hyperv.user`. That cannot be `Administrator`, which Windows 10 and 11 keep locked.
+3. The password is the stored one, or a random one that is stored then. All disks share it, so a fleet goes on with its old disk until the config names the new one.
+4. Windows starts once in a VM of the same code that runs jobs. Over PowerShell Direct it removes the file with the password, allows local scripts, turns off sleep and
+   updates, gets GitHub's runner and runs the user's `--provision-script`. Then it shuts down.
+5. `finish.ps1` merges the VM's changes into the disk, makes it read-only and moves it to `--target`. Until then all of it is in a folder beside, which goes whatever
+   happens. An existing disk is never replaced, because VMs can depend on it.
+- *Changed from the first design:* one password instead of one for each image, and no digest in the name, because the config names the disk by its path.
+- Not there yet: looking for old disks, and making one from the app.
 
 **Steps**
 
@@ -99,11 +120,12 @@ GitHub's jobs in them. **No VM with a Windows in it has run yet**, so no job has
 |---|---|---|
 | 1 | The VMs, as above. Written | `hyperv::live` passes on a Windows PC, also with a Windows in the VM |
 | 2 | `RuntimeId`, a `hyperv:` section in the config, routes, budget, doctor, and GitHub's runner with the scripts of the Windows containers. Written | A GitHub job runs in a VM and nothing stays |
-| 3 | Rules that keep the VMs off the PC and its network | An attack test holds on a Windows 11 Pro PC. Only then `strict` may run |
-| 4 | Building images | `kinhin image prepare` makes a base disk that step 2 can use |
+| 3 | Rules that keep the VMs off the PC and its network. Written, and refused outside tests | An attack test holds on a Windows 11 Pro PC. Only then `strict` may run |
+| 4 | Building images. Written | `kinhin image prepare` makes a base disk that step 2 can use |
 
 **Not known until somebody tries a VM with a Windows in it**
 - Whether the scheduled task starts in a PowerShell Direct session, and goes on when that ends.
+- Whether the `unattend.xml` answers every question of the editions that people have, and whether the account in it has all its rights over PowerShell Direct.
 - Whether *Hyper-V Administrators* is enough for all of it. The sources disagree about PowerShell Direct.
 - How long a VM takes until it runs a script, which decides whether warm VMs are needed.
 

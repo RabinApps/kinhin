@@ -8,14 +8,15 @@ function Write-Answer($answer) {
     [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))
 }
 
-# Whether this process may manage Hyper-V: as one of its administrators, or as an elevated administrator of the PC.
-function Test-Rights {
+function Test-Member($group) {
     $user = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
-    foreach ($group in 'S-1-5-32-578', 'S-1-5-32-544') {
-        if ($user.IsInRole((New-Object Security.Principal.SecurityIdentifier $group))) { return $true }
-    }
-    return $false
+    $user.IsInRole((New-Object Security.Principal.SecurityIdentifier $group))
 }
+
+function Test-Administrator { Test-Member 'S-1-5-32-544' }
+
+# Whether this process may manage Hyper-V: as one of its administrators, or as an elevated administrator of the PC.
+function Test-Rights { (Test-Member 'S-1-5-32-578') -or (Test-Administrator) }
 
 # Without the rights some versions of Get-VM list nothing and report no error, which must not read as "there are no VMs".
 function Assert-Rights {

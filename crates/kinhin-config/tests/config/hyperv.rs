@@ -18,7 +18,7 @@ fn on_windows(text: &str) -> Config {
 fn the_section_is_read_and_has_defaults() {
     let minimal = HyperV {
         image: r"C:\VMs\windows.vhdx".to_owned(),
-        user: "Administrator".to_owned(),
+        user: "kinhin".to_owned(),
         switch: "Default Switch".to_owned(),
         cpus: 4,
         memory_gb: 8,

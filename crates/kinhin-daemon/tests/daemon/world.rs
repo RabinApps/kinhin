@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Config, Docker, Webhook};
+use kinhin_config::{Account, Config, Docker, HyperV, Webhook};
 use kinhin_core::clock::{Clock, SystemClock};
 use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
@@ -24,12 +24,12 @@ use kinhin_daemon::{
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
-    RuntimeHealth, RuntimeId, Secret, StepPairings, VmPhases,
+    RuntimeError, RuntimeHealth, RuntimeId, Secret, StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent};
+use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, NewDisk};
 use kinhin_schema::rpc::{DoctorReplyCheck, FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
 use kinhin_testkit::control::FakeError;
@@ -42,6 +42,7 @@ use tokio::io::duplex;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
+use tokio_util::sync::CancellationToken;
 
 use crate::machine::this_machine;
 
@@ -238,6 +239,22 @@ impl Outside for TestOutside {
         *self.guest_password.lock().unwrap() = password().ok().flatten();
         let machines = self.hyperv.lock().unwrap().clone();
         machines.map(|machines| -> Arc<dyn Runtime> { machines })
+    }
+
+    async fn make_hyperv_disk(
+        &self,
+        section: &HyperV,
+        password: Arc<GuestPassword>,
+        _disk: &NewDisk,
+        _now: Timestamp,
+        _cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        *self.guest_password.lock().unwrap() = password().unwrap();
+        if section.image.is_empty() {
+            Err(RuntimeError::Cancelled)
+        } else {
+            Ok(())
+        }
     }
 
     fn pulled_images(&self, _config: &Config) -> Option<Arc<dyn BoundedCache>> {

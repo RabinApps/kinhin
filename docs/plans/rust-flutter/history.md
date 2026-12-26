@@ -171,3 +171,19 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - *Decided:* the runner starts as a scheduled task in the VM. Nobody could tell whether a process outlives the session that started it, and a task does not
   depend on the answer.
 - *Not tried yet:* a VM with a Windows in it, and so a job. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W56 to W59.
+
+### 2026-12-26: rules keep a Hyper-V VM off the network, tried on real VMs
+
+- **A strict VM gets rules in the virtual switch of the PC**, out of reach of the job. It is the third of [four steps](14-windows-host.md#hyper-v-vms).
+  `strict` stays refused on Windows until the attack has failed on a real Windows 11 Pro PC.
+- **CI attacks the rules from inside a VM.** A small Linux tries the PC, a second VM and IPv6, first without the rules. On GitHub's Windows machine it reached all of
+  them without the rules, and with them only names at the gateway and the internet.
+- *Learned:* the control run was worth it. It showed that the guest's `nc` never sent its UDP packet, which with the rules alone would have looked like a
+  success. The guest also needs a kernel of its own: GitHub's Linux machines run on more than one cloud, and only the kernel for Azure knows Hyper-V.
+
+### 2026-12-26: kinhin makes the base disk of its Windows VMs
+
+- **`kinhin image prepare --hyperv` turns a Windows ISO of the user into a base disk**, with an administrator, GitHub's runner and what the user's own script installs.
+  It is the last of the four steps. kinhin neither downloads nor hands out Windows.
+- *Changed from the design:* all disks share one stored password, so a fleet goes on with its old disk until the config names the new one.
+- *Not tried yet:* any of it with a real installer. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W60 to W63.

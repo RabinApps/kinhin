@@ -640,7 +640,7 @@ differs from a base disk, and is removed with the job:
 isolation: shared # strict refuses Hyper-V VMs
 hyperv:
   image: 'C:\VMs\windows.vhdx' # the base disk
-  user: Administrator # who scripts and jobs run as in the VM
+  user: kinhin # who scripts and jobs run as in the VM
   switch: Default Switch
   cpus: 4
   memory_gb: 8
@@ -651,11 +651,21 @@ You need an x64 PC with Windows 10 or 11 Pro, Enterprise or Education, or with W
 its management tools. Add the user that runs kinhin to the group **Hyper-V Administrators**, then sign out and in again.
 Windows Server has no **Default Switch**: make a switch and name it in `switch`.
 
-- **Base disk.** kinhin makes none yet. Install Windows in a generation 2 VM, give an administrator a password, shut it down
-  and use its `.vhdx`. Nothing may change that file while a VM runs from it. With GitHub's runner in `C:\actions-runner`,
-  jobs start faster; without it, each VM downloads and checks the newest one.
-- **Password.** Store the one of `user` with `kinhin auth set --hyperv`. It never goes into the config file. The fleet does
-  not start without it.
+- **Base disk.** kinhin makes one from an installer of Windows for x64, which you download from Microsoft. Run this in an
+  elevated terminal; it takes about half an hour:
+
+  ```powershell
+  kinhin image prepare --hyperv --windows-iso C:\ISO\windows.iso --edition "Windows 11 Pro" --target C:\VMs\windows.vhdx
+  ```
+
+  Without `--edition` it lists the editions that the installer has. The disk gets the administrator `user`, GitHub's runner,
+  and what your `--provision-script` installs, such as Git. It cannot be changed afterwards: make a new one under another
+  name, and name it in the config. GitHub refuses runners that are older than about a month, so make a new disk as often.
+- **Your own disk.** Any `.vhdx` of a generation 2 VM with Windows works, if it has an administrator with a password. Shut the
+  VM down and change the disk no more. Without GitHub's runner in `C:\actions-runner`, each VM downloads the newest one.
+- **Password.** `image prepare` makes one and stores it with your tokens. For your own disk, store the one of `user` with
+  `kinhin auth set --hyperv`. It never goes into the config file. The fleet does not start without it.
+- **License.** Windows in a VM needs a license of its own. kinhin neither comes with Windows nor activates it.
 - **Isolation.** A job shares no kernel with the PC, but it can reach the PC's network. That is why `strict` refuses these
   VMs.
 - **Forge.** GitHub only, with one runner in each VM. Other forges, `runners_per_vm` above 1 and `runner_sandbox` are

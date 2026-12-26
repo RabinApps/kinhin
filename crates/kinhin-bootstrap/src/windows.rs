@@ -19,6 +19,13 @@ pub(crate) const START: &str = include_str!("scripts/windows/github-start.ps1").
 /// Starts it so that it outlives the session of the script.
 pub(crate) const START_TASK: &str = include_str!("scripts/windows/github-start-task.ps1").trim_ascii_end();
 
+/// The script that puts GitHub's runner into an image of Windows, where [`registration_script`](crate::registration_script)
+/// looks for it.
+#[must_use]
+pub const fn windows_agent_script() -> &'static str {
+    AGENT
+}
+
 /// The script that registers the runner of `request` in `guest` and starts it with `start`.
 pub(crate) fn registration_script(
     request: &RegistrationRequest<'_>,

@@ -2,6 +2,7 @@
 //! Hyper-V, and `live.rs` and `attack.rs` make real VMs.
 
 mod attack;
+mod disks;
 mod live;
 #[cfg(windows)]
 mod powershell;
@@ -46,6 +47,10 @@ fn script_of(request: &Value) -> String {
 /// Which of the scripts it is, by a command that only it has.
 fn verb(script: &str) -> &'static str {
     let verbs = [
+        // These have commands of the others too.
+        ("Expand-WindowsImage", "unpack"),
+        ("Merge-VHD", "finish"),
+        ("Split-Path", "clear"),
         ("Get-VMSwitch", "health"),
         ("Get-ChildItem", "list"),
         ("New-VHD", "provision"),
@@ -82,11 +87,20 @@ fn simulate(state: &mut State, call: &Call) -> ShellResult {
             state.containers.insert(name, true);
             ok("")
         }
+        "unpack" => ok(""),
+        "clear" => {
+            state.containers.clear();
+            ok("")
+        }
         "run" => {
             if state.containers.get(&name) != Some(&true) {
                 return failure(&format!("there is no VM {name}"));
             }
-            let (exit_code, stdout) = match &*script_of(&request) {
+            let script = script_of(&request);
+            if script.starts_with("shutdown.exe") {
+                state.containers.insert(name, false);
+            }
+            let (exit_code, stdout) = match &*script {
                 OUTPUT_SCRIPT => (0, OUTPUT),
                 EXIT_SCRIPT => (3, ""),
                 _ => (0, ""),

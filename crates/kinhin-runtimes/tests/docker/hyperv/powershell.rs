@@ -1,5 +1,7 @@
 //! The scripts in the PowerShell of this machine, with stand-ins for the commands of Hyper-V: no VM is made.
 
+mod disks;
+
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
@@ -15,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::walls::trying;
 use super::{Pc, id, read, script_of};
+use crate::fake::Call;
 use crate::route;
 
 /// They write down what they were told. `$vms` are the VMs, and `$allowed` whether the user may manage them.
@@ -131,8 +134,18 @@ impl Desk {
 
     /// Runs the last command that the runtime gave, for real.
     fn run_last(&self) -> Output {
-        let call = self.pc.bench.docker.calls().pop().unwrap();
-        let (script, request) = read(&call);
+        self.run_for_real(&self.pc.bench.docker.calls().pop().unwrap())
+    }
+
+    /// Runs the first command that was this one.
+    fn run_first(&self, verb: &str) -> Output {
+        let calls = self.pc.bench.docker.calls();
+        let call = calls.iter().find(|call| super::verb(&read(call).0) == verb);
+        self.run_for_real(call.unwrap())
+    }
+
+    fn run_for_real(&self, call: &Call) -> Output {
+        let (script, request) = read(call);
         let log = quote(&self.root.join("log").display().to_string());
         let with_stand_ins = format!("{END_OF_COMMON}{STAND_INS}\n$log = {log}; {}\n", self.setting);
         let changed = script.replace("\r\n", "\n").replacen(END_OF_COMMON, &with_stand_ins, 1);

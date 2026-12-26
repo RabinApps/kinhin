@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_config::{Account, Config, Docker};
+use kinhin_config::{Account, Config, Docker, HyperV};
 use kinhin_core::clock::Clock;
 use kinhin_core::command::{CommandRunner, Reach, SystemRunner};
 use kinhin_core::executable::TRUSTED_DIRECTORIES;
@@ -16,16 +16,20 @@ use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, Secret, StepPairings, VmPhases};
+use kinhin_domain::{
+    HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, RuntimeError, Secret, StepPairings, Timestamp,
+    VmPhases,
+};
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_images::{AppleImages, BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
 use kinhin_runtimes::{
     ContainerSandbox, ContainerTool, DockerRuntime, DockerSettings, GuestPassword, Host, HostAgent, HostAgentInstaller,
-    HostAgentSource, HostRuntime, HostSettings, Launcher, SwapGate, system_interfaces,
+    HostAgentSource, HostRuntime, HostSettings, Launcher, NewDisk, SwapGate, system_interfaces,
 };
 use kinhin_schema::rpc::DoctorReplyCheck;
+use tokio_util::sync::CancellationToken;
 
 use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, WantedContainers, repositories};
 use crate::installed::{TaskPlace, stable_path, task_check};
@@ -170,6 +174,19 @@ impl Outside for ThisMachine {
 
     fn hyperv_runtime(&self, config: Option<&Config>, password: Arc<GuestPassword>) -> Option<Arc<dyn Runtime>> {
         self.hyperv_on(self.facts.os, config, password)
+    }
+
+    async fn make_hyperv_disk(
+        &self,
+        section: &HyperV,
+        password: Arc<GuestPassword>,
+        disk: &NewDisk,
+        now: Timestamp,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        self.hyperv_machines(section.clone(), password)
+            .make_disk(disk, now, cancel)
+            .await
     }
 
     fn pulled_images(&self, config: &Config) -> Option<Arc<dyn BoundedCache>> {

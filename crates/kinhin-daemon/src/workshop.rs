@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_config::{
-    Account, Config, ConfigError, Docker, Facts, LINUX_IMAGE, Loaded, Machine, check_change, load, outline,
+    Account, Config, ConfigError, Docker, Facts, HyperV, LINUX_IMAGE, Loaded, Machine, check_change, load, outline,
 };
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
@@ -35,16 +35,17 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
     AccountName, CategorizedError, ErrorCategory, ForgeId, HostFacts, HostSandboxMode, InstanceNaming, LinuxPlatform,
-    Redactor, Runtime, Secret, StepPairings, VmPhases,
+    Redactor, Runtime, RuntimeError, Secret, StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent};
+use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, NewDisk};
 use kinhin_schema::rpc::{DoctorReplyCheck, SetupProblem};
 use tokio::task::{JoinError, spawn_blocking};
+use tokio_util::sync::CancellationToken;
 
 use crate::{BoundedCache, CommandLineTools, JobOutput, Programs, ToolInstaller};
 
@@ -53,6 +54,7 @@ pub(crate) use apple::{images as container_images, of as container_of, usual as 
 pub(crate) use config_file::{ChangeError, labels};
 pub use docker::{DockerFindings, ImageFound};
 pub use downloads::megabytes;
+pub use hyperv::DiskError;
 pub use images::{FollowedImage, Images, NoRollback, Rollback};
 pub use machine::ThisMachine;
 pub use repositories::{Repositories, RepositoryFile};
@@ -192,6 +194,17 @@ pub trait Outside: Send + Sync {
     /// `hyperv:` it finds and removes what an earlier config left, and is `None` when there never was a VM. `None` on another
     /// system.
     fn hyperv_runtime(&self, config: Option<&Config>, password: Arc<GuestPassword>) -> Option<Arc<dyn Runtime>>;
+
+    /// Makes the base disk that `section` names, as `disk` says and at `now`, with the account of the section in it.
+    /// Fails on another system than Windows.
+    async fn make_hyperv_disk(
+        &self,
+        section: &HyperV,
+        password: Arc<GuestPassword>,
+        disk: &NewDisk,
+        now: Timestamp,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError>;
 
     /// What Tart pulled, with the bounds of `tart_cache:` in `config`. `None` without any, and on another system than a
     /// Mac's.

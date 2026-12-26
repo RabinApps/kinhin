@@ -63,6 +63,7 @@ pub use host::{
 pub use quote::{shell_quote, shell_word};
 pub use registration::registration_script;
 pub use version::{GITLAB_RUNNER_FEED, RunnerVersion};
+pub use windows::windows_agent_script;
 
 /// Defines `stop_agent NAME ARGS…`, which stops the agent of an earlier registration.
 const STOP_AGENT: &str = include_str!("scripts/stop-agent.sh").trim_ascii_end();

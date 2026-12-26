@@ -127,6 +127,17 @@ pub enum Error {
     /// The same, for this reason.
     #[error("the password of the Windows in the VMs cannot be read: {0}")]
     GuestPassword(String),
+    /// A new base disk never replaces one: VMs can be made from it.
+    #[error("{} is there already: choose another name for the new disk", .0.display())]
+    DiskExists(PathBuf),
+    /// A step in the first VM of a new base disk failed.
+    #[error("making the disk failed while {what}: {said}")]
+    DiskStep {
+        /// What was being done.
+        what: String,
+        /// The end of what it said.
+        said: String,
+    },
     /// What a script of kinhin wrote cannot be read.
     #[error("{what} failed: unexpected output")]
     UnreadableAnswer {

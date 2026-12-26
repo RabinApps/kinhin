@@ -33,7 +33,8 @@ impl HyperV {
     pub fn new(image: String) -> Self {
         Self {
             image,
-            user: "Administrator".to_owned(),
+            // The one that `kinhin image prepare --hyperv` makes. Windows keeps its own Administrator locked on a PC.
+            user: "kinhin".to_owned(),
             // The one that Windows 10 and 11 make. Windows Server has none.
             switch: "Default Switch".to_owned(),
             cpus: 4,

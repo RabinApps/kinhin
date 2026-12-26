@@ -6,9 +6,10 @@
 //!
 //! The folder of the machines is kinhin's alone. A VM is ours when its files are in there, not when its name looks like it.
 //!
-//! Base disks are made by hand so far. Rules in the virtual switch can keep a strict VM off the PC and its networks
+//! `disks` makes the base disks. Rules in the virtual switch can keep a strict VM off the PC and its networks
 //! (`walls`), but `strict` stays refused until they have held against an attack on a real Windows 11 Pro PC.
 
+mod disks;
 mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -35,6 +36,8 @@ use crate::apple::outside_runner;
 use crate::powershell::{OPTIONS, RUN_INPUT, RUN_REQUEST, encode};
 use crate::tool::Tool;
 use crate::{Error, Host, Services};
+
+pub use disks::NewDisk;
 
 /// Why `isolation: strict` starts no Hyper-V VM.
 pub const HYPERV_NOT_STRICT: &str = "nobody has shown yet that kinhin's rules keep Hyper-V VMs off the network, so a job could reach this PC and its network";
@@ -169,6 +172,11 @@ impl HyperVMachines {
         }
     }
 
+    fn password(&self) -> Result<Secret<String>, Error> {
+        let password = (self.settings.guest.password)().map_err(Error::GuestPassword)?;
+        password.ok_or(Error::NoGuestPassword)
+    }
+
     async fn list(&self) -> Result<Listing, RuntimeError> {
         self.ask(LIST, [], SHORT, "hyper-v: listing VMs", &CancellationToken::new())
             .await
@@ -181,12 +189,10 @@ impl HyperVMachines {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        let GuestAccount { user, password } = &self.settings.guest;
-        let password = password().map_err(Error::GuestPassword)?;
-        let password = password.ok_or(Error::NoGuestPassword)?;
+        let password = self.password()?;
         let request = [
             ("name", json!(id.as_str())),
-            ("user", json!(user)),
+            ("user", json!(self.settings.guest.user)),
             ("password", json!(password.expose())),
             ("script", json!(encode(script))),
             ("start", json!(RUN_INPUT)),
@@ -215,6 +221,32 @@ impl HyperVMachines {
         }
         let result = self.run(id, &walls::probe(&self.host)?, SHORT, cancel).await?;
         walls::check(id, &result, |said| self.services.redactor.tail(said, 300))
+    }
+
+    /// Makes the VM `id` unless there is one, and starts it. `closed` are the networks that a strict one must not reach.
+    async fn start(
+        &self,
+        id: &InstanceId,
+        closed: Option<BTreeSet<String>>,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        let HyperVSettings {
+            image, cpus, memory_gb, ..
+        } = &self.settings;
+        let image = image.display();
+        let text = format!("starting Hyper-V VM from {image} ({cpus} vCPU, {memory_gb} GB)");
+        self.services.log.info(id.as_str(), &text);
+        let request = [
+            ("name", json!(id.as_str())),
+            ("cpus", json!(cpus)),
+            ("memory_gb", json!(memory_gb)),
+            ("strict", json!(closed.is_some())),
+            ("blocks", json!(closed.unwrap_or_default())),
+        ];
+        let script = format!("{WALLS}{PROVISION}");
+        self.request(&script, request, CHANGE, "hyper-v: starting the VM", cancel)
+            .await
+            .map(drop)
     }
 
     /// The answer of `script`.
@@ -341,28 +373,12 @@ impl Runtime for HyperVMachines {
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
         }
-        let HyperVSettings {
-            image, cpus, memory_gb, ..
-        } = &self.settings;
         let closed = if is_strict {
-            walls::closed(&self.host)?
+            Some(walls::closed(&self.host)?)
         } else {
-            BTreeSet::new()
+            None
         };
-        let image = image.display();
-        let text = format!("starting Hyper-V VM from {image} ({cpus} vCPU, {memory_gb} GB)");
-        self.services.log.info(id.as_str(), &text);
-        let request = [
-            ("name", json!(id.as_str())),
-            ("cpus", json!(cpus)),
-            ("memory_gb", json!(memory_gb)),
-            ("strict", json!(is_strict)),
-            ("blocks", json!(closed)),
-        ];
-        let script = format!("{WALLS}{PROVISION}");
-        self.request(&script, request, CHANGE, "hyper-v: starting the VM", cancel)
-            .await
-            .map(drop)
+        self.start(id, closed, cancel).await
     }
 
     async fn await_ready(

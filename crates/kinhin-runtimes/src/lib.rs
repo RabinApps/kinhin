@@ -36,7 +36,7 @@ pub use host_mode::{
     HostAgentInstaller, HostAgentSource, HostRuntime, HostSettings, InstallError, Installed, agent_folder,
     supervise_host_runner,
 };
-pub use hyperv::{GuestAccount, GuestPassword, HYPERV_NOT_STRICT, HyperVMachines, HyperVSettings};
+pub use hyperv::{GuestAccount, GuestPassword, HYPERV_NOT_STRICT, HyperVMachines, HyperVSettings, NewDisk};
 pub use ledger::{
     Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,
     TASK_INSTANCE_PREFIX, Ticket,
