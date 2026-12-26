@@ -82,7 +82,7 @@ Results on 2026-12-24, before midnight UTC:
 | `scripts/rust/outside-test.sh`, without the attacks | 5 of 5, after the machine allowed `user_allow_other` for FUSE and had enough free disk |
 | `app/tool/live_setup.sh`, the app's setup against real servers | **Failed at first:** the test expected older texts of the app. The test was updated, then it passed |
 | `app/tool/real_daemon_test.dart`, the app with the real daemon | 54 of 54 |
-| `scripts/app-package-test.sh` | 89 of 89. The packages themselves were not built here, because they have to be built on an older Linux: `App packages` does it |
+| `scripts/app-package-test.sh` | 89 of 89. The packages themselves were not built here, because they have to be built on an older Linux: `App packages` does it. At `265cb96a` it built, installed and removed them on Linux, macOS and Windows, all green |
 
 Found, and open: a GitLab job that is over within seconds makes kinhin log "its runners vanished before they took a job". The job is fine, only the warning is wrong.
 
