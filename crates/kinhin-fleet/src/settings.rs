@@ -337,6 +337,10 @@ fn notes(config: &Config, pools: &Pools, shares: &Shares, arch: HostArch) -> Vec
             "this machine has no room for a Tart VM: `reserve`, `runtimes.budget` and the size in `vm` leave none"
                 .to_owned()
         }),
+        is_full(RuntimeId::HyperV).then(|| {
+            "this machine has no room for a Hyper-V VM: `reserve`, `runtimes.budget` and the size in `hyperv` leave none"
+                .to_owned()
+        }),
         (image != DEFAULT_IMAGE && !has_tart)
             .then(|| format!("image: {image} is not used: it is for macOS VMs. Containers run docker.image")),
         (!config.vm.ephemeral).then(|| {

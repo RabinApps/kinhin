@@ -84,16 +84,18 @@ impl Workshop {
         };
         // One that nothing uses is looked at as if there were no config.
         let used = Some(config).filter(|config| config.uses_tart());
-        let (docker, container, tart, host) = tokio::join!(
+        let (docker, container, tart, hyperv, host) = tokio::join!(
             self.outside.examine_docker(Some(docker)),
             self.outside.examine_container(Some(config), WantedContainers::Any),
             self.outside.examine_tart(used),
+            self.hyperv_health(Some(config)),
             host,
         );
         let found = [
             (RuntimeId::Docker, docker.health),
             (RuntimeId::AppleContainer, container.map(|found| found.health)),
             (RuntimeId::Tart, tart.map(|found| found.health)),
+            (RuntimeId::HyperV, hyperv),
             (RuntimeId::Host, host),
         ];
         let known = found

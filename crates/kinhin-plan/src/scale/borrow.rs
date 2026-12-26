@@ -1,8 +1,8 @@
 //! `runtimes.borrow_idle`: Apple container and Docker may use the part of the host that other runtimes leave idle.
 //!
 //! A borrower gets what the host has left once every other runtime keeps its live and warm instances and, up to its own
-//! share, room for its queued jobs and its `min_idle` floors. Nothing is stopped to make room. Tart does not borrow, but
-//! its starts must fit in what is really free, so that borrowed room is never handed out twice.
+//! share, room for its queued jobs and its `min_idle` floors. Nothing is stopped to make room. VMs do not borrow, but
+//! their starts must fit in what is really free, so that borrowed room is never handed out twice.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -28,7 +28,7 @@ pub struct Borrow {
 const fn can_borrow(runtime: RuntimeId) -> bool {
     match runtime {
         RuntimeId::AppleContainer | RuntimeId::Docker => true,
-        RuntimeId::Tart | RuntimeId::Host => false,
+        RuntimeId::Tart | RuntimeId::HyperV | RuntimeId::Host => false,
     }
 }
 
@@ -93,7 +93,7 @@ impl Input {
         let limit = match runtime {
             RuntimeId::AppleContainer => None,
             RuntimeId::Docker => borrow.docker_max_slots,
-            RuntimeId::Tart | RuntimeId::Host => self.runtime_caps.get(&runtime).copied(),
+            RuntimeId::Tart | RuntimeId::HyperV | RuntimeId::Host => self.runtime_caps.get(&runtime).copied(),
         };
         let used = count_on(runtime, instances) + reserved;
         Headroom::Instances(limit.map_or(fitting, |limit| Headroom::up_to(limit, used).admit(fitting)))

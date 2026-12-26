@@ -114,7 +114,7 @@ impl Workshop {
     }
 
     /// Opens the store for `work`, which can wait for the system.
-    pub(super) fn with_store<T>(
+    pub(crate) fn with_store<T>(
         &self,
         work: impl FnOnce(&dyn CredentialStore) -> Result<T, CredentialError>,
     ) -> Result<T, Refusal> {

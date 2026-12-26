@@ -166,3 +166,44 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - *Learned:* GitHub wants a runner that is at most some weeks old, so a version that is fixed in the code stops working by itself. The Swift product still
   has 2.325.0: [swift-bugs.md](swift-bugs.md).
 - *Not tried yet:* a real scale set in a VM. The download ran in a real shell with a stand-in for GitHub.
+
+### 2026-12-26: the first step of Hyper-V VMs
+
+- **The Rust code can make throwaway Hyper-V VMs**, run scripts in them and remove them with their disks. Each VM only stores what differs from a base disk, so
+  making one copies nothing. It is the first of [four steps](14-windows-host.md#hyper-v-vms): no fleet uses these VMs yet.
+- *Learned:* a script and its values travel apart, both on standard input. So no name or password needs quoting, and none is in a text that Windows may log.
+- *Learned:* a VM is taken for kinhin's by the folder its files are in, not by its name. An earlier mix-up with containers named `kinhin-*` showed why.
+- *Not tried yet:* a VM with a Windows in it, on any machine. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W55 to W57.
+
+### 2026-12-26: a real Hyper-V runs the VMs
+
+- **GitHub's Windows machine makes a real Hyper-V VM**, starts it again after a stop, removes it with its files and sweeps what a crash would leave, in under
+  a minute. Its disk is empty, so no Windows ran in it.
+- *Learned:* GitHub's hosted Windows machines have Hyper-V, so more of this can be tried in CI than we had planned for.
+
+### 2026-12-26: a fleet runs GitHub jobs in Hyper-V VMs
+
+- **A `hyperv:` section in the config gives each GitHub job a Windows VM of its own.** Queue, scaling, routes, doctor and clean-up are the ones that the other
+  runtimes have. It is the second of [four steps](14-windows-host.md#hyper-v-vms). `strict` refuses these VMs until rules keep them off the network.
+- **The password of the Windows in the VMs is stored like a token**, with `kinhin auth set --hyperv`, and never goes into the config file.
+- *Decided:* the runner starts as a scheduled task in the VM. Nobody could tell whether a process outlives the session that started it, and a task does not
+  depend on the answer.
+- *Not tried yet:* a VM with a Windows in it, and so a job. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W56 to W59.
+
+### 2026-12-26: rules keep a Hyper-V VM off the network, tried on real VMs
+
+- **A strict VM gets rules in the virtual switch of the PC**, out of reach of the job. It is the third of [four steps](14-windows-host.md#hyper-v-vms).
+  `strict` stays refused on Windows until the attack has failed on a real Windows 11 Pro PC.
+- **CI attacks the rules from inside a VM.** A small Linux tries the PC, a second VM and IPv6, first without the rules. On GitHub's Windows machine it reached all of
+  them without the rules, and with them only names at the gateway and the internet.
+- *Still open:* with the rules the guest could make a second VM take it for the PC for a few seconds, by a forged ARP claim. `strict` cannot be allowed before
+  that is closed.
+- *Learned:* the control run was worth it. It showed that the guest's `nc` never sent its UDP packet, which with the rules alone would have looked like a
+  success. The guest also needs a kernel of its own: GitHub's Linux machines run on more than one cloud, and only the kernel for Azure knows Hyper-V.
+
+### 2026-12-26: kinhin makes the base disk of its Windows VMs
+
+- **`kinhin image prepare --hyperv` turns a Windows ISO of the user into a base disk**, with an administrator, GitHub's runner and what the user's own script installs.
+  It is the last of the four steps. kinhin neither downloads nor hands out Windows.
+- *Changed from the design:* all disks share one stored password, so a fleet goes on with its old disk until the config names the new one.
+- *Not tried yet:* any of it with a real installer. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W60 to W63.

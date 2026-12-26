@@ -159,6 +159,7 @@ fn spawn_failures(signal: &Signal, abilities: &Abilities) -> Vec<Remediation> {
     let is_docker = signal.subject.as_deref() == Some(RuntimeId::Docker.as_str());
     match signal.evidence {
         Some(Evidence::RuntimeMissing) if is_docker => vec![abilities.docker_install()],
+        Some(Evidence::RuntimeMissing) if signal.subject.as_deref() == Some(RuntimeId::HyperV.as_str()) => Vec::new(),
         Some(Evidence::RuntimeMissing) => vec![Remediation::new(Kind::RepairRuntime, signal.subject.clone())],
         Some(Evidence::ContainerSystemStopped) => vec![plain(Kind::StartContainerSystem)],
         Some(Evidence::TartKilledOnLaunch | Evidence::TartBroken) => vec![plain(Kind::RepairTart)],
@@ -169,6 +170,8 @@ fn spawn_failures(signal: &Signal, abilities: &Abilities) -> Vec<Remediation> {
 fn spawn_candidates(runtime: RuntimeId, abilities: &Abilities) -> Vec<Remediation> {
     let special = match runtime {
         RuntimeId::Docker if !abilities.installs_docker => Vec::new(),
+        // It is a part of Windows, which only the user turns on.
+        RuntimeId::HyperV => Vec::new(),
         RuntimeId::Docker | RuntimeId::Host => vec![install(runtime)],
         RuntimeId::AppleContainer => vec![install(runtime), plain(Kind::StartContainerSystem)],
         RuntimeId::Tart => vec![install(runtime), plain(Kind::RepairTart)],

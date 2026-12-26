@@ -206,7 +206,7 @@ async fn a_route_that_leads_elsewhere_is_replaced() {
 #[tokio::test]
 async fn a_command_line_that_makes_no_sense_is_refused_first() {
     let mut world = World::new();
-    let runtimes = "expected one of: tart, appleContainer, docker, host";
+    let runtimes = "expected one of: tart, appleContainer, docker, hyperV, host";
     let risk = format!(
         "host routes run repo code directly on your {}, unisolated",
         host::OS.noun()
@@ -250,6 +250,18 @@ async fn a_command_line_that_makes_no_sense_is_refused_first() {
     assert_eq!(json["code"], 2);
     world.redactor = || Err(regex::Error::Syntax("no such class".to_owned()));
     assert_ne!(world.run(&["workflow", "route", "CI", "docker"]).await.code, 0);
+}
+
+#[tokio::test]
+async fn a_route_to_vms_that_are_not_there_says_how_to_get_them() {
+    let world = world(CONFIG, WORKFLOW);
+    let why = match host::OS {
+        HostOs::Windows => "add a hyperv: section with an image",
+        HostOs::Linux | HostOs::MacOs => "it needs a Windows PC",
+    };
+    let refused = world.run(&["workflow", "route", "CI", "hyperV"]).await;
+    let begin = format!("kinhin: target runtime 'hyperV' has no configured pool — {why}");
+    assert!(refused.code == 2 && refused.stderr.starts_with(&begin), "{refused:?}");
 }
 
 /// `testMissingConfigExitsWithTheSetupCommand`, `testUnconfiguredPoolIsRefusedWithSetupHint` and

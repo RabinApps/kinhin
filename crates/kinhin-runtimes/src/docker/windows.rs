@@ -6,13 +6,12 @@
 
 use std::time::Duration;
 
-use base64::Engine;
-use base64::prelude::BASE64_STANDARD;
 use kinhin_core::command::Command;
-use kinhin_domain::{HostOs, InstanceId, RuntimeError, RuntimeHealth, Secret, ShellResult};
+use kinhin_domain::{HostOs, InstanceId, RuntimeError, RuntimeHealth, ShellResult};
 
 use super::DockerSettings;
 use super::health::{broken, start_advice};
+use crate::powershell::powershell;
 use crate::tool::Tool;
 
 /// How long a container may take to start. The first one also downloads its image, which has several GB.
@@ -20,12 +19,6 @@ pub(super) const START_TIMEOUT: Duration = Duration::from_mins(30);
 
 /// Keeps the container up. The runner starts in it later.
 const IDLE_SCRIPT: &str = "while ($true) { Start-Sleep -Seconds 3600 }";
-
-/// Runs the script that standard input has as base64. PowerShell hands over standard input as lines of text in the code
-/// page of the console, which would change any other letter than those of ASCII, and with `-Command -` it would run
-/// line by line, without stopping at an error. An `exit` or an error of the script is that of the command.
-const RUN_INPUT: &str =
-    "& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(-join $input))))";
 
 /// Whether the daemon, which said `kind`, runs Windows containers on a host with `os`.
 pub(super) fn check_container_kind(os: HostOs, kind: Result<ShellResult, RuntimeError>) -> RuntimeHealth {
@@ -79,20 +72,4 @@ pub(super) fn exec_command(tool: &Tool, id: &InstanceId, script: &str, timeout: 
         input: Some(input),
         ..tool.command(arguments, timeout)
     }
-}
-
-/// What runs `script`, text in UTF-8, in a Windows container after `docker exec -i <name>`, and its standard input.
-#[must_use]
-pub fn powershell(script: &[u8]) -> ([&'static str; 8], Secret<Vec<u8>>) {
-    let shell = [
-        "powershell",
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        RUN_INPUT,
-    ];
-    (shell, Secret::new(BASE64_STANDARD.encode(script).into_bytes()))
 }

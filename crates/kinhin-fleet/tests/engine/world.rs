@@ -68,6 +68,8 @@ pub struct Setup {
     pub has_trial: bool,
     /// The system of the machine, unless it is a Mac for `container` or `tart`.
     pub os: HostOs,
+    /// The section for Hyper-V VMs, on a line of its own.
+    pub hyperv: &'static str,
 }
 
 /// From this many samples on, measuring the machine panics.
@@ -88,6 +90,8 @@ pub struct World {
     pub apple: Option<Arc<TestRuntime>>,
     /// The VMs of a Mac.
     pub tart: Option<Arc<TestRuntime>>,
+    /// The Hyper-V VMs of a Windows PC.
+    pub hyperv: Option<Arc<TestRuntime>>,
     pub disk_gb: Arc<AtomicU32>,
     /// How often the machine was measured.
     pub host_samples: Arc<AtomicUsize>,
@@ -134,6 +138,7 @@ impl Setup {
             bitbucket: "",
             has_trial: false,
             os: HostOs::Linux,
+            hyperv: "",
         }
     }
 
@@ -177,6 +182,16 @@ impl Setup {
         self
     }
 
+    /// It runs on Windows, with Hyper-V VMs and no Docker.
+    pub fn hyperv(mut self) -> Self {
+        self.hyperv = "\nhyperv: {image: 'C:\\base.vhdx', max_slots: 20}";
+        self.docker = ", enabled: false";
+        Self {
+            os: HostOs::Windows,
+            ..self
+        }
+    }
+
     /// These accounts, each with its scope.
     pub fn accounts(mut self, accounts: &[(&'static str, &'static str)]) -> Self {
         self.accounts = accounts.to_vec();
@@ -217,6 +232,7 @@ impl Setup {
             "accounts: [{accounts}]\ndocker: {{image: runner, max_slots: 20{}}}\nhealing: {{{}}}\n{}",
             self.docker, self.healing, self.more
         );
+        let text = text + self.hyperv;
         // Following an image writes a file, in the middle of the scenarios about a disk that fails.
         let follows = self.more.contains("image_updates");
         let text = text + if follows { "" } else { "\nimage_updates: {mode: off}" };
@@ -276,6 +292,7 @@ impl Setup {
         let runtime = |id| Arc::new(TestRuntime::new(id, forges.clone()));
         let apple = (!self.container.is_empty()).then(|| runtime(RuntimeId::AppleContainer));
         let tart = (!self.tart.is_empty()).then(|| runtime(RuntimeId::Tart));
+        let hyperv = (!self.hyperv.is_empty()).then(|| runtime(RuntimeId::HyperV));
         let (runtime, host) = (runtime(RuntimeId::Docker), runtime(RuntimeId::Host));
         let connector = Arc::new(TestConnector {
             forges,
@@ -303,6 +320,7 @@ impl Setup {
             runtime: runtime.clone(),
             apple: apple.clone().map(|apple| -> Arc<dyn Runtime> { apple }),
             tart: tart.clone().map(|tart| -> Arc<dyn Runtime> { tart }),
+            hyperv: hyperv.clone().map(|hyperv| -> Arc<dyn Runtime> { hyperv }),
             host: host.clone(),
             connector: connector.clone(),
             os: os.clone(),
@@ -342,6 +360,7 @@ impl Setup {
             runtime,
             apple,
             tart,
+            hyperv,
             host,
             connector,
             repairs,
@@ -386,6 +405,11 @@ impl World {
     /// The VMs of a Mac.
     pub fn tart(&self) -> &TestRuntime {
         self.tart.as_deref().unwrap()
+    }
+
+    /// The Hyper-V VMs of a Windows PC.
+    pub fn hyperv(&self) -> &TestRuntime {
+        self.hyperv.as_deref().unwrap()
     }
 
     pub fn docker(&self) -> &FakeRuntime {
@@ -468,6 +492,15 @@ impl World {
         ids.iter().map(InstanceId::to_string).collect()
     }
 
+    /// The VMs that Hyper-V has.
+    pub async fn vms_of_windows(&self) -> Vec<String> {
+        let Some(hyperv) = &self.hyperv else {
+            return Vec::new();
+        };
+        let ids = hyperv.fake.existing_instance_ids().await.unwrap();
+        ids.iter().map(InstanceId::to_string).collect()
+    }
+
     /// The instances on the machine itself.
     pub async fn on_host(&self) -> Vec<String> {
         let ids = self.host.fake.existing_instance_ids().await.unwrap();
@@ -486,6 +519,7 @@ impl World {
         // The status can be ahead of the file by a moment.
         self.until_so("an empty fleet.json", |_| self.stored().is_empty()).await;
         assert_eq!(self.containers().await, [""; 0], "containers");
+        assert_eq!(self.vms_of_windows().await, [""; 0], "Hyper-V VMs");
         assert_eq!(self.on_host().await, [""; 0], "on the machine itself");
         for (name, forge) in &self.runtime.forges {
             assert_eq!(forge.runner_names(), [""; 0], "runners of {name}");

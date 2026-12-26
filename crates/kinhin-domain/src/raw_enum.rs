@@ -52,7 +52,7 @@ mod tests {
 
     #[test]
     fn raw_values_match_swift() {
-        assert_raw_values!(RuntimeId, "tart", "appleContainer", "docker", "host");
+        assert_raw_values!(RuntimeId, "tart", "appleContainer", "docker", "hyperV", "host");
         assert_raw_values!(
             ForgeId,
             "github",

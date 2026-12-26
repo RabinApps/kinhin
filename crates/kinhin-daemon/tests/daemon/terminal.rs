@@ -20,11 +20,9 @@ async fn the_fleet_runs_until_it_is_told_to_end_and_takes_its_instances_with_it(
         provisioned.reached().await;
         provisioned.release();
     };
-    let result = world
-        .terminal()
-        .run(ended, |text| said.lock().unwrap().push(text.to_owned()))
-        .await;
-    result.unwrap();
+    let terminal = world.terminal();
+    let run = terminal.run(ended, |text| said.lock().unwrap().push(text.to_owned()));
+    Box::pin(run).await.unwrap();
     let said = said.into_inner().unwrap();
     assert_eq!(
         said,

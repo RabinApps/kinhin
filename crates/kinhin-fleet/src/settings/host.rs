@@ -159,6 +159,7 @@ impl Settings {
         let places = [
             (RuntimeId::AppleContainer, labels::APPLE),
             (RuntimeId::Docker, labels::DOCKER),
+            (RuntimeId::HyperV, labels::HYPERV),
             (RuntimeId::Host, labels::HOST),
         ];
         let is_there = |runtime| match runtime {

@@ -233,6 +233,7 @@ impl Cleanup {
             Some(outside.runtime(&docker, 0)),
             config.and_then(|config| outside.apple_runtime(config)),
             config.and_then(|config| outside.tart_runtime(config).map(|vms| -> Arc<dyn Runtime> { vms })),
+            self.workshop.hyperv(config),
             Some(outside.host_runtime(HostSandboxMode::Unisolated)),
         ];
         let of_fleet = of_fleet.into_iter().flatten().map(|runtime| Place {

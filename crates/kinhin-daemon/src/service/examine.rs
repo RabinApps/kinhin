@@ -20,8 +20,8 @@ use tokio_util::sync::CancellationToken;
 use super::isolation::{self, used_docker};
 use super::{Fleet, Service};
 use crate::doctor::{
-    ConfigFound, Exam, FORGES, ImageFindings, IsolationFindings, TokenFindings, TokenState, probed, report,
-    script_checks,
+    ConfigFound, Exam, FORGES, HyperVFindings, ImageFindings, IsolationFindings, TokenFindings, TokenState, probed,
+    report, script_checks,
 };
 use crate::workshop::{Gap, WantedContainers};
 use crate::{Answer, Refusal, SetupError, Workshop};
@@ -31,6 +31,8 @@ struct OnDisk {
     host: HostResources,
     config: ConfigFound,
     tokens: TokenFindings,
+    /// The password of the Windows in the Hyper-V VMs.
+    guest_password: TokenState,
     isolation: Option<isolation::OnDisk>,
     toolchain_cache: Option<u64>,
     /// The folders that the config names, in its order.
@@ -107,6 +109,10 @@ fn runtimes(os: HostOs) -> Vec<rpc::RuntimeId> {
         runtimes.insert(0, rpc::RuntimeId::AppleContainer);
         runtimes.push(rpc::RuntimeId::Tart);
     }
+    if os == HostOs::Windows {
+        // The schema is made from Swift, which has no such runtime.
+        runtimes.push(rpc::RuntimeId::from(RuntimeId::HyperV.as_str().to_owned()));
+    }
     runtimes
 }
 
@@ -154,6 +160,7 @@ impl Workshop {
             host,
             config,
             tokens,
+            guest_password,
             isolation,
             toolchain_cache,
             storage,
@@ -169,6 +176,11 @@ impl Workshop {
         let wanted = WantedContainers::Used;
         let container = self.outside.examine_container(config.config(), wanted).await;
         let tart = self.outside.examine_tart(config.config()).await;
+        let hyperv = self.hyperv_health(config.config()).await;
+        let hyperv = hyperv.map(|health| HyperVFindings {
+            health,
+            password: guest_password,
+        });
         let ready = Ready {
             tart: tart.as_ref().map(|found| found.health.is_ready()),
             container: container.as_ref().map(|found| found.health.is_ready()),
@@ -206,6 +218,7 @@ impl Workshop {
             daemon_task,
             docker,
             container,
+            hyperv,
             tart,
             toolchain_cache,
             toolchain_cache_path,
@@ -266,6 +279,7 @@ impl Workshop {
             isolation: ours.map(|config| self.isolation_on_disk(config, &host)),
             host,
             tokens: self.examine_tokens(config.config()),
+            guest_password: self.token_state(&credentials::Account::hyperv()),
             toolchain_cache: ToolchainCache::new(self.toolchain_cache(ours)).size(),
             storage: ours.map(|config| self.storage_states(config)).unwrap_or_default(),
             scripts: ours.map(|config| self.scripts(config)).unwrap_or_default(),
@@ -375,10 +389,11 @@ mod tests {
     }
 
     #[test]
-    fn only_a_mac_has_apple_containers_and_vms() {
+    fn each_system_has_its_own_runtimes() {
         let (docker, host) = (rpc::RuntimeId::Docker, rpc::RuntimeId::Host);
         assert_eq!(runtimes(HostOs::Linux), [docker.clone(), host.clone()]);
-        assert_eq!(runtimes(HostOs::Windows), runtimes(HostOs::Linux));
+        let hyperv = rpc::RuntimeId::from("hyperV".to_owned());
+        assert_eq!(runtimes(HostOs::Windows), [docker.clone(), host.clone(), hyperv]);
         let (apple, tart) = (rpc::RuntimeId::AppleContainer, rpc::RuntimeId::Tart);
         assert_eq!(runtimes(HostOs::MacOs), [apple, docker, host, tart]);
     }

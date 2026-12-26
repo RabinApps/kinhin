@@ -14,19 +14,21 @@ pub enum RegistrationGuest {
     LinuxContainer,
     /// A Windows container in Docker (`C:\\<agent>` layout, administrator). Its scripts are for `PowerShell`.
     WindowsContainer,
+    /// A Windows VM of Hyper-V. As in a container, but the session that the script runs in ends with it.
+    HyperVVm,
     /// The host itself.
     Host,
 }
 
 impl RegistrationGuest {
     /// Where the baked agent that `runner_sandbox` copies per runner lives in this guest (a shell word); `None` for the
-    /// host and Windows containers, which the setting does not cover.
+    /// host and guests with Windows, which the setting does not cover.
     #[must_use]
     pub const fn sandbox_template<'a>(self, vm: &'a str, container: &'a str) -> Option<&'a str> {
         match self {
             Self::TartVm => Some(vm),
             Self::LinuxContainer => Some(container),
-            Self::WindowsContainer | Self::Host => None,
+            Self::WindowsContainer | Self::HyperVVm | Self::Host => None,
         }
     }
 }
@@ -61,6 +63,7 @@ mod tests {
         assert_eq!(template(RegistrationGuest::TartVm), Some("vm"));
         assert_eq!(template(RegistrationGuest::LinuxContainer), Some("container"));
         assert_eq!(template(RegistrationGuest::WindowsContainer), None);
+        assert_eq!(template(RegistrationGuest::HyperVVm), None);
         assert_eq!(template(RegistrationGuest::Host), None);
     }
 }

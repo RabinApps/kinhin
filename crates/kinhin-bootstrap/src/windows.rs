@@ -1,8 +1,9 @@
-//! Runners in Windows containers, for which Swift has nothing. The scripts are for Windows PowerShell 5.1, which the images
-//! of Windows Server have.
+//! Runners in Windows containers and VMs, for which Swift has nothing. The scripts are for Windows PowerShell 5.1, which the images
+//! of Windows Server and every Windows have.
 //!
-//! There is one runner for each container: the users and the sandbox that keep several apart are for Linux. A job runs as
-//! the user of its runner and can read the credential, so the fleet refuses `isolation: strict` for these containers.
+//! There is one runner for each of them: the users and the sandbox that keep several apart are for Linux. A job runs as the
+//! user of its runner and can read the credential, so the fleet refuses `isolation: strict` for the containers. In VMs only
+//! GitHub's runner is there so far.
 
 use kinhin_domain::{ForgeId, ForgeRegistration, IsolationMode, RegistrationGuest, RegistrationRequest};
 
@@ -19,6 +20,8 @@ use crate::{RunnerVersion, gitea, gitlab};
 const ENTER: &str = include_str!("scripts/windows/enter.ps1");
 /// Starts the `run.cmd` that is there.
 const START: &str = include_str!("scripts/windows/start.ps1");
+/// Starts GitHub's so that it outlives the session of the script.
+const START_TASK: &str = include_str!("scripts/windows/github-start-task.ps1");
 const GITHUB: &str = include_str!("scripts/windows/github-register.ps1");
 const GITHUB_JIT: &str = include_str!("scripts/windows/github-jit.ps1");
 const GITEA: &str = include_str!("scripts/windows/gitea-register.ps1");
@@ -33,23 +36,29 @@ const HAS_ENDED: &str = "$runner.HasExited";
 /// The same for one that may have done its only job by now.
 const HAS_FAILED: &str = "$runner.HasExited -and $runner.ExitCode -ne 0";
 
-/// The script that registers and starts the runner of `request`.
+/// The script that registers and starts the runner of `request` in `guest`.
 ///
 /// # Errors
-/// [`BootstrapError::NotPorted`] for Bitbucket and for `isolation: strict`, [`BootstrapError::WindowsContainerShares`] for
-/// several runners or a sandbox, and the errors of a runner without the token that its forge makes for it.
-pub(crate) fn registration_script(request: &RegistrationRequest<'_>) -> Result<String, BootstrapError> {
+/// [`BootstrapError::NotPorted`] for Bitbucket and for `isolation: strict` in a container, and for every forge but GitHub in a
+/// VM, [`BootstrapError::WindowsGuestShares`] for several runners or a sandbox, and the errors of a runner without the token
+/// that its forge makes for it.
+pub(crate) fn registration_script(
+    request: &RegistrationRequest<'_>,
+    guest: RegistrationGuest,
+) -> Result<String, BootstrapError> {
     let forge = request.forge.credentials().forge;
-    let guest = RegistrationGuest::WindowsContainer;
     let not_ported = BootstrapError::NotPorted { forge, guest };
-    if request.route.isolation.mode == IsolationMode::Strict {
+    let is_vm = guest == RegistrationGuest::HyperVVm;
+    let is_strict = request.route.isolation.mode == IsolationMode::Strict;
+    if (is_vm && forge != ForgeId::GitHub) || (!is_vm && is_strict) {
         return Err(not_ported);
     }
     if request.runner_count > 1 || request.route.runner_sandbox {
-        return Err(BootstrapError::WindowsContainerShares);
+        return Err(BootstrapError::WindowsGuestShares);
     }
     match forge {
-        ForgeId::GitHub => github(request),
+        ForgeId::GitHub if is_vm => github(request, START_TASK),
+        ForgeId::GitHub => github(request, &start("", 2, HAS_ENDED)),
         ForgeId::Gitea | ForgeId::Forgejo => Ok(gitea(request)),
         ForgeId::GitLab => gitlab(request),
         ForgeId::Buildkite => Ok(buildkite(request)),
@@ -77,14 +86,13 @@ fn labels(request: &RegistrationRequest<'_>) -> Vec<String> {
         .map_or_else(|| request.forge.labels(), <[String]>::to_vec)
 }
 
-fn github(request: &RegistrationRequest<'_>) -> Result<String, BootstrapError> {
+fn github(request: &RegistrationRequest<'_>, start: &str) -> Result<String, BootstrapError> {
     let enter = enter(image::GITHUB_AGENT);
-    let start = start("", 2, HAS_ENDED);
     if request.forge.registration() == ForgeRegistration::JitConfig {
         let config = powershell_quote(&jit::configs(request)?.concat());
         return Ok(render(
             GITHUB_JIT,
-            &[("enter", &enter), ("config", &config), ("start", &start)],
+            &[("enter", &enter), ("config", &config), ("start", start)],
         ));
     }
     Ok(render(
@@ -96,7 +104,7 @@ fn github(request: &RegistrationRequest<'_>) -> Result<String, BootstrapError> {
             ("labels", &powershell_quote(&labels(request).join(","))),
             ("name", &powershell_quote(request.instance.as_str())),
             ("ephemeral", if request.route.ephemeral { "--ephemeral " } else { "" }),
-            ("start", &start),
+            ("start", start),
         ],
     ))
 }

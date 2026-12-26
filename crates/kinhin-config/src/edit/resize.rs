@@ -48,6 +48,7 @@ pub fn resize(text: &str, runtime: RuntimeId, pool: Option<&str>, size: NewSize)
     let values = match runtime {
         RuntimeId::Tart => values(size, "vm.cpu", "vm.memory_gb"),
         RuntimeId::Docker => values(size, "docker.cpus", "docker.memory_gb"),
+        RuntimeId::HyperV => values(size, "hyperv.cpus", "hyperv.memory_gb"),
         RuntimeId::AppleContainer => {
             let names = pools(&Document::read(text)?);
             if !names.is_empty() {

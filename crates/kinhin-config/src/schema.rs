@@ -111,6 +111,18 @@ const DOCKER: Schema = Schema(&[
     ("runtime_sandbox", Value),
 ]);
 
+const HYPERV: Schema = Schema(&[
+    ("enabled", Value),
+    ("image", Value),
+    ("user", Value),
+    ("switch", Value),
+    ("cpus", Value),
+    ("memory_gb", Value),
+    ("max_slots", Value),
+    ("fleet_labels", Value),
+    ("min_idle", Value),
+]);
+
 const RUNTIMES: Schema = Schema(&[
     ("default", Value),
     ("budget", Value),
@@ -281,6 +293,7 @@ static ROOT: Schema = Schema(&[
     ("forgejo", Value),
     ("container", Object(CONTAINER)),
     ("docker", Object(DOCKER)),
+    ("hyperv", Object(HYPERV)),
     ("runtimes", Object(RUNTIMES)),
     ("provision_script", Value),
     (
@@ -493,6 +506,7 @@ mod tests {
         check::<written::Route>(child(&RUNTIMES, "routes"));
         check::<written::TartRuntime>(child(&RUNTIMES, "tart"));
         check::<written::Docker>(&DOCKER);
+        check::<written::HyperV>(&HYPERV);
         check::<written::Container>(&CONTAINER);
         check::<written::Pool>(&POOL);
         check::<written::DockerSetting>(child(&POOL, "docker"));

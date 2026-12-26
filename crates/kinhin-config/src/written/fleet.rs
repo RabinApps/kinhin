@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Account, Alerts, CachePolicy, Container, Docker, Duration, Healing, Project, Runtimes, TartCache, Task, Telemetry,
-    Toolchains,
+    Account, Alerts, CachePolicy, Container, Docker, Duration, Healing, HyperV, Project, Runtimes, TartCache, Task,
+    Telemetry, Toolchains,
 };
 
 use crate::yaml::{Decode, DecodeError, Fields, Node, Path};
@@ -44,6 +44,7 @@ record! {
         reserve: Reserve = "reserve",
         container: Container = "container",
         docker: Docker = "docker",
+        hyperv: HyperV = "hyperv",
         runtimes: Runtimes = "runtimes",
         provision_script: String = "provision_script",
         tart: Tart = "tart",

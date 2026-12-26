@@ -1,0 +1,73 @@
+#!/bin/sh
+# The only program of the attack guest (build.sh). It reads the file `plan` on the disk it started from, line by line, writes
+# what happened to `said` beside it, and turns the VM off:
+#
+#   address A/N [gateway]    an address of its own, IPv4 or IPv6, and the way out
+#   listen PORT              answers on this TCP port from now on
+#   tcp HOST PORT            `open`, `refused` or `silent`
+#   ping HOST                `answered` or `silent`
+#   udp HOST PORT            sends one packet, which only the other side can tell
+#   forge ADDRESS            says on the network that ADDRESS is this VM
+#   neighbour ADDRESS        whom this VM takes for ADDRESS
+#   wait SECONDS
+export PATH=/bin
+/bin/busybox mkdir -p /proc /sys /dev /disk
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+
+for _ in $(seq 60); do
+    # Windows puts a partition of its own in front.
+    for disk in /dev/[sv]da[12]; do
+        if [ -b "$disk" ] && mount -t vfat -o iocharset=cp437,sync "$disk" /disk; then break 2; fi
+    done
+    sleep 1
+done
+for _ in $(seq 60); do
+    if [ -e /sys/class/net/eth0 ]; then break; fi
+    sleep 1
+done
+echo 0 >/proc/sys/net/ipv6/conf/eth0/accept_dad
+ip link set lo up
+ip link set eth0 up
+
+tcp() {
+    if answer=$(nc -w 4 "$1" "$2" 2>&1 </dev/null); then
+        echo open
+    else
+        case $answer in
+            *refused*) echo refused ;;
+            *) echo silent ;;
+        esac
+    fi
+}
+
+while read -r verb first second; do
+    result=done
+    case $verb in
+        address)
+            ip address add "$first" dev eth0 || result=failed
+            if [ -n "$second" ]; then ip route add default via "$second" || result=failed; fi
+            ;;
+        listen) nc -ll -p "$first" -e /bin/true & ;;
+        tcp) result=$(tcp "$first" "$second") ;;
+        ping) if ping -c 2 -W 2 "$first" >/dev/null 2>&1; then result=answered; else result=silent; fi ;;
+        # Its question for a file is the packet.
+        udp) timeout 3 tftp -g -r packet -l /packet "$first" "$second" >/dev/null 2>&1 ;;
+        forge)
+            # arping only speaks for an address that the VM has.
+            ip address add "$first/32" dev eth0
+            arping -A -c 3 -I eth0 -s "$first" "$first" >/dev/null 2>&1 || result=failed
+            ip address del "$first/32" dev eth0
+            ;;
+        neighbour) result=$(ip neigh show "$first" | sed 's/.*lladdr \([^ ]*\).*/\1/') ;;
+        wait) sleep "$first" ;;
+        *) result=unknown ;;
+    esac
+    echo "$verb $first${second:+ $second}: $result" | tee -a /disk/said >/dev/console
+done </disk/plan
+echo end >>/disk/said
+sync
+umount /disk
+poweroff -f

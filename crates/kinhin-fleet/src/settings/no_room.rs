@@ -73,6 +73,7 @@ impl Settings {
                 )
             }
             RuntimeId::Docker | RuntimeId::Host => ("Docker".to_owned(), "docker".to_owned()),
+            RuntimeId::HyperV => ("Hyper-V".to_owned(), "hyperv".to_owned()),
             RuntimeId::Tart => ("Tart".to_owned(), "vm".to_owned()),
         };
         // The default runtime has what the others leave, whatever is written.

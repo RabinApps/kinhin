@@ -1,6 +1,7 @@
 //! `image prepare`. `ImageCommand.swift`.
 
 mod container;
+mod disk;
 
 use std::path::Path;
 use std::time::Duration;
@@ -27,6 +28,9 @@ pub(super) async fn prepare(
 ) -> Result<u8, Halt> {
     if order.apple.container {
         return container::prepare(images, order, cancel, output).await;
+    }
+    if order.disk.hyperv {
+        return disk::prepare(workshop, order, cancel, output).await;
     }
     if order.docker {
         return prepare_docker(images, order, cancel, output).await;
@@ -100,7 +104,7 @@ async fn create_vm(
     let name = order.target.as_deref().unwrap_or_default();
     own_name(images, name)?;
     let source = if let Some(installer) = &order.vm.iso {
-        let installer = existing(installer)?;
+        let installer = existing("--iso", installer)?;
         output.note(
             "install the system in the window of the VM. It needs an SSH server, and a user 'admin' who may use sudo without \
              a password and has the public key from ~/.tart/ssh of this Mac in ~/.ssh/authorized_keys. Shut the VM down \
@@ -120,11 +124,11 @@ async fn create_vm(
 }
 
 /// Tart only says that a disk is wrong once there is a VM.
-fn existing(installer: &Path) -> Result<&Path, Failure> {
-    if installer.is_file() {
-        Ok(installer)
+fn existing<'a>(flag: &str, file: &'a Path) -> Result<&'a Path, Failure> {
+    if file.is_file() {
+        Ok(file)
     } else {
-        let text = format!("--iso {}: there is no such file", installer.display());
+        let text = format!("{flag} {}: there is no such file", file.display());
         Err(Failure::new(text, USAGE))
     }
 }

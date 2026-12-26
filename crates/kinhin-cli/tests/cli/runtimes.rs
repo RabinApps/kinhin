@@ -198,7 +198,7 @@ async fn a_wrong_size_changes_nothing() {
         (&["docker", "--memory", "1.5"], "--memory takes a whole number"),
         (
             &["nosuch"],
-            "unknown runtime 'nosuch' — expected tart, appleContainer or docker",
+            "unknown runtime 'nosuch' — expected tart, appleContainer, docker or hyperV",
         ),
         (&["docker", "--cpu", "0"], ""),
         (&["docker", "--cpu", "-1"], ""),

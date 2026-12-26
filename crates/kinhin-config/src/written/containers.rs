@@ -69,6 +69,21 @@ record! {
 }
 
 record! {
+    /// `hyperv:`.
+    struct HyperV {
+        image: String = "image",
+        user: String = "user",
+        switch: String = "switch",
+        cpus: i64 = "cpus",
+        memory_gb: i64 = "memory_gb",
+        max_slots: i64 = "max_slots",
+        min_idle: i64 = "min_idle",
+        fleet_labels: bool = "fleet_labels",
+        enabled: bool = "enabled",
+    }
+}
+
+record! {
     /// `runtimes:`.
     struct Runtimes {
         default: String = "default",

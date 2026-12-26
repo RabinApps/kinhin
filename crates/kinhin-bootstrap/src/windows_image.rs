@@ -23,6 +23,12 @@ pub fn tools_script() -> String {
     format!("{COMMON}\n\n{TOOLS}")
 }
 
+/// The script that installs GitHub's runner, always the newest one.
+#[must_use]
+pub fn github_agent_script() -> String {
+    format!("{COMMON}\n\n{GITHUB_AGENT}")
+}
+
 /// The script that installs the runner of `forge` in this version. `None` for Bitbucket: nobody publishes a digest of its
 /// runner for Windows.
 #[must_use]

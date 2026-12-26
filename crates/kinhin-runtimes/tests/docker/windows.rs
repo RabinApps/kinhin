@@ -193,7 +193,7 @@ async fn live_output_comes_from_powershell_too() {
 #[tokio::test]
 async fn a_runner_is_registered_with_the_script_for_windows() {
     let route = route(IsolationMode::Shared);
-    let script = async |forge: &FakeForge| {
+    let script = async |runtime: &dyn Runtime, forge: &FakeForge| {
         let request = RegistrationRequest {
             forge,
             token: &Secret::new("GT".to_owned()),
@@ -203,23 +203,29 @@ async fn a_runner_is_registered_with_the_script_for_windows() {
             route: &route,
             labels: None,
         };
-        bench(HostOs::Windows).runtime().registration_script(request).await
+        runtime.registration_script(request).await
     };
-    let github = script(&FakeForge::github()).await.unwrap();
+    let containers = bench(HostOs::Windows).runtime();
+    let github = script(&containers, &FakeForge::github()).await.unwrap();
     assert!(github.expose().contains("$env:ACTIONS_RUNNER_INPUT_TOKEN = 'GT'"));
     for (forge, program) in [
         (FakeForge::gitea(), "gitea-runner.exe"),
         (FakeForge::buildkite(), "buildkite-agent.exe"),
         (FakeForge::azure_devops(), "Agent.Listener.exe"),
     ] {
-        let script = script(&forge).await.unwrap();
+        let script = script(&containers, &forge).await.unwrap();
         assert!(script.expose().contains(program), "{program}");
     }
-    let bitbucket = script(&FakeForge::bitbucket()).await.unwrap_err();
+    let bitbucket = script(&containers, &FakeForge::bitbucket()).await.unwrap_err();
     assert!(
         bitbucket
             .to_string()
             .contains("a Bitbucket runner in a Windows container"),
         "{bitbucket}"
     );
+    let vms = crate::hyperv::machines();
+    let github = script(&vms, &FakeForge::github()).await.unwrap();
+    assert!(github.expose().contains("Start-ScheduledTask"));
+    let gitea = script(&vms, &FakeForge::gitea()).await.unwrap_err();
+    assert!(gitea.to_string().contains("a Gitea runner in a Hyper-V VM"), "{gitea}");
 }

@@ -15,6 +15,7 @@ mod doctor;
 mod eta;
 mod forge_jobs;
 mod heal;
+mod hyperv_disk;
 mod image;
 mod jobs;
 mod live;

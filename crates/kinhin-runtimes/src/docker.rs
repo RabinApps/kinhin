@@ -20,7 +20,6 @@ mod windows;
 
 pub use provision::WINDOWS_CONTAINERS_NOT_STRICT;
 pub use versions::DockerVersions;
-pub use windows::powershell;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

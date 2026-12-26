@@ -56,6 +56,7 @@ fn accounts_have_the_keys_and_variables_of_the_swift_engine() {
             "KINHIN_TOKEN_GITHUB",
         ),
         (Account::alerts("ops"), "alerts:ops", "KINHIN_TOKEN_ALERTS_OPS"),
+        (Account::hyperv(), "hyperv:guest", "KINHIN_TOKEN_HYPERV_GUEST"),
         (
             Account::telemetry("otel.eu"),
             "telemetry:otel.eu",

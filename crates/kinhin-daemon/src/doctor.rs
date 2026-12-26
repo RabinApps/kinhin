@@ -9,6 +9,7 @@ mod alerts;
 mod clt;
 mod container;
 mod docker;
+mod hyperv;
 mod images;
 mod isolation;
 mod room;
@@ -31,6 +32,7 @@ pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
 pub use clt::CommandLineTools;
 pub(crate) use container::{checks as container_checks, image_problem as container_image_problem};
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
+pub(crate) use hyperv::HyperVFindings;
 pub(crate) use images::ImageFindings;
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
 pub use room::Room;
@@ -86,6 +88,8 @@ pub(crate) struct Exam {
     pub(crate) docker: DockerFindings,
     /// Apple's `container`, on a Mac whose config uses it.
     pub(crate) container: Option<ContainerFindings>,
+    /// Hyper-V, on a Windows PC whose config uses it.
+    pub(crate) hyperv: Option<HyperVFindings>,
     /// Tart, on a Mac whose config uses it.
     pub(crate) tart: Option<TartFindings>,
     /// The bytes of the toolchain cache, if there is one.
@@ -134,6 +138,7 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
     checks.extend(used.into_iter().flat_map(|(docker, health)| {
         docker::checks(exam.os, exam.host.arch, docker, health, exam.docker.image.as_ref())
     }));
+    checks.extend(exam.hyperv.iter().flat_map(hyperv::checks));
     let findings = &exam.isolation;
     let host = config.zip(findings.host.as_ref());
     let host_runtime = host.map(|(config, host)| isolation::host_runtime(exam.os, config, host));

@@ -1,6 +1,6 @@
 //! The whole config, and how it is read.
 
-use kinhin_domain::{ForgeId, HostOs, IsolationMode, LinuxPlatform, RuntimeId};
+use kinhin_domain::{ForgeId, HostFacts, HostOs, IsolationMode, LinuxPlatform, RuntimeId};
 
 use crate::accounts::{self, Account};
 use crate::alerts::{self, Alerts};
@@ -13,11 +13,12 @@ use crate::facts::Facts;
 use crate::findings::Findings;
 use crate::fleet::{self, Fleet};
 use crate::healing::{self, Healing};
+use crate::hyperv::{self, HyperV};
 use crate::image_updates::{self, ImageUpdates};
 use crate::images::{self, DEFAULT_IMAGE, Image};
 use crate::placement::{self, Placement};
 use crate::projects::{self, Project};
-use crate::runtimes::{self, Runtimes};
+use crate::runtimes::{self, Runtimes, Sections};
 use crate::storage::{self, Storage};
 use crate::tasks::{self, Task};
 use crate::telemetry::{self, Telemetry};
@@ -56,6 +57,8 @@ pub struct Config {
     pub container: Option<Container>,
     /// `docker:`.
     pub docker: Option<Docker>,
+    /// `hyperv:`.
+    pub hyperv: Option<HyperV>,
     /// `runtimes:`. Without it, all jobs go to one runtime.
     pub runtimes: Option<Runtimes>,
     /// Whether Tart VMs take jobs: as `runtimes.tart.enabled` says, or else as the host can.
@@ -253,15 +256,14 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
     let docker = written.docker.as_ref();
     let docker = docker.map(|written| docker::read(written, native)).transpose();
     let docker = findings.keep(&written.docker, docker);
-    let runtimes = written.runtimes.as_ref();
-    let runtimes = runtimes.map(|written| runtimes::read(written, container.as_ref(), docker.as_ref(), host));
-    // They can only name what these two sections have.
-    let sections = (
-        container.as_ref().map(|container| container.enabled_pools().count()),
-        docker.as_ref().map(|docker| docker.enabled),
-    );
-    let runtimes = findings.keep(&(&written.runtimes, sections), runtimes.transpose());
-    let runtimes = runtimes::for_host(runtimes, container.as_ref(), docker.as_ref(), host, findings);
+    let hyperv = written.hyperv.as_ref().map(hyperv::read).transpose();
+    let hyperv = findings.keep(&written.hyperv, hyperv);
+    let sections = Sections {
+        container: container.as_ref(),
+        docker: docker.as_ref(),
+        hyperv: hyperv.as_ref(),
+    };
+    let runtimes = read_runtimes(written, sections, host, findings);
     let has_tart = RuntimeId::Tart.is_available(host);
     let config = Config {
         accounts,
@@ -276,6 +278,7 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
         projects,
         container,
         docker,
+        hyperv,
         tart_enabled: runtimes.as_ref().map_or(has_tart, |runtimes| runtimes.tart_enabled),
         runtimes,
         reserve: findings.keep(&written.reserve, vm::read_reserve(written.reserve.as_ref())),
@@ -308,6 +311,24 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
     findings.keep(&(), config.check_shared_vms());
     min_idle::check(&config, findings);
     config
+}
+
+/// `runtimes:`, as far as this host can have them. It can only name what `sections` have.
+fn read_runtimes(
+    written: &written::Config,
+    sections: Sections<'_>,
+    host: &HostFacts,
+    findings: &mut Findings,
+) -> Option<Runtimes> {
+    let runtimes = written.runtimes.as_ref();
+    let runtimes = runtimes.map(|written| runtimes::read(written, sections, host));
+    let enabled = (
+        sections.container.map(|container| container.enabled_pools().count()),
+        sections.docker.map(|docker| docker.enabled),
+        sections.hyperv.map(|hyperv| hyperv.enabled),
+    );
+    let runtimes = findings.keep(&(&written.runtimes, enabled), runtimes.transpose());
+    runtimes::for_host(runtimes, sections, host, findings)
 }
 
 impl Config {
@@ -352,6 +373,12 @@ impl Config {
     /// `docker:`, when it takes jobs.
     pub(crate) fn enabled_docker(&self) -> Option<&Docker> {
         self.docker.as_ref().filter(|docker| docker.enabled)
+    }
+
+    /// `hyperv:`, when it takes jobs.
+    #[must_use]
+    pub fn enabled_hyperv(&self) -> Option<&HyperV> {
+        self.hyperv.as_ref().filter(|hyperv| hyperv.enabled)
     }
 
     /// The runner on the host registers for all of its account's scope, whatever the routes say, so with one each

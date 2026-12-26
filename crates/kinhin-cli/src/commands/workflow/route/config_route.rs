@@ -75,7 +75,7 @@ impl Wanted<'_> {
             runtime if runtime == self.default => false,
             // No label leads there.
             RuntimeId::Tart => true,
-            RuntimeId::AppleContainer | RuntimeId::Docker => self.has_skipped,
+            RuntimeId::AppleContainer | RuntimeId::Docker | RuntimeId::HyperV => self.has_skipped,
         }
     }
 

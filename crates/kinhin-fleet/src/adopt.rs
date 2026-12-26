@@ -39,12 +39,13 @@ impl Fleet {
                 }
             }
         }
-        let of_a_mac = [
+        let of_one_system = [
             (RuntimeId::AppleContainer, &self.parts.apple),
             (RuntimeId::Tart, &self.parts.tart),
+            (RuntimeId::HyperV, &self.parts.hyperv),
         ];
         // A record from there, in a state folder that was copied here.
-        let gone = of_a_mac.iter().filter(|(_, runtime)| runtime.is_none());
+        let gone = of_one_system.iter().filter(|(_, runtime)| runtime.is_none());
         listed.extend(gone.map(|(id, _)| (*id, Vec::new())));
         let new = |id: &InstanceId, runtime| self.unclaimed(id, runtime);
         let sorted = sort(self.store.all(), &listed, &self.parts.naming, new);
