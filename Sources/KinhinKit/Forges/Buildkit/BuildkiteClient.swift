@@ -162,6 +162,20 @@ public struct BuildkiteClient: Sendable {
             what: "builds")
     }
 
+    /// Passed builds finished since `since`, with their embedded jobs, newest
+    /// first. Buildkite filters `state=passed` and `finished_from` on the
+    /// server; the page walk is bounded by `maxPages`.
+    func finishedBuilds(since: Date) async throws -> [BuildkiteBuild] {
+        let finishedFrom = ISO8601DateFormatter().string(from: since)
+        return try await paged(
+            "\(organizationPath)/builds",
+            [
+                URLQueryItem(name: "state", value: "passed"),
+                URLQueryItem(name: "finished_from", value: finishedFrom),
+            ],
+            what: "builds")
+    }
+
     /// One build with its jobs, for telemetry's one read of a finished job.
     func build(pipeline: String, number: Int) async throws -> BuildkiteBuild {
         let path = "\(organizationPath)/pipelines/\(Self.encodePathSegment(pipeline))/builds/\(number)"

@@ -85,6 +85,11 @@
                 text: DemoTimeline.log(forStep: stepIndex), scope: stepIndex == nil ? .job : .step, fetchedAt: clock())
         }
 
+        func etaStatus() async throws -> ETAStatus { timeline.eta(elapsed: snapshot().elapsed) }
+
+        func etaClear() async throws {}
+        func etaRebuild() async throws {}
+
         func rotate(_ target: CredentialRotation.Target, token: String) async throws {}
         func requeueQueuedJobs(for forge: ForgeID) async throws {}
         func skipQueuedJobs(for forge: ForgeID) async throws {}

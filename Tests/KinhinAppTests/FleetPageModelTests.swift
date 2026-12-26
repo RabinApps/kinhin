@@ -130,6 +130,58 @@ final class FleetPageModelTests: MainWindowTestCase {
         XCTAssertTrue(models.fleetModel.queueRows.isEmpty, "an older daemon sends no list")
     }
 
+    func testQueueRowsShowJobETAWhenAvailable() {
+        fleet.status = running {
+            $0.queuedJobs = [
+                FleetJobsReport.Entry(
+                    name: "build", repo: "acme/api", forge: "github", position: 1, id: "github#1", pool: "tart")
+            ]
+        }
+        fleet.etaStatus = ETAStatus(
+            enabled: true, storeBuilt: true,
+            queueClear: QueueClearETA(
+                samples: 20, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: 1,
+                effectiveJobCapacity: 8, estimatedClearSeconds: 78 / 8, confidence: .high,
+                jobEstimates: [QueueJobETA(id: "github#1", estimatedFinishSeconds: 78)]),
+            samples: 20, minSamples: 20, lookbackDays: 30)
+
+        let row = models.fleetModel.queueRows.first
+
+        let expected = ETAFormat.remaining(78)
+        XCTAssertEqual(row?.eta, expected)
+        XCTAssertEqual(row?.detail, "github")
+    }
+
+    func testCurrentJobRowsShowRemainingETA() {
+        var busy = VMRecord(id: "kinhin-1", phase: .busy)
+        busy.runningJobs = [RunningJobStamp(runner: "kinhin-1", job: "build", repo: "acme/api")]
+        fleet.status = running { $0.records = [busy] }
+        fleet.etaStatus = ETAStatus(
+            enabled: true, storeBuilt: true, queueClear: nil, samples: 20, minSamples: 20, lookbackDays: 30,
+            runningJobEstimates: [
+                RunningJobETA(vm: "kinhin-1", runner: "kinhin-1", estimatedRemainingSeconds: 45)
+            ])
+
+        let row = models.fleetModel.working.first
+        let expected = ETAFormat.remaining(45)
+
+        XCTAssertEqual(row?.eta, expected)
+        XCTAssertEqual(models.fleetModel.jobLocation(for: row!), "kinhin-1 · busy")
+    }
+
+    func testCurrentJobRowsHideExpiredETA() {
+        var busy = VMRecord(id: "kinhin-1", phase: .busy)
+        busy.runningJobs = [RunningJobStamp(runner: "kinhin-1", job: "build", repo: "acme/api")]
+        fleet.status = running { $0.records = [busy] }
+        fleet.etaStatus = ETAStatus(
+            enabled: true, storeBuilt: true, queueClear: nil, samples: 20, minSamples: 20, lookbackDays: 30,
+            runningJobEstimates: [
+                RunningJobETA(vm: "kinhin-1", runner: "kinhin-1", estimatedRemainingSeconds: 0)
+            ])
+
+        XCTAssertNil(models.fleetModel.working.first?.eta)
+    }
+
     func testQueueSummaryCountsAndSplitsByRepo() {
         fleet.status = running {
             $0.queueDepth = 3

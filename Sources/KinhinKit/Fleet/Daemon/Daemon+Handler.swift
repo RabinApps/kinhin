@@ -212,8 +212,8 @@ extension Daemon {
                 guard decodePayload(ETAStoreRequest.self) != nil else {
                     return RPCResponse(id: request.id, ok: false, error: "expected {}")
                 }
-                engine.etaRebuild()
-                return RPCResponse(id: request.id, ok: true)
+                let reply = ETARebuildReply(enabled: engine.etaStore.enabled, rebuilt: await engine.etaRebuild())
+                return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(reply))
             case .logs:
                 let entries = Log.snapshot(limit: 300)
                 return RPCResponse(id: request.id, ok: true, payload: try encoder.encode(entries))
