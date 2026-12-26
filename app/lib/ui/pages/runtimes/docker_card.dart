@@ -59,17 +59,25 @@ class DockerLimits extends StatelessWidget {
   }
 }
 
-/// Whether Docker's containers are emulated here, and what the machine itself is.
-({bool emulated, String native, String other}) _architecture(BuildContext context, DockerSettings docker) {
+/// What Docker's containers run on.
+enum _Target { native, emulated, windows }
+
+/// What Docker's containers run on here, and what the machine itself is.
+({_Target target, String native, String other}) _architecture(BuildContext context, DockerSettings docker) {
   final native = context.read<Desktop>().architecture;
+  final isNative = (docker.architecture ?? native) == native;
   return (
-    emulated: (docker.architecture ?? native) != native,
+    target: docker.isWindows
+        ? _Target.windows
+        : isNative
+        ? _Target.native
+        : _Target.emulated,
     native: native,
     other: native == 'arm64' ? 'amd64' : 'arm64',
   );
 }
 
-/// The architecture of Docker's image and jobs.
+/// The architecture of Docker's image and jobs, and on a Windows PC their system.
 class DockerArchitecture extends StatelessWidget {
   /// Creates the choice.
   const DockerArchitecture(this.docker, {super.key, required this.enabled});
@@ -84,19 +92,26 @@ class DockerArchitecture extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.t.runtimesPage.docker;
     final here = _architecture(context, docker);
-    return AppSelect<bool>(
-      label: words.architecture,
-      value: here.emulated,
-      options: here.native == 'arm64'
-          ? {false: words.native, true: words.emulated}
-          : {false: words.nativeAmd64, true: words.emulatedArm64},
+    // Docker has no Windows containers on arm64. A file that asks for them elsewhere still shows them.
+    final onWindows = context.onWindows;
+    final hasWindows = docker.isWindows || (onWindows && here.native == 'amd64');
+    return AppSelect<_Target>(
+      label: hasWindows ? words.platform : words.architecture,
+      value: here.target,
+      options: {
+        _Target.native: here.native == 'arm64' ? words.native : words.nativeAmd64,
+        _Target.emulated: here.native == 'arm64' ? words.emulated : words.emulatedArm64,
+        if (hasWindows) _Target.windows: words.windows,
+      },
       onChanged: enabled
-          ? (emulated) => saveSettings(
-              context,
-              (_) => [
-                SetValues({'docker.platform': emulated ? 'linux/${here.other}' : null}),
-              ],
-            )
+          ? (target) => saveSettings(context, (now) {
+              final platform = switch (target) {
+                _Target.native => null,
+                _Target.emulated => 'linux/${here.other}',
+                _Target.windows => windowsPlatform,
+              };
+              return [SetValues((now.docker ?? docker).onPlatform(platform))];
+            })
           : null,
     );
   }
@@ -119,11 +134,12 @@ class DockerArchitectureNotes extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (here.emulated)
+        if (here.target == _Target.windows) Note(words.windowsNotice),
+        if (here.target == _Target.emulated)
           Note(
             onAppleSilicon ? words.emulationNotice : words.emulationNoticeOther(other: here.other, native: here.native),
           ),
-        Note(words.rebuildAfter),
+        if (docker.isImageOurs) Note(words.rebuildAfter),
       ],
     );
   }

@@ -496,6 +496,54 @@ void main() {
       await _choose(tester, find.text('arm64 (emulated)'), 'amd64 (native)');
       expect((await config()).docker!.platform, isNull);
     });
+
+    testWidgets('Docker on a Windows PC has Windows containers', (tester) async {
+      desktop.architecture = 'amd64';
+      client.host.system = HostSystem.windows;
+      await open(tester);
+      await _choose(tester, find.text('amd64 (native)'), 'Windows (amd64)');
+      final windows = (await config()).docker!;
+      expect((windows.platform, windows.image?.value, windows.baseImage), ('windows/amd64', 'kinhin-ci-windows', null));
+      expect(find.textContaining('isolation: strict refuses them'), findsOneWidget);
+      expect(find.textContaining('runs under emulation'), findsNothing);
+
+      await _choose(tester, find.textContaining('Windows Server Core 2022'), 'Windows Server Core 2025');
+      expect((await config()).docker!.baseImage?.value, 'mcr.microsoft.com/windows/servercore:ltsc2025');
+
+      await _choose(tester, find.text('Windows (amd64)'), 'amd64 (native)');
+      final linux = (await config()).docker!;
+      expect((linux.platform, linux.image?.value, linux.baseImage), (null, 'kinhin-ci-linux', null));
+    });
+
+    testWidgets('an image for Windows containers is rebuilt by its name', (tester) async {
+      desktop.architecture = 'amd64';
+      client.host.system = HostSystem.windows;
+      client.runtimes.builtImages[RuntimeId.docker] = {'kinhin-ci-windows'};
+      change((settings) => settings['docker'] = {'platform': 'windows/amd64', 'image': 'kinhin-ci-windows'});
+      await open(tester);
+      await _tap(tester, _inCard('Docker', _button('Rebuild image…')));
+      expect(find.text('Rebuild image “kinhin-ci-windows”?'), findsOneWidget);
+    });
+
+    testWidgets("Microsoft's own image is pulled, not built", (tester) async {
+      desktop.architecture = 'amd64';
+      client.host.system = HostSystem.windows;
+      change(
+        (settings) =>
+            settings['docker'] = {'platform': 'windows/amd64', 'image': 'mcr.microsoft.com/windows/server:ltsc2022'},
+      );
+      await open(tester);
+      expect(find.text('docker pull mcr.microsoft.com/windows/server:ltsc2022'), findsOneWidget);
+      expect(_inCard('Docker', _button('Rebuild image…')), findsNothing);
+      expect(find.text('Rebuild the Docker image after changing architecture.'), findsNothing);
+    });
+
+    testWidgets('Docker on a Windows PC with an arm64 processor has none', (tester) async {
+      client.host.system = HostSystem.windows;
+      await open(tester);
+      await _tap(tester, find.text('arm64 (native)'));
+      expect(find.text('Windows (amd64)'), findsNothing);
+    });
   });
 
   group('installing', () {

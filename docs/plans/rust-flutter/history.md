@@ -148,3 +148,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   wrong token, which GitHub refuses. We had expected that a hosted machine could not.
 - *Not tried yet:* a real job, and Windows 10 or 11. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54.
 - *Open:* whether the license of the Windows images allows CI on Windows 10 and 11. Alex reads it that way; the full text has not been checked.
+- **The same day, five more forges.** Gitea, Forgejo, GitLab, Buildkite and Azure DevOps run their jobs in Windows containers too, and the output of a
+  running job is shown live. Bitbucket stays refused, because nobody publishes a checksum of its runner for Windows.
+- **`kinhin image prepare --docker` makes a Windows image** with Git, Bash, Node.js and the runners, and runs the user's own PowerShell script in it.
+  *Learned:* Microsoft's Server Core has neither Git nor Node.js, so the usual `actions/checkout` could not work in it. Docker cannot commit a Hyper-V
+  container that runs, so the container stops first.
+- **The app offers Windows containers** on an x64 Windows PC, on the Docker card and in the wizard. A change between Linux and Windows resets the image,
+  because an image is of one system.
+- **The real runners of all six forges start in a container on GitHub's Windows machine**.

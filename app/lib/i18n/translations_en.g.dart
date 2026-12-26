@@ -4136,6 +4136,16 @@ class Translations$runtimesPage$docker$en {
   /// en: 'arm64 (emulated)'
   String get emulatedArm64 => 'arm64 (emulated)';
 
+  /// en: 'Platform'
+  String get platform => 'Platform';
+
+  /// en: 'Windows (amd64)'
+  String get windows => 'Windows (amd64)';
+
+  /// en: 'Each job gets a Windows container in a small VM of its own (Hyper-V isolation). Switch Docker Desktop to Windows containers first: it runs either Linux or Windows ones. kinhin has no firewall for them yet, so isolation: strict refuses them; set it to shared. Changing between Linux and Windows resets the image and its base image.'
+  String get windowsNotice =>
+      'Each job gets a Windows container in a small VM of its own (Hyper-V isolation). Switch Docker Desktop to Windows containers first: it runs either Linux or Windows ones. kinhin has no firewall for them yet, so isolation: strict refuses them; set it to shared. Changing between Linux and Windows resets the image and its base image.';
+
   /// en: 'Most at once'
   String get mostAtOnce => 'Most at once';
 
