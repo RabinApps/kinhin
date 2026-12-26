@@ -10,13 +10,15 @@
 #   KINHIN_OUTSIDE_USER      an ordinary user to run the tests as, such as `nobody`; default root. It gets the group of
 #                            Docker's socket for this run
 #   KINHIN_OUTSIDE_SYSTEMD   1: the helpers start in units of that user's systemd, which this starts for the run
+#   KINHIN_OUTSIDE_ATTACKS   1: runs the attacks (tests/outside/hostile.rs) too. They really try to get out of the sandbox and
+#                            the container, so only on a machine that nobody needs
 #   KINHIN_OUTSIDE_PORT      a free port of this machine for the server, default 3002
 #
 # It needs Linux, root, Docker, iptables, bubblewrap, socat, e2fsprogs, fuse2fs and fuse3. The firewall image of kinhin is
 # built when it is missing; scripts/rust/live-test.sh says what to do where a proxy opens TLS connections.
 #
-# This is a trial of normal operation: steps run, their output and exit codes arrive, the disk has its size, a step finds
-# nothing of the one before, and a crash is cleaned up. It attacks nothing. It removes everything it made, also when it
+# Without the attacks this is a trial of normal operation: steps run, their output and exit codes arrive, the disk has its size, a step finds
+# nothing of the one before, and a crash is cleaned up. It removes everything it made, also when it
 # fails; only Docker's build cache and the firewall image stay.
 set -euo pipefail
 
@@ -94,9 +96,11 @@ export KINHIN_OUTSIDE_FOLDER="$folder" KINHIN_OUTSIDE_PREFIX="$prefix" KINHIN_OU
 # They share the port of the server.
 export RUST_TEST_THREADS=1
 # As root it builds; the script starts the tests as whom and where they are to run.
+choice=(--skip hostile::)
+[[ "${KINHIN_OUTSIDE_ATTACKS:-}" != 1 ]] || choice=()
 runner="$PWD/scripts/rust/outside-test-machine.sh"
 command=(cargo test --config "target.'cfg(unix)'.runner = '$runner'" --locked --package kinhin-cli --test outside --
-    --ignored --nocapture "$@")
+    --ignored --nocapture ${choice[@]+"${choice[@]}"} "$@")
 # In a process group of their own and waited for, so that a signal to this script ends them at once.
 set -m
 "${command[@]}" &

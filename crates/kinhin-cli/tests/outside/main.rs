@@ -1,9 +1,11 @@
 //! A runner outside its containers with the real bubblewrap, Landlock, `fuse2fs` and Docker, and stand-ins for
 //! Bitbucket's server and runner. `scripts/rust/outside-test.sh` prepares this machine, runs this and removes
-//! everything. Without it nothing here runs. This is a trial of normal operation, with a crash. It attacks nothing.
+//! everything. Without it nothing here runs. The tests here are a trial of normal operation, with a crash; the attacks are in
+//! `hostile`.
 #![cfg(test)]
 #![cfg(target_os = "linux")]
 
+mod hostile;
 mod machine;
 mod server;
 

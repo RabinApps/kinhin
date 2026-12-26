@@ -5,7 +5,7 @@ use std::env;
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -35,8 +35,19 @@ const BOOT_TIME: Duration = Duration::from_mins(1);
 const BUNDLE: &str = "{0a1b2c3d-0000-4000-8000-000000000001}|{0a1b2c3d-0000-4000-8000-000000000002}|\
                       {0a1b2c3d-0000-4000-8000-000000000003}|a-client|not-a-real-secret";
 
-fn variable(name: &str) -> String {
+/// The part of it that nobody but the runner may know.
+pub const SECRET: &str = "not-a-real-secret";
+
+pub fn variable(name: &str) -> String {
     env::var(name).unwrap_or_else(|_| panic!("scripts/rust/outside-test.sh sets {name}"))
+}
+
+/// Runs `docker`, which has to succeed.
+pub fn docker(arguments: &[&str]) -> String {
+    let done = Command::new("docker").args(arguments).output().unwrap();
+    let errors = String::from_utf8_lossy(&done.stderr);
+    assert!(done.status.success(), "docker {arguments:?}: {errors}");
+    String::from_utf8(done.stdout).unwrap()
 }
 
 /// Waits for what another process does.
@@ -69,6 +80,21 @@ impl Machine {
             prefix,
             server: Server::start(variable("KINHIN_OUTSIDE_PORT").parse().unwrap()).await,
         }
+    }
+
+    /// The folder of kinhin.
+    pub fn support(&self) -> &Path {
+        &self.support
+    }
+
+    /// The program of the runner.
+    pub fn java(&self) -> PathBuf {
+        self.support.join("host-runner/bitbucket-runner/jdk/bin/java")
+    }
+
+    /// The folder of an instance.
+    pub fn folder(&self, id: &InstanceId) -> PathBuf {
+        self.support.join("outside-runners").join(id.as_str())
     }
 
     /// What a new daemon with this folder makes of this machine.
@@ -184,7 +210,51 @@ impl Machine {
             .collect()
     }
 
-    fn helper(&self, id: &InstanceId) -> Pid {
+    /// The most memory that the helper ever had, in KB.
+    pub fn peak_memory(&self, id: &InstanceId) -> u64 {
+        let status = fs::read_to_string(format!("/proc/{}/status", self.helper(id))).unwrap();
+        let line = status.lines().find_map(|line| line.strip_prefix("VmHWM:"));
+        line.unwrap().trim().trim_end_matches(" kB").parse().unwrap()
+    }
+
+    /// The bytes of all logs of the instance, those before included.
+    pub fn size_of_logs(&self, id: &InstanceId) -> u64 {
+        let folder = self.folder(id);
+        let folders = [folder.join(id.as_str()), folder];
+        let entries = folders.iter().flat_map(|folder| fs::read_dir(folder).unwrap());
+        let logs = entries.map(|entry| entry.unwrap()).filter(|entry| {
+            let name = entry.file_name();
+            name.to_string_lossy().contains(".log")
+        });
+        logs.map(|log| log.metadata().unwrap().len()).sum()
+    }
+
+    /// Best-effort removal, for a test that ended early: kills the helper's process group and removes the containers, so
+    /// nothing is left to answer the shared port when the next test runs.
+    pub fn force_teardown(&self, id: &InstanceId) {
+        let stopped = self.folder(id).join("stopped");
+        let _ = fs::write(&stopped, "");
+        if let Ok(state) = fs::read(self.folder(id).join("state.json"))
+            && let Ok(state) = serde_json::from_slice::<serde_json::Value>(&state)
+            && let Some(pid) = state["helper"]["pid"].as_i64()
+            && let Ok(pid) = i32::try_from(pid)
+            && let Some(pid) = rustix::process::Pid::from_raw(pid)
+        {
+            // The helper leads its own session; its whole group goes.
+            let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
+        }
+        let filter = format!("name=^{}", self.prefix);
+        let listed = Command::new("docker")
+            .args(["ps", "--all", "--quiet", "--filter", &filter])
+            .output();
+        if let Ok(listed) = listed {
+            for container in String::from_utf8_lossy(&listed.stdout).split_whitespace() {
+                let _ = Command::new("docker").args(["rm", "--force", container]).output();
+            }
+        }
+    }
+
+    pub fn helper(&self, id: &InstanceId) -> Pid {
         let state = self
             .support
             .join("outside-runners")

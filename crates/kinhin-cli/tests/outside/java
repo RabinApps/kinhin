@@ -95,6 +95,19 @@ run_step() {
     say 'Finished executing step. StepId{stepUuid={1}}'
 }
 
+# A runner that a step took over: this script gets what the runner may do itself. Descriptor 5 is the runner's log.
+run_here() {
+    local output code
+    say 'Executing step. StepId{stepUuid={1}}'
+    renew_folders
+    exec 5>&1
+    output="$(eval "$1" 2>&1)"
+    code=$?
+    exec 5>&-
+    ask POST "/result/$code" "$output" >/dev/null
+    say 'Finished executing step. StepId{stepUuid={1}}'
+}
+
 trap 'say "the runner was asked to end"; exit 0' TERM
 say "Runner version: stand-in, secret read: $say_secret"
 look_around
@@ -104,6 +117,7 @@ while true; do
     step="$(ask GET /step)"
     case "$step" in
     '') ;;
+    'runner:'*) run_here "${step#runner:}" ;;
     end) say 'the runner ends'; exit 0 ;;
     *) run_step "$step" ;;
     esac

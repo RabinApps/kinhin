@@ -240,9 +240,15 @@ Left, in this order:
 1. A real Bitbucket run with Atlassian's runner. Only that run may put the pair on the list. It has to show that the runner
    accepts folders it cannot remove, that Bitbucket has the result before `Finished executing step.` is logged, and that no
    step is lost that Bitbucket hands over just before the runner ends.
-2. Attacks from a hostile step and from a runner that was taken over. `OutsideRunnerHostileLiveTests.swift` and
-   `OutsideRunnerBubblewrapLiveTests.swift` have them for Swift. They are not written for Rust yet; a person has to approve
-   them first.
+2. ~~Attacks from a hostile step and from a runner that was taken over.~~ Done (2026-12-26, approved to run in the cloud
+   container against a fake Bitbucket). `crates/kinhin-cli/tests/outside/hostile.rs` has eight of them, run by
+   `KINHIN_OUTSIDE_ATTACKS=1 scripts/rust/outside-test.sh`: root in a step cannot reach the machine, links and special
+   files lead nowhere, a taken-over runner stays in its sandbox, the way to Bitbucket leads nowhere else, the runner's
+   own calls get it nothing else, a flood stays small, what a step leaves does not stop the next one, and a clinging
+   runner ends with the instance. Each pairs the attack from inside the sandbox against the same attack from an
+   unconfined control container, so a pass means the sandbox held, not that the attack was impossible. The one real
+   finding was the relay: it would dial RFC 5737 TEST-NET addresses. `address.rs` now refuses them. (Strict mode still
+   stays refused by name on every host; this only verifies the isolation that mode would use.)
 3. A run on a machine that booted with systemd, with a restart of the daemon and a logout, and with AppArmor's limit on.
 
 ## What this Linux machine can try

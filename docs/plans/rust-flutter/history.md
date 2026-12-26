@@ -99,3 +99,25 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   What it decides is now tried without ending anything.
 - **One more test that depended on luck**: it took a runner away while the engine could still have its job in hand, and then a second runner came.
   29 of 1,500 runs failed under load on Linux, and 0 of 6,000 after the test waits for the engine to see that the job is gone.
+
+### 2026-12-26: attacking the one isolation we had never tried
+
+- **Hostile jobs against strict Bitbucket isolation** (the outside runner: Atlassian's runner on the host in a
+  bubblewrap + Landlock sandbox, each step in a fresh Docker container, the only way out an HTTPS relay that dials
+  public addresses alone). This was the last isolation mode with no attack test. With approval to run them in the
+  cloud container only, against a stand-in Bitbucket, eight attacks now live in `crates/kinhin-cli/tests/outside/hostile.rs`:
+  root in a step cannot reach the machine, links and special files lead nowhere, a taken-over runner stays in its
+  sandbox, the way to Bitbucket leads nowhere else, the runner's own `tart`/`sshpass` calls get it nothing else, a
+  flood stays small, what a step leaves does not stop the next step or the hand-back, and a runner that clings ends
+  with the instance. Each runs the same attack twice: once from inside the sandbox and once from an unconfined control
+  container. A pass is the sandbox *holding* while the control shows the attack is real, not the attack being
+  impossible to mount.
+  *The one real finding:* the relay would open a tunnel to RFC 5737 TEST-NET ranges (`192.0.2.0/24`, `198.51.100.0/24`,
+  `203.0.113.0/24`) — documentation addresses that are not public. `crates/kinhin-outside/src/address.rs` now refuses
+  them, and the relay's own test lists them among the addresses it must not reach.
+  *Learned:* a hostile job that leaves a very deep directory tree does not break kinhin; it only slows the fuse2fs disk
+  the Linux test harness uses to fake a VM, so the test leaves a tamer tree. And "find the secret in another process"
+  or "find kinhin's folder in the mounts" look like leaks from inside a container but are the probe reading its own
+  command line and Docker exposing its own mount source — neither crosses the boundary.
+  *Note:* strict mode stays refused by name on every host. These tests verify the isolation that mode would build if a
+  future release turned it on; they do not turn it on.

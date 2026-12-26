@@ -12,8 +12,9 @@ pub fn is_public(address: IpAddr) -> bool {
     }
 }
 
-/// Private ranges, and those that a resolver can hand out and that lead nowhere public: the IETF's own block and the
-/// range for benchmarks. Proxy apps answer names with the latter ("fake IP") to catch the connection.
+/// Private ranges, and those that a resolver can hand out and that lead nowhere public: the IETF's own block, the range
+/// for benchmarks, and the three ranges for documentation (RFC 5737), which the front end hands out as a guest's address.
+/// Proxy apps answer names with the benchmark range ("fake IP") to catch the connection.
 const fn is_public_v4(address: Ipv4Addr) -> bool {
     !matches!(
         address.octets(),
@@ -22,8 +23,10 @@ const fn is_public_v4(address: Ipv4Addr) -> bool {
             | [169, 254, ..]
             | [172, 16..=31, ..]
             | [192, 168, ..]
-            | [192, 0, 0, _]
+            | [192, 0, 0 | 2, _]
             | [198, 18 | 19, ..]
+            | [198, 51, 100, _]
+            | [203, 0, 113, _]
     )
 }
 

@@ -66,28 +66,37 @@ impl Server {
 }
 
 async fn answer(connection: TcpStream, next: Arc<Mutex<Next>>, told: UnboundedSender<Outcome>) {
+    // Only the runner speaks here, but a stray or malformed request must not end the test.
+    let Some(()) = handle(connection, &next, &told).await else {
+        return;
+    };
+}
+
+/// Reads one request and says what to answer, or `None` for one it could not read.
+async fn handle(connection: TcpStream, next: &Mutex<Next>, told: &UnboundedSender<Outcome>) -> Option<()> {
     let mut stream = BufReader::new(connection);
-    let (mut request, mut length) = (String::new(), 0);
-    stream.read_line(&mut request).await.unwrap();
+    let (mut request, mut length) = (String::new(), 0usize);
+    stream.read_line(&mut request).await.ok()?;
     loop {
         let mut line = String::new();
-        if stream.read_line(&mut line).await.unwrap() <= 2 {
+        if stream.read_line(&mut line).await.ok()? <= 2 {
             break;
         }
         if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-            length = value.trim().parse().unwrap();
+            length = value.trim().parse().ok()?;
         }
     }
     let mut body = vec![0; length];
-    stream.read_exact(&mut body).await.unwrap();
+    stream.read_exact(&mut body).await.ok()?;
     let reply = if request.starts_with("GET /step ") {
         next.lock().unwrap().script.take().unwrap_or_default()
     } else if request.starts_with("GET /cancelled ") {
         let is_cancelled = std::mem::take(&mut next.lock().unwrap().is_cancelled);
         if is_cancelled { "yes" } else { "no" }.to_owned()
-    } else {
-        let code = request.split(['/', ' ']).nth(3).unwrap().parse().unwrap();
+    } else if let Some(code) = request.split(['/', ' ']).nth(3).and_then(|code| code.parse().ok()) {
         drop(told.send((code, String::from_utf8_lossy(&body).into_owned())));
+        String::new()
+    } else {
         String::new()
     };
     let reply = format!(
@@ -96,4 +105,5 @@ async fn answer(connection: TcpStream, next: Arc<Mutex<Next>>, told: UnboundedSe
     );
     // A runner that was killed does not wait for it.
     drop(stream.write_all(reply.as_bytes()).await);
+    Some(())
 }
