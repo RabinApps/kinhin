@@ -19,8 +19,9 @@ impl RunnerVersion {
     /// The Gitea runner to install when the release feed cannot be read. Its commit is pinned too.
     pub const PINNED_GITEA: Self = Self(Cow::Borrowed("3.5.0"));
 
-    /// The same for GitHub's runner.
-    pub const PINNED_GITHUB: Self = Self(Cow::Borrowed("2.325.0"));
+    /// The same for GitHub's runner. GitHub refuses a runner that is some weeks older than its newest one, so this has to be
+    /// raised often: 2.339.1 is of 2026-12-16.
+    pub const PINNED_GITHUB: Self = Self(Cow::Borrowed("2.339.1"));
     /// The same for GitLab's runner.
     pub const PINNED_GITLAB: Self = Self(Cow::Borrowed("19.4.1"));
     /// The same for Buildkite's agent.

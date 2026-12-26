@@ -129,13 +129,14 @@ fn missing_checks(tools: &[(&str, &str)], libraries: &[&str]) -> String {
 /// prints. The digest comes from the vendor in another request, which catches a broken or changed download, not a
 /// vendor that was broken into.
 pub(crate) fn verified_download(url: &str, file: &str, digest_command: &str) -> String {
+    verified_download_of(&shell_quote(url), file, digest_command)
+}
+
+/// The same for an address that the shell puts together: `url` is a word of the script, with its quotes.
+pub(crate) fn verified_download_of(url: &str, file: &str, digest_command: &str) -> String {
     render(
         VERIFIED_DOWNLOAD,
-        &[
-            ("url", &shell_quote(url)),
-            ("file", file),
-            ("digest_command", digest_command),
-        ],
+        &[("url", url), ("file", file), ("digest_command", digest_command)],
     )
 }
 
