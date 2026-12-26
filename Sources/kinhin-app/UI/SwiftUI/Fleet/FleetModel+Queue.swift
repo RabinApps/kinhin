@@ -15,6 +15,8 @@ extension FleetModel {
         var runtime: String?
         /// A pinned job's place among the pinned jobs, 1-based (▲1, ▲2): the order their runtimes get the next VM.
         var pinPlace: Int?
+        /// "≈ 1m 18s left" from the ETA store; nil when no estimate is ready.
+        var eta: String? = nil
         /// Unique per job: a pinned job and the job renumbered into its old place share a displayed position.
         var id: String { entryID ?? "#\(position)" }
     }
@@ -27,12 +29,17 @@ extension FleetModel {
         let jobs = status?.queuedJobs ?? []
         // A pinned job leaves the first-in, first-out line, so the jobs behind it move up one place.
         let pinnedPlaces = jobs.filter { $0.pinned == true }.compactMap(\.position)
+        let estimates = Dictionary(
+            (controller.etaStatus?.queueClear?.jobEstimates ?? []).compactMap { estimate in
+                estimate.id.map { ($0, estimate) }
+            }, uniquingKeysWith: { first, _ in first })
         var pinCount = 0
         return jobs.prefix(Self.queueRowsShown).enumerated().map { index, job in
             let title = job.repo.map { "\(job.name) — \($0)" } ?? job.name
             let waited = job.enqueuedAt.map {
                 Self.waitFormatter.localizedString(for: $0, relativeTo: Date())
             }
+            let eta = job.id.flatMap { estimates[$0]?.estimatedFinishSeconds }.map(ETAFormat.remaining)
             let place = job.position ?? index + 1
             if job.pinned == true { pinCount += 1 }
             return QueueRow(
@@ -40,7 +47,7 @@ extension FleetModel {
                 detail: [job.forge, waited].compactMap { $0 }.joined(separator: " · "), entryID: job.id,
                 pinned: job.pinned == true,
                 runtime: job.pool.flatMap(RuntimeID.init(rawValue:)).map(RuntimesModel.cardTitle),
-                pinPlace: job.pinned == true ? pinCount : nil)
+                pinPlace: job.pinned == true ? pinCount : nil, eta: eta)
         }
     }
 

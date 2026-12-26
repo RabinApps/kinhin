@@ -65,6 +65,9 @@ struct FleetQueueRow: View {
             .foregroundStyle(row.pinned ? Palette.accentText : Palette.secondaryText)
             .frame(minWidth: 28, alignment: .leading)
         Text(verbatim: row.title).typeStyle(.body).lineLimit(1).truncationMode(.middle)
+        if let eta = row.eta {
+            Text(verbatim: eta).typeStyle(.caption).foregroundStyle(.secondary).fixedSize()
+        }
     }
 
     @ViewBuilder private var chips: some View {

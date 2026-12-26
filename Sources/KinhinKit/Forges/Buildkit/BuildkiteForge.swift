@@ -197,6 +197,40 @@ struct BuildkiteForge: Forge {
         }
     }
 
+    /// Recent successful script jobs of this cluster from passed builds
+    /// finished since `since`, newest first, at most `limit`. Buildkite
+    /// exposes jobs, not steps within a job, so the outcomes carry no steps.
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        guard limit > 0 else { return [] }
+        let builds = try await client.finishedBuilds(since: since)
+        var found: [ForgeFinishedJob] = []
+        var seen = Set<String>()
+        for build in builds {
+            let pipeline = build.pipeline.slug
+            for job in build.jobs where job.type == "script" {
+                if let clusterID = job.clusterID, clusterID != cluster.id { continue }
+                guard let state = job.state,
+                    JobOutcome.result(buildkiteState: state, exitStatus: job.exitStatus) == .success,
+                    let startedAt = PipelineParsing.date(job.startedAt),
+                    let completedAt = PipelineParsing.date(job.finishedAt),
+                    completedAt >= since,
+                    seen.insert(job.id).inserted
+                else { continue }
+                let correlation = JobCorrelation(
+                    runID: build.number.map(String.init), jobID: job.id, workflow: pipeline,
+                    jobName: job.name ?? job.id, repository: pipeline,
+                    enqueuedAt: PipelineParsing.date(job.runnableAt) ?? PipelineParsing.date(job.createdAt),
+                    startedAt: startedAt, completedAt: completedAt)
+                found.append(
+                    ForgeFinishedJob(
+                        correlation: correlation,
+                        outcome: JobOutcome(result: .success, startedAt: startedAt, completedAt: completedAt)))
+            }
+        }
+        found.sort { ($0.outcome.completedAt ?? .distantPast) > ($1.outcome.completedAt ?? .distantPast) }
+        return Array(found.prefix(limit))
+    }
+
     /// The finished job's verdict and times, read from its build. Buildkite exposes jobs, not steps within a job.
     func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? {
         guard let jobID = correlation.jobID, let pipeline = correlation.repository,

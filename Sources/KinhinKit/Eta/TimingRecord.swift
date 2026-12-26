@@ -17,6 +17,10 @@ public struct TimingRecord: Codable, Sendable, Equatable {
     /// The job's queue wait (start - enqueued), in seconds, nil when the
     /// provider did not supply both times.
     public let queueWaitSeconds: Double?
+    /// The job's provider verdict. Nil when the forge did not supply one.
+    /// Failed, cancelled, timed-out and skipped jobs are kept for history but
+    /// excluded from ETA samples.
+    public let outcome: JobOutcome.Result?
     /// The steps the provider reported for this job, in the shape the ETA
     /// estimator uses for per-step projections.
     public let steps: [TimingStep]
@@ -26,12 +30,14 @@ public struct TimingRecord: Codable, Sendable, Equatable {
         job: TimingJob,
         durationSeconds: Double?,
         queueWaitSeconds: Double?,
+        outcome: JobOutcome.Result? = nil,
         steps: [TimingStep] = []
     ) {
         self.capturedAt = capturedAt
         self.job = job
         self.durationSeconds = durationSeconds
         self.queueWaitSeconds = queueWaitSeconds
+        self.outcome = outcome
         self.steps = steps
     }
 }

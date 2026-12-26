@@ -165,6 +165,9 @@ public protocol Forge: Sendable {
     /// listener's `JobCompleted`). A short job can start and end between two runner-list reads, so
     /// the list alone never shows the runner; this is the evidence it ran. Empty by default.
     func runnersReportedFinished(_ names: [String]) async -> Set<String>
+    /// Whether `runnersReportedFinished` sends requests that count toward an API budget. The engine then asks rarely
+    /// (`FinishedLookupPace`) instead of on every look at the runners. False by default.
+    var finishedLookupCostsRequests: Bool { get }
     /// For an instance that serves exactly one job (`isolation: strict`): closes `runners`, which are its own, to
     /// further jobs and removes the ones whose job is done, returning the removed ids. For forges whose runner stays
     /// registered after its job when the job can read its credential. Empty by default.
@@ -193,6 +196,9 @@ public protocol Forge: Sendable {
     /// The same, for the job that ran on the VM `vmID`, for a forge that gives no job identifier to correlate with
     /// (a runner that was never attributed). The forge matches by the runner the VM registered under. Nil by default.
     func jobOutcome(forVM vmID: String) async throws -> JobOutcome?
+    /// Recent finished jobs since `since`, newest first, at most `limit`, for rebuilding the ETA timing
+    /// history. Nil when the forge cannot list finished jobs.
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]?
     /// The output of `step` of `job` (the whole job when `step` is nil) as the
     /// forge has it so far, or nil when the forge can't provide it. `job` and
     /// `step` come from this forge's own `pipelineDetail`.
@@ -233,6 +239,8 @@ extension Forge {
 
     func runnersReportedFinished(_ names: [String]) async -> Set<String> { [] }
 
+    var finishedLookupCostsRequests: Bool { false }
+
     func retireSingleJobRunners(_ runners: [ForgeRunner]) async -> Set<String> { [] }
 
     var refusesToRemoveBusyRunners: Bool { false }
@@ -244,6 +252,10 @@ extension Forge {
     public func jobOutcome(for correlation: JobCorrelation) async throws -> JobOutcome? { nil }
 
     public func jobOutcome(forVM vmID: String) async throws -> JobOutcome? { nil }
+    /// Recent finished jobs since `since`, newest first, at most `limit`, for
+    /// rebuilding the ETA timing history. Nil when the forge cannot list
+    /// finished jobs.
+    public func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? { nil }
 
     public func pipelineLog(job: PipelineJob, step: PipelineStep?) async throws -> PipelineLog? { nil }
 
