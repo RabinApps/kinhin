@@ -13,6 +13,7 @@ scenarios!(
     a_container_that_does_not_start_is_replaced,
     a_runner_that_cannot_register_leaves_nothing,
     strict_starts_no_windows_container,
+    the_output_of_a_job_is_read_with_powershell,
 );
 
 async fn a_job_gets_a_windows_container(mode: Mode) {
@@ -30,6 +31,27 @@ async fn a_job_gets_a_windows_container(mode: Mode) {
     world
         .until_so("the container is gone", |status| status.records.is_empty())
         .await;
+    world.stop_clean().await;
+}
+
+async fn the_output_of_a_job_is_read_with_powershell(mode: Mode) {
+    let world = Setup::new(mode).windows().config("isolation: shared").build();
+    world
+        .docker()
+        .set_live_output(&["\u{1e}KINHIN-STEP 1 1 job\nhello from Windows\n"]);
+    world.engine.start().await.unwrap();
+    world.forge().queue(1);
+    let name = world.until_one(VmPhase::Ready).await;
+    world.forge().take_job(&name);
+    world.until_one(VmPhase::Busy).await;
+    let scripts = || world.docker().scripts();
+    let is_read = || {
+        scripts()
+            .iter()
+            .any(|script| script.contains(r"C:\gitea-runner\joblogs"))
+    };
+    world.until_so("the output is read", |_| is_read()).await;
+    world.forge().finish_job(&name, true);
     world.stop_clean().await;
 }
 

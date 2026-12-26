@@ -45,6 +45,8 @@ pub(crate) struct Pool {
     pub(crate) warm: i64,
     /// Whether its VMs count for the limit that macOS has. A VM whose image does not say what it is counts.
     pub(crate) is_macos: bool,
+    /// Whether its containers have Windows.
+    pub(crate) is_windows: bool,
     /// How many containers it may have, whatever the host has room for.
     pub(crate) max: Option<i64>,
     /// The disk that each new container is planned with.
@@ -70,6 +72,7 @@ impl Pool {
             min_idle: docker.min_idle,
             warm: 0,
             is_macos: false,
+            is_windows: docker.platform.is_windows(),
             max: Some(docker.max_slots),
             disk_gb: disk_gb(config, None, DISK_PER_CONTAINER_GB),
             is_enabled: true,
@@ -95,6 +98,7 @@ impl Pool {
             min_idle: pool.min_idle,
             warm: 0,
             is_macos: false,
+            is_windows: false,
             max: pool.max,
             disk_gb: disk_gb(config, pool.disk_gb, DISK_PER_CONTAINER_GB),
             is_enabled: pool.enabled,
@@ -119,6 +123,7 @@ impl Pool {
             min_idle: image.min_idle,
             warm: name.map_or(config.fleet.warm_pool, |_| image.warm_pool),
             is_macos: !image.is_linux(),
+            is_windows: false,
             max: None,
             // `vm.disk_gb` is in it already.
             disk_gb: disk_gb(config, None, DISK_PER_VM_GB),

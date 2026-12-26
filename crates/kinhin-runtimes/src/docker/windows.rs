@@ -73,10 +73,18 @@ pub(super) fn run_arguments(settings: &DockerSettings, id: &InstanceId) -> Vec<S
 
 /// Runs `script`, which holds a credential, from standard input: every user of the host can read the arguments.
 pub(super) fn exec_command(tool: &Tool, id: &InstanceId, script: &str, timeout: Duration) -> Command {
-    let arguments = [
-        "exec",
-        "-i",
-        id.as_str(),
+    let (shell, input) = powershell(script.as_bytes());
+    let arguments = ["exec", "-i", id.as_str()].into_iter().chain(shell);
+    Command {
+        input: Some(input),
+        ..tool.command(arguments, timeout)
+    }
+}
+
+/// What runs `script`, text in UTF-8, in a Windows container after `docker exec -i <name>`, and its standard input.
+#[must_use]
+pub fn powershell(script: &[u8]) -> ([&'static str; 8], Secret<Vec<u8>>) {
+    let shell = [
         "powershell",
         "-NoLogo",
         "-NoProfile",
@@ -86,8 +94,5 @@ pub(super) fn exec_command(tool: &Tool, id: &InstanceId, script: &str, timeout: 
         "-Command",
         RUN_INPUT,
     ];
-    Command {
-        input: Some(Secret::new(BASE64_STANDARD.encode(script).into_bytes())),
-        ..tool.command(arguments, timeout)
-    }
+    (shell, Secret::new(BASE64_STANDARD.encode(script).into_bytes()))
 }

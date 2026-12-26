@@ -122,7 +122,7 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
         .collect()
 }
 
-/// What Windows containers cannot do: only GitHub's runner is there for them, one in each.
+/// What Windows containers cannot do: each has one runner, and nobody vouches for the one that Bitbucket has for Windows.
 fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<String> {
     if !docker.platform.is_windows() {
         return Vec::new();
@@ -130,7 +130,7 @@ fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<Strin
     let others = config
         .accounts
         .iter()
-        .filter(|account| account.forge != ForgeId::GitHub);
+        .filter(|account| account.forge == ForgeId::Bitbucket);
     let others = others.map(|account| {
         let (name, forge) = (&account.name, account.forge.as_str());
         format!("account '{name}' (forge: {forge}, with docker.platform: windows/amd64)")

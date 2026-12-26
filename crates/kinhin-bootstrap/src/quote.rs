@@ -19,6 +19,29 @@ pub(crate) fn powershell_quote(value: &str) -> String {
     word + "'"
 }
 
+/// `values` as the arguments of a Windows program, which gets one text and takes it apart itself: there a quotation mark has
+/// a backslash before it, and the backslashes before one are doubled.
+pub(crate) fn windows_arguments(values: &[&str]) -> String {
+    let words = values.iter().map(|value| {
+        let (mut word, mut backslashes) = (String::from("\""), String::new());
+        for character in value.chars() {
+            if character == '\\' {
+                backslashes.push(character);
+                continue;
+            }
+            word += &backslashes;
+            if character == '"' {
+                word += &backslashes;
+                word.push('\\');
+            }
+            backslashes.clear();
+            word.push(character);
+        }
+        word + &backslashes.repeat(2) + "\""
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
 /// The path of a file in a guest as one word. One that begins with `~/` is in the home directory of the script's user: a
 /// shell takes a quoted `~` for a name.
 pub(crate) fn path_word(path: &str) -> String {
@@ -73,6 +96,20 @@ mod tests {
             powershell_quote("\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}"),
             "'\u{2018}\u{2018}\u{2019}\u{2019}\u{201a}\u{201a}\u{201b}\u{201b}\u{201c}'"
         );
+    }
+
+    #[test]
+    fn a_windows_program_reads_its_arguments_back() {
+        for (value, word) in [
+            ("a b", r#""a b""#),
+            ("", r#""""#),
+            (r"C:\a\", r#""C:\a\\""#),
+            (r#"say "hi""#, r#""say \"hi\"""#),
+            (r#"\\"x"#, r#""\\\\\"x""#),
+        ] {
+            assert_eq!(windows_arguments(&[value]), word, "{value}");
+        }
+        assert_eq!(windows_arguments(&["a", "b"]), r#""a" "b""#);
     }
 
     #[test]

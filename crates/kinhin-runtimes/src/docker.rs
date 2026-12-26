@@ -20,6 +20,7 @@ mod windows;
 
 pub use provision::WINDOWS_CONTAINERS_NOT_STRICT;
 pub use versions::DockerVersions;
+pub use windows::powershell;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -235,8 +236,7 @@ impl Runtime for DockerRuntime {
         cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
-        // The runner for Windows containers has no output of its jobs to follow.
-        if self.outside_of(id).is_some() || self.settings.platform.is_windows() {
+        if self.outside_of(id).is_some() {
             return Err(RuntimeError::StreamUnsupported);
         }
         self.stream(id, script, timeout, cancel, out).await

@@ -118,20 +118,27 @@ fn windows(os: HostOs, entries: &str, more: &str) -> Result<Settings, Unsupporte
 const GITHUB: &str = "{name: hub, forge: github, scope: acme/api}";
 
 #[test]
-fn windows_containers_need_windows_and_github() {
-    let near = "{name: near, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+fn what_windows_containers_cannot_do_is_named() {
+    let cloud = "{name: cloud, forge: bitbucket, scope: acme/api}";
     let more = "runners_per_vm: 2\nrunner_sandbox: true\nisolation: shared";
-    let Unsupported(found) = windows(HostOs::Linux, &format!("{GITHUB}, {near}"), more).unwrap_err();
+    let Unsupported(found) = windows(HostOs::Linux, &format!("{GITHUB}, {cloud}"), more).unwrap_err();
     assert_eq!(
         found,
         [
-            "account 'near' (forge: gitea, with docker.platform: windows/amd64)",
+            "account 'cloud' (forge: bitbucket, with docker.platform: windows/amd64)",
             "docker.platform: windows/amd64, which only runs on Windows",
             "runners_per_vm above 1 with docker.platform: windows/amd64",
             "runner_sandbox with docker.platform: windows/amd64",
         ]
     );
-    assert!(windows(HostOs::Windows, GITHUB, "").is_ok());
+    let near = "{name: near, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+    let others = [
+        "{name: a, forge: gitlab, scope: acme/api}",
+        "{name: b, forge: buildkite, scope: acme/main}",
+        "{name: c, forge: azuredevops, scope: Default, instance: 'https://dev.azure.com/acme'}",
+    ];
+    let all = format!("{GITHUB}, {near}, {}", others.join(", "));
+    windows(HostOs::Windows, &all, "").unwrap();
 }
 
 #[test]

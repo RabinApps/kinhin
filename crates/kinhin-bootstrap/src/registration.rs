@@ -19,7 +19,7 @@ use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab, 
 /// DevOps and Bitbucket cannot: [`BootstrapError::StrictAzureShares`], [`BootstrapError::StrictBitbucket`] and
 /// [`BootstrapError::MissingBitbucketBundle`].
 /// [`BootstrapError::SharedBuildkiteJob`] for several Buildkite agents with the token of one job.
-/// [`BootstrapError::NotPorted`] for a Windows container and another forge than GitHub, and
+/// [`BootstrapError::NotPorted`] for a Windows container and Bitbucket or `isolation: strict`, and
 /// [`BootstrapError::WindowsContainerShares`] for several runners in one.
 /// [`BootstrapError::NotPorted`] for the host itself, which has no script, see
 /// [`host_registration`](crate::host_registration).
