@@ -105,9 +105,92 @@ impl LinuxPlatform {
     }
 }
 
+/// What the containers of the Docker provider are (`docker.platform`). Everything but Docker on a Windows host only has
+/// Linux ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DockerPlatform {
+    /// Linux containers.
+    Linux(LinuxPlatform),
+    /// Windows containers, each in a small VM of its own (Hyper-V isolation). Microsoft's images are for `x86_64` only.
+    WindowsAmd64,
+}
+
+impl From<LinuxPlatform> for DockerPlatform {
+    fn from(platform: LinuxPlatform) -> Self {
+        Self::Linux(platform)
+    }
+}
+
+impl DockerPlatform {
+    const WINDOWS_AMD64: &str = "windows/amd64";
+
+    /// Parses a config value. A bare architecture means Linux.
+    #[must_use]
+    pub fn from_config_value(value: &str) -> Option<Self> {
+        if trim_spaces(value).eq_ignore_ascii_case(Self::WINDOWS_AMD64) {
+            return Some(Self::WindowsAmd64);
+        }
+        LinuxPlatform::from_config_value(value).map(Self::Linux)
+    }
+
+    /// The value for `docker run --platform`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Linux(platform) => platform.as_str(),
+            Self::WindowsAmd64 => Self::WINDOWS_AMD64,
+        }
+    }
+
+    /// Whether these are Windows containers.
+    #[must_use]
+    pub const fn is_windows(self) -> bool {
+        matches!(self, Self::WindowsAmd64)
+    }
+
+    /// The architecture of Linux containers; `None` for Windows ones.
+    #[must_use]
+    pub const fn linux(self) -> Option<LinuxPlatform> {
+        match self {
+            Self::Linux(platform) => Some(platform),
+            Self::WindowsAmd64 => None,
+        }
+    }
+
+    /// The processor, by which emulation, the runner's label and Docker's name for it go.
+    #[must_use]
+    pub const fn architecture(self) -> LinuxPlatform {
+        match self {
+            Self::Linux(platform) => platform,
+            Self::WindowsAmd64 => LinuxPlatform::Amd64,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn docker_also_has_windows_containers() {
+        let windows = DockerPlatform::WindowsAmd64;
+        for value in ["windows/amd64", " Windows/AMD64\t"] {
+            assert_eq!(DockerPlatform::from_config_value(value), Some(windows), "{value:?}");
+        }
+        for value in ["windows", "windows/arm64", ""] {
+            assert_eq!(DockerPlatform::from_config_value(value), None, "{value:?}");
+        }
+        assert_eq!((windows.as_str(), windows.is_windows()), ("windows/amd64", true));
+        assert_eq!((windows.linux(), windows.architecture()), (None, LinuxPlatform::Amd64));
+
+        let arm = DockerPlatform::from(LinuxPlatform::Arm64);
+        assert_eq!(DockerPlatform::from_config_value("arm64"), Some(arm));
+        assert_eq!((arm.as_str(), arm.is_windows()), ("linux/arm64", false));
+        assert_eq!(
+            (arm.linux(), arm.architecture()),
+            (Some(LinuxPlatform::Arm64), LinuxPlatform::Arm64)
+        );
+    }
 
     // DockerPlatformTests.testPlatformParsesAmd64AndBareArchitectures and testUnknownPlatformIsRejected
     #[test]

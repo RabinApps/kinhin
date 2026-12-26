@@ -26,6 +26,10 @@ The schema validates the JSON form of the file. A second loader must convert it 
 The Rust daemon sends a config in this form (`Shown::read` in `crates/kinhin-config`), with one difference: a number under a key for text that JSON would write
 differently, such as `1.10`, is the text `1.10`.
 
+The Rust loader also accepts `docker.platform: windows/amd64`, which the schema and the Swift loader refuse
+([Windows containers](../runtimes.md#windows-containers)), and on Windows a `hyperv:` section and the runtime `hyperV`
+([Hyper-V VMs](../runtimes.md#hyper-v-vms)).
+
 The patterns are ECMA-262 regular expressions with the Unicode flag (`\p{L}`) and use lookahead.
 
 ## Where the schema and the loader differ

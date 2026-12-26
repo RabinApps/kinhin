@@ -158,13 +158,13 @@ pub use kinhin_features::tasks::{TASK_SUPERVISOR_ARGUMENT, supervise_task};
 // For the commands that install the runner agent of host mode and make images, which need no daemon.
 pub use healing::host_agents;
 pub use kinhin_runtimes::{
-    HostAgentInstaller, HostAgentSource, InstallError, Launch, Launched, Launcher, Outcome, SwapGate, SystemLauncher,
-    VmSource,
+    HostAgentInstaller, HostAgentSource, InstallError, Launch, Launched, Launcher, NewDisk, Outcome, SwapGate,
+    SystemLauncher, VmSource,
 };
 pub use workshop::{
-    ALERT_INTERVAL, Built, ContainerFindings, DockerFindings, FollowedImage, ImageFound, Images, NoRollback, Outside,
-    Repositories, RepositoryFile, Rollback, SetupError, TartFindings, TartImage, ThisMachine, WantedContainers,
-    Workshop, megabytes,
+    ALERT_INTERVAL, Built, ContainerFindings, DiskError, DockerFindings, FollowedImage, ImageFound, Images, NoRollback,
+    Outside, Repositories, RepositoryFile, Rollback, SetupError, TartFindings, TartImage, ThisMachine,
+    WantedContainers, Workshop, megabytes,
 };
 
 /// The daemon's socket.

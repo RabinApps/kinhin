@@ -5,6 +5,7 @@
 mod apple;
 mod fake;
 mod health;
+mod hyperv;
 mod lifecycle;
 mod live;
 mod networks;
@@ -14,6 +15,8 @@ mod step;
 mod strict;
 mod tart;
 mod usage;
+mod windows;
+mod windows_live;
 
 use std::io;
 use std::path::PathBuf;

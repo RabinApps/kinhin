@@ -13,7 +13,8 @@ each job between them.
 | ------------------- | ------------------------------------------------------------ | -------------------------------------------- |
 | **Tart**            | macOS jobs, or Linux jobs on a [Linux base](#tart-linux-vms) | One VM per runner (linked clone)             |
 | **apple/container** | Linux jobs                                                   | One lightweight microVM per runner container |
-| **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
+| **Docker**          | Linux jobs ([Windows jobs](#windows-containers) on Windows)  | Containers in your provider's shared VM      |
+| **Hyper-V**         | [Windows jobs](#hyper-v-vms) on a Windows PC                 | One VM per runner                            |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
 ## Which runtimes each host has
@@ -575,6 +576,103 @@ any toolchains into it yourself; kinhin bakes none for Docker.
 **amd64 runs under emulation** (Rosetta if enabled in Docker Desktop, otherwise QEMU). Expect slower jobs, and some
 software (JITs, certain Go/Java/.NET builds) fails under emulation. Prefer arm64 unless a job needs x86_64. amd64 slots
 register with an `x64` label instead of `arm64`, and you must rebuild the image after changing `platform`.
+
+#### Windows containers
+
+> Only in the Rust engine, which is not released, and new there. Real jobs from Gitea run on Windows Server in our tests.
+> With the other forges only the start of the runner is tested, and nobody has tried Windows 10 or 11.
+
+On a Windows host with an x64 processor, Docker can run jobs in Windows containers instead of Linux ones. In the app, choose
+**Windows (amd64)** as the platform on the Docker card of **Runtimes**. Or write it in the config file:
+
+```yaml
+isolation: shared # strict refuses Windows containers
+docker:
+  image: "kinhin-ci-windows"
+  platform: "windows/amd64"
+  cpus: 4
+  memory_gb: 8
+```
+
+Then make the image, which takes several GB and some minutes:
+
+```bash
+kinhin image prepare --docker
+```
+
+You need Windows with Hyper-V, and a Docker that runs Windows containers. In Docker Desktop, choose **Switch to Windows
+containers** in its menu. One Docker runs one kind of container at a time, so a fleet has Linux or Windows ones.
+
+- **Isolation.** Every container runs with Hyper-V isolation (`docker run --isolation hyperv`): a small VM with a kernel of
+  its own. kinhin has no firewall for Windows containers yet, so a job can reach the PC's network. That is why `strict`
+  refuses them.
+- **Forge.** GitHub, Gitea, Forgejo, GitLab, Buildkite and Azure DevOps, with one runner in each container. Bitbucket is
+  refused, because nobody publishes a checksum of its runner for Windows. So are `runners_per_vm` above 1 and
+  `runner_sandbox`.
+- **Labels.** The runners have `windows`, `x64` and `kinhin-docker`, and the fleet `labels:` without `macos`, `linux` and
+  `arm64`. A job opts in with `runs-on: [self-hosted, windows, x64]` or `runs-on: [kinhin-docker]`.
+- **Image.** `kinhin image prepare --docker` starts from `mcr.microsoft.com/windows/servercore:ltsc2022` and adds Git with
+  Bash, Node.js and the runners of your forges, each checked with its published SHA-256. Set `base_image:` for another base.
+  It needs Windows PowerShell, so Server Core or Server, not Nano Server, and it can't be newer than the PC's Windows.
+- **Your own tools.** Install them with `provision_script:`, a PowerShell script that runs as an administrator while the
+  image is made. `toolchains` and `runtime_sandbox` are refused.
+- **Tasks and benchmarks** run in Linux containers, so they are refused in Docker here.
+
+`image:` can also be an image that kinhin did not make, such as Microsoft's own. Run `docker pull` for it before the first
+job. If it has no runner, each container downloads the newest one and checks it. That costs time for every job, and GitHub
+answers only 60 such questions an hour for each IP address.
+
+Make the image again at least once a month, because GitHub refuses runners that are too old. With
+`image_updates: {mode: auto}` the daemon makes it again when Microsoft updates the base image.
+
+#### Hyper-V VMs
+
+> Only in the Rust engine, which is not released, and new there. Hyper-V makes and removes the VMs in our tests, but
+> nobody has run one with a Windows in it yet, nor a job.
+
+On a Windows PC, a `hyperv:` section runs each job in a VM of its own, with a full Windows. The VM stores only what
+differs from a base disk, and is removed with the job:
+
+```yaml
+isolation: shared # strict refuses Hyper-V VMs
+hyperv:
+  image: 'C:\VMs\windows.vhdx' # the base disk
+  user: kinhin # who scripts and jobs run as in the VM
+  switch: Default Switch
+  cpus: 4
+  memory_gb: 8
+  max_slots: 2
+```
+
+You need an x64 PC with Windows 10 or 11 Pro, Enterprise or Education, or with Windows Server, and Hyper-V turned on with
+its management tools. Add the user that runs kinhin to the group **Hyper-V Administrators**, then sign out and in again.
+Windows Server has no **Default Switch**: make a switch and name it in `switch`.
+
+- **Base disk.** kinhin makes one from an installer of Windows for x64, which you download from Microsoft. Run this in an
+  elevated terminal; it takes about half an hour:
+
+  ```powershell
+  kinhin image prepare --hyperv --windows-iso C:\ISO\windows.iso --edition "Windows 11 Pro" --target C:\VMs\windows.vhdx
+  ```
+
+  Without `--edition` it lists the editions that the installer has. The disk gets the administrator `user`, GitHub's runner,
+  and what your `--provision-script` installs, such as Git. It cannot be changed afterwards: make a new one under another
+  name, and name it in the config. GitHub refuses runners that are older than about a month, so make a new disk as often.
+- **Your own disk.** Any `.vhdx` of a generation 2 VM with Windows works, if it has an administrator with a password. Shut the
+  VM down and change the disk no more. Without GitHub's runner in `C:\actions-runner`, each VM downloads the newest one.
+- **Password.** `image prepare` makes one and stores it with your tokens. For your own disk, store the one of `user` with
+  `kinhin auth set --hyperv`. It never goes into the config file. The fleet does not start without it.
+- **License.** Windows in a VM needs a license of its own. kinhin neither comes with Windows nor activates it.
+- **Isolation.** A job shares no kernel with the PC, but it can reach the PC's network. That is why `strict` refuses these
+  VMs.
+- **Forge.** GitHub only, with one runner in each VM. Other forges, `runners_per_vm` above 1 and `runner_sandbox` are
+  refused by name.
+- **Labels.** The runners have `windows`, `x64` and `kinhin-hyperv`, and the fleet `labels:` without `macos`, `linux` and
+  `arm64`. `fleet_labels: false` leaves those of the fleet out. A job opts in with `runs-on: [kinhin-hyperv]`.
+- **With Docker.** Jobs go to Docker when the config has both. A [route](#per-repo-and-per-workflow-routing) to `hyperV` or
+  `runtimes.default: hyperV` changes that.
+- **Size.** All the memory of a VM is taken while it runs, so kinhin never starts more than fit, whatever `max_slots` says.
+  `min_idle` keeps VMs ready for the next job.
 
 ### Start at login
 

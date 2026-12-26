@@ -134,3 +134,68 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **Telemetry reaches a real OpenTelemetry Collector** over HTTP and gRPC, also what was sent while the collector hung.
 - *Not tried yet:* gitlab.com, and Buildkite, Azure DevOps and Bitbucket on their real servers. All results are in the
   [test plan](macos-windows-test-plan.md#31-results-on-linux).
+
+### 2026-12-26: the first jobs for Windows, in Windows containers
+
+- **`docker.platform: windows/amd64` runs GitHub jobs in Windows containers**, each in a small Hyper-V VM of its own. It extends the Docker
+  provider, so queue, scaling and clean-up are the ones that Linux jobs have. The Swift product has nothing like it.
+- **Whatever does not work yet is refused by name**: other forges, several runners in one container, `strict`, tasks, benchmarks and images made by kinhin.
+- *Learned:* PowerShell reads a script from standard input in the code page of the console, and goes on after an error. So the script travels as base64.
+  A runner that inherits the pipes of `docker exec` keeps it open until the job ends.
+- *Found on the way:* GitHub now refuses runners that are more than about a month old. The version that the Rust code falls back to when it cannot read
+  the list of releases, 2.325.0, is one of them.
+- **GitHub's Windows machine runs it for real**: CI starts a container with Hyper-V isolation, downloads GitHub's runner in it, checks it and asks GitHub with a
+  wrong token, which GitHub refuses. We had expected that a hosted machine could not.
+- *Not tried yet:* a real job of GitHub, and Windows 10 or 11. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W49 to W54, W64 and W65.
+- *Open:* whether the license of the Windows images allows CI on Windows 10 and 11. Alex reads it that way; the full text has not been checked.
+- **The same day, five more forges.** Gitea, Forgejo, GitLab, Buildkite and Azure DevOps run their jobs in Windows containers too, and the output of a
+  running job is shown live. Bitbucket stays refused, because nobody publishes a checksum of its runner for Windows.
+- **`kinhin image prepare --docker` makes a Windows image** with Git, Bash, Node.js and the runners, and runs the user's own PowerShell script in it.
+  *Learned:* Microsoft's Server Core has neither Git nor Node.js, so the usual `actions/checkout` could not work in it. Docker cannot commit a Hyper-V
+  container that runs, so the container stops first.
+- **The app offers Windows containers** on an x64 Windows PC, on the Docker card and in the wizard. A change between Linux and Windows resets the image,
+  because an image is of one system.
+- **Real jobs run in Windows containers on GitHub's Windows machine**, from a throwaway Gitea, in an image that kinhin made: one that works, one that
+  fails, one that outlives a killed daemon and one that is cancelled. `scripts/rust/windows-container-test.sh` repeats it. Of the other forges, the real
+  runners start there; no job of theirs has run.
+
+### 2026-12-26: the first step of Hyper-V VMs
+
+- **The Rust code can make throwaway Hyper-V VMs**, run scripts in them and remove them with their disks. Each VM only stores what differs from a base disk, so
+  making one copies nothing. It is the first of [four steps](14-windows-host.md#hyper-v-vms): no fleet uses these VMs yet.
+- *Learned:* a script and its values travel apart, both on standard input. So no name or password needs quoting, and none is in a text that Windows may log.
+- *Learned:* a VM is taken for kinhin's by the folder its files are in, not by its name. An earlier mix-up with containers named `kinhin-*` showed why.
+- *Not tried yet:* a VM with a Windows in it, on any machine. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W55 to W57.
+
+### 2026-12-26: a real Hyper-V runs the VMs
+
+- **GitHub's Windows machine makes a real Hyper-V VM**, starts it again after a stop, removes it with its files and sweeps what a crash would leave, in under
+  a minute. Its disk is empty, so no Windows ran in it.
+- *Learned:* GitHub's hosted Windows machines have Hyper-V, so more of this can be tried in CI than we had planned for.
+
+### 2026-12-26: a fleet runs GitHub jobs in Hyper-V VMs
+
+- **A `hyperv:` section in the config gives each GitHub job a Windows VM of its own.** Queue, scaling, routes, doctor and clean-up are the ones that the other
+  runtimes have. It is the second of [four steps](14-windows-host.md#hyper-v-vms). `strict` refuses these VMs until rules keep them off the network.
+- **The password of the Windows in the VMs is stored like a token**, with `kinhin auth set --hyperv`, and never goes into the config file.
+- *Decided:* the runner starts as a scheduled task in the VM. Nobody could tell whether a process outlives the session that started it, and a task does not
+  depend on the answer.
+- *Not tried yet:* a VM with a Windows in it, and so a job. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W56 to W59.
+
+### 2026-12-26: rules keep a Hyper-V VM off the network, tried on real VMs
+
+- **A strict VM gets rules in the virtual switch of the PC**, out of reach of the job. It is the third of [four steps](14-windows-host.md#hyper-v-vms).
+  `strict` stays refused on Windows until the attack has failed on a real Windows 11 Pro PC.
+- **CI attacks the rules from inside a VM.** A small Linux tries the PC, a second VM and IPv6, first without the rules. On GitHub's Windows machine it reached all of
+  them without the rules, and with them only names at the gateway and the internet.
+- *Still open:* with the rules the guest could make a second VM take it for the PC for a few seconds, by a forged ARP claim. `strict` cannot be allowed before
+  that is closed.
+- *Learned:* the control run was worth it. It showed that the guest's `nc` never sent its UDP packet, which with the rules alone would have looked like a
+  success. The guest also needs a kernel of its own: GitHub's Linux machines run on more than one cloud, and only the kernel for Azure knows Hyper-V.
+
+### 2026-12-26: kinhin makes the base disk of its Windows VMs
+
+- **`kinhin image prepare --hyperv` turns a Windows ISO of the user into a base disk**, with an administrator, GitHub's runner and what the user's own script installs.
+  It is the last of the four steps. kinhin neither downloads nor hands out Windows.
+- *Changed from the design:* all disks share one stored password, so a fleet goes on with its old disk until the config names the new one.
+- *Not tried yet:* any of it with a real installer. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W60 to W63.

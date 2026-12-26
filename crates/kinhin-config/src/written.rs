@@ -12,7 +12,7 @@ mod tools;
 
 #[cfg(test)]
 pub(crate) use containers::TartRuntime;
-pub(crate) use containers::{Container, Docker, DockerSetting, Pool, Route, Runtimes};
+pub(crate) use containers::{Container, Docker, DockerSetting, HyperV, Pool, Route, Runtimes};
 pub(crate) use fleet::{Config, Eta, ImageEntry, ImageUpdates, Placement, PlacementSize, Reserve, Tart, Vm};
 pub(crate) use forges::Account;
 pub(crate) use observability::{Alerts, Healing, Ollama, Telemetry, Webhook};

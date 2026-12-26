@@ -29,7 +29,7 @@ const RUN: &str = "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTI
     rm -f \"$1\"; exec ./run.sh > run.log 2>&1 </dev/null";
 
 /// The text of each runner of the instance.
-pub(super) fn configs<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<&'a str>, BootstrapError> {
+pub(crate) fn configs<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<&'a str>, BootstrapError> {
     let config_of = |name: String| match request.runner_tokens.get(&name) {
         Some(config) => Ok(config.expose().as_str()),
         None => Err(BootstrapError::MissingJitConfig(name)),

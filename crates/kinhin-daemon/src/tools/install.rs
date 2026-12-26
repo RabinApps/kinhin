@@ -40,14 +40,14 @@ impl InstallableTool {
         }
     }
 
-    /// The one that `runtime` needs. Jobs on the machine itself need none.
+    /// The one that `runtime` needs. Jobs on the machine itself need none, and Hyper-V is a part of Windows.
     #[must_use]
     pub const fn of(runtime: RuntimeId) -> Option<Self> {
         match runtime {
             RuntimeId::Docker => Some(Self::Docker),
             RuntimeId::AppleContainer => Some(Self::Container),
             RuntimeId::Tart => Some(Self::Tart),
-            RuntimeId::Host => None,
+            RuntimeId::HyperV | RuntimeId::Host => None,
         }
     }
 

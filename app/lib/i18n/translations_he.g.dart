@@ -3369,6 +3369,13 @@ class _Translations$runtimesPage$docker$he extends Translations$runtimesPage$doc
   @override
   String get emulatedArm64 => 'arm64 (בהדמיה)';
   @override
+  String get platform => 'פלטפורמה';
+  @override
+  String get windows => 'Windows (amd64)';
+  @override
+  String get windowsNotice =>
+      'כל משימה מקבלת קונטיינר Windows בתוך VM קטן משלה (בידוד Hyper-V). העבירו קודם את Docker Desktop לקונטיינרים של Windows: הוא מריץ או של Linux או של Windows. ל-kinhin עדיין אין חומת אש עבורם, ולכן isolation: strict דוחה אותם; הגדירו shared. מעבר בין Linux ל-Windows מאפס את האימג\' ואת אימג\' הבסיס שלו.';
+  @override
   String get mostAtOnce => 'מרבי בו-זמנית';
   @override
   String get emulationNotice =>

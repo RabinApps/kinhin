@@ -1,14 +1,15 @@
 //! `image prepare`. `ImageCommand.swift`.
 
 mod container;
+mod disk;
 
 use std::path::Path;
 use std::time::Duration;
 
-use kinhin_config::{LINUX_IMAGE, bake_timeout};
+use kinhin_config::{LINUX_IMAGE, WINDOWS_IMAGE, bake_timeout};
 use kinhin_core::host;
 use kinhin_daemon::{BaseImage, DockerBake, Images, TartBake, TartBase, VmSource, Workshop, base_image_problem};
-use kinhin_domain::{LinuxPlatform, RuntimeId};
+use kinhin_domain::{DockerPlatform, LinuxPlatform, RuntimeId};
 use tokio_util::sync::CancellationToken;
 
 use super::Halt;
@@ -27,6 +28,9 @@ pub(super) async fn prepare(
 ) -> Result<u8, Halt> {
     if order.apple.container {
         return container::prepare(images, order, cancel, output).await;
+    }
+    if order.disk.hyperv {
+        return disk::prepare(workshop, order, cancel, output).await;
     }
     if order.docker {
         return prepare_docker(images, order, cancel, output).await;
@@ -100,7 +104,7 @@ async fn create_vm(
     let name = order.target.as_deref().unwrap_or_default();
     own_name(images, name)?;
     let source = if let Some(installer) = &order.vm.iso {
-        let installer = existing(installer)?;
+        let installer = existing("--iso", installer)?;
         output.note(
             "install the system in the window of the VM. It needs an SSH server, and a user 'admin' who may use sudo without \
              a password and has the public key from ~/.tart/ssh of this Mac in ~/.ssh/authorized_keys. Shut the VM down \
@@ -120,11 +124,11 @@ async fn create_vm(
 }
 
 /// Tart only says that a disk is wrong once there is a VM.
-fn existing(installer: &Path) -> Result<&Path, Failure> {
-    if installer.is_file() {
-        Ok(installer)
+fn existing<'a>(flag: &str, file: &'a Path) -> Result<&'a Path, Failure> {
+    if file.is_file() {
+        Ok(file)
     } else {
-        let text = format!("--iso {}: there is no such file", installer.display());
+        let text = format!("{flag} {}: there is no such file", file.display());
         Err(Failure::new(text, USAGE))
     }
 }
@@ -167,10 +171,32 @@ async fn prepare_docker(
     output: &mut Output,
 ) -> Result<u8, Halt> {
     let mut bake = images.bake.clone();
-    LINUX_IMAGE.clone_into(&mut bake.target);
+    if let Some(platform) = &order.platform {
+        let platform = DockerPlatform::from_config_value(platform).ok_or_else(|| {
+            let text = format!("--platform must be linux/arm64, linux/amd64 or windows/amd64, got \"{platform}\"");
+            Failure::new(text, USAGE)
+        })?;
+        if platform.is_windows() != bake.platform.is_windows() {
+            // What the config names is for the other system.
+            bake.base = BaseImage::choose_for(platform, &[]);
+            bake.toolchains = None;
+            bake.provision_script = None;
+        }
+        bake.platform = platform;
+    }
+    let usual = if bake.platform.is_windows() {
+        WINDOWS_IMAGE
+    } else {
+        LINUX_IMAGE
+    };
+    usual.clone_into(&mut bake.target);
     let bake = with_flags(bake, &order, ("--docker-image", order.docker_image.as_deref()))?;
-    if bake.platform.is_emulated(host::facts().arch) {
-        output.warn(emulation_notice(bake.platform));
+    let emulated = bake
+        .platform
+        .linux()
+        .filter(|platform| platform.is_emulated(host::facts().arch));
+    if let Some(platform) = emulated {
+        output.warn(emulation_notice(platform));
     }
     images.prepare(&bake, cancel).await?;
     output.print(&format!("docker image ready: {}", bake.target));
@@ -205,12 +231,6 @@ fn with_flags(
     if let Some(target) = &order.target {
         usable("--target", target)?;
         bake.target.clone_from(target);
-    }
-    if let Some(platform) = &order.platform {
-        bake.platform = LinuxPlatform::from_config_value(platform).ok_or_else(|| {
-            let text = format!("--platform must be linux/arm64 or linux/amd64, got \"{platform}\"");
-            Failure::new(text, USAGE)
-        })?;
     }
     if let Some(timeout) = &order.timeout {
         bake.step_timeout = step_timeout(timeout)?;

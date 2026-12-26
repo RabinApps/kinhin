@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::docker::{entries, step_timeout};
 use crate::inventory::full_name;
-use crate::linux::{LinuxScripts, Maker, PROVISION_FAILED, TOOLCHAINS_FAILED, toolchains_notice};
+use crate::linux::{Maker, PROVISION_FAILED, Scripts, TOOLCHAINS_FAILED, toolchains_notice};
 use crate::step::failure;
 use crate::updates::container_image_key;
 use crate::{BaseImage, DockerBake, ImageError, Registry, Workbench};
@@ -62,7 +62,7 @@ impl AppleBake {
             linux: DockerBake {
                 base: BaseImage::choose(&[pool.base_image.as_deref()]),
                 target: image.to_owned(),
-                platform: pool.platform,
+                platform: pool.platform.into(),
                 toolchains: pool.toolchains.clone(),
                 provision_script: pool.provision_script.clone(),
                 step_timeout: step_timeout(limit),
@@ -196,7 +196,7 @@ impl AppleImages {
             with_docker: *with_docker,
             log,
         };
-        let scripts = LinuxScripts::gather(linux, maker, forges, &self.bench).await?;
+        let scripts = Scripts::gather(linux, maker, forges, &self.bench).await?;
         self.announce(linux, &scripts);
         let turn = self.turn().await?;
         let files = context::files(&linux.base.argument(), &scripts, &self.unique());
@@ -224,9 +224,9 @@ impl AppleImages {
     }
 
     /// Says what the build does, because nothing is heard of it until it is over.
-    fn announce(&self, order: &DockerBake, scripts: &LinuxScripts) {
+    fn announce(&self, order: &DockerBake, scripts: &Scripts) {
         let log = &self.services.log;
-        if order.platform != LinuxPlatform::Arm64 {
+        if order.platform != LinuxPlatform::Arm64.into() {
             log.warn(COMPONENT, LinuxPlatform::CONTAINER_EMULATION_NOTICE);
         }
         let text = format!("building {} as layers on {}", order.target, order.base.argument());
@@ -270,7 +270,8 @@ impl AppleImages {
         limit: Duration,
         cancel: &CancellationToken,
     ) -> Result<(), ImageError> {
-        let platform = (order.platform != LinuxPlatform::Arm64).then_some(["--platform", order.platform.as_str()]);
+        let platform =
+            (order.platform != LinuxPlatform::Arm64.into()).then_some(["--platform", order.platform.as_str()]);
         let context = context.display().to_string();
         let arguments = ["build", "--tag", &order.target].into_iter();
         let arguments = arguments

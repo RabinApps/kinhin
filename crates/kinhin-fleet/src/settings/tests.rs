@@ -107,6 +107,169 @@ fn everything_this_engine_cannot_do_is_named() {
     }
 }
 
+const WINDOWS: &str = "docker: {image: runner, platform: windows/amd64}\n";
+
+/// A fleet whose config has these accounts and Windows containers, on a machine with `os`.
+fn windows(os: HostOs, entries: &str, more: &str) -> Result<Settings, Unsupported> {
+    let text = format!("{}{WINDOWS}{more}", accounts(entries));
+    Settings::on(os, &config(&text, os), &host())
+}
+
+const GITHUB: &str = "{name: hub, forge: github, scope: acme/api}";
+
+#[test]
+fn what_windows_containers_cannot_do_is_named() {
+    let cloud = "{name: cloud, forge: bitbucket, scope: acme/api}";
+    let more = "runners_per_vm: 2\nrunner_sandbox: true\nisolation: shared";
+    let Unsupported(found) = windows(HostOs::Linux, &format!("{GITHUB}, {cloud}"), more).unwrap_err();
+    assert_eq!(
+        found,
+        [
+            "docker.platform: windows/amd64, which only runs on Windows",
+            "account 'cloud' (forge: bitbucket, with docker.platform: windows/amd64)",
+            "runners_per_vm above 1 with docker.platform: windows/amd64",
+            "runner_sandbox with docker.platform: windows/amd64",
+        ]
+    );
+    let near = "{name: near, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+    let others = [
+        "{name: a, forge: gitlab, scope: acme/api}",
+        "{name: b, forge: buildkite, scope: acme/main}",
+        "{name: c, forge: azuredevops, scope: Default, instance: 'https://dev.azure.com/acme'}",
+    ];
+    let all = format!("{GITHUB}, {near}, {}", others.join(", "));
+    windows(HostOs::Windows, &all, "").unwrap();
+}
+
+#[test]
+fn runners_in_windows_containers_say_what_they_are() {
+    for (labels, expected) in [
+        (
+            "labels: [self-hosted, Linux, macos, arm64, Windows, big]",
+            "self-hosted big windows kinhin-docker x64",
+        ),
+        ("labels: [self-hosted, x64]", "self-hosted x64 windows kinhin-docker"),
+    ] {
+        let fleet = windows(HostOs::Windows, GITHUB, labels).unwrap();
+        assert_eq!(fleet.labels_on(RuntimeId::Docker, None).join(" "), expected);
+    }
+}
+
+/// Hyper-V keeps the containers from the machine, but nothing keeps them from the network.
+#[test]
+fn strict_refuses_windows_containers() {
+    let refusals = |isolation: &str| {
+        let fleet = windows(HostOs::Windows, GITHUB, isolation).unwrap();
+        (
+            fleet.refusals(|_| OneJob::Held).refuse("hub", RuntimeId::Docker),
+            fleet.strict_refusals(|_| false).entries,
+        )
+    };
+    let (is_refused, entries) = refusals("isolation: strict");
+    assert!(is_refused);
+    let keys: Vec<_> = entries.iter().map(|(key, _)| key.as_str()).collect();
+    assert_eq!(keys, ["docker"]);
+    let why = &entries[0].1;
+    assert!(why.contains("no firewall for Windows containers"), "{why}");
+    assert_eq!(refusals("isolation: shared"), (false, Vec::new()));
+}
+
+/// A Windows PC with Hyper-V VMs of 4 CPUs and 8 GB, and with `more` in its config.
+fn hyperv(entries: &str, more: &str) -> Result<Settings, Unsupported> {
+    let text = format!("{}hyperv: {{image: 'C:\\base.vhdx'}}\n{more}", accounts(entries));
+    Settings::on(HostOs::Windows, &config(&text, HostOs::Windows), &host())
+}
+
+#[test]
+fn hyper_v_vms_need_github() {
+    let near = "{name: near, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}";
+    let more = "runners_per_vm: 2\nrunner_sandbox: true\nisolation: shared";
+    let Unsupported(found) = hyperv(&format!("{GITHUB}, {near}"), more).unwrap_err();
+    assert_eq!(
+        found,
+        [
+            "account 'near' (forge: gitea, with hyperv)",
+            "runners_per_vm above 1 with hyperv",
+            "runner_sandbox with hyperv",
+        ]
+    );
+}
+
+#[test]
+fn runners_in_hyper_v_vms_say_what_they_are() {
+    let labels = |more: &str| {
+        let fleet = hyperv(GITHUB, more).unwrap();
+        assert_eq!(fleet.default_runtime(), RuntimeId::HyperV);
+        fleet.labels_on(RuntimeId::HyperV, None).join(" ")
+    };
+    assert_eq!(
+        labels("labels: [self-hosted, Linux, macos, arm64, Windows, big]"),
+        "self-hosted big windows kinhin-hyperv x64"
+    );
+    // A job that asks for a general name expects Linux or macOS.
+    let placed = "placement: {enabled: true, sizes: {small: {cpus: 1}}}";
+    assert_eq!(labels(placed), "self-hosted windows kinhin-hyperv x64");
+    let own = format!(
+        "{}hyperv: {{image: 'C:\\base.vhdx', fleet_labels: false}}",
+        accounts(GITHUB)
+    );
+    let own = Settings::on(HostOs::Windows, &config(&own, HostOs::Windows), &host()).unwrap();
+    assert_eq!(
+        own.labels_on(RuntimeId::HyperV, None).join(" "),
+        "windows kinhin-hyperv x64"
+    );
+}
+
+#[test]
+fn strict_refuses_hyper_v_vms() {
+    let refusals = |isolation: &str| {
+        let fleet = hyperv(GITHUB, isolation).unwrap();
+        let is_refused = fleet.refusals(|_| OneJob::Held).refuse("hub", RuntimeId::HyperV);
+        (is_refused, fleet.strict_refusals(|_| false).entries)
+    };
+    let (is_refused, entries) = refusals("isolation: strict");
+    assert!(is_refused);
+    assert_eq!(entries[0].0, "hyperv");
+    assert!(
+        entries[0]
+            .1
+            .contains("nobody has shown yet that kinhin's rules keep Hyper-V VMs off the network")
+    );
+    assert_eq!(refusals("isolation: shared"), (false, Vec::new()));
+}
+
+/// The machine has 8 CPUs and 32 GB for them.
+#[test]
+fn hyper_v_vms_never_get_more_than_there_is() {
+    let docker = "docker: {image: runner, platform: windows/amd64, cpus: 2, memory_gb: 4}\n";
+    for (more, expected) in [
+        ("", 2),
+        ("reserve: {cpu: 6}", 1),
+        ("reserve: {cpu: 8}", 0),
+        (
+            &*format!("{docker}runtimes: {{default: docker, routes: [{{pattern: acme/api, runtime: hyperV}}]}}"),
+            2,
+        ),
+        (
+            &*format!(
+                "{docker}runtimes: {{default: docker, budget: {{hyperV: 0.5}}, routes: [{{pattern: acme/api, runtime: \
+                 hyperV}}]}}"
+            ),
+            1,
+        ),
+    ] {
+        let fleet = hyperv(GITHUB, more).unwrap();
+        assert_eq!(fleet.shares.caps.get(&RuntimeId::HyperV), Some(&expected), "{more}");
+        let full = "this machine has no room for a Hyper-V VM";
+        let is_told = fleet.notes.iter().any(|note| note.starts_with(full));
+        assert_eq!(is_told, expected == 0, "{more}");
+    }
+    let fleet = hyperv(GITHUB, "reserve: {cpu: 8}").unwrap();
+    let why = fleet.no_room(fleet.pools.default());
+    assert!(why.starts_with("Hyper-V has no room"), "{why}");
+    assert!(why.contains("the size in `hyperv`"), "{why}");
+}
+
 /// It is for the runners outside a container. The plan goes by `disk_gb`, as a container has no limit.
 #[test]
 fn the_disk_in_the_docker_section_does_not_change_the_plan() {
@@ -182,7 +345,7 @@ fn a_config_for_a_mac_is_refused_in_one_error() {
     let refusal = Settings::on(HostOs::Linux, &mac, &host()).unwrap_err();
     assert_eq!(
         refusal.to_string(),
-        "the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac or, for GitHub, GitLab, \
+        "the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac, in Hyper-V VMs on Windows or, for GitHub, GitLab, \
          Gitea, Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: a fleet without \
          docker:, Tart VMs (runtimes.tart.enabled), which only run on a Mac, container, runtimes.default, \
          runtimes.routes to a VM or an Apple container. Remove these settings or use the Swift engine"

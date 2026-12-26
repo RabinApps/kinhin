@@ -333,18 +333,21 @@ class _RuntimeImage extends StatelessWidget {
               savedNote: words.image.saved,
               onChanged: enabled ? (reference) => _saveTartBase(context, reference) : null,
             )
-          else
+          else if (choice != LinuxChoice.docker || (docker?.isImageOurs ?? true))
             LinuxBaseImage(
               choice.runtime,
               choice == LinuxChoice.docker ? docker?.baseImage : settings.container?.baseImage,
               label: words.image.base,
+              catalog: choice == LinuxChoice.docker && docker != null ? docker.catalog : ImageCatalog.linuxContainer,
               enabled: enabled,
             ),
           if (choice == LinuxChoice.docker && docker != null) ...[
             const SizedBox(height: 8),
             DockerArchitecture(docker, enabled: enabled),
             DockerArchitectureNotes(docker),
-            if (!canBuild && tool.state == SetupToolState.installed && tool.image.state == RunnerImageState.missing)
+            if ((!canBuild || !docker.isImageOurs) &&
+                tool.state == SetupToolState.installed &&
+                tool.image.state == RunnerImageState.missing)
               TerminalCommand(docker.imageCommand, why: words.image.missingByHand, name: tool.image.name),
           ],
         ],

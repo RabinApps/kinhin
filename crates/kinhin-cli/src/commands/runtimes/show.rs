@@ -119,6 +119,7 @@ fn title(runtime: RuntimeId) -> String {
         RuntimeId::Tart => "🍎 Tart VMs (macOS)".to_owned(),
         RuntimeId::AppleContainer => "🐧 Apple containers (Linux)".to_owned(),
         RuntimeId::Docker => "🐳 Docker (Linux)".to_owned(),
+        RuntimeId::HyperV => "🪟 Hyper-V VMs (Windows)".to_owned(),
         RuntimeId::Host => format!("🖥 Host (this {})", host::OS.noun()),
     }
 }

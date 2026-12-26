@@ -91,13 +91,13 @@ pub(crate) struct Prepare {
     /// What to make a Tart image from: a VM on this Mac, or an image in a registry
     #[arg(long, value_name = "NAME")]
     pub(crate) source: Option<String>,
-    /// What to make a Docker image from: a Debian or Ubuntu image
+    /// What to make a Docker image from: a Debian or Ubuntu image, or one with Windows Server Core
     #[arg(long, value_name = "IMAGE", requires = "docker")]
     pub(crate) docker_image: Option<String>,
     /// The name of the new image
     #[arg(long, value_name = "NAME")]
     pub(crate) target: Option<String>,
-    /// linux/arm64 or linux/amd64, with --docker or --container
+    /// linux/arm64 or linux/amd64, with --docker or --container, or windows/amd64 with --docker
     #[arg(long, requires = "for_containers")]
     pub(crate) platform: Option<String>,
     /// A script that runs in the image last
@@ -110,6 +110,8 @@ pub(crate) struct Prepare {
     pub(crate) apple: AppleImage,
     #[command(flatten)]
     pub(crate) vm: LinuxVm,
+    #[command(flatten)]
+    pub(crate) disk: BaseDisk,
     #[command(flatten)]
     pub(crate) of: ProjectImage,
 }
@@ -129,6 +131,27 @@ pub(crate) struct AppleImage {
     /// Afterwards remove the VM that built it, with its cache
     #[arg(long, requires = "container")]
     pub(crate) clean_builder: bool,
+}
+
+/// Making the base disk of Hyper-V VMs.
+#[derive(Args, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BaseDisk {
+    /// Make the base disk of Hyper-V VMs, on Windows and in an elevated terminal. --target is the path of the new .vhdx file
+    #[arg(
+        long,
+        requires_all = ["target", "windows_iso"],
+        conflicts_with_all = ["for_containers", "image", "all", "source", "linux", "project", "timeout"]
+    )]
+    pub(crate) hyperv: bool,
+    /// The installer of Windows for x64 that the disk is made from. kinhin does not come with one
+    #[arg(long, value_name = "PATH", requires = "hyperv")]
+    pub(crate) windows_iso: Option<PathBuf>,
+    /// The edition in that installer, such as "Windows 11 Pro"
+    #[arg(long, value_name = "NAME", requires = "hyperv")]
+    pub(crate) edition: Option<String>,
+    /// How large the disk can become, in GB
+    #[arg(long, value_name = "GB", requires = "hyperv", default_value_t = 128, value_parser = clap::value_parser!(u32).range(64..=65_536))]
+    pub(crate) disk_gb: u32,
 }
 
 /// Making a VM and no image.

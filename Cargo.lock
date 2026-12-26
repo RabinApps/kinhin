@@ -1426,6 +1426,7 @@ name = "kinhin-images"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "futures-util",
  "kinhin-bootstrap",
  "kinhin-config",
@@ -1481,6 +1482,7 @@ name = "kinhin-runtimes"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "flate2",
  "if-addrs",
  "kinhin-bootstrap",

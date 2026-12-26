@@ -127,6 +127,20 @@ impl FakeForge {
         )
     }
 
+    /// Buildkite, serving the cluster `acme/main`: one shared token.
+    #[must_use]
+    pub fn buildkite() -> Self {
+        let shared = ForgeRegistration::SharedLongLived;
+        Self::new(ForgeId::Buildkite, "acme/main", shared, &["queue=kinhin"])
+    }
+
+    /// Azure DevOps, serving the pool `Default`: agents register with the token of the account.
+    #[must_use]
+    pub fn azure_devops() -> Self {
+        let shared = ForgeRegistration::SharedLongLived;
+        Self::new(ForgeId::AzureDevOps, "Default", shared, &["kinhin"])
+    }
+
     fn new(forge: ForgeId, scope: &str, registration: ForgeRegistration, labels: &[&str]) -> Self {
         let instance = (forge != ForgeId::GitHub).then(|| format!("https://{}.example.com", forge.as_str()));
         Self {

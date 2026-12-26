@@ -118,6 +118,32 @@ pub enum Error {
     /// The same for Apple's `container`.
     #[error("Apple containers only run on a Mac")]
     ContainerNeedsMac,
+    /// The same for Hyper-V.
+    #[error("Hyper-V VMs only run on a Windows PC")]
+    HyperVNeedsWindows,
+    /// Nobody can run a script in a VM without it.
+    #[error("the password of the Windows in the VMs is not stored: run `kinhin auth set --hyperv`")]
+    NoGuestPassword,
+    /// The same, for this reason.
+    #[error("the password of the Windows in the VMs cannot be read: {0}")]
+    GuestPassword(String),
+    /// A new base disk never replaces one: VMs can be made from it.
+    #[error("{} is there already: choose another name for the new disk", .0.display())]
+    DiskExists(PathBuf),
+    /// A step in the first VM of a new base disk failed.
+    #[error("making the disk failed while {what}: {said}")]
+    DiskStep {
+        /// What was being done.
+        what: String,
+        /// The end of what it said.
+        said: String,
+    },
+    /// What a script of kinhin wrote cannot be read.
+    #[error("{what} failed: unexpected output")]
+    UnreadableAnswer {
+        /// What was being done.
+        what: &'static str,
+    },
     /// A VM has to be kept off the network of the Mac, and the tool for it is not there.
     #[error("softnet was not found, and {0} needs it; install it with: brew install openai/tools/softnet")]
     SoftnetMissing(&'static str),

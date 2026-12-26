@@ -394,9 +394,39 @@ Windows supports Docker and host mode only. Windows VMs, Tart, Apple container a
 | W23 | + | `kinhin image prepare --docker`, a `shared` route, push the short job | Green; status and log show it; the container is gone; back at zero | Hand. A hosted runner cannot do it | Ready, by CLI |
 | W24 | − | The job that fails; cancel the long job | As M22 | Hand | Ready, by CLI |
 | W25 | − | Docker Desktop not installed; not started; stopped during a job | "install Docker Desktop"; "start Docker Desktop"; the fleet goes on when it is back | CI, stand-in; Hand | Ready, by CLI |
-| W26 | − | Switch Docker Desktop to Windows containers | "Docker runs Windows containers, and kinhin needs Linux ones", with where to change it | CI, stand-in; Hand | Ready, by CLI |
+| W26 | − | Switch Docker Desktop to Windows containers, with a `docker.platform` of Linux | "Docker runs Windows containers, and kinhin needs Linux ones", with where to change it | CI, stand-in; Hand | Ready, by CLI |
 | W27 | − | Sleep and wake during a job; `wsl --shutdown`; a full disk | No double runner; the reason is shown | Hand | Ready, by CLI |
 | W28 | − | A wrong or revoked token; the forge away for five minutes | As M23 and M24 | CI, stand-in; Hand | Ready, by CLI |
+
+**Windows containers** ([14](14-windows-host.md#windows-containers)) need Hyper-V and a Docker that runs Windows containers. GitHub's Windows Server
+machine does (`Rust` → `Windows containers`), so CI runs both tests on every change: `scripts/rust/windows-container-test.sh` makes an image and runs real jobs of a throwaway Gitea, and `windows_live` starts the runners of the other forges. No Windows 10 or 11 PC and no real job of GitHub has tried them. Start there with `cargo test -p kinhin-runtimes --test docker -- --ignored windows_live`: it starts a real container, runs GitHub's real
+runner in it with a wrong token, and removes it.
+
+| # | | Steps | Expected result | Covered by | Now |
+|---|---|---|---|---|---|
+| W49 | + | `docker.platform: windows/amd64`, `isolation: shared`, a GitHub repository, a job with `runs-on: [self-hosted, windows, x64]` | Green; `docker inspect` shows the isolation `hyperv`; the container is gone afterwards; back at zero | CI, stand-in; `windows_live`; a real job of Gitea in `windows-container-test.sh`; Hand: GitHub | Ready, by CLI; passed with Gitea |
+| W50 | + | W49 on Windows 11, on Windows 10 and on Windows Server; with an account for all repositories of an organization, which registers with a JIT config | As W49 | Hand | Ready, by CLI; never tried |
+| W51 | + | `kinhin image prepare --docker` with a `provision_script:`; the same with **Build image…** in the app; then W49 with that image | It builds; no container downloads a runner; the script's tools are there | CI, `windows-container-test.sh`; Hand: the app | Ready |
+| W52 | − | Docker Desktop runs Linux containers; Hyper-V is off; an image that is not there | Each says what is wrong and what to do; no container stays | CI, stand-in: the first. Hand | Ready, by CLI |
+| W53 | − | A job that fails; cancel a long job; end the daemon during a job; no network during the download of the runner | As W24; the job survives the daemon; the runner's failure is in the log | CI, stand-in; all but the last with Gitea in `windows-container-test.sh`; Hand | Ready, by CLI |
+| W54 | − | `strict`, a Bitbucket account, `runners_per_vm: 2`, a task in Docker, a benchmark, managed toolchains in the image | Each refused with its reason; nothing starts | CI | Refused |
+| W64 | + | On the Docker card of the app and in the wizard, choose **Windows (amd64)**, and Linux again | The config has the platform and the image of that system; an arm64 PC and other systems do not offer it | CI; Hand | Ready |
+| W65 | + | W49 with a real GitLab, Buildkite and Azure DevOps | As W49 | `windows_live`: the runners start; Hand: a real job | Ready; no real job yet |
+
+**Hyper-V VMs** ([14](14-windows-host.md#hyper-v-vms)) are chosen with `hyperv:` in the config, by hand. Run the steps as a user in the group *Hyper-V
+Administrators*, in a terminal that is not elevated unless a step says so.
+
+| # | | Steps | Expected result | Covered by | Now |
+|---|---|---|---|---|---|
+| W55 | + | `cargo test -p kinhin-runtimes --test docker -- --ignored hyperv::live::a_vm_without_windows` | Passes; Hyper-V Manager shows no VM and no switch `krtlive` afterwards | `Hyper-V VMs` in CI; Hand | Passes in CI (Windows Server 2025, 2026-12-26); no Windows 10 or 11 PC yet |
+| W56 | + | A `.vhdx` with an installed Windows (generation 2) and an administrator in it: set `KINHIN_HYPERV_DISK`, `KINHIN_HYPERV_USER` and `KINHIN_HYPERV_PASSWORD`, then the same with `hyperv::live::windows_in_a_vm` | Passes. If only the last check fails, the scheduled task of a runner would not go on: see the open points in 14 | Hand | Ready; never tried |
+| W57 | − | W55 as a user outside the group; with Hyper-V off | "add it to the group Hyper-V Administrators"; "turn on Hyper-V" | CI, stand-in; Hand | Ready; never tried |
+| W58 | + | `hyperv:` with the disk of W56 and `isolation: shared`, `kinhin auth set --hyperv`, a GitHub account; a workflow with `runs-on: [kinhin-hyperv]` | `kinhin doctor` has two good rows about Hyper-V; the job passes; afterwards no VM, no folder in `hyperv` of the support folder, no runner at GitHub | Hand | Ready, by CLI; never tried |
+| W59 | − | W58 without the password, with a wrong one, with `isolation: strict`, with a Gitea account, with `runners_per_vm: 2` | No fleet, and the command that stores it; the VM is given up and the log names the last try; the others are refused by name | CI, stand-in; the wrong password by hand | Ready, by CLI |
+| W60 | + | `kinhin image prepare --hyperv --windows-iso ISO --edition "Windows 11 Pro" --target C:\VMs\windows.vhdx` in an elevated terminal, with an ISO from Microsoft; then W56 and W58 with that disk | "base disk ready" and a config to copy; no VM and no folder `….kinhin-building` stay; the file is read-only; the job starts without a download of the runner | CI, stand-in; Hand | Ready; never tried |
+| W61 | − | W60 without `--edition`; with an edition that is not there; in a terminal that is not elevated; with the same `--target` again; Ctrl-C while Windows is unpacked | The editions, twice; "Run as administrator"; "is there already"; "cancelled". Never a new disk, and no ISO or disk stays attached | CI, stand-in; Hand | Ready; never tried |
+| W62 | − | On Linux `scripts/rust/hyperv-guest/build.sh attack.efi`, then in an elevated terminal `KINHIN_HYPERV_ATTACK_GUEST=attack.efi` and `cargo test -p kinhin-runtimes --test docker -- --ignored hyperv::attack` | Passes: the guest reaches the PC and a second VM only without the rules | `Hyper-V VMs` in CI; Hand | The job shows the last run on Windows Server 2025; never tried on Windows 11 |
+| W63 | − | The attack on the Default Switch of Windows 11 Pro, with the Windows of W60: the probe before the runner registers, then a job that is administrator and tries the PC, the LAN, a second VM, IPv6, its own MAC address and forged ARP; again after the PC restarted | Nothing answers but names at the gateway and the internet, and a second VM never takes the attacker for the PC, which it does in CI today. Only then `strict` may be allowed | Hand | Needs a PC and a test build with `tries_strict` |
 
 ### 6.5 Host mode
 

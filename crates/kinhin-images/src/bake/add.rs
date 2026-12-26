@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Bake, COMMAND_TIMEOUT, provisioning};
 use crate::docker::entries;
-use crate::linux::LinuxScripts;
+use crate::linux::Scripts;
 use crate::registry::is_digest;
 use crate::updates::docker_image_key;
 use crate::{BaseImage, DockerBake, DockerImages, ImageError};
@@ -65,8 +65,9 @@ impl DockerImages {
         toolchains: &ToolchainsConfig,
         cancel: &CancellationToken,
     ) -> Result<(), ImageError> {
+        order.require_linux()?;
         let tool = self.docker.tool()?;
-        let scripts = LinuxScripts::only(toolchains);
+        let scripts = Scripts::only(toolchains);
         let bake = Bake {
             tool: &tool,
             order,

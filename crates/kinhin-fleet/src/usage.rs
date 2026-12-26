@@ -56,6 +56,7 @@ struct State {
 fn name_of(runtime: RuntimeId) -> &'static str {
     match runtime {
         RuntimeId::Docker => "Docker",
+        RuntimeId::HyperV => "Hyper-V",
         RuntimeId::Tart => "Tart",
         RuntimeId::AppleContainer | RuntimeId::Host => "Apple container",
     }

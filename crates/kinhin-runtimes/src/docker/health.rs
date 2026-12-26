@@ -8,9 +8,11 @@ use std::time::Duration;
 use kinhin_domain::{HostOs, RuntimeError, RuntimeHealth, ShellResult};
 use tokio_util::sync::CancellationToken;
 
-use super::{COMMAND_TIMEOUT, DockerRuntime};
+use super::{COMMAND_TIMEOUT, DockerRuntime, windows};
 use crate::tool::Tool;
 
+/// Asks for `linux` or `windows`: which containers the daemon runs.
+const OS_TYPE: &str = "{{.OSType}}";
 const VERSION_TIMEOUT: Duration = Duration::from_secs(20);
 
 impl DockerRuntime {
@@ -25,6 +27,9 @@ impl DockerRuntime {
         let tool = Tool::new(program.clone(), self.services.clone());
         // Every command fails without an answer from the daemon, whoever provides it.
         match info(&tool, "{{.ServerVersion}}").await {
+            Ok(result) if is_answer(&result) && self.settings.platform.is_windows() => {
+                return windows::check_container_kind(os, info(&tool, OS_TYPE).await);
+            }
             Ok(result) if is_answer(&result) => return self.check_container_kind(&tool).await,
             Ok(result) if os == HostOs::Linux && is_access_denied(&result) => {
                 return broken(
@@ -49,7 +54,7 @@ impl DockerRuntime {
         if self.host.os != HostOs::Windows {
             return RuntimeHealth::Ready;
         }
-        match info(tool, "{{.OSType}}").await {
+        match info(tool, OS_TYPE).await {
             Ok(result) if result.stdout.trim() == "linux" => RuntimeHealth::Ready,
             Ok(result) if result.succeeded() => broken(
                 "Docker runs Windows containers, and kinhin needs Linux ones — choose \"Switch to Linux containers\" in \
@@ -104,7 +109,7 @@ fn is_access_denied(result: &ShellResult) -> bool {
     said.contains("permission denied") && (said.contains("docker.sock") || said.contains("unix://"))
 }
 
-fn broken(why: &str) -> RuntimeHealth {
+pub(super) fn broken(why: &str) -> RuntimeHealth {
     RuntimeHealth::Broken(why.to_owned())
 }
 
@@ -116,7 +121,7 @@ const fn install_advice(os: HostOs) -> &'static str {
     }
 }
 
-const fn start_advice(os: HostOs) -> &'static str {
+pub(super) const fn start_advice(os: HostOs) -> &'static str {
     match os {
         HostOs::MacOs => "the Docker daemon is not reachable — start Docker Desktop (or: colima start)",
         HostOs::Linux => "the Docker daemon is not reachable — start it with: sudo systemctl start docker",

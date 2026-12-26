@@ -22,6 +22,7 @@ mod healer;
 mod healing;
 mod held;
 mod host;
+mod hyperv;
 mod images;
 mod outside;
 mod own_tokens;
@@ -48,6 +49,7 @@ mod vm_images;
 mod waiting;
 mod warm;
 mod watching;
+mod windows;
 mod world;
 
 /// Makes both tests of each scenario.

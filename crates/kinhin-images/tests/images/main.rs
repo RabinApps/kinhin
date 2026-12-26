@@ -136,7 +136,7 @@ fn bake() -> DockerBake {
     DockerBake {
         base: BaseImage::choose(&[]),
         target: "ci".to_owned(),
-        platform: LinuxPlatform::Amd64,
+        platform: LinuxPlatform::Amd64.into(),
         toolchains: None,
         provision_script: None,
         step_timeout: Duration::from_mins(30),
@@ -157,7 +157,7 @@ fn docker(base_image: Option<&str>) -> Docker {
         disk_gb: None,
         max_slots: 1,
         min_idle: 0,
-        platform: LinuxPlatform::Arm64,
+        platform: LinuxPlatform::Arm64.into(),
         fleet_labels: false,
         enabled: true,
         provision_script: Some("~/provision.sh".to_owned()),

@@ -128,6 +128,7 @@ fn offers(workshop: &Workshop, config: &Config, request: &Request) -> Result<(Ru
     let is_missing = match runtime {
         RuntimeId::AppleContainer => config.container.is_none(),
         RuntimeId::Docker => config.docker.is_none(),
+        RuntimeId::HyperV => config.hyperv.is_none(),
         RuntimeId::Tart | RuntimeId::Host => false,
     };
     // A config without it may be of no use at all, but this is what somebody has to do.

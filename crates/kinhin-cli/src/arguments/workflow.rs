@@ -20,7 +20,7 @@ pub(crate) enum WorkflowCommand {
     Test(TestWorkflow),
     /// Route a workflow's jobs to a runtime
     ///
-    /// RUNTIME is tart, appleContainer, docker or host. It edits the workflow's runs-on: labels and nothing else of the file;
+    /// RUNTIME is tart, appleContainer, docker, hyperV or host. It edits the workflow's runs-on: labels and nothing else of the file;
     /// ${{ }} and mapping forms are refused. When precedence needs it, it also adds an owner/repo@Workflow route to the config.
     ///
     /// With container.pools:, --pool NAME adds that pool's kinhin-container-NAME label; without it the job lands in the pool

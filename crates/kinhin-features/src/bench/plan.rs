@@ -13,6 +13,13 @@ use super::{Bench, BenchError};
 
 /// The runtimes with containers, the better one first.
 const CONTAINERS: [RuntimeId; 2] = [RuntimeId::AppleContainer, RuntimeId::Docker];
+/// The runtimes that are measured when nobody chooses. There are no benchmarks for Hyper-V VMs yet.
+const MEASURED: [RuntimeId; 4] = [
+    RuntimeId::Tart,
+    RuntimeId::AppleContainer,
+    RuntimeId::Docker,
+    RuntimeId::Host,
+];
 /// The disk that an instance is taken to need when the config does not say, in GB. `ResourceProbe.defaultDiskPerVM`
 const VM_DISK: i64 = 50;
 const CONTAINER_DISK: i64 = 8;
@@ -58,7 +65,7 @@ impl Bench {
         scratch: &Path,
         cancel: &CancellationToken,
     ) -> Result<Statuses, BenchError> {
-        let mut runtimes = chosen_runtimes(options).unwrap_or_else(|| RuntimeId::ALL.to_vec());
+        let mut runtimes = chosen_runtimes(options).unwrap_or_else(|| MEASURED.to_vec());
         if options.suites.contains(&Suite::Xcode) {
             runtimes.push(RuntimeId::Tart);
         }
@@ -159,7 +166,7 @@ impl Bench {
         let usual = order.into_iter().find(is_ready).unwrap_or(primary);
         let runtimes = |suite: &Suite| match (suite, &chosen) {
             (Suite::Xcode, _) => vec![RuntimeId::Tart],
-            (Suite::Boot, None) => RuntimeId::ALL.to_vec(),
+            (Suite::Boot, None) => MEASURED.to_vec(),
             (Suite::Video, None) => {
                 // A video has an image of its own.
                 let works = |runtime: &RuntimeId| statuses.get(runtime).and_then(Status::place).is_some();

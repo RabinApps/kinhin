@@ -20,19 +20,22 @@ raw_enum! {
         AppleContainer = "appleContainer",
         /// Docker.
         Docker = "docker",
+        /// Windows VMs of Hyper-V. The Swift product has no such runtime.
+        HyperV = "hyperV",
         /// The host itself.
         Host = "host",
     }
 }
 
 impl RuntimeId {
-    /// Whether a host can run this pool at all. Tart and Apple `container` need macOS. In Swift host mode does too:
-    /// there Docker takes its place on Linux.
+    /// Whether a host can run this pool at all. Tart and Apple `container` need macOS, and Hyper-V needs Windows. In Swift
+    /// host mode needs macOS too: there Docker takes its place on Linux.
     #[must_use]
     pub fn is_available(self, host: &HostFacts) -> bool {
         match host.os {
-            HostOs::MacOs => true,
-            HostOs::Linux | HostOs::Windows => matches!(self, Self::Docker | Self::Host),
+            HostOs::MacOs => self != Self::HyperV,
+            HostOs::Linux => matches!(self, Self::Docker | Self::Host),
+            HostOs::Windows => matches!(self, Self::Docker | Self::HyperV | Self::Host),
         }
     }
 
@@ -283,8 +286,19 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(available(&host(HostOs::Linux)), [RuntimeId::Docker, RuntimeId::Host]);
-        assert_eq!(available(&host(HostOs::MacOs)), RuntimeId::ALL);
-        assert_eq!(available(&host(HostOs::Windows)), [RuntimeId::Docker, RuntimeId::Host]);
+        assert_eq!(
+            available(&host(HostOs::MacOs)),
+            [
+                RuntimeId::Tart,
+                RuntimeId::AppleContainer,
+                RuntimeId::Docker,
+                RuntimeId::Host
+            ]
+        );
+        assert_eq!(
+            available(&host(HostOs::Windows)),
+            [RuntimeId::Docker, RuntimeId::HyperV, RuntimeId::Host]
+        );
         assert_eq!(RuntimeId::platform_default(&host(HostOs::Windows)), RuntimeId::Docker);
         assert_eq!(RuntimeId::platform_default(&host(HostOs::Linux)), RuntimeId::Docker);
         assert_eq!(RuntimeId::platform_default(&host(HostOs::MacOs)), RuntimeId::Tart);

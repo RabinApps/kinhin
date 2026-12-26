@@ -195,7 +195,7 @@ impl Service {
 const fn title(runtime: RuntimeId) -> &'static str {
     match runtime {
         RuntimeId::AppleContainer => "Apple container",
-        RuntimeId::Docker | RuntimeId::Tart | RuntimeId::Host => "Docker",
+        RuntimeId::Docker | RuntimeId::Tart | RuntimeId::HyperV | RuntimeId::Host => "Docker",
     }
 }
 
@@ -203,6 +203,6 @@ const fn title(runtime: RuntimeId) -> &'static str {
 const fn on_the_wire(runtime: RuntimeId) -> rpc::RuntimeId {
     match runtime {
         RuntimeId::AppleContainer => rpc::RuntimeId::AppleContainer,
-        RuntimeId::Docker | RuntimeId::Tart | RuntimeId::Host => rpc::RuntimeId::Docker,
+        RuntimeId::Docker | RuntimeId::Tart | RuntimeId::HyperV | RuntimeId::Host => rpc::RuntimeId::Docker,
     }
 }

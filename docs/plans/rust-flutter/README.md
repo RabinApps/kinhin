@@ -15,7 +15,7 @@
 | Swift after cutover | A thin macOS helper only: sandbox checks, service registration | 2026-12-18 |
 | Migration style | Strangler: Rust and Swift share the RPC and on-disk state; no big-bang rewrite | 2026-12-18 |
 | Hosts | macOS, Linux and Windows | 2026-12-18 |
-| Windows runtimes | Docker and host mode now; Windows VMs later | 2026-12-23 |
+| Windows runtimes | Docker and host mode now, then Windows containers with Hyper-V isolation through Docker; then Hyper-V VMs, started and not needed for G7 | 2026-12-23, 2026-12-26 |
 | Tests | 100% coverage of the new code; e2e for happy and unhappy paths ([test strategy](test-strategy.md)) | 2026-12-23 |
 | History | A goal of its own: everything done is recorded for the release and its blog post ([history](history.md)) | 2026-12-25 |
 
@@ -23,8 +23,8 @@
 
 - Windows guests on Apple Silicon ([windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md)). It becomes a Rust runtime provider after
   gate G5. Nothing is built for it in Swift, and the Rust `Runtime` trait must not make it hard.
-- Windows VMs on a Windows host (Hyper-V or a WSL2 provider). Windows ships with Docker and host mode ([14](14-windows-host.md)); VMs get their own
-  sub-plan later, behind the same `Runtime` trait.
+- A WSL2 provider on a Windows host. Windows ships with Docker and host mode; [Hyper-V VMs](14-windows-host.md#hyper-v-vms) follow behind the same `Runtime`
+  trait, and no gate waits for them.
 - New product features. Behavior is frozen during a port; features land in Rust once the slice that owns them has cut over.
 - Changes to the shell bootstrap scripts, the Go guest firewall, skills, templates, examples and the launch video pipeline, other than rebuilding
   against the new binaries.

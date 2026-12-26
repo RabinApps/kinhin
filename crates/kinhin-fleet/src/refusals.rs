@@ -118,7 +118,7 @@ impl Refusal {
         })
     }
 
-    /// A pool of Apple containers with more access than strict gives, for `reason`.
+    /// A pool of containers with more access than strict gives, for `reason`.
     fn widened(reason: &str) -> Self {
         Self {
             code: RefusalCode::WidenedContainer,
@@ -302,15 +302,26 @@ impl Settings {
             places: used.into_iter().chain([RuntimeId::Host]).collect(),
             ..Refusals::default()
         };
-        let shared_vm = Refusal::docker(self.os).filter(|_| has_docker);
+        // Windows containers share no VM, but nothing holds them in.
+        let docker_pool = self.pools.on(RuntimeId::Docker).next();
+        let windows = docker_pool
+            .and_then(|pool| pool.widened.as_deref())
+            .map(Refusal::widened);
+        let docker = windows.or_else(|| Refusal::docker(self.os)).filter(|_| has_docker);
         let (widened, sound): (Vec<_>, Vec<_>) = self
             .pools
             .on(RuntimeId::AppleContainer)
             .filter(|pool| pool.is_enabled)
             .partition(|pool| pool.widened.is_some());
+        let hyperv = self
+            .pools
+            .on(RuntimeId::HyperV)
+            .find_map(|pool| pool.widened.as_deref());
+        let hyperv = hyperv.map(Refusal::widened);
         // Where strict starts nothing, whichever account asks.
         let mut closed = BTreeSet::new();
-        closed.extend(shared_vm.as_ref().map(|_| RuntimeId::Docker));
+        closed.extend(docker.as_ref().map(|_| RuntimeId::Docker));
+        closed.extend(hyperv.as_ref().map(|_| RuntimeId::HyperV));
         closed.extend(widened.first().filter(|_| sound.is_empty()).map(|pool| pool.runtime));
         let has_container = refusals
             .places
@@ -351,8 +362,9 @@ impl Settings {
                 let reason = pool.widened.as_deref().unwrap_or_default();
                 refusals.entries.push((pool.container_key(), Refusal::widened(reason)));
             }
-            let docker = shared_vm.map(|refusal| ("docker".to_owned(), refusal));
-            refusals.entries.extend(docker);
+            let docker = docker.map(|refusal| ("docker".to_owned(), refusal));
+            let hyperv = hyperv.map(|refusal| ("hyperv".to_owned(), refusal));
+            refusals.entries.extend(docker.into_iter().chain(hyperv));
         }
         refusals.widened = widened.into_iter().filter_map(|pool| pool.name.clone()).collect();
         refusals.entries.extend(partial);

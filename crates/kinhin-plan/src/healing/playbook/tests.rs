@@ -80,9 +80,11 @@ fn failing_starts_follow_what_the_runtime_says() {
         signal.evidence = evidence;
         signal
     };
-    let table: [(_, _, &[&str]); 7] = [
+    let table: [(_, _, &[&str]); 8] = [
         ("docker", Some(Evidence::RuntimeMissing), &["repair_runtime:docker"]),
         ("host", Some(Evidence::RuntimeMissing), &["repair_runtime:host"]),
+        // It is a part of Windows, which only the user turns on.
+        ("hyperV", Some(Evidence::RuntimeMissing), &[]),
         (
             "appleContainer",
             Some(Evidence::ContainerSystemStopped),
@@ -96,6 +98,10 @@ fn failing_starts_follow_what_the_runtime_says() {
     for (runtime, evidence, expected) in table {
         assert_eq!(rules(&failing(runtime, evidence)), expected);
     }
+    assert_eq!(
+        names(&candidates(&failing("hyperV", None), &everything())),
+        ["prune_images"]
+    );
     let missing = failing("docker", Some(Evidence::RuntimeMissing));
     assert_eq!(
         names(&remediations(&missing, &on_linux())),

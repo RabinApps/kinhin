@@ -1,6 +1,6 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{Account, Config, Container, Fleet, Tart, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Account, Config, Container, Docker, Fleet, Tart, TartCache, ToolchainCache, Vm};
 use kinhin_core::storage::StoragePlace;
 use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
 
@@ -12,8 +12,8 @@ const MAX_PROJECT_IMAGES: i64 = 8;
 /// A config that asks for what this engine does not do. Nothing of it is started.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac or, for GitHub, GitLab, Gitea, \
-     Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: {}. Remove these settings or \
+    "the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac, in Hyper-V VMs on Windows \
+     or, for GitHub, GitLab, Gitea, Forgejo and Bitbucket accounts, on the machine itself, and this config asks for more: {}. Remove these settings or \
      use the Swift engine",
     .0.join(", ")
 )]
@@ -30,6 +30,17 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
     let docker = docker.filter(|_| container.is_none() || config.runtimes.is_some());
     let mut found = forges(os, config);
     found.extend(
+        docker
+            .into_iter()
+            .flat_map(|docker| windows_containers(os, config, docker)),
+    );
+    let hyperv = config.enabled_hyperv();
+    found.extend(
+        hyperv
+            .into_iter()
+            .flat_map(|_| windows_guests(config, "hyperv", |forge| forge == ForgeId::GitHub)),
+    );
+    found.extend(
         container
             .into_iter()
             .flat_map(|container| containers(config, container)),
@@ -37,6 +48,7 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
     let wants_tart = config.uses_tart();
     let served = Served {
         apple: container.is_some(),
+        hyperv: hyperv.is_some(),
         tart: wants_tart && os == HostOs::MacOs,
     };
     found.extend(in_use([(
@@ -47,7 +59,7 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
     found.extend(vms(config, served.tart));
     found.extend(storage(config, served));
     found.extend(limits(&config.fleet, served.tart));
-    match Pools::new(config, docker, container, served.tart) {
+    match Pools::new(config, docker, hyperv, container, served.tart) {
         Some(pools) if found.is_empty() => Ok(pools),
         Some(_) => Err(Unsupported(found)),
         None => {
@@ -61,6 +73,7 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
 #[derive(Clone, Copy)]
 struct Served {
     apple: bool,
+    hyperv: bool,
     tart: bool,
 }
 
@@ -70,6 +83,7 @@ impl Served {
             // A route to the machine itself is always one. What it cannot do is told by its pool.
             RuntimeId::Docker | RuntimeId::Host => true,
             RuntimeId::AppleContainer => self.apple,
+            RuntimeId::HyperV => self.hyperv,
             RuntimeId::Tart => self.tart,
         }
     }
@@ -115,6 +129,34 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
     found
         .map(|(name, problem)| format!("account '{name}' ({problem})"))
         .collect()
+}
+
+/// What Windows containers cannot do. Nobody vouches for the runner that Bitbucket has for Windows.
+fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<String> {
+    if !docker.platform.is_windows() {
+        return Vec::new();
+    }
+    let platform = "docker.platform: windows/amd64";
+    let foreign = (os != HostOs::Windows).then(|| format!("{platform}, which only runs on Windows"));
+    foreign
+        .into_iter()
+        .chain(windows_guests(config, platform, |forge| forge != ForgeId::Bitbucket))
+        .collect()
+}
+
+/// What no guest with Windows can do, whose setting is `cause`: each has one runner, and only of the forges that it `takes`.
+fn windows_guests(config: &Config, cause: &str, takes: fn(ForgeId) -> bool) -> Vec<String> {
+    let others = config.accounts.iter().filter(|account| !takes(account.forge));
+    let others = others.map(|account| {
+        let (name, forge) = (&account.name, account.forge.as_str());
+        format!("account '{name}' (forge: {forge}, with {cause})")
+    });
+    let settings = in_use([
+        (config.fleet.runners_per_vm > 1, "runners_per_vm above 1"),
+        (config.guest.runner_sandbox, "runner_sandbox"),
+    ]);
+    let settings = settings.into_iter().map(|name| format!("{name} with {cause}"));
+    others.chain(settings).collect()
 }
 
 /// What an Apple `container` can have that this engine does not give it.

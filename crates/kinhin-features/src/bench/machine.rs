@@ -121,7 +121,13 @@ impl Bench {
     pub(super) fn place(&self, runtime: RuntimeId, scratch: &Path) -> Result<Place, String> {
         let of_a_mac = |what: &str| format!("{what} only run on a Mac");
         match runtime {
-            RuntimeId::Docker => Ok(Place::Container(self.guests.docker(None))),
+            RuntimeId::Docker => {
+                let docker = self.config.docker.as_ref();
+                if docker.is_some_and(|docker| docker.platform.is_windows()) {
+                    return Err("benchmarks run in Linux containers, and docker.platform is windows/amd64".to_owned());
+                }
+                Ok(Place::Container(self.guests.docker(None)))
+            }
             RuntimeId::AppleContainer => {
                 let runtime = self.guests.apple().ok_or_else(|| of_a_mac("Apple containers"));
                 runtime.map(Place::Container)
@@ -130,6 +136,7 @@ impl Bench {
                 let runtime = self.guests.tart().ok_or_else(|| of_a_mac("Tart VMs"));
                 runtime.map(Place::Vm)
             }
+            RuntimeId::HyperV => Err("kinhin has no benchmarks for Hyper-V VMs yet".to_owned()),
             RuntimeId::Host => HostPlace::new(self, scratch).map(Place::Host),
         }
     }
@@ -143,6 +150,7 @@ impl Bench {
             RuntimeId::Tart => &self.config.image.name,
             RuntimeId::AppleContainer => container.map_or(LINUX_IMAGE, String::as_str),
             RuntimeId::Docker => docker.map_or(LINUX_IMAGE, String::as_str),
+            RuntimeId::HyperV => self.config.hyperv.as_ref().map_or("", |hyperv| &hyperv.image),
             RuntimeId::Host => "host",
         }
     }

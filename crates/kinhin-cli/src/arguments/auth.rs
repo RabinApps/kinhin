@@ -47,6 +47,9 @@ pub(crate) enum AuthCommand {
 pub(crate) struct SetToken {
     #[command(flatten)]
     pub(crate) target: TokenTarget,
+    /// Store the password of the Windows in the Hyper-V VMs instead of a token
+    #[arg(long, conflicts_with_all = ["forge", "account"])]
+    pub(crate) hyperv: bool,
     /// Read the token from standard input, for scripts and password managers
     #[arg(long)]
     pub(crate) token_stdin: bool,

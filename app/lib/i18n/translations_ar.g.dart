@@ -3403,6 +3403,13 @@ class _Translations$runtimesPage$docker$ar extends Translations$runtimesPage$doc
   @override
   String get emulatedArm64 => 'arm64 (محاكاة)';
   @override
+  String get platform => 'المنصة';
+  @override
+  String get windows => 'Windows (amd64)';
+  @override
+  String get windowsNotice =>
+      'تحصل كل مهمة على حاوية Windows داخل VM صغيرة خاصة بها (عزل Hyper-V). حوّل Docker Desktop أولًا إلى حاويات Windows: فهو يشغّل إما حاويات Linux أو حاويات Windows. لا يملك kinhin جدار حماية لها بعد، لذلك يرفضها isolation: strict؛ اضبطه على shared. يؤدي التبديل بين Linux وWindows إلى إعادة ضبط الصورة وصورتها الأساسية.';
+  @override
   String get mostAtOnce => 'أكبر عدد في وقت واحد';
   @override
   String get emulationNotice =>

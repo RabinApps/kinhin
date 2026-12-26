@@ -13,9 +13,11 @@ mod firewall;
 mod hardening;
 mod host;
 mod host_mode;
+mod hyperv;
 mod ledger;
 mod networks;
 mod outside;
+mod powershell;
 mod sandbox;
 mod tart;
 mod tool;
@@ -23,7 +25,7 @@ mod toolchain_cache;
 
 pub use apple::{AppleContainerRuntime, ApplePool, AppleSettings, ContainerStart, strict_refusal};
 pub use containers::{Container, ContainerTool, ContainersError, CpuMeter};
-pub use docker::{DockerRuntime, DockerSettings, DockerVersions};
+pub use docker::{DockerRuntime, DockerSettings, DockerVersions, WINDOWS_CONTAINERS_NOT_STRICT};
 pub use error::Error;
 pub use firewall::{build_failure, firewall_image, firewall_init_image};
 pub use host::{Host, HostInterface, system_interfaces};
@@ -34,12 +36,14 @@ pub use host_mode::{
     HostAgentInstaller, HostAgentSource, HostRuntime, HostSettings, InstallError, Installed, agent_folder,
     supervise_host_runner,
 };
+pub use hyperv::{GuestAccount, GuestPassword, HYPERV_NOT_STRICT, HyperVMachines, HyperVSettings, NewDisk};
 pub use ledger::{
     Blockage, FLEET_TICKET_PREFIX, InstanceLedger, Lease, LedgerError, MAC_OS_VM_LIMIT, Occupant, SlotLimits,
     TASK_INSTANCE_PREFIX, Ticket,
 };
 pub use networks::{ContainerNetworks, OrphanSweep};
 pub use outside::{OutsidePlan, OutsideRunning, OutsideSteps, ends_step};
+pub use powershell::powershell;
 pub use sandbox::ContainerSandbox;
 pub use tart::{
     ImageWork, Launch, Launched, Launcher, NetworkOverlap, Outcome, OwnerExecError, SwapGate, SystemLauncher,

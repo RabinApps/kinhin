@@ -27,6 +27,7 @@ mod facts;
 mod findings;
 mod fleet;
 mod healing;
+mod hyperv;
 mod image_updates;
 mod images;
 mod isolation;
@@ -65,12 +66,15 @@ pub use containers::{Container, InnerDocker, Pool};
 pub use cron::{CronError, CronExpression, CronField, CronFieldProblem};
 pub use detect::{Detection, Finding, MOST_FILE_BYTES, ProjectFiles, RepositoryFiles, XCODE_IMAGE, XcodeNeed, detect};
 pub use docker::{ContainerSandbox, Docker};
-pub use edit::{Edit, EditError, EntryList, LINUX_IMAGE, Migration, NewSize, Setting, Values, edit, migrate, resize};
+pub use edit::{
+    Edit, EditError, EntryList, LINUX_IMAGE, Migration, NewSize, Setting, Values, WINDOWS_IMAGE, edit, migrate, resize,
+};
 pub use error::ConfigError;
 pub use eta::Eta;
 pub use facts::{Facts, FileId, HostProbe, expand_home};
 pub use fleet::Fleet;
 pub use healing::{AiMode, AutoMode, Healing, IdleReclaim, Ollama};
+pub use hyperv::HyperV;
 pub use image_updates::{ImageUpdateMode, ImageUpdates};
 pub use images::{DEFAULT_IMAGE, Image};
 pub use machine::Machine;

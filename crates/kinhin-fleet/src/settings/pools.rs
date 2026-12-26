@@ -5,13 +5,13 @@
 use std::collections::BTreeMap;
 use std::iter::once;
 
-use kinhin_config::{Config, Container, Docker, Image, MACOS_VMS, ToolchainPlatform, tool_labels};
+use kinhin_config::{Config, Container, Docker, HyperV, Image, MACOS_VMS, ToolchainPlatform, tool_labels};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{LinuxPlatform, RuntimeId, ToolchainsConfig};
 use kinhin_images::project_image_base;
 use kinhin_plan::labels::{Target, best_target, unservable_reason};
 use kinhin_plan::scale::{Borrow, Budget, IdleKey};
-use kinhin_runtimes::strict_refusal;
+use kinhin_runtimes::{HYPERV_NOT_STRICT, WINDOWS_CONTAINERS_NOT_STRICT, strict_refusal};
 
 use super::{General, labels};
 
@@ -45,6 +45,8 @@ pub(crate) struct Pool {
     pub(crate) warm: i64,
     /// Whether its VMs count for the limit that macOS has. A VM whose image does not say what it is counts.
     pub(crate) is_macos: bool,
+    /// Whether Windows runs in them.
+    pub(crate) is_windows: bool,
     /// How many containers it may have, whatever the host has room for.
     pub(crate) max: Option<i64>,
     /// The disk that each new container is planned with.
@@ -65,15 +67,42 @@ impl Pool {
             registered: Vec::new(),
             own: Vec::new(),
             tools: Vec::new(),
-            platform: docker.platform,
+            platform: docker.platform.architecture(),
             shape: Budget::new(docker.cpus, docker.memory_gb),
             min_idle: docker.min_idle,
             warm: 0,
             is_macos: false,
+            is_windows: docker.platform.is_windows(),
             max: Some(docker.max_slots),
             disk_gb: disk_gb(config, None, DISK_PER_CONTAINER_GB),
             is_enabled: true,
-            widened: None,
+            widened: docker
+                .platform
+                .is_windows()
+                .then(|| WINDOWS_CONTAINERS_NOT_STRICT.to_owned()),
+        }
+    }
+
+    fn hyperv(config: &Config, hyperv: &HyperV) -> Self {
+        Self {
+            runtime: RuntimeId::HyperV,
+            name: None,
+            image: hyperv.image.clone(),
+            labels: labels::of_hyperv(&config.fleet.labels, hyperv),
+            registered: Vec::new(),
+            own: Vec::new(),
+            tools: Vec::new(),
+            // Only x64 PCs have a runner for these VMs so far.
+            platform: LinuxPlatform::Amd64,
+            shape: Budget::new(hyperv.cpus, hyperv.memory_gb),
+            min_idle: hyperv.min_idle,
+            warm: 0,
+            is_macos: false,
+            is_windows: true,
+            max: Some(hyperv.max_slots),
+            disk_gb: disk_gb(config, None, DISK_PER_VM_GB),
+            is_enabled: true,
+            widened: Some(HYPERV_NOT_STRICT.to_owned()),
         }
     }
 
@@ -92,6 +121,7 @@ impl Pool {
             min_idle: pool.min_idle,
             warm: 0,
             is_macos: false,
+            is_windows: false,
             max: pool.max,
             disk_gb: disk_gb(config, pool.disk_gb, DISK_PER_CONTAINER_GB),
             is_enabled: pool.enabled,
@@ -116,6 +146,7 @@ impl Pool {
             min_idle: image.min_idle,
             warm: name.map_or(config.fleet.warm_pool, |_| image.warm_pool),
             is_macos: !image.is_linux(),
+            is_windows: false,
             max: None,
             // `vm.disk_gb` is in it already.
             disk_gb: disk_gb(config, None, DISK_PER_VM_GB),
@@ -206,11 +237,12 @@ pub(crate) struct Pools {
 }
 
 impl Pools {
-    /// Those of a `config` in which one of `docker`, `container` and, with `has_tart`, the VMs takes the jobs that no route
+    /// Those of a `config` in which one of `docker`, `hyperv`, `container` and, with `has_tart`, the VMs takes the jobs that no route
     /// is about.
     pub(super) fn new(
         config: &Config,
         docker: Option<&Docker>,
+        hyperv: Option<&HyperV>,
         container: Option<&Container>,
         has_tart: bool,
     ) -> Option<Self> {
@@ -220,13 +252,14 @@ impl Pools {
             once(default).chain(others).map(|pool| Pool::apple(config, pool))
         });
         let docker = docker.map(|docker| Pool::docker(config, docker));
+        let hyperv = hyperv.map(|hyperv| Pool::hyperv(config, hyperv));
         let base = has_tart.then(|| Pool::tart(config, &config.image, None));
         let images = config.images.iter().filter(|_| has_tart);
         let tart = base
             .into_iter()
             .chain(images.map(|image| Pool::tart(config, image, Some(&image.name))));
         let default = config.runtimes.as_ref().map(|runtimes| runtimes.default);
-        let mut all: Vec<_> = apple.chain(docker).chain(tart).collect();
+        let mut all: Vec<_> = apple.chain(docker).chain(hyperv).chain(tart).collect();
         all.sort_by_key(|pool| default.is_some_and(|default| pool.runtime != default));
         let mut all = all.into_iter();
         let default = all.next()?;
@@ -309,7 +342,12 @@ impl Pools {
     /// The runtimes with a pool that takes jobs.
     pub(crate) fn runtimes(&self) -> impl Iterator<Item = RuntimeId> {
         let used = |runtime: &RuntimeId| self.on(*runtime).any(|pool| pool.is_enabled);
-        let all = [RuntimeId::AppleContainer, RuntimeId::Docker, RuntimeId::Tart];
+        let all = [
+            RuntimeId::AppleContainer,
+            RuntimeId::Docker,
+            RuntimeId::HyperV,
+            RuntimeId::Tart,
+        ];
         all.into_iter().filter(used)
     }
 
@@ -353,7 +391,7 @@ impl Pools {
         match runtime {
             RuntimeId::AppleContainer => self.for_labels(asked),
             RuntimeId::Tart => self.image_for(asked),
-            RuntimeId::Docker | RuntimeId::Host => self.on(runtime).next(),
+            RuntimeId::Docker | RuntimeId::HyperV | RuntimeId::Host => self.on(runtime).next(),
         }
     }
 }
@@ -395,12 +433,13 @@ impl Shares {
         let used: Vec<_> = pools.runtimes().collect();
         let parts = parts(config, usable, &used, pools.default().runtime);
         let shapes: BTreeMap<_, _> = used.iter().map(|on| (*on, smallest(pools, *on))).collect();
-        let slots = pools.on(RuntimeId::Docker).find_map(|pool| pool.max);
+        let slots_of = |runtime| pools.on(runtime).find_map(|pool| pool.max);
+        let slots = slots_of(RuntimeId::Docker);
         let borrows = config.runtimes.as_ref().is_some_and(|runtimes| runtimes.borrow_idle);
         let (mut caps, mut total) = (BTreeMap::new(), 0);
         for (runtime, part) in &parts {
             let most = match runtime {
-                RuntimeId::Docker => slots,
+                RuntimeId::Docker | RuntimeId::HyperV => slots_of(*runtime),
                 // With a Linux image among them, only the plan can say how many of them macOS allows.
                 RuntimeId::Tart => pools.on(RuntimeId::Tart).all(|pool| pool.is_macos).then_some(MACOS_VMS),
                 RuntimeId::AppleContainer | RuntimeId::Host => None,
@@ -408,12 +447,17 @@ impl Shares {
             let count = |of: Budget| of.count(smallest(pools, *runtime)).min(most.unwrap_or(i64::MAX));
             caps.insert(*runtime, count(*part));
             // Whoever may borrow can grow past its part, and the plan then keeps all of them within the host. VMs only lend.
-            let can_grow = borrows && *runtime != RuntimeId::Tart;
+            let can_grow = borrows && !matches!(runtime, RuntimeId::Tart | RuntimeId::HyperV);
             total += count(if can_grow { usable } else { *part });
         }
         // Without a share of the host it has no limit but its own.
         if let Some(slots) = slots {
             caps.entry(RuntimeId::Docker).or_insert(slots);
+        }
+        // All the memory of a VM is taken while it runs, so these never get more than there is.
+        if let Some(slots) = slots_of(RuntimeId::HyperV) {
+            let fitting = usable.count(smallest(pools, RuntimeId::HyperV)).min(slots);
+            caps.entry(RuntimeId::HyperV).or_insert(fitting);
         }
         let has_names = pools.named().next().is_some();
         let containers = parts.get(&RuntimeId::AppleContainer).copied().unwrap_or_default();
