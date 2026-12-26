@@ -3252,6 +3252,13 @@ class _Translations$runtimesPage$docker$ja extends Translations$runtimesPage$doc
   @override
   String get emulatedArm64 => 'arm64 (エミュレーション)';
   @override
+  String get platform => 'プラットフォーム';
+  @override
+  String get windows => 'Windows (amd64)';
+  @override
+  String get windowsNotice =>
+      '各ジョブは、専用の小さな VM (Hyper-V 分離) 内の Windows コンテナで動作します。先に Docker Desktop を Windows コンテナに切り替えてください。Docker Desktop が実行できるのは Linux か Windows のどちらか一方です。kinhin にはまだ Windows コンテナ用のファイアウォールがないため、isolation: strict では拒否されます。shared に設定してください。Linux と Windows を切り替えると、イメージとそのベースイメージがリセットされます。';
+  @override
   String get mostAtOnce => '同時実行の最大数';
   @override
   String get emulationNotice =>

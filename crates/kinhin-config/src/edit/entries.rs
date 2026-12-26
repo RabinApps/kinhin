@@ -11,6 +11,8 @@ use crate::yaml::{Form, Node};
 
 /// The image that kinhin builds for Linux jobs when the config names no other.
 pub const LINUX_IMAGE: &str = "kinhin-ci-linux";
+/// The same for an image of Windows containers.
+pub const WINDOWS_IMAGE: &str = "kinhin-ci-windows";
 
 /// The name of the webhook in `alerts.webhook:`.
 const OLD_WEBHOOK: &str = "default";

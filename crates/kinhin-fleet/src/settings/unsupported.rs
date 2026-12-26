@@ -1,6 +1,6 @@
 //! Which settings this engine cannot do yet.
 
-use kinhin_config::{Account, Config, Container, Fleet, Tart, TartCache, ToolchainCache, Vm};
+use kinhin_config::{Account, Config, Container, Docker, Fleet, Tart, TartCache, ToolchainCache, Vm};
 use kinhin_core::storage::StoragePlace;
 use kinhin_domain::{ForgeId, HostOs, IsolationMode, RuntimeId};
 
@@ -29,6 +29,11 @@ pub(super) fn check(os: HostOs, config: &Config) -> Result<Pools, Unsupported> {
     // Without `runtimes:` there is one runtime, and Apple's comes first.
     let docker = docker.filter(|_| container.is_none() || config.runtimes.is_some());
     let mut found = forges(os, config);
+    found.extend(
+        docker
+            .into_iter()
+            .flat_map(|docker| windows_containers(os, config, docker)),
+    );
     found.extend(
         container
             .into_iter()
@@ -115,6 +120,36 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
     found
         .map(|(name, problem)| format!("account '{name}' ({problem})"))
         .collect()
+}
+
+/// What Windows containers cannot do: each has one runner, and nobody vouches for the one that Bitbucket has for Windows.
+fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<String> {
+    if !docker.platform.is_windows() {
+        return Vec::new();
+    }
+    let others = config
+        .accounts
+        .iter()
+        .filter(|account| account.forge == ForgeId::Bitbucket);
+    let others = others.map(|account| {
+        let (name, forge) = (&account.name, account.forge.as_str());
+        format!("account '{name}' (forge: {forge}, with docker.platform: windows/amd64)")
+    });
+    let settings = in_use([
+        (
+            os != HostOs::Windows,
+            "docker.platform: windows/amd64, which only runs on Windows",
+        ),
+        (
+            config.fleet.runners_per_vm > 1,
+            "runners_per_vm above 1 with docker.platform: windows/amd64",
+        ),
+        (
+            config.guest.runner_sandbox,
+            "runner_sandbox with docker.platform: windows/amd64",
+        ),
+    ]);
+    others.chain(settings).collect()
 }
 
 /// What an Apple `container` can have that this engine does not give it.

@@ -261,7 +261,7 @@ async fn toolchains_and_the_users_script_are_steps_of_their_own() {
     let mac = Mac::new();
     let mut order = order();
     order.with_docker = true;
-    order.linux.platform = LinuxPlatform::Amd64;
+    order.linux.platform = LinuxPlatform::Amd64.into();
     order.linux.toolchains = Some(toolchains(&["go@1.27"]));
     order.linux.provision_script = Some(mac.provision_script("echo s3cr3t-of-mine\n"));
     mac.prepare(&order).await.unwrap();
@@ -606,7 +606,7 @@ fn each_image_is_made_as_the_pools_that_run_it_say() {
     let AppleBake { linux, with_docker } = &all[1];
     assert!(!with_docker);
     assert_eq!(linux.base.reference, "ubuntu:26.04");
-    assert_eq!(linux.platform, LinuxPlatform::Amd64);
+    assert_eq!(linux.platform, LinuxPlatform::Amd64.into());
     assert_eq!(
         (&linux.provision_script, &linux.toolchains),
         (&own.provision_script, &own.toolchains)

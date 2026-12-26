@@ -41,9 +41,9 @@ async fn a_fleet_that_cannot_be_asked_says_why_unless_its_daemon_ends() {
 fn a_machine_without_a_docker_section_has_the_usual_one() {
     let (arm, amd) = (LinuxPlatform::Arm64, LinuxPlatform::Amd64);
     let usual = guests::docker(None, arm, None);
-    assert_eq!((usual.image.as_str(), usual.platform), (LINUX_IMAGE, arm));
+    assert_eq!((usual.image.as_str(), usual.platform), (LINUX_IMAGE, arm.into()));
     let other = guests::docker(Some(usual), arm, Some(amd));
-    assert_eq!(other.platform, amd);
+    assert_eq!(other.platform, amd.into());
 }
 
 /// Shows the seconds that a test sets.

@@ -14,6 +14,8 @@ mod step;
 mod strict;
 mod tart;
 mod usage;
+mod windows;
+mod windows_live;
 
 use std::io;
 use std::path::PathBuf;

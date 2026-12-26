@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use kinhin_domain::RuntimeError;
+use kinhin_domain::{RuntimeError, RuntimeId};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -37,7 +37,9 @@ impl Worker {
         let log = fleet.live_logs.open(&self.id);
         let file = |chunk: &str| log.append(chunk, fleet.now.get(), &fleet.parts.redactor);
         let mut wait = WAIT;
-        let (all, new) = scripts(runtime_of(&self.record));
+        let runtime = runtime_of(&self.record);
+        let is_windows = runtime == RuntimeId::Docker && fleet.parts.settings.pool_of(&self.record).is_windows;
+        let (all, new) = scripts(runtime, is_windows);
         let mut script = all;
         loop {
             self.info("streaming live step output");

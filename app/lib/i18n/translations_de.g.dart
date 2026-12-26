@@ -3375,6 +3375,13 @@ class _Translations$runtimesPage$docker$de extends Translations$runtimesPage$doc
   @override
   String get emulatedArm64 => 'arm64 (emuliert)';
   @override
+  String get platform => 'Plattform';
+  @override
+  String get windows => 'Windows (amd64)';
+  @override
+  String get windowsNotice =>
+      'Jeder Job bekommt einen Windows-Container in einer eigenen kleinen VM (Hyper-V-Isolation). Stelle Docker Desktop zuerst auf Windows-Container um: Es führt entweder Linux- oder Windows-Container aus. kinhin hat dafür noch keine Firewall, deshalb lehnt isolation: strict sie ab; setze es auf shared. Ein Wechsel zwischen Linux und Windows setzt das Image und sein Basis-Image zurück.';
+  @override
   String get mostAtOnce => 'Max. gleichzeitig';
   @override
   String get emulationNotice =>

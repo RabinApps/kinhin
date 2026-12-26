@@ -121,11 +121,9 @@ async fn an_instance_that_may_not_be_reused_any_more_is_replaced(mode: Mode) {
 async fn a_runner_without_a_new_label_is_replaced_once_idle(mode: Mode) {
     let labels = &["self-hosted", "x64", "arm64", "kinhin-docker"];
     let world = found(mode, PLACED, false, labels).await;
-    let is_new = |status: &kinhin_fleet::FleetStatus| {
-        let mut records = status.records.iter();
-        records.any(|record| record.id != OLD && record.phase == VmPhase::Ready)
-    };
-    world.until_so("another instance", is_new).await;
+    // The old one can still be on its way out when the new one is ready.
+    let is_new = |status: &kinhin_fleet::FleetStatus| matches!(status.records.as_slice(), [record] if record.id != OLD && record.phase == VmPhase::Ready);
+    world.until_so("only another instance", is_new).await;
     assert!(world.logged("its runners lack a label that the config gives them now"));
     let record = &world.engine.status().records[0];
     let labels = record.registered_labels.as_ref().unwrap();

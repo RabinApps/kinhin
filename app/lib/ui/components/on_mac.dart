@@ -14,6 +14,12 @@ extension HostOfContext on BuildContext {
   /// [onMac] once, for an action.
   bool get isOnMac => _isMac(read<HostController>().value?.system);
 
+  /// Whether the daemon runs on Windows, the only system with Windows containers. For a build method.
+  bool get onWindows {
+    final system = select((HostController host) => host.value?.system);
+    return system == null ? defaultTargetPlatform == TargetPlatform.windows : system == HostSystem.windows;
+  }
+
   static bool _isMac(HostSystem? system) =>
       system == null ? defaultTargetPlatform == TargetPlatform.macOS : system == HostSystem.macos;
 }

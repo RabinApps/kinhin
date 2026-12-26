@@ -104,6 +104,11 @@ pub(super) const fn refused(problem: RuntimeProblem) -> StartError {
 /// The containers for `task` with this `config`.
 pub(super) fn place(workshop: &Workshop, config: &Config, task: &Task) -> Result<DockerPlace, StartError> {
     let docker = config.docker.clone().unwrap_or_else(usual_docker);
+    if docker.platform.is_windows() {
+        let why = "Tasks run in Linux containers, and docker.platform is windows/amd64. Give the task isolation: none, or \
+                   use Linux containers.";
+        return Err(StartError::Failed(why.to_owned()));
+    }
     let image = image_reference(task.image.as_ref().unwrap_or(&docker.image))?.to_owned();
     let docker = Docker { image, ..docker };
     let outside = &workshop.outside;
