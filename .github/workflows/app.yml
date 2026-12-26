@@ -74,7 +74,8 @@ jobs:
 
       - name: Checks, tests, coverage and a build
         if: runner.os != 'Windows'
-        timeout-minutes: 35
+        # The tests alone can take over 30 minutes on macOS.
+        timeout-minutes: 50
         run: bash scripts/app-check.sh --build
 
       # Three steps, so that GitHub shows which one stands still even when a frozen machine leaves no log.
