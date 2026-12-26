@@ -4,6 +4,7 @@ mod jobs;
 mod repositories;
 mod runners;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kinhin_domain::{ForgeId, ForgeRateLimit};
@@ -32,6 +33,8 @@ const RUNNERS_TTL: Duration = Duration::from_secs(3);
 const PROJECTS_TTL: Duration = Duration::from_mins(5);
 /// The first release that can create runners.
 const OLDEST_RELEASE: u32 = 16;
+/// The first release that always knows the state `canceling`. A server refuses to list jobs in a state it does not know.
+const CANCELING_RELEASE: u32 = 17;
 /// What a token must be allowed to do, unless it may do everything (`api`).
 const NEEDED_SCOPES: [&str; 3] = ["create_runner", "manage_runner", "read_api"];
 
@@ -41,6 +44,8 @@ pub struct GitLabClient {
     transport: Transport,
     runners: SharedList<Runner>,
     projects: SharedList<Project>,
+    /// Whether the server said that it is [`CANCELING_RELEASE`] or newer.
+    has_canceling: AtomicBool,
 }
 
 impl GitLabClient {
@@ -59,6 +64,7 @@ impl GitLabClient {
             transport: Transport::new(http, style),
             runners: SharedList::new(RUNNERS_TTL),
             projects: SharedList::new(PROJECTS_TTL),
+            has_canceling: AtomicBool::new(false),
         })
     }
 
@@ -103,6 +109,8 @@ impl GitLabClient {
                 if major.is_some_and(|major| major < OLDEST_RELEASE) {
                     return Err(Error::UnsupportedGitLab(version));
                 }
+                let has_canceling = major.is_some_and(|major| major >= CANCELING_RELEASE);
+                self.has_canceling.store(has_canceling, Ordering::Relaxed);
             }
             Err(error) => self.note(&format!("could not read the server version: {error}")),
         }

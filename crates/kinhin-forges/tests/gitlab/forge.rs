@@ -1,9 +1,10 @@
 //! The runners: made, listed and deleted.
 
 use kinhin_domain::{Forge as _, Redactor as _};
+use kinhin_forges::gitlab::GitLabForge;
 
-use crate::support::{owned, route};
-use crate::{Connected, Route};
+use crate::support::{Rig, owned, requests, route, server};
+use crate::{Connected, PROJECT, Route, settings};
 
 const RUNNERS: &str = "GET /api/v4/projects/7/runners?type=project_type&per_page=100&page=1";
 const RUNNING: &str = "GET /api/v4/projects/7/jobs?scope%5B%5D=running&per_page=100&page=1";
@@ -101,6 +102,40 @@ async fn the_running_jobs_say_which_runners_are_busy() {
     assert_eq!(state(forge.runners().await.unwrap()), busy);
     // The list was good all along.
     assert_eq!(connected.requests().await, [RUNNERS, RUNNING]);
+}
+
+/// Seen on GitLab 19.7: without them the runner of a cancelled job looked idle, and its container was deleted while the
+/// `after_script` ran. The job then stayed `canceling`. Swift does not ask for them.
+#[tokio::test]
+async fn a_job_that_is_being_cancelled_keeps_its_runner_busy() {
+    const BOTH: &str = "GET /api/v4/projects/7/jobs?scope%5B%5D=running&scope%5B%5D=canceling&per_page=100&page=1";
+    for (version, asked) in [
+        ("16.11.10", RUNNING),
+        ("17.0.0-ee", BOTH),
+        ("19.7.0", BOTH),
+        ("main", RUNNING),
+    ] {
+        let server = server(move |request| match request {
+            "GET /api/v4/version" => (200, format!(r#"{{"version":"{version}"}}"#)),
+            "GET /api/v4/projects/acme%2Fapi" => (200, PROJECT.to_owned()),
+            RUNNERS => (200, r#"[{"id":1,"description":"kinhin-1"}]"#.to_owned()),
+            _ if request == asked => (
+                200,
+                r#"[{"id":9,"name":"test","status":"canceling","runner":{"id":1,"description":"kinhin-1"}}]"#
+                    .to_owned(),
+            ),
+            _ => (400, r#"{"error":"scope does not have a valid value"}"#.to_owned()),
+        })
+        .await;
+        let client = Rig::new().client("acme/api", &server.uri());
+        let forge = GitLabForge::connect(client, settings(&[])).await.unwrap();
+        let runners = forge.fresh_runners().await.unwrap();
+        assert!(runners[0].busy, "{version}");
+        assert!(
+            requests(&server).await.iter().any(|request| request == asked),
+            "{version}"
+        );
+    }
 }
 
 /// Swift only reads the runners again, so one that has just taken a job looks idle and can be deleted under it.

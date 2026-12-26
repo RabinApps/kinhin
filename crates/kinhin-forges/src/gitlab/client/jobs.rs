@@ -3,6 +3,7 @@
 //! GitLab has no list of a group's jobs, so they are read from each of its projects, within bounds.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::Ordering;
 
 use futures_util::future::try_join;
 use futures_util::stream::{self, StreamExt as _, TryStreamExt as _};
@@ -28,6 +29,7 @@ const ACTIVITY_SECONDS: f64 = 24.0 * 3600.0;
 #[derive(Clone, Copy)]
 pub(in crate::gitlab) enum Status {
     Pending,
+    /// Also those that are being cancelled: their runner still runs the `after_script` and reports the end.
     Running,
 }
 
@@ -77,6 +79,7 @@ impl GitLabClient {
     async fn project_jobs(&self, status: Status, project: &Project) -> Result<Vec<Job>, Error> {
         let status = match status {
             Status::Pending => "pending",
+            Status::Running if self.has_canceling.load(Ordering::Relaxed) => "running&scope%5B%5D=canceling",
             Status::Running => "running",
         };
         let mut found = Vec::new();
