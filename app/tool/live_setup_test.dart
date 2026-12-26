@@ -183,9 +183,9 @@ void main() {
     await see(find.textContaining("installed, but it doesn't work — "));
     await see(find.text('Docker is installed, so it is on for Linux jobs. Change it any time.'));
     daemon.connectDocker();
-    // A machine where kinhin is in use has the image already.
-    final image = await Process.run('docker', ['image', 'inspect', 'kinhin-ci-linux']);
-    if (image.exitCode != 0) await see(find.text('kinhin image prepare --docker'));
+    // This daemon can build the image itself, so there is a button and no command for a terminal.
+    await see(find.text('Build image…'));
+    expect(find.textContaining('kinhin image prepare'), findsNothing);
     expect(canPress(tester, 'Continue'), isTrue);
     expect(daemon.config.readAsStringSync(), contains('autostart: false'));
     expect(daemon.config.statSync().mode & 0x3f, 0, reason: 'for its owner only');
@@ -202,10 +202,10 @@ void main() {
 
     await typeInto(tester, 'Gitea server address', 'http://127.0.0.1:9');
     await connect('wrong');
-    await see(find.textContaining("That token didn't work — Gitea did not answer"));
+    await see(find.textContaining("Gitea can't be reached at this address"));
     await typeInto(tester, 'Gitea server address', gitea.url);
     await connect('wrong');
-    await see(find.textContaining('uses plain http'));
+    await see(find.textContaining('this address is not encrypted'));
 
     // The user leaves, writes that word, and the image that they have, into the file, and comes back.
     await tester.pumpWidget(const SizedBox());
@@ -225,7 +225,7 @@ void main() {
 
     // A wrong token, and the right one.
     await connect('wrong');
-    await see(find.textContaining("That token didn't work — Gitea rejected the access token (401)"));
+    await see(find.textContaining('Gitea answers, but refuses this token.'));
     await connect(gitea.token);
     await see(find.textContaining('Token works against $repository'));
     expect(tester.widget<TextField>(fieldNamed('Gitea access token')).controller!.text, isEmpty);
