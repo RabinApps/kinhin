@@ -109,32 +109,73 @@ fn a_runner_of_a_scale_set_works_in_the_home_directory() {
     assert_eq!(guest.read("home/actions-runner/config"), "eyJhIjoxfQ==");
 }
 
-/// The image of a scale set need not have the runner. The stand-ins unpack one that is what they were given.
+/// What GitHub says about its newest release, with the digest `abc` for Linux.
 #[cfg(target_os = "linux")]
-#[test]
-fn a_vm_without_the_runner_of_a_scale_set_downloads_it() {
-    let curl = "for url; do :; done\ncase \"$*\" in *api.github.com*) echo '<!-- BEGIN SHA linux-arm64 -->abc' ;; \
-                *) for word; do [ \"$last\" != -o ] || out=\"$word\"; last=\"$word\"; done; echo archive > \"$out\" ;; esac";
+const RELEASE: &str = r#"{"tag_name": "v2.400.1", "body": "<!-- BEGIN SHA osx-arm64 -->def<!-- END --><!-- BEGIN SHA linux-arm64 -->abc<!-- END -->"}"#;
+
+/// Two runners of a scale set in a VM without GitHub's runner, where GitHub's answer is `release`. The stand-ins unpack one
+/// that is what they were given.
+#[cfg(target_os = "linux")]
+fn run_without_template(release: &str) -> (Guest, Output) {
+    let curl = "case \"$*\" in *api.github.com*) cat \"$KH_ROOT/release\" ;; \
+                *) for word; do case \"$word\" in https:*) echo \"$word\" >> \"$KH_ROOT/asked\" ;; esac; \
+                [ \"$last\" != -o ] || out=\"$word\"; last=\"$word\"; done; echo archive > \"$out\" ;; esac";
     let programs = [
         ("bin/curl", curl),
         ("bin/sha256sum", "echo \"abc  $1\""),
-        ("bin/sed", "cat >/dev/null; echo abc"),
+        ("bin/sed", "exec /bin/sed \"$@\""),
         ("bin/tar", "cp \"$KH_ROOT/new/config.sh\" \"$KH_ROOT/new/run.sh\" ."),
         ("new/config.sh", ":"),
         ("new/run.sh", JIT_RUN),
     ];
     let guest = guest(&programs);
+    fs::write(guest.path("release"), release).unwrap();
     fs::remove_dir_all(guest.path("home/actions-runner")).unwrap();
     let wait =
         "until ! kill -0 \"$runner_pid\" 2>/dev/null || [ -e \"$KH_ROOT/started-${PWD##*/}\" ]; do sleep 0.01; done\n";
     let script = script(&Case::two_of_a_scale_set()).replace("sleep 2\n", wait);
     let output = guest.run(&(script + "\n: > \"$KH_ROOT/done\""), &[]);
+    (guest, output)
+}
+
+/// The image of a scale set need not have the runner.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_vm_without_the_runner_of_a_scale_set_downloads_the_newest() {
+    let (guest, output) = run_without_template(RELEASE);
     assert!(output.status.success(), "{}", stderr(&output));
     for (index, config) in [(1, "eyJhIjo1fQ=="), (2, "eyJhIjo2fQ==")] {
         assert_eq!(guest.read(&format!("actions-runner-{index}/config")), config);
     }
+    let url =
+        "https://github.com/actions/runner/releases/download/v2.400.1/actions-runner-linux-arm64-2.400.1.tar.gz\n";
+    assert_eq!(guest.read("asked"), url.repeat(2));
     let left: Vec<_> = fs::read_dir(guest.path("home")).unwrap().collect();
     assert_eq!(left.len(), 1, "only the Gitea runner is at home: {left:?}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_runner_that_cannot_be_named_or_checked_is_not_installed() {
+    let not_newest = "error: GitHub did not say which version of its runner is the newest; refusing to install";
+    for (release, expected) in [
+        ("", not_newest),
+        (r#"{"message": "API rate limit exceeded"}"#, not_newest),
+        (r#"{"tag_name": "v2.400.1; reboot"}"#, not_newest),
+        (
+            r#"{"tag_name": "v2.400.1"}"#,
+            "error: could not determine the published SHA-256 for runner.tar.gz; refusing to install",
+        ),
+        (
+            &RELEASE.replace("abc", "bad"),
+            "error: SHA-256 mismatch for runner.tar.gz (expected bad, got abc)",
+        ),
+    ] {
+        let (guest, output) = run_without_template(release);
+        assert_eq!(output.status.code(), Some(1), "{release}");
+        assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+        assert!(!guest.path("actions-runner-1/run.sh").exists(), "{release}");
+    }
 }
 
 /// Keeps its arguments and its token, wherever it runs.

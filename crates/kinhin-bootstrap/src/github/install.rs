@@ -3,7 +3,7 @@
 use kinhin_domain::LinuxPlatform;
 
 use crate::RunnerVersion;
-use crate::container::{prerequisites, verified_download};
+use crate::container::{prerequisites, verified_download, verified_download_of};
 use crate::quote::shell_quote;
 use crate::template::render;
 
@@ -39,4 +39,13 @@ pub(crate) fn download(version: &RunnerVersion, platform: &str) -> String {
         shell_quote(&format!("BEGIN SHA {platform} -->[0-9a-f]*"))
     );
     verified_download(&url, "runner.tar.gz", &digest)
+}
+
+/// The same for the release and the platform that a script has in `kinhin_release`, `kinhin_version` and `kinhin_platform`.
+pub(super) fn download_newest() -> String {
+    let url = "\"https://github.com/actions/runner/releases/download/v$kinhin_version/\
+               actions-runner-$kinhin_platform-$kinhin_version.tar.gz\"";
+    let digest = "printf '%s\\n' \"$kinhin_release\" | grep -o \"BEGIN SHA $kinhin_platform -->[0-9a-f]*\" | head -1 | \
+                  sed 's/.*-->//'";
+    verified_download_of(url, "runner.tar.gz", digest)
 }
