@@ -134,3 +134,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **Telemetry reaches a real OpenTelemetry Collector** over HTTP and gRPC, also what was sent while the collector hung.
 - *Not tried yet:* gitlab.com, and Buildkite, Azure DevOps and Bitbucket on their real servers. All results are in the
   [test plan](macos-windows-test-plan.md#31-results-on-linux).
+
+### 2026-12-26: GitHub no longer takes our old runner
+
+- **A Tart VM of a GitHub scale set downloads GitHub's newest runner** when its image has none, and checks its published SHA-256. It downloaded 2.325.0 before,
+  which GitHub refuses by now. The version for the time when GitHub's list of releases cannot be read is 2.339.1.
+- *Learned:* GitHub wants a runner that is at most some weeks old, so a version that is fixed in the code stops working by itself. The Swift product still
+  has 2.325.0: [swift-bugs.md](swift-bugs.md).
+- *Not tried yet:* a real scale set in a VM. The download ran in a real shell with a stand-in for GitHub.
