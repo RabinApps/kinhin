@@ -29,7 +29,7 @@ async fn an_image_gets_one_layer_on_top_of_itself() {
     let mac = Mac::new();
     mac.fake.on(LIST, [Reply::says("other\nci:latest\n")]);
     let order = DockerBake {
-        platform: LinuxPlatform::Amd64,
+        platform: LinuxPlatform::Amd64.into(),
         ..image()
     };
     let mut scripts = Vec::new();

@@ -13,7 +13,7 @@ each job between them.
 | ------------------- | ------------------------------------------------------------ | -------------------------------------------- |
 | **Tart**            | macOS jobs, or Linux jobs on a [Linux base](#tart-linux-vms) | One VM per runner (linked clone)             |
 | **apple/container** | Linux jobs                                                   | One lightweight microVM per runner container |
-| **Docker**          | Linux jobs                                                   | Containers in your provider's shared VM      |
+| **Docker**          | Linux jobs ([Windows jobs](#windows-containers) on Windows)  | Containers in your provider's shared VM      |
 | **Host**            | Jobs on the Mac itself                                       | None. Opt-in, trusted repos only.            |
 
 ## Which runtimes each host has
@@ -575,6 +575,54 @@ any toolchains into it yourself; kinhin bakes none for Docker.
 **amd64 runs under emulation** (Rosetta if enabled in Docker Desktop, otherwise QEMU). Expect slower jobs, and some
 software (JITs, certain Go/Java/.NET builds) fails under emulation. Prefer arm64 unless a job needs x86_64. amd64 slots
 register with an `x64` label instead of `arm64`, and you must rebuild the image after changing `platform`.
+
+#### Windows containers
+
+> Only in the Rust engine, which is not released, and new there. Real jobs from Gitea run on Windows Server in our tests.
+> With the other forges only the start of the runner is tested, and nobody has tried Windows 10 or 11.
+
+On a Windows host with an x64 processor, Docker can run jobs in Windows containers instead of Linux ones. In the app, choose
+**Windows (amd64)** as the platform on the Docker card of **Runtimes**. Or write it in the config file:
+
+```yaml
+isolation: shared # strict refuses Windows containers
+docker:
+  image: "kinhin-ci-windows"
+  platform: "windows/amd64"
+  cpus: 4
+  memory_gb: 8
+```
+
+Then make the image, which takes several GB and some minutes:
+
+```bash
+kinhin image prepare --docker
+```
+
+You need Windows with Hyper-V, and a Docker that runs Windows containers. In Docker Desktop, choose **Switch to Windows
+containers** in its menu. One Docker runs one kind of container at a time, so a fleet has Linux or Windows ones.
+
+- **Isolation.** Every container runs with Hyper-V isolation (`docker run --isolation hyperv`): a small VM with a kernel of
+  its own. kinhin has no firewall for Windows containers yet, so a job can reach the PC's network. That is why `strict`
+  refuses them.
+- **Forge.** GitHub, Gitea, Forgejo, GitLab, Buildkite and Azure DevOps, with one runner in each container. Bitbucket is
+  refused, because nobody publishes a checksum of its runner for Windows. So are `runners_per_vm` above 1 and
+  `runner_sandbox`.
+- **Labels.** The runners have `windows`, `x64` and `kinhin-docker`, and the fleet `labels:` without `macos`, `linux` and
+  `arm64`. A job opts in with `runs-on: [self-hosted, windows, x64]` or `runs-on: [kinhin-docker]`.
+- **Image.** `kinhin image prepare --docker` starts from `mcr.microsoft.com/windows/servercore:ltsc2022` and adds Git with
+  Bash, Node.js and the runners of your forges, each checked with its published SHA-256. Set `base_image:` for another base.
+  It needs Windows PowerShell, so Server Core or Server, not Nano Server, and it can't be newer than the PC's Windows.
+- **Your own tools.** Install them with `provision_script:`, a PowerShell script that runs as an administrator while the
+  image is made. `toolchains` and `runtime_sandbox` are refused.
+- **Tasks and benchmarks** run in Linux containers, so they are refused in Docker here.
+
+`image:` can also be an image that kinhin did not make, such as Microsoft's own. Run `docker pull` for it before the first
+job. If it has no runner, each container downloads the newest one and checks it. That costs time for every job, and GitHub
+answers only 60 such questions an hour for each IP address.
+
+Make the image again at least once a month, because GitHub refuses runners that are too old. With
+`image_updates: {mode: auto}` the daemon makes it again when Microsoft updates the base image.
 
 ### Start at login
 

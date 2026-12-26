@@ -35,6 +35,9 @@ pub enum BootstrapError {
     /// for one in a sandbox.
     #[error("a strict Azure DevOps instance runs one unsandboxed runner")]
     StrictAzureShares,
+    /// Runners that share a Windows container, or one in a sandbox. Nothing there keeps them apart.
+    #[error("a Windows container runs one runner, without runner_sandbox")]
+    WindowsContainerShares,
     /// Bitbucket: every process of the guest can read the runner's secret, so `isolation: strict` keeps the runner outside.
     #[error("a strict Bitbucket runner stays outside its guest")]
     StrictBitbucket,
@@ -65,6 +68,7 @@ const fn guest_name(guest: RegistrationGuest) -> &'static str {
     match guest {
         RegistrationGuest::TartVm => "in a Tart VM",
         RegistrationGuest::LinuxContainer => "in a Linux container",
+        RegistrationGuest::WindowsContainer => "in a Windows container",
         RegistrationGuest::Host => "on the host itself",
     }
 }
@@ -88,6 +92,14 @@ mod tests {
             (
                 not_ported(ForgeId::Buildkite, RegistrationGuest::Host),
                 "registering a Buildkite runner on the host itself is not ported to the Rust engine yet",
+            ),
+            (
+                not_ported(ForgeId::Gitea, RegistrationGuest::WindowsContainer),
+                "registering a Gitea runner in a Windows container is not ported to the Rust engine yet",
+            ),
+            (
+                BootstrapError::WindowsContainerShares,
+                "a Windows container runs one runner, without runner_sandbox",
             ),
             (
                 BootstrapError::InvalidVersion("3".to_owned()),

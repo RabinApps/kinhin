@@ -124,7 +124,7 @@ class _BaseImageFieldState extends State<BaseImageField> {
                   value: catalog.entries.containsKey(_reference) ? '' : _reference,
                   onCommit: enabled ? _type : null,
                 ),
-                if (catalog != ImageCatalog.linuxContainer)
+                if (catalog.canPin)
                   Tooltip(
                     message: t.pinHelp,
                     child: AppButton(

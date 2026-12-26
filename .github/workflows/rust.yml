@@ -106,3 +106,35 @@ jobs:
       - name: Checks, tests and coverage
         timeout-minutes: 30
         run: bash scripts/rust-check.sh
+
+  windows-containers:
+    # The tests that need a Docker with Windows containers and a hypervisor. The other jobs skip them.
+    name: Windows containers
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as they are in the repository
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          cargo --version
+
+      - name: What this machine has
+        run: docker version && docker info
+
+      - name: Real jobs in an image that kinhin makes
+        run: scripts/rust/windows-container-test.sh
+
+      - name: A real container with the real runner of each forge
+        # Also when the step before failed: it shows whether the runner or the fleet is to blame.
+        if: ${{ !cancelled() }}
+        run: cargo test -p kinhin-runtimes --test docker --locked -- --ignored --nocapture windows_live

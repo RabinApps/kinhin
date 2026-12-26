@@ -48,6 +48,12 @@ pub enum ImageError {
         /// The registry.
         host: String,
     },
+    /// Toolchains for an image of Windows containers.
+    #[error(
+        "kinhin installs toolchains in Linux images only, and {0} is for Windows. Install what jobs need with \
+         docker.provision_script, a PowerShell script"
+    )]
+    Windows(String),
     /// There is no image to add something to.
     #[error("{0} is not built yet")]
     NotBuilt(String),

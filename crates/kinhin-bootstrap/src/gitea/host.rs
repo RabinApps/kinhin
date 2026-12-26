@@ -97,7 +97,7 @@ fn config(folder: &Path) -> String {
 }
 
 /// `labels` for jobs that run on the machine itself: with any other schema, or none, the agent would look for Docker.
-fn host_labels(labels: &[String]) -> Vec<String> {
+pub(crate) fn host_labels(labels: &[String]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for label in labels.iter().map(String::as_str).chain([HOST_MARKER]) {
         let name = label.split(':').find(|part| !part.is_empty()).unwrap_or_default();

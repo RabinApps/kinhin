@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 
 use futures_util::future::join_all;
 use kinhin_bootstrap::vm_image::{VmSystem, agent_script};
+use kinhin_bootstrap::windows_image;
 use kinhin_bootstrap::{
     GITLAB_RUNNER_FEED, RunnerVersion, azure_agent_install_script, bitbucket_runner_install_script,
     buildkite_agent_install_script, gitea_runner_install_script, github_runner_install_script,
@@ -48,6 +49,8 @@ pub(crate) enum Guest {
     Container(LinuxPlatform),
     /// A VM of Tart.
     Vm(VmSystem),
+    /// A container with Windows.
+    WindowsContainer,
 }
 
 /// The agent of one or two forges.
@@ -196,12 +199,17 @@ impl Agent {
             credential, artifact, ..
         } = self;
         let shown = version.as_str();
-        let text = format!("{credential} found — baking {artifact} {shown}");
+        let script = match guest {
+            Guest::Container(platform) => Some((self.container)(&version, platform)),
+            Guest::Vm(system) => Some(agent_script(self.forge, &version, system)),
+            Guest::WindowsContainer => windows_image::agent_script(self.forge, &version),
+        };
+        let text = match script {
+            Some(_) => format!("{credential} found — baking {artifact} {shown}"),
+            None => format!("nobody publishes a checksum of {artifact} for Windows — skipping its install"),
+        };
         log.info(component, &text);
-        match guest {
-            Guest::Container(platform) => (self.container)(&version, platform),
-            Guest::Vm(system) => agent_script(self.forge, &version, system),
-        }
+        script.unwrap_or_default()
     }
 
     /// The newest version. An image can be made without the feed.

@@ -67,7 +67,7 @@ async fn the_real_docker_makes_an_image_twice_and_removes_it() {
     let order = DockerBake {
         base: BaseImage::choose(&[base.as_deref()]),
         target: target.clone(),
-        platform: LinuxPlatform::native(ARCH),
+        platform: LinuxPlatform::native(ARCH).into(),
         provision_script: Some("~/mine.sh".to_owned()),
         ..bake()
     };
@@ -136,7 +136,7 @@ async fn the_real_container_makes_an_image_and_names_the_step_that_fails() {
         linux: DockerBake {
             base: BaseImage::choose(&[base.as_deref()]),
             target: target.clone(),
-            platform: LinuxPlatform::native(ARCH),
+            platform: LinuxPlatform::native(ARCH).into(),
             toolchains: Some(ToolchainsConfig {
                 brew: Some(vec!["yamllint".to_owned()]),
                 ..ToolchainsConfig::default()

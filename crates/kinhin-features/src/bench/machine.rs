@@ -121,7 +121,13 @@ impl Bench {
     pub(super) fn place(&self, runtime: RuntimeId, scratch: &Path) -> Result<Place, String> {
         let of_a_mac = |what: &str| format!("{what} only run on a Mac");
         match runtime {
-            RuntimeId::Docker => Ok(Place::Container(self.guests.docker(None))),
+            RuntimeId::Docker => {
+                let docker = self.config.docker.as_ref();
+                if docker.is_some_and(|docker| docker.platform.is_windows()) {
+                    return Err("benchmarks run in Linux containers, and docker.platform is windows/amd64".to_owned());
+                }
+                Ok(Place::Container(self.guests.docker(None)))
+            }
             RuntimeId::AppleContainer => {
                 let runtime = self.guests.apple().ok_or_else(|| of_a_mac("Apple containers"));
                 runtime.map(Place::Container)

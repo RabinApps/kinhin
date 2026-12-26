@@ -100,7 +100,7 @@ impl Run<'_> {
     fn platform_of(&self, runtime: RuntimeId) -> LinuxPlatform {
         let config = &self.bench.config;
         let own = if runtime == RuntimeId::Docker {
-            config.docker.as_ref().map(|docker| docker.platform)
+            config.docker.as_ref().map(|docker| docker.platform.architecture())
         } else {
             let container = config.container.as_ref();
             container.map(|container| container.default_pool().platform)

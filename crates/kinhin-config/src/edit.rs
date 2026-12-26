@@ -13,7 +13,7 @@ mod surgery;
 mod tasks;
 mod value;
 
-pub use entries::LINUX_IMAGE;
+pub use entries::{LINUX_IMAGE, WINDOWS_IMAGE};
 pub use migrate::{Migration, migrate};
 use std::collections::BTreeMap;
 

@@ -65,6 +65,38 @@ void main() {
       expect((b.docker, b.writtenDocker, b.marker), (false, false, 'kinhin-container-b'));
     });
 
+    test('Docker has the image and the command of its system', () {
+      DockerSettings docker(Map<String, Object?> section) => _read({'docker': section}).docker!;
+      final linux = docker({});
+      final windows = docker({'platform': 'windows/amd64'});
+      expect(
+        (linux.isWindows, linux.image, linux.imageCommand),
+        (false, 'kinhin-ci-linux', 'kinhin image prepare --docker'),
+      );
+      expect(
+        (windows.isWindows, windows.image, windows.imageCommand),
+        (true, 'kinhin-ci-windows', 'kinhin image prepare --docker'),
+      );
+      expect((linux.catalog, windows.catalog), (ImageCatalog.linuxContainer, ImageCatalog.windowsContainer));
+      expect(docker({'image': 'own'}).imageCommand, 'kinhin image prepare --docker --target own');
+      const microsoft = 'mcr.microsoft.com/windows/servercore:ltsc2022';
+      final pulled = docker({'platform': 'windows/amd64', 'image': microsoft});
+      expect((pulled.isImageOurs, pulled.imageCommand), (false, 'docker pull $microsoft'));
+      expect(docker({'image': microsoft}).isImageOurs, isTrue);
+    });
+
+    test('another architecture keeps the image of Docker, another system does not', () {
+      final linux = _read({
+        'docker': {'image': 'own', 'base_image': 'debian:13'},
+      }).docker!;
+      expect(linux.onPlatform('linux/arm64'), {'docker.platform': 'linux/arm64'});
+      expect(linux.onPlatform('windows/amd64'), {
+        'docker.platform': 'windows/amd64',
+        'docker.image': 'kinhin-ci-windows',
+        'docker.base_image': null,
+      });
+    });
+
     test('the default pool is the marked one, else the one with the fewest labels', () {
       String? name(Map<String, Object?> pools, {bool enabled = true}) => _read({
         'container': {'enabled': enabled, 'pools': pools},

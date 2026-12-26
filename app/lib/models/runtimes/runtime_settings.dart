@@ -278,7 +278,8 @@ final class ContainerPool {
 final class DockerSettings {
   DockerSettings._(ConfigDocker section)
     : enabled = _on(section.enabled) ?? true,
-      image = _text(section.image) ?? defaultLinuxImage,
+      isWindows = section.platform == windowsPlatform,
+      image = _text(section.image) ?? (section.platform == windowsPlatform ? defaultWindowsImage : defaultLinuxImage),
       baseImage = _text(section.baseImage),
       architecture = section.platform?.split('/').elementAtOrNull(1),
       shape = Shape(section.cpus ?? 2, section.memoryGb ?? 4),
@@ -291,8 +292,34 @@ final class DockerSettings {
   /// The image of its containers.
   final String image;
 
-  /// The command that builds [image] in a terminal. It reads the rest from the settings.
-  String get imageCommand => 'kinhin image prepare --docker${image == defaultLinuxImage ? '' : ' --target $image'}';
+  /// Whether its containers are Windows ones.
+  final bool isWindows;
+
+  /// Whether [image] is one that kinhin builds. Microsoft's own can only be pulled.
+  bool get isImageOurs => !isWindows || !image.startsWith('mcr.microsoft.com/');
+
+  /// The command that gets [image] in a terminal. It reads the rest from the settings.
+  String get imageCommand {
+    if (!isImageOurs) return 'docker pull $image';
+    final usual = isWindows ? defaultWindowsImage : defaultLinuxImage;
+    return 'kinhin image prepare --docker${image == usual ? '' : ' --target $image'}';
+  }
+
+  /// What the images to build [image] on are.
+  ImageCatalog get catalog => isWindows ? ImageCatalog.windowsContainer : ImageCatalog.linuxContainer;
+
+  /// The settings that give its containers [platform], null for Linux on the machine's own architecture. An image is of
+  /// one system, so its name and base start again when that changes.
+  Map<String, Object?> onPlatform(String? platform) {
+    final toWindows = platform == windowsPlatform;
+    return {
+      'docker.platform': platform,
+      if (toWindows != isWindows) ...{
+        'docker.image': toWindows ? defaultWindowsImage : defaultLinuxImage,
+        'docker.base_image': null,
+      },
+    };
+  }
 
   /// What [image] is built on; null for the usual one.
   final String? baseImage;
@@ -330,6 +357,12 @@ final class JobRoute {
 
 /// The image name the app writes when it sets up a Linux runtime.
 const defaultLinuxImage = 'kinhin-ci-linux';
+
+/// The image name for Windows containers when the file names none.
+const defaultWindowsImage = 'kinhin-ci-windows';
+
+/// The `docker.platform` of Windows containers.
+const windowsPlatform = 'windows/amd64';
 
 String? _text(Scalar? scalar) => scalar == null || '${scalar.value}'.isEmpty ? null : '${scalar.value}';
 
