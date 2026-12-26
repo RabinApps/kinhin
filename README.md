@@ -105,4 +105,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). kinhin is free; [support it](docs/suppor
 ## License
 
 Copyright © 2026 Rabin Apps, LLC. Licensed under the [Apache License 2.0](LICENSE).
+How releases are signed, and by whom: [Code signing policy](website/legal/code-signing-policy.md).
 kinhin shells out to [Tart](https://tart.run) and links [Yams](https://github.com/jpsim/Yams) (both Apache-2.0); see [NOTICE](NOTICE).

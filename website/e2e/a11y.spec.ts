@@ -37,6 +37,7 @@ for (const scheme of ['dark', 'light'] as const) {
       ['a search-intent page', '/how-many-macos-vms-can-run-at-once'],
       ['the privacy page', '/privacy'],
       ['the terms page', '/terms'],
+      ['the code signing policy', '/code-signing-policy'],
       ['a page with tables and callouts', '/guide/runtimes'],
       ['a page with a diagram', '/guide/architecture'],
       ['a forge page with long code', '/guide/forges/github'],

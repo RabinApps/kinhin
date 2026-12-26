@@ -5,7 +5,7 @@ description: What kinhin.dev and the kinhin app collect, who handles it, how lon
 
 # Privacy
 
-_Last updated December 22, 2026._
+_Last updated December 26, 2026._
 
 This page covers kinhin.dev and the kinhin app. Both are run by Rabin Apps, LLC, which is responsible for the data described here.
 
@@ -74,6 +74,7 @@ between you, giscus and GitHub; see [giscus's privacy policy](https://github.com
 
 - **Updates:** the macOS app checks `https://kinhin.dev/appcast.xml` once a day for a new version. That request carries your IP
   address and the app's version, like any other request to the site. It sends no information about your Mac or your fleet.
+  The Windows app, which is not released yet, will ask GitHub instead, and you will be able to turn that off in Settings.
 - **Telemetry:** off by default. When you turn it on, metrics, traces and logs go only to the OpenTelemetry server you configure,
   never to us ([Telemetry](/guide/telemetry)).
 - Downloads come from GitHub Releases, npm or Homebrew, under their own privacy policies.
