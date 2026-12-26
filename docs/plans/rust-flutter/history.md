@@ -178,6 +178,8 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   `strict` stays refused on Windows until the attack has failed on a real Windows 11 Pro PC.
 - **CI attacks the rules from inside a VM.** A small Linux tries the PC, a second VM and IPv6, first without the rules. On GitHub's Windows machine it reached all of
   them without the rules, and with them only names at the gateway and the internet.
+- *Still open:* with the rules the guest could make a second VM take it for the PC for a few seconds, by a forged ARP claim. `strict` cannot be allowed before
+  that is closed.
 - *Learned:* the control run was worth it. It showed that the guest's `nc` never sent its UDP packet, which with the rules alone would have looked like a
   success. The guest also needs a kernel of its own: GitHub's Linux machines run on more than one cloud, and only the kernel for Azure knows Hyper-V.
 

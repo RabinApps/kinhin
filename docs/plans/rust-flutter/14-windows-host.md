@@ -98,8 +98,11 @@ GitHub's jobs in them, rules that keep a VM off the network, and `kinhin image p
 - Only a setting that the tests use turns this on (`HyperVSettings::tries_strict`). The fleet and the runtime both refuse `strict`.
 - The attack test (`hyperv::attack`) runs in CI on GitHub's Windows machine: a small Linux guest tries TCP, UDP and ping to the PC, a second VM and IPv6, first without
   the rules. A target that it cannot reach then would prove nothing.
-- Not covered by CI: the Default Switch, which Windows Server does not have and whose address changes at a restart; the probe, which needs a Windows in the VM; and ARP,
-  which rules about addresses do not see. The guest forges a claim to the PC's address and the test prints what a second VM then believes.
+- Not covered by CI: the Default Switch, which Windows Server does not have and whose address changes at a restart; the probe, which needs a Windows in the VM.
+- **A known gap: a strict VM can pose as the PC to other VMs on the switch.** The rules see addresses, not ARP claims. In CI the guest claimed the PC's address,
+  and for a few seconds a second VM sent what was meant for the PC to it. The rules should drop what arrives from that VM, which leaves it without a network. A
+  claim to the other VM's address could also bring its answers from the internet to the attacker; nobody has tried that. The guards of the adapter do not help.
+  This has to be closed before `strict` is allowed. The first idea to try is a switch of its own for each strict VM, so that it has no neighbours.
 
 **Building images** (step 4)
 1. The user gives a Windows ISO for x64 and says which edition: `kinhin image prepare --hyperv --windows-iso … --edition … --target ….vhdx`. kinhin does not
