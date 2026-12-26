@@ -199,7 +199,7 @@ async fn an_image_for_windows_stops_before_it_is_kept() {
 async fn an_image_for_windows_that_fails_is_not_kept() {
     for (step, what, why) in [
         ("run", "lost it", "could not start a container from"),
-        ("exec -i", "no network", "no network"),
+        ("-i", "no network", "no network"),
         ("stop", "it hangs", "docker stop failed: it hangs"),
         ("commit", "disk full", "docker commit failed: disk full"),
     ] {
@@ -221,7 +221,7 @@ async fn the_users_script_for_windows_says_why_it_failed() {
     };
     bench
         .docker
-        .on("exec -i", [Reply::says(""), Reply::fails(1, "no such package")]);
+        .on("-i", [Reply::says(""), Reply::fails(1, "no such package")]);
     let error = failure(&bench, &order).await;
     assert!(
         error.contains("user provision script failed: no such package"),

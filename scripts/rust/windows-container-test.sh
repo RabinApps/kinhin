@@ -17,7 +17,7 @@ case "$(uname -s)" in
     MINGW* | MSYS*) ;;
     *) echo "windows container test: this needs a Windows PC, in Git Bash" >&2; exit 1 ;;
 esac
-# Git Bash would take an argument that starts with a slash for a path.
+# Git Bash would take an argument that starts with a slash for a path. So programs of Windows get "$native", not "$folder".
 export MSYS_NO_PATHCONV=1
 
 version=1.26.4
@@ -79,7 +79,7 @@ kinhin="$PWD/target/debug/kinhin.exe"
 
 say "starting Gitea $version at $url"
 program="gitea-$version-windows-4.0-amd64.exe"
-curl --fail --silent --show-error --location --retry 3 --remote-name-all --output-dir "$folder" \
+curl --fail --silent --show-error --location --retry 3 --remote-name-all --output-dir "$native" \
     "https://dl.gitea.com/gitea/$version/$program" "https://dl.gitea.com/gitea/$version/$program.sha256"
 (cd "$folder" && sha256sum --check --quiet "$program.sha256")
 mkdir "$folder/gitea" "$folder/support" "$folder/home"
@@ -116,7 +116,7 @@ until_so() {
         sleep 2
     done
 }
-until_so 60 curl --silent --fail --output "$folder/health" --max-time 2 "$url/api/healthz"
+until_so 60 curl --silent --fail --output "$native/health" --max-time 2 "$url/api/healthz"
 gitea admin user create --admin --username live --password "Live-$RANDOM$RANDOM$RANDOM" --email live@example.com \
     --must-change-password=false >/dev/null
 token="$(gitea admin user generate-access-token --username live --scopes all --raw | tail -n 1 | tr -d '\r')"
