@@ -343,6 +343,9 @@ extension DoctorReportBuilder {
                 reason: "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27)",
                 repairCommands: TartHealthProbe.repairs(for: .killedOnLaunch).map(\.commandLine)
             )
+        case .timedOut:
+            return DoctorReport.TartSection(
+                state: "timedOut", ok: false, reason: TartHealthProbe.timedOutDetail, repairCommands: [])
         case .broken(let reason):
             return DoctorReport.TartSection(
                 state: "broken", ok: false, reason: reason,

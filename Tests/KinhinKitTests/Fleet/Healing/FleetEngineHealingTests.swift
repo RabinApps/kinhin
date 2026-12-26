@@ -635,6 +635,18 @@ final class FleetEngineHealingTests: XCTestCase {
 
     // MARK: - Spawn failures
 
+    func testATimedOutTartProbeSuggestsNoReinstall() async throws {
+        var host = HealingHostActions.inert
+        host.tartHealth = { _ in .timedOut }
+        let engine = makeEngine(host: host)
+        engine.noteSpawnFailure(runtime: .tart, reason: "slow")
+        engine.noteSpawnFailure(runtime: .tart, reason: "slow")
+
+        let signals = await engine.healingSignals(now: Date())
+        let spawn = try XCTUnwrap(signals.first { $0.kind == .spawnFailures })
+        XCTAssertNil(spawn.evidence)
+    }
+
     func testSpawnFailuresCarryTheTartHealthProbe() async throws {
         var host = HealingHostActions.inert
         host.tartHealth = { _ in .killedOnLaunch }

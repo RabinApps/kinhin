@@ -126,7 +126,8 @@ extension FleetEngine: HealingActions {
     func probeHealth(_ runtime: RuntimeID) async -> HealingSignal.Evidence? {
         if runtime == .tart {
             switch await healingHost.tartHealth(config) {
-            case .healthy: return nil
+            // A launch that ran out of time says nothing about the install, so it must not lead to a reinstall.
+            case .healthy, .timedOut: return nil
             case .missing: return .runtimeMissing
             case .killedOnLaunch: return .tartKilledOnLaunch
             case .broken: return .tartBroken

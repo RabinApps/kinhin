@@ -13,6 +13,9 @@ public enum TartHealth: Sendable, Equatable {
     case healthy
     /// The process was killed by a signal at launch (notarization/entitlement).
     case killedOnLaunch
+    /// `tart --version` did not answer within the probe's time limit, and nothing shows macOS killed it: a busy Mac
+    /// looks like this, so it is no reason to reinstall.
+    case timedOut
     /// The binary launches but exits with an error for another reason.
     case broken(String)
 }
@@ -51,6 +54,10 @@ public struct TartHealthProbe {
     /// (A passwordless-sudo rule for the resolved binary path works too.)
     public static let softnetRootSetup =
         "sudo chown root \"$(readlink -f \"$(which softnet)\")\" && sudo chmod u+s \"$(readlink -f \"$(which softnet)\")\""
+
+    /// What every surface says about a launch that ran out of time.
+    static let timedOutDetail =
+        "`tart --version` did not answer in time. The Mac may be busy: check again before you reinstall anything"
 
     let shell: ShellRunning
     let configuredPath: String?
@@ -106,6 +113,9 @@ public struct TartHealthProbe {
             return .killedOnLaunch
         }
 
+        if let launch, launch.timedOut {
+            return .timedOut
+        }
         if let launch, let reason = Self.classifyFailure(launch) {
             return .broken(reason)
         }
@@ -138,9 +148,13 @@ public struct TartHealthProbe {
     }
 
     /// Scans the unified log for an AMFI / code-signature kill of tart.
+    ///
+    /// `log` writes its own arguments to the unified log, so a search for these words always finds itself: its entries
+    /// are left out. `tart` must be a whole word, as "start" contains it.
     static func systemLogMentionsAMFIKill(shell: ShellRunning, timeout: TimeInterval) async -> Bool {
         let predicate =
-            "eventMessage CONTAINS[c] 'tart' AND " + "(eventMessage CONTAINS[c] 'AMFI' OR "
+            #"process != 'log' AND eventMessage MATCHES[c] '(?s).*\\btart\\b.*' AND "#
+            + "(eventMessage CONTAINS[c] 'AMFI' OR "
             + "eventMessage CONTAINS[c] 'Code Signature Invalid' OR " + "eventMessage CONTAINS[c] 'notari')"
         let argv = [
             "/usr/bin/log", "show",
@@ -155,7 +169,10 @@ public struct TartHealthProbe {
             Log.warn("tart", "could not read the unified log for AMFI evidence: \(error.localizedDescription)")
             return false
         }
-        let text = (result.stdout + "\n" + result.stderr).lowercased()
+        // Some versions of `log` first repeat the predicate, which holds the very words looked for.
+        let text = result.stdout.split(whereSeparator: \.isNewline)
+            .filter { !$0.hasPrefix("Filtering the log data") }
+            .joined(separator: "\n").lowercased()
         return text.contains("amfi") || text.contains("code signature invalid")
     }
 
@@ -193,7 +210,7 @@ public struct TartHealthProbe {
         switch health {
         case .missing:
             return [openaiInstall]
-        case .healthy:
+        case .healthy, .timedOut:
             return []
         case .killedOnLaunch:
             // Gatekeeper kill: reinstall to pull a fixed bottle (no old-version tap exists to roll back to).
