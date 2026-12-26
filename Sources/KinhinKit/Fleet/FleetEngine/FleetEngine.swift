@@ -205,6 +205,15 @@ public final class FleetEngine: Sendable {
     let projectImages: ProjectImageBuilder
     /// Daily host-cache sweep task (started/stopped with the engine).
     private let _cachePruneTask = Mutex<Task<Void, Never>?>(nil)
+    /// Kinhin Relay runs' plans (network and caches), by instance id, from the claim before provisioning until the
+    /// instance is deleted. See `FleetEngine+RelayRuns`.
+    let relayPlans = Mutex<[String: RelayRunPlan]>([:])
+    /// Kinhin Relay jobs' per-repo tool caches.
+    let relayCache: RelayRepoCache
+    /// The shell Relay's Docker cache volumes are swept with.
+    let relayShell: ShellRunning
+    /// The actor that leases Relay's Docker cache volumes (shared with the Apple container runtimes); nil without one.
+    let relayVolumes: DockerBuildCacheVolumes?
 
     var cachePruneTask: Task<Void, Never>? {
         get { _cachePruneTask.withLock { $0 } }
@@ -244,6 +253,9 @@ public final class FleetEngine: Sendable {
         }
         self.forgeState = Mutex(ForgeState(byPlatform: initial))
         let shell = containerShell ?? Shell()
+        self.relayCache = RelayRepoCache(root: dependencies.relayCacheDirectory ?? Paths.relayCache)
+        self.relayShell = shell
+        var relayVolumes: DockerBuildCacheVolumes?
         self.instanceLedger = dependencies.instanceLedger
         self.oneJobDirectory = dependencies.oneJobDirectory
         let served = dependencies.servedPairings ?? StepPairings.served
@@ -275,13 +287,15 @@ public final class FleetEngine: Sendable {
                     ttlHours: container.effectiveRegistryCacheTTLHours)
                 : nil
             // One set of build cache volumes too: it reads which runner holds which volume across every pool.
-            let buildCacheVolumes =
-                container.effectivePools.contains(where: \.usesDockerBuildCache)
-                ? DockerBuildCacheVolumes(shell: shell) : nil
+            // Relay runs' per-repo Docker caches share the actor, so one lease never hands out a held volume.
+            let volumes = DockerBuildCacheVolumes(shell: shell)
+            relayVolumes = volumes
+            let buildCacheVolumes = container.effectivePools.contains(where: \.usesDockerBuildCache) ? volumes : nil
             func runtime(_ pool: KinhinConfig.ContainerConfig.Pool) -> AppleContainerRuntime {
                 var runtime = AppleContainerRuntime(
                     shell: shell, pool: pool, registryCache: registryCache, buildCacheVolumes: buildCacheVolumes,
                     exists: dependencies.containerCLIExists)
+                runtime.relayVolumes = volumes
                 runtime.outside = dependencies.outsideRunners
                 runtime.servesOutsideSteps = served.contains(.bitbucketAppleContainer)
                 runtime.reserveDiskGB = config.reserve.diskGB
@@ -310,6 +324,7 @@ public final class FleetEngine: Sendable {
         }
         self.runtimesByRuntime = runtimes
         self.containerPoolRuntimes = containerPoolRuntimes
+        self.relayVolumes = relayVolumes
         self.usageSampler = UsageSampler(
             tart: tart, ssh: ssh, shell: shell, tartMemoryMB: { [config] in config.vm.memoryGB * 1024 },
             tartCPUCount: { [config] in config.vm.cpuCount })

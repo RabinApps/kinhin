@@ -100,9 +100,7 @@ extension DoctorReportBuilder {
         var warnings: [String] = []
         var fix: String?
         if required, !installed {
-            fix =
-                "run `kinhin setup repair tart` to install Softnet, then give it root (one-time): "
-                + TartHealthProbe.softnetRootSetup
+            fix = "kinhin setup repair softnet"
         } else if softnetHasRules == false, needsSoftnet(config: config, usesTart: usesTart, isMacOSHost: macHost) {
             // A strict VM boots with allow and block rules, which an older Softnet rejects.
             fix = "brew upgrade openai/tools/softnet (then repeat Tart's Softnet setup)"

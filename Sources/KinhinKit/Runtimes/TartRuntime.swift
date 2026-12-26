@@ -145,13 +145,17 @@ struct TartRuntime: Runtime {
         try await boot(id: id, route: route)
     }
 
+    /// Starts VM `id` with the route's shares (the toolchain cache, and a Relay run's cache directory). A Relay run
+    /// chooses its own network (`RelayRunPlan.softnet`), but never loosens what `isolation:` requires.
     private func boot(id: String, route: RepoRoute) async throws {
         let required = route.isolation.requiresSoftnet
-        try await tart.run(
-            name: id, mounts: try await cacheMounts(id: id, route: route),
-            network: TartNetwork(route.isolation))
+        var mounts = try await cacheMounts(id: id, route: route)
+        if let run = route.relay?.cacheRun { mounts.append(RelayCacheMount.tartDirectorySpec(host: run)) }
+        var network = TartNetwork(route.isolation)
+        if let relay = route.relay, relay.softnet, network == .configured { network = .softnet }
+        try await tart.run(name: id, mounts: mounts, network: network)
         // Only after a boot that succeeded: a VM kinhin did not start is not known to be isolated.
-        if required { softnetRequired.withLock { _ = $0.insert(id) } }
+        if required || route.relay?.softnet == true { softnetRequired.withLock { _ = $0.insert(id) } }
     }
 
     /// The `--dir` shares for the VM: none, the private clone of the cache (the shared cache is only a seed that guests

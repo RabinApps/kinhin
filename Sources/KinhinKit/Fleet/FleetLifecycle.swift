@@ -70,6 +70,19 @@ extension FleetEngine {
                 await adoptedRuntime.streamStepLogs(adoptedID, ip: adoptedIP, into: guestLogs.buffer(for: adoptedID))
             }
         }
+        if forge.registration == .pushed {
+            // The run's binding died with the old connection: watch the runner's process until it exits.
+            let id = record.id
+            spawnLifecycleTask(id: id) { [weak self] in
+                guard let self else { return }
+                defer {
+                    self.guestLogs.remove(id)
+                    self.finishLifecycle(id: id)
+                }
+                do { try await self.awaitOrphanedPushedRunner(id: id, forge: forge) } catch {}
+            }
+            return
+        }
         guard watchesRunnerExit(of: record.id, on: forge) else {
             // A classic persistent runner is not tracked after registration, so nothing would ever move a busy
             // phase back. Scale-down confirms idleness against the forge before it removes one, so `ready` is safe.
@@ -93,12 +106,11 @@ extension FleetEngine {
         }
     }
 
-    /// Whether a registered runner on `forge` is watched until it exits: ephemeral runners and scale-set (JIT) runners
-    /// (as `strict` instances' are) are; a classic persistent runner is not tracked after registration.
+    /// Whether a registered runner on `forge` is watched until it exits: ephemeral runners (as `strict` instances' are)
+    /// and JIT runners (scale sets and Relay runs) are; a classic persistent runner is not tracked after registration.
     func watchesRunnerExit(of id: String, on forge: Forge) -> Bool {
         if isEphemeral(id) { return true }
-        if case .jitConfig = forge.registration { return true }
-        return false
+        return forge.registration.carriesJITConfig
     }
 
     /// Start `body` as the lifecycle task for `id` (no-op when one is already
@@ -173,6 +185,9 @@ extension FleetEngine {
                 // containers; idempotent for an existing id — recovery path).
                 updateRecord(id) { $0.phase = .cloning }
                 try await restampRecoveredVM(id: id)
+                // A Relay instance takes its run now: the run's repo and the machine's settings decide its network
+                // and caches before it boots.
+                try await planRelayRun(id: id, runtime: probe.runtimeID)
                 try await timed(.provision, id: id) {
                     try await recordRuntime.provision(id: id, route: route(forRecord: id))
                 }
@@ -267,6 +282,10 @@ extension FleetEngine {
                 guard runnerTokens.count == runnerCount else {
                     throw EngineError.registrationFailed(vm: id, stderr: "forge returned incomplete JIT configs")
                 }
+            case .pushed:
+                // The JIT config came with the demand (Kinhin Relay): take the run this instance was spawned for.
+                token = ""
+                runnerTokens = try await claimPushedRun(id: id, forge: forge, runtime: probe.runtimeID)
             }
             // Registration material can surface in a failed script's output or a
             // forge error body; most of it has no prefix the redaction rules know.
@@ -296,6 +315,8 @@ extension FleetEngine {
 
             // Phase: ready (or straight to busy if it picked up a job immediately)
             updateRecord(id) { $0.phase = .ready }
+            // A pushed runner was started for one job: it is busy from now on.
+            if forge.registration == .pushed { await notePushedRunnerStarted(id: id, forge: forge) }
 
             // Stream the runners' live step output while jobs run: the forge publishes a job's log only once it is
             // done. Best effort: a runtime without it just shows the forge's log. The stream tells the runners of a
@@ -307,7 +328,7 @@ extension FleetEngine {
 
             // Scale-set runners are always one-job ephemeral, independent of
             // the fleet-wide classic-runner setting.
-            if isEphemeral(id) || isScaleSet {
+            if isEphemeral(id) || forge.registration.carriesJITConfig {
                 defer { guestLogs.remove(id) }
                 // The watch clears the spawn backoff once the runner is seen online.
                 try await awaitRunnerExit(id: id, forge: forge)
@@ -329,6 +350,8 @@ extension FleetEngine {
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             Log.error(id, "lifecycle failed: \(message)")
+            await notePushedRunnerEnded(
+                id: id, succeeded: false, message: "The instance could not start the runner: \(message)")
             recordLifecycleFailure(id: id, error: error)
             updateRecord(id) {
                 $0.phase = .failed
@@ -435,8 +458,16 @@ extension FleetEngine {
             if expected.count != before { idleSince = nil }
             return expected.count != before
         }
+        var lastPushedProbe: ContinuousClock.Instant?
         while Date() < deadline {
             try Task.checkCancellation()
+            // A pushed runner can't be listed by any forge: its process inside the instance says when it is done.
+            if forge.registration == .pushed,
+                lastPushedProbe.map({ ContinuousClock.now - $0 >= Self.pushedProbeInterval }) ?? true
+            {
+                lastPushedProbe = ContinuousClock.now
+                await probePushedRunner(id: id, forge: forge)
+            }
             let mine: [ForgeRunner]
             do {
                 mine = try await observedRunners(of: forge, expected: allRunners, fresh: false)
@@ -772,6 +803,8 @@ extension FleetEngine {
         }
         // The forge is asked for the job's verdict while the instance is torn down (not before): the read can need
         // a few retries, and it must not hold the instance's resources.
+        // A Relay job whose runner never reported its end fails on Relay rather than hanging there (a no-op otherwise).
+        await notePushedRunnerEnded(id: id, succeeded: false, message: "The instance was removed (\(reason)).")
         let finalize: Task<Void, Never>? =
             reason == "jobs finished"
             ? Task { await noteJobFinished(id: id, trace: deletedTrace, outcome: outcome) } : nil
@@ -797,6 +830,7 @@ extension FleetEngine {
         await finalize?.value
         endJobTrace(id: id, result: Self.traceResult(forDeleteReason: reason), error: nil)
         guestLogs.remove(id)  // a non-ephemeral runner's live output stream ends with its VM
+        relayRunEnded(id: id)
         store.remove(id: id)
         instanceLedger?.release(id)
         deletes.withLock { _ = $0.failed.remove(id) }

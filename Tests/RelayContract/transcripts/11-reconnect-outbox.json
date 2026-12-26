@@ -1,0 +1,165 @@
+{
+  "about": "A job that ends while the socket is down is reported after the next Connect.",
+  "setup": {},
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "run",
+            "routeId": "r1",
+            "poolId": "tart",
+            "jitConfig": "jit-r1",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "engine": "claim",
+      "runner": "vm-1",
+      "pool": "tart",
+      "expect": "jit-r1"
+    },
+    {
+      "engine": "started",
+      "runner": "vm-1"
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "2",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r1",
+          "state": "started"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "3",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "close": 4000,
+      "reason": "timeout"
+    },
+    {
+      "engine": "ended",
+      "runner": "vm-1",
+      "succeeded": false,
+      "message": "The runner exited with status 1."
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "2",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r1",
+          "state": "failed",
+          "message": "The runner exited with status 1."
+        }
+      }
+    },
+    {
+      "expect": {
+        "connections": 2,
+        "running": 0,
+        "error": "none"
+      }
+    }
+  ]
+}

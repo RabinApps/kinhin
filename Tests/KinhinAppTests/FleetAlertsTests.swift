@@ -34,6 +34,47 @@ final class FleetAlertsTests: XCTestCase {
         XCTAssertEqual(poster.posted.first?.title, "kinhin fleet not responding")
     }
 
+    // MARK: - Kinhin Relay
+
+    private func relay(failed ids: [Int]) -> FleetStatus {
+        var status = FleetStatus()
+        status.relay = [
+            RelayAccountStatus(
+                account: "relay", connected: true, paused: false, pausedBy: nil, queued: 0, running: 0, waiting: 0,
+                spilledLastHour: 0, error: nil,
+                failedJobs: ids.map { RelayFailedJob(jobID: $0, message: $0 == 0 ? "" : "e2e failed in acme/web") })
+        ]
+        return status
+    }
+
+    private func scratchDefaults() -> UserDefaults {
+        UserDefaults(suiteName: "kinhin-alerts-\(UUID().uuidString)") ?? .standard
+    }
+
+    func testARelayJobThatNewlyFailsPostsOnceButLaunchHistoryDoesNot() {
+        let poster = RecordingPoster()
+        let alerts = FleetAlerts(poster: poster, defaults: scratchDefaults())
+        alerts.observe(status: relay(failed: [1]), unreachableReason: nil)
+        XCTAssertTrue(poster.posted.isEmpty, "failures from before the app started are history")
+        alerts.observe(status: relay(failed: [1, 2]), unreachableReason: nil)
+        alerts.observe(status: relay(failed: [1, 2]), unreachableReason: nil)
+        XCTAssertEqual(poster.posted.map(\.title), ["A relay job failed on this Mac"])
+        XCTAssertEqual(poster.posted.first?.body, "e2e failed in acme/web")
+        alerts.observe(status: relay(failed: [1, 2, 0]), unreachableReason: nil)
+        XCTAssertEqual(poster.posted.last?.body, "Job 0 failed.", "an empty reason still names the job")
+    }
+
+    func testTurningTheRelayNotificationOffSilencesIt() {
+        let poster = RecordingPoster()
+        let defaults = scratchDefaults()
+        defaults.set(false, forKey: AppPreferences.notifyRelayFailuresKey)
+        let alerts = FleetAlerts(poster: poster, defaults: defaults)
+        alerts.observe(status: relay(failed: []), unreachableReason: nil)
+        alerts.observe(status: relay(failed: [7]), unreachableReason: nil)
+        XCTAssertTrue(poster.posted.isEmpty)
+        XCTAssertTrue(AppPreferences.notifyRelayFailures(in: scratchDefaults()), "on by default")
+    }
+
     // MARK: - Healing
 
     private func healing(_ events: [(String, HealingEvent.Outcome)]) -> FleetStatus {

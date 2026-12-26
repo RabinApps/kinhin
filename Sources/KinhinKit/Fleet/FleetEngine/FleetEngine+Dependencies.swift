@@ -62,6 +62,8 @@ extension FleetEngine {
         /// Where the Docker Hub cache keeps its data; nil → `DockerRegistryCache.defaultDataDirectory` (tests point it
         /// at a temporary directory).
         var registryCacheDirectory: URL?
+        /// Where Kinhin Relay jobs' tool caches live; nil → `Paths.relayCache` (tests point it at a temporary directory).
+        var relayCacheDirectory: URL?
         /// Claims the host's single-engine lock before the engine starts; throws when another process owns the
         /// fleet. nil → no claim (tests, which build many engines).
         public var claimHost: (@Sendable () throws -> Void)?

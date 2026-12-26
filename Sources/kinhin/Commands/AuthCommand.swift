@@ -53,6 +53,7 @@ enum AuthCommand {
             case .buildkite: expected = "org-slug/cluster, the cluster's name or id"
             case .azuredevops: expected = "the agent pool's name, with --instance https://dev.azure.com/ORG"
             case .bitbucket: expected = "a workspace slug, or workspace/repo-slug for one repository"
+            case .kinhinRelay: expected = "the machine id; easier: kinhin auth relay signs in and adds the account"
             case .github, .gitea, .forgejo: expected = "an org name, or owner/name for one repository"
             }
             try environment.fail("--scope is required (\(expected))")
@@ -255,10 +256,11 @@ enum AuthCommand {
         case "list": return try list(args: args, environment: environment)
         case "remove": return try remove(args, environment: environment)
         case "repair": return try await repair(environment: environment)
+        case "relay": return try await RelayCommand.signIn(args, environment: environment)
         case "set", "status", "clear": break
         default:
             try environment.fail(
-                "unknown auth subcommand '\(sub)' (use set|status|clear|list|add|remove|repair)")
+                "unknown auth subcommand '\(sub)' (use set|status|clear|list|add|remove|repair|relay)")
         }
         let target = try resolveTarget(args, environment: environment)
         switch sub {
@@ -398,6 +400,8 @@ enum AuthCommand {
                         allowInsecureHTTP: account.allowInsecureHTTP ?? false))
             case .bitbucket:
                 try await environment.checkBitbucket(BitbucketCredentials(token: token, scope: account.scope))
+            case .kinhinRelay:
+                try await environment.checkKinhinRelay(account, token)
             }
             say("token works against \(against)")
         } catch {

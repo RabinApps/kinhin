@@ -36,6 +36,10 @@ struct AuthEnvironment: Sendable {
         let report = await TokenHealthCheck.bitbucket(token: credentials.token, scope: credentials.scope)
         guard report.ok else { throw CLIError(report.message) }
     }
+    var checkKinhinRelay: @Sendable (AccountConfig, String) async throws -> Void = { account, token in
+        let report = await TokenHealthCheck.kinhinRelay(token: token, account: account)
+        guard report.ok else { throw CLIError(report.message) }
+    }
     var loadConfig: @Sendable () -> KinhinConfig
     /// Best-effort live-swap notification to a running daemon.
     var notifyDaemon: @Sendable (String, ForgeID) -> Void

@@ -65,6 +65,7 @@ extension ConfigTransfer {
             switch account.forge {
             case .github: return "https://github.com"
             case .gitlab: return GitLabCredentials.defaultInstance
+            case .kinhinRelay: return RelayCredentials.defaultServer
             case .gitea, .forgejo, .buildkite, .azuredevops, .bitbucket: return account.forge.displayName
             }
         }

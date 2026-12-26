@@ -4,6 +4,12 @@ import KinhinKit
 enum RunCommands {
     /// Starts a running daemon's fleet, or with no daemon runs the fleet here until Ctrl-C.
     static func start(_ args: [String]) async throws {
+        // Opt-in: connect to a Relay (a local one in development) before starting, signing in when needed.
+        // Also with a daemon running: signing in hands it the account.
+        let relay = flag("--relay", in: args) ?? ProcessInfo.processInfo.environment["KINHIN_RELAY_URL"]
+        if let relay, !relay.isEmpty {
+            try await RelayCommand.ensureSignedIn(server: relay, environment: .live)
+        }
         if let daemon = await FleetBackend.attachToDaemon() {
             do {
                 print(try await startFleet(on: daemon))

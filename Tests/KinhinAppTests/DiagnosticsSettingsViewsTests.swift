@@ -89,7 +89,8 @@ final class DiagnosticsSettingsViewsTests: MainWindowTestCase {
 
     func testSettingsPageRendersWithTheDaemonAndResetStates() {
         let view = AppSectionView(
-            model: models.appModel, telemetry: models.telemetryModel, alerts: models.alertsModel, openSupport: {})
+            model: models.appModel, telemetry: models.telemetryModel, alerts: models.alertsModel,
+            relay: models.relayModel, openSupport: {})
         XCTAssertGreaterThan(fittingSize(view, width: 720).height, 200)
     }
 

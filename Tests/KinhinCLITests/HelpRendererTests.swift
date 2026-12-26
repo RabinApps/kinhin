@@ -50,13 +50,13 @@ final class HelpRendererTests: XCTestCase {
         for group in HelpGroup.allCases {
             XCTAssertTrue(lines.contains { $0 == "\(group.title):" }, "\(group.title) section missing")
         }
-        // 130 lines on Linux: the task secrets, the sandbox setup commands and toolchains inspect added rows.
+        // The task secrets, the sandbox setup commands, toolchains inspect and the relay commands added rows.
         // Both hosts are checked, so a Mac run catches the longer Linux overview.
         for host in [HostOS.macOS, .linux] {
             let count = HelpRenderer.overview(on: host).split(separator: "\n", omittingEmptySubsequences: false).count
-            XCTAssertLessThan(count, 135, "\(host): the overview is a command index; details are in per-command help")
+            XCTAssertLessThan(count, 145, "\(host): the overview is a command index; details are in per-command help")
         }
-        XCTAssertLessThan(lines.count, 135, "the overview is a command index; details are in per-command help")
+        XCTAssertLessThan(lines.count, 145, "the overview is a command index; details are in per-command help")
     }
 
     func testEveryPageStartsWithItsUsage() {

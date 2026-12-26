@@ -100,7 +100,10 @@ extension FleetEngine {
     private func meetsSettings(_ record: VMRecord) -> Bool {
         guard Self.builtMode(record) != .strict else { return true }
         let isTart = (record.runtimeID ?? .tart) == .tart
-        if config.tartSoftnet == true, isTart, record.softnet != true { return false }
+        // Kinhin Relay's `local-network` setting, not `tart_softnet`, picks a Relay VM's network.
+        if config.tartSoftnet == true, isTart, record.softnet != true, !isPushedAccount(record.platform) {
+            return false
+        }
         if config.runnerSandbox == true, record.sandbox != true { return false }
         // A lone unsandboxed runner is the guest's own user, with sudo whatever the setting says.
         let shared = (record.runners ?? config.runnersPerVM) > 1
@@ -204,8 +207,11 @@ extension FleetEngine {
         let policy = IsolationPolicy.make(mode, explicit: false, strictRunnersPerVM: runners)
         record.outsideRunner =
             keepsRunnerOutside(runtime: record.runtimeID ?? .tart, account: record.platform) ? true : nil
-        record.runners = record.outsideRunner == true ? 1 : policy.effectiveRunnersPerVM(runners)
-        record.softnet = record.runtimeID == .tart && policy.effectiveSoftnet(config.tartSoftnet)
+        // A pushed run has one job's JIT config, so its instance hosts one runner.
+        let isPushed = isPushedAccount(record.platform)
+        record.runners = isPushed || record.outsideRunner == true ? 1 : policy.effectiveRunnersPerVM(runners)
+        let softnet = isPushed ? policy.requiresSoftnet : policy.effectiveSoftnet(config.tartSoftnet)
+        record.softnet = record.runtimeID == .tart && softnet
         stampRunnerSettings(&record, route: RepoRoute.from(config: config, isolation: policy))
     }
 
@@ -216,9 +222,12 @@ extension FleetEngine {
         record.runnerSudo = route.runnerUserSudo
     }
 
-    /// How many runners the instance `id` registers: what it was stamped with, else the configured number.
+    /// How many runners the instance `id` registers: one for pushed runs, else what it was stamped with, else the
+    /// configured number.
     func runnerCount(of id: String) -> Int {
-        max(1, store.all.first { $0.id == id }?.runners ?? config.runnersPerVM)
+        let record = store.all.first { $0.id == id }
+        if isPushedAccount(record?.platform) { return 1 }
+        return max(1, record?.runners ?? config.runnersPerVM)
     }
 
     /// The policy `record`'s instance is provisioned and registered with. The origin is always unknown: the jobs it

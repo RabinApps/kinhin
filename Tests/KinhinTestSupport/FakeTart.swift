@@ -20,6 +20,8 @@ final class FakeTart: TartControlling, Sendable {
         var runCalls: [String] = []
         /// Host directories shared into each booted VM, per run call.
         var runMounts: [[String]] = []
+        /// The network a VM was booted with when its caller chose one (a Relay run), by name.
+        var runSoftnet: [String: Bool] = [:]
         var runSoftnetRequired: [Bool] = []
         var runNetworks: [TartNetwork] = []
         var stopCalls: [String] = []
@@ -103,6 +105,7 @@ final class FakeTart: TartControlling, Sendable {
     var installKeyCalls: [(vm: String, user: String)] { state.withLock { $0.installKeyCalls } }
     /// Host directories shared into each booted VM, per run call.
     var runMounts: [[String]] { state.withLock { $0.runMounts } }
+    var runSoftnet: [String: Bool] { state.withLock { $0.runSoftnet } }
     /// `requireSoftnet` of each `run`, in order (false for the plain `run(name:mounts:)`).
     var runSoftnetRequired: [Bool] { state.withLock { $0.runSoftnetRequired } }
     /// The network each `run` asked for, in order.
@@ -335,6 +338,11 @@ final class FakeTart: TartControlling, Sendable {
         try await run(name: name, mounts: [])
     }
 
+    func run(name: String, mounts: [String], softnet: Bool) async throws {
+        state.withLock { $0.runSoftnet[name] = softnet }
+        try await run(name: name, mounts: mounts)
+    }
+
     func run(name: String, mounts: [String]) async throws {
         try await run(name: name, mounts: mounts, network: .configured)
     }
@@ -350,6 +358,7 @@ final class FakeTart: TartControlling, Sendable {
             state.runMounts.append(mounts)
             state.runSoftnetRequired.append(network != .configured)
             state.runNetworks.append(network)
+            if network == .softnet { state.runSoftnet[name] = true }
             if let vm = state.vms[name] {
                 state.vms[name] = TartVM(
                     name: vm.name, source: vm.source, status: "running", cpu: vm.cpu, memoryMB: vm.memoryMB,
