@@ -7,6 +7,7 @@
 #   KINHIN_LIVE_SERVER_IMAGE   the server, default gitea/gitea:1.26.4. It also passes on Forgejo 11 and 15, such as
 #                              data.forgejo.org/forgejo/forgejo:15. What an older Forgejo cannot do is checked as such:
 #                              see lists_runners and holds_runners_to_one_job in tests/live/server.rs
+#   KINHIN_LIVE_COLLECTOR_IMAGE  an OpenTelemetry Collector, default otel/opentelemetry-collector:0.167.0
 #   RUST_TEST_THREADS          how many scenarios run at once, default 2
 #   KINHIN_LIVE_ADDRESS        an address of this machine that containers reach too, default see live-test/address.sh
 #   KINHIN_LIVE_PORT           the server's port there, default 3001
@@ -32,6 +33,8 @@ port="${KINHIN_LIVE_PORT:-3001}"
 prefix=w1live
 server="$prefix-server"
 runner_image="$prefix-runner"
+# What the scenario `telemetry::` sends to.
+collector_image="${KINHIN_LIVE_COLLECTOR_IMAGE:-otel/opentelemetry-collector:0.167.0}"
 # Looks public, which `isolation: strict` asks for. Only this machine sees it, on this port, during the run.
 public=9.9.9.9
 address="${KINHIN_LIVE_ADDRESS:-$(scripts/rust/live-test/address.sh)}"
@@ -51,7 +54,7 @@ tests=
 # The images that a run can add, as far as they are there. kinhin builds the last one for `isolation: strict`.
 images() {
     local image
-    for image in "$runner_image" "$server_image"; do
+    for image in "$runner_image" "$server_image" "$collector_image"; do
         if docker image inspect "$image" >/dev/null 2>&1; then echo "$image"; fi
     done
     docker image ls --format '{{.Repository}}:{{.Tag}}' kinhin-firewall
@@ -99,18 +102,7 @@ docker create --name "$prefix-program" "$runner_image" >/dev/null
 docker cp --quiet "$prefix-program:/opt/gitea-runner/gitea-runner" "$folder/gitea-runner"
 docker rm "$prefix-program" >/dev/null
 
-# The same sources and tag as in crates/kinhin-runtimes/src/firewall/image.rs, which then has nothing to build.
-if [[ -n "${KINHIN_LIVE_CA:-}" ]]; then
-    mkdir "$folder/firewall"
-    cp firewall/Dockerfile firewall/go.mod firewall/go.sum firewall/main.go "$folder/firewall"
-    cp "$KINHIN_LIVE_CA" "$folder/firewall/ca.crt"
-    tag="$(cd firewall && {
-        for file in Dockerfile go.mod go.sum; do printf '%s\0' "$file"; cat "$file"; printf '\0'; done
-        printf 'main.go\0'; cat main.go
-    } | openssl dgst -sha256 -r | cut -c1-16)"
-    awk '{ print } /^WORKDIR / { print "COPY ca.crt /etc/ssl/certs/ca-certificates.crt" }' firewall/Dockerfile |
-        docker build --quiet --file - --target helper --tag "kinhin-firewall:$tag" "$folder/firewall" >/dev/null
-fi
+scripts/rust/live-test/firewall.sh
 
 # A runner that dies without a word counts as lost after 40 seconds instead of 10 minutes.
 docker run --detach --name "$server" --publish "$address:$port:3000" \
@@ -157,6 +149,7 @@ export DOCKER_HOST
 
 echo "live test: $server_image is at $url"
 export KINHIN_LIVE_PREFIX="$prefix" KINHIN_LIVE_SERVER="$server" KINHIN_LIVE_IMAGE="$runner_image" \
+    KINHIN_LIVE_COLLECTOR_IMAGE="$collector_image" \
     KINHIN_LIVE_URL="$url" KINHIN_LIVE_PUBLIC_URL="$public_url" KINHIN_LIVE_FOLDER="$folder" \
     KINHIN_LIVE_HOST_RUNNER="$folder/gitea-runner"
 # Not as an argument, which could then not be given again.

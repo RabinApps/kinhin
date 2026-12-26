@@ -13,3 +13,4 @@ mod long;
 mod machine;
 mod scenarios;
 mod server;
+mod telemetry;
