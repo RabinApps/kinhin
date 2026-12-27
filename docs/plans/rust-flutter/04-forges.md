@@ -93,10 +93,11 @@ The rest of the pull request that needs no app followed the same day:
 - kinhin tells Relay that it takes them (`forge:gitea`, `forge:gitlab`) unless the account's jobs run in a runner sandbox, which these runners do not have. Forgejo's are not taken, because its runner is untested here.
 - `strict` cuts jobs off from the local network, so a server that is only there is out of their reach.
 
-**Tried:** the scripts for containers and VMs, both in a Linux container, against GitLab CE 19.7.0, with jobs that pass, fail and never come. **Not tried:** Gitea's runner, except with a stand-in, and any of it on a Mac.
+**Tried on Linux:** a real Relay (run locally) and GitLab CE 19.7.0, from `kinhin auth relay` to jobs that passed, failed and took less than two seconds in Docker, and the script for VMs in a container. **Not tried:** Gitea's runner,
+except with a stand-in, a job of GitHub's from a real Relay, and any of it on a Mac.
 
 **Still to do:** the caches with `kinhin relay cache`, the `local-network` setting with softnet, the connection in `status` and the history of its jobs, whose documents are Swift's to define, and the app. They wait until
-the pull request has merged. **Not tried:** a real Relay, in Swift or in Rust, and Relay's jobs in VMs or Apple containers on a Mac.
+the pull request has merged. **Not tried:** GitHub's jobs from a real Relay, in Swift or in Rust, and Relay's jobs in VMs or Apple containers on a Mac.
 
 What differs from Swift:
 
