@@ -259,6 +259,7 @@ extension FleetEngine {
             if record.phase == .ready {
                 guard await closeIdleForScaleDown(record.id) else { continue }
             }
+            decisions?.retire(record)
             scheduleDelete(id: record.id, reason: "isolation: built with less than its jobs need")
         }
     }

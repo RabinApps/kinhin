@@ -67,6 +67,8 @@ extension FleetEngine {
         public var claimHost: (@Sendable () throws -> Void)?
         /// Records that a fleet is running, for a daemon respawned after a crash; nil → nowhere (tests).
         var runStamp: FleetRunStamp?
+        /// Writes down each decision the engine makes; nil → nothing is recorded.
+        var decisions: DecisionRecorder?
 
         public init(
             githubFactory: GitHubClientFactory? = nil,
@@ -104,6 +106,7 @@ extension FleetEngine {
             live.telemetry = TelemetryService.shared.telemetry
             live.healingAdvisor = HealingAdvisors.production(config: healing)
             live.healingTimings = HealingAdvisors.productionTimings()
+            live.decisions = .from(environment: ProcessInfo.processInfo.environment)
             return live
         }
     }

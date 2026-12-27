@@ -133,8 +133,11 @@ extension FleetEngine {
             let paused = runState.withLock { $0.paused }
             let attached = forgeState.withLock { Array($0.byPlatform.values) }
             let tightestBudget = PollCadence.tightest(attached.compactMap(\.rateLimit))
+            let now = Date()
             let next = cadence.next(
-                base: config.pollInterval, idle: idle, paused: paused, budget: tightestBudget)
+                base: config.pollInterval, idle: idle, paused: paused, budget: tightestBudget, now: now)
+            decisions?.cadence(
+                base: config.pollInterval, idle: idle, paused: paused, budget: tightestBudget, now: now, next: next)
             if next.slowdown != slowdown {
                 Log.info(
                     "engine",
@@ -428,6 +431,12 @@ extension FleetEngine {
         demand.queueDatesByMember = queue.datesByMember
         demand.pinnedPools = applyPins(to: &queue, failedForges: demand.failedForges)
         demand.pinnedImages = pinnedImages(of: queue, baseImage: routerState.baseImage)
+        recordQueue(
+            ordered,
+            jobs: answers.map { answer in
+                if case .answered(let jobs, _) = answer { return jobs }
+                return nil
+            }, placed: queue.all, resolved: queueOrder, routerState: routerState)
         publishQueueTelemetry(
             byForge: demand.byForge, byPool: demand.byPool, byContainerPool: demand.byContainerPool,
             oldestEnqueuedAt: demand.oldestEnqueuedAt)
@@ -490,10 +499,12 @@ extension FleetEngine {
         demand: Demand, attached: [Forge], unpreparedIdleImages: Set<String> = [],
         unpreparedContainerPools: Set<String> = []
     ) -> ScalePlan {
-        ScalePlan.make(
-            scalePlanInput(
-                demand: demand, attached: attached, unpreparedIdleImages: unpreparedIdleImages,
-                unpreparedContainerPools: unpreparedContainerPools))
+        let input = scalePlanInput(
+            demand: demand, attached: attached, unpreparedIdleImages: unpreparedIdleImages,
+            unpreparedContainerPools: unpreparedContainerPools)
+        let plan = ScalePlan.make(input)
+        decisions?.plan(input, plan)
+        return plan
     }
 
     /// What `scalePlan` decides from. Placement reads the same caps and pool shapes.
@@ -580,12 +591,16 @@ extension FleetEngine {
                 == nil
                 && !($0.runtime == .host && refusesHost(account: $0.account))
         }
+        recordRefusals(plan.slots, allowed: allowed)
         var slots = await admitIdleTopUps(allowed)
+        decisions?.skip(allowed, keeping: slots, because: .unprepared)
         // Under sustained host CPU or RAM pressure while a job is running, new instances wait until it clears.
         // Claims of warm instances are already on disk, so they still go ahead; running jobs are not touched. Only
         // running work holds them: demand that is merely queued still gets its runners.
         func holdUnderPressure() {
-            if hostUnderPressure, workIsRunning { slots = slots.filter { $0.claim != nil } }
+            guard hostUnderPressure, workIsRunning else { return }
+            decisions?.skip(slots, keeping: slots.filter { $0.claim != nil }, because: .pressure)
+            slots = slots.filter { $0.claim != nil }
         }
         holdUnderPressure()
         var diskPressureMessage: String?
@@ -595,10 +610,15 @@ extension FleetEngine {
             let listed = idleOutside || slots.contains { $0.image != nil } ? await listedTartVMs() : []
             // The listing above suspends: pressure that started during it must still hold the spawns.
             holdUnderPressure()
+            let free = hostProbe().freeDiskGB - unclonedOutsideDiskGB(listed: listed)
             let admission = ScalePlan.admitByDisk(
-                slots, freeDiskGB: hostProbe().freeDiskGB - unclonedOutsideDiskGB(listed: listed),
-                reserveGB: config.reserve.diskGB,
+                slots, freeDiskGB: free, reserveGB: config.reserve.diskGB,
                 diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) })
+            decisions?.disk(
+                slots, freeGB: free, reserveGB: config.reserve.diskGB,
+                instanceGB: { diskPerInstanceGB($0, listed: listed) }, admitted: admission.admitted,
+                blocked: admission.blocked)
+            decisions?.skip(slots, keeping: admission.admitted, because: .disk)
             slots = admission.admitted
             if let blocked = admission.blocked {
                 diskHold.withLock { $0 = true }
@@ -612,7 +632,10 @@ extension FleetEngine {
         var shared = await sharedSlotPass(for: slots)
         defer { instanceLedger?.withdrawFleetTickets(from: shared.ticketed) }
         // Nor may a drain that began during the awaits above get instances behind its back.
-        if runState.withLock({ $0.draining }) { return }
+        if runState.withLock({ $0.draining }) {
+            decisions?.skip(slots, keeping: [], because: .draining)
+            return
+        }
         for id in plan.evict {
             let attributes = metricAttributes(of: id)
             if scheduleDelete(id: id, reason: "warm instance evicted") { telemetry.add(.warmEvictions, 1, attributes) }
@@ -631,8 +654,12 @@ extension FleetEngine {
             record.stampShape(from: config)
             await readGuestKindIfNeeded(of: record)
             stampIsolation(&record)
-            guard await admitToSharedSlots(record, queueing: true, pass: &shared) else { continue }
+            guard await admitToSharedSlots(record, queueing: true, pass: &shared) else {
+                decisions?.skip([slot], keeping: [], because: .shared)
+                continue
+            }
             store.upsert(record)
+            recordStart(record, idle: slot.idle)
             // The lifecycle waits its turn at the engine's `SpawnPacer`, so disk I/O does not
             // stampede; the pass itself never sleeps.
             spawnLifecycle(for: record)
@@ -740,10 +767,14 @@ extension FleetEngine {
         }
         guard !planned.isEmpty else { return }
         let free = hostProbe().freeDiskGB
-        let slots = ScalePlan.admitByDisk(
+        let admission = ScalePlan.admitByDisk(
             planned, freeDiskGB: free, reserveGB: config.reserve.diskGB,
-            diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) }
-        ).admitted
+            diskPerInstanceGB: { diskPerInstanceGB($0, listed: listed) })
+        decisions?.disk(
+            planned, freeGB: free, reserveGB: config.reserve.diskGB,
+            instanceGB: { diskPerInstanceGB($0, listed: listed) }, admitted: admission.admitted,
+            blocked: admission.blocked)
+        let slots = admission.admitted
         var shared = await sharedSlotPass(for: slots)
         for slot in slots {
             var record = VMRecord(id: VMRecord.newName(), phase: .cloning)
@@ -756,6 +787,7 @@ extension FleetEngine {
             // A warm instance is optional: it takes room only nobody waits for.
             guard await admitToSharedSlots(record, queueing: false, pass: &shared) else { continue }
             store.upsert(record)
+            recordStart(record)
             Log.info(record.id, "starting warm instance\(slot.image.map { " for \($0)" } ?? "")")
             spawnLifecycle(for: record)
         }
@@ -770,7 +802,13 @@ extension FleetEngine {
     /// Counts a failed start against `runtime`'s spawn backoff.
     func noteSpawnFailure(runtime: RuntimeID, reason: String) {
         telemetry.add(.spawnFailures, 1, [Metric.Attr.pool: runtime.rawValue])
-        let delay = spawnBackoff.withLock { $0.recordFailure(runtime, reason: reason, now: Date()) }
+        let (delay, failures) = spawnBackoff.withLock { backoff in
+            (
+                backoff.recordFailure(runtime, reason: reason, now: Date()),
+                backoff.entries[runtime]?.failures ?? 0
+            )
+        }
+        decisions?.backoff(runtime, failures: failures, holdSeconds: delay)
         if delay > 0 {
             Log.warn(
                 "engine",
