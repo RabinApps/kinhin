@@ -3,7 +3,10 @@
 use std::fs;
 use std::time::Duration;
 
-use kinhin_schema::rpc::{EtaStatus, PipelineLog, PipelineLogRequest, RpcMethod, VmPhase};
+use kinhin_schema::rpc::{
+    EtaStatus, PipelineLog, PipelineLogRequest, RpcMethod, TaskDetailReply, TaskNameRequest, TaskRunRecordStatus,
+    VmPhase,
+};
 use rustix::process::Signal;
 use tokio::time::sleep;
 
@@ -421,5 +424,48 @@ async fn the_estimates_know_every_job_of_a_runner() {
     assert_eq!(host.until_ended("second", "success").await.runner, instance);
     host.until("the second job is in the history", async || has_samples(2).await)
         .await;
+    host.finish(daemon).await;
+}
+
+/// One instance fits on the host. A job waits for a task, and an idle runner makes room for one.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn jobs_and_tasks_share_the_room() {
+    let host = TestHost::new("room", 1).await;
+    host.add_config("min_runners: 1\ntasks: [{name: nap, runtime: docker, isolation: shared, run: sleep 15}]\n");
+    host.repository.commit("after", &[("after", "echo it works")]);
+    let daemon = host.daemon().await;
+    let is_idle = async || host.instances(VmPhase::Ready).await.len() == 1;
+    host.until("a runner waits for jobs", is_idle).await;
+
+    let client = host.client();
+    let nap = TaskNameRequest { name: "nap".to_owned() };
+    client.command_with(RpcMethod::TaskRun, &nap).await.unwrap();
+    host.until("the idle runner goes", async || {
+        host.log().contains("deleting instance (a task waits for its room)")
+    })
+    .await;
+    host.repository.dispatch("after");
+    host.until("the job waits for the task", async || {
+        host.log()
+            .contains("not starting a runner yet: 1 instance is running or about to and this")
+    })
+    .await;
+    assert_eq!(host.containers(), Vec::<String>::new());
+
+    let status = async || {
+        let answer = client.command_with(RpcMethod::TaskDetail, &nap).await.unwrap();
+        let detail: TaskDetailReply = serde_json::from_slice(answer.payload.unwrap().document()).unwrap();
+        detail.runs[0].status.clone()
+    };
+    host.until("the task ended", async || {
+        // Never both, however often one looks.
+        let is_running = status().await == TaskRunRecordStatus::Running;
+        assert!(!is_running || host.containers().is_empty());
+        !is_running
+    })
+    .await;
+    assert_eq!(status().await, TaskRunRecordStatus::Succeeded);
+    host.until_ended("after", "success").await;
     host.finish(daemon).await;
 }

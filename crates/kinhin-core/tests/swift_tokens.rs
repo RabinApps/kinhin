@@ -1,4 +1,4 @@
-//! Token files that the Swift command wrote, in `tests/swift`. They were made on Linux with a debug build of `kinhin`
+//! Token files that the Swift command wrote, in `Tests/Fixtures/state`, where a Swift test reads them too. They were made on Linux with a debug build of `kinhin`
 //! at commit 237a9abe: `auth set --gitea --account main`, `auth set` and `task set-secret report`, each with
 //! `--token-stdin` and a made-up token. For `tokens-encrypted.json`, `auth set` ran once more with
 //! `KINHIN_TOKEN_KEY=made-up-key-material`.
@@ -28,7 +28,7 @@ fn file(support: &Path) -> PathBuf {
 /// A support directory with this fixture as its token file.
 fn support_with(fixture: &str) -> TempDir {
     let support = tempdir().unwrap();
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/swift");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/state");
     fs::copy(fixtures.join(fixture), file(support.path())).unwrap();
     support
 }

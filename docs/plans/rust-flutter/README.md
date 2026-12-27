@@ -102,7 +102,7 @@ Which crate takes what from Swift, and which may depend on which, is in [rust-co
 
 | # | Sub-plan | Phase | Blocked by | Blocks | Gate | Status |
 |---|---|---|---|---|---|---|
-| 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | In progress: step 3 in part |
+| 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | Built, checks in CI open |
 | 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | In progress: the workspace is done, step 8 is open |
 | 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | In progress: ported, comparison with Swift open |
 | 04 | [Forges](04-forges.md) | P2 | 03 | 06 | feeds G2 | In progress: all ported, tries on real servers open |

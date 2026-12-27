@@ -172,6 +172,10 @@ mod tests {
         assert!(!is_marked("main"));
         marks.record("main", false).unwrap();
         assert!(is_marked("main") && !is_marked("other"));
+
+        // The sample of the Swift engine.
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/state");
+        assert!(is_one_job_unenforced(&SystemOs, &samples, "my-team_2"));
     }
 
     #[test]
