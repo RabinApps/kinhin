@@ -228,8 +228,6 @@ enum Deviation {
     RunnerThatCannotTakeTheJob,
     /// And where another pool has that label, Rust starts one there.
     JobGoesToThePoolWithItsLabels,
-    /// Rust cannot keep the runner of a strict Bitbucket job outside a VM or an Apple container yet, and refuses it.
-    BitbucketOutsideRunner,
 }
 
 /// What one pass of Rust had that Swift's did not, and the other way round.
@@ -272,9 +270,7 @@ impl Outcome {
                 (Some(&place.account), &place.runtime, &place.pool)
                     == (start.account.as_ref(), &start.runtime, &start.pool)
             };
-            let deviation = if start.outside_runner == Some(true) && start.runtime != "docker" {
-                Deviation::BitbucketOutsideRunner
-            } else if let Some(job) = hopeless
+            let deviation = if let Some(job) = hopeless
                 .iter()
                 .position(|(place, asked)| is_for(place) && !start.has(asked))
             {
@@ -433,16 +429,7 @@ async fn replay(pass: &Pass) -> Outcome {
     let accounts = queue.accounts.iter();
     let accounts = accounts.map(|account| (&account.refused, refusal(&[format!("accounts.{}", account.name)])));
     for (swift, rust) in places.chain(accounts) {
-        let swift = swift.as_deref().map(reason);
-        if swift.is_none()
-            && rust
-                .as_ref()
-                .is_some_and(|why| why.contains("the Rust engine cannot keep"))
-        {
-            outcome.deviations.push(Deviation::BitbucketOutsideRunner);
-        } else {
-            outcome.compare("what strict refuses", &swift, &rust);
-        }
+        outcome.compare("what strict refuses", &swift.as_deref().map(reason), &rust);
     }
     world.engine.stop().await;
     outcome
@@ -486,7 +473,6 @@ async fn rust_does_what_swift_did() {
             BTreeSet::from(["a pool that is off", "labels of another pool"]),
         ),
         (Deviation::JobGoesToThePoolWithItsLabels, another_pool),
-        (Deviation::BitbucketOutsideRunner, BTreeSet::from(["bitbucket in vms"])),
     ]);
     assert_eq!(deviations, expected);
 }

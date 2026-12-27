@@ -24,7 +24,7 @@ pub(super) struct Session<'a> {
     pub(super) options: &'a [&'a str],
 }
 
-const PLAIN: Session<'static> = Session {
+pub(super) const PLAIN: Session<'static> = Session {
     shell: "bash -s",
     options: &[],
 };

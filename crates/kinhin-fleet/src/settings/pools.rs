@@ -7,8 +7,8 @@ use std::iter::once;
 
 use kinhin_config::{Config, Container, Docker, HyperV, Image, MACOS_VMS, ToolchainPlatform, tool_labels};
 use kinhin_core::host::HostResources;
-use kinhin_domain::{LinuxPlatform, RuntimeId, ToolchainsConfig};
-use kinhin_images::project_image_base;
+use kinhin_domain::{HostOs, LinuxPlatform, RuntimeId, ToolchainsConfig};
+use kinhin_images::{TartBase, project_image_base};
 use kinhin_plan::labels::{Target, best_target, unservable_reason};
 use kinhin_plan::scale::{Borrow, Budget, IdleKey};
 use kinhin_runtimes::{HYPERV_NOT_STRICT, WINDOWS_CONTAINERS_NOT_STRICT, strict_refusal};
@@ -45,6 +45,8 @@ pub(crate) struct Pool {
     pub(crate) warm: i64,
     /// Whether its VMs count for the limit that macOS has. A VM whose image does not say what it is counts.
     pub(crate) is_macos: bool,
+    /// The system of its VMs, where the name of their image or its base tells.
+    pub(crate) named_system: Option<HostOs>,
     /// Whether Windows runs in them.
     pub(crate) is_windows: bool,
     /// How many containers it may have, whatever the host has room for.
@@ -72,6 +74,7 @@ impl Pool {
             min_idle: docker.min_idle,
             warm: 0,
             is_macos: false,
+            named_system: None,
             is_windows: docker.platform.is_windows(),
             max: Some(docker.max_slots),
             disk_gb: disk_gb(config, None, DISK_PER_CONTAINER_GB),
@@ -98,6 +101,7 @@ impl Pool {
             min_idle: hyperv.min_idle,
             warm: 0,
             is_macos: false,
+            named_system: None,
             is_windows: true,
             max: Some(hyperv.max_slots),
             disk_gb: disk_gb(config, None, DISK_PER_VM_GB),
@@ -121,6 +125,7 @@ impl Pool {
             min_idle: pool.min_idle,
             warm: 0,
             is_macos: false,
+            named_system: None,
             is_windows: false,
             max: pool.max,
             disk_gb: disk_gb(config, pool.disk_gb, DISK_PER_CONTAINER_GB),
@@ -146,6 +151,10 @@ impl Pool {
             min_idle: image.min_idle,
             warm: name.map_or(config.fleet.warm_pool, |_| image.warm_pool),
             is_macos: !image.is_linux(),
+            named_system: TartBase::new(&image.name)
+                .system()
+                .filter(|system| *system == HostOs::Linux)
+                .or_else(|| TartBase::configured(image.base_image.as_deref()).system()),
             is_windows: false,
             max: None,
             // `vm.disk_gb` is in it already.

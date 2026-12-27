@@ -113,13 +113,15 @@ what the other wrote. What differs:
 |---|---|---|---|---|
 | `runner_sandbox` scripts | `Images/RunnerBootstrap/` | Same, `bootstrap/` | L M | try |
 | In Docker it has no `SYS_ADMIN`, so it fails | `DockerRuntime` | Same | L M W | no |
-| Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | Made for L in `outside/`, wired in `daemon/workshop/outside.rs`. Runs only in a trial | L M | try on M |
+| Strict Bitbucket: runner outside the guest | `Runtimes/OutsideRunner/` | Same, `outside/`, wired in `daemon/workshop/outside.rs`. On L it runs only in a trial | L M | try on M |
 | Linux: bubblewrap, Landlock, disk, systemd | `OutsideRunnerLandlock` and others | Same, `outside/linux/`. Tried with `scripts/rust/outside-test.sh`. A new runner, sandbox and disk for each step, where Swift keeps the runner | L | no |
-| Steps in a guest of their own | `Runtimes/StepEnvironment/` | Docker: `outside/docker.rs`, `runtimes/docker/step.rs`. Tart and Apple missing | L M | try on M |
+| Mac: Seatbelt profile, APFS disk | `OutsideRunnerSandbox` and others | Same rules, `outside/seatbelt.rs`, `outside/mac/`. What is left of a runner is found by what its sandbox may read, which `kinhin-macos-helper` asks macOS. A new runner, sandbox and disk for each step, as on L | M | try |
+| Steps in a guest of their own | `Runtimes/StepEnvironment/` | Same: `outside/docker.rs`, `outside/tart.rs`, `outside/apple.rs`, and the guests themselves in `runtimes` | L M | try on M |
 | Only pairs that were tried live | `StepPairings` | Same, `domain/step.rs`, asked by `fleet/refusals.rs` | all | no |
 
 A Swift release refuses strict Bitbucket in Docker too: `StepPairings` has no live run of it. So Rust loses nothing in
-use on Linux. On a Mac it does: Tart and Apple container are on the list.
+use on Linux. On a Mac both serve it in Tart VMs and Apple containers. Those pairs are on the list because of live runs with
+the Swift engine. The Rust engine has had none: [what is left](#what-is-left-of-package-9).
 
 ## 6. Tart and Apple container
 
@@ -130,7 +132,7 @@ and `scripts/rust/container-test.sh` passed on a Mac on 2026-12-24. A real `shar
 It runs them in Tart VMs too, macOS and Linux ones. Stand-ins for `tart` and `ssh` tested that. A Mac has run it since, with real `shared` jobs,
 `scripts/rust/tart-test.sh` is there for that. Some keys are refused by name
 ([which](05-runtimes-images.md#tart-in-rust)). Also refused are, for Apple containers: `docker:` with a
-cache, `scale_set` together with `container.pools`, and strict Bitbucket, whose runner has to stay outside the VM. Rust
+cache, and `scale_set` together with `container.pools`. Rust
 makes their images with `kinhin image prepare --container`, which a Mac has run since.
 
 | Rule | Swift (`Runtimes/`) | Rust | On | Mac |
@@ -143,7 +145,7 @@ makes their images with `kinhin image prepare --container`, which a Mac has run 
 | Tart: no clipboard and no sound of the Mac | `TartHostDevices` | Same, `runtimes/tart/provision.rs`. A strict VM never starts without these options | M | try |
 | Tart strict: server that does not hold a runner to one job is refused | `StrictRefusal` (`oneJobServerInVM`) | Same, `fleet/refusals.rs`, asked again before a runner registers | M | no |
 | Tart: a warm VM gets the job of an account whose own VM would be the same | `FleetEngine+Isolation` | `fleet/warm.rs`. Stronger: used once, by such an account only, and gone after a restart. Swift gives a strict one to others too | M | no |
-| Tart strict: Bitbucket's runner outside the VM | `TartRuntime+OutsideRunner` | Missing, package 9. Refused by name | M | try |
+| Tart and Apple strict: Bitbucket's runner outside the VM, each step in a new one | `TartRuntime+OutsideRunner`, `AppleContainerRuntime+OutsideRunner` | Same, `runtimes/tart/outside.rs`, `runtimes/apple/outside.rs` | M | try |
 | Apple strict: firewall in the init image, probed from inside before a job | `GuestFirewall/` | Same, `runtimes/firewall/init_image.rs`, `runtimes/firewall.rs` | M | try |
 | Apple strict: kernel arguments, own network | `StrictKernelSurface` | Same, `runtimes/firewall/kernel.rs`, `runtimes/networks.rs` | M | try |
 | Apple strict: no `docker: true`, no wider flags | `StrictRefusal` | Same, `runtimes/apple/refusal.rs`, asked by the fleet and again by the runtime | M | try |
@@ -197,7 +199,7 @@ In this order. "Tried here" means on this Linux machine. Sizes: S, M, L.
 | 6 | Outside runner on Linux: made and wired, for a trial only. [What is left](#what-is-left-of-package-6) | L | 2 | `outside`, trait in `runtimes`, `fleet`, `cli` | All but Bitbucket |
 | 7 | Mac: task sandbox, users, `kinhin sandbox`: made in Rust. Left: the helper, W2, and a Mac to try it | L | 2 | macOS helper, `features`, `cli` | With stand-ins |
 | 8 | Apple container, then Tart | L | 5 | `runtimes`, `images`, `fleet` | Pure parts |
-| 9 | Outside runner on a Mac | L | 6, 8 | `outside`, macOS helper | No |
+| 9 | Outside runner on a Mac: made and wired. [What is left](#what-is-left-of-package-9) | L | 6, 8 | `outside`, macOS helper | With stand-ins |
 | 10 | Windows: tasks with `isolation: none`. **Done**, not tried on a real Windows | S | - | `features` | Windows CI |
 
 - `fleet` may not use `outside` ([rust-core](rust-core.md)). It reaches it through the trait in `runtimes`.
@@ -250,6 +252,16 @@ Left, in this order:
    finding was the relay: it would dial RFC 5737 TEST-NET addresses. `address.rs` now refuses them. (Strict mode still
    stays refused by name on every host; this only verifies the isolation that mode would use.)
 3. A run on a machine that booted with systemd, with a restart of the daemon and a logout, and with AppArmor's limit on.
+
+### What is left of package 9
+
+Everything was tested with stand-ins for `tart`, `ssh`, `container`, `hdiutil`, `sandbox-exec` and Atlassian's runner, on Linux
+and in GitHub's macOS check. Nobody has tried it on a real Mac. Left, in this order:
+
+1. A real step on a Mac against Bitbucket, in a macOS VM, a Linux VM and an Apple container: M78 and M79 in the
+   [test plan](macos-windows-test-plan.md#59-apple-container-and-tart).
+2. The attacks of `crates/kinhin-cli/tests/outside/hostile.rs` against the Seatbelt sandbox. They only run on Linux so far.
+3. Whether a helper that Swift started is stopped by Rust, and the reverse. Both read the same `spec.json` and `state.json`.
 
 ## What this Linux machine can try
 

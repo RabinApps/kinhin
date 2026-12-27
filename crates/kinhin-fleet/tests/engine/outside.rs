@@ -1,9 +1,9 @@
-//! An account whose runner stays outside its containers, because no guest may hold its credential.
+//! An account whose runner stays outside its guests, because no guest may hold its credential.
 //! `OutsideRunnerFleetTests` and `OutsideRunnerDockerFleetTests`.
 
 use std::sync::atomic::Ordering;
 
-use kinhin_domain::{GuestJobs, InstanceState, IsolationMode, VmPhase};
+use kinhin_domain::{GuestJobs, InstanceState, IsolationMode, RuntimeId, VmPhase, VmRecord};
 
 use crate::scenarios;
 use crate::world::{Mode, OLD, Setup, World, old};
@@ -14,6 +14,11 @@ scenarios!(
     a_runner_outside_goes_on_after_a_restart,
     a_runner_outside_without_a_record_is_known_as_one,
     a_runner_whose_helper_died_is_replaced,
+    a_mac_runs_the_steps_in_vms_and_in_containers,
+    a_linux_image_without_its_label_gets_no_steps,
+    a_floor_goes_to_a_runtime_that_serves_them,
+    a_step_that_is_to_come_keeps_its_disk,
+    a_warm_vm_is_not_for_a_runner_outside,
 );
 
 /// What the fleet asks for in place of a script, where the runner is on this machine.
@@ -116,5 +121,112 @@ async fn a_runner_whose_helper_died_is_replaced(mode: Mode) {
         records.len() == 1 && records[0].id != name && records[0].phase == VmPhase::Ready
     };
     world.until_so("another one", is_other).await;
+    world.stop_clean().await;
+}
+
+const APPLE: &str = "image: ci, platform: linux/arm64, cpus: 2, memory_gb: 4";
+
+/// A started world on a Mac, whose Bitbucket holds a runner to its scope as the real one does.
+async fn on_mac(setup: Setup) -> World {
+    let world = setup.bitbucket(false).build();
+    world.forge().fake().set_limited_to_one_job(Some(true));
+    world.engine.start().await.unwrap();
+    world
+}
+
+fn is_ready(record: &VmRecord, runtime: RuntimeId) -> bool {
+    record.phase == VmPhase::Ready && record.runtime_id() == Some(runtime) && record.outside_runner == Some(true)
+}
+
+// OutsideRunnerFleetTests.testABitbucketAccountGetsAnOutsideRunner and testContainersServeOnceTheyMay
+async fn a_mac_runs_the_steps_in_vms_and_in_containers(mode: Mode) {
+    for (setup, runtime) in [
+        (
+            Setup::new(mode)
+                .tart("image: base")
+                .config("max_runners: 1\nruntimes: {default: tart}"),
+            RuntimeId::Tart,
+        ),
+        (
+            Setup::new(mode)
+                .container(APPLE)
+                .config("max_runners: 1\nruntimes: {default: appleContainer}"),
+            RuntimeId::AppleContainer,
+        ),
+    ] {
+        // Serving these needs no trial.
+        let world = on_mac(setup).await;
+        world.forge().queue(1);
+        let has_one = |status: &kinhin_fleet::FleetStatus| status.records.iter().any(|one| is_ready(one, runtime));
+        world.until_so("a runner outside", has_one).await;
+        let record = world.engine.status().records.remove(0);
+        assert_eq!((record.isolation.as_deref(), record.runners), (Some("strict"), Some(1)));
+        assert_eq!(record.softnet, Some(runtime == RuntimeId::Tart));
+        world.forge().queue(0);
+        world.stop_clean().await;
+    }
+}
+
+// testAPlainLinuxImageIsRefused
+async fn a_linux_image_without_its_label_gets_no_steps(mode: Mode) {
+    let setup = Setup::new(mode).tart("runtimes: {default: tart}\nimage: base\nimages: [{name: own, labels: [own]}]");
+    let world = setup.config("max_runners: 1").bitbucket(false).build();
+    world.forge().fake().set_limited_to_one_job(Some(true));
+    world.tart().linux_images.lock().unwrap().insert("own".to_owned());
+    world.engine.start().await.unwrap();
+    world.forge().queue_labeled(&["self-hosted own"]);
+    let is_told = |world: &World| {
+        let alert = world.alert("isolation").unwrap_or_default();
+        alert.starts_with("isolation: strict refuses docker, accounts.main on image own;")
+    };
+    world.until_so("a word about the image", |_| is_told(&world)).await;
+    world.passes(3).await;
+    assert_eq!(world.names(), [""; 0]);
+    // It is another image by now.
+    world.tart().linux_images.lock().unwrap().clear();
+    world.until_one(VmPhase::Ready).await;
+    assert_eq!(world.engine.status().records[0].image.as_deref(), Some("own"));
+    world.forge().queue(0);
+    world.stop_clean().await;
+}
+
+// excludeOutsideRunners: Docker on a Mac serves none of them.
+async fn a_floor_goes_to_a_runtime_that_serves_them(mode: Mode) {
+    let setup = Setup::new(mode).tart("image: base\nruntimes: {default: docker, routes: []}");
+    let world = on_mac(setup.config("min_runners: 1\nmax_runners: 1")).await;
+    let has_one =
+        |status: &kinhin_fleet::FleetStatus| status.records.iter().any(|record| is_ready(record, RuntimeId::Tart));
+    world.until_so("a VM for the floor", has_one).await;
+    world.stop_clean().await;
+}
+
+// OutsideRunnerFleetTests.testUnclonedDiskIsReserved
+async fn a_step_that_is_to_come_keeps_its_disk(mode: Mode) {
+    let setup = Setup::new(mode).tart("runtimes: {default: tart}\nimage: base\ndisk_gb: 40\nreserve: {disk_gb: 20}");
+    let world = setup.config("max_runners: 2").bitbucket(false).build();
+    world.forge().fake().set_limited_to_one_job(Some(true));
+    world.disk_gb.store(90, Ordering::SeqCst);
+    world.engine.start().await.unwrap();
+    world.forge().queue(1);
+    let name = world.until_one(VmPhase::Ready).await;
+    // Its VM is not there yet, so 50 GB of the 90 are free.
+    world.forge().queue(2);
+    let notice = "disk pressure: 50 GB free, a new tart instance needs 40 GB + 20 GB reserve — holding spawns";
+    assert_eq!(world.until_alert("disk").await, notice);
+    assert_eq!(world.names(), [name]);
+    world.disk_gb.store(100, Ordering::SeqCst);
+    world.until_so("a second one", |status| status.records.len() == 2).await;
+    world.forge().queue(0);
+    world.stop_clean().await;
+}
+
+// testAFleetOfOutsideRunnersKeepsNoWarmVMs
+async fn a_warm_vm_is_not_for_a_runner_outside(mode: Mode) {
+    let setup = Setup::new(mode)
+        .tart("runtimes: {default: tart}\nimage: base\nwarm_pool: 1")
+        .config("max_runners: 2");
+    let world = on_mac(setup).await;
+    world.passes(3).await;
+    assert_eq!(world.names(), [""; 0]);
     world.stop_clean().await;
 }

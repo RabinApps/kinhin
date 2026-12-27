@@ -8,7 +8,8 @@
 //! Several strict runners share a macOS VM only, where scripts of `kinhin-bootstrap` part them. In a Linux one those
 //! scripts fail.
 //!
-//! Not here yet, and refused: runners that stay outside their VM.
+//! The runner of some instances stays outside the VM; see [`OutsideRunning`](crate::OutsideRunning).
+//!
 //! [`TartRuntime::image_work`] has what `kinhin-images` makes an image with.
 
 mod cache;
@@ -19,6 +20,7 @@ mod image;
 mod launch;
 mod list;
 mod network;
+mod outside;
 mod owner;
 mod phases;
 mod pins;
@@ -54,7 +56,7 @@ use kinhin_domain::{
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::apple::outside_runner;
+use crate::outside::{Outside, outside_registration};
 use crate::tool::{Tool, says};
 use crate::{Error, Host, Services};
 use launch::Runs;
@@ -133,6 +135,8 @@ pub struct TartRuntime {
     swaps: SwapGate,
     /// The CPU time each VM had used when it was last measured, in seconds. Held only to compare and replace it.
     cpu: Mutex<BTreeMap<InstanceId, (f64, Instant)>>,
+    /// The runners that stay outside the VMs, where there can be some.
+    outside: Outside,
 }
 
 impl TartRuntime {
@@ -146,6 +150,7 @@ impl TartRuntime {
             runs: Runs::new(launcher, settings.state.join("tart-runs")),
             swaps: SwapGate::default(),
             cpu: Mutex::new(BTreeMap::new()),
+            outside: Outside::none(),
             services: common,
             settings,
             naming,
@@ -265,11 +270,13 @@ impl TartRuntime {
         self.vms(cancel).await
     }
 
-    /// Stops the VM and removes it. One that is not there is fine.
-    async fn remove(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+    /// Stops the VM, which has as long as Tart gives it or as `patience` says, and removes it. One that is not there is
+    /// fine.
+    async fn remove(&self, id: &InstanceId, patience: &[&str]) -> Result<(), RuntimeError> {
         let tool = self.tool()?;
         let cancel = CancellationToken::new();
-        let stopped = tool.run(&tool.command(["stop", id.as_str()], COMMAND), &cancel).await;
+        let stop = ["stop", id.as_str()].into_iter().chain(patience.iter().copied());
+        let stopped = tool.run(&tool.command(stop, COMMAND), &cancel).await;
         self.list.invalidate();
         match stopped {
             Ok(result) if result.succeeded() || says(&result, &["not running"]) => {}
@@ -283,6 +290,25 @@ impl TartRuntime {
         let deleted = deleted?;
         if !says(&deleted, GONE) {
             tool.require(deleted, format!("tart delete {id}"))?;
+        }
+        Ok(())
+    }
+
+    /// [`remove`](Self::remove), and what is left of the VM on this Mac. The pin of its host key goes last: until the VM is
+    /// gone, a log that is still followed must not connect without it.
+    async fn remove_vm(&self, id: &InstanceId, patience: &[&str]) -> Result<(), RuntimeError> {
+        self.remove(id, patience).await?;
+        let copy = self.drop_cache_copy(id).await;
+        let leftovers = [
+            ("its copy of the toolchain cache", copy),
+            ("the pinned SSH host key", self.pins.forget(id)),
+            ("the log of its start", self.runs.forget(&*self.host.files, id)),
+        ];
+        for (what, removed) in leftovers {
+            if let Err(error) = removed {
+                let text = format!("removing {what} failed: {error}");
+                self.services.log.warn(id.as_str(), &text);
+            }
         }
         Ok(())
     }
@@ -335,14 +361,12 @@ impl Runtime for TartRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Option<String>, RuntimeError> {
-        let stop = cancel.child_token();
-        let ready = async {
-            let address = self.await_address(id, timeout, &stop).await?;
-            // Before any SSH: the registration, which holds a credential, only goes to the VM that was started here.
-            self.pin_host_key(id, timeout, &stop).await?;
-            Ok(Some(address))
-        };
-        self.unless_it_ends(id, &stop, ready).await
+        // Its VM comes with its first step.
+        if self.outside.of(id).is_some() {
+            return Ok(None);
+        }
+        let address = self.await_pinned(id, timeout, cancel).await?;
+        Ok(Some(address.to_string()))
     }
 
     fn require_verified_connections(&self, id: &InstanceId) {
@@ -357,7 +381,10 @@ impl Runtime for TartRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        self.exec(id, ip, script.expose(), timeout, cancel).await
+        match self.outside.of(id) {
+            Some(outside) => outside.exec(&script, cancel).await,
+            None => self.exec(id, ip, script.expose(), timeout, cancel).await,
+        }
     }
 
     async fn stream_exec(
@@ -369,7 +396,14 @@ impl Runtime for TartRuntime {
         cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
+        if self.outside.of(id).is_some() {
+            return Err(RuntimeError::StreamUnsupported);
+        }
         self.stream(id, ip, script, timeout, cancel, out).await
+    }
+
+    fn keeps_runner_outside(&self, id: &InstanceId) -> bool {
+        self.outside.of(id).is_some()
     }
 
     async fn remove_runner(
@@ -388,17 +422,28 @@ impl Runtime for TartRuntime {
         let ours = vms
             .iter()
             .filter_map(|vm| self.naming.existing_instance_id(&vm.name).ok());
-        Ok(ours.collect())
+        self.outside.and(ours.collect()).await
     }
 
     async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        if let Some(outside) = self.outside.of(id) {
+            return Ok(outside.state().await);
+        }
         let vms = self.vms(&CancellationToken::new()).await?;
         Ok(state_of(&vms, id))
     }
 
     async fn states(&self, ids: &[InstanceId]) -> Result<BTreeMap<InstanceId, InstanceState>, RuntimeError> {
         let vms = self.vms(&CancellationToken::new()).await?;
-        Ok(ids.iter().map(|id| (id.clone(), state_of(&vms, id))).collect())
+        let mut states = BTreeMap::new();
+        for id in ids {
+            let state = match self.outside.of(id) {
+                Some(outside) => outside.state().await,
+                None => state_of(&vms, id),
+            };
+            states.insert(id.clone(), state);
+        }
+        Ok(states)
     }
 
     async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
@@ -408,7 +453,7 @@ impl Runtime for TartRuntime {
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
         let (id, route) = (request.instance, request.route);
         if route.outside_runner {
-            return Err(outside_runner(id, "no script registers it"));
+            return outside_registration(&request);
         }
         let is_shared = request.runner_count > 1;
         let is_parted = is_shared && route.isolation.mode == IsolationMode::Strict;
@@ -462,21 +507,10 @@ impl Runtime for TartRuntime {
         String::from_utf8(text).ok()
     }
 
-    /// The pin of its host key goes last: until the VM is gone, a log that is still followed must not connect without it.
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
-        self.remove(id).await?;
-        let copy = self.drop_cache_copy(id).await;
-        let leftovers = [
-            ("its copy of the toolchain cache", copy),
-            ("the pinned SSH host key", self.pins.forget(id)),
-            ("the log of its start", self.runs.forget(&*self.host.files, id)),
-        ];
-        for (what, removed) in leftovers {
-            if let Err(error) = removed {
-                let text = format!("removing {what} failed: {error}");
-                self.services.log.warn(id.as_str(), &text);
-            }
+        match self.outside.of(id) {
+            Some(outside) => outside.teardown(self.remove_vm(id, &[])).await,
+            None => self.remove_vm(id, &[]).await,
         }
-        Ok(())
     }
 }

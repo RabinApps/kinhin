@@ -7,23 +7,25 @@
 
 use std::fs::{self, File, Permissions};
 use std::io;
-use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use kinhin_core::command::{Command, CommandRunner};
-use kinhin_core::os::{Os as _, SystemOs};
-use rustix::fs::OFlags;
 use rustix::process::{getegid, geteuid};
 use tokio_util::sync::CancellationToken;
 
-use super::empty::{empty_in_place, open_without_links, set_mode};
+use super::empty::{open_folder, set_mode};
 use crate::Error;
-use crate::disk::{make_file_system_arguments, mount_arguments};
+use crate::disk::{image_bytes, make_file_system_arguments, mount_arguments};
 use crate::layout::Layout;
 use crate::mount_table::{Mount, parse};
 use crate::prerequisite::Find;
+use crate::unix::cage::Disks;
+use crate::unix::empty::empty_in_place;
+use crate::unix::host::left_on;
 
 const MAKE_TIME: Duration = Duration::from_mins(2);
 const UNMOUNT_TIME: Duration = Duration::from_mins(1);
@@ -59,15 +61,7 @@ impl Mounts for SystemMounts {
     }
 
     fn left(&self, volume: &str, root: &str) -> io::Result<Option<u64>> {
-        let mounted = match fs::symlink_metadata(volume) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            other => other,
-        };
-        let is_mounted = mounted.and_then(|info| fs::symlink_metadata(root).map(|root| root.dev() != info.dev()));
-        is_mounted.and_then(|is_mounted| {
-            let space = is_mounted.then(|| SystemOs.disk_space(volume.as_ref()));
-            space.map(|space| space.map(|space| space.available)).transpose()
-        })
+        left_on(volume, root)
     }
 }
 
@@ -92,6 +86,43 @@ impl VolumeTools {
             mount: tool("fuse2fs"),
             unmount: tool("fusermount3"),
         }
+    }
+}
+
+/// The disks of the instances of this machine.
+#[derive(Clone)]
+pub struct FuseDisks {
+    /// The programs.
+    pub tools: VolumeTools,
+    /// Runs them.
+    pub runner: Arc<dyn CommandRunner>,
+    /// What is mounted.
+    pub mounts: Arc<dyn Mounts>,
+}
+
+impl FuseDisks {
+    fn of(&self, layout: &Layout) -> Volume {
+        Volume {
+            layout: layout.clone(),
+            tools: self.tools.clone(),
+            runner: Arc::clone(&self.runner),
+            mounts: Arc::clone(&self.mounts),
+        }
+    }
+}
+
+#[async_trait]
+impl Disks for FuseDisks {
+    async fn create(&self, layout: &Layout, limit: u64) -> Result<(), Error> {
+        self.of(layout).create(image_bytes(limit)).await
+    }
+
+    async fn remove(&self, layout: &Layout) -> Result<(), Error> {
+        self.of(layout).remove().await
+    }
+
+    fn left(&self, layout: &Layout) -> io::Result<Option<u64>> {
+        self.mounts.left(&layout.volume(), layout.root())
     }
 }
 
@@ -121,8 +152,7 @@ impl Volume {
         self.run(&self.tools.make, make, "making the runner's disk").await?;
         let volume = self.layout.volume();
         // `fusermount3` mounts only where an ordinary user may write. Nothing of the runner runs yet.
-        let folder = open_without_links(&volume, OFlags::PATH | OFlags::DIRECTORY);
-        let folder = folder.and_then(|folder| set_mode(&folder, OPEN).map(|()| folder))?;
+        let folder = open_folder(&volume).and_then(|folder| set_mode(&folder, OPEN).map(|()| folder))?;
         let mount = mount_arguments(&self.layout);
         // It returns once the disk is mounted and goes on in the background.
         let mounted = self.run(&self.tools.mount, mount, "mounting the runner's disk").await;

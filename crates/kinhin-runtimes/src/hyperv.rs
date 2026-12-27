@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
-use crate::apple::outside_runner;
+use crate::outside::outside_runner;
 use crate::powershell::{OPTIONS, RUN_INPUT, RUN_REQUEST, encode};
 use crate::tool::Tool;
 use crate::{Error, Host, Services};

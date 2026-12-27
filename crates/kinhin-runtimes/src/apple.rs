@@ -4,11 +4,13 @@
 //! Scripts run over `container exec`: there is no SSH and no address. One runtime serves every pool of the config. A route
 //! names its pool, or means the default one.
 //!
-//! Not here yet: the shared toolchain cache, the Docker Hub cache and the build cache of a Docker inside the container, and
-//! runners that stay outside it. An instance that asks for the first or the last of them is refused; the others are
-//! refused in the config.
+//! The runner of some instances stays outside the container; see [`OutsideRunning`](crate::OutsideRunning).
+//!
+//! Not here yet: the shared toolchain cache, the Docker Hub cache and the build cache of a Docker inside the container. An
+//! instance that asks for the first is refused; the others are refused in the config.
 
 mod exec;
+mod outside;
 mod provision;
 mod refusal;
 mod root;
@@ -34,6 +36,7 @@ use kinhin_domain::{
 use tokio_util::sync::CancellationToken;
 
 use crate::firewall::{FirewallImages, init_image};
+use crate::outside::{Outside, outside_registration};
 use crate::tool::{Tool, says};
 use crate::{ContainerNetworks, Error, Host, OrphanSweep, Services};
 
@@ -103,6 +106,8 @@ pub struct AppleContainerRuntime {
     services: Services,
     firewall: FirewallImages,
     cpu: CpuMeter,
+    /// The runners that stay outside the containers, where there can be some.
+    outside: Outside,
 }
 
 impl AppleContainerRuntime {
@@ -116,6 +121,7 @@ impl AppleContainerRuntime {
             services,
             firewall: FirewallImages::new(),
             cpu: CpuMeter::new(),
+            outside: Outside::none(),
         }
     }
 
@@ -245,12 +251,19 @@ impl AppleContainerRuntime {
         let names = self.container_names(all, cancel).await?;
         Ok(names.iter().any(|name| name == id.as_str()))
     }
-}
 
-pub(crate) fn outside_runner(id: &InstanceId, reason: &str) -> RuntimeError {
-    let instance = id.clone();
-    let reason = reason.to_owned();
-    Error::OutsideRunner { instance, reason }.into()
+    /// `--rm` usually got there first, so a container that is not there is fine. Its network goes last, as a container
+    /// holds it.
+    async fn remove_container(&self, id: &InstanceId) -> Result<(), RuntimeError> {
+        let tool = self.tool()?;
+        let cancel = CancellationToken::new();
+        let command = tool.command(["delete", "--force", id.as_str()], COMMAND_TIMEOUT);
+        let result = tool.run(&command, &cancel).await?;
+        if !says(&result, &["no such container", "not found"]) {
+            tool.require(result, format!("container: removing container {id}"))?;
+        }
+        ContainerNetworks::new(tool).remove(id, &cancel).await
+    }
 }
 
 /// Whether an image that `container` lists as `name` is the one that a container of `wanted` starts from.
@@ -289,7 +302,10 @@ impl Runtime for AppleContainerRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Option<String>, RuntimeError> {
-        self.await_running(id, timeout, cancel).await?;
+        // Its container comes with its first step.
+        if self.outside.of(id).is_none() {
+            self.await_running(id, timeout, cancel).await?;
+        }
         Ok(None)
     }
 
@@ -301,7 +317,10 @@ impl Runtime for AppleContainerRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        self.exec(id, script.expose(), timeout, cancel).await
+        match self.outside.of(id) {
+            Some(outside) => outside.exec(&script, cancel).await,
+            None => self.exec(id, script.expose(), timeout, cancel).await,
+        }
     }
 
     async fn stream_exec(
@@ -313,7 +332,14 @@ impl Runtime for AppleContainerRuntime {
         cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
+        if self.outside.of(id).is_some() {
+            return Err(RuntimeError::StreamUnsupported);
+        }
         self.stream(id, script, timeout, cancel, out).await
+    }
+
+    fn keeps_runner_outside(&self, id: &InstanceId) -> bool {
+        self.outside.of(id).is_some()
     }
 
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
@@ -321,7 +347,7 @@ impl Runtime for AppleContainerRuntime {
         let ours = names
             .iter()
             .filter_map(|name| self.naming.existing_instance_id(name).ok());
-        Ok(ours.collect())
+        self.outside.and(ours.collect()).await
     }
 
     async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
@@ -331,6 +357,9 @@ impl Runtime for AppleContainerRuntime {
     /// Asks twice, because `container` names the running containers and all of them, not the state of each. A `--rm`
     /// container that exited is removed, so it is gone.
     async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
+        if let Some(outside) = self.outside.of(id) {
+            return Ok(outside.state().await);
+        }
         let cancel = CancellationToken::new();
         if self.has_container(id, false, &cancel).await? {
             return Ok(InstanceState::Running);
@@ -346,7 +375,7 @@ impl Runtime for AppleContainerRuntime {
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
         let (id, route) = (request.instance, request.route);
         if route.outside_runner {
-            return Err(outside_runner(id, "no script registers it"));
+            return outside_registration(&request);
         }
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
@@ -381,17 +410,11 @@ impl Runtime for AppleContainerRuntime {
         networks.sweep(sweep, self.existing_instance_ids(), &cancel).await
     }
 
-    /// `--rm` usually got there first, so a container that is not there is fine. Its network goes last, as a container
-    /// holds it.
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
-        let tool = self.tool()?;
-        let cancel = CancellationToken::new();
-        let command = tool.command(["delete", "--force", id.as_str()], COMMAND_TIMEOUT);
-        let result = tool.run(&command, &cancel).await?;
-        if !says(&result, &["no such container", "not found"]) {
-            tool.require(result, format!("container: removing container {id}"))?;
+        match self.outside.of(id) {
+            Some(outside) => outside.teardown(self.remove_container(id)).await,
+            None => self.remove_container(id).await,
         }
-        ContainerNetworks::new(tool).remove(id, &cancel).await
     }
 }
 

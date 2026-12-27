@@ -36,7 +36,7 @@ fn main() -> ExitCode {
         let Ok(code) = u8::try_from(code).or(Err(code)).map_err(std::process::exit);
         return ExitCode::from(code);
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     if let Some(command) = kinhin_cli::OutsideCommand::of(env::args_os()) {
         return ExitCode::from(command.run(Process::current()));
     }

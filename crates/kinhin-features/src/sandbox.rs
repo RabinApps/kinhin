@@ -10,7 +10,6 @@
 //! [`settings`]. On a Mac nothing runs without a small program in Swift beside kinhin: see [`MacHelper`].
 
 mod folder;
-mod helper;
 mod launch;
 mod launchd;
 mod limit;
@@ -42,8 +41,8 @@ use tokio::task::spawn_blocking;
 
 pub use folder::RunFolder;
 #[cfg(unix)]
-pub use helper::detach;
-pub use helper::{HELPER_NAME, HELPER_PROTOCOL, HelperError, HelperProcess, MacHelper};
+pub use kinhin_core::macos_helper::detach;
+pub use kinhin_core::macos_helper::{HELPER_NAME, HELPER_PROTOCOL, HelperError, HelperProcess, MacHelper};
 pub(crate) use launch::{PrepareError, Request, Script};
 pub use launchd::LaunchdKeeper;
 pub use limit::SandboxLimit;

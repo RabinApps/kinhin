@@ -32,6 +32,13 @@ pub struct Spec {
     /// What each step runs in. Without it a Tart VM, as in the first versions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment: Option<StepEnvironmentKind>,
+    /// The `tart` command; without it the one on `PATH`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tart_path: Option<String>,
+    /// `tart_home`: where Tart keeps its VMs, when that is not the usual place. The Swift engine does not write it: its
+    /// helper only has the variable `TART_HOME`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tart_home: Option<String>,
     /// The command line tool of the containers; without it the one on `PATH`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container_path: Option<String>,

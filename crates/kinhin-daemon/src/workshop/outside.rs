@@ -1,49 +1,100 @@
-//! The runners that stay outside their containers. Only a Linux host can hold one in with Docker.
+//! The runners that stay outside their guests. A Linux host can hold one in with Docker, and a Mac with Tart and Apple
+//! containers.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kinhin_config::Docker;
+use kinhin_config::{Config, Docker, Reserve};
 use kinhin_core::executable::find;
 use kinhin_core::host;
-use kinhin_domain::{ForgeId, RuntimeId, StepPairings};
-use kinhin_outside::linux::control::{OutsideRunners, Patience};
-use kinhin_outside::linux::links::{or_nowhere, own_link_directory};
-use kinhin_outside::linux::running::InstalledRunners;
-use kinhin_outside::linux::volume::{SystemMounts, VolumeTools};
+use kinhin_domain::{ForgeId, RuntimeId, StepEnvironmentKind, StepPairings};
 use kinhin_outside::systemd::helper_environment;
-use kinhin_runtimes::DockerRuntime;
-use kinhin_runtimes::{HostAgent, OutsideRunning as _, OutsideSteps, agent_folder};
+use kinhin_outside::unix::control::{OutsideRunners, Patience};
+use kinhin_outside::unix::here::Programs;
+use kinhin_outside::unix::links::{or_nowhere, own_link_directory};
+use kinhin_outside::unix::running::InstalledRunners;
+use kinhin_runtimes::{
+    AppleContainerRuntime, DockerRuntime, HostAgent, OutsideRunning as _, OutsideSteps, TartRuntime, agent_folder,
+};
 
 use super::ThisMachine;
+use super::apple::of;
 use super::machine::size;
 
 impl ThisMachine {
     /// `runtime` with them. Also where none is served: one that is there has to be found and removed.
-    pub(super) fn with_outside(&self, runtime: DockerRuntime, docker: &Docker, reserve_disk_gb: u32) -> DockerRuntime {
-        let pairings = &self.pairings;
-        runtime.with_outside(OutsideSteps {
-            runners: Arc::new(self.outside_runners()),
-            is_served: pairings.serves_on(ForgeId::Bitbucket, RuntimeId::Docker, host::OS),
-            disk_gb: docker.disk_gb.map(size),
+    pub(super) fn docker_with_outside(&self, runtime: DockerRuntime, docker: &Docker, reserve: u32) -> DockerRuntime {
+        runtime.with_outside(self.outside_steps(StepEnvironmentKind::Docker, None, docker.disk_gb, reserve))
+    }
+
+    /// As [`docker_with_outside`](Self::docker_with_outside), for the VMs of `config`, whose `tart` is `program`.
+    pub(super) fn tart_with_outside(
+        &self,
+        runtime: TartRuntime,
+        config: &Config,
+        program: Option<PathBuf>,
+    ) -> TartRuntime {
+        let reserve = size(config.reserve.disk_gb);
+        runtime.with_outside(self.outside_steps(StepEnvironmentKind::TartVm, program, config.vm.disk_gb, reserve))
+    }
+
+    /// As [`docker_with_outside`](Self::docker_with_outside), for the containers of `config`.
+    pub(super) fn apple_with_outside(
+        &self,
+        runtime: AppleContainerRuntime,
+        config: Option<&Config>,
+    ) -> AppleContainerRuntime {
+        let reserve = size(
+            config
+                .map_or_else(Reserve::default, |config| config.reserve.clone())
+                .disk_gb,
+        );
+        let disk = of(config).default_pool().disk_gb;
+        runtime.with_outside(self.outside_steps(StepEnvironmentKind::AppleContainer, None, disk, reserve))
+    }
+
+    /// What this machine misses to start one whose steps run in `runtime`, with the command that helps. `tart` is where the
+    /// config says that is.
+    pub(super) async fn outside_prerequisite(&self, runtime: RuntimeId, tart: Option<&Path>) -> Option<String> {
+        let kind = StepEnvironmentKind::ALL.iter().find(|kind| kind.runtime() == runtime)?;
+        let runners = self.outside_runners(*kind, tart.map(Path::to_owned));
+        runners.missing_prerequisite().await
+    }
+
+    fn outside_steps(
+        &self,
+        kind: StepEnvironmentKind,
+        tart: Option<PathBuf>,
+        disk_gb: Option<i64>,
+        reserve_disk_gb: u32,
+    ) -> OutsideSteps {
+        OutsideSteps {
+            runners: Arc::new(self.outside_runners(kind, tart)),
+            is_served: self.pairings.serves_on(ForgeId::Bitbucket, kind.runtime(), host::OS),
+            disk_gb: disk_gb.map(size),
             reserve_disk_gb,
-        })
+        }
     }
 
-    /// What this machine misses to start one, with the command that helps.
-    pub(super) async fn outside_prerequisite(&self) -> Option<String> {
-        self.outside_runners().missing_prerequisite().await
-    }
-
-    fn outside_runners(&self) -> InstalledRunners {
+    fn outside_runners(&self, kind: StepEnvironmentKind, tart: Option<PathBuf>) -> InstalledRunners {
         // What a helper has to know as this process does: how instances are named, and the pairings of a trial.
         let trials = StepPairings::TRIALS.map(|(_, name)| name);
         let switches: Vec<_> = trials.into_iter().chain(["KINHIN_INSTANCE_PREFIX"]).collect();
         let (os, path) = (Arc::clone(&self.os), self.path.clone());
-        let docker = self.docker.clone();
+        let configured = [("docker", self.docker.clone()), ("tart", tart)];
         let find = move |name: &str| {
-            let configured = docker.as_deref().filter(|_| name == "docker");
+            let configured = configured.iter().find(|(program, _)| *program == name);
+            let configured = configured.and_then(|(_, path)| path.as_deref());
             find(&*os, name, configured, path.as_deref(), &[])
+        };
+        let programs = Programs {
+            find: Arc::new(find),
+            commands: Arc::clone(&self.runner),
+            kinhin: self.supervisor.clone(),
+            // Only a helper runs a runner.
+            user: String::new(),
+            os: Arc::clone(&self.os),
+            log: self.log.clone(),
         };
         let runtime_directory = self.environment.get("XDG_RUNTIME_DIR").map(String::as_str);
         let systemctl = PathBuf::from("systemctl");
@@ -52,21 +103,24 @@ impl ThisMachine {
             link_directory: or_nowhere(own_link_directory(runtime_directory), &self.log),
             naming: self.naming.clone(),
             cli: self.supervisor.to_string_lossy().into_owned(),
-            systemd_run: find("systemd-run"),
-            systemctl: find("systemctl").unwrap_or(systemctl),
+            systemd_run: (programs.find)("systemd-run"),
+            systemctl: (programs.find)("systemctl").unwrap_or(systemctl),
             environment: helper_environment(self.environment.clone(), &switches),
-            volume: VolumeTools::of_machine(&find),
-            mounts: Arc::new(SystemMounts),
+            disks: programs.disks(),
+            reaper: programs.reaper(),
             commands: Arc::clone(&self.runner),
             os: Arc::clone(&self.os),
             log: self.log.clone(),
             redactor: Arc::clone(&self.redactor),
             patience: Patience::default(),
         };
+        let program = agent_folder(&self.support, HostAgent::Bitbucket);
+        let folder = program.clone();
         InstalledRunners {
             runners,
-            find: Arc::new(find),
-            program: agent_folder(&self.support, HostAgent::Bitbucket),
+            kind,
+            lacks: Arc::new(move || programs.lacks(kind, &folder)),
+            program,
         }
     }
 }

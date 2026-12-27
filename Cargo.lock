@@ -1452,11 +1452,13 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "futures-util",
+ "jiff",
  "kinhin-core",
  "kinhin-domain",
  "kinhin-runtimes",
  "kinhin-testkit",
  "landlock",
+ "plist",
  "proptest",
  "rustix",
  "serde",
@@ -1757,6 +1759,7 @@ dependencies = [
  "base64 0.23.1",
  "indexmap",
  "quick-xml",
+ "serde",
  "time",
 ]
 

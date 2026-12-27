@@ -31,10 +31,8 @@ tokio = { workspace = true, features = ["io-util", "net", "signal"] }
 tokio-util = { workspace = true, features = ["rt"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["fs"] }
-
-[target.'cfg(target_os = "linux")'.dependencies]
 kinhin-outside.workspace = true
+rustix = { workspace = true, features = ["fs"] }
 
 [target.'cfg(windows)'.dependencies]
 interprocess.workspace = true

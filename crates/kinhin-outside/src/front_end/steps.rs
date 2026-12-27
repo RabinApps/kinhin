@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kinhin_domain::{StepFrontEnd, StepPairing, StepSystem};
+use kinhin_domain::{StepEnvironmentKind, StepFrontEnd, StepPairing, StepSystem};
 use tokio::sync::watch;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
@@ -113,6 +113,7 @@ impl Inner {
             end_boot(state.live.take());
             state.live = Some(Boot {
                 name,
+                has_build: shares.iter().any(|share| share.name == "build"),
                 cancel: cancel.clone(),
                 result,
             });
@@ -159,13 +160,22 @@ impl Inner {
             .collect();
         let admit = |system| self.admit(system);
         let guest = environment.start(&mounts, &admit, cancel).await?;
-        // Before anything of the step runs in it, so its answers are still those of the image.
-        let prepared = environment.exec(&preparation(), None, PREPARE_TIME, cancel).await?;
-        if !prepared.succeeded() {
-            let said: String = prepared.stderr.trim().chars().take(EXCERPT).collect();
-            return Err(self.unavailable(format!("preparing the Linux VM failed: {said}")));
+        if guest.system == StepSystem::Linux {
+            self.prepare_linux(cancel).await?;
         }
         Ok(guest)
+    }
+
+    /// Before anything of the step runs in the guest, so its answers are still those of the image.
+    async fn prepare_linux(&self, cancel: &CancellationToken) -> Result<(), Error> {
+        let environment = &self.parts.environment;
+        let script = preparation(environment.mount_commands(StepSystem::Linux));
+        let prepared = environment.exec(&script, None, PREPARE_TIME, cancel).await?;
+        if prepared.succeeded() {
+            return Ok(());
+        }
+        let said: String = prepared.stderr.trim().chars().take(EXCERPT).collect();
+        Err(self.unavailable(format!("preparing the Linux VM failed: {said}")))
     }
 
     /// Refuses before anything is made when no system of this environment is served.
@@ -178,8 +188,7 @@ impl Inner {
         }
     }
 
-    /// Whether `strict` serves a step of a guest with `system`, and why not. A macOS guest needs a disk image for its
-    /// clone, which comes with Tart.
+    /// Whether `strict` serves a step of a guest with `system`, and why not.
     fn admit(&self, system: StepSystem) -> Result<(), Error> {
         let environment = self.parts.environment.kind();
         let pairing = StepPairing {
@@ -187,13 +196,24 @@ impl Inner {
             environment,
             system,
         };
-        if system == StepSystem::Linux && self.parts.pairings.serves(pairing) {
+        if self.parts.pairings.serves(pairing) {
             return Ok(());
         }
-        Err(self.unavailable(format!(
-            "kinhin runs strict Bitbucket steps in {}s only once that has passed a live run against Bitbucket",
-            environment.display_name()
-        )))
+        let live = "only once that has passed a live run against Bitbucket";
+        let why = match (environment, system) {
+            // The image decides which one it is.
+            (StepEnvironmentKind::TartVm, StepSystem::MacOs) => {
+                format!("the step's VM is macOS, and kinhin runs strict Bitbucket steps in macOS VMs {live}")
+            }
+            (StepEnvironmentKind::TartVm, StepSystem::Linux) => {
+                format!("the step's VM is Linux, and kinhin runs strict Bitbucket steps in Linux VMs {live}")
+            }
+            _ => format!(
+                "kinhin runs strict Bitbucket steps in {}s {live}",
+                environment.display_name()
+            ),
+        };
+        Err(self.unavailable(why))
     }
 
     /// Why the step must not go on.

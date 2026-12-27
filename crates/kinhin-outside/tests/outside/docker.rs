@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{instance, log, logged};
 
 /// Says one piece and ends with 3, or is cancelled.
-struct Bytes(Arc<Mutex<Vec<String>>>);
+pub(crate) struct Bytes(pub(crate) Arc<Mutex<Vec<String>>>);
 
 #[async_trait]
 impl ByteRunner for Bytes {
@@ -42,7 +42,7 @@ impl ByteRunner for Bytes {
 }
 
 #[derive(Default)]
-struct Printed(Mutex<Vec<u8>>);
+pub(crate) struct Printed(pub(crate) Mutex<Vec<u8>>);
 
 #[async_trait]
 impl StepOutput for Printed {
@@ -117,18 +117,18 @@ impl Bench {
 }
 
 #[cfg(unix)]
-fn make_executable(path: &Path) {
+pub(crate) fn make_executable(path: &Path) {
     use std::os::unix::fs::PermissionsExt as _;
     std::fs::write(path, "").unwrap();
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[cfg(windows)]
-fn make_executable(path: &Path) {
+pub(crate) fn make_executable(path: &Path) {
     std::fs::write(path, "").unwrap();
 }
 
-fn mount(name: &str, host_path: &str) -> StepMount {
+pub(crate) fn mount(name: &str, host_path: &str) -> StepMount {
     StepMount {
         name: name.to_owned(),
         host_path: host_path.to_owned(),

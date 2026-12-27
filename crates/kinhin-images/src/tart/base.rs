@@ -1,5 +1,7 @@
 //! What an image for Tart is made from. `TartBaseImage.swift` and `ImagePreparer+BakedDigest.swift`.
 
+use kinhin_domain::HostOs;
+
 /// Cirrus Labs publishes images for Tart with macOS and with Linux. Each has a user `admin` whom kinhin can reach.
 const REPOSITORY: &str = "ghcr.io/cirruslabs/";
 /// The base when the config names none.
@@ -50,6 +52,18 @@ impl TartBase {
         })
     }
 
+    /// The system in it, when it is one that Cirrus Labs publishes.
+    #[must_use]
+    pub fn system(&self) -> Option<HostOs> {
+        let name = self.reference.strip_prefix(REPOSITORY)?.strip_suffix(":latest")?;
+        let system = if LINUX.contains(&name) {
+            HostOs::Linux
+        } else {
+            HostOs::MacOs
+        };
+        is_published(name).then_some(system)
+    }
+
     /// Whether the same name can be another image tomorrow: `isMutableTag` in Swift.
     #[must_use]
     pub fn drifts(&self) -> bool {
@@ -90,6 +104,25 @@ fn untagged(reference: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_system_of_a_published_image_is_known() {
+        for (name, system) in [
+            (None, Some(HostOs::MacOs)),
+            (
+                Some("ghcr.io/cirruslabs/macos-sonoma-xcode:latest"),
+                Some(HostOs::MacOs),
+            ),
+            (Some("ubuntu"), Some(HostOs::Linux)),
+            (Some("ghcr.io/cirruslabs/fedora:latest@sha256:aa"), Some(HostOs::Linux)),
+            (Some("ghcr.io/cirruslabs/macos-sonoma-xcode:16"), None),
+            (Some("ghcr.io/cirruslabs/other:latest"), None),
+            (Some("ghcr.io/me/ubuntu:latest"), None),
+            (Some("my-vm"), None),
+        ] {
+            assert_eq!(TartBase::configured(name).system(), system, "{name:?}");
+        }
+    }
 
     // TartBaseImageTests
     #[test]

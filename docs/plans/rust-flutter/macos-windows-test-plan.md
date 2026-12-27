@@ -225,9 +225,11 @@ Not ported to Rust yet, so without a Rust check: the `xcode` profile, `inspect_t
 | M64 | + | `container system start --enable-kernel-install`, then `scripts/rust/container-test.sh` | Create, run, stop and remove work; nothing stays | Script. CI has only stand-ins | Ready |
 | M65 | + | A real job in Apple container, `shared` and then `strict` | Green; the container is gone | Hand. First make the image with the Rust `kinhin image prepare --container` | Ready, debug build |
 | M66 | − | From a `strict` container, reach the Mac, the LAN, another container and the internet | Only the internet and the forge answer | Script, same as M64; Hand | Ready |
-| M67 | − | `docker: true` cache, `scale_set` with pools, Bitbucket with `strict`; macOS 15; service stopped | Each is refused with its reason | CI, stand-in; Hand | Ready |
+| M67 | − | `docker: true` cache, `scale_set` with pools; macOS 15; service stopped | Each is refused with its reason | CI, stand-in; Hand | Ready |
 | M68 | − | A config with `tart:` and the Rust daemon on Linux or Windows | Refused by name; nothing starts | CI; Hand | Refused |
 | M69 | + | A macOS and a Linux job in a Tart VM with the Swift engine | Green; the VM is gone. The same check applies to Rust, with the image that Swift made | Script: `scripts/e2e.sh` in `e2e.yml` | Rust: tried, [5.13](#513-results-of-tart-and-apple-container-with-the-rust-engine); Swift blocked by B7 |
+| M78 | + | Bitbucket with the default `strict` and the Rust engine: three steps, one that fails and one that is stopped, in a macOS VM, a Linux VM and an Apple container | Each step has a new VM or container and finds nothing of the one before; the result and the output are on Bitbucket; no VM, disk (`hdiutil info`) or process of the runner stays | CI, stand-in; Hand | Ready, never tried |
+| M79 | − | During such a step: end the daemon, end the helper with `kill -9`, fill the disk, remove Softnet | A new daemon goes on with the step; what a dead helper left is removed; a full disk fails the step; `kinhin doctor` names what is missing | CI, stand-in; Hand | Ready, never tried |
 | M70 | − | Delete a running VM by hand; ask for a third macOS VM | The job is reported as lost; the third waits, because Apple allows two | Script, Swift engine | As M69 |
 
 ### 5.10 Strict jobs, Docker and host mode

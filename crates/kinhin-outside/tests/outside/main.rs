@@ -2,16 +2,23 @@
 //! every system. No test needs bubblewrap, Docker, root or the network.
 #![cfg(test)]
 
+mod apple;
 mod broker;
 mod docker;
 mod files;
 mod front_end;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(unix)]
+mod mac;
 mod prerequisite;
 mod protocol;
 mod sandbox;
+mod seatbelt;
+mod tart;
 mod tunnel;
+#[cfg(unix)]
+mod unix;
 
 use std::sync::Arc;
 

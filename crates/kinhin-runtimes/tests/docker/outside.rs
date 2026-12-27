@@ -8,7 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_domain::{
     HostOs, InstanceId, InstanceState, IsolationMode, LinuxPlatform, RegistrationRequest, RepoRoute, Runtime,
-    RuntimeError, Secret, ShellResult,
+    RuntimeError, Secret, ShellResult, StepEnvironmentKind,
 };
 use kinhin_runtimes::{
     ContainerSandbox, DockerRuntime, DockerSettings, HOST_GUEST_JOBS, OutsidePlan, OutsideRunning, OutsideSteps,
@@ -30,11 +30,21 @@ struct State {
     is_unreadable: bool,
 }
 
+/// Runners outside that live in memory, for every runtime.
 #[derive(Default)]
-struct FakeOutside(Mutex<State>);
+pub struct FakeOutside(Mutex<State>);
 
 impl FakeOutside {
-    fn events(&self) -> Vec<String> {
+    pub fn plans(&self) -> Vec<OutsidePlan> {
+        self.0.lock().unwrap().plans.clone()
+    }
+
+    /// Has [`missing_prerequisite`](OutsideRunning::missing_prerequisite) say this.
+    pub fn lacks(&self, what: &str) {
+        self.0.lock().unwrap().missing = Some(what.to_owned());
+    }
+
+    pub fn events(&self) -> Vec<String> {
         std::mem::take(&mut self.0.lock().unwrap().events)
     }
 
@@ -109,8 +119,8 @@ impl OutsideRunning for FakeOutside {
     }
 }
 
-/// Docker with runners outside, whose pairing is served or not.
-fn outside(bench: &Bench, is_served: bool) -> (DockerRuntime, Arc<FakeOutside>) {
+/// Runners outside for a runtime, whose pairing is served or not.
+pub fn steps(is_served: bool) -> (OutsideSteps, Arc<FakeOutside>) {
     let runners = Arc::new(FakeOutside::default());
     let steps = OutsideSteps {
         runners: runners.clone(),
@@ -118,10 +128,66 @@ fn outside(bench: &Bench, is_served: bool) -> (DockerRuntime, Arc<FakeOutside>) 
         disk_gb: Some(2),
         reserve_disk_gb: 20,
     };
+    (steps, runners)
+}
+
+/// Docker with them.
+fn outside(bench: &Bench, is_served: bool) -> (DockerRuntime, Arc<FakeOutside>) {
+    let (steps, runners) = steps(is_served);
     (bench.runtime().with_outside(steps), runners)
 }
 
-fn outside_route() -> RepoRoute {
+/// What a runtime other than Docker does for an instance that keeps its runner outside, from its registration to its end.
+/// `put_guest` makes the guest of a step, which has to be gone afterwards.
+pub async fn lives_outside(runtime: &dyn Runtime, runners: &FakeOutside, put_guest: impl Fn()) {
+    let (one, cancel) = (id("kinhin-1"), CancellationToken::new());
+    runtime.provision(&one, &outside_route(), &cancel).await.unwrap();
+    assert_eq!(runners.events(), ["prepare kinhin-1"]);
+    assert_eq!(runtime.await_ready(&one, Duration::ZERO, &cancel).await.unwrap(), None);
+    assert!(runtime.keeps_runner_outside(&one) && !runtime.keeps_runner_outside(&id("kinhin-2")));
+    assert_eq!(runtime.state(&one).await.unwrap(), InstanceState::Stopped);
+
+    let forge = FakeForge::gitea();
+    let tokens = BTreeMap::from([("kinhin-1".to_owned(), Secret::new("a|b|secret".to_owned()))]);
+    let (token, route) = (Secret::new(String::new()), outside_route());
+    let request = RegistrationRequest {
+        forge: &forge,
+        token: &token,
+        runner_tokens: &tokens,
+        instance: &one,
+        runner_count: 1,
+        route: &route,
+        labels: None,
+    };
+    let script = runtime.registration_script(request).await.unwrap();
+    let exec = |script| runtime.exec_registration(&one, None, script, Duration::from_secs(5), &cancel);
+    exec(script).await.unwrap();
+    assert_eq!(runners.events(), ["start kinhin-1 kinhin-1 a|b|secret"]);
+    assert_eq!(runtime.state(&one).await.unwrap(), InstanceState::Running);
+    let states = runtime.states(&[one.clone(), id("kinhin-9")]).await.unwrap();
+    let states: Vec<_> = states.into_values().collect();
+    assert_eq!(states, [InstanceState::Running, InstanceState::Gone]);
+    let said = exec(Secret::new(HOST_GUEST_JOBS.to_owned())).await.unwrap().stdout;
+    assert!(said.contains("Completing step with result"), "{said}");
+    let live = runtime.stream_exec(&one, None, "tail", Duration::ZERO, &cancel, &|_: &str| {});
+    assert!(matches!(live.await, Err(RuntimeError::StreamUnsupported)));
+
+    // It is listed once, with and without a step.
+    assert_eq!(
+        runtime.existing_instance_ids().await.unwrap(),
+        std::slice::from_ref(&one)
+    );
+    put_guest();
+    assert_eq!(
+        runtime.existing_instance_ids().await.unwrap(),
+        std::slice::from_ref(&one)
+    );
+    runtime.teardown(&one).await.unwrap();
+    assert_eq!(runners.events(), ["stop kinhin-1", "remove kinhin-1"]);
+    assert_eq!(runtime.existing_instance_ids().await.unwrap(), []);
+}
+
+pub fn outside_route() -> RepoRoute {
     RepoRoute {
         outside_runner: true,
         ..route(IsolationMode::Strict)
@@ -157,14 +223,16 @@ async fn an_instance_is_its_helper_and_not_its_container() {
     provision(&runtime).await.unwrap();
     assert_eq!(bench.docker.verbs(), ["image"], "no container before a step");
     let plan = OutsidePlan {
+        environment: StepEnvironmentKind::Docker,
         image: "img".to_owned(),
         cpus: 3,
         memory_gb: 6,
         disk_gb: Some(2),
         reserve_disk_gb: 20,
         boot_timeout: Duration::from_secs(30),
-        docker: bench.settings.binary.clone().unwrap(),
-        platform: LinuxPlatform::Arm64.into(),
+        tool: bench.settings.binary.clone().unwrap(),
+        tart_home: None,
+        platform: Some(LinuxPlatform::Arm64.into()),
         sandbox: Some(ContainerSandbox::GVisor),
     };
     assert_eq!(runners.0.lock().unwrap().plans, [plan]);

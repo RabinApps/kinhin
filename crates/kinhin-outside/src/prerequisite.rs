@@ -1,6 +1,8 @@
-//! What a machine needs before it can hold a runner outside its containers. `missingDockerPrerequisite`.
+//! What a machine needs before it can hold a runner outside its guests. `OutsideRunning.swift`.
 
 use std::path::PathBuf;
+
+use kinhin_domain::StepEnvironmentKind;
 
 /// Finds a program by its name.
 pub type Find = dyn Fn(&str) -> Option<PathBuf> + Send + Sync;
@@ -54,6 +56,50 @@ pub fn missing(machine: &Machine<'_>) -> Option<String> {
     }
     (!machine.has_runner)
         .then(|| "the Bitbucket runner is not installed on this host: kinhin setup repair host-agent".to_owned())
+}
+
+/// The Bitbucket runner on a Mac.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MacRunner {
+    /// It is installed at this place, with its JDK.
+    Ready,
+    /// It is not installed.
+    Missing,
+    /// It is there without its JDK. The repair leaves one alone that is there.
+    WithoutJdk,
+}
+
+/// What is missing to run the steps of the runner in `program`, which is `runner`, in guests of the kind `steps` on this Mac,
+/// with the command that helps; `None` when all is there.
+#[must_use]
+pub fn missing_on_mac(steps: StepEnvironmentKind, find: &Find, runner: MacRunner, program: &str) -> Option<String> {
+    const TART: &str = "is not installed: kinhin setup repair tart";
+    let lacks = |tool: &str| find(tool).is_none();
+    match steps {
+        StepEnvironmentKind::TartVm if lacks("tart") => return Some(format!("tart {TART}")),
+        // Without it no strict VM starts.
+        StepEnvironmentKind::TartVm if lacks("softnet") => return Some(format!("Softnet {TART}")),
+        StepEnvironmentKind::AppleContainer if lacks("container") => {
+            let text = "the Apple container CLI is not installed: brew install container && container system start \
+                        --enable-kernel-install";
+            return Some(text.to_owned());
+        }
+        StepEnvironmentKind::Docker => {
+            let text = "strict Bitbucket steps run in Docker containers only on a Linux host: on a Mac every container \
+                        shares one VM";
+            return Some(text.to_owned());
+        }
+        StepEnvironmentKind::TartVm | StepEnvironmentKind::AppleContainer => {}
+    }
+    match runner {
+        MacRunner::Ready => None,
+        MacRunner::Missing => {
+            Some("the Bitbucket runner is not installed on this Mac: kinhin setup repair host-agent".to_owned())
+        }
+        MacRunner::WithoutJdk => Some(format!(
+            "the Bitbucket runner's JDK is missing: delete {program}, then kinhin setup repair host-agent"
+        )),
+    }
 }
 
 /// Whether `/etc/fuse.conf` has a `user_allow_other` line that is not a comment.

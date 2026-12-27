@@ -2,7 +2,7 @@
 //! [`temporary`](Layout::temporary) only, and may not read the spec, the state or the logs. Everything that a guest or the
 //! runner can write is on the instance's own disk, mounted at [`volume`](Layout::volume).
 //!
-//! The names are those of the Swift engine. The paths are text, because they go into arguments and scripts for Linux.
+//! The names are those of the Swift engine. The paths are text, because they go into arguments, rules and scripts.
 
 use kinhin_domain::InstanceId;
 use sha2::{Digest, Sha256};
@@ -102,10 +102,16 @@ impl Layout {
         control = "control";
         /// The FIFO that Java reads its secret from; gone once it has.
         secret_arguments = "control/arguments";
-        /// The files for the sandbox's `/etc`.
+        /// The files for the sandbox's `/etc`, on Linux.
         sandbox_etc = "etc";
-        /// The first process of the runner's sandbox.
+        /// The first process of the runner's sandbox, on Linux.
         sandbox_process = "sandbox.json";
+        /// The profile of the runner's sandbox, on a Mac.
+        profile = "runner.sb";
+        /// On a Mac only the processes of this runner may read the first of these two and not the second.
+        inside_marker = "inside-marker";
+        /// See [`inside_marker`](Layout::inside_marker).
+        outside_marker = "outside-marker";
         /// The FIFO that a systemd unit reads its input from. Not in `control`, which the sandbox can reach.
         start_input = "start-input";
     }

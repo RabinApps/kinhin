@@ -9,6 +9,7 @@ pub mod executable;
 pub mod file_lock;
 pub mod host;
 pub mod log;
+pub mod macos_helper;
 pub mod os;
 pub mod paths;
 pub mod private_file;

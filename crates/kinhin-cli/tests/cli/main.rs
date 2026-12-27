@@ -21,7 +21,7 @@ mod jobs;
 mod live;
 mod mcp;
 mod mobile;
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod outside;
 mod pipeline;
 mod projects;

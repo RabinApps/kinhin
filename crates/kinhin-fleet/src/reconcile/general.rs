@@ -2,7 +2,6 @@
 
 use std::collections::BTreeSet;
 
-use kinhin_domain::RuntimeId;
 use kinhin_plan::placement::{Placed, Placement, Target};
 use kinhin_plan::scale::{IdleKey, Room};
 
@@ -68,8 +67,7 @@ impl Fleet {
 
     /// Whether a runner of `account` could start on `key` now, if there was room. What the plan leaves out is no target.
     fn may_use(&self, account: &str, key: &IdleKey, refusals: &Refusals) -> bool {
-        let pool = key.name().filter(|_| key.on() == RuntimeId::AppleContainer);
-        !refusals.refuse(account, key.on()) && !refusals.refuse_pool(account, pool) && self.has_image(key)
+        !refusals.refuse_in(account, key.on(), key.name()) && self.has_image(key)
     }
 }
 

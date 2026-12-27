@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_core::log::Log;
-use kinhin_domain::{BuildKind, ShellResult, StepEnvironmentKind, StepPairings, StepSystem};
+use kinhin_domain::{BuildKind, ShellResult, StepEnvironmentKind, StepPairing, StepPairings, StepSystem};
 use kinhin_outside::Error;
 use kinhin_outside::broker::Handler;
 use kinhin_outside::disk::{DiskLimit, DiskLook};
@@ -112,6 +112,11 @@ impl StepEnvironment for World {
         Ok(StepGuest { address, system })
     }
 
+    fn mount_commands(&self, system: StepSystem) -> &'static str {
+        assert_eq!(system, StepSystem::Linux);
+        "mounts it\n"
+    }
+
     async fn exec(
         &self,
         script: &str,
@@ -120,7 +125,7 @@ impl StepEnvironment for World {
         cancel: &CancellationToken,
     ) -> Result<ShellResult, Error> {
         let Some(output) = output else {
-            assert!(script.contains("/etc/zshenv"));
+            assert!(script.contains("/etc/zshenv") && script.contains("\nmounts it\n"));
             self.did("ask")?;
             let failed = self.did("ready").is_err();
             return Ok(ShellResult {
@@ -234,6 +239,7 @@ impl Bench {
             limit: DiskLimit {
                 limit: 5 * GB,
                 floor: 10 * GB,
+                environment: StepEnvironmentKind::Docker,
             },
             pairings,
             log: log.clone(),
@@ -343,6 +349,47 @@ async fn a_step_gets_two_environments_one_after_the_other() {
     assert_eq!(bench.ssh(&address, "x").await.unwrap_err(), refused);
     bench.tart("delete a").await.unwrap();
     assert_eq!(bench.ssh("203.0.113.2", "x").await.unwrap_err(), refused);
+}
+
+/// `OutsideRunnerMacGuestTests`: a macOS guest has all that the runner needs but a disk that its clone can use.
+#[tokio::test(start_paused = true)]
+async fn a_mac_clones_on_a_disk_of_its_own() {
+    let bench = Bench::serving(release_pairings());
+    bench.world.state().kind = StepEnvironmentKind::TartVm;
+    bench.world.state().system = StepSystem::MacOs;
+    bench.tart("list --source local -q").await.unwrap();
+    bench.tart("clone image a-clone").await.unwrap();
+    bench.tart("clone image a").await.unwrap();
+    bench.world.events();
+    bench.run("a-clone").await.unwrap();
+    let address = bench.tart("ip a-clone --wait 30").await.unwrap();
+    // Nothing is prepared in it.
+    assert_eq!(bench.world.events(), START[..7]);
+    let build = "/usr/bin/hdiutil create";
+    let ran = async |address: &str| {
+        bench.ssh(address, "git clone").await.unwrap();
+        bench.world.events().concat()
+    };
+    let cloned = ran(&address).await;
+    assert!(
+        cloned.contains(build) && cloned.contains("-c 'git clone' </dev/null"),
+        "{cloned}"
+    );
+
+    // The step itself runs as it is.
+    bench.run("a").await.unwrap();
+    let address = bench.tart("ip a --wait 30").await.unwrap();
+    bench.world.events();
+    assert_eq!(ran(&address).await, "exec /bin/zsh -c 'git clone' </dev/null");
+
+    // Without the folder of the build there is nothing to copy out.
+    bench
+        .tart("run a-clone --no-audio --no-graphics --dir=tmp:/w/tmp")
+        .await
+        .unwrap();
+    let address = bench.tart("ip a-clone --wait 30").await.unwrap();
+    bench.world.events();
+    assert!(!ran(&address).await.contains(build));
 }
 
 #[tokio::test(start_paused = true)]
@@ -466,12 +513,21 @@ async fn only_what_was_tried_live_is_started() {
     let bench = Bench::new();
     bench.world.state().system = StepSystem::MacOs;
     assert_eq!(bench.boot("a").await.unwrap_err(), docker);
-    // A macOS guest needs what only the Swift engine has.
-    let bench = Bench::serving(release_pairings());
-    bench.world.state().kind = StepEnvironmentKind::TartVm;
-    bench.world.state().system = StepSystem::MacOs;
-    let tart = live(&format!("{}s", StepEnvironmentKind::TartVm.display_name()));
-    assert_eq!(bench.boot("a").await.unwrap_err(), tart);
+    // The image of a VM decides which system it has.
+    for (served, system, name) in [
+        (StepPairing::BITBUCKET_LINUX_TART, StepSystem::MacOs, "macOS"),
+        (StepPairing::BITBUCKET_MACOS_TART, StepSystem::Linux, "Linux"),
+    ] {
+        let bench = Bench::serving([served].into_iter().collect());
+        bench.world.state().kind = StepEnvironmentKind::TartVm;
+        bench.world.state().system = system;
+        let why = bench.boot("a").await.unwrap_err();
+        let expected = format!(
+            "the step's VM is {name}, and kinhin runs strict Bitbucket steps in {name} VMs only once that has passed a \
+             live run against Bitbucket"
+        );
+        assert_eq!(why, unavailable(&expected));
+    }
 }
 
 #[tokio::test(start_paused = true)]

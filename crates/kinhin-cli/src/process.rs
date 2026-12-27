@@ -548,13 +548,13 @@ impl Machine {
         })
     }
 
-    /// What looks after a runner outside its containers, and what asks it to end.
-    #[cfg(target_os = "linux")]
+    /// What looks after a runner outside its guests, and what asks it to end.
+    #[cfg(unix)]
     pub(crate) fn outside_helper(
         self,
         arguments: Vec<String>,
-    ) -> Result<(kinhin_daemon::outside::linux::command::HelperProcess, EndRequest), Failure> {
-        use kinhin_daemon::outside::linux::{command::HelperProcess, links::own_link_directory, volume::SystemMounts};
+    ) -> Result<(kinhin_daemon::outside::unix::command::HelperProcess, EndRequest), Failure> {
+        use kinhin_daemon::outside::unix::{command::HelperProcess, here::Programs, links::own_link_directory};
 
         let asked = self.listen_in_terminal()?;
         let path = self.variable("PATH");
@@ -565,7 +565,9 @@ impl Machine {
             arguments,
             cli: (self.executable)().map_err(|error| Failure::new(error.to_string(), RUNTIME))?,
             find: Arc::new(move |name| find(&SystemOs, name, None, search.as_deref(), &[])),
-            mounts: Arc::new(SystemMounts),
+            keeping: Box::new(Programs::keeping),
+            os: host::OS,
+            user: self.variable("USER").unwrap_or_default().to_string_lossy().into_owned(),
             path,
             link_directory: own_link_directory(runtime_directory),
             naming: self.naming()?,

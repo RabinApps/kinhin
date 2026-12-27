@@ -9,12 +9,62 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_domain::{ShellResult, StepEnvironmentKind, StepSystem};
+use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::Error;
 use crate::disk::DiskLook;
 use crate::frame::Stream;
 use crate::request::Share;
+
+/// How long an image may be away: `kinhin image prepare` replaces it in another process.
+const IMAGE_TIME: Duration = Duration::from_mins(2);
+/// Between two looks at something that is not there yet.
+const LOOK_PAUSE: Duration = Duration::from_secs(1);
+
+/// The time that a look at something repeats in.
+pub(crate) struct Window {
+    since: Instant,
+    length: Duration,
+}
+
+impl Window {
+    /// One of `length` that begins now.
+    pub(crate) fn new(length: Duration) -> Self {
+        let since = Instant::now();
+        Self { since, length }
+    }
+
+    /// The one in which an image has to come back.
+    pub(crate) fn of_image() -> Self {
+        Self::new(IMAGE_TIME)
+    }
+
+    /// Waits for the next look. `false` at once when the time is over.
+    ///
+    /// # Errors
+    /// [`Error::Cancelled`].
+    pub(crate) async fn goes_on(&self, cancel: &CancellationToken) -> Result<bool, Error> {
+        if self.since.elapsed() >= self.length {
+            return Ok(false);
+        }
+        let paused = cancel.run_until_cancelled(sleep(LOOK_PAUSE)).await;
+        paused.map(|()| true).ok_or(Error::Cancelled)
+    }
+}
+
+/// The addresses of containers, which have none that the runner could reach. No packet goes to these (RFC 5737).
+#[derive(Default)]
+pub(crate) struct Tokens(u8);
+
+impl Tokens {
+    /// Another one than the last. It is never 0 at its end, and one byte is enough: a runner knows only the address of its
+    /// last step.
+    pub(crate) fn next(&mut self) -> Ipv4Addr {
+        self.0 = self.0 % 254 + 1;
+        Ipv4Addr::new(192, 0, 2, self.0)
+    }
+}
 
 /// One folder of this machine that a step's guest gets, to read and write.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +124,12 @@ pub trait StepEnvironment: Send + Sync {
         admit: &Admit<'_>,
         cancel: &CancellationToken,
     ) -> Result<StepGuest, Error>;
+
+    /// Lines of a shell script that a guest with `system` has to run before its folders show below `$shares`. They may call
+    /// `failed` with a reason. Empty where [`start`](Self::start) does it.
+    fn mount_commands(&self, _system: StepSystem) -> &'static str {
+        ""
+    }
 
     /// Feeds `script` to a POSIX shell in it. What it prints goes to `output` as it comes when there is one, and is not
     /// in the result then.

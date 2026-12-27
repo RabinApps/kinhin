@@ -1,6 +1,8 @@
 //! Which system the VMs run, which decides whether several strict runners share one. `refreshGuestKinds` in
 //! `FleetEngine+Isolation.swift`.
 
+use std::collections::BTreeSet;
+
 use kinhin_domain::{HostOs, RuntimeId, VmRecord};
 
 use crate::fleet::Fleet;
@@ -36,7 +38,12 @@ impl Fleet {
         };
         let before = self.systems();
         let mut systems = before.clone();
-        for image in settings.density.vm_images() {
+        // What runs in it also decides whether Bitbucket's runner, which stays outside, fits the image.
+        let has_outside = settings.outside_runtimes().contains(&RuntimeId::Tart);
+        let vms_of = settings.pools.on(RuntimeId::Tart).filter(|_| has_outside);
+        let shared = settings.density.vm_images().iter();
+        let images: BTreeSet<_> = shared.chain(vms_of.map(|pool| &pool.image)).collect();
+        for image in images {
             let system = vms.guest_os(image).await;
             if system == Some(HostOs::Linux) && before.of(image) != system {
                 let text = format!("{image} is a Linux image: strict keeps one runner in each of its VMs");

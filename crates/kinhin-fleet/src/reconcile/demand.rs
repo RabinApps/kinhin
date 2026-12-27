@@ -128,13 +128,14 @@ impl Demand {
                 }
                 let project = places.project_image(account, job).map(IdleKey::image);
                 let key = project.or_else(|| settings.key_for(job, runtime));
-                let Some(key) = key.filter(|_| settings.runs(runtime) && !refusals.refuse(account, runtime)) else {
+                let is_open = |key: &IdleKey| {
+                    // An image for a project is a clone of another.
+                    let name = settings.pools.of(runtime, key.name()).name.as_deref();
+                    settings.runs(runtime) && !refusals.refuse_in(account, runtime, name)
+                };
+                let Some(key) = key.filter(is_open) else {
                     continue;
                 };
-                let container = key.name().filter(|_| runtime == RuntimeId::AppleContainer);
-                if refusals.refuse_pool(account, container) {
-                    continue;
-                }
                 count(by_runtime.entry(runtime).or_default(), job);
                 let by_pool = demand.by_pool.entry(account.clone()).or_default();
                 count(by_pool.entry(key).or_default(), job);

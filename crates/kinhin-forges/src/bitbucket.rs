@@ -16,3 +16,4 @@ mod pipelines_file;
 pub use client::BitbucketClient;
 pub use credentials::BitbucketCredentials;
 pub use forge::{BitbucketForge, BitbucketSettings};
+pub use kinhin_bootstrap::bitbucket_guest_platform;

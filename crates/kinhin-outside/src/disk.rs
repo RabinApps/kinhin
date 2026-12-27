@@ -1,11 +1,13 @@
-//! How much of this machine's disk a step may use. The limit itself is the instance's own disk, an ext4 image that
-//! `fuse2fs` mounts as this user: a write past it fails, however fast or short the step.
+//! How much of this machine's disk a step may use. The limit itself is the instance's own disk, on Linux an ext4 image that
+//! `fuse2fs` mounts as this user and on a Mac one of `hdiutil`: a write past it fails, however fast or short the step.
 //!
 //! What is watched is what that disk cannot answer: that the machine keeps its reserve free, since the image takes its
 //! space as it is written, and that the disk is still mounted, since without it the folders would be on the machine's own
 //! disk.
 
 use std::fmt;
+
+use kinhin_domain::StepEnvironmentKind;
 
 use crate::layout::Layout;
 use crate::spec::Spec;
@@ -23,6 +25,8 @@ pub struct DiskLimit {
     pub limit: u64,
     /// What has to stay free on this machine.
     pub floor: u64,
+    /// What the steps run in, which decides how the machine and the setting are called.
+    pub environment: StepEnvironmentKind,
 }
 
 /// What the machine says about its disks.
@@ -39,6 +43,8 @@ pub struct DiskLook {
 pub enum Excess {
     /// The machine has less free than it has to keep.
     LowSpace {
+        /// How people call the machine.
+        machine: &'static str,
         /// What it has.
         free: u64,
         /// What it has to keep.
@@ -48,6 +54,8 @@ pub enum Excess {
     Unmounted {
         /// Its size.
         limit: u64,
+        /// The key of the config that sets it.
+        setting: &'static str,
     },
     /// What cannot be measured could be any size.
     Unknown(String),
@@ -56,15 +64,15 @@ pub enum Excess {
 impl fmt::Display for Excess {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::LowSpace { free, floor } => write!(
+            Self::LowSpace { machine, free, floor } => write!(
                 formatter,
-                "this Linux host has {} of free disk space, less than the {} to keep (reserve.disk_gb)",
+                "{machine} has {} of free disk space, less than the {} to keep (reserve.disk_gb)",
                 size(*free),
                 size(*floor)
             ),
-            Self::Unmounted { limit } => write!(
+            Self::Unmounted { limit, setting } => write!(
                 formatter,
-                "the step's disk of {} (docker.disk_gb) is no longer mounted",
+                "the step's disk of {} ({setting}) is no longer mounted",
                 size(*limit)
             ),
             Self::Unknown(why) => write!(formatter, "the disk space the step uses cannot be measured: {why}"),
@@ -82,16 +90,34 @@ impl DiskLimit {
         Self {
             limit: gigabytes(spec.disk_gb.unwrap_or(planned)),
             floor: gigabytes(spec.reserve_disk_gb.unwrap_or(DEFAULT_RESERVE_GB)),
+            environment: spec.environment(),
+        }
+    }
+
+    /// How people call the machine.
+    const fn machine(&self) -> &'static str {
+        match self.environment {
+            StepEnvironmentKind::Docker => "this Linux host",
+            StepEnvironmentKind::TartVm | StepEnvironmentKind::AppleContainer => "this Mac",
+        }
+    }
+
+    /// The key of the config that sets the limit.
+    const fn setting(&self) -> &'static str {
+        match self.environment {
+            StepEnvironmentKind::Docker => "docker.disk_gb",
+            StepEnvironmentKind::TartVm => "vm.disk_gb",
+            StepEnvironmentKind::AppleContainer => "container.disk_gb",
         }
     }
 
     /// Why a step must not go on now; `None` when it may.
     #[must_use]
     pub const fn excess(&self, look: DiskLook) -> Option<Excess> {
-        let Self { limit, floor } = *self;
+        let (limit, floor, machine, setting) = (self.limit, self.floor, self.machine(), self.setting());
         match look {
-            DiskLook { free, .. } if free < floor => Some(Excess::LowSpace { free, floor }),
-            DiskLook { left: None, .. } => Some(Excess::Unmounted { limit }),
+            DiskLook { free, .. } if free < floor => Some(Excess::LowSpace { machine, free, floor }),
+            DiskLook { left: None, .. } => Some(Excess::Unmounted { limit, setting }),
             DiskLook { .. } => None,
         }
     }
@@ -103,19 +129,20 @@ impl DiskLimit {
         let is_full = look.left.is_some_and(|left| left < FULL_MARGIN);
         is_full.then(|| {
             format!(
-                "kinhin: the step's folders on this Linux host are full: together they hold at most {} \
-                 (docker.disk_gb)\n",
-                size(self.limit)
+                "kinhin: the step's folders on {} are full: together they hold at most {} ({})\n",
+                self.machine(),
+                size(self.limit),
+                self.setting()
             )
         })
     }
+}
 
-    /// The size of the file system, so that its image never takes more than the limit. The machine's own map of the
-    /// pieces of the file comes on top: ext4 needs one block of 4 KB for 340.
-    #[must_use]
-    pub const fn image_bytes(&self) -> u64 {
-        self.limit.saturating_sub(self.limit / 256 + (1 << 20))
-    }
+/// The size of the file system for a disk that may take `limit` bytes, so that its image never takes more than that. The
+/// machine's own map of the pieces of the file comes on top: ext4 needs one block of 4 KB for 340.
+#[must_use]
+pub const fn image_bytes(limit: u64) -> u64 {
+    limit.saturating_sub(limit / 256 + (1 << 20))
 }
 
 /// The arguments of `mkfs.ext4`. No blocks are kept for root, no journal, which `fuse2fs` cannot write, and nothing for a

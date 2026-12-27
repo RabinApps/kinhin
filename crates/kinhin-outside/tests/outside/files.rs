@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use kinhin_domain::{InstanceNaming, ReferenceDate, StepEnvironmentKind};
-use kinhin_outside::disk::{DiskLimit, DiskLook, Excess, make_file_system_arguments, mount_arguments};
-use kinhin_outside::guest::{preparation, step_command};
+use kinhin_outside::disk::{DiskLimit, DiskLook, Excess, image_bytes, make_file_system_arguments, mount_arguments};
+use kinhin_outside::guest::{clone_command, preparation, step_command};
 use kinhin_outside::layout::Layout;
 use kinhin_outside::mount_table::{Mount, parse};
 use kinhin_outside::process_table::{ProcessIdentity, ProcessStat};
@@ -122,10 +122,22 @@ fn a_step_ends_when_the_disk_cannot_hold_it() {
     assert_eq!(limit.full_message(look(0, Some(1000))).as_deref(), Some(full));
     assert_eq!(limit.full_message(look(0, Some(GB))), None);
     assert_eq!(limit.full_message(look(0, None)), None);
+    for (environment, machine, setting) in [
+        (StepEnvironmentKind::TartVm, "this Mac", "vm.disk_gb"),
+        (StepEnvironmentKind::AppleContainer, "this Mac", "container.disk_gb"),
+    ] {
+        let limit = DiskLimit { environment, ..limit };
+        let full = limit.full_message(look(0, Some(1000))).unwrap();
+        assert!(full.contains(&format!("folders on {machine} are full")) && full.ends_with(&format!("({setting})\n")));
+        let low = limit.excess(look(0, Some(GB))).unwrap().to_string();
+        assert!(low.starts_with(machine), "{low}");
+        let gone = limit.excess(look(9 * GB, None)).unwrap().to_string();
+        assert!(gone.contains(setting), "{gone}");
+    }
     // The image and the map of its pieces stay below the limit.
-    let image = limit.image_bytes();
+    let image = image_bytes(limit.limit);
     assert!(image + image / 340 < 20 * GB && image > 19 * GB);
-    assert_eq!(DiskLimit { limit: 5, floor: 0 }.image_bytes(), 0);
+    assert_eq!(image_bytes(5), 0);
 }
 
 #[test]
@@ -267,21 +279,58 @@ fn a_helper_gets_a_unit_of_its_own_and_little_else() {
 
 #[test]
 fn a_linux_guest_gets_what_macos_has() {
-    let script = preparation();
+    let script = preparation("mounts it\n");
     for part in [
         "for tool in git rsync; do",
-        "shares='/Volumes/My Shared Files'\n",
+        "shares='/Volumes/My Shared Files'\nmounts it\nprintf",
         "line='[ -r /etc/zshenv ] && . /etc/zshenv # kinhin: Atlassian'\\''s runner writes /etc/zshenv'\n",
         "'#!/bin/bash\n# kinhin: a share'\\''s top folder",
         "/usr/local/bin/chmod",
     ] {
         assert!(script.contains(part), "{part}");
     }
-    for name in ["SHARES", "ZSHENV", "CHMOD"] {
+    for name in ["MOUNT", "SHARES", "ZSHENV", "CHMOD"] {
         assert!(!script.contains(&format!("@{name}@")), "{name}");
     }
     assert_eq!(
         step_command("cd 'x' && y"),
         "exec /bin/zsh -c 'cd '\\''x'\\'' && y' </dev/null\n"
     );
+}
+
+/// `OutsideRunnerCloneTests`.
+#[test]
+fn a_clone_goes_through_a_disk_of_the_mac() {
+    let script = clone_command("git clone 'x' .");
+    assert!(script.starts_with("shared='/Volumes/My Shared Files/build'\n"));
+    assert!(
+        script.contains("/bin/zsh -c 'git clone '\\''x'\\'' .' </dev/null\nstatus=$?\n"),
+        "{script}"
+    );
+    let steps = [
+        "hdiutil create",
+        "attach \"$shared\"",
+        "git clone",
+        "hdiutil detach",
+        "/usr/bin/rsync",
+    ];
+    let places = steps.map(|step| script.find(step).unwrap());
+    assert!(places.is_sorted(), "{places:?}");
+    assert!(!script.contains('@'));
+    // Whatever the command has is the command's.
+    assert!(clone_command("echo @BUILD@").contains("-c 'echo @BUILD@'"));
+}
+
+#[test]
+fn a_process_is_the_same_whoever_measured_its_start() {
+    let of = |pid, start_seconds, start_microseconds| ProcessIdentity {
+        pid,
+        start_seconds,
+        start_microseconds,
+    };
+    // `ps` tells no parts of a second, which the Swift engine's helper notes.
+    assert!(of(7, 5, 0).is(&of(7, 5, 123)) && of(7, 5, 123).is(&of(7, 5, 0)) && of(7, 5, 123).is(&of(7, 5, 123)));
+    for other in [of(8, 5, 123), of(7, 6, 123), of(7, 5, 124)] {
+        assert!(!of(7, 5, 123).is(&other), "{other:?}");
+    }
 }

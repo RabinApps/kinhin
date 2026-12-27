@@ -36,10 +36,9 @@ use kinhin_domain::{
 use tokio_util::sync::CancellationToken;
 
 use crate::firewall::FirewallImages;
-use crate::outside::OutsideSteps;
+use crate::outside::{Outside, outside_registration};
 use crate::tool::{Tool, says};
 use crate::{ContainerSandbox, Error, Host, Services};
-use outside::outside_state;
 
 /// The `docker:` settings this runtime uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,7 +87,7 @@ pub struct DockerRuntime {
     /// question, not one for every health check. Held only to copy the answer in or out.
     podman: Mutex<Option<(PathBuf, bool)>>,
     /// The runners that stay outside the containers, where there can be some.
-    outside: Option<OutsideSteps>,
+    outside: Outside,
 }
 
 impl DockerRuntime {
@@ -102,7 +101,7 @@ impl DockerRuntime {
             services,
             firewall: FirewallImages::new(),
             podman: Mutex::new(None),
-            outside: None,
+            outside: Outside::none(),
         }
     }
 
@@ -172,11 +171,6 @@ impl DockerRuntime {
     }
 }
 
-fn outside_runner(id: &InstanceId, reason: &str) -> RuntimeError {
-    let (instance, reason) = (id.clone(), reason.to_owned());
-    Error::OutsideRunner { instance, reason }.into()
-}
-
 /// How long a command may take that only asks or changes something small.
 const COMMAND_TIMEOUT: Duration = Duration::from_mins(2);
 
@@ -206,7 +200,7 @@ impl Runtime for DockerRuntime {
         cancel: &CancellationToken,
     ) -> Result<Option<String>, RuntimeError> {
         // Its container comes with its first step.
-        if self.outside_of(id).is_none() {
+        if self.outside.of(id).is_none() {
             self.await_running(id, timeout, cancel).await?;
         }
         Ok(None)
@@ -220,8 +214,8 @@ impl Runtime for DockerRuntime {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<ShellResult, RuntimeError> {
-        match self.outside_of(id) {
-            Some(runners) => Self::exec_outside(runners, id, &script, cancel).await,
+        match self.outside.of(id) {
+            Some(outside) => outside.exec(&script, cancel).await,
             None => self.exec(id, script.expose(), timeout, cancel).await,
         }
     }
@@ -235,25 +229,22 @@ impl Runtime for DockerRuntime {
         cancel: &CancellationToken,
         out: &dyn OutputSink,
     ) -> Result<(), RuntimeError> {
-        if self.outside_of(id).is_some() {
+        if self.outside.of(id).is_some() {
             return Err(RuntimeError::StreamUnsupported);
         }
         self.stream(id, script, timeout, cancel, out).await
     }
 
     fn keeps_runner_outside(&self, id: &InstanceId) -> bool {
-        self.outside_of(id).is_some()
+        self.outside.of(id).is_some()
     }
 
     async fn existing_instance_ids(&self) -> Result<Vec<InstanceId>, RuntimeError> {
-        let outside = self.outside_instances().await?;
         let names = self.container_names(true, &CancellationToken::new()).await?;
         let ours = names
             .iter()
-            .filter_map(|name| self.naming.existing_instance_id(name).ok())
-            // One with a runner outside has a container only while a step runs.
-            .filter(|id| !outside.contains(id));
-        Ok(ours.chain(outside.iter().cloned()).collect())
+            .filter_map(|name| self.naming.existing_instance_id(name).ok());
+        self.outside.and(ours.collect()).await
     }
 
     async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {
@@ -263,8 +254,8 @@ impl Runtime for DockerRuntime {
     /// Asks twice, because Docker names the running containers and all of them, not the state of each. A `--rm` container
     /// that exited is removed, so it is gone.
     async fn state(&self, id: &InstanceId) -> Result<InstanceState, RuntimeError> {
-        if let Some(runners) = self.outside_of(id) {
-            return Ok(outside_state(runners, id).await);
+        if let Some(outside) = self.outside.of(id) {
+            return Ok(outside.state().await);
         }
         let cancel = CancellationToken::new();
         if self.has_container(id, false, &cancel).await? {
@@ -281,7 +272,7 @@ impl Runtime for DockerRuntime {
     async fn registration_script(&self, request: RegistrationRequest<'_>) -> Result<Secret<String>, RuntimeError> {
         let (id, route) = (request.instance, request.route);
         if route.outside_runner {
-            return Self::outside_registration(&request);
+            return outside_registration(&request);
         }
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
@@ -295,8 +286,8 @@ impl Runtime for DockerRuntime {
     }
 
     async fn teardown(&self, id: &InstanceId) -> Result<(), RuntimeError> {
-        match self.outside_of(id) {
-            Some(runners) => self.teardown_outside(runners, id).await,
+        match self.outside.of(id) {
+            Some(outside) => outside.teardown(self.remove_container(id)).await,
             None => self.remove_container(id).await,
         }
     }

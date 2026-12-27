@@ -54,7 +54,6 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - No third macOS VM is planned, since macOS runs two. Swift plans it, and shares out the rest of `max_runners` as if it ran.
 - A job goes to the pool that has its labels, and nothing starts for one that no pool can take, also when the only pool with its label is switched off. Swift starts a runner that
   can never take it ([more](05-runtimes-images.md#suspected-bugs-in-the-swift-runtimes)).
-- A strict Bitbucket account gets no Tart VM and no Apple container, because Rust cannot keep its runner outside of them yet.
 - An account that serves many repositories is refused on the host again when a runner registers, not only when the config loads.
 - Healing never removes Docker images, because it cannot tell kinhin's from the user's. Swift removes any unused one after a yes.
 - After a repair healing looks at the setup and the runtimes anew, and forgets the failed starts of the runtime it installed. Swift judges the repair by what it found before.

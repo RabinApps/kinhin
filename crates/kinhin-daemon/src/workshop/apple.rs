@@ -56,7 +56,8 @@ impl ThisMachine {
     /// Runs the containers that `config` describes, or the usual ones, on a machine with `os`. `None` when that is no Mac.
     #[must_use]
     pub fn containers_on(&self, os: HostOs, config: Option<&Config>) -> Option<Arc<dyn Runtime>> {
-        (os == HostOs::MacOs).then(|| -> Arc<dyn Runtime> { Arc::new(self.apple(config)) })
+        (os == HostOs::MacOs)
+            .then(|| -> Arc<dyn Runtime> { Arc::new(self.apple_with_outside(self.apple(config), config)) })
     }
 
     /// The command line tools that have containers and are installed, on a machine with `os`.

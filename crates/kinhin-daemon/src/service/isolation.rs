@@ -1,9 +1,12 @@
 //! What keeps jobs and tasks apart on this machine, looked at for the doctor and for the page about it.
 
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
 use kinhin_config::{Config, Docker, Task};
 use kinhin_core::credentials::Account;
 use kinhin_core::host::{self, HostResources};
-use kinhin_domain::{HostOs, HostSandboxMode, Redactor};
+use kinhin_domain::{HostOs, HostSandboxMode, Redactor, RuntimeId};
 use kinhin_features::sandbox::ProfileReach;
 use kinhin_features::tasks::{DockerSource, MissingSecret, Placement, TaskProblem, placement};
 use kinhin_fleet::{RefusalCode, RefusedAccount, Settings, StrictRefusals, is_one_job_unenforced};
@@ -21,8 +24,10 @@ pub(super) struct OnDisk {
     refused: StrictRefusals,
     /// What the routes to the machine itself ask for, and why nothing starts there.
     host: Option<(HostSandboxMode, Option<String>)>,
-    /// Whether some runner stays outside its Docker containers.
-    has_outside_runners: bool,
+    /// The runtimes that some runner stays outside of.
+    outside_runtimes: BTreeSet<RuntimeId>,
+    /// `tart_path`.
+    tart: Option<PathBuf>,
     has_plain_tokens: bool,
     /// What each task lacks, in the order of the config.
     tasks: Vec<Option<String>>,
@@ -141,10 +146,14 @@ impl Workshop {
             let problem = machine.or(lacks)?;
             Some((task.name.clone(), self.redactor.redact(&problem)))
         });
-        let outside_lacks = self.outside.outside_lacks().await;
+        let mut outside_lacks = BTreeSet::new();
+        for runtime in found.outside_runtimes {
+            // Two runtimes of a Mac can miss the same.
+            outside_lacks.extend(self.outside.outside_lacks(runtime, found.tart.as_deref()).await);
+        }
         IsolationFindings {
             refused: found.refused,
-            outside_lacks: outside_lacks.filter(|_| found.has_outside_runners),
+            outside_lacks,
             host,
             blocked: blocked.collect(),
             sandbox: checks,
@@ -161,7 +170,8 @@ impl Workshop {
         OnDisk {
             refused: self.refused(settings.as_ref()),
             host: uses_host.map(|settings| (settings.host_sandbox(), settings.host_refusal())),
-            has_outside_runners: settings.as_ref().is_some_and(Settings::has_outside_runners),
+            outside_runtimes: settings.as_ref().map(Settings::outside_runtimes).unwrap_or_default(),
+            tart: config.guest.tart_path.as_ref().map(PathBuf::from),
             has_plain_tokens: offers_encryption(&self.credentials),
             tasks: config.tasks.iter().map(|task| self.task_lacks(task)).collect(),
         }

@@ -1,6 +1,7 @@
-//! `OutsideRunnersOnDockerTests`: what a machine lacks.
+//! `OutsideRunnersOnDockerTests` and `OutsideRunningTests`: what a machine lacks.
 
-use kinhin_outside::prerequisite::{Machine, missing};
+use kinhin_domain::StepEnvironmentKind;
+use kinhin_outside::prerequisite::{MacRunner, Machine, missing, missing_on_mac};
 
 /// What a machine lacks that has everything but the programs in `lacks`.
 fn without(lacks: &[&'static str], fuse: Option<&str>, has_landlock: bool, has_runner: bool) -> Option<String> {
@@ -55,4 +56,59 @@ fn the_rest_of_the_machine_is_looked_at_too() {
         without(&[], FUSE, true, false).unwrap(),
         "the Bitbucket runner is not installed on this host: kinhin setup repair host-agent"
     );
+}
+
+#[test]
+fn a_mac_needs_the_runtime_and_the_runner() {
+    use StepEnvironmentKind::{AppleContainer, Docker, TartVm};
+
+    let lacks = |steps, names: &[&'static str], runner| {
+        let names = names.to_vec();
+        missing_on_mac(
+            steps,
+            &move |name| (!names.contains(&name)).then(|| name.into()),
+            runner,
+            "/p",
+        )
+    };
+    let ready = MacRunner::Ready;
+    for (steps, names, why) in [
+        (
+            TartVm,
+            &["tart", "softnet"][..],
+            "tart is not installed: kinhin setup repair tart",
+        ),
+        (
+            TartVm,
+            &["softnet"],
+            "Softnet is not installed: kinhin setup repair tart",
+        ),
+        (
+            AppleContainer,
+            &["container"],
+            "the Apple container CLI is not installed: ",
+        ),
+        (
+            Docker,
+            &[],
+            "strict Bitbucket steps run in Docker containers only on a Linux host",
+        ),
+    ] {
+        let said = lacks(steps, names, ready).unwrap();
+        assert!(said.starts_with(why), "{said}");
+    }
+    for steps in [TartVm, AppleContainer] {
+        assert_eq!(lacks(steps, &[], ready), None);
+        assert_eq!(
+            lacks(steps, &[], MacRunner::Missing).unwrap(),
+            "the Bitbucket runner is not installed on this Mac: kinhin setup repair host-agent"
+        );
+        assert_eq!(
+            lacks(steps, &[], MacRunner::WithoutJdk).unwrap(),
+            "the Bitbucket runner's JDK is missing: delete /p, then kinhin setup repair host-agent"
+        );
+    }
+    // Neither needs what the other one runs on.
+    assert_eq!(lacks(AppleContainer, &["tart", "softnet"], ready), None);
+    assert_eq!(lacks(TartVm, &["container"], ready), None);
 }

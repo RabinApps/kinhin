@@ -172,7 +172,7 @@ fn what_strict_refuses_is_not_ready() {
 #[test]
 fn what_strict_bitbucket_jobs_wait_for_is_named() {
     let found = IsolationFindings {
-        outside_lacks: Some("socat is not installed".to_owned()),
+        outside_lacks: ["socat is not installed".to_owned()].into(),
         ..IsolationFindings::default()
     };
     let warnings = report_on("", found).security.unwrap().warnings;

@@ -30,7 +30,8 @@ impl VmPhases for TartRuntime {
     ) -> Result<String, RuntimeError> {
         let stop = cancel.child_token();
         let address = self.await_address(id, timeout, &stop);
-        self.unless_it_ends(id, &stop, address).await
+        let address = self.unless_it_ends(id, &stop, address).await;
+        address.map(|address| address.to_string())
     }
 
     async fn stop(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {

@@ -16,6 +16,7 @@ use kinhin_domain::{InstanceId, InstanceNaming, IsolationPolicy, Runtime as _, R
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
+use super::cache::share_arguments;
 use super::provision::{CLONE, pause};
 use super::prune::LAST_PULL;
 use super::{COMMAND, TartRuntime};
@@ -232,8 +233,8 @@ impl ImageWork<'_> {
             tart.note("sharing the toolchain cache", Err(error));
             None
         });
-        tart.boot(self.tool.program(), id, &network, share.as_deref(), cancel)
-            .await
+        let shares: Vec<_> = share.iter().flat_map(|share| share_arguments(share)).collect();
+        tart.boot(self.tool.program(), id, &network, &shares, cancel).await
     }
 
     /// Waits for the scratch VM, lets the key of kinhin in and passwords out, and pins its host key. Returns its address, and
@@ -262,7 +263,8 @@ impl ImageWork<'_> {
     async fn address(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<String, RuntimeError> {
         let stop = cancel.child_token();
         let address = self.tart.await_address(id, ADDRESS, &stop);
-        self.tart.unless_it_ends(id, &stop, address).await
+        let address = self.tart.unless_it_ends(id, &stop, address).await;
+        address.map(|address| address.to_string())
     }
 
     async fn install_key(
