@@ -1624,6 +1624,12 @@
               ]
             }
           },
+          "eta": {
+            "enabled": true,
+            "lookback_days": -3,
+            "max_samples": -3,
+            "min_samples": -3
+          },
           "healing": {
             "ai": "auto",
             "auto": "safe",
@@ -2145,6 +2151,18 @@
                 "text / \"quoted\" 🦀"
               ]
             }
+          },
+          "eta": {
+            "enabled": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "lookback_days": -3,
+            "max_samples": -3,
+            "min_samples": -3
           },
           "healing": {
             "ai": "value-from-the-future",
@@ -2751,6 +2769,12 @@
                 "text / \"quoted\" 🦀"
               ]
             }
+          },
+          "eta": {
+            "enabled": true,
+            "lookback_days": -3,
+            "max_samples": -3,
+            "min_samples": -3
           },
           "healing": {
             "ai": "value-from-the-future",
@@ -3431,6 +3455,12 @@
             ]
           }
         },
+        "eta": {
+          "enabled": true,
+          "lookback_days": -3,
+          "max_samples": -3,
+          "min_samples": -3
+        },
         "healing": {
           "ai": "auto",
           "auto": "safe",
@@ -3948,6 +3978,18 @@
               "text / \"quoted\" 🦀"
             ]
           }
+        },
+        "eta": {
+          "enabled": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "lookback_days": -3,
+          "max_samples": -3,
+          "min_samples": -3
         },
         "healing": {
           "ai": "value-from-the-future",
@@ -4544,6 +4586,12 @@
               "text / \"quoted\" 🦀"
             ]
           }
+        },
+        "eta": {
+          "enabled": true,
+          "lookback_days": -3,
+          "max_samples": -3,
+          "min_samples": -3
         },
         "healing": {
           "ai": "value-from-the-future",

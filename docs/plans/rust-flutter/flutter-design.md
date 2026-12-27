@@ -49,7 +49,7 @@ drawings, not vendor logos, and always stand beside the runtime's name, so scree
 penguin.
 
 **Queue ETA.** Taken from [PR 283](https://github.com/RabinApps/kinhin/pull/283) (engine, CLI, RPC) and [PR 284](https://github.com/RabinApps/kinhin/pull/284) (the SwiftUI card). Both are
-open drafts against `develop`; if their wording changes before they merge, these frames follow it.
+merged into `develop`.
 
 - **Card:** under the queue summary. Four states: ready (time to clear the queue, mean and median, job slots, confidence), building samples, store empty, off.
   With an empty queue, ready says "Queue is empty — nothing to clear". It is left out when the daemon has no `eta_status`.

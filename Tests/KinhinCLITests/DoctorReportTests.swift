@@ -494,6 +494,16 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertTrue(text.contains("capacity:   up to"), text)
     }
 
+    func testATimedOutTartIsNotToldToReinstall() async {
+        let report = await builder(config: Self.config(), tartHealth: .timedOut).build()
+        XCTAssertEqual(report.tart.state, "timedOut")
+        XCTAssertFalse(report.tart.ok)
+        XCTAssertEqual(report.tart.repairCommands, [])
+        let text = report.plainText(on: .macOS)
+        XCTAssertTrue(text.contains("tart:       NO ANSWER ✗"), text)
+        XCTAssertFalse(text.contains("tart fix"), text)
+    }
+
     // MARK: - Config detail lines (human output only)
 
     func testPlainTextCarriesTheConfigDetailLines() async {

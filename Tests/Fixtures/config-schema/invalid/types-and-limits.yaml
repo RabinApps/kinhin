@@ -27,3 +27,12 @@ healing: {ai: ollama}
 ---
 accounts: [{name: github, forge: github, scope: acme/widgets}]
 alerts: {enabled: yes}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+eta: {lookback_days: 0}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+eta: {max_samples: 10001}
+---
+accounts: [{name: github, forge: github, scope: acme/widgets}]
+eta: {min_samples: 501}

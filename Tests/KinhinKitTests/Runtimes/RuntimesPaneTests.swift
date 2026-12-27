@@ -309,7 +309,8 @@ final class RuntimesPaneTests: XCTestCase {
             loadHealth: true,
             tartHealth: nil,  // no injection: real probe against the configured binary
             containerHealth: { .ready },
-            dockerHealth: { .ready }
+            dockerHealth: { .ready },
+            shell: PatientShell()
         )
         let tart = try XCTUnwrap(vm.pools.first { $0.runtime == .tart })
         XCTAssertEqual(tart.health, .ready)

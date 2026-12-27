@@ -46,6 +46,12 @@ final class ConfigUnknownKeysTests: XCTestCase {
         XCTAssertTrue(why.contains("did you mean 'vm.cpu'?"), why)
     }
 
+    func testETATypoNamesThePath() {
+        let why = invalidMessage("\(Self.account)\neta: {enable: true}\n")
+        XCTAssertTrue(why.contains("unknown key 'eta.enable'"), why)
+        XCTAssertTrue(why.contains("did you mean 'eta.enabled'?"), why)
+    }
+
     func testListItemsAreCheckedWithTheirIndex() {
         let yaml = """
             accounts:

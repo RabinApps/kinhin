@@ -34,16 +34,20 @@ public struct PipelineStep: Codable, Sendable, Equatable {
     /// Where the forge keeps this step's own output (opaque to everything but
     /// that forge); nil when the output is only available per job, or at all.
     public let logRef: String?
+    /// Typical duration of this step from the ETA store, nil when unknown or
+    /// the store has too few samples. Running steps show time left from it.
+    public let estimatedDurationSeconds: Double?
 
     public init(
         name: String, state: PipelineStepState, startedAt: Date? = nil, finishedAt: Date? = nil,
-        logRef: String? = nil
+        logRef: String? = nil, estimatedDurationSeconds: Double? = nil
     ) {
         self.name = name
         self.state = state
         self.startedAt = startedAt
         self.finishedAt = finishedAt
         self.logRef = logRef
+        self.estimatedDurationSeconds = estimatedDurationSeconds
     }
 }
 
@@ -67,11 +71,14 @@ public struct PipelineJob: Codable, Sendable, Equatable, Identifiable {
     /// Where the forge keeps the job's output (opaque to everything but that
     /// forge); nil when it can't be read.
     public let logRef: String?
+    /// Typical job duration from the ETA store, nil when unknown or the store
+    /// has too few samples. Running jobs show time left from it.
+    public let estimatedDurationSeconds: Double?
 
     public init(
         id: String, name: String, state: PipelineStepState, startedAt: Date? = nil, finishedAt: Date? = nil,
         url: String? = nil, steps: [PipelineStep] = [], isCurrent: Bool = false, logRef: String? = nil,
-        runnerName: String? = nil
+        runnerName: String? = nil, estimatedDurationSeconds: Double? = nil
     ) {
         self.logRef = logRef
         self.runnerName = runnerName
@@ -83,6 +90,7 @@ public struct PipelineJob: Codable, Sendable, Equatable, Identifiable {
         self.url = url
         self.steps = steps
         self.isCurrent = isCurrent
+        self.estimatedDurationSeconds = estimatedDurationSeconds
     }
 }
 

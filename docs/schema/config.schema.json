@@ -1710,6 +1710,47 @@
         "null"
       ]
     },
+    "eta" : {
+      "additionalProperties" : false,
+      "properties" : {
+        "enabled" : {
+          "pattern" : "^([Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff])$",
+          "type" : [
+            "boolean",
+            "string",
+            "null"
+          ]
+        },
+        "lookback_days" : {
+          "maximum" : 365,
+          "minimum" : 1,
+          "type" : [
+            "integer",
+            "null"
+          ]
+        },
+        "max_samples" : {
+          "maximum" : 10000,
+          "minimum" : 10,
+          "type" : [
+            "integer",
+            "null"
+          ]
+        },
+        "min_samples" : {
+          "maximum" : 500,
+          "minimum" : 1,
+          "type" : [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type" : [
+        "object",
+        "null"
+      ]
+    },
     "forgejo" : {
       "type" : "null"
     },

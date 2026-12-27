@@ -387,6 +387,12 @@
         }
       ]
     },
+    "eta": {
+      "enabled": true,
+      "lookback_days": 14,
+      "max_samples": 500,
+      "min_samples": 5
+    },
     "healing": {
       "ai": "ollama",
       "auto": "safe",

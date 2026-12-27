@@ -12,6 +12,7 @@ enum LoaderOnlyRules {
             "must be <= max_runners", "max_runners \\(.*\\) must be >= min_runners",
             "must be <= container[^ ]*\\.max \\(", "must be <= docker\\.max_slots", "weights sum to",
             "at most \\d+ macOS VMs", "must be a different model",
+            "eta\\.max_samples .* must be >= eta\\.min_samples",
         ],
         "runtime-references": [
             "runtimes routes reference", "routes or default reference", "every pool is disabled",

@@ -115,4 +115,37 @@ final class FleetControlsTests: XCTestCase {
         .map(\.title)
         XCTAssertEqual(titles, ["Start Fleet", "Stop Fleet", "Resume Fleet"])
     }
+
+    func testTheMenuItemsAskBeforeStoppingAndPausingButNotBeforeResuming() async throws {
+        var asked: [String] = []
+        AlertKit.runModal = { alert in
+            asked.append(alert.messageText)
+            return .alertSecondButtonReturn
+        }
+        defer { AlertKit.runModal = { $0.runModal() } }
+        let delegate = AppDelegate()
+        let fake = FakeFleetServing()
+        delegate.fleet.service = fake
+        let menu = delegate.buildMenu()
+        func choose(_ id: String) throws {
+            let item = try XCTUnwrap(menu.items.first { $0.identifier?.rawValue == id })
+            _ = delegate.perform(try XCTUnwrap(item.action), with: item)
+        }
+
+        delegate.fleet.status = status(running: true)
+        try choose("stopFleet")
+        try choose("pauseResumeFleet")
+        XCTAssertEqual(asked, ["Stop the fleet?", "Pause the fleet?"])
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(fake.calls, [])
+
+        delegate.fleet.status = status(running: true, paused: true)
+        try choose("pauseResumeFleet")
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !fake.calls.contains("setPaused(false)"), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertTrue(fake.calls.contains("setPaused(false)"))
+        XCTAssertEqual(asked.count, 2, "resume does not ask")
+    }
 }

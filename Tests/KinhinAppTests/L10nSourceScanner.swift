@@ -317,7 +317,8 @@ struct L10nSourceScanner {
         "count", "cap", "n", "logicalCores", "memoryGB", "freeDiskGB", "activeCount", "capacityCap", "queueDepth",
         "maxConcurrent", "jobSlots", "macOSDiskGB", "failed", "size", "instanceCount", "busyCount", "cpus", "minIdle",
         "poolMax", "missed", "succeeded", "runningSandboxed", "runningInVM", "runningUnisolated", "done", "active",
-        "code", "value", "lower", "upper", "kib", "received", "expected",
+        "code", "value", "lower", "upper", "kib", "received", "expected", "samples", "minSamples",
+        "lookbackDays", "effectiveJobCapacity",
     ]
 
     /// Whether an interpolated expression is a number (so its catalog placeholder is `%lld`).

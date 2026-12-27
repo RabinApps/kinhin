@@ -16,6 +16,7 @@ final class Config {
     this.containerAppRoot,
     this.diskGb,
     this.docker,
+    this.eta,
     this.healing,
     this.image,
     this.imageBakeTimeout,
@@ -69,6 +70,7 @@ final class Config {
       containerAppRoot: readOptional(object, 'container_app_root', readString),
       diskGb: readOptional(object, 'disk_gb', readInt),
       docker: readOptional(object, 'docker', ConfigDocker.fromJson),
+      eta: readOptional(object, 'eta', ConfigEta.fromJson),
       healing: readOptional(object, 'healing', ConfigHealing.fromJson),
       image: readOptional(object, 'image', Scalar.fromJson),
       imageBakeTimeout: readOptional(object, 'image_bake_timeout', Scalar.fromJson),
@@ -135,6 +137,9 @@ final class Config {
 
   /// `docker`.
   final ConfigDocker? docker;
+
+  /// `eta`.
+  final ConfigEta? eta;
 
   /// `healing`.
   final ConfigHealing? healing;
@@ -258,6 +263,7 @@ final class Config {
     'container_app_root': ?containerAppRoot,
     'disk_gb': ?diskGb,
     'docker': ?docker,
+    'eta': ?eta,
     'healing': ?healing,
     'image': ?image,
     'image_bake_timeout': ?imageBakeTimeout,
@@ -1012,6 +1018,49 @@ final class ConfigDocker {
     'provision_script': ?provisionScript,
     'runtime_sandbox': ?runtimeSandbox,
     'toolchains': ?toolchains,
+  };
+}
+
+/// `eta`.
+final class ConfigEta {
+  /// Creates the value from its fields.
+  const ConfigEta({
+    this.enabled,
+    this.lookbackDays,
+    this.maxSamples,
+    this.minSamples,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigEta.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigEta(
+      enabled: readOptional(object, 'enabled', Toggle.fromJson),
+      lookbackDays: readOptional(object, 'lookback_days', readInt),
+      maxSamples: readOptional(object, 'max_samples', readInt),
+      minSamples: readOptional(object, 'min_samples', readInt),
+    );
+  }
+
+  /// `enabled`.
+  final Toggle? enabled;
+
+  /// `lookback_days`.
+  final int? lookbackDays;
+
+  /// `max_samples`.
+  final int? maxSamples;
+
+  /// `min_samples`.
+  final int? minSamples;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enabled': ?enabled,
+    'lookback_days': ?lookbackDays,
+    'max_samples': ?maxSamples,
+    'min_samples': ?minSamples,
   };
 }
 

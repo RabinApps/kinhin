@@ -1195,66 +1195,6 @@
         }
       }
     },
-    "ETAConfidence": {
-      "type": "string",
-      "enum": [
-        "low",
-        "medium",
-        "high"
-      ]
-    },
-    "ETARebuildReply": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "rebuilt": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "enabled",
-        "rebuilt"
-      ]
-    },
-    "ETAStatus": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "lookbackDays": {
-          "type": "integer"
-        },
-        "minSamples": {
-          "type": "integer"
-        },
-        "queueClear": {
-          "$ref": "#/$defs/QueueClearETA"
-        },
-        "runningJobEstimates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/RunningJobETA"
-          }
-        },
-        "samples": {
-          "type": "integer"
-        },
-        "storeBuilt": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "enabled",
-        "storeBuilt"
-      ]
-    },
-    "ETAStoreRequest": {
-      "type": "object",
-      "properties": {}
-    },
     "ForgeProbeCheck": {
       "type": "object",
       "properties": {
@@ -1427,54 +1367,6 @@
         "title"
       ]
     },
-    "QueueClearETA": {
-      "type": "object",
-      "properties": {
-        "confidence": {
-          "$ref": "#/$defs/ETAConfidence"
-        },
-        "effectiveJobCapacity": {
-          "type": "integer"
-        },
-        "estimatedClearSeconds": {
-          "type": "number"
-        },
-        "jobEstimates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/QueueJobETA"
-          }
-        },
-        "medianDurationSeconds": {
-          "type": "number"
-        },
-        "queueDepth": {
-          "type": "integer"
-        },
-        "samples": {
-          "type": "integer"
-        },
-        "typicalDurationSeconds": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "effectiveJobCapacity",
-        "queueDepth",
-        "samples"
-      ]
-    },
-    "QueueJobETA": {
-      "type": "object",
-      "properties": {
-        "estimatedFinishSeconds": {
-          "type": "number"
-        },
-        "id": {
-          "type": "string"
-        }
-      }
-    },
     "RunnerImage": {
       "type": "object",
       "properties": {
@@ -1499,24 +1391,6 @@
         "missing",
         "ready",
         "unclear"
-      ]
-    },
-    "RunningJobETA": {
-      "type": "object",
-      "properties": {
-        "estimatedRemainingSeconds": {
-          "type": "number"
-        },
-        "runner": {
-          "type": "string"
-        },
-        "vm": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "runner",
-        "vm"
       ]
     },
     "RuntimeToolStatus": {
@@ -3648,16 +3522,6 @@
         "$ref": "rpc.schema.json#/$defs/ReferenceDate"
       }
     },
-    "PipelineJob": {
-      "estimatedDurationSeconds": {
-        "type": "number"
-      }
-    },
-    "PipelineStep": {
-      "estimatedDurationSeconds": {
-        "type": "number"
-      }
-    },
     "RPCRequest": {
       "withoutCommands": {
         "type": "boolean"
@@ -3741,19 +3605,6 @@
       "request": "DoctorRequest",
       "requestOptional": true,
       "response": "DoctorReply"
-    },
-    "eta_clear": {
-      "gated": true,
-      "request": "ETAStoreRequest"
-    },
-    "eta_rebuild": {
-      "gated": true,
-      "request": "ETAStoreRequest",
-      "response": "ETARebuildReply"
-    },
-    "eta_status": {
-      "gated": false,
-      "response": "ETAStatus"
     },
     "forge_probe": {
       "gated": false,

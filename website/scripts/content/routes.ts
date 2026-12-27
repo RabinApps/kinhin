@@ -8,7 +8,7 @@ import path from 'node:path'
  *   website/index.md                 → /
  *   website/{guide,cli,blog}/X.md    → /{guide,cli,blog}/X      (blog/index.md → /blog)
  *   website/search/X.md              → /X                       (search-intent pages live at the root)
- *   website/legal/X.md               → /X                       (/privacy, /terms)
+ *   website/legal/X.md               → /X                       (/privacy, /terms, /code-signing-policy)
  *   docs/why.md                      → /guide/why-kinhin
  *   docs/forges/README.md            → /guide/forges/overview   (docs/forges.md owns /guide/forges)
  *   docs/forges/X.md, docs/X.md      → /guide/forges/X, /guide/X

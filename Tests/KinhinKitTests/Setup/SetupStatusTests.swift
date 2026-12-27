@@ -127,6 +127,16 @@ final class SetupStatusTests: XCTestCase {
         XCTAssertEqual(status.ready, false)
     }
 
+    func testATimedOutTartOffersNoReinstall() async throws {
+        let status = await SetupCheckHelper.make(tartHealth: .timedOut, tartList: [], config: config()).compute()
+        let tart = try XCTUnwrap(status.checks.first { $0.id == "tart" })
+        XCTAssertFalse(tart.ok)
+        XCTAssertNil(tart.action)
+        XCTAssertEqual(tart.detail, TartHealthProbe.timedOutDetail)
+        XCTAssertFalse(status.checks.contains { $0.id == "tart-rollback" })
+        XCTAssertFalse(status.ready)
+    }
+
     func testImageCheckUsesTartListFixture() async {
         let computer = SetupStatusComputer(
             host: host(),
