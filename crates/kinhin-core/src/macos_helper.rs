@@ -9,14 +9,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use kinhin_core::command::{Command, CommandRunner};
 use kinhin_domain::Secret;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use super::text;
+use crate::command::{Command, CommandRunner};
 
 /// The name of the program. It is in the folder of kinhin itself.
 pub const HELPER_NAME: &str = "kinhin-macos-helper";
@@ -154,6 +153,12 @@ impl MacHelper for HelperProcess {
     }
 }
 
+/// `path` for the helper. One that is no Unicode gives nothing, which it refuses as no absolute path: a similar path would name
+/// another file.
+fn text(path: &Path) -> &str {
+    path.to_str().unwrap_or_default()
+}
+
 /// Becomes the program that `arguments` start with, without a connection to `launchd`. The helper beside `kinhin` does it: only
 /// a process itself can give that up. It returns only when that does not work, with the reason.
 #[cfg(unix)]
@@ -179,10 +184,10 @@ pub fn detach(kinhin: &Path, arguments: &[std::ffi::OsString]) -> String {
 mod tests {
     use std::sync::Mutex;
 
-    use kinhin_core::command::{CommandError, OnText};
     use kinhin_domain::ShellResult;
 
     use super::*;
+    use crate::command::{CommandError, OnText};
 
     /// Gives the same answer each time, and keeps what it was asked.
     #[derive(Default)]
