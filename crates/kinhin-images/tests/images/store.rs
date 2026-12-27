@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -42,6 +43,20 @@ async fn the_last_three_versions_are_kept_each_once() {
     assert_eq!(digests(&bench).await, ["sha256:ee"]);
     make(&bench, "debian:13", None).await;
     assert!(digests(&bench).await.is_empty());
+}
+
+/// The sample that a Swift test writes and reads as well.
+#[tokio::test]
+async fn the_sample_of_swift_is_read() {
+    let bench = Bench::new();
+    let folder = bench.disk.path().join("state");
+    fs::create_dir(&folder).unwrap();
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/state/baked-images.json");
+    fs::copy(sample, folder.join("baked-images.json")).unwrap();
+    let image = bench.baked.of("xcode").await.unwrap();
+    assert_eq!(image.source, "ghcr.io/acme/xcode:latest");
+    assert_eq!(image.digests, ["sha256:aa"]);
+    assert_eq!(image.toolchains.unwrap(), ["node@22"]);
 }
 
 #[tokio::test]

@@ -35,6 +35,7 @@ use crate::reconcile::Unbuilt;
 use crate::refusals::Refusal;
 use crate::runners::Directory;
 use crate::settings::Systems;
+use crate::slots::Line;
 use crate::store::Store;
 use crate::sweep::Sightings;
 use crate::telemetry::Reports;
@@ -67,6 +68,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | `waiting` | why jobs wait that only another config helps, as the log and the status last said | to take it out and put it back |
 /// | `systems` | the system in the VMs of each image, at the last look | to copy or replace it |
 /// | `warm` | what is known about the VMs of the warm pool | to read or change it |
+/// | `line` | what the fleet waits for among the tasks | to read or change it |
 /// | `sightings` | what the last sweep did not know | to take it out and put it back |
 /// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `builds`, `files`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
@@ -111,6 +113,7 @@ pub(crate) struct Fleet {
     pub(crate) waiting: Mutex<BTreeMap<String, String>>,
     pub(crate) systems: Mutex<Systems>,
     pub(crate) warm: Mutex<WarmVms>,
+    pub(crate) line: Mutex<Line>,
     pub(crate) sightings: Mutex<Sightings>,
     pub(crate) tasks: TaskTracker,
     /// One permit for each teardown that may run.
@@ -171,6 +174,7 @@ impl Fleet {
             waiting: Mutex::default(),
             systems: Mutex::new(parts.settings.systems.clone()),
             warm: Mutex::default(),
+            line: Mutex::default(),
             sightings: Mutex::default(),
             tasks: TaskTracker::new(),
             teardown_slots: Semaphore::new(TEARDOWNS),

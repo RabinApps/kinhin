@@ -96,3 +96,19 @@ impl Handoff {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The sample that a Swift test writes and reads as well.
+    #[test]
+    fn the_form_is_the_one_of_swift() {
+        let sample = include_str!("../../../Tests/Fixtures/state/restart-handoff.json");
+        let handoff: Handoff = serde_json::from_str(sample).unwrap();
+        let written_at = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
+        assert_eq!(handoff, Handoff::new(true, false, written_at));
+        let written = serde_json::to_string(&handoff).unwrap();
+        assert_eq!(serde_json::from_str::<Handoff>(&written).unwrap(), handoff);
+    }
+}

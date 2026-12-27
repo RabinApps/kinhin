@@ -167,7 +167,7 @@ pub use kinhin_runtimes::{
 pub use workshop::{
     ALERT_INTERVAL, Built, ContainerFindings, DiskError, DockerFindings, FollowedImage, ImageFound, Images, NoRollback,
     Outside, Repositories, RepositoryFile, Rollback, SetupError, TartFindings, TartImage, ThisMachine,
-    WantedContainers, Workshop, megabytes,
+    WantedContainers, Workshop, instance_ledger, megabytes,
 };
 
 /// The daemon's socket.

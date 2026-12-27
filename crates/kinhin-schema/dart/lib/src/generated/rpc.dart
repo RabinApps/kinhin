@@ -7000,6 +7000,7 @@ final class TaskAnalyzeReply {
     required this.languages,
     required this.task,
     required this.tools,
+    this.warningReasons,
     required this.warnings,
   });
 
@@ -7011,6 +7012,7 @@ final class TaskAnalyzeReply {
       languages: readField(object, 'languages', listOf(readString)),
       task: readField(object, 'task', ConfiguredTask.fromJson),
       tools: readField(object, 'tools', listOf(TaskAnalyzeReplyTool.fromJson)),
+      warningReasons: readOptional(object, 'warningReasons', listOf(TaskAnalyzeReplyWarning.fromJson)),
       warnings: readField(object, 'warnings', listOf(readString)),
     );
   }
@@ -7024,6 +7026,9 @@ final class TaskAnalyzeReply {
   /// `tools`.
   final List<TaskAnalyzeReplyTool> tools;
 
+  /// `warningReasons`.
+  final List<TaskAnalyzeReplyWarning>? warningReasons;
+
   /// `warnings`.
   final List<String> warnings;
 
@@ -7032,6 +7037,7 @@ final class TaskAnalyzeReply {
     'languages': languages,
     'task': task,
     'tools': tools,
+    'warningReasons': ?warningReasons,
     'warnings': warnings,
   };
 }
@@ -7077,6 +7083,98 @@ final class TaskAnalyzeReplyTool {
     'spec': ?spec,
     'verify': ?verify,
   };
+}
+
+/// `TaskAnalyzeReplyWarning`.
+final class TaskAnalyzeReplyWarning {
+  /// Creates the value from its fields.
+  const TaskAnalyzeReplyWarning({
+    this.image,
+    required this.kind,
+    this.language,
+    required this.message,
+    this.names,
+    this.xcodeVersion,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory TaskAnalyzeReplyWarning.fromJson(Object? json) {
+    final object = readObject(json);
+    return TaskAnalyzeReplyWarning(
+      image: readOptional(object, 'image', readString),
+      kind: readField(object, 'kind', TaskAnalyzeReplyWarningKind.fromJson),
+      language: readOptional(object, 'language', readString),
+      message: readField(object, 'message', readString),
+      names: readOptional(object, 'names', listOf(readString)),
+      xcodeVersion: readOptional(object, 'xcodeVersion', readString),
+    );
+  }
+
+  /// `image`.
+  final String? image;
+
+  /// `kind`.
+  final TaskAnalyzeReplyWarningKind kind;
+
+  /// `language`.
+  final String? language;
+
+  /// `message`.
+  final String message;
+
+  /// `names`.
+  final List<String>? names;
+
+  /// `xcodeVersion`.
+  final String? xcodeVersion;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'image': ?image,
+    'kind': kind,
+    'language': ?language,
+    'message': message,
+    'names': ?names,
+    'xcodeVersion': ?xcodeVersion,
+  };
+}
+
+/// `TaskAnalyzeReplyWarningKind`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const TaskAnalyzeReplyWarningKind(String raw) {
+  /// Reads the JSON form.
+  factory TaskAnalyzeReplyWarningKind.fromJson(Object? json) => TaskAnalyzeReplyWarningKind(readString(json));
+
+  /// `noCommand`.
+  static const noCommand = TaskAnalyzeReplyWarningKind('noCommand');
+  /// `unknownTools`.
+  static const unknownTools = TaskAnalyzeReplyWarningKind('unknownTools');
+  /// `noRemote`.
+  static const noRemote = TaskAnalyzeReplyWarningKind('noRemote');
+  /// `nothingDetected`.
+  static const nothingDetected = TaskAnalyzeReplyWarningKind('nothingDetected');
+  /// `notAShellScript`.
+  static const notAShellScript = TaskAnalyzeReplyWarningKind('notAShellScript');
+  /// `configUnreadable`.
+  static const configUnreadable = TaskAnalyzeReplyWarningKind('configUnreadable');
+  /// `environmentVariables`.
+  static const environmentVariables = TaskAnalyzeReplyWarningKind('environmentVariables');
+  /// `xcodeImage`.
+  static const xcodeImage = TaskAnalyzeReplyWarningKind('xcodeImage');
+  /// `xcodeBaseImage`.
+  static const xcodeBaseImage = TaskAnalyzeReplyWarningKind('xcodeBaseImage');
+  /// `xcodeNeedsMac`.
+  static const xcodeNeedsMac = TaskAnalyzeReplyWarningKind('xcodeNeedsMac');
+  /// `hiddenCredential`.
+  static const hiddenCredential = TaskAnalyzeReplyWarningKind('hiddenCredential');
+
+  /// Every value this version knows.
+  static const List<TaskAnalyzeReplyWarningKind> known = [noCommand, unknownTools, noRemote, nothingDetected, notAShellScript, configUnreadable, environmentVariables, xcodeImage, xcodeBaseImage, xcodeNeedsMac, hiddenCredential];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
 }
 
 /// `TaskAnalyzeRequest`.

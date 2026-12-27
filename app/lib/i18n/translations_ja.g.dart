@@ -6587,6 +6587,10 @@ class _Translations$tasks$form$source$ja extends Translations$tasks$form$source$
   String replaced({required Object fields}) => '設定していた内容がソースの内容に置き換わりました: ${fields}。';
   @override
   String get putBack => '元の内容に戻す';
+  @override
+  late final _Translations$tasks$form$source$warnings$ja warnings = _Translations$tasks$form$source$warnings$ja._(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -6780,4 +6784,48 @@ class _Translations$tools$video$show$ja extends Translations$tools$video$show$en
   String get mac => 'Finder で表示';
   @override
   String get other => 'フォルダを開く';
+}
+
+// Path: tasks.form.source.warnings
+class _Translations$tasks$form$source$warnings$ja extends Translations$tasks$form$source$warnings$en {
+  _Translations$tasks$form$source$warnings$ja._(TranslationsJa root) : this._root = root, super.internal(root);
+
+  final TranslationsJa _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get noCommand => 'フォルダにビルドまたはテストのコマンドが見つかりませんでした。タスクを追加する前にコマンドを編集してください。';
+  @override
+  String unknownTools({required Object names}) => 'カタログにないため、どのタスクもインストールできません: ${names}';
+  @override
+  String get noRemote =>
+      'ランナーの VM からはこの Mac のフォルダが見えないため、このタスクは分離なしでここで実行されます。ランナーの VM で実行するには、フォルダに git リモートを設定してください。';
+  @override
+  String get noRemoteOther =>
+      'Docker コンテナからはこのマシンのフォルダが見えないため、このタスクは分離なしでここで実行されます。Docker コンテナで実行するには、フォルダに git リモートを設定してください。';
+  @override
+  String get nothingDetected => 'ファイルに言語もツールも検出されませんでした。タスクを追加する前にコマンドを編集してください。';
+  @override
+  String notAShellScript({required Object language}) =>
+      'このファイルは ${language} ですが、タスクはシェルが読み取ります。${language} のプログラムを呼び出すようにコマンドを編集してください。';
+  @override
+  String get configUnreadable => 'kinhin は config.yaml を読み取れなかったため、イメージに何が含まれているかわかりません。チェックで不足しているツールを確認できます。';
+  @override
+  String environmentVariables({required Object names}) =>
+      'コマンドが環境変数を参照しています (${names})。ランナーの VM はこの Mac の環境を引き継ぎません。機密でない値は env: に、シークレットは secrets: に入れてください。シークレットは \$KINHIN_SECRETS_DIR/NAME、または env: true の場合は \$NAME として読み取れます。';
+  @override
+  String environmentVariablesOther({required Object names}) =>
+      'コマンドが環境変数を参照しています (${names})。Docker コンテナはこのマシンの環境を引き継ぎません。機密でない値は env: に、シークレットは secrets: に入れてください。シークレットは \$KINHIN_SECRETS_DIR/NAME、または env: true の場合は \$NAME として読み取れます。';
+  @override
+  String xcodeImage({required Object image}) => '完全な Xcode が必要です。${image} など、Xcode を含むベースからイメージを準備してください。';
+  @override
+  String xcodeBaseImage({required Object image}) =>
+      '完全な Xcode が必要ですが、ツールチェーンとしてはインストールできません。base_image: (または `image prepare --source`) に、${image} など Xcode を含むイメージを設定してください';
+  @override
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      '完全な Xcode が必要ですが (Xcode ${version} に固定)、ツールチェーンとしてはインストールできません。base_image: (または `image prepare --source`) に、${image} など Xcode を含むイメージを設定してください';
+  @override
+  String get xcodeNeedsMac => 'Mac でしか動作しない Xcode が必要なため、このタスクはこのマシンでは動作しません。';
+  @override
+  String get hiddenCredential => 'スクリプトに認証情報と思われるものがあり、ここでは非表示になっています。タスクのシークレットとして保存し、コマンドには代わりにその名前を入れてください。';
 }

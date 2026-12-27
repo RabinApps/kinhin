@@ -354,7 +354,23 @@
       "origin": "{spec} · {source}",
       "noTools": "לא זוהה כלי; הפקודה שלמטה היא נקודת פתיחה.",
       "replaced": "המקור החליף את מה שהגדרתם: {fields}.",
-      "putBack": "החזרת מה שהגדרתי"
+      "putBack": "החזרת מה שהגדרתי",
+      "warnings": {
+        "noCommand": "לא נמצאה בתיקייה פקודת בנייה או בדיקה; ערכו את הפקודה לפני הוספת המשימה.",
+        "unknownTools": "לא נמצאים בקטלוג, ולכן שום משימה לא יכולה להתקין אותם: {names}",
+        "noRemote": "VM של runner אינו רואה תיקייה של ה-Mac הזה, ולכן המשימה רצה כאן ללא בידוד. הוסיפו לתיקייה git remote כדי להריץ אותה ב-VM של runner.",
+        "noRemoteOther": "קונטיינר Docker אינו רואה תיקייה של המחשב הזה, ולכן המשימה רצה כאן ללא בידוד. הוסיפו לתיקייה git remote כדי להריץ אותה בקונטיינר Docker.",
+        "nothingDetected": "לא זוהו בקובץ שפה או כלי; ערכו את הפקודה לפני הוספת המשימה.",
+        "notAShellScript": "הקובץ כתוב ב-{language}, אבל shell הוא שקורא את המשימה; ערכו את הפקודה כך שתקרא לתוכנית של {language}.",
+        "configUnreadable": "kinhin לא הצליח לקרוא את config.yaml, ולכן אינו יודע מה האימג' כולל. הבדיקה מראה אילו כלים חסרים.",
+        "environmentVariables": "הפקודה משתמשת במשתני סביבה ({names}). VM של runner אינו יורש את הסביבה של ה-Mac הזה: שימו ערכים לא רגישים ב-env: וסודות ב-secrets:, שנקראים כ-$KINHIN_SECRETS_DIR/NAME או, עם env: true, כ-$NAME.",
+        "environmentVariablesOther": "הפקודה משתמשת במשתני סביבה ({names}). קונטיינר Docker אינו יורש את הסביבה של המחשב הזה: שימו ערכים לא רגישים ב-env: וסודות ב-secrets:, שנקראים כ-$KINHIN_SECRETS_DIR/NAME או, עם env: true, כ-$NAME.",
+        "xcodeImage": "נדרש Xcode מלא: הכינו את האימג' מבסיס שכולל אותו, כמו {image}.",
+        "xcodeBaseImage": "נדרש Xcode מלא, ואי אפשר להתקין אותו כ-toolchain: הגדירו את base_image: (או `image prepare --source`) לאימג' שכולל אותו, כמו {image}",
+        "xcodeBaseImageVersion": "נדרש Xcode מלא (מקובע ל-Xcode {version}), ואי אפשר להתקין אותו כ-toolchain: הגדירו את base_image: (או `image prepare --source`) לאימג' שכולל אותו, כמו {image}",
+        "xcodeNeedsMac": "נדרש Xcode, שרץ רק על Mac, ולכן המשימה לא יכולה לעבוד על המחשב הזה.",
+        "hiddenCredential": "הסקריפט מכיל משהו שנראה כמו פרטי גישה, והוא מוסתר כאן. שמרו אותו כסוד של המשימה ושימו את שמו בפקודה במקומו."
+      }
     },
     "task": "משימה",
     "masked": "מה שנראה כמו פרטי התחברות מוסתר כאן בתור [REDACTED]. מה שתשאירו כפי שהוא ישמור על ערכו.",

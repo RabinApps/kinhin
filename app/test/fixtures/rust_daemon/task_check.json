@@ -90,6 +90,12 @@
           "verify": "node --version && npm --version"
         }
       ],
+      "warningReasons": [
+        {
+          "kind": "noRemote",
+          "message": "A Docker container cannot see a folder on this Linux host, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container."
+        }
+      ],
       "warnings": [
         "A Docker container cannot see a folder on this Linux host, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container."
       ]
@@ -117,6 +123,16 @@
         "timeoutSeconds": 1800
       },
       "tools": [],
+      "warningReasons": [
+        {
+          "kind": "noCommand",
+          "message": "No build or test command was found in the folder; edit run before adding the task."
+        },
+        {
+          "kind": "noRemote",
+          "message": "A Docker container cannot see a folder on this Linux host, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container."
+        }
+      ],
       "warnings": [
         "No build or test command was found in the folder; edit run before adding the task.",
         "A Docker container cannot see a folder on this Linux host, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container."

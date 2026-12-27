@@ -160,6 +160,8 @@ final Map<String, Object? Function(Object?)> rpcTypes = {
   'StoredCredential': StoredCredential.fromJson,
   'TaskAnalyzeReply': TaskAnalyzeReply.fromJson,
   'TaskAnalyzeReplyTool': TaskAnalyzeReplyTool.fromJson,
+  'TaskAnalyzeReplyWarning': TaskAnalyzeReplyWarning.fromJson,
+  'TaskAnalyzeReplyWarningKind': TaskAnalyzeReplyWarningKind.fromJson,
   'TaskAnalyzeRequest': TaskAnalyzeRequest.fromJson,
   'TaskCheckReply': TaskCheckReply.fromJson,
   'TaskCheckReportReply': TaskCheckReportReply.fromJson,

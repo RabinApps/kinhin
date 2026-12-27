@@ -15,12 +15,14 @@ use kinhin_core::command::CommandRunner;
 use kinhin_core::credentials::{self, Environment};
 use kinhin_core::host::{self, HostResources};
 use kinhin_core::log::{Log, LogOptions, LogWriter};
+use kinhin_core::os::Os;
 use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     BoundedCache, Client, CommandLineTools, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error,
     FindProgram, HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Repositories,
     RepositoryFile, Stream, TartFindings, Terminal, ThisMachine, ToolInstaller, WantedContainers, Workshop,
+    instance_ledger,
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
@@ -661,7 +663,9 @@ impl World {
         };
         let clock = self.clock.clone();
         let (log, writer) = Log::new(options, self.redactor.clone(), clock.clone(), Box::new(io::sink()));
+        let os: Arc<dyn Os> = self.os.clone();
         let workshop = Workshop {
+            ledger: Arc::new(instance_ledger(&self.paths(), &os, &log)),
             paths: self.paths(),
             home: self.folder.path().join("home"),
             os: self.os.clone(),

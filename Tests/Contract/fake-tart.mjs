@@ -7,10 +7,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 const [dir, command, ...args] = process.argv.slice(2);
 // A call that outlives its sandbox must not bring the directory back.
 if (!existsSync(dir)) process.exit(1);
-const vms = join(dir, "vms");
+const vms = join(dir, "instances");
 appendFileSync(join(dir, "calls.log"), [command, ...args].join(" ") + "\n");
 
-// Tests change behaviour while the daemon runs: {"cloneFails", "stopDelayMs", "deleteDelayMs"}.
+// Tests change behaviour while the daemon runs: {"cloneFails", "deleteDelayMs"}.
 const controlFile = join(dir, "control.json");
 const control = existsSync(controlFile) ? JSON.parse(readFileSync(controlFile, "utf8")) : {};
 const file = (name) => join(vms, name);
@@ -43,7 +43,6 @@ switch (command) {
     break;
   }
   case "stop":
-    await sleep(control.stopDelayMs ?? 0);
     if (existsSync(file(lastName()))) writeFileSync(file(lastName()), "stopped");
     break;
   case "delete":

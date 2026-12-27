@@ -342,7 +342,23 @@
       "origin": "{spec} · {source}",
       "noTools": "Es wurde kein Tool erkannt; der Befehl unten ist ein Ausgangspunkt.",
       "replaced": "Die Quelle hat ersetzt, was du eingestellt hattest: {fields}.",
-      "putBack": "Meine Werte zurückholen"
+      "putBack": "Meine Werte zurückholen",
+      "warnings": {
+        "noCommand": "Im Ordner wurde kein Build- oder Testbefehl gefunden; bearbeite den Befehl, bevor du die Aufgabe hinzufügst.",
+        "unknownTools": "Nicht im Katalog, daher kann keine Aufgabe sie installieren: {names}",
+        "noRemote": "Eine Runner-VM sieht keinen Ordner dieses Macs, daher läuft diese Aufgabe hier ohne Isolation. Gib dem Ordner ein Git-Remote, um sie in einer Runner-VM auszuführen.",
+        "noRemoteOther": "Ein Docker-Container sieht keinen Ordner dieses Rechners, daher läuft diese Aufgabe hier ohne Isolation. Gib dem Ordner ein Git-Remote, um sie in einem Docker-Container auszuführen.",
+        "nothingDetected": "In der Datei wurde keine Sprache und kein Tool erkannt; bearbeite den Befehl, bevor du die Aufgabe hinzufügst.",
+        "notAShellScript": "Die Datei ist in {language} geschrieben, aber eine Shell liest die Aufgabe; bearbeite den Befehl so, dass er das Programm für {language} aufruft.",
+        "configUnreadable": "kinhin konnte config.yaml nicht lesen und weiß daher nicht, was das Image enthält. Die Prüfung zeigt, welche Tools fehlen.",
+        "environmentVariables": "Der Befehl verwendet Umgebungsvariablen ({names}). Eine Runner-VM erbt die Umgebung dieses Macs nicht: Trage unkritische Werte in env: ein und Geheimnisse in secrets:, lesbar als $KINHIN_SECRETS_DIR/NAME oder, mit env: true, als $NAME.",
+        "environmentVariablesOther": "Der Befehl verwendet Umgebungsvariablen ({names}). Ein Docker-Container erbt die Umgebung dieses Rechners nicht: Trage unkritische Werte in env: ein und Geheimnisse in secrets:, lesbar als $KINHIN_SECRETS_DIR/NAME oder, mit env: true, als $NAME.",
+        "xcodeImage": "Hierfür ist das vollständige Xcode nötig: Bereite das Image aus einer Basis vor, die es enthält, etwa {image}.",
+        "xcodeBaseImage": "Das vollständige Xcode ist nötig und lässt sich nicht als Toolchain installieren: Setze base_image: (oder `image prepare --source`) auf ein Image, das es enthält, etwa {image}",
+        "xcodeBaseImageVersion": "Das vollständige Xcode ist nötig (festgelegt auf Xcode {version}) und lässt sich nicht als Toolchain installieren: Setze base_image: (oder `image prepare --source`) auf ein Image, das es enthält, etwa {image}",
+        "xcodeNeedsMac": "Hierfür ist Xcode nötig, das nur auf einem Mac läuft. Die Aufgabe kann auf diesem Rechner daher nicht funktionieren.",
+        "hiddenCredential": "Das Skript enthält etwas, das wie Zugangsdaten aussieht und hier verborgen ist. Speichere es als Geheimnis der Aufgabe und verwende im Befehl stattdessen dessen Namen."
+      }
     },
     "task": "Aufgabe",
     "masked": "Was nach Zugangsdaten aussieht, ist hier als [REDACTED] verborgen. Was du unverändert lässt, behält seinen Wert.",

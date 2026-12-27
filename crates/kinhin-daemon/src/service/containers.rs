@@ -5,17 +5,16 @@
 //! removes that too. Here its owner has to do it, which also ends the job and takes the runner off the forge.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use kinhin_domain::{RuntimeId, VmRecord};
-use kinhin_runtimes::{Container, ContainerTool, InstanceLedger, Lease};
+use kinhin_runtimes::{Container, ContainerTool, Lease};
 use kinhin_schema::rpc::{self, ContainersListReply, ContainersListReplyContainer};
 use tokio_util::sync::CancellationToken;
 
 use super::{Fleet, Service};
 use crate::call::{ContainerAction, ContainerCall};
 use crate::fleet_status::resource_usage;
-use crate::{Answer, Refusal, Workshop};
+use crate::{Answer, Refusal, Workshop, instance_ledger};
 
 /// Which instances are kinhin's. A record is written before its instance is made, so look for the containers first: then
 /// each of kinhin's that was found has one.
@@ -32,8 +31,7 @@ impl Records {
     fn read(workshop: &Workshop, of_engine: Vec<VmRecord>) -> Result<Self, Refusal> {
         let mut fleet = workshop.instance_records().map_err(Refusal::new)?;
         fleet.extend(of_engine);
-        let (folder, os) = (workshop.paths.state().join("instances"), Arc::clone(&workshop.os));
-        let ledger = InstanceLedger::new(folder, os, workshop.log.clone());
+        let ledger = instance_ledger(&workshop.paths, &workshop.os, &workshop.log);
         let live = ledger.live()?;
         let leases = ledger.recorded()?;
         Ok(Self { fleet, leases, live })

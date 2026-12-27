@@ -133,6 +133,49 @@ extension TaskText on Translations {
     _ => reason.message,
   };
 
+  /// What the user should know before adding the task that the daemon proposes on a machine with [system]. A daemon from
+  /// before the kinds has only its own words.
+  List<String> analysisWarnings(TaskAnalyzeReply analysis, HostSystem system) => switch (analysis.warningReasons) {
+    final reasons? => [for (final reason in reasons) analysisWarning(reason, system)],
+    null => analysis.warnings,
+  };
+
+  /// One of them: in this app's words where it has them, else in the daemon's.
+  String analysisWarning(TaskAnalyzeReplyWarning warning, HostSystem system) {
+    final t = tasks.form.source.warnings;
+    final onMac = system == HostSystem.macos;
+    final names = warning.names?.join(', ');
+    return switch (warning) {
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.noCommand) => t.noCommand,
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.unknownTools) when names != null => t.unknownTools(
+        names: names,
+      ),
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.noRemote) => onMac ? t.noRemote : t.noRemoteOther,
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.nothingDetected) => t.nothingDetected,
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.notAShellScript, :final language?) => t.notAShellScript(
+        language: language,
+      ),
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.configUnreadable) => t.configUnreadable,
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.environmentVariables) when names != null =>
+        onMac ? t.environmentVariables(names: names) : t.environmentVariablesOther(names: names),
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.xcodeImage, :final image?) => t.xcodeImage(
+        image: image,
+      ),
+      TaskAnalyzeReplyWarning(
+        kind: TaskAnalyzeReplyWarningKind.xcodeBaseImage,
+        :final image?,
+        xcodeVersion: final version?,
+      ) =>
+        t.xcodeBaseImageVersion(image: image, version: version),
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.xcodeBaseImage, :final image?) => t.xcodeBaseImage(
+        image: image,
+      ),
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.xcodeNeedsMac) => t.xcodeNeedsMac,
+      TaskAnalyzeReplyWarning(kind: TaskAnalyzeReplyWarningKind.hiddenCredential) => t.hiddenCredential,
+      _ => warning.message,
+    };
+  }
+
   /// What to say about a run that went wrong or printed nothing.
   String runMessage(TaskRunRecord run) => switch (run.reason) {
     final reason? => runReason(reason),

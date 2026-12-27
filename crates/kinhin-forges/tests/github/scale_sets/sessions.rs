@@ -1,6 +1,7 @@
 //! Opening, losing and closing a session.
 
 use std::fs;
+use std::path::Path;
 use std::time::Duration;
 
 use kinhin_domain::ListenerForge as _;
@@ -70,6 +71,25 @@ async fn a_session_that_github_dropped_is_replaced() {
         );
         fake.forge.stop_listeners().await;
     }
+}
+
+/// `Tests/Fixtures/state` has the file as Swift writes it.
+#[tokio::test]
+async fn the_next_run_goes_on_with_a_session_of_swift() {
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/state/scaleset-session.json");
+    let fake = Fake::new().await;
+    fs::create_dir(fake.folder.path().join("state")).unwrap();
+    fs::copy(sample, fake.session_file()).unwrap();
+    fake.forge.start_listeners().await;
+    let renewed = fake.seen("PATCH");
+    assert_eq!(renewed.len(), 1);
+    assert!(
+        renewed[0].contains("/5/sessions/0f8fad5b-d9cb-469f-a165-70867728950e"),
+        "{}",
+        renewed[0]
+    );
+    fake.forge.stop_listeners().await;
+    assert!(!fake.session_file().exists());
 }
 
 #[tokio::test]

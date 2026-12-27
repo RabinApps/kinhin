@@ -43,7 +43,7 @@ use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
-use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, NewDisk};
+use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, InstanceLedger, NewDisk};
 use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyInstall, SetupProblem};
 use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
@@ -340,6 +340,9 @@ pub struct Workshop {
     pub redactor: Arc<LogRedactor>,
     /// How instances are named.
     pub naming: InstanceNaming,
+    /// Holds the instances of the fleet. Made with [`instance_ledger`], and for the engines of this process only: its
+    /// tasks have one of their own.
+    pub ledger: Arc<InstanceLedger>,
     /// Where `strict` keeps a runner outside its guest.
     pub pairings: StepPairings,
     /// Where the tokens are. Opened anew for each engine, so that a store that did not work once is tried again.
@@ -352,6 +355,12 @@ pub struct Workshop {
     pub timings: Timings,
     /// How often the webhooks of `alerts:` are compared with the problems there are. [`ALERT_INTERVAL`] is the usual one.
     pub alert_interval: Duration,
+}
+
+/// The instances of the fleet and of every task, in whichever process. What this one holds is let go when it is dropped.
+#[must_use]
+pub fn instance_ledger(paths: &Paths, os: &Arc<dyn Os>, log: &Log) -> InstanceLedger {
+    InstanceLedger::new(paths.state().join("instances"), Arc::clone(os), log.clone())
 }
 
 impl Workshop {
@@ -463,6 +472,7 @@ impl Workshop {
             redactor: Arc::clone(&self.redactor),
             naming: self.naming.clone(),
             state_directory: self.paths.state(),
+            ledger: Arc::clone(&self.ledger),
             eta_file: self.paths.support().join("eta.sqlite"),
             free_disk_gb: Arc::new(move || outside.free_disk_gb()),
             host_usage: Arc::new(move || probe.sample()),

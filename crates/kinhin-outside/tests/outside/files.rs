@@ -1,6 +1,8 @@
 //! The files of an instance, what is in them, and the lines that the system gives.
 
 use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
 
 use kinhin_domain::{InstanceNaming, ReferenceDate, StepEnvironmentKind};
 use kinhin_outside::disk::{DiskLimit, DiskLook, Excess, image_bytes, make_file_system_arguments, mount_arguments};
@@ -10,7 +12,7 @@ use kinhin_outside::mount_table::{Mount, parse};
 use kinhin_outside::process_table::{ProcessIdentity, ProcessStat};
 use kinhin_outside::spec::{Spec, State};
 use kinhin_outside::systemd::{helper_environment, run_arguments, unit_name};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{instance, layout};
 
@@ -79,6 +81,27 @@ fn the_spec_and_the_state_are_those_of_swift() {
             .is_some_and(|since: ReferenceDate| serde_json::to_value(since).unwrap() == json!(788_000_000.5))
     );
     assert_eq!(serde_json::to_value(&state).unwrap(), ended);
+}
+
+/// The samples that a Swift test writes and reads as well.
+#[test]
+fn the_samples_of_swift_are_read_and_written_unchanged() {
+    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/state");
+    let read = |name| -> Value { serde_json::from_slice(&fs::read(samples.join(name)).unwrap()).unwrap() };
+
+    let sample = read("outside-spec.json");
+    let spec: Spec = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(spec.environment(), StepEnvironmentKind::Docker);
+    assert_eq!((spec.disk_gb, spec.reserve_disk_gb), (Some(40), Some(20)));
+    assert_eq!(serde_json::to_value(&spec).unwrap(), sample);
+
+    let sample = read("outside-state.json");
+    let state: State = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!((state.helper.pid, state.ended), (4242, Some(true)));
+    let written = serde_json::to_value(&state).unwrap();
+    assert_eq!(written["helper"], sample["helper"]);
+    // Swift writes whole seconds without a fraction.
+    assert_eq!(written["runnerSince"].as_f64(), sample["runnerSince"].as_f64());
 }
 
 #[test]

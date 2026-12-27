@@ -1,6 +1,6 @@
 # 02 Workspace and harness
 
-> **Phase:** P1 · **Status:** In progress: the workspace is done (2026-12-24), steps 3 and 8 are open · **Blocked by:** 01 · **Blocks:** 03 to 11 · **Gate:** G1
+> **Phase:** P1 · **Status:** In progress: the workspace is done (2026-12-24), step 8 is open · **Blocked by:** 01 · **Blocks:** 03 to 11 · **Gate:** G1
 > **Primary sources:** `Package.swift`, `scripts/check.sh`, `scripts/build-linux.sh`, `.github/` workflows, `Sources/KinhinKit/Core/Log.swift`
 > **Destination:** `Cargo.toml` workspace, `crates/*`, `app/` (Flutter skeleton), `.github/` CI, `kinhin-schema`, `kinhin-testkit`
 
@@ -22,7 +22,7 @@ Stand up the Rust workspace, schema codegen, three-OS CI and the harnesses (cont
 ## Work breakdown
 1. **Done** (2026-12-24, 15 crates). Create the workspace and empty crates from [rust-core.md](rust-core.md#2-crates), with the check on allowed crate dependencies. Exit: `cargo build` on macOS, Linux and Windows CI; an edge outside the table fails. Test: CI matrix.
 2. **Done.** Add `kinhin-schema` and codegen for Rust and Dart. Exit: generated types compile; a config fixture round-trips. Test: schema round-trip test.
-3. Add the contract runner as a crate that targets a daemon by socket path. Exit: passes against the Swift daemon. Test: the suite from 01 step 4. Not a crate so far: the suite is `Tests/Contract` in Node, which takes any binary (`KINHIN_CONTRACT_BIN`). It has only run against the Swift daemon.
+3. **Done** (2026-12-27), but not as a crate. Add the contract runner as a crate that targets a daemon by socket path. Exit: passes against the Swift daemon. Test: the suite from 01 step 4. The suite is `Tests/Contract` in Node, [for either daemon](../../../Tests/Contract/README.md): a crate would be a second copy of the same tests, and one suite is what shows that both daemons do the same. All 81 tests pass against both on Linux. The `Rust` workflow runs it against the Rust daemon.
 4. Add the trace recorder to the Swift engine (opt-in `KINHIN_TRACE_DIR`), recording the input and output of each decision listed in [rust-core.md](rust-core.md#5-traces-and-shadow-mode). Exit: a live fleet writes replayable traces. Test: replay on the Swift side reproduces decisions. **Built:** [how it works](rust-core.md#recording-and-replaying). No live fleet has written one yet.
 5. **Done.** Add `kinhin-testkit` fakes mirroring `Tests/KinhinTestSupport/`. Exit: fakes cover the `Runtime` and forge transports. Test: unit tests.
 6. **Done.** Wire `scripts/check.sh --rust` and `--flutter`; add `cargo clippy -D warnings`, `cargo fmt --check`, `flutter analyze`. Exit: CI green. Test: CI.
@@ -51,7 +51,7 @@ CI only. Rollback is deleting the workspace.
 
 ## Definition of done
 - [x] Workspace builds and tests on all three OSes ([run of 2026-12-27](https://github.com/RabinApps/kinhin/actions/runs/52121427276)).
-- [ ] Codegen, contract runner, trace recorder and testkit exist.
+- [x] Codegen, contract suite, trace recorder and testkit exist.
 - [ ] The 100% coverage gate and the engine-neutral e2e suite run in CI.
 - [x] Language decision recorded.
 - [ ] G1 criteria shown in CI.

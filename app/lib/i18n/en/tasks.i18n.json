@@ -342,7 +342,23 @@
       "origin": "{spec} · {source}",
       "noTools": "No tool was detected; the command below is a starting point.",
       "replaced": "The source replaced what you had set: {fields}.",
-      "putBack": "Put mine back"
+      "putBack": "Put mine back",
+      "warnings": {
+        "noCommand": "No build or test command was found in the folder; edit run before adding the task.",
+        "unknownTools": "Not in the catalog, so no task can install them: {names}",
+        "noRemote": "A runner VM cannot see a folder on this Mac, so this task runs here with no isolation. Give the folder a git remote to run it in a runner VM.",
+        "noRemoteOther": "A Docker container cannot see a folder on this machine, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container.",
+        "nothingDetected": "No language or tool was detected in the file; edit run before adding the task.",
+        "notAShellScript": "The file is {language}, but a task is read by a shell; edit run so that it calls the program for {language}.",
+        "configUnreadable": "kinhin could not read config.yaml, so it does not know what the image bakes. The check shows which tools are missing.",
+        "environmentVariables": "The run references environment variables ({names}). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME.",
+        "environmentVariablesOther": "The run references environment variables ({names}). A Docker container does not inherit this machine's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME.",
+        "xcodeImage": "This needs full Xcode: prepare the image from a base that includes it, such as {image}.",
+        "xcodeBaseImage": "Full Xcode is needed and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as {image}",
+        "xcodeBaseImageVersion": "Full Xcode is needed (pins Xcode {version}) and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as {image}",
+        "xcodeNeedsMac": "This needs Xcode, which runs only on a Mac, so the task cannot work on this machine.",
+        "hiddenCredential": "The script has what looks like a credential, which is hidden here. Store it as a secret of the task and put its name in run instead."
+      }
     },
     "task": "Task",
     "masked": "What looks like a credential is hidden here as [REDACTED]. What you leave as it is keeps its value.",

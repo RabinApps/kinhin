@@ -480,7 +480,7 @@ In the order in which they hold up testing:
 4. **End-to-end tests for the Rust daemon.** `scripts/e2e.sh` has no switch for the engine: `KINHIN_ENGINE` is only in documents. The Rust live tests are Unix only (`crates/kinhin-cli/tests/live`); `scripts/rust/live-test.sh` passed on a Mac on 2026-12-24, by hand, with the 8 of 18 scenarios that run there. Nothing exists for Windows.
 5. **End-to-end tests for the app.** There is no `integration_test` folder and no comparison with the design's screenshots, which G4 asks for.
 6. **CI that finishes.** A new push cancels the run before it, so the macOS jobs may not end. On 2026-12-27 the newest runs of `Rust`, `App` and `App packages` were green on all three systems. Neither `Rust` nor `App` has a required check.
-7. **Contract tests and CLI goldens** run only against the Swift daemon, on macOS and Linux.
+7. **CLI goldens** run only against the Swift program. The contract tests run against both daemons, but not on Windows: they speak over a Unix socket.
 8. **The Windows updater** (B6): a release that lists the MSI, then W41 as a CI job. The service (B5) is done, and `package (windows)` tests it.
 9. **Signing:** Developer ID and notarization for macOS, a certificate for Windows, a Sparkle key in test builds. `release.yml` does not know the new packages. There is no package for Windows on ARM.
 10. **The Swift part of the Mac app** (`app/macos/Runner`) has tests, but no coverage rule.

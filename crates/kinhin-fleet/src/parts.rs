@@ -10,6 +10,7 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{Forge, HostUsage, InstanceNaming, Runtime, Secret};
+use kinhin_runtimes::InstanceLedger;
 
 use crate::error::ConnectError;
 use crate::healing::{HealingParts, HealingTimings};
@@ -59,6 +60,8 @@ pub struct Parts {
     pub naming: InstanceNaming,
     /// The folder of `fleet.json`, which has to exist.
     pub state_directory: PathBuf,
+    /// The instances of the fleet and of all tasks. This one holds those of the fleet, also from one engine to the next.
+    pub ledger: Arc<InstanceLedger>,
     /// `eta.sqlite`, whose folder has to exist. Made once `eta:` is on.
     pub eta_file: PathBuf,
     /// Remembers that the fleet runs, in case this process crashes.

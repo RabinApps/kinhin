@@ -67,10 +67,12 @@ describe("running fleet", () => {
     const [first, second] = await queued();
     done(await daemon.call("pin_queued_job", { id: second.id }));
     assert.deepEqual((await queued()).map((j) => [j.name, j.pinned]), [["job-9", true], ["job-8", undefined]]);
-    done(await daemon.call("pin_queued_job", { id: first.id.slice(0, first.id.indexOf("[")), index: 0 }));
+    // How an engine names a job is its own affair. This is as much of the name as tells it from the other one.
+    const differsAt = [...first.id].findIndex((character, at) => character !== second.id[at]);
+    done(await daemon.call("pin_queued_job", { id: first.id.slice(0, differsAt + 1), index: 0 }));
     assert.deepEqual((await queued()).map((j) => [j.name, j.pinned]), [["job-8", true], ["job-9", true]]);
     for (const method of ["pin_queued_job", "unpin_queued_job"]) {
-      const ambiguous = await daemon.call(method, { id: "gitea/" });
+      const ambiguous = await daemon.call(method, { id: first.id.slice(0, differsAt) });
       assert.equal(ambiguous.ok, false);
       assert.match(ambiguous.error, /no queued job/);
     }
@@ -80,12 +82,12 @@ describe("running fleet", () => {
   });
 
   test("mutations run one at a time in arrival order; reads do not wait", { timeout: 60_000 }, async () => {
-    daemon.control({ deleteDelayMs: 3000 });
+    daemon.slowRemoval({ remove: 3000 });
     const finished = [];
     const tracked = (name, promise) => promise.then((reply) => (finished.push(name), reply));
     const started = Date.now();
     const remove = tracked("delete_vm", daemon.call("delete_vm", { id: IDLE }));
-    await until(() => daemon.tartCalls().includes(`delete ${IDLE}`), "the delete to reach tart");
+    await until(() => daemon.removalBegan(IDLE), "the delete to reach the runtime");
     const pause = tracked("pause", daemon.call("pause"));
     const read = await tracked("status", daemon.call("status", { includeUsage: false }));
     assert.equal(read.payload.paused, false, "the pause waits behind the delete");
@@ -95,7 +97,7 @@ describe("running fleet", () => {
     done(await remove);
     // The two gated replies travel on separate connections, so which of them arrives first is not defined.
     assert.deepEqual(finished.slice(0, 2), ["status", "ping"]);
-    daemon.control({});
+    daemon.slowRemoval();
     done(await daemon.call("resume"));
     assert.equal(await record(IDLE), undefined);
   });
@@ -146,7 +148,7 @@ describe("teardown", () => {
     const stopped = await daemon.status({ includeUsage: false });
     assert.equal(stopped.running, false);
     assert.deepEqual(stopped.records, []);
-    assert.ok(daemon.tartCalls().includes(`delete ${BUSY}`));
+    assert.ok(daemon.removalBegan(BUSY));
     done(await daemon.call("start"));
     assert.equal((await daemon.status({ includeUsage: false })).running, true);
   });

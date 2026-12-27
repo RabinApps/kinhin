@@ -135,6 +135,9 @@ The app already takes a missing `engine`, `profiles` or `ownUserAllowed` for "No
 | `task_save` | `task.isolation`, `task.runtime`, `task.profile`, `task.network`, `task.inspectTls`, `task.allowRead` | The app sends `isolation: none` only after the user's consent. The daemon must refuse it when the file does not load with it |
 | `task_run`, `task_save`, `task_preview` | `code` with the error | So that the app can say it in the user's language: sandbox users missing or broken, own user not allowed, engine missing, Docker under strict, a limit the sandbox cannot set |
 
+`task_analyze` answers `warningReasons` beside `warnings`: the same warnings, each with a `kind`, its values and the English `message`. The app shows the `message` of a kind that it does not know, and `warnings` when an older daemon has no
+reasons.
+
 **`status`** has `runningTasks`, which every restart waits for. It must count each run, also those the scheduler starts.
 
 **`doctor`** has `sandbox`, `sandboxUser`, `hostRuntime`, `security` and `blockedTasks` in the Rust daemon. `security` has `softnetEnabled`, `softnetRequired` and
@@ -155,6 +158,6 @@ None of these needs the daemon to change.
 
 **In the window**
 
-- Warnings and errors of tasks come in the daemon's English words until its answers have a `code`.
+- Why a task could not start comes in the daemon's English words: the reason `failed` of a run has no kinds of its own. The other reasons of a run, and the warnings about a file or folder (`warningReasons` of `task_analyze`), are translated.
 
 What the app does differently on purpose is in [flutter-design.md](flutter-design.md#deliberate-differences).

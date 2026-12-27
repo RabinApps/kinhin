@@ -79,7 +79,8 @@ class TaskSource extends StatelessWidget {
           for (final tool in analysis.tools)
             AppRow(title: tool.command, lines: [_origin(context, tool)], value: tool.verify),
           if (analysis.tools.isEmpty) Note(t.noTools),
-          for (final warning in analysis.warnings) Note(warning, color: colors.warn),
+          for (final warning in context.t.analysisWarnings(analysis, form.draft.host.system))
+            Note(warning, color: colors.warn),
         ],
         if (form.draft.overwritten case final fields when fields.isNotEmpty)
           Column(

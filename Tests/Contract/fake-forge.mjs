@@ -4,7 +4,9 @@
 // state-changing request.
 import { createServer } from "node:http";
 
-export async function startForge(repository = "contract/repo") {
+//
+// `label` is what the queued jobs ask for: the label of the runners that the daemon under test starts.
+export async function startForge({ repository = "contract/repo", label = "kinhin" } = {}) {
   const forge = {
     repository, runners: [], queued: [], running: [], writes: [], tokens: new Set(), unknown: [], down: 0, // an HTTP status to fail every request with
   };
@@ -29,7 +31,9 @@ export async function startForge(repository = "contract/repo") {
     if (path === "/actions/runners") return reply(200, { total_count: forge.runners.length, runners: forge.runners });
     if (path.startsWith("/actions/runners/") && request.method === "DELETE") return reply(204);
     if (path === "/actions/jobs") {
-      const jobs = status === "queued" ? forge.queued : forge.running;
+      // Gitea's workflow jobs have GitHub's words for their states, and its tasks have its own.
+      const running = forge.running.map((job) => ({ ...job, status: "in_progress", started_at: job.run_started_at }));
+      const jobs = { queued: forge.queued, in_progress: running }[status] ?? [];
       return reply(200, { total_count: jobs.length, jobs });
     }
     if (path === "/actions/tasks") {
@@ -44,7 +48,7 @@ export async function startForge(repository = "contract/repo") {
   forge.url = `http://127.0.0.1:${server.address().port}`;
   forge.close = () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve)));
 
-  forge.queuedJob = (id) => ({ id, name: `job-${id}`, status: "queued", labels: ["kinhin"] });
+  forge.queuedJob = (id) => ({ id, name: `job-${id}`, status: "queued", labels: [label] });
   forge.runningJob = (id, runner) => ({
     id, name: `job-${id}`, status: "running", runner_name: runner, run_number: id,
     run_started_at: "2026-01-01T00:00:00Z",

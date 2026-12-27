@@ -10,7 +10,7 @@ use kinhin_runtimes::InstanceLedger;
 
 use super::{Cleanup, CleanupPlan, Fleet, LeftInstance, Orphans};
 use crate::tasks::usual_docker;
-use crate::{Refusal, Workshop};
+use crate::{Refusal, Workshop, instance_ledger};
 
 /// Who made an instance. Its name follows from that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,11 +78,12 @@ impl Cleanup {
         plan: &mut CleanupPlan,
     ) -> Result<(), Refusal> {
         let survey = self.survey(config).await?;
-        let instances: Vec<_> = survey.owned.into_iter().map(|found| found.instance).collect();
+        let instances = survey.owned.into_iter().map(|found| found.instance);
         if fleet == Fleet::Nobody {
-            plan.instances = instances;
-        } else if !instances.is_empty() {
-            let names: Vec<_> = instances.into_iter().map(|instance| instance.name).collect();
+            plan.instances = instances.collect();
+        } else if let names = of_running_fleet(instances, survey.in_use)
+            && !names.is_empty()
+        {
             let text = format!("the daemon looks after {}, so they stay", names.join(", "));
             let hint = "`kinhin stop` removes them once their jobs have ended";
             plan.notes.push(format!("{text}; {hint}"));
@@ -274,9 +275,18 @@ impl Survey {
     }
 }
 
+/// The names of the instances that a running fleet looks after: those it holds a lease on, and `instances`, whose lease it
+/// has yet to take. The tasks look after their own.
+fn of_running_fleet(instances: impl Iterator<Item = LeftInstance>, in_use: Vec<String>) -> Vec<String> {
+    let tasks = InstanceNaming::tasks();
+    let held = in_use.into_iter().filter(|name| !tasks.is_ours(name));
+    let mut names: Vec<_> = instances.map(|instance| instance.name).chain(held).collect();
+    names.sort();
+    names
+}
+
 fn ledger(workshop: &Workshop) -> InstanceLedger {
-    let folder = workshop.paths.state().join("instances");
-    InstanceLedger::new(folder, Arc::clone(&workshop.os), workshop.log.clone())
+    instance_ledger(&workshop.paths, &workshop.os, &workshop.log)
 }
 
 /// What the fleet and the tasks wrote down. A record without a runtime is from a build that had only Tart.

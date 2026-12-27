@@ -336,7 +336,23 @@
       "origin": "{spec} · {source}",
       "noTools": "ツールは検出されませんでした。下のコマンドは出発点です。",
       "replaced": "設定していた内容がソースの内容に置き換わりました: {fields}。",
-      "putBack": "元の内容に戻す"
+      "putBack": "元の内容に戻す",
+      "warnings": {
+        "noCommand": "フォルダにビルドまたはテストのコマンドが見つかりませんでした。タスクを追加する前にコマンドを編集してください。",
+        "unknownTools": "カタログにないため、どのタスクもインストールできません: {names}",
+        "noRemote": "ランナーの VM からはこの Mac のフォルダが見えないため、このタスクは分離なしでここで実行されます。ランナーの VM で実行するには、フォルダに git リモートを設定してください。",
+        "noRemoteOther": "Docker コンテナからはこのマシンのフォルダが見えないため、このタスクは分離なしでここで実行されます。Docker コンテナで実行するには、フォルダに git リモートを設定してください。",
+        "nothingDetected": "ファイルに言語もツールも検出されませんでした。タスクを追加する前にコマンドを編集してください。",
+        "notAShellScript": "このファイルは {language} ですが、タスクはシェルが読み取ります。{language} のプログラムを呼び出すようにコマンドを編集してください。",
+        "configUnreadable": "kinhin は config.yaml を読み取れなかったため、イメージに何が含まれているかわかりません。チェックで不足しているツールを確認できます。",
+        "environmentVariables": "コマンドが環境変数を参照しています ({names})。ランナーの VM はこの Mac の環境を引き継ぎません。機密でない値は env: に、シークレットは secrets: に入れてください。シークレットは $KINHIN_SECRETS_DIR/NAME、または env: true の場合は $NAME として読み取れます。",
+        "environmentVariablesOther": "コマンドが環境変数を参照しています ({names})。Docker コンテナはこのマシンの環境を引き継ぎません。機密でない値は env: に、シークレットは secrets: に入れてください。シークレットは $KINHIN_SECRETS_DIR/NAME、または env: true の場合は $NAME として読み取れます。",
+        "xcodeImage": "完全な Xcode が必要です。{image} など、Xcode を含むベースからイメージを準備してください。",
+        "xcodeBaseImage": "完全な Xcode が必要ですが、ツールチェーンとしてはインストールできません。base_image: (または `image prepare --source`) に、{image} など Xcode を含むイメージを設定してください",
+        "xcodeBaseImageVersion": "完全な Xcode が必要ですが (Xcode {version} に固定)、ツールチェーンとしてはインストールできません。base_image: (または `image prepare --source`) に、{image} など Xcode を含むイメージを設定してください",
+        "xcodeNeedsMac": "Mac でしか動作しない Xcode が必要なため、このタスクはこのマシンでは動作しません。",
+        "hiddenCredential": "スクリプトに認証情報と思われるものがあり、ここでは非表示になっています。タスクのシークレットとして保存し、コマンドには代わりにその名前を入れてください。"
+      }
     },
     "task": "タスク",
     "masked": "認証情報のように見えるものは、ここでは [REDACTED] として隠されています。そのままにした項目の値は維持されます。",

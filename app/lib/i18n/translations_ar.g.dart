@@ -6906,6 +6906,10 @@ class _Translations$tasks$form$source$ar extends Translations$tasks$form$source$
   String replaced({required Object fields}) => 'استبدل المصدر ما كنت قد ضبطته: ${fields}.';
   @override
   String get putBack => 'استعادة ما أدخلته';
+  @override
+  late final _Translations$tasks$form$source$warnings$ar warnings = _Translations$tasks$form$source$warnings$ar._(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -7101,4 +7105,51 @@ class _Translations$tools$video$show$ar extends Translations$tools$video$show$en
   String get mac => 'إظهار في Finder';
   @override
   String get other => 'فتح المجلد';
+}
+
+// Path: tasks.form.source.warnings
+class _Translations$tasks$form$source$warnings$ar extends Translations$tasks$form$source$warnings$en {
+  _Translations$tasks$form$source$warnings$ar._(TranslationsAr root) : this._root = root, super.internal(root);
+
+  final TranslationsAr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get noCommand => 'لم يُعثر في المجلد على أمر بناء أو اختبار؛ عدّل الأمر قبل إضافة المهمة.';
+  @override
+  String unknownTools({required Object names}) => 'غير موجودة في الفهرس، لذا لا يمكن لأي مهمة تثبيتها: ${names}';
+  @override
+  String get noRemote =>
+      'لا ترى VM المشغّل أي مجلد من هذا الـ Mac، لذا تعمل هذه المهمة هنا دون عزل. أضف git remote إلى المجلد لتشغيلها في VM المشغّل.';
+  @override
+  String get noRemoteOther =>
+      'لا ترى حاوية Docker أي مجلد من هذا الجهاز، لذا تعمل هذه المهمة هنا دون عزل. أضف git remote إلى المجلد لتشغيلها في حاوية Docker.';
+  @override
+  String get nothingDetected => 'لم تُكتشف في الملف أي لغة أو أداة؛ عدّل الأمر قبل إضافة المهمة.';
+  @override
+  String notAShellScript({required Object language}) =>
+      'الملف مكتوب بلغة ${language}، لكن الـ shell هو الذي يقرأ المهمة؛ عدّل الأمر ليستدعي برنامج ${language}.';
+  @override
+  String get configUnreadable =>
+      'تعذّر على kinhin قراءة config.yaml، لذا لا يعرف ما تحتويه الصورة. يُظهر الفحص الأدوات الناقصة.';
+  @override
+  String environmentVariables({required Object names}) =>
+      'يستخدم الأمر متغيرات بيئة (${names}). لا ترث VM المشغّل بيئة هذا الـ Mac: ضع القيم غير الحساسة في env: والأسرار في secrets:، وتُقرأ عبر \$KINHIN_SECRETS_DIR/NAME أو، مع env: true، عبر \$NAME.';
+  @override
+  String environmentVariablesOther({required Object names}) =>
+      'يستخدم الأمر متغيرات بيئة (${names}). لا ترث حاوية Docker بيئة هذا الجهاز: ضع القيم غير الحساسة في env: والأسرار في secrets:، وتُقرأ عبر \$KINHIN_SECRETS_DIR/NAME أو، مع env: true، عبر \$NAME.';
+  @override
+  String xcodeImage({required Object image}) => 'يحتاج هذا إلى Xcode الكامل: جهّز الصورة من أساس يتضمنه، مثل ${image}.';
+  @override
+  String xcodeBaseImage({required Object image}) =>
+      'يلزم Xcode الكامل ولا يمكن تثبيته كسلسلة أدوات: اضبط base_image: (أو `image prepare --source`) على صورة تتضمنه، مثل ${image}';
+  @override
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      'يلزم Xcode الكامل (مثبَّت على Xcode ${version}) ولا يمكن تثبيته كسلسلة أدوات: اضبط base_image: (أو `image prepare --source`) على صورة تتضمنه، مثل ${image}';
+  @override
+  String get xcodeNeedsMac =>
+      'يحتاج هذا إلى Xcode الذي لا يعمل إلا على Mac، لذا لا يمكن للمهمة أن تعمل على هذا الجهاز.';
+  @override
+  String get hiddenCredential =>
+      'يحتوي السكربت على ما يشبه بيانات اعتماد، وهي مخفية هنا. خزّنها كسرّ للمهمة وضع اسمها في الأمر بدلًا منها.';
 }

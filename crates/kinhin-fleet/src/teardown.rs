@@ -56,6 +56,7 @@ impl Fleet {
             let result = supervised(&fleet.tasks, work).await;
             let result = result.unwrap_or_else(|panic| Err(panic.to_string()));
             fleet.note_teardown(&id, result);
+            fleet.free_slot(id.clone()).await;
             lock(&fleet.teardowns).remove(&id);
             fleet.board.touch();
         });

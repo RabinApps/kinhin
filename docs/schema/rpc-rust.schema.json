@@ -2048,6 +2048,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "warningReasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskAnalyzeReplyWarning"
+          }
         }
       },
       "required": [
@@ -2076,6 +2082,52 @@
       "required": [
         "command"
       ]
+    },
+    "TaskAnalyzeReplyWarning": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/TaskAnalyzeReplyWarningKind"
+        },
+        "language": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "xcodeVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    },
+    "TaskAnalyzeReplyWarningKind": {
+      "enum": [
+        "noCommand",
+        "unknownTools",
+        "noRemote",
+        "nothingDetected",
+        "notAShellScript",
+        "configUnreadable",
+        "environmentVariables",
+        "xcodeImage",
+        "xcodeBaseImage",
+        "xcodeNeedsMac",
+        "hiddenCredential"
+      ],
+      "type": "string"
     },
     "TaskAnalyzeRequest": {
       "type": "object",
