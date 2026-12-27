@@ -32,6 +32,7 @@ mod guest;
 mod host;
 mod quote;
 mod registration;
+mod relay;
 mod runner_user;
 mod template;
 pub mod toolchains;
@@ -64,6 +65,7 @@ pub use host::{
 };
 pub use quote::{shell_quote, shell_word};
 pub use registration::registration_script;
+pub use relay::{PushedForge, PushedRunner};
 pub use version::{GITLAB_RUNNER_FEED, RunnerVersion};
 
 /// Defines `stop_agent NAME ARGS…`, which stops the agent of an earlier registration.

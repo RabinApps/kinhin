@@ -4,11 +4,13 @@
 //! The first request is `Connect`. It never ends: what the server has to say comes as chunks of its stream, and each is
 //! acknowledged. A server that is newer may send what kinhin does not know, and that is skipped.
 
+use kinhin_bootstrap::PushedRunner;
 use kinhin_domain::Secret;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::server::is_forge_server;
 use super::usage::Usage;
 use crate::json::lenient;
 
@@ -18,6 +20,8 @@ pub(super) const PROTOCOL: u32 = 2;
 pub(super) const CLIENT: &str = "kinhin";
 /// What kinhin does beyond the least that the protocol asks for.
 pub(super) const CAPABILITIES: [&str; 3] = ["rotatesToken", "hearsWaiting", "jobFinished"];
+/// The servers besides GitHub whose jobs it runs. Not Forgejo: nobody has tried its runner for one job yet.
+pub(super) const OTHER_FORGES: [&str; 2] = ["forge:gitea", "forge:gitlab"];
 
 /// What a request is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -86,8 +90,10 @@ pub struct Run {
     pub route_id: String,
     /// The pool it is for.
     pub(super) pool_id: String,
-    /// What GitHub's runner starts with.
+    /// What GitHub's runner starts with, or [`PushedRunner::to_config`] of another server's.
     pub jit_config: Secret<String>,
+    /// The part of it that another server's runner logs in with.
+    pub(super) token: Option<Secret<String>>,
     /// The job, to show it.
     pub job: Option<RunJob>,
 }
@@ -163,6 +169,11 @@ pub(super) enum Item {
         minimum: String,
         message: String,
     },
+    /// A job that no runner here can take.
+    Refused {
+        route_id: String,
+        why: String,
+    },
     /// Of a kind that kinhin does not know.
     Unknown(String),
 }
@@ -179,6 +190,8 @@ struct Fields {
     pool_id: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
     jit_config: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    runner: Option<PushedRunner>,
     #[serde(default, deserialize_with = "lenient")]
     job: Option<RunJob>,
     #[serde(default, deserialize_with = "lenient")]
@@ -203,6 +216,16 @@ struct Fields {
     minimum: Option<String>,
 }
 
+/// The runner of the job `route`, or why it cannot be started.
+fn startable(runner: Option<PushedRunner>, route: &str) -> Result<PushedRunner, &'static str> {
+    let runner = runner.ok_or("kinhin does not know its kind of runner")?;
+    runner.check(route)?;
+    if !is_forge_server(&runner.server) {
+        return Err("its server is not at an https address");
+    }
+    Ok(runner)
+}
+
 impl Item {
     /// `None` when it lacks what it needs.
     fn read(item: &Value) -> Option<Self> {
@@ -214,8 +237,25 @@ impl Item {
                 route_id: filled(fields.route_id)?,
                 pool_id: filled(fields.pool_id)?,
                 jit_config: Secret::new(filled(fields.jit_config)?),
+                token: None,
                 job: fields.job,
             }),
+            "run_forge" => {
+                let route_id = filled(fields.route_id)?;
+                match startable(fields.runner, &route_id) {
+                    Ok(runner) => Self::Run(Run {
+                        route_id,
+                        pool_id: filled(fields.pool_id)?,
+                        jit_config: Secret::new(runner.to_config()),
+                        token: Some(Secret::new(runner.token)),
+                        job: fields.job,
+                    }),
+                    Err(why) => Self::Refused {
+                        route_id,
+                        why: format!("This job's runner cannot start here: {why}."),
+                    },
+                }
+            }
             "paused" => Self::Paused {
                 paused: fields.paused?,
                 by: fields.by,
@@ -394,6 +434,19 @@ mod tests {
             }
             assert!(!item.contains("abc"), "{item} shows the JIT config");
         }
+    }
+
+    #[test]
+    fn a_job_of_another_server_needs_a_route_and_a_pool() {
+        let runner = json!({"forge": "gitlab", "server": "https://git.example.com", "id": "7", "token": "s3cret",
+            "name": "relay", "label": "rr-r1"});
+        let (items, unread) = items(&json!([
+            {"type": "run_forge", "routeId": "r1", "poolId": "tart", "runner": runner},
+            {"type": "run_forge", "routeId": "r1", "runner": runner},
+            {"type": "run_forge", "poolId": "tart", "runner": runner},
+        ]));
+        assert_eq!((items.len(), unread), (3, 2));
+        assert!(!format!("{items:?}").contains("s3cret"));
     }
 
     // RelayWireTests.testExitsPongsAndOtherFrames

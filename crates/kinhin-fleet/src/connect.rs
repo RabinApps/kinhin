@@ -262,6 +262,7 @@ impl HttpConnector {
         let (tokens, name) = (Arc::clone(&self.tokens), account.name.clone());
         let (os, folder) = (Arc::clone(&self.os), self.state_directory.clone());
         let pools = settings.relay_pools();
+        let takes_other_forges = settings.relays_other_forges(account.name.as_str());
         let host = host::facts();
         RelayForgeSettings {
             account: account.name.clone(),
@@ -270,6 +271,7 @@ impl HttpConnector {
                 host,
                 pools: pools.clone(),
                 runner_version: relay::runner_version(),
+                takes_other_forges,
                 disk: disk(&*os, &folder),
             }),
             save_token: Arc::new(move |token| {

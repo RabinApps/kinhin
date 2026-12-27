@@ -34,14 +34,14 @@ const RUN: &str = "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTI
 
 /// What is around the start of a runner. Nothing for one whose server tells when it is done.
 #[derive(Default)]
-struct Around {
-    before: String,
-    after: String,
+pub(crate) struct Around {
+    pub(crate) before: String,
+    pub(crate) after: String,
 }
 
 impl Around {
     /// Has the status of the runner written down in a `guest`.
-    fn watched(guest: Guest) -> (Self, &'static str) {
+    pub(crate) fn watched(guest: Guest) -> (Self, &'static str) {
         let state = match guest {
             Guest::Container => "/var/run/kinhin-relay",
             Guest::Vm => "\"$HOME/.kinhin-relay\"",
@@ -93,8 +93,7 @@ pub(crate) fn watched_registration_script(
     guest: Guest,
 ) -> Result<String, BootstrapError> {
     let (around, state) = Around::watched(guest);
-    let script = script(request, guest, &around)?;
-    Ok(format!("{script}\necho \"$runner_pid\" > {state}/pid"))
+    script(request, guest, &around).map(|script| format!("{script}\necho \"$runner_pid\" > {state}/pid"))
 }
 
 fn script(request: &RegistrationRequest<'_>, guest: Guest, around: &Around) -> Result<String, BootstrapError> {

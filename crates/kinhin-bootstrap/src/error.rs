@@ -28,6 +28,9 @@ pub enum BootstrapError {
     /// GitHub: the scale set gave no config for the runner with this name.
     #[error("forge returned incomplete JIT configs: none for {0}")]
     MissingJitConfig(String),
+    /// Kinhin Relay: the runners of Gitea and GitLab have no sandbox here, which the fleet tells Relay before it sends one.
+    #[error("runner_sandbox does not cover the Gitea and GitLab jobs of Kinhin Relay")]
+    SandboxedRelayRunner,
     /// Buildkite: the token is good for the job with this id only, and there are several agents.
     #[error("a token for job {0} registers one runner, not several")]
     SharedBuildkiteJob(String),

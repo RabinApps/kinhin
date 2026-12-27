@@ -28,6 +28,12 @@ impl Settings {
         };
         self.pools.runtimes().filter_map(facts).collect()
     }
+
+    /// Whether the account `name` can have jobs of Gitea and GitLab servers, whose runners have no sandbox.
+    pub(crate) fn relays_other_forges(&self, name: &str) -> bool {
+        self.account(name)
+            .is_some_and(|account| !self.is_sandboxed(account.isolation))
+    }
 }
 
 #[cfg(test)]
@@ -77,6 +83,24 @@ mod tests {
             (IsolationMode::Strict, None)
         );
         assert!(!settings.refusals(|_| OneJob::Held).refuse("relay", RuntimeId::Docker));
+    }
+
+    #[test]
+    fn a_sandbox_leaves_only_the_jobs_of_github() {
+        for (more, expected) in [
+            ("", true),
+            ("isolation: shared", true),
+            // A strict instance has no sandbox, whatever the setting says.
+            ("runner_sandbox: true", true),
+            ("runner_sandbox: true\nisolation: shared", false),
+        ] {
+            assert_eq!(
+                settings_of(RELAY, more).relays_other_forges("relay"),
+                expected,
+                "{more}"
+            );
+        }
+        assert!(!settings_of(RELAY, "").relays_other_forges("hub"));
     }
 
     #[test]

@@ -88,8 +88,13 @@ impl Runs {
         } else {
             format!("This {} has no pool '{}'.", facts.host.os.noun(), run.pool_id)
         };
-        self.update(run, RunState::Declined, Some(refusal), None);
+        self.refuse(run.route_id, refusal);
         false
+    }
+
+    /// Turns a job down that did not come in.
+    pub(super) fn refuse(&mut self, route_id: String, why: String) {
+        self.update(route_id, RunState::Declined, Some(why), None);
     }
 
     /// Gives the run that waits longest for `runtime`, or for any, to `runner`. One that has a run keeps it.
@@ -114,8 +119,8 @@ impl Runs {
             return;
         };
         bound.samples = Some(Samples::new(cpus, memory_mb, bound.runtime == RuntimeId::Tart));
-        let run = bound.run.clone();
-        self.update(run, RunState::Started, None, None);
+        let route_id = bound.run.route_id.clone();
+        self.update(route_id, RunState::Started, None, None);
         self.say_status(facts);
     }
 
@@ -136,7 +141,7 @@ impl Runs {
             (false, Some(_)) => RunState::Failed,
             (false, None) => RunState::Declined,
         };
-        self.update(bound.run, state, message, bound.samples);
+        self.update(bound.run.route_id, state, message, bound.samples);
         self.say_status(facts);
     }
 
@@ -159,7 +164,7 @@ impl Runs {
         self.pending = waiting;
         let over: Vec<_> = over;
         for pending in over {
-            self.update(pending.run, RunState::Declined, Some(why.to_owned()), None);
+            self.refuse(pending.run.route_id, why.to_owned());
         }
     }
 
@@ -197,9 +202,9 @@ impl Runs {
         self.is_connected
     }
 
-    fn update(&mut self, run: Run, state: RunState, message: Option<String>, samples: Option<Samples>) {
+    fn update(&mut self, route_id: String, state: RunState, message: Option<String>, samples: Option<Samples>) {
         let update = JobUpdate {
-            route_id: run.route_id,
+            route_id,
             state,
             message: message.map(|message| message.chars().take(MAX_MESSAGE).collect()),
             usage: samples.and_then(Samples::summary),

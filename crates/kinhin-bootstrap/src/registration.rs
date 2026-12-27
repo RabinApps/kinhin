@@ -3,7 +3,7 @@
 use kinhin_domain::{ForgeId, ForgeRegistration, RegistrationGuest, RegistrationRequest, Secret};
 
 use crate::guest::Guest;
-use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab, windows};
+use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab, relay, windows};
 
 /// The script that registers and starts the runners of `request` in a `guest`. It holds the registration token: send it
 /// over standard input, never as an argument.
@@ -18,6 +18,7 @@ use crate::{BootstrapError, azure, bitbucket, buildkite, gitea, github, gitlab, 
 /// What GitLab cannot do: [`BootstrapError::StrictGitLabShares`] and [`BootstrapError::MissingRunnerToken`]. What Azure
 /// DevOps and Bitbucket cannot: [`BootstrapError::StrictAzureShares`], [`BootstrapError::StrictBitbucket`] and
 /// [`BootstrapError::MissingBitbucketBundle`].
+/// [`BootstrapError::SandboxedRelayRunner`] for a Gitea or GitLab job from Kinhin Relay in a sandbox.
 /// [`BootstrapError::SharedBuildkiteJob`] for several Buildkite agents with the token of one job.
 /// [`BootstrapError::NotPorted`] for what no guest with Windows can do: Bitbucket and `isolation: strict` in a container, every
 /// forge but GitHub in a VM. [`BootstrapError::WindowsGuestShares`] for several runners in one.
@@ -42,7 +43,7 @@ pub fn registration_script(
         ForgeId::GitHub if request.forge.registration() == ForgeRegistration::JitConfig => {
             github::jit::registration_script(request, in_guest)?
         }
-        ForgeId::KinhinRelay => github::jit::watched_registration_script(request, in_guest)?,
+        ForgeId::KinhinRelay => relay::registration_script(request, in_guest)?,
         ForgeId::GitHub => github::registration_script(request, in_guest),
         ForgeId::GitLab => gitlab::registration_script(request, in_guest)?,
         ForgeId::Buildkite => buildkite::registration_script(request, in_guest)?,

@@ -20,6 +20,7 @@ struct Fixture {
     relay: Relay,
     forge: RelayForge,
     saved: Arc<Mutex<Vec<String>>>,
+    rig: Rig,
 }
 
 async fn connect(rig: &Rig, address: &str, saved: &Arc<Mutex<Vec<String>>>) -> Result<RelayForge, RelayError> {
@@ -42,8 +43,14 @@ async fn connect(rig: &Rig, address: &str, saved: &Arc<Mutex<Vec<String>>>) -> R
 impl Fixture {
     async fn new() -> Self {
         let (relay, saved) = (Relay::start().await, Arc::default());
-        let forge = connect(&Rig::new(), &relay.address, &saved).await.unwrap();
-        Self { relay, forge, saved }
+        let rig = Rig::new();
+        let forge = connect(&rig, &relay.address, &saved).await.unwrap();
+        Self {
+            relay,
+            forge,
+            saved,
+            rig,
+        }
     }
 
     async fn listening() -> Self {
@@ -253,4 +260,50 @@ async fn the_runner_is_asked_how_it_is() {
         Some(RunnerProcess::Exited(Some(0)))
     );
     assert_eq!(runs.runner_process_from_output("what?"), None);
+}
+
+/// A job of a Gitea or GitLab server, with the runner that Relay registered there.
+fn run_forge(route: &str, forge: &str, label: &str) -> Value {
+    run_forge_at("https://git.example.com", route, forge, label)
+}
+
+fn run_forge_at(server: &str, route: &str, forge: &str, label: &str) -> Value {
+    json!({"type": "run_forge", "routeId": route, "poolId": "docker", "runner": {"forge": forge,
+        "server": server, "id": "7", "uuid": "u-1", "token": "forge-token-0123456789",
+        "name": format!("relay-{route}"), "label": label}, "job": {"name": "test", "workflow": "ci.yml", "repo": "acme/web"}})
+}
+
+#[tokio::test]
+async fn a_job_of_another_server_comes_with_its_runner() {
+    let mut fixture = Fixture::listening().await;
+    let listener = fixture.forge.listener().unwrap();
+    listener.offer(&BTreeMap::from([(RuntimeId::Docker, 2)]), &BTreeSet::new());
+    fixture.relay.stream(&json!([
+        run_forge("r1", "forgejo", "rr-r1"),
+        run_forge("r2", "gitea", "rr-other"),
+        run_forge_at("http://git.example.com", "r3", "gitlab", "rr-r3"),
+        run_forge("r4", "gitlab", "rr-r4"),
+    ]));
+    for (route, why) in [
+        ("r1", "kinhin does not know its kind of runner"),
+        ("r2", "its label is not for this job"),
+        ("r3", "its server is not at an https address"),
+    ] {
+        let declined = fixture.relay.hear_next("JobUpdate").await;
+        assert_eq!(declined["payload"]["routeId"], route);
+        assert_eq!(declined["payload"]["state"], "declined");
+        let expected = format!("This job's runner cannot start here: {why}.");
+        assert_eq!(declined["payload"]["message"], expected);
+    }
+    fixture.until(|runners| runners == [None]).await;
+    let runs = fixture.forge.pushed_runs().unwrap();
+    let config = runs.claim_run("vm-1", RuntimeId::Docker).unwrap();
+    let config: Value = serde_json::from_str(config.expose()).unwrap();
+    assert_eq!(
+        config,
+        json!({"forge": "gitlab", "server": "https://git.example.com", "id": "7", "uuid": "u-1",
+        "token": "forge-token-0123456789", "name": "relay-r4", "label": "rr-r4"})
+    );
+    assert!(fixture.rig.services.redactor.finds_known("forge-token-0123456789"));
+    fixture.stop().await;
 }
