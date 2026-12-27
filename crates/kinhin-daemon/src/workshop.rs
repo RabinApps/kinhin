@@ -16,6 +16,7 @@ mod repositories;
 mod secrets;
 mod tart;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -214,9 +215,9 @@ pub trait Outside: Send + Sync {
     /// VMs or `auto_prune: false`, and on another system than a Mac's.
     fn toolchain_downloads(&self, config: &Config) -> Option<Arc<dyn BoundedCache>>;
 
-    /// What is missing here for a runner that stays outside the guests of `runtime`, with the command that helps. `None` when
-    /// all is there.
-    async fn outside_lacks(&self, runtime: RuntimeId, tart: Option<&Path>) -> Option<String>;
+    /// What is missing here for runners that stay outside the guests of `runtimes`, each with the command that helps. `tart`
+    /// is where the config says that is.
+    async fn outside_lacks(&self, runtimes: &BTreeSet<RuntimeId>, tart: Option<&Path>) -> BTreeSet<String>;
 
     /// Runs the container of a task, of the size that `docker` describes and as closed as a strict one. With
     /// `accepts_shared_kernel` also where all containers share one VM.

@@ -1,6 +1,6 @@
 //! A daemon with a fake Docker and a fake Gitea, in a folder of its own.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::future::pending;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -271,8 +271,9 @@ impl Outside for TestOutside {
         self.tart.lock().unwrap().clone()
     }
 
-    async fn outside_lacks(&self, _runtime: RuntimeId, _tart: Option<&Path>) -> Option<String> {
-        Some("socat is not installed".to_owned())
+    async fn outside_lacks(&self, runtimes: &BTreeSet<RuntimeId>, _tart: Option<&Path>) -> BTreeSet<String> {
+        let lacks = |_| "socat is not installed".to_owned();
+        runtimes.iter().map(lacks).collect()
     }
 
     fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {

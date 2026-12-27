@@ -1,6 +1,7 @@
 //! The runners that stay outside their guests. A Linux host can hold one in with Docker, and a Mac with Tart and Apple
 //! containers.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -53,12 +54,21 @@ impl ThisMachine {
         runtime.with_outside(self.outside_steps(StepEnvironmentKind::AppleContainer, None, disk, reserve))
     }
 
-    /// What this machine misses to start one whose steps run in `runtime`, with the command that helps. `tart` is where the
-    /// config says that is.
-    pub(super) async fn outside_prerequisite(&self, runtime: RuntimeId, tart: Option<&Path>) -> Option<String> {
-        let kind = StepEnvironmentKind::ALL.iter().find(|kind| kind.runtime() == runtime)?;
-        let runners = self.outside_runners(*kind, tart.map(Path::to_owned));
-        runners.missing_prerequisite().await
+    /// What this machine misses to start those whose steps run in `runtimes`, each with the command that helps. `tart` is
+    /// where the config says that is.
+    pub(super) async fn outside_prerequisites(
+        &self,
+        runtimes: &BTreeSet<RuntimeId>,
+        tart: Option<&Path>,
+    ) -> BTreeSet<String> {
+        // Two runtimes of a Mac can miss the same.
+        let mut missing = BTreeSet::new();
+        let kinds = StepEnvironmentKind::ALL.iter();
+        for kind in kinds.filter(|kind| runtimes.contains(&kind.runtime())) {
+            let runners = self.outside_runners(*kind, tart.map(Path::to_owned));
+            missing.extend(runners.missing_prerequisite().await);
+        }
+        missing
     }
 
     fn outside_steps(

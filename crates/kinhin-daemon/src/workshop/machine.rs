@@ -1,6 +1,6 @@
 //! Docker, the forges and the hardware as they are.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -202,8 +202,8 @@ impl Outside for ThisMachine {
         self.tart_findings(&self.facts, config).await
     }
 
-    async fn outside_lacks(&self, runtime: RuntimeId, tart: Option<&Path>) -> Option<String> {
-        self.outside_prerequisite(runtime, tart).await
+    async fn outside_lacks(&self, runtimes: &BTreeSet<RuntimeId>, tart: Option<&Path>) -> BTreeSet<String> {
+        self.outside_prerequisites(runtimes, tart).await
     }
 
     fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {
