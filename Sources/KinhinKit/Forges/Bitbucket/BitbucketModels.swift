@@ -173,6 +173,7 @@ struct BitbucketPipeline: Decodable, Sendable, Equatable {
     let refName: String?
     let commit: String?
     let createdOn: String?
+    let completedOn: String?
 
     struct Target: Decodable, Sendable, Equatable {
         let refName: String?
@@ -201,12 +202,14 @@ struct BitbucketPipeline: Decodable, Sendable, Equatable {
         self.refName = nil
         self.commit = nil
         self.createdOn = nil
+        self.completedOn = nil
     }
 
     enum CodingKeys: String, CodingKey {
         case uuid, repository, state, target
         case buildNumber = "build_number"
         case createdOn = "created_on"
+        case completedOn = "completed_on"
     }
 
     enum StateKeys: String, CodingKey {
@@ -222,6 +225,7 @@ struct BitbucketPipeline: Decodable, Sendable, Equatable {
             .decodeIfPresent(String.self, forKey: .name) ?? ""
         buildNumber = try container.decodeIfPresent(Int.self, forKey: .buildNumber)
         createdOn = try container.decodeIfPresent(String.self, forKey: .createdOn)
+        completedOn = try container.decodeIfPresent(String.self, forKey: .completedOn)
         // Lenient: the target only names the ref and commit for display; a shape
         // Bitbucket varies by trigger reads as nil instead of dropping the pipeline.
         let target = try? container.decodeIfPresent(Target.self, forKey: .target)

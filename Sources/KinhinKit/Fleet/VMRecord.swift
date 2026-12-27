@@ -30,6 +30,15 @@ public enum InstanceNaming {
 
     /// What a generated instance name matches: `<prefix><unix-ts>-<hex>`.
     static let generatedNamePattern = #"^\#(prefix)\d{9,11}-[0-9a-f]{4,8}$"#
+
+    /// Whether kinhin generated `name`, now or before the rename. An instance with no record is taken over only then: a
+    /// person may have named their own container or VM `kinhin-something`.
+    static func isGenerated(_ name: String) -> Bool {
+        let current =
+            prefix == defaultPrefix && name.hasPrefix(legacyPrefix)
+            ? defaultPrefix + name.dropFirst(legacyPrefix.count) : name
+        return current.range(of: generatedNamePattern, options: .regularExpression) != nil
+    }
 }
 
 /// One job executing on one of a VM's runners. A multi-runner VM can carry several at once.

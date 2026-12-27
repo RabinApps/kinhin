@@ -196,17 +196,35 @@ public struct ETAStatus: Codable, Sendable, Equatable {
     public let enabled: Bool
     public let storeBuilt: Bool
     public let queueClear: QueueClearETA?
+    /// Finished-job samples currently in the store, even below `minSamples`.
+    /// Absent from daemons that predate the field.
+    public let samples: Int?
+    /// Samples needed before an estimate is reported. Absent from older daemons.
+    public let minSamples: Int?
+    /// Days of finished-job history the store samples. Absent from older daemons.
+    public let lookbackDays: Int?
+    /// Remaining-time estimates for jobs currently running, keyed by VM and
+    /// runner. Absent from older daemons.
+    public let runningJobEstimates: [RunningJobETA]?
 
-    public init(enabled: Bool, storeBuilt: Bool, queueClear: QueueClearETA?) {
+    public init(
+        enabled: Bool, storeBuilt: Bool, queueClear: QueueClearETA?, samples: Int? = nil, minSamples: Int? = nil,
+        lookbackDays: Int? = nil, runningJobEstimates: [RunningJobETA]? = nil
+    ) {
         self.enabled = enabled
         self.storeBuilt = storeBuilt
         self.queueClear = queueClear
+        self.samples = samples
+        self.minSamples = minSamples
+        self.lookbackDays = lookbackDays
+        self.runningJobEstimates = runningJobEstimates
     }
 }
 
 /// The queue-clear ETA estimate: effective job capacity, current queue depth,
-/// and the estimated wall-clock seconds to drain the queue when it is
-/// bounded by instance capacity and job throughput.
+/// and the estimated wall-clock seconds to drain the queue. The estimate uses
+/// each runtime's own finished-job samples and job slots and accounts for jobs
+/// already running.
 public struct QueueClearETA: Codable, Sendable, Equatable {
     /// Finished-job samples backing the estimate, or nil when the store is not
     /// usable yet (not enough samples).
@@ -218,6 +236,12 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
     /// Estimated seconds to clear the current queue at the current capacity,
     /// nil when the store has too few samples for a usable estimate.
     public let estimatedClearSeconds: Double?
+    /// How much to trust the estimate, from sample spread, recency and runtime
+    /// mix. Absent from daemons that predate the field.
+    public let confidence: ETAConfidence?
+    /// Per-job estimates for the queued entries in `FleetStatus.queuedJobs`,
+    /// keyed by each entry's `id`. Absent from older daemons.
+    public let jobEstimates: [QueueJobETA]?
 
     public init(
         samples: Int,
@@ -225,7 +249,9 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
         medianDurationSeconds: Double?,
         queueDepth: Int,
         effectiveJobCapacity: Int,
-        estimatedClearSeconds: Double?
+        estimatedClearSeconds: Double?,
+        confidence: ETAConfidence? = nil,
+        jobEstimates: [QueueJobETA]? = nil
     ) {
         self.samples = samples
         self.typicalDurationSeconds = typicalDurationSeconds
@@ -233,6 +259,33 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
         self.queueDepth = queueDepth
         self.effectiveJobCapacity = effectiveJobCapacity
         self.estimatedClearSeconds = estimatedClearSeconds
+        self.confidence = confidence
+        self.jobEstimates = jobEstimates
+    }
+}
+
+/// One queued job's ETA, identified by the queued entry's id.
+public struct QueueJobETA: Codable, Sendable, Equatable {
+    public let id: String?
+    /// Estimated seconds from now until the job finishes.
+    public let estimatedFinishSeconds: Double?
+
+    public init(id: String?, estimatedFinishSeconds: Double?) {
+        self.id = id
+        self.estimatedFinishSeconds = estimatedFinishSeconds
+    }
+}
+
+/// One running job's remaining-time estimate, keyed by the VM and runner that holds it.
+public struct RunningJobETA: Codable, Sendable, Equatable {
+    public let vm: String
+    public let runner: String
+    public let estimatedRemainingSeconds: Double?
+
+    public init(vm: String, runner: String, estimatedRemainingSeconds: Double?) {
+        self.vm = vm
+        self.runner = runner
+        self.estimatedRemainingSeconds = estimatedRemainingSeconds
     }
 }
 
@@ -241,6 +294,20 @@ public struct QueueClearETA: Codable, Sendable, Equatable {
 /// real type).
 public struct ETAStoreRequest: Codable, Sendable, Equatable {
     public init() {}
+}
+
+/// Answer to `eta_rebuild`: whether the store is enabled and whether it was
+/// rebuilt from the engine's captured finished-job timings. `rebuilt` is false
+/// when the engine has nothing to rebuild from, for example right after a
+/// restart.
+public struct ETARebuildReply: Codable, Sendable, Equatable {
+    public let enabled: Bool
+    public let rebuilt: Bool
+
+    public init(enabled: Bool, rebuilt: Bool) {
+        self.enabled = enabled
+        self.rebuilt = rebuilt
+    }
 }
 
 // MARK: - Paths

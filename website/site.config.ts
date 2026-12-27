@@ -59,7 +59,7 @@ export const sidebar: SidebarItem[] = [
       { text: 'iOS builds on Linux (experimental)', link: '/guide/ios-on-linux-builds' },
       { text: 'Upgrading Xcode or macOS images', link: '/guide/upgrading-xcode-macos-images' },
       { text: 'Requeue and skip queued jobs', link: '/guide/requeue-skip' },
-      { text: 'Queue-clear ETA', link: '/guide/eta' },
+      { text: 'Queue ETA', link: '/guide/eta' },
       { text: 'Kinhin Relay (opt-in)', link: '/guide/relay' },
       { text: 'The healing agent', link: '/guide/healing' },
       { text: 'Telemetry (OpenTelemetry)', link: '/guide/telemetry' },
@@ -165,6 +165,7 @@ export const footer = {
     { text: 'SupDesk', href: 'https://supdesk.app/en' },
     { text: 'Privacy', href: '/privacy' },
     { text: 'Terms', href: '/terms' },
+    { text: 'Code signing policy', href: '/code-signing-policy' },
   ],
 }
 

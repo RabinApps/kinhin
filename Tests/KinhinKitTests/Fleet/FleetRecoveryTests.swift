@@ -14,7 +14,8 @@ final class FleetRecoveryTests: XCTestCase {
         var config = makeTestConfig()
         config.container = .init(image: "kinhin-ci-linux", cpus: 2, memoryGB: 4)
         let tart = FakeTart()
-        tart.vms["kinhin-t1"] = TartVM(name: "kinhin-t1", source: "tahoe-base", status: "running")
+        tart.vms["kinhin-1717000000-a1b1"] = TartVM(
+            name: "kinhin-1717000000-a1b1", source: "tahoe-base", status: "running")
         let engine = FleetEngine(
             config: config,
             github: FakeGitHub(),
@@ -35,7 +36,7 @@ final class FleetRecoveryTests: XCTestCase {
 
         await engine.recoverIfNeeded()
 
-        let adopted = store.all.first { $0.id == "kinhin-t1" }
+        let adopted = store.all.first { $0.id == "kinhin-1717000000-a1b1" }
         XCTAssertEqual(adopted?.runtimeID, .tart, "a Tart VM must not be adopted as a container")
         await engine.detachKeepingInstances()
     }
@@ -50,7 +51,7 @@ final class FleetRecoveryTests: XCTestCase {
 
         await engine.recoverIfNeeded()
 
-        XCTAssertNotNil(store.all.first { $0.id == "kinhin-t1" }, "the real instance is recovered")
+        XCTAssertNotNil(store.all.first { $0.id == "kinhin-1717000000-a1b1" }, "the real instance is recovered")
         XCTAssertNil(store.all.first { $0.id == "kinhin-prepare-tmp-1760000000" }, "a scratch VM is never adopted")
         await engine.detachKeepingInstances()
     }
@@ -60,7 +61,7 @@ final class FleetRecoveryTests: XCTestCase {
     /// (which would orphan the running VMs).
     func testRecordsSurviveAFailedListing() async {
         let store = makeTestStore()
-        var record = VMRecord(id: "kinhin-t2", phase: .busy)
+        var record = VMRecord(id: "kinhin-1717000000-a1b2", phase: .busy)
         record.runtimeID = .tart
         store.upsert(record)
         let (engine, tart) = makeMixedEngine(store: store)
@@ -68,32 +69,32 @@ final class FleetRecoveryTests: XCTestCase {
 
         await engine.recoverIfNeeded()
 
-        XCTAssertNotNil(store.all.first { $0.id == "kinhin-t2" }, "an unlistable runtime's record is kept")
+        XCTAssertNotNil(store.all.first { $0.id == "kinhin-1717000000-a1b2" }, "an unlistable runtime's record is kept")
         await engine.detachKeepingInstances()
     }
 
     func testLegacyRecordWithoutRuntimeIsBackfilled() async {
         let store = makeTestStore()
-        store.upsert(VMRecord(id: "kinhin-t1", phase: .ready))
+        store.upsert(VMRecord(id: "kinhin-1717000000-a1b1", phase: .ready))
         let (engine, _) = makeMixedEngine(store: store)
 
         await engine.recoverIfNeeded()
 
-        let record = store.all.first { $0.id == "kinhin-t1" }
+        let record = store.all.first { $0.id == "kinhin-1717000000-a1b1" }
         XCTAssertEqual(record?.runtimeID, .tart)
         await engine.detachKeepingInstances()
     }
 
     func testRecordWithRuntimeIsLeftAsIs() async {
         let store = makeTestStore()
-        var record = VMRecord(id: "kinhin-t1", phase: .ready)
+        var record = VMRecord(id: "kinhin-1717000000-a1b1", phase: .ready)
         record.runtimeID = .tart
         store.upsert(record)
         let (engine, _) = makeMixedEngine(store: store)
 
         await engine.recoverIfNeeded()
 
-        XCTAssertEqual(store.all.map(\.id), ["kinhin-t1"])
+        XCTAssertEqual(store.all.map(\.id), ["kinhin-1717000000-a1b1"])
         XCTAssertEqual(store.all.first?.runtimeID, .tart)
         await engine.detachKeepingInstances()
     }
@@ -103,13 +104,14 @@ final class FleetRecoveryTests: XCTestCase {
     /// the runner mid-job.
     func testBusyInstanceIsNotReRegisteredOnRecovery() async throws {
         let store = makeTestStore()
-        var record = VMRecord(id: "kinhin-t1", phase: .busy)
+        var record = VMRecord(id: "kinhin-1717000000-a1b1", phase: .busy)
         record.runtimeID = .tart
         store.upsert(record)
         var config = makeTestConfig()
         config.vm.ephemeral = true
         let tart = FakeTart()
-        tart.vms["kinhin-t1"] = TartVM(name: "kinhin-t1", source: "tahoe-base", status: "running")
+        tart.vms["kinhin-1717000000-a1b1"] = TartVM(
+            name: "kinhin-1717000000-a1b1", source: "tahoe-base", status: "running")
         let ssh = FakeSSH()
         let engine = FleetEngine(
             config: config, github: FakeGitHub(), tart: tart, store: store, ssh: ssh, host: host,
@@ -119,7 +121,7 @@ final class FleetRecoveryTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
 
         XCTAssertTrue(ssh.scripts.isEmpty, "no registration script may run on a live busy instance")
-        XCTAssertNotEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .cloning)
+        XCTAssertNotEqual(store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .cloning)
         await engine.detachKeepingInstances()
     }
 
@@ -170,7 +172,8 @@ final class FleetRecoveryTests: XCTestCase {
     }
 
     private func runningTartVM(_ tart: FakeTart) {
-        tart.vms["kinhin-t1"] = TartVM(name: "kinhin-t1", source: "tahoe-base", status: "running")
+        tart.vms["kinhin-1717000000-a1b1"] = TartVM(
+            name: "kinhin-1717000000-a1b1", source: "tahoe-base", status: "running")
     }
 
     /// The store is empty but the VM is live, and its runner is busy on the forge (a job is running).
@@ -180,7 +183,7 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         runningTartVM(tart)
         let github = FakeGitHub()
-        github.register(name: "kinhin-t1", busy: true)
+        github.register(name: "kinhin-1717000000-a1b1", busy: true)
         let ssh = FakeSSH()
         let engine = makeAdoptingEngine(store: store, github: github, tart: tart, ssh: ssh)
 
@@ -188,7 +191,7 @@ final class FleetRecoveryTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
 
         XCTAssertTrue(ssh.scripts.isEmpty, "no registration script may run on a recovered VM whose runner is busy")
-        XCTAssertEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .busy)
+        XCTAssertEqual(store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .busy)
         await engine.detachKeepingInstances()
     }
 
@@ -198,7 +201,7 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         runningTartVM(tart)
         let github = FakeGitHub()
-        github.register(name: "kinhin-t1", busy: false)
+        github.register(name: "kinhin-1717000000-a1b1", busy: false)
         let ssh = FakeSSH()
         let engine = makeAdoptingEngine(store: store, github: github, tart: tart, ssh: ssh)
 
@@ -206,7 +209,7 @@ final class FleetRecoveryTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
 
         XCTAssertTrue(ssh.scripts.isEmpty, "no registration script may run on a recovered VM with a registered runner")
-        XCTAssertEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .ready)
+        XCTAssertEqual(store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .ready)
         await engine.detachKeepingInstances()
     }
 
@@ -217,7 +220,7 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         runningTartVM(tart)
         let github = FakeGitHub()
-        github.register(name: "kinhin-t1", busy: true)
+        github.register(name: "kinhin-1717000000-a1b1", busy: true)
         github.failRunnerList = true
         let ssh = FakeSSH()
         let engine = makeAdoptingEngine(store: store, github: github, tart: tart, ssh: ssh)
@@ -226,7 +229,7 @@ final class FleetRecoveryTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
 
         XCTAssertTrue(ssh.scripts.isEmpty, "a held VM is not registered while the forge cannot be asked")
-        XCTAssertEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .booting)
+        XCTAssertEqual(store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .booting)
         let held = await engine.status().alerts ?? []
         XCTAssertTrue(held.contains { $0.source == "adoption" }, "the held VM is shown as an alert")
 
@@ -235,7 +238,7 @@ final class FleetRecoveryTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(300))
 
         XCTAssertTrue(ssh.scripts.isEmpty, "a released VM with a busy runner is watched, not registered")
-        XCTAssertEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .busy)
+        XCTAssertEqual(store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .busy)
         let released = await engine.status().alerts ?? []
         XCTAssertFalse(released.contains { $0.source == "adoption" }, "the alert clears once nothing is held")
         await engine.detachKeepingInstances()
@@ -247,8 +250,9 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         let github = FakeGitHub()
         for n in 1...3 {
-            tart.vms["kinhin-t\(n)"] = TartVM(name: "kinhin-t\(n)", source: "tahoe-base", status: "running")
-            github.register(name: "kinhin-t\(n)", busy: true)
+            tart.vms["kinhin-1717000000-a1b\(n)"] = TartVM(
+                name: "kinhin-1717000000-a1b\(n)", source: "tahoe-base", status: "running")
+            github.register(name: "kinhin-1717000000-a1b\(n)", busy: true)
         }
         var config = makeTestConfig()
         // Classic persistent runners: nothing watches them, so no other list calls happen during recovery.
@@ -260,7 +264,8 @@ final class FleetRecoveryTests: XCTestCase {
         await engine.recoverIfNeeded()
 
         XCTAssertEqual(github.listRunnersCallCount, 1, "one listing serves every recovered instance")
-        XCTAssertEqual(store.all.first { $0.id == "kinhin-t1" }?.phase, .ready, "a classic runner is not tracked")
+        XCTAssertEqual(
+            store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .ready, "a classic runner is not tracked")
         await engine.detachKeepingInstances()
     }
 
@@ -270,8 +275,8 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         runningTartVM(tart)
         let github = FakeGitHub()
-        github.register(name: "kinhin-t1", busy: true)
-        var record = VMRecord(id: "kinhin-t1", phase: .busy)
+        github.register(name: "kinhin-1717000000-a1b1", busy: true)
+        var record = VMRecord(id: "kinhin-1717000000-a1b1", phase: .busy)
         record.ip = "192.168.64.10"
         store.upsert(record)
         var config = makeTestConfig()
@@ -296,7 +301,7 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         runningTartVM(tart)
         let github = FakeGitHub()
-        github.register(name: "kinhin-t1-r1", busy: false)
+        github.register(name: "kinhin-1717000000-a1b1-r1", busy: false)
         var config = makeTestConfig()
         config.vm.ephemeral = true
         config.runnersPerVM = 2
@@ -311,7 +316,7 @@ final class FleetRecoveryTests: XCTestCase {
 
         try await waitUntil(timeout: 5) { !ssh.scripts.isEmpty }
         XCTAssertNotEqual(
-            store.all.first { $0.id == "kinhin-t1" }?.phase, .busy,
+            store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .busy,
             "a partly registered idle set is not watched as busy")
         await engine.detachKeepingInstances()
     }
@@ -323,7 +328,7 @@ final class FleetRecoveryTests: XCTestCase {
         let tart = FakeTart()
         runningTartVM(tart)
         let github = FakeGitHub()
-        github.register(name: "kinhin-t1", busy: true)
+        github.register(name: "kinhin-1717000000-a1b1", busy: true)
         var config = makeTestConfig()
         config.vm.ephemeral = true
         let engine = FleetEngine(
@@ -333,11 +338,11 @@ final class FleetRecoveryTests: XCTestCase {
         engine.forgeState.withLock { $0.byPlatform["github"] = nil }
 
         await engine.recoverIfNeeded()
-        let held = store.all.first { $0.id == "kinhin-t1" }?.phase
+        let held = store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase
         XCTAssertEqual(held, .booting, "held while the account is unattached")
 
         await engine.settleAdoptions()
-        try await waitUntil(timeout: 5) { !store.all.contains { $0.id == "kinhin-t1" } }
+        try await waitUntil(timeout: 5) { !store.all.contains { $0.id == "kinhin-1717000000-a1b1" } }
         await engine.detachKeepingInstances()
     }
 
@@ -354,7 +359,7 @@ final class FleetRecoveryTests: XCTestCase {
 
         await engine.recoverIfNeeded()
 
-        try await waitUntil(timeout: 5) { !store.all.contains { $0.id == "kinhin-t1" } }
+        try await waitUntil(timeout: 5) { !store.all.contains { $0.id == "kinhin-1717000000-a1b1" } }
         await engine.detachKeepingInstances()
     }
 }

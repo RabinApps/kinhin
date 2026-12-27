@@ -75,8 +75,13 @@ extension FleetEngine {
             }
         }
 
-        // Instances of ours with no record: adopt them, then decide below.
+        // Instances of ours with no record: adopt them, then decide below. Adopting can end in a delete, so the prefix
+        // is not enough: a container a person called `kinhin-gitea` is theirs.
         for name in ours where !kept.contains(where: { $0.id == name }) {
+            guard InstanceNaming.isGenerated(name) else {
+                Log.info("engine", "leaving \(name) alone: kinhin did not create it")
+                continue
+            }
             guard let owner = ownerByName[name] else { continue }
             Log.info("engine", "adopting existing instance \(name) (\(owner.rawValue))")
             var adopted = VMRecord(id: name, phase: .booting, createdAt: Date())

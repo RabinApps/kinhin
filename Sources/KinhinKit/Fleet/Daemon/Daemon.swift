@@ -43,6 +43,9 @@ public enum Daemon {
     /// Boot the engine and block forever serving RPC. A startup failure flushes telemetry first, so the record
     /// that says why the daemon is down still reaches the collector.
     public static func run() async throws {
+        #if DEBUG
+            if try await runETADemoIfRequested() { return }
+        #endif
         do {
             try await serve()
         } catch {

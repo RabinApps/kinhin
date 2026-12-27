@@ -31,6 +31,15 @@ final class InstanceNamingTests: XCTestCase {
         XCTAssertTrue(VMRecord.isValidID(name))
     }
 
+    func testOnlyGeneratedNamesAreKinhinsOwn() {
+        XCTAssertTrue(InstanceNaming.isGenerated(VMRecord.newName()))
+        XCTAssertTrue(InstanceNaming.isGenerated("kinhin-1717000000-a1b2"))
+        XCTAssertTrue(InstanceNaming.isGenerated("orchard-1717000000-a1b2"), "from before the rename")
+        for name in ["kinhin-gitea", "kinhin-1717000000", "kinhin-orchard-1717000000-a1b2", "orchard-db", "gitea"] {
+            XCTAssertFalse(InstanceNaming.isGenerated(name), name)
+        }
+    }
+
     func testGeneratedPatternRejectsAHandNamedInstance() {
         XCTAssertNil("kinhin-foo".range(of: InstanceNaming.generatedNamePattern, options: .regularExpression))
         let scratch = "kinhin-prepare-tmp-1760000000"

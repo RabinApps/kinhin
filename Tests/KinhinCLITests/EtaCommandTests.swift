@@ -75,6 +75,75 @@ final class EtaCommandTests: XCTestCase {
         XCTAssertEqual(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "")
     }
 
+    func testStatusLineShowsEmptySampleProgress() {
+        let payload = ETAStatusPayload(
+            enabled: true, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: enabled, store not built, 0 of 20 finished jobs recorded, not enough samples for an estimate")
+    }
+
+    func testStatusLineShowsBuildingSampleProgress() {
+        let payload = ETAStatusPayload(
+            enabled: true, storeBuilt: true, queueClear: nil, samples: 12, minSamples: 20, lookbackDays: 30)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: enabled, store built, 12 of 20 finished jobs recorded, not enough samples for an estimate")
+    }
+
+    func testStatusLineFallsBackWhenSampleFieldsAreAbsent() {
+        let payload = ETAStatusPayload(enabled: true, storeBuilt: true, queueClear: nil)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: enabled, store built, not enough samples for an estimate")
+    }
+
+    func testStatusLineRoundsTheEstimateAndShowsConfidence() {
+        let payload = ETAStatusPayload(
+            enabled: true, storeBuilt: true,
+            queueClear: QueueClearPayload(
+                samples: 20, typicalDurationSeconds: 74.35, medianDurationSeconds: 71, queueDepth: 5,
+                effectiveJobCapacity: 8, estimatedClearSeconds: 46.46875, confidence: .high),
+            samples: 20, minSamples: 20, lookbackDays: 30)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: 20 samples, 74.35 s typical, 71.0 s median — queue: 5 jobs, capacity: 8 jobs, 46.5 s to clear (confidence: high)"
+        )
+    }
+
+    func testStatusLineOmitsConfidenceWhenTheDaemonDoesNotReportIt() {
+        let payload = ETAStatusPayload(
+            enabled: true, storeBuilt: true,
+            queueClear: QueueClearPayload(
+                samples: 20, typicalDurationSeconds: 74, medianDurationSeconds: 71, queueDepth: 5,
+                effectiveJobCapacity: 8, estimatedClearSeconds: 46.25, confidence: nil),
+            samples: 20, minSamples: 20, lookbackDays: 30)
+
+        XCTAssertEqual(
+            EtaCommand.etaStatusLine(payload),
+            "ETA: 20 samples, 74.0 s typical, 71.0 s median — queue: 5 jobs, capacity: 8 jobs, 46.25 s to clear")
+    }
+
+    func testQueueClearPayloadRoundsTheEstimateAndKeepsConfidence() throws {
+        let clear = QueueClearETA(
+            samples: 20, typicalDurationSeconds: 74.35, medianDurationSeconds: 71, queueDepth: 5,
+            effectiveJobCapacity: 8, estimatedClearSeconds: 46.46875, confidence: .low)
+
+        let payload = EtaCommand.queueClearPayload(clear)
+
+        XCTAssertEqual(payload.estimatedClearSeconds, 46.5)
+        XCTAssertEqual(payload.confidence, .low)
+        let data = try JSONEncoder().encode(payload)
+        let decoded = try JSONDecoder().decode(QueueClearPayload.self, from: data)
+        XCTAssertEqual(decoded, payload)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["confidence"] as? String, "low")
+    }
+
     // MARK: - clear and rebuild
 
     func testClearWithoutConfirmationSaysWhatItWouldDo() throws {

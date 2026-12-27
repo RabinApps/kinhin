@@ -159,13 +159,18 @@ public struct RPCClient: Sendable {
 
     /// Ask the daemon to clear the ETA store's history.
     public func etaClear() throws {
-        try etaCommand(.etaClear)
+        _ = try etaCommand(.etaClear)
     }
 
     /// Ask the daemon to rebuild the ETA store's history from finished-job
-    /// timings.
-    public func etaRebuild() throws {
-        try etaCommand(.etaRebuild)
+    /// timings. A daemon that predates the reply returns an empty ok response;
+    /// treat that as rebuilt so older daemons keep their old behavior.
+    public func etaRebuild() throws -> ETARebuildReply {
+        let response = try etaCommand(.etaRebuild)
+        guard let payload = response.payload else {
+            return ETARebuildReply(enabled: true, rebuilt: true)
+        }
+        return try JSONDecoder().decode(ETARebuildReply.self, from: payload)
     }
 
     /// Approves (`approve: true`) or dismisses a healing event.
@@ -198,7 +203,7 @@ public struct RPCClient: Sendable {
     }
 
     /// Ask the daemon to swap its ETA store's history (clear or rebuild).
-    private func etaCommand(_ method: RPCMethod) throws {
+    private func etaCommand(_ method: RPCMethod) throws -> RPCResponse {
         try command(method, payload: JSONEncoder().encode(ETAStoreRequest()))
     }
 

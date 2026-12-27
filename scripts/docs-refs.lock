@@ -1,5 +1,5 @@
 docs/forges/azuredevops.mdAzureDevOpsClient.swift15static let apiVersion = "7.0"
-docs/forges/azuredevops.mdAzureDevOpsClient.swift165components.queryItems = query + [URLQueryItem(name: "api-version", value: Self.apiVersion)]
+docs/forges/azuredevops.mdAzureDevOpsClient.swift175components.queryItems = query + [URLQueryItem(name: "api-version", value: Self.apiVersion)]
 docs/forges/azuredevops.mdAzureDevOpsClient.swift33func resolvePool() async throws -> AzureDevOpsPool {
 docs/forges/azuredevops.mdAzureDevOpsClient.swift40return pool
 docs/forges/azuredevops.mdAzureDevOpsClient.swift51/// scope pickers.
@@ -30,16 +30,16 @@ docs/forges/buildkite.mdBuildkiteClient.swift119/// The organization's connec
 docs/forges/buildkite.mdBuildkiteClient.swift127let json = try JSONSerialization.data(withJSONObject: ["force": true], options: [.sortedKeys])
 docs/forges/buildkite.mdBuildkiteClient.swift139func activeJobs() async throws -> [BuildkiteJob] {
 docs/forges/buildkite.mdBuildkiteClient.swift17/// Pages read per list (100 items each).
-docs/forges/buildkite.mdBuildkiteClient.swift174struct Log: Decodable { let content: String? }
-docs/forges/buildkite.mdBuildkiteClient.swift193static func encodePathSegment(_ segment: String) -> String {
-docs/forges/buildkite.mdBuildkiteClient.swift211// The token rides on every page request: a `next` link is only
+docs/forges/buildkite.mdBuildkiteClient.swift188struct Log: Decodable { let content: String? }
+docs/forges/buildkite.mdBuildkiteClient.swift207static func encodePathSegment(_ segment: String) -> String {
+docs/forges/buildkite.mdBuildkiteClient.swift225// The token rides on every page request: a `next` link is only
 docs/forges/buildkite.mdBuildkiteClient.swift32/// The scopes of the API access token in use.
 docs/forges/buildkite.mdBuildkiteClient.swift42func verifyScopes() async throws {
 docs/forges/buildkite.mdBuildkiteClient.swift50/// The organization's clusters.
 docs/forges/buildkite.mdBuildkiteClient.swift72/// A cluster's queues (agents must join one that exists).
 docs/forges/buildkite.mdBuildkiteClient.swift79public func listScopes() async throws -> [RepoRef] {
 docs/forges/buildkite.mdBuildkiteClient.swift96/// The cluster's agent tokens (values are not included).
-docs/forges/buildkite.mdBuildkiteForge.swift225id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
+docs/forges/buildkite.mdBuildkiteForge.swift259id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
 docs/forges/buildkite.mdBuildkiteForge.swift35let registration: ForgeRegistration = .sharedLongLived
 docs/forges/buildkite.mdBuildkiteForge.swift36let exitSemantics: ForgeExitSemantics = .deregisters
 docs/forges/buildkite.mdBuildkiteModels.swift41static let requiredScopes = ["read_agents", "write_agents", "read_builds", "read_clusters", "write_clusters"]
@@ -59,12 +59,12 @@ docs/forges/gitea.mdRunnerBootstrap+Linux.swift254: "nohup \"\(agentDirectory
 docs/forges/gitea.mdRunnerBootstrap+Verification.swift62let url = "https://gitea.com/gitea/runner/releases/download/v\(version)/gitea-runner-\(version)-\(platform).xz"
 docs/forges/github.mdGitHubClient+Runs.swift170/// `steps[]`, so this costs no request beyond the runs/jobs reads the
 docs/forges/github.mdGitHubClient+Runs.swift172public func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {
-docs/forges/github.mdGitHubClient.swift187let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
-docs/forges/github.mdGitHubClient.swift273}
-docs/forges/github.mdGitHubClient.swift284let req = try request(method: "DELETE", path: "\(credentials.actionsBase)/runners/\(id)")
-docs/forges/github.mdGitHubClient.swift300public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
-docs/forges/github.mdGitHubClient.swift305let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
-docs/forges/github.mdGitHubClient.swift344}
+docs/forges/github.mdGitHubClient.swift190let req = try request(method: "POST", path: "\(credentials.actionsBase)/runners/registration-token")
+docs/forges/github.mdGitHubClient.swift276}
+docs/forges/github.mdGitHubClient.swift287let req = try request(method: "DELETE", path: "\(credentials.actionsBase)/runners/\(id)")
+docs/forges/github.mdGitHubClient.swift303public func queuedJobs(matching labels: Set<String>) async throws -> [QueuedJob] {
+docs/forges/github.mdGitHubClient.swift308let perRun = try await boundedMap(runs, limit: maxConcurrentReads) { run in
+docs/forges/github.mdGitHubClient.swift347}
 docs/forges/github.mdGitHubCredentials.swift117request.setValue(version, forHTTPHeaderField: "X-GitHub-Api-Version")
 docs/forges/github.mdRunnerBootstrap+Linux.swift174mkdir -p "\(dir)"
 docs/forges/github.mdRunnerBootstrap+Linux.swift204

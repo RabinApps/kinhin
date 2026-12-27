@@ -124,7 +124,7 @@ final class UnlistedRunnerWatchTests: XCTestCase {
     func testRecoveredVMIsRegisteredWhenNothingRunsOnAListlessServer() async throws {
         server.state.withLock { $0.tasks = ["success"] }
         let tart = FakeTart()
-        tart.vms["kinhin-rc1"] = TartVM(name: "kinhin-rc1", source: "base", status: "running")
+        tart.vms["kinhin-1717000000-a1b1"] = TartVM(name: "kinhin-1717000000-a1b1", source: "base", status: "running")
         let ssh = FakeSSH()
         let engine = makeRecoveryEngine(tart: tart, ssh: ssh)
 
@@ -133,7 +133,7 @@ final class UnlistedRunnerWatchTests: XCTestCase {
         XCTAssertGreaterThan(server.state.withLock { $0.taskRequests }, 0, "the scope's activity was asked")
         try await waitUntil(timeout: 5) { !ssh.scripts.isEmpty }
         XCTAssertNotEqual(
-            engine.store.all.first { $0.id == "kinhin-rc1" }?.phase, .busy,
+            engine.store.all.first { $0.id == "kinhin-1717000000-a1b1" }?.phase, .busy,
             "an unregistered VM is registered, not adopted as busy")
         await engine.detachKeepingInstances()
     }
@@ -143,13 +143,13 @@ final class UnlistedRunnerWatchTests: XCTestCase {
     func testRecoveredVMIsWatchedBusyWhileAJobRunsOnAListlessServer() async throws {
         server.state.withLock { $0.tasks = ["running"] }
         let tart = FakeTart()
-        tart.vms["kinhin-rc2"] = TartVM(name: "kinhin-rc2", source: "base", status: "running")
+        tart.vms["kinhin-1717000000-a1b2"] = TartVM(name: "kinhin-1717000000-a1b2", source: "base", status: "running")
         let engine = makeRecoveryEngine(tart: tart, ssh: FakeSSH())
 
         await engine.recoverIfNeeded()
         try await Task.sleep(for: .milliseconds(300))
 
-        XCTAssertEqual(engine.store.all.first { $0.id == "kinhin-rc2" }?.phase, .busy)
+        XCTAssertEqual(engine.store.all.first { $0.id == "kinhin-1717000000-a1b2" }?.phase, .busy)
         XCTAssertEqual(tart.deleteCalls, [], "a VM with a job running in its scope is not removed")
         await engine.detachKeepingInstances()
     }

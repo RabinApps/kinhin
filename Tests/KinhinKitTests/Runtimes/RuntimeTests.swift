@@ -137,7 +137,8 @@ final class RuntimeTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         defer { try? FileManager.default.removeItem(at: stub) }  // temp fixture; leftover is harmless
 
-        let found = TartRuntime(tart: FakeTart(), bootTimeout: { 300 }, tartPath: stub.path)
+        let found = TartRuntime(
+            tart: FakeTart(), bootTimeout: { 300 }, tartPath: stub.path, healthShell: PatientShell())
         let foundHealth = await found.health()
         XCTAssertEqual(foundHealth, .ready)
     }

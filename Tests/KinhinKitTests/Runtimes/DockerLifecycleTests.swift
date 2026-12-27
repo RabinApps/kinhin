@@ -83,7 +83,7 @@ final class DockerLifecycleTests: XCTestCase {
 
     func testExistingContainerIsStartedNotReRun() async throws {
         let shell = DockerFakingShell()
-        shell.seedContainer(named: "kinhin-recover")
+        shell.seedContainer(named: "kinhin-1717000000-a1b2")
         var config = makeTestConfig()
         config.docker = .init(image: "ghcr.io/acme/kinhin-ci-linux", cpus: 2, memoryGB: 4)
         let github = FakeGitHub()
@@ -103,11 +103,11 @@ final class DockerLifecycleTests: XCTestCase {
         // Recovery path: the existing container is found by name in `docker ps`
         // and started, never re-created with `run --detach`.
         XCTAssertTrue(
-            argvs.contains { $0.contains("start") && $0.contains("kinhin-recover") },
+            argvs.contains { $0.contains("start") && $0.contains("kinhin-1717000000-a1b2") },
             "existing container is started, not re-run: \(argvs)"
         )
         XCTAssertFalse(
-            argvs.contains { $0.contains("run") && $0.contains("--name") && $0.contains("kinhin-recover") },
+            argvs.contains { $0.contains("run") && $0.contains("--name") && $0.contains("kinhin-1717000000-a1b2") },
             "no second container is created for the existing id: \(argvs)"
         )
     }
@@ -199,13 +199,13 @@ final class DockerLifecycleTests: XCTestCase {
         let engine = makeEngine(config: config, github: github, shell: shell, ssh: ssh)
 
         // Seed after engine creation so recovery sees the stray.
-        shell.seedContainer(named: "kinhin-stray")
+        shell.seedContainer(named: "kinhin-1717000000-a1b2")
 
         // No queued work: recovery adopts the stray container and no new
         // record is spawned for it.
         await engine.recoverIfNeeded()
         let before = await engine.status()
-        let adopted = before.records.first { $0.id == "kinhin-stray" }
+        let adopted = before.records.first { $0.id == "kinhin-1717000000-a1b2" }
         XCTAssertNotNil(
             adopted,
             "a surviving container is adopted by recovery: \(before.records.map { "\($0.id)=\($0.phase)" })"
@@ -215,17 +215,43 @@ final class DockerLifecycleTests: XCTestCase {
         github.queueDepth = 1
         try await waitUntil(timeout: 10) {
             let s = await engine.status()
-            return s.records.first(where: { $0.id == "kinhin-stray" })?.phase == .ready
+            return s.records.first(where: { $0.id == "kinhin-1717000000-a1b2" })?.phase == .ready
         }
 
         let status = await engine.status()
-        let record = try XCTUnwrap(status.records.first(where: { $0.id == "kinhin-stray" }))
+        let record = try XCTUnwrap(status.records.first(where: { $0.id == "kinhin-1717000000-a1b2" }))
         XCTAssertEqual(record.runtimeID, .docker)
         let argvs = shell.argvSnapshot()
         XCTAssertTrue(
             argvs.contains { $0.contains("exec") && $0.contains("/bin/bash") },
             "adopted container is still registered over exec: \(argvs)"
         )
+    }
+
+    /// A person's own container may start with `kinhin-`, such as the Gitea server the jobs come from. A starting daemon
+    /// once took it for a runner and deleted it. It must not touch it at all, while it still adopts its own next to it.
+    func testRecoveryLeavesAContainerKinhinDidNotCreateAlone() async throws {
+        let shell = DockerFakingShell()
+        var config = makeTestConfig()
+        config.docker = .init(image: "ghcr.io/acme/kinhin-ci-linux", cpus: 2, memoryGB: 4)
+        let engine = makeEngine(config: config, github: FakeGitHub(), shell: shell, ssh: FakeSSH())
+        let foreign: Set = ["kinhin-gitea", "kinhin-baseline-gitea", "kinhin-1717000000", "orchard-db"]
+        let own = "kinhin-1717000000-a1b2c3d4"
+        for name in foreign.union([own]) { shell.seedContainer(named: name) }
+
+        await engine.recoverIfNeeded()
+        // Its own is registered, so recovery has got as far as it would with the others.
+        try await waitUntil(timeout: 10) {
+            shell.argvSnapshot().contains { $0.contains("exec") && $0.contains(own) }
+        }
+        try await engine.reconcileOnce()
+
+        let records = await engine.status().records.map(\.id)
+        XCTAssertTrue(foreign.isDisjoint(with: records), "a foreign container got a record: \(records)")
+        XCTAssertTrue(foreign.isSubset(of: shell.containers), "a foreign container was deleted: \(shell.containers)")
+        let touched = shell.argvSnapshot().filter { !foreign.isDisjoint(with: $0) }
+        XCTAssertEqual(touched, [], "no docker command may name a foreign container")
+        await engine.detachKeepingInstances()
     }
 
     // MARK: - Slow boot

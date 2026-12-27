@@ -43,6 +43,9 @@ enum EtaCommand {
                 enabled: status.enabled,
                 storeBuilt: status.storeBuilt,
                 queueClear: status.queueClear.map(queueClearPayload),
+                samples: status.samples,
+                minSamples: status.minSamples,
+                lookbackDays: status.lookbackDays,
                 error: nil
             )
             if !quiet {
@@ -100,12 +103,26 @@ enum EtaCommand {
             fail("no daemon running; kinhin eta works while a daemon is active", exit: .runtime)
         }
         do {
-            try RPCClient().etaRebuild()
+            let reply = try RPCClient().etaRebuild()
             if quiet { return }
-            if json {
-                try emitJSON(ETAActionPayload(action: "rebuild", result: .ok, message: "ETA store history rebuilt"))
+            let message: String
+            let result: ETAActionResult
+            if reply.rebuilt {
+                message = "ETA store history rebuilt"
+                result = .ok
+            } else if !reply.enabled {
+                message =
+                    "nothing to rebuild: ETA is off; set eta.enabled: true in config.yaml to record finished-job timings"
+                result = .nothing
             } else {
-                print("ETA store history rebuilt")
+                message =
+                    "nothing to rebuild: no persisted history or forge finished-job durations were found; stored history is unchanged"
+                result = .nothing
+            }
+            if json {
+                try emitJSON(ETAActionPayload(action: "rebuild", result: result, message: message))
+            } else {
+                print(message)
             }
         } catch let error as RPCError {
             fail(error.localizedDescription, exit: .runtime)
@@ -114,20 +131,26 @@ enum EtaCommand {
         }
     }
 
-    private static func queueClearPayload(_ clear: QueueClearETA) -> QueueClearPayload {
+    static func queueClearPayload(_ clear: QueueClearETA) -> QueueClearPayload {
         QueueClearPayload(
             samples: clear.samples,
             typicalDurationSeconds: clear.typicalDurationSeconds,
             medianDurationSeconds: clear.medianDurationSeconds,
             queueDepth: clear.queueDepth,
             effectiveJobCapacity: clear.effectiveJobCapacity,
-            estimatedClearSeconds: clear.estimatedClearSeconds
+            estimatedClearSeconds: clear.estimatedClearSeconds.map(roundedClearSeconds),
+            confidence: clear.confidence
         )
+    }
+
+    /// Round an estimate to the nearest quarter second for CLI output.
+    static func roundedClearSeconds(_ value: Double) -> Double {
+        (value * 4).rounded() / 4
     }
 
     // MARK: - line output
 
-    private static func etaStatusLine(_ payload: ETAStatusPayload) -> String {
+    static func etaStatusLine(_ payload: ETAStatusPayload) -> String {
         if !payload.enabled {
             return "ETA: off"
         }
@@ -139,13 +162,22 @@ enum EtaCommand {
             let capacity = "capacity: \(clear.effectiveJobCapacity) jobs"
             let estimate =
                 clear.estimatedClearSeconds.map { v in
-                    "\(v) s to clear"
+                    "\(roundedClearSeconds(v)) s to clear"
                 } ?? "not enough samples to estimate"
+            let confidence = clear.confidence.map { " (confidence: \($0.rawValue))" } ?? ""
             return "ETA: \(samples), \(typical), \(median)"
-                + " — \(queue), \(capacity), \(estimate)"
+                + " — \(queue), \(capacity), \(estimate)\(confidence)"
         } else {
             let built = payload.storeBuilt ? "built" : "not built"
-            return "ETA: enabled, store \(built), not enough samples for an estimate"
+            var progress = ""
+            if let samples = payload.samples {
+                if let minSamples = payload.minSamples, minSamples > 0 {
+                    progress = ", \(samples) of \(minSamples) finished jobs recorded"
+                } else {
+                    progress = ", \(samples) finished jobs recorded"
+                }
+            }
+            return "ETA: enabled, store \(built)\(progress), not enough samples for an estimate"
         }
     }
 

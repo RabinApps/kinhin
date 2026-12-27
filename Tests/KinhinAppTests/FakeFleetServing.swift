@@ -22,6 +22,7 @@ final class FakeFleetServing: FleetServing {
         var benchStatuses: [BenchmarkRunStatus] = []
         var benchStarted: [BenchmarkOptions] = []
         var benchCancelled: [String?] = []
+        var etaStatusResult: ETAStatus?
     }
 
     private let state: Mutex<State>
@@ -37,6 +38,19 @@ final class FakeFleetServing: FleetServing {
     }
 
     var logName: String { "fake" }
+
+    /// What `etaStatus()` answers; nil makes it throw like a backend without an ETA store.
+    var etaStatusResult: ETAStatus? {
+        get { state.withLock { $0.etaStatusResult } }
+        set { state.withLock { $0.etaStatusResult = newValue } }
+    }
+
+    func etaStatus() async throws -> ETAStatus {
+        guard let result = state.withLock({ $0.etaStatusResult }) else {
+            throw EngineError.unsupportedETA("fake")
+        }
+        return result
+    }
     var calls: [String] { state.withLock { $0.calls } }
 
     var status: FleetStatus {

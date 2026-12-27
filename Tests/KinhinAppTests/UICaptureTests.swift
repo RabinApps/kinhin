@@ -6,8 +6,8 @@ import XCTest
 @testable import KinhinTestSupport
 @testable import kinhin_app
 
-/// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane and the setup
-/// wizard, in light, dark and right-to-left. It is how "Design first" step 4 (compare against the design) is done
+/// Renders the whole desktop app to PNGs, offscreen: every sidebar section, every Diagnostics pane, the setup
+/// wizard and the Queue ETA help popover, in light, dark and right-to-left. It is how "Design first" step 4 (compare against the design) is done
 /// without launching the app; see CONTRIBUTING.md.
 ///
 /// Not a regression test: it asserts nothing and is skipped unless `KINHIN_CAPTURE_OUT` names a folder. Run it
@@ -67,6 +67,7 @@ final class UICaptureTests: MainWindowTestCase {
             hostHealth: .ready)
         window.models.ensureDiagnosticsModel().loadReport = { await report.build() }
         fleet.status = Self.demoStatus()
+        fake.pipeline = Self.demoPipeline()
         fleet.environment.configURL = Paths.config
         window.models.tokenProbe = { _ in false }
         try await seedTasks()
@@ -96,6 +97,9 @@ final class UICaptureTests: MainWindowTestCase {
             for variant in variants where ["light", "dark", "compact-light"].contains(variant.tag) {
                 await captureWizard(variant)
             }
+        }
+        for variant in variants where ["light", "dark"].contains(variant.tag) {
+            await captureETAHelp(variant)
         }
         // Sheets are named `sheet-<name>`: the whole pass is skipped unless one is asked for.
         if onlyPages?.contains(where: { $0.hasPrefix("sheet-") }) ?? true {
@@ -283,7 +287,22 @@ final class UICaptureTests: MainWindowTestCase {
     private var pages: [Page] {
         let tabs = window.tabs
         return [
-            Page(name: "fleet", height: 1500, allVariants: true) { tabs.select(.fleet) },
+            Page(name: "fleet", height: 1700, allVariants: true) {
+                self.fleet.etaStatus = Self.demoETAReady()
+                tabs.select(.fleet)
+            },
+            Page(name: "fleet-eta-empty", height: 1700, allVariants: false) {
+                self.fleet.etaStatus = Self.demoETAEmpty()
+                tabs.select(.fleet)
+            },
+            Page(name: "fleet-eta-building", height: 1700, allVariants: false) {
+                self.fleet.etaStatus = Self.demoETABuilding()
+                tabs.select(.fleet)
+            },
+            Page(name: "fleet-eta-off", height: 1700, allVariants: false) {
+                self.fleet.etaStatus = Self.demoETAOff()
+                tabs.select(.fleet)
+            },
             Page(name: "tasks", height: 800, allVariants: true) {
                 tabs.select(.tasks)
                 self.window.models.tasksModel?.select(nil)
@@ -343,6 +362,56 @@ final class UICaptureTests: MainWindowTestCase {
         }
     }
 
+    /// The Queue ETA info popover, rendered as its own window off screen (SwiftUI presents a popover in a separate
+    /// window). The host window is hidden and moved far off screen so the popover cannot show over the user's work.
+    private func captureETAHelp(_ variant: Variant) async {
+        guard onlyPages?.contains("fleet-eta-help") ?? true else { return }
+        let app = NSApplication.shared
+        let appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)!
+        let previousAppearance = app.appearance
+        app.appearance = appearance
+        defer { app.appearance = previousAppearance }
+        let host = NSHostingView(rootView: FleetETAHelp(isPresented: .constant(true)))
+        host.sizingOptions = []
+        let window = OffscreenTestWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.contentView = host
+        window.alphaValue = 0
+        let existing = Set(NSApplication.shared.windows.map { ObjectIdentifier($0) })
+        window.orderFrontRegardless()
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        defer {
+            let extras = NSApplication.shared.windows.filter {
+                $0 !== window && !existing.contains(ObjectIdentifier($0))
+            }
+            for extra in extras { extra.orderOut(nil) }
+            window.orderOut(nil)
+        }
+        window.layoutIfNeeded()
+        host.layoutSubtreeIfNeeded()
+        await settle(0.5)
+        guard
+            let popover = NSApplication.shared.windows.first(where: {
+                $0 !== window && !existing.contains(ObjectIdentifier($0)) && $0.contentView != nil
+            }),
+            let content = popover.contentView
+        else { return }
+        let size = content.fittingSize
+        content.layoutSubtreeIfNeeded()
+        // The popover material is drawn by its window, not the hosting view; paint the capture's surface color.
+        content.wantsLayer = true
+        var background: CGColor?
+        appearance.performAsCurrentDrawingAppearance {
+            background = NSColor.controlBackgroundColor.cgColor
+        }
+        content.layer?.backgroundColor = background
+        await settle(0.3)
+        await snap(
+            content, window: popover, size: size, name: "fleet-eta-help-\(variant.tag)", variant: variant,
+            applyAppearance: false)
+    }
+
     /// Every sheet, rendered on its own (a sheet is a separate window, which an offscreen render of the main window
     /// does not include). Each is sized to its content.
     private func captureSheets(_ variant: Variant) async {
@@ -356,11 +425,15 @@ final class UICaptureTests: MainWindowTestCase {
         guard let runtimes = models.runtimesModel else { return }
         let tool = InstallableTool.docker
         let options = RuntimeInstaller.options(for: tool, host: .macOS())
+        let pipelineSteps = models.makePipelineModel(vmID: "kinhin-vm-a1")
+        await pipelineSteps.load()
+        if let job = pipelineSteps.detail?.jobs.first { pipelineSteps.select(job) }
         var sheets: [(String, AnyView)] = [
             ("sponsor", AnyView(SponsorSheet(close: {}))),
             ("workflow-test", AnyView(WorkflowTestView(model: WorkflowTestModel(), onClose: {}))),
             ("videos", AnyView(VideosView(model: models.ensureVideosModel(), onClose: {}))),
             ("pipeline", AnyView(PipelineView(model: models.makePipelineModel(vmID: "kinhin-vm-a1"), onClose: {}))),
+            ("pipeline-steps", AnyView(PipelineView(model: pipelineSteps, onClose: {}))),
             ("add-route", AnyView(AddRouteSheet(model: runtimes, runtimes: [.tart, .appleContainer, .docker]))),
             (
                 "install",
@@ -512,16 +585,20 @@ final class UICaptureTests: MainWindowTestCase {
 
     // MARK: - Rendering
 
-    private func layout(_ view: NSView, window: NSWindow, size: NSSize, variant: Variant) {
-        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+    private func layout(
+        _ view: NSView, window: NSWindow, size: NSSize, variant: Variant, applyAppearance: Bool = true
+    ) {
+        if applyAppearance { window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua) }
         view.userInterfaceLayoutDirection = variant.rightToLeft ? .rightToLeft : .leftToRight
         view.frame = NSRect(origin: .zero, size: size)
         window.layoutIfNeeded()
         view.layoutSubtreeIfNeeded()
     }
 
-    private func snap(_ view: NSView, window: NSWindow, size: NSSize, name: String, variant: Variant) async {
-        layout(view, window: window, size: size, variant: variant)
+    private func snap(
+        _ view: NSView, window: NSWindow, size: NSSize, name: String, variant: Variant, applyAppearance: Bool = true
+    ) async {
+        layout(view, window: window, size: size, variant: variant, applyAppearance: applyAppearance)
         await settle(0.6)
         view.layoutSubtreeIfNeeded()
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
@@ -545,6 +622,57 @@ final class UICaptureTests: MainWindowTestCase {
             while (!runtimes.hasLoadedForTesting || runtimes.isProbingHealth), Date() < deadline { await settle(0.1) }
         }
         await settle(1.5)
+    }
+
+    /// The ETA card states: ready, empty, building and off.
+    private static func demoETAReady() -> ETAStatus {
+        let queuedIDs = ["github#3", "github#4", "github#0", "github#1", "github#2"]
+        let jobEstimates = queuedIDs.map { QueueJobETA(id: $0, estimatedFinishSeconds: 78) }
+        return ETAStatus(
+            enabled: true, storeBuilt: true,
+            queueClear: QueueClearETA(
+                samples: 24, typicalDurationSeconds: 78, medianDurationSeconds: 72, queueDepth: 5,
+                effectiveJobCapacity: 8, estimatedClearSeconds: 78, confidence: .high,
+                jobEstimates: jobEstimates),
+            samples: 24, minSamples: 20, lookbackDays: 30,
+            runningJobEstimates: [
+                RunningJobETA(vm: "kinhin-vm-a1", runner: "kinhin-vm-a1", estimatedRemainingSeconds: 49)
+            ])
+    }
+
+    private static func demoETAEmpty() -> ETAStatus {
+        ETAStatus(
+            enabled: true, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
+    }
+
+    private static func demoETABuilding() -> ETAStatus {
+        ETAStatus(
+            enabled: true, storeBuilt: true, queueClear: nil, samples: 12, minSamples: 20, lookbackDays: 30)
+    }
+
+    private static func demoETAOff() -> ETAStatus {
+        ETAStatus(enabled: false, storeBuilt: false, queueClear: nil, samples: 0, minSamples: 20, lookbackDays: 30)
+    }
+
+    /// A live pipeline with per-job and per-step ETA values for the pipeline sheet capture.
+    private static func demoPipeline() -> PipelineDetail {
+        let now = Date()
+        let start = now.addingTimeInterval(-30)
+        let steps = [
+            PipelineStep(
+                name: "Checkout", state: .succeeded, startedAt: start, finishedAt: start.addingTimeInterval(10),
+                estimatedDurationSeconds: 10),
+            PipelineStep(
+                name: "Build", state: .running, startedAt: start.addingTimeInterval(10),
+                estimatedDurationSeconds: 60),
+            PipelineStep(name: "Test", state: .pending, estimatedDurationSeconds: 40),
+        ]
+        let job = PipelineJob(
+            id: "job-1", name: "build", state: .running, startedAt: start, steps: steps, isCurrent: true,
+            estimatedDurationSeconds: 90)
+        return PipelineDetail(
+            forge: .github, title: "CI", repository: "acme/api", ref: "main", sha: "9f3c2ab", state: .running,
+            startedAt: start, jobs: [job], granularity: .step)
     }
 
     /// A fleet with one instance in each of three phases, spread over the three runtimes.
