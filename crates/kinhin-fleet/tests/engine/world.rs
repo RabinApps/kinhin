@@ -18,6 +18,7 @@ use kinhin_domain::{
 };
 use kinhin_fleet::healing::{Advisor, HealingParts};
 use kinhin_fleet::{Engine, EngineError, FleetStatus, Parts, RunStamp, Settings, Timings};
+use kinhin_runtimes::InstanceLedger;
 use kinhin_testkit::os::FaultyOs;
 use kinhin_testkit::runtime::FakeRuntime;
 use tempfile::TempDir;
@@ -328,7 +329,10 @@ impl Setup {
         let probe = Arc::clone(&disk_gb);
         let host_samples = Arc::new(AtomicUsize::new(0));
         let measured = Arc::clone(&host_samples);
+        // With files of its own: the scenarios about a disk that fails are about `fleet.json`.
+        let ledger = InstanceLedger::new(folder.path().join("instances"), Arc::new(FaultyOs::new()), log.clone());
         let parts = Parts {
+            ledger: Arc::new(ledger),
             settings: self.settings(),
             runtime: runtime.clone(),
             apple: apple.clone().map(|apple| -> Arc<dyn Runtime> { apple }),
@@ -399,6 +403,12 @@ impl World {
     /// What the engine was built with.
     pub fn settings(&self) -> &Settings {
         &self.parts.settings
+    }
+
+    /// The ledger as another process has it: `flock` conflicts between open files, not only between processes.
+    pub fn other_ledger(&self) -> InstanceLedger {
+        let folder = self.folder.path().join("instances");
+        InstanceLedger::new(folder, Arc::new(FaultyOs::new()), self.log.clone())
     }
 
     /// The first account's forge.

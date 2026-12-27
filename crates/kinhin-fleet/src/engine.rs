@@ -178,6 +178,7 @@ impl Engine {
         lock(&self.fleet.run).cancel();
         self.fleet.drain().await;
         self.fleet.end_listening().await;
+        self.fleet.keep_places(0).await;
         lock(&self.fleet.held).clear();
         self.fleet.end_healing();
         self.fleet.end_following();

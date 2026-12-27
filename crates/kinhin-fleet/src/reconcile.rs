@@ -62,6 +62,7 @@ impl Fleet {
         self.settle().await;
         self.retire_unfit().await;
         self.retire_warm().await;
+        self.record_slots().await;
         self.clean_up().await;
         self.offer_room();
         // Before the queue is asked for, so that no job is sent to an image that goes.
@@ -76,13 +77,22 @@ impl Fleet {
             self.show_waiting(&demand);
         }
         let plan = self.plan(&demand);
+        // Paused or not.
+        self.yield_to_task().await;
         // Asked again: a pause or a stop may have come while the forges were asked.
-        if !is_paused && !self.is_held_back() && !run.is_cancelled() {
-            self.scale_up(&plan, demand.depth);
+        if !is_paused && !self.starts_nothing(run) {
+            self.scale_up(&plan, demand.depth, run).await;
             self.scale_down(&plan, &demand).await;
+        } else {
+            self.keep_places(0).await;
         }
         self.sweep().await;
         !is_paused && demand.depth == 0 && plan.active == 0
+    }
+
+    /// Whether no instance may be started now, by a pause, a drain or the end of `run`.
+    fn starts_nothing(&self, run: &CancellationToken) -> bool {
+        self.board.is_paused() || self.is_held_back() || run.is_cancelled()
     }
 
     /// Removes what is built with less isolation than its jobs need now, and the VMs of an image that is not configured any

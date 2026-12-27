@@ -629,6 +629,7 @@ impl Machine {
             environment: self.environment.into_iter().collect(),
         };
         let workshop = Workshop {
+            ledger: Arc::new(kinhin_daemon::instance_ledger(&paths, &os, &log)),
             paths,
             home: self.home,
             os,
