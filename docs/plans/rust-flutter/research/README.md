@@ -22,6 +22,8 @@ The [Dart changelog](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md) ad
 [R10](R10-all-dart.md) says there are none. **Unverified:** nobody has run it on Windows. If it works, the app needs no named-pipe code. R6 then has to show how the daemon checks
 that the caller is the same user, since the Unix uid check has no direct match there.
 
+Not needed since 2026-12-27: the CLI in the app's bundle [carries the calls](../../../rpc-protocol.md#the-relay-of-the-app) to the named pipe.
+
 ## R5 partial finding (from reading the code, 2026-12-18)
 `Sources/KinhinKit/Fleet` has about 132 direct uses of `Date()`, `ContinuousClock`, `Task.sleep`, random or `UUID()`, and only about 5 injected clock
 parameters. `ScalePlan.swift` calls `Date()` directly. Consequence: a trace must record the "now" value (and any random or UUID) with every decision, and

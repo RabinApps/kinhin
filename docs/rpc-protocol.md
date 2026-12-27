@@ -30,6 +30,21 @@
   for the client, for at most a minute.
 - A daemon that runs with administrator rights cannot be reached by a client without them: the client cannot see whose process it is.
 
+### The relay of the app
+Dart cannot open the pipe and check whose it is, so on Windows the app starts the `kinhin.exe` in its bundle as `kinhin __app-relay PATH`, with the path of the socket, and talks to it
+over standard input and output. The command is not in the help, and nothing else should use it: the app and the CLI in its bundle always have the same version.
+- The app writes a line for each call: `NUMBER MILLISECONDS REQUEST`. The request is the JSON of section 2, which goes to the daemon as it is, on a connection of its own.
+- The relay writes a line for each call, in the order in which they end:
+
+| Line | Means |
+|---|---|
+| `NUMBER answer RESPONSE` | The daemon answered, maybe with a refusal |
+| `NUMBER absent` | No daemon is there |
+| `NUMBER late` | No answer came within the milliseconds. The operation may still complete |
+| `NUMBER failed REASON` | The connection broke, or the pipe belongs to another user |
+
+- It ends when its input or output closes, so also when the app is killed, and at a line that it cannot read.
+
 ### Socket and lock lifecycle
 - The support directory must be a real directory (not a symlink) owned by the current user; the daemon sets it to mode `0700`.
 - A stale socket is removed only if it is a socket owned by the current user that refuses connections. A live socket (`connect` succeeds or is busy),
