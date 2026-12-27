@@ -12,7 +12,7 @@ use kinhin_outside::layout::Layout;
 use kinhin_outside::request::Share;
 use kinhin_outside::step::StepHost as _;
 use kinhin_outside::unix::cage::Disks;
-use kinhin_outside::unix::host::Host;
+use kinhin_outside::unix::host::{Host, left_on};
 use kinhin_outside::unix::shares::Shares;
 
 use super::scratch;
@@ -60,4 +60,13 @@ async fn the_folders_and_the_disk_of_an_instance() {
     let look = fit.look().await.unwrap();
     assert!(look.free > 0 && look.left == Some(7));
     host(None).look().await.unwrap_err();
+}
+
+/// `/dev` is a disk of its own on Linux and on a Mac.
+#[test]
+fn a_disk_is_told_from_the_folder_where_it_belongs() {
+    assert!(left_on("/dev", "/").unwrap().is_some());
+    assert_eq!(left_on("/", "/").unwrap(), None);
+    assert_eq!(left_on("/no such folder", "/").unwrap(), None);
+    left_on("/dev/null/below a file", "/").unwrap_err();
 }

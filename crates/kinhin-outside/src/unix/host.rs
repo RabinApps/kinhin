@@ -39,7 +39,10 @@ pub(crate) async fn blocking<T: Send + 'static>(
 
 /// What is left on the disk that is mounted at `volume`; `None` when nothing is, but the folder is on the disk of `root` or
 /// missing.
-pub(crate) fn left_on(volume: &str, root: &str) -> io::Result<Option<u64>> {
+///
+/// # Errors
+/// Nobody can tell.
+pub fn left_on(volume: &str, root: &str) -> io::Result<Option<u64>> {
     let mounted = match fs::symlink_metadata(volume) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         other => other,

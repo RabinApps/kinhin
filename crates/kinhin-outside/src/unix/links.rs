@@ -70,8 +70,9 @@ pub fn own_link_directory(runtime: Option<&str>) -> Result<String, Error> {
 #[cfg(not(target_os = "linux"))]
 pub fn own_link_directory(_runtime: Option<&str>) -> Result<String, Error> {
     let mut ask = std::process::Command::new("/usr/bin/getconf");
-    let said = ask.arg("DARWIN_USER_TEMP_DIR").output()?;
-    mac_link_directory(&String::from_utf8_lossy(&said.stdout), geteuid().as_raw())
+    // Without an answer there is no folder either.
+    let said = ask.arg("DARWIN_USER_TEMP_DIR").output().map(|said| said.stdout);
+    mac_link_directory(&String::from_utf8_lossy(&said.unwrap_or_default()), geteuid().as_raw())
 }
 
 /// What was `found`, else no folder: then nothing can start, and `log` says why, but what is there is still found and

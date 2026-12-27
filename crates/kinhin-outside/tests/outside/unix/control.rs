@@ -42,7 +42,7 @@ echo "the helper says hello" >&2
 const START: &str = if cfg!(target_os = "linux") {
     "start=$(cut -d ' ' -f 22 \"/proc/$$/stat\")"
 } else {
-    "export LC_ALL=C TZ=UTC0; start=$(date -j -f '%a %b %d %T %Y' \"$(ps -o lstart= -p $$)\" +%s)"
+    "export LC_ALL=C TZ=UTC0; start=$(date -j -f '%a %b %d %T %Y' \"$(ps -o lstart= -p $$ | xargs)\" +%s)"
 };
 pub(super) const UP: &str = "note ',\"runnerSince\":700000000'; trap 'exit 0' TERM; while :; do sleep 0.02; done";
 

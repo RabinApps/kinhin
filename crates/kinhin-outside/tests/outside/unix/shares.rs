@@ -110,7 +110,10 @@ fn a_guest_gets_a_copy_of_tmp() {
     fs::write(tmp.join("inner/script.sh"), "echo 1").unwrap();
     set_mode(&tmp.join("inner/script.sh"), 0o700);
     symlink("/etc/passwd", tmp.join("link")).unwrap();
-    let _socket = UnixListener::bind(tmp.join("socket")).unwrap();
+    // Its path is too long to make it there on a Mac.
+    let short = bench.folder.path().join("s");
+    let _socket = UnixListener::bind(&short).unwrap();
+    fs::rename(short, tmp.join("socket")).unwrap();
 
     let copy = PathBuf::from(bench.layout.guest_temporary());
     // Twice: the copy of the start before goes first.
