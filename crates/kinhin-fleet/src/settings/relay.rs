@@ -15,14 +15,16 @@ impl Settings {
         let facts = |runtime: RuntimeId| {
             let cap = self.shares.caps.get(&runtime).copied().unwrap_or(i64::MAX);
             let slots = usize::try_from(self.bounds.capacity.min(cap)).unwrap_or(0);
-            let shape = self.pools.taking(runtime, &[])?.shape;
-            let facts = PoolFacts {
-                slots,
-                room: slots,
-                cpus: size(shape.cpu),
-                memory_mb: size(shape.memory_gb).saturating_mul(1024),
-            };
-            Some((runtime, facts))
+            let pool = self.pools.taking(runtime, &[]);
+            pool.map(|pool| {
+                let facts = PoolFacts {
+                    slots,
+                    room: slots,
+                    cpus: size(pool.shape.cpu),
+                    memory_mb: size(pool.shape.memory_gb).saturating_mul(1024),
+                };
+                (runtime, facts)
+            })
         };
         self.pools.runtimes().filter_map(facts).collect()
     }

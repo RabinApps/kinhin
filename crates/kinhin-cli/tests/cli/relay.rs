@@ -258,6 +258,35 @@ async fn a_start_signs_in_first() {
     assert_eq!(empty.code, 3, "{empty:?}");
 }
 
+/// Such an account can also be typed by hand.
+#[tokio::test]
+async fn a_machine_token_can_be_stored_by_hand() {
+    let mut world = world("{name: relay, forge: kinhin-relay, scope: m-1}", &[]);
+    world.answers = format!("{TOKEN}\n");
+    let stored = world.run(&["auth", "set", "--kinhin-relay", "--token-stdin"]).await;
+    assert_eq!(stored.code, 0, "{stored:?}");
+    assert!(
+        stored
+            .stdout
+            .starts_with("Kinhin Relay machine token for account 'relay' stored"),
+        "{stored:?}"
+    );
+    world.write("config.yaml", DOCKER);
+    let missing = world.run(&["auth", "set", "--kinhin-relay", "--token-stdin"]).await;
+    let text = "kinhin: no Kinhin Relay account in config — sign this machine in first: kinhin auth relay\n";
+    assert_eq!((missing.code, missing.stderr.as_str()), (5, text));
+}
+
+/// Nothing is known of the account that has the name, because its forge is none, but the name is taken.
+#[tokio::test]
+async fn an_account_that_cannot_be_added_is_a_failure() {
+    let server = welcoming(&[]).await;
+    let world = world("{name: relay, forge: nonsense, scope: a}", &[]);
+    let refused = world.run(&["auth", "relay", "--server", &server.uri()]).await;
+    assert_eq!(refused.code, 5, "{refused:?}");
+    assert!(!refused.stdout.contains("Signed in"), "{refused:?}");
+}
+
 /// Without a daemon the fleet runs here afterwards, and is told to end at once.
 #[tokio::test]
 async fn a_start_without_a_daemon_signs_in_too() {

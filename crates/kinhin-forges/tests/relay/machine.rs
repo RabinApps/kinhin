@@ -165,6 +165,12 @@ async fn a_failed_job_comes_with_the_reason() {
             r#"{"job":{"id":4,"conclusion":"failure"},"failure":{"failedStep":"Lint"}}"#,
         ),
         ("GET /api/machines/me/jobs/6", 500, "{}"),
+        (
+            "GET /api/machines/me/jobs/7",
+            200,
+            r#"{"job":{"id":7,"conclusion":"failure"}}"#,
+        ),
+        ("GET /api/machines/me/jobs/7/failure", 500, "{}"),
     ])
     .await;
     for (id, failure) in [
@@ -178,10 +184,11 @@ async fn a_failed_job_comes_with_the_reason() {
     }
     assert_eq!(machine.job(5).await.unwrap(), None);
     assert!(machine.job(6).await.is_err());
+    assert!(machine.job(7).await.is_err());
     // Only one that failed and does not say why is asked about again.
     let asked = requests(&server).await;
     let asked = asked.iter().filter(|request| request.ends_with("/failure"));
-    assert_eq!(asked.count(), 2);
+    assert_eq!(asked.count(), 3);
 }
 
 #[tokio::test]

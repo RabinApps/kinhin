@@ -2,7 +2,7 @@
 
 use kinhin_config::{Account, Config, Edit, EntryList, Setting};
 use kinhin_core::host;
-use kinhin_daemon::kinhin_relay::{RelayServer, SignedIn};
+use kinhin_daemon::kinhin_relay::{RelayError, RelayServer, SignedIn};
 use kinhin_daemon::{Client, SetupError, TokenOwner, Workshop};
 use kinhin_domain::{AccountName, ForgeId};
 
@@ -46,7 +46,7 @@ pub(in crate::commands) async fn run(
     let config = sign_in.config(output).await?;
     let old = config.accounts.iter().find(|account| account.name == name);
     let is_http_allowed = old.is_some_and(|account| account.allow_insecure_http);
-    let server = RelayServer::new(asked.server.as_deref(), is_http_allowed, &*workshop.redactor)?;
+    let server = RelayServer::new(asked.server.as_deref(), is_http_allowed, &*workshop.redactor);
     sign_in.run(server, name, old, output).await?;
     output.print("Start the fleet to go online: kinhin start");
     Ok(0)
@@ -75,7 +75,7 @@ impl SignIn<'_> {
             Some(old) => old.name.clone(),
             None => free_name(&server, &config.accounts),
         };
-        self.run(server, name, old, output).await
+        self.run(Ok(server), name, old, output).await
     }
 
     /// What there is to know from the config file. Without one there is nothing to add an account to, which has to be said
@@ -92,10 +92,10 @@ impl SignIn<'_> {
         Ok(config)
     }
 
-    /// Signs in to `server` as the account `name`, which is `old` until now if there is one.
+    /// Signs in to `server`, or says why there is none, as the account `name`, which is `old` until now if there is one.
     async fn run(
         &self,
-        server: RelayServer,
+        server: Result<RelayServer, RelayError>,
         name: AccountName,
         old: Option<&Account>,
         output: &mut Output,
@@ -105,8 +105,9 @@ impl SignIn<'_> {
             let text = format!("account '{name}' is a {forge} account; pick another --account");
             return Err(Failure::new(text, USAGE));
         }
-        let sign_in = self.workshop.relay_sign_in(server).map_err(failed)?;
-        let pending = sign_in.start(&machine_name(&host::name()), VERSION).await?;
+        let sign_in = server.map_err(Failure::from);
+        let sign_in = sign_in.and_then(|server| self.workshop.relay_sign_in(server).map_err(failed));
+        let pending = sign_in?.start(&machine_name(&host::name()), VERSION).await?;
         output.print(&format!(
             "To sign this machine in to Kinhin Relay, approve code {} at:\n  {}",
             pending.user_code(),

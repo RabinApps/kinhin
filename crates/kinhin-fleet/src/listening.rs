@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use futures_util::future::OptionFuture;
 use kinhin_domain::{Forge, RuntimeId};
 
 use crate::fleet::Fleet;
@@ -58,12 +59,9 @@ impl Fleet {
                     // One after another, and each says what holds then, so that the last word is the right one.
                     let _turn = fleet.sharing_pause.lock().await;
                     let is_paused = fleet.board.is_paused();
-                    match forge.pushed_runs() {
-                        Some(runs) => runs.set_paused(is_paused).await,
-                        None => Ok(()),
-                    }
+                    OptionFuture::from(forge.pushed_runs().map(|runs| runs.set_paused(is_paused))).await
                 };
-                if let Some(Err(error)) = run.run_until_cancelled(share).await {
+                if let Some(Some(Err(error))) = run.run_until_cancelled(share).await {
                     let (name, account) = (forge.name(), forge.account());
                     fleet.warn(
                         "engine",

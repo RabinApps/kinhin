@@ -147,6 +147,11 @@ mod tests {
             assert_eq!(forbidden(forge), hint, "{forge:?}");
             assert_eq!(not_found(forge, "/x"), missing, "{forge:?}");
         }
+        // Nobody can type a token of Relay.
+        let relay = ForgeId::KinhinRelay;
+        assert!(unauthorized(relay).ends_with("Sign this machine in again: kinhin auth relay"));
+        assert_eq!(forbidden(relay), ". Only the machine's owner can change it");
+        assert_eq!(not_found(relay, "/x"), ": the server may be older than this kinhin");
         // GitHubClientTests.testOrgRunsFallbackFailsWhenNoRepositoryIsReadable, the message
         let runs = not_found(ForgeId::GitHub, "/repos/acme/*/actions/runs");
         assert!(runs.contains("Actions: Read-only"), "{runs}");

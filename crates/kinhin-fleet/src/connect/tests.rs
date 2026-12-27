@@ -441,6 +441,27 @@ async fn an_account_of_kinhin_relay_is_a_machine_with_a_token() {
     assert!(missing.is_about_token());
 }
 
+#[tokio::test]
+async fn kinhin_relay_hears_of_the_pools_and_its_tokens_are_kept() {
+    let fixture = Fixture::new();
+    let settings = settings_of("{name: main, forge: kinhin-relay, scope: m-1}", "");
+    let mut account = settings.accounts[0].account.clone();
+    let made = fixture.connector.relay_settings(&account, &settings);
+    let facts = (made.facts)();
+    assert_eq!(facts.pools, settings.relay_pools());
+    assert!(!facts.runner_version.is_empty());
+    let refused = (made.save_token)(&Secret::new("another".to_owned())).unwrap_err();
+    assert!(refused.contains("kinhin-relay-pat:main"), "{refused}");
+
+    "m/1".clone_into(&mut account.scope);
+    let token = Secret::new("a-token".to_owned());
+    let wrong = fixture.connector.relay(&account, &settings, token).await.err().unwrap();
+    assert!(
+        wrong.to_string().contains("'m/1' is not a Kinhin Relay machine id"),
+        "{wrong}"
+    );
+}
+
 #[test]
 fn a_disk_that_cannot_be_read_is_left_out() {
     let folder = tempfile::tempdir().unwrap();

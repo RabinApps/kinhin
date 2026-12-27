@@ -27,7 +27,7 @@ use kinhin_config::{
 };
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
-use kinhin_core::credentials::{self, CredentialError};
+use kinhin_core::credentials::{self, CredentialError, CredentialStore};
 use kinhin_core::host::{HostResources, UsageProbe};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
@@ -510,13 +510,8 @@ impl Workshop {
 
     /// The stored tokens of the accounts in `config`.
     pub(crate) fn tokens(&self, config: &Config) -> Result<Tokens, CredentialError> {
-        let store = credentials::open(self.credentials.clone())?;
-        let written = Arc::clone(&store);
-        Ok(Tokens {
-            read: Box::new(move |account| store.get(account)),
-            write: Box::new(move |account, token| written.set(account, token)),
-            accounts: config.accounts.clone(),
-        })
+        let store = credentials::open(self.credentials.clone());
+        store.map(|store| Tokens::of_store(store, config.accounts.clone()))
     }
 
     /// Reads the token of a webhook, from the store as it is then.
@@ -569,6 +564,15 @@ pub(crate) struct Tokens {
 }
 
 impl Tokens {
+    fn of_store(store: Arc<dyn CredentialStore>, accounts: Vec<Account>) -> Self {
+        let written = Arc::clone(&store);
+        Self {
+            read: Box::new(move |account| store.get(account)),
+            write: Box::new(move |account, token| written.set(account, token)),
+            accounts,
+        }
+    }
+
     fn of(&self, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
         self.token(account.forge, &account.name)
     }
@@ -662,7 +666,16 @@ mod tests {
         let why = alert_token(settings.clone(), "ops").unwrap_err();
         assert!(why.contains("cannot keep tokens"), "{why}");
         settings.environment = Environment::from_iter([("KINHIN_TOKEN_STORE", "env")]);
-        assert_eq!(alert_token(settings, "ops"), Ok(None));
+        assert_eq!(alert_token(settings.clone(), "ops"), Ok(None));
+
+        // What an account gets in place of its token is there at once.
+        let tokens = Tokens::of_store(credentials::open(settings).unwrap(), Vec::new());
+        let (forge, name) = (ForgeId::KinhinRelay, account("relay").name);
+        assert!(tokens.token(forge, &name).unwrap().is_none());
+        tokens
+            .replace(forge, &name, &Secret::new("another".to_owned()))
+            .unwrap();
+        assert_eq!(tokens.token(forge, &name).unwrap().unwrap().expose(), "another");
     }
 
     #[test]

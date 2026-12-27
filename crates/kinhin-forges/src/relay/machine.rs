@@ -205,9 +205,10 @@ impl RelayMachine {
     pub async fn set_workspace(&self, id: &str, is_used: bool) -> Result<MachineWorkspaces, RelayError> {
         let mut url = self.at("/workspaces");
         // It is http or https, which always have segments.
-        if let Ok(mut segments) = url.path_segments_mut() {
+        let added = url.path_segments_mut().map(|mut segments| {
             segments.push(id);
-        }
+        });
+        added.ok();
         let method = if is_used { Method::PUT } else { Method::DELETE };
         let reply = self.call(method, url, None, "choosing workspaces").await?;
         read(reply.body, "workspaces")

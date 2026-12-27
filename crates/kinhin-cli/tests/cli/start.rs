@@ -204,6 +204,9 @@ async fn a_wrong_instance_prefix_stops_every_command_that_makes_instances() {
         &["config", "export"],
         &["config", "import", "-"],
         &["keychain-verify"],
+        &["auth", "relay"],
+        &["relay", "share"],
+        &["start", "--relay", "https://relay.example.com"],
         &["alerts", "test"],
         &["alerts", "set-token", "ops", "--token-stdin"],
     ] {

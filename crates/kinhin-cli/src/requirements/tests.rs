@@ -116,6 +116,15 @@ fn every_other_forge_says_what_it_needs() {
             ],
         ),
         (
+            ForgeId::KinhinRelay,
+            "m-1",
+            None,
+            [
+                "Machine token (from signing in)  (https://relay.kinhin.dev)",
+                "Run: kinhin auth relay",
+            ],
+        ),
+        (
             ForgeId::Bitbucket,
             "acme/api",
             None,

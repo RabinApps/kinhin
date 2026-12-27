@@ -254,11 +254,16 @@ impl HttpConnector {
         let redactor = &*self.services.redactor;
         let server = RelayServer::new(account.instance.as_deref(), account.allow_insecure_http, redactor);
         let credentials = server.and_then(|server| RelayCredentials::new(server, &account.scope, token))?;
+        let forge = RelayForge::connect(self.http.clone(), credentials, self.relay_settings(account, settings)).await?;
+        Ok(Arc::new(forge))
+    }
+
+    fn relay_settings(&self, account: &Account, settings: &Settings) -> RelayForgeSettings {
         let (tokens, name) = (Arc::clone(&self.tokens), account.name.clone());
         let (os, folder) = (Arc::clone(&self.os), self.state_directory.clone());
         let pools = settings.relay_pools();
         let host = host::facts();
-        let forge_settings = RelayForgeSettings {
+        RelayForgeSettings {
             account: account.name.clone(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             facts: Arc::new(move || FleetFacts {
@@ -271,9 +276,7 @@ impl HttpConnector {
                 let saved = tokens.replace(ForgeId::KinhinRelay, &name, token);
                 saved.map_err(|error| error.to_string())
             }),
-        };
-        let forge = RelayForge::connect(self.http.clone(), credentials, forge_settings).await?;
-        Ok(Arc::new(forge))
+        }
     }
 
     async fn gitea(
