@@ -38,7 +38,7 @@ Each call that Swift makes to C for the sandbox (`Sources/CKinhinSandbox`, `Sand
 So `sandbox.user.create/delete` can go from the list of methods above. `detach` is no method, because it never answers. **It
 is new, so it needs the review that this page asks for.**
 
-The client is `crates/kinhin-features/src/sandbox/helper.rs`. kinhin looks for `kinhin-macos-helper` beside its own program and
+The client is `crates/kinhin-core/src/macos_helper.rs`. kinhin looks for `kinhin-macos-helper` beside its own program and
 nowhere else, and starts it for each question as `kinhin-macos-helper rpc`, with one line on standard input:
 
 ```json

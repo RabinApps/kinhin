@@ -243,3 +243,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   compared: which job runs where, with which isolation and runners, and what is refused. What still differs was known and is [listed](06-fleet-engine.md#shadow-cutover-and-rollback).
 - *Found in Rust and fixed:* on a Mac with VMs and a host route, the jobs on the Mac itself took the places of its two VMs, so a large Mac ran two runners where Swift ran five.
 - *Still open:* a trace of a real fleet. The random queues do not have what only days of use bring.
+
+### 2026-12-27: strict Bitbucket jobs run on a Mac
+
+- **The Rust engine runs strict Bitbucket jobs in Tart VMs and Apple containers.** Until now it refused what the Swift engine runs, the last known difference in which jobs start. Atlassian's
+  runner stays on the Mac in a sandbox, and each step gets a new VM or container.
+- *Changed from Swift:* the runner, its sandbox and its disk are new for each step too, as on Linux. Swift keeps them and cleans up between two steps.
+- *Learned:* Linux and macOS differ in only four things: the sandbox, how what is in it is ended, the disk, and how processes are listed. The rest is shared.
+- *Not tried yet:* on a real Mac, or against the real Bitbucket. The [test plan](macos-windows-test-plan.md#59-apple-container-and-tart) has the steps, M78 and M79.
