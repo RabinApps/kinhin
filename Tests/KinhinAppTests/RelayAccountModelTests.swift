@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Synchronization
 import XCTest
 
@@ -290,6 +292,31 @@ final class RelayAccountModelTests: XCTestCase {
         await waitUntil { model.load == .loaded }
         XCTAssertEqual(backend.state.withLock { $0.accounts.map(\.name) }, ["relay"])
         XCTAssertEqual(backend.state.withLock { $0.tokens }, ["relay": "kmt_1"])
+    }
+
+    /// The settings form is bound to the draft, which goes away with the account. Drawing the form after that must
+    /// not trap.
+    func testRemovingTheAccountWhileItsSettingsShowDoesNotCrash() async {
+        let (backend, model) = await signedIn()
+        let host = NSHostingView(rootView: RelaySettingsCards(model: model).frame(width: 760))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        await waitUntil { model.cacheUsage != nil }
+        backend.state.withLock {
+            $0.accounts = []
+            $0.tokens = [:]
+        }
+        model.reload()
+        XCTAssertNil(model.draft)
+        for _ in 0..<5 {
+            host.layoutSubtreeIfNeeded()
+            await Task.yield()
+        }
+        window.close()
     }
 
     func testClearCachesEmptiesThemAndSaysWhatWent() async {

@@ -27,8 +27,8 @@ struct RelaySettingsCards: View {
                 title: "Kinhin Relay: caches and network",
                 subtitle: "Machine settings, kept on the relay for this Mac.", layout: .fill
             ) {
-                if let draft = Binding($model.draft) {
-                    form(draft)
+                if let draft = model.draft {
+                    form(draftBinding(draft))
                 } else if case .failed(let why) = model.load {
                     StatusText(verbatim: why, style: .error)
                 } else {
@@ -49,6 +49,15 @@ struct RelaySettingsCards: View {
                 "This deletes every repo's tool cache and Docker cache. Jobs running now keep theirs, and the next jobs start without one."
             )
         }
+    }
+
+    /// The form's binding to the draft. `Binding($model.draft)` traps when the draft becomes nil while the form is
+    /// still on screen (the account was removed from the CLI or config.yaml), so this one reads the last shown value
+    /// until SwiftUI takes the form away, and drops late writes.
+    private func draftBinding(_ shown: RelayMachineSettings) -> Binding<RelayMachineSettings> {
+        Binding(
+            get: { model.draft ?? shown },
+            set: { if model.draft != nil { model.draft = $0 } })
     }
 
     @ViewBuilder private func form(_ draft: Binding<RelayMachineSettings>) -> some View {
