@@ -48,10 +48,12 @@ extension HealthText on Translations {
       :imageTotalGb,
       :imagePrune,
       :storage,
+      :install,
     ) = report.reply;
     final skipped = skippedParts(report, onMac: onMac);
     return [
       _host(host, onMac: onMac),
+      if (install != null) _install(install),
       // Why there is no fleet, in the daemon's words.
       for (final check in report.reply.checks)
         if (check.id == 'daemon' && !check.ok) _inItsWords(check),
@@ -354,6 +356,14 @@ extension HealthText on Translations {
       ],
     ], ok: storage.ok);
   }
+
+  /// The copy of kinhin that the daemon runs. What is wrong with it is advice in the daemon's words.
+  CheckView _install(DoctorReplyInstall install) => CheckView(
+    diagnostics.checks.parts.install,
+    ['${install.version} · ${install.source}', install.path],
+    ok: true,
+    warning: install.warnings.isEmpty ? null : install.warnings.join('\n'),
+  );
 
   CheckView _registryCache(RegistryCacheCheck cache) {
     final t = diagnostics.checks;

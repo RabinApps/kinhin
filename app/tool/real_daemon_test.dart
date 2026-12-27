@@ -433,6 +433,10 @@ ${_start}tasks:
       {for (final check in reply.sandbox!.checks) check.name: check.ok},
       {for (final check in engine) check.name: check.ok},
     );
+    final install = reply.install!;
+    expect((install.source, install.path, install.version), ('unmanaged', isNotEmpty, isNotEmpty));
+    final sharing = (await it.client.diagnostics.doctor()).sharing!;
+    expect((sharing.cacheWritable, sharing.guests), (false, isEmpty));
     expect(reply.hostRuntime, isNull, reason: 'no route needs it');
     expect(reply.blockedTasks.map((task) => task.name), isReady ? isEmpty : ['tidy']);
     expect(reply.security!.ok, isFalse);
