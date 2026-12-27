@@ -31,12 +31,15 @@ extension CommandCatalog {
                     .value("--pool", "NAME", "With --container: which container pool's image"),
                     .bool("--docker", "Save the Docker image"),
                     .value("--guest", "macos|linux", "What a Tart base runs, when its name doesn't tell"),
-                    .bool("--allow-secrets", "Save even when the recipe seems to hold secrets"),
+                    .bool("--with-image", "Also upload the finished image (container and Docker only)"),
+                    .bool("--allow-secrets", "Save even when the recipe or the image seems to hold secrets"),
                     .bool("--force", "Save over a newer version somebody else saved"),
                 ] + recipePlaceFlags + [jsonFlag],
                 details: [
                     "Saves the base image and its digest, the toolchains, the labels and the text of the setup script. "
-                        + "No image is uploaded.",
+                        + "Without --with-image no image is uploaded.",
+                    "With --with-image it first searches every layer of the local image. One with Apple software, such "
+                        + "as an iOS SDK or Xcode, is always refused.",
                     "Everybody in the workspace can read a recipe, so one that seems to hold a secret is refused.",
                 ]),
             CommandSpec(
@@ -64,6 +67,7 @@ extension CommandCatalog {
                     .value("--as", "LOCAL", "The image's name on this machine (default: the recipe's)"),
                     .bool("--yes", "Don't ask; the recipe is still printed"),
                     .bool("--build", "Build the image right away"),
+                    .bool("--download", "Download the finished image instead of building it"),
                 ] + recipePlaceFlags,
                 details: [
                     "Prints the recipe and asks before it writes anything: its script runs with administrator rights "
@@ -74,9 +78,13 @@ extension CommandCatalog {
                 name: "delete",
                 aliases: ["rm"],
                 command: .recipe,
-                summary: "Delete a recipe and all its versions (experimental)",
+                summary: "Delete a recipe or its finished image (experimental)",
                 positionals: "NAME",
-                flags: [.bool("--yes", "Don't ask")] + recipePlaceFlags,
+                flags: [
+                    .bool("--image", "Delete only the finished image; the recipe stays"),
+                    .value("--version", "N", "With --image: the image of a version other than the latest"),
+                    .bool("--yes", "Don't ask"),
+                ] + recipePlaceFlags,
                 details: ["Images already built from it stay. Without a terminal it needs --yes (exit 2)."]),
             CommandSpec(
                 name: "login",

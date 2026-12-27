@@ -34,10 +34,11 @@ extension RecipeCommand {
         let rows = recipes.map { recipe in
             [
                 recipe.name, "v\(recipe.latestVersion)", "\(recipe.runtime)/\(recipe.guest)", recipe.base.reference,
-                RecipeText.time(recipe.updatedAt), recipe.updatedBy,
+                recipe.image.map { RecipeText.size($0.size) } ?? "-", RecipeText.time(recipe.updatedAt),
+                recipe.updatedBy,
             ].map(VisibleText.render)
         }
-        for line in RecipeText.table([["NAME", "LATEST", "KIND", "BASE", "SAVED", "BY"]] + rows) { out(line) }
+        for line in RecipeText.table([["NAME", "LATEST", "KIND", "BASE", "IMAGE", "SAVED", "BY"]] + rows) { out(line) }
     }
 
     func show(_ args: [String]) async throws {
@@ -55,9 +56,12 @@ extension RecipeCommand {
                 return try json(VersionsDocument(workspace: workspace, versions: versions))
             }
             let rows = versions.map {
-                ["v\($0.version)", RecipeText.time($0.createdAt), VisibleText.render($0.createdBy)]
+                [
+                    "v\($0.version)", $0.image.map { RecipeText.size($0.size) } ?? "-", RecipeText.time($0.createdAt),
+                    VisibleText.render($0.createdBy),
+                ]
             }
-            for line in RecipeText.table([["VERSION", "SAVED", "BY"]] + rows) { out(line) }
+            for line in RecipeText.table([["VERSION", "IMAGE", "SAVED", "BY"]] + rows) { out(line) }
             return
         }
         let download = try await session.client.download(name, version: version, in: workspace)
@@ -66,7 +70,9 @@ extension RecipeCommand {
         if hasFlag("--json", in: args) {
             return try json(ShowDocument(workspace: workspace, version: download.version, recipe: download.recipe))
         }
-        for line in Self.heading(download.version) + RecipeText.full(download.recipe) { out(line) }
+        for line in Self.heading(download.version) { out(line) }
+        if let image = download.version.image { out("image:      \(RecipeText.image(image))") }
+        for line in RecipeText.full(download.recipe) { out(line) }
     }
 
     static func heading(_ version: RecipeVersion) -> [String] {
@@ -78,11 +84,17 @@ extension RecipeCommand {
 
     func delete(_ args: [String]) async throws {
         let name = try name(in: args, for: "delete")
+        if hasFlag("--image", in: args) { return try await deleteImage(of: name, args: args) }
+        if flag("--version", in: args) != nil {
+            throw CLIError(
+                "a single version of a recipe can't be deleted; --version goes with --image", exit: .usage)
+        }
         let session = try session(args)
         let workspace = try await session.workspace(named: flag("--workspace", in: args))
         guard
             try confirm(
-                "Delete '\(name)' and every version of it, for everybody in the workspace?", args: args,
+                "Delete '\(name)' with every version and finished image of it, for everybody in the workspace?",
+                args: args,
                 action: "deleted")
         else {
             return out("nothing was deleted")

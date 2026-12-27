@@ -57,6 +57,24 @@ enum RecipeText {
         return text.prefix(16).replacingOccurrences(of: "T", with: " ") + " UTC"
     }
 
+    /// A finished image in a few words: `1.2 GB for linux/arm64, uploaded by Sam on …`.
+    static func image(_ image: RecipeImage) -> String {
+        "\(size(image.size)) for \(VisibleText.render(image.platform)), uploaded by "
+            + "\(VisibleText.render(image.createdBy)) on \(time(image.createdAt))"
+    }
+
+    /// `61 MB`, `1.2 GB`: in thousands, as the runtimes count.
+    static func size(_ bytes: Int64) -> String {
+        guard bytes >= 1000 else { return "\(bytes) B" }
+        let units = ["KB", "MB", "GB", "TB"]
+        var (value, unit) = (Double(bytes) / 1000, 0)
+        while value >= 999.5, unit < units.count - 1 {
+            value /= 1000
+            unit += 1
+        }
+        return String(format: value < 9.95 && unit > 1 ? "%.1f " : "%.0f ", value) + units[unit]
+    }
+
     /// Columns padded to their widest value.
     static func table(_ rows: [[String]]) -> [String] {
         let columns = rows.map(\.count).max() ?? 0

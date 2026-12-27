@@ -20,6 +20,8 @@ struct RecipeCommand {
     var offerEncryption: () -> Void = { offerTokenEncryption() }
     /// Runs `kinhin image prepare …`.
     var build: ([String]) async throws -> Void = { try await ImageCommand.run($0) }
+    /// Runs `docker` or `container`, which hold the finished images.
+    var shell: ShellRunning = Shell.processGroup
     var out: (String) -> Void = {
         print($0)
         // Sign-in prints a link and then waits, and a pipe would hold the link back until the command ends.

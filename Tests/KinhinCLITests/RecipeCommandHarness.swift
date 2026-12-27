@@ -15,6 +15,7 @@ final class RecipeCommandHarness {
     var answers: [String] = []
     var secret: String?
     var relay = FakeSignInRelay()
+    let images = FakeImageShell()
     private(set) var opened: [URL] = []
     private(set) var output: [String] = []
     private(set) var notes: [String] = []
@@ -80,7 +81,7 @@ final class RecipeCommandHarness {
             },
             isInteractive: { !self.answers.isEmpty },
             answer: { self.answers.isEmpty ? nil : self.answers.removeFirst() }, readSecret: { self.secret },
-            offerEncryption: {}, build: { self.builds.append($0) }, out: { self.output.append($0) },
+            offerEncryption: {}, build: { self.builds.append($0) }, shell: images, out: { self.output.append($0) },
             note: { self.notes.append($0) })
     }
 

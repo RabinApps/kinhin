@@ -10,6 +10,8 @@ extension RecipeCommand {
         let version: RecipeVersion
         /// false when the latest version was already the same.
         let saved: Bool
+        /// The finished image that was uploaded, with `--with-image`.
+        let image: RecipeImage?
         let notes: [String]
     }
 
@@ -22,8 +24,10 @@ extension RecipeCommand {
                 "there is no config yet, so there is no image to save. Run: kinhin config init", exit: .config)
         }
         let config = try ConfigLoader.parse(String(contentsOf: configURL, encoding: .utf8), host: host)
-        var (recipe, notes) = try RecipeExport(config: config, stateDirectory: stateDirectory)
-            .recipe(from: source, guest: guest)
+        let export = RecipeExport(config: config, stateDirectory: stateDirectory)
+        var (recipe, notes) = try export.recipe(from: source, guest: guest)
+        let withImage = hasFlag("--with-image", in: args)
+        if withImage { try RecipeImageExporter.check(recipe) }
         let findings = RecipeSecretScan.scan(recipe)
         if !findings.isEmpty {
             guard hasFlag("--allow-secrets", in: args) else {
@@ -42,19 +46,36 @@ extension RecipeCommand {
             hasFlag("--force", in: args)
             ? try await latestVersion(of: name, session: session, workspace: workspace)
             : history.lastSeen(name, workspace: workspace, server: session.server)
-        let version: RecipeVersion
-        let isNew: Bool
-        do {
-            (version, isNew) = try await session.client.save(recipe, name: name, parent: parent, in: workspace)
-        } catch RecipeError.service(let failure) where failure.code == .versionConflict {
-            throw Self.conflict(failure, name: name, parent: parent)
+        var isNew = false
+        func saveRecipe() async throws -> RecipeVersion {
+            do {
+                let (version, new) = try await session.client.save(recipe, name: name, parent: parent, in: workspace)
+                isNew = new
+                history.record(version.version, of: name, workspace: workspace, server: session.server)
+                return version
+            } catch RecipeError.service(let failure) where failure.code == .versionConflict {
+                throw Self.conflict(failure, name: name, parent: parent)
+            }
         }
-        history.record(version.version, of: name, workspace: workspace, server: session.server)
+        var saved: RecipeVersion?
+        var image: RecipeImage?
+        if withImage {
+            image = try await uploadImage(
+                of: source, recipe: recipe, export: export, session: session, workspace: workspace, args: args
+            ) {
+                let version = try await saveRecipe()
+                saved = version
+                return version
+            }
+        }
+        let version: RecipeVersion
+        if let saved { version = saved } else { version = try await saveRecipe() }
 
         if hasFlag("--json", in: args) {
             try json(
                 SaveDocument(
-                    server: session.server.origin, workspace: workspace, version: version, saved: isNew, notes: notes))
+                    server: session.server.origin, workspace: workspace, version: version, saved: isNew, image: image,
+                    notes: notes))
             return
         }
         for text in notes { note(text) }
@@ -64,7 +85,9 @@ extension RecipeCommand {
                 : "'\(version.name)' is unchanged; version \(version.version) is the latest")
         recipe.provisionScript = nil  // printed in full by `show`; here a summary is enough
         for line in RecipeText.summary(recipe) { out("  \(line)") }
-        out("use it on another machine with: kinhin recipe use \(version.name)")
+        if let image { out("  image:      \(RecipeText.image(image))") }
+        out(
+            "use it on another machine with: kinhin recipe use \(version.name)" + (image == nil ? "" : " --download"))
     }
 
     /// The newest version there is, read from the list of versions: downloading the document would show up in the
