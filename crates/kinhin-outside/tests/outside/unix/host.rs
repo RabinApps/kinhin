@@ -6,11 +6,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kinhin_core::os::SystemOs;
-use kinhin_outside::linux::host::Host;
-use kinhin_outside::linux::shares::Shares;
 use kinhin_outside::linux::volume::Mounts;
 use kinhin_outside::request::Share;
 use kinhin_outside::step::StepHost as _;
+use kinhin_outside::unix::host::Host;
+use kinhin_outside::unix::shares::Shares;
 
 use super::scratch;
 use crate::RUNNER;

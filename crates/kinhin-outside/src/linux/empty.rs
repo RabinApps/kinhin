@@ -21,13 +21,13 @@ const DEEPEST: usize = 64;
 const PORTION: usize = 1024;
 
 /// Opens `path`, an absolute one, and fails when any part of it is a link. Fails on a kernel before 5.6 too.
-pub(super) fn open_without_links(path: &str, flags: OFlags) -> io::Result<OwnedFd> {
+pub(crate) fn open_without_links(path: &str, flags: OFlags) -> io::Result<OwnedFd> {
     let flags = flags | OFlags::CLOEXEC;
     Ok(openat2(CWD, path, flags, Mode::empty(), ResolveFlags::NO_SYMLINKS)?)
 }
 
 /// Empties the folder at `path` and leaves the folder itself.
-pub(super) fn empty_in_place(path: &str) -> io::Result<()> {
+pub(crate) fn empty_in_place(path: &str) -> io::Result<()> {
     let place = open_without_links(path, OFlags::PATH | OFlags::DIRECTORY);
     place.and_then(|place| own(&place, None)).and_then(|(top, device)| {
         let emptying = Emptying { top: &top, device };
@@ -36,7 +36,7 @@ pub(super) fn empty_in_place(path: &str) -> io::Result<()> {
 }
 
 /// Gives `place` the rights `mode`: what was opened, whatever has its name or is mounted on it by now.
-pub(super) fn set_mode(place: &OwnedFd, mode: u32) -> io::Result<()> {
+pub(crate) fn set_mode(place: &OwnedFd, mode: u32) -> io::Result<()> {
     let itself = format!("/proc/self/fd/{}", place.as_raw_fd());
     set_permissions(itself, Permissions::from_mode(mode))
 }

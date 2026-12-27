@@ -553,8 +553,9 @@ impl Machine {
     pub(crate) fn outside_helper(
         self,
         arguments: Vec<String>,
-    ) -> Result<(kinhin_daemon::outside::linux::command::HelperProcess, EndRequest), Failure> {
-        use kinhin_daemon::outside::linux::{command::HelperProcess, links::own_link_directory, volume::SystemMounts};
+    ) -> Result<(kinhin_daemon::outside::unix::command::HelperProcess, EndRequest), Failure> {
+        use kinhin_daemon::outside::linux::volume::SystemMounts;
+        use kinhin_daemon::outside::unix::{command::HelperProcess, links::own_link_directory};
 
         let asked = self.listen_in_terminal()?;
         let path = self.variable("PATH");

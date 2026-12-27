@@ -16,7 +16,7 @@ use kinhin_testkit::command::{FakeRunner, Reply};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
-use super::scratch;
+use crate::unix::scratch;
 
 /// Answers in the order of the questions; the last answer stays.
 struct Table {

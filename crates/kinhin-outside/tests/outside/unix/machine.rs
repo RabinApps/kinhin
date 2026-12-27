@@ -9,10 +9,10 @@ use std::time::Duration;
 use kinhin_core::os::SystemOs;
 use kinhin_domain::Secret;
 use kinhin_outside::bubblewrap::{Entry, HostFiles as _};
-use kinhin_outside::linux::fifo;
-use kinhin_outside::linux::links::{link_directory, or_nowhere, own_link_directory, remove, renew};
 use kinhin_outside::linux::machine::{SystemFiles, prepare, prepare_disk};
 use kinhin_outside::request::SHARE_NAMES;
+use kinhin_outside::unix::fifo;
+use kinhin_outside::unix::links::{link_directory, or_nowhere, own_link_directory, remove, renew};
 use kinhin_testkit::os::{Call, FaultyOs};
 use rustix::process::geteuid;
 

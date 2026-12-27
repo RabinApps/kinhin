@@ -10,7 +10,7 @@ use kinhin_outside::linux::processes::{
 use kinhin_outside::process_table::ProcessIdentity;
 use rustix::process::Signal;
 
-use super::scratch;
+use crate::unix::scratch;
 
 /// Ends with the test, whatever becomes of that.
 struct Started(Child);

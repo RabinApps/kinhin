@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use kinhin_outside::frame::{Frame, Stream, receive, send};
-use kinhin_outside::linux::sockets::{Service, SystemNetwork, listen, relay_command, serve};
 use kinhin_outside::tunnel::Network;
+use kinhin_outside::unix::sockets::{Service, SystemNetwork, listen, relay_command, serve};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, UnixStream};
 use tokio::sync::Notify;

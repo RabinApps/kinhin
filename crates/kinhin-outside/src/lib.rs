@@ -38,5 +38,7 @@ pub mod step;
 pub mod systemd;
 pub mod text;
 pub mod tunnel;
+#[cfg(target_os = "linux")]
+pub mod unix;
 
 pub use error::Error;

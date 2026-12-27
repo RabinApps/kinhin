@@ -9,7 +9,6 @@ use kinhin_core::os::Os;
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use rustix::process::{getegid, geteuid};
 
-use super::links;
 use crate::Error;
 use crate::bubblewrap::{Entry, HostFiles, etc_files};
 use crate::elf;
@@ -17,6 +16,7 @@ use crate::layout::Layout;
 use crate::program::LOGBACK;
 use crate::request::SHARE_NAMES;
 use crate::shims::{RELAY, TOOLS, script};
+use crate::unix::links;
 
 /// The files of this machine.
 #[derive(Clone, Copy, Debug)]

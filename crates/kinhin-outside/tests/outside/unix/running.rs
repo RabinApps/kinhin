@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kinhin_domain::{LinuxPlatform, RuntimeError, Secret, StepEnvironmentKind};
-use kinhin_outside::linux::running::InstalledRunners;
 use kinhin_outside::spec::Spec;
+use kinhin_outside::unix::running::InstalledRunners;
 use kinhin_runtimes::{ContainerSandbox, OutsidePlan, OutsideRunning as _};
 use tokio_util::sync::CancellationToken;
 

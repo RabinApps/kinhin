@@ -12,9 +12,9 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{BuildKind, InstanceNaming, StepPairings};
 use kinhin_outside::Error;
 use kinhin_outside::layout::Layout;
-use kinhin_outside::linux::command::HelperProcess;
 use kinhin_outside::linux::processes::begin_session;
 use kinhin_outside::linux::volume::Mounts;
+use kinhin_outside::unix::command::HelperProcess;
 use rustix::process::{getpid, getsid};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -246,7 +246,7 @@ fn a_helper_has_a_session_of_its_own() {
         assert_eq!(getsid(None).unwrap(), getpid());
         return;
     }
-    let name = "linux::command::a_helper_has_a_session_of_its_own";
+    let name = "unix::command::a_helper_has_a_session_of_its_own";
     let mut again = Command::new(std::env::current_exe().unwrap());
     let done = again.args([name, "--exact"]).env(AGAIN, "1").output().unwrap();
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stdout));

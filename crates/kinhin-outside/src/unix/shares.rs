@@ -8,9 +8,9 @@ use std::path::Path;
 
 use rustix::fs::OFlags;
 
-use super::empty::{empty_in_place, open_without_links};
 use crate::Error;
 use crate::layout::Layout;
+use crate::linux::empty::{empty_in_place, open_without_links};
 use crate::request::{SHARE_NAMES, Share};
 use crate::step::SharedFolder;
 use crate::text::shown;

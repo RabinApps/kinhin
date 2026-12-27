@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use kinhin_outside::layout::Layout;
-use kinhin_outside::linux::shares::Shares;
 use kinhin_outside::request::{SHARE_NAMES, Share};
+use kinhin_outside::unix::shares::Shares;
 use tempfile::TempDir;
 
 use super::scratch;

@@ -23,11 +23,12 @@ use tokio_util::sync::CancellationToken;
 
 use super::helper::read_spec;
 use super::host::blocking;
-use super::volume::{Mounts, Volume, VolumeTools};
-use super::{empty::empty_in_place, fifo, links, processes};
+use super::{fifo, links};
 use crate::Error;
 use crate::credential::Credential;
 use crate::layout::Layout;
+use crate::linux::volume::{Mounts, Volume, VolumeTools};
+use crate::linux::{empty::empty_in_place, processes};
 use crate::spec::{Spec, State};
 use crate::systemd::{HELPER_ARGUMENT, run_arguments, unit_name};
 use crate::text::is_safe_name;

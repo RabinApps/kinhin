@@ -8,8 +8,8 @@ use kinhin_core::command::Command;
 use kinhin_domain::Secret;
 use kinhin_outside::docker::ByteRunner;
 use kinhin_outside::frame::Stream;
-use kinhin_outside::linux::bytes::SystemBytes;
 use kinhin_outside::step::StepOutput;
+use kinhin_outside::unix::bytes::SystemBytes;
 use tokio_util::sync::CancellationToken;
 
 /// Cancels once something was printed.

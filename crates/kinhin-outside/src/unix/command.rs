@@ -23,10 +23,10 @@ use super::bytes::SystemBytes;
 use super::helper::{Helper, Services, Times, read_spec};
 use super::host::blocking;
 use super::sockets::SystemNetwork;
-use super::volume::{Mounts, VolumeTools};
 use crate::Error;
 use crate::docker::DockerSteps;
 use crate::layout::Layout;
+use crate::linux::volume::{Mounts, VolumeTools};
 use crate::prerequisite::Find;
 use crate::spec::Spec;
 

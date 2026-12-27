@@ -12,6 +12,8 @@ mod prerequisite;
 mod protocol;
 mod sandbox;
 mod tunnel;
+#[cfg(target_os = "linux")]
+mod unix;
 
 use std::sync::Arc;
 

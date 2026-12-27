@@ -6,9 +6,9 @@ use std::io::{self, Write as _};
 use kinhin_daemon::outside::confinement::CONFINE_ARGUMENT;
 use kinhin_daemon::outside::linux::confine::become_confined;
 use kinhin_daemon::outside::linux::processes::begin_session;
-use kinhin_daemon::outside::linux::sockets::relay_command;
 use kinhin_daemon::outside::shims::RELAY_ARGUMENT;
 use kinhin_daemon::outside::systemd::HELPER_ARGUMENT;
+use kinhin_daemon::outside::unix::sockets::relay_command;
 use tokio::runtime::Runtime;
 
 use crate::Process;

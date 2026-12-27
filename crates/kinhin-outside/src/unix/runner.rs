@@ -15,9 +15,10 @@ use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
-use super::{fifo, processes};
+use super::fifo;
 use crate::Error;
 use crate::layout::Layout;
+use crate::linux::processes;
 use crate::process_table::ProcessIdentity;
 
 /// How long the runner has to tell Bitbucket that it ends.

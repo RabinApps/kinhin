@@ -8,10 +8,10 @@ use kinhin_core::os::Os;
 use tokio::task::spawn_blocking;
 
 use super::shares::Shares;
-use super::volume::Mounts;
 use crate::Error;
 use crate::disk::DiskLook;
 use crate::layout::Layout;
+use crate::linux::volume::Mounts;
 use crate::request::Share;
 use crate::step::{SharedFolder, StepHost};
 
@@ -28,7 +28,7 @@ pub struct Host {
 }
 
 /// Runs `work` on a thread that may block.
-pub(super) async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
     let done = spawn_blocking(work).await;

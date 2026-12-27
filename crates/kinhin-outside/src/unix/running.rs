@@ -10,10 +10,10 @@ use kinhin_domain::{InstanceId, RuntimeError, Secret};
 use kinhin_runtimes::{ContainerSandbox, OutsidePlan, OutsideRunning};
 use tokio_util::sync::CancellationToken;
 
-use super::confine;
 use super::control::OutsideRunners;
 use super::host::blocking;
 use crate::Error;
+use crate::linux::confine;
 use crate::prerequisite::{Find, Machine, missing};
 use crate::program::JAVA;
 use crate::spec::Spec;
