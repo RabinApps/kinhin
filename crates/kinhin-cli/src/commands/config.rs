@@ -9,7 +9,7 @@ use kinhin_core::private_file::write_private_file;
 use kinhin_core::state_file::read_bounded;
 use kinhin_core::{Error as FileError, host};
 use kinhin_daemon::{ImportPlan, MAX_IMPORT_BYTES, SetupError, TransferError, Workshop};
-use kinhin_domain::counted;
+use kinhin_domain::{ForgeId, counted};
 use kinhin_schema::rpc::{ConfigValidation, FleetStatus, VmPhase, VmRecord};
 use tokio::task::spawn_blocking;
 
@@ -276,7 +276,13 @@ fn report(plan: &ImportPlan, is_applied: bool, is_running: bool) -> Vec<String> 
         let missing = plan.without_token.iter();
         lines.extend(missing.map(|account| {
             let (name, forge) = (&account.name, account.forge.as_str());
-            format!("  kinhin auth set --account {name}   ({forge})")
+            // The machine of the other config is not this one.
+            let command = if account.forge == ForgeId::KinhinRelay {
+                "relay"
+            } else {
+                "set"
+            };
+            format!("  kinhin auth {command} --account {name}   ({forge})")
         }));
     }
     if is_applied || plan.is_unchanged {

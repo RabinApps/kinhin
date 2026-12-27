@@ -380,7 +380,13 @@ impl Machine {
 
     /// Listens for requests to end the process.
     pub(crate) fn listen(&self) -> Result<EndRequest, Failure> {
-        (self.listen)().map_err(cannot_listen)
+        self.listener()()
+    }
+
+    /// The same, for later.
+    pub(crate) fn listener(&self) -> impl Fn() -> Result<EndRequest, Failure> + use<> {
+        let listen = self.listen;
+        move || listen().map_err(cannot_listen)
     }
 
     /// Listens for requests to end the process and for the terminal being closed.

@@ -8,6 +8,7 @@ mod image;
 mod mobile;
 #[cfg(test)]
 mod parity;
+mod relay;
 mod runtimes;
 mod sandbox;
 mod task;
@@ -30,6 +31,7 @@ pub(crate) use cleanup::{CleanupArguments, CleanupParts};
 pub(crate) use fleet::{ForgeJobs, Jobs, Pipeline, QueueCommand, Shown};
 pub(crate) use image::{ImageCommand, Prepare};
 pub(crate) use mobile::{ChosenFramework, MobileCommand, StartMobile};
+pub(crate) use relay::{Relay, RelayCommand, RelayJobs, SignInToRelay, WorkspaceChange};
 pub(crate) use runtimes::{RouteCommand, Runtimes, RuntimesCommand, Size};
 pub(crate) use sandbox::SandboxCommand;
 pub(crate) use task::{AddTask, SecretsCommand, TaskCommand};
@@ -44,7 +46,7 @@ pub(crate) use workflow::{RouteWorkflow, TestWorkflow, WorkflowCommand};
 /// Run and control kinhin's fleet of CI runners.
 ///
 /// This is an early version of kinhin in Rust. It runs jobs of GitHub, GitLab, Gitea, Forgejo, Buildkite, Azure
-/// DevOps and Bitbucket, so far only in Docker containers or, for GitHub, Gitea and Forgejo, on this machine itself, and has
+/// DevOps, Bitbucket and Kinhin Relay, so far only in Docker containers or, for GitHub, Gitea and Forgejo, on this machine itself, and has
 /// only the commands below. The kinhin that is released has the rest.
 #[derive(Debug, Parser)]
 #[command(
@@ -78,7 +80,13 @@ pub(crate) enum Command {
     /// Exits 0 when a daemon is running, 1 when it is not.
     Status(Format),
     /// Start the daemon's fleet, or run the fleet here until Ctrl-C when no daemon is running
-    Start,
+    ///
+    /// With --relay or `KINHIN_RELAY_URL` it first signs this machine in to that Kinhin Relay, unless it is.
+    Start {
+        /// The address of a Kinhin Relay to take jobs from
+        #[arg(long, value_name = "URL")]
+        relay: Option<String>,
+    },
     /// Stop the daemon's fleet and remove its instances
     Stop(Format),
     /// Start no new instances until `resume`
@@ -121,6 +129,10 @@ pub(crate) enum Command {
     Requeue(ForgeJobs),
     /// Mark the fleet's queued jobs as skipped on a forge
     Skip(ForgeJobs),
+    /// Settings and jobs of this machine at its Kinhin Relay
+    ///
+    /// Needs an account of Kinhin Relay, which `kinhin auth relay` makes.
+    Relay(Relay),
     /// Pools, capacity, budget, health and routes
     Runtimes(Runtimes),
     /// Check this machine, the config and the tokens
@@ -550,6 +562,7 @@ impl Command {
             }
             Self::Pipeline(pipeline) => pipeline.json,
             Self::Jobs(Jobs { shown, .. }) | Self::Queue { shown, .. } => shown.json,
+            Self::Relay(relay) => relay.command.is_json(),
             Self::Runtimes(runtimes) => runtimes.is_json(),
             Self::Toolchains(toolchains) => toolchains.is_json(),
             Self::Update(update) => update.json,
@@ -564,7 +577,7 @@ impl Command {
             Self::Auth { command, .. } => command.as_ref().is_some_and(AuthCommand::is_json),
             Self::Config { command, .. } => matches!(command, Some(ConfigCommand::Validate { json: true, .. })),
             Self::Daemon { .. }
-            | Self::Start
+            | Self::Start { .. }
             | Self::Logs { .. }
             | Self::Watch
             | Self::Requeue(_)

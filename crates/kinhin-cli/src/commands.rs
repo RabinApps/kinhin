@@ -4,6 +4,7 @@ mod alerts;
 mod auth;
 mod bare;
 mod bench;
+mod browser;
 mod bundle;
 mod cleanup;
 mod config;
@@ -22,6 +23,7 @@ mod mcp;
 mod mobile;
 mod pipeline;
 mod queue;
+mod relay;
 mod reset;
 mod runtimes;
 mod sandbox;
@@ -65,7 +67,7 @@ pub(crate) async fn run(command: Option<Command>, machine: Machine, output: &mut
         Command::Daemon { service: None } => Box::pin(daemon(machine)).await,
         Command::Daemon { service: Some(command) } => Box::pin(service::run(machine, command, output)).await,
         Command::Status(format) => status::run(machine, format, output).await,
-        Command::Start => Box::pin(start::run(machine, output)).await,
+        Command::Start { relay } => Box::pin(start::run(machine, relay, output)).await,
         Command::Stop(format) => control::run(&machine, Action::Stop, format, output).await,
         Command::Pause(format) => control::run(&machine, Action::Pause, format, output).await,
         Command::Resume(format) => control::run(&machine, Action::Resume, format, output).await,
@@ -76,6 +78,7 @@ pub(crate) async fn run(command: Option<Command>, machine: Machine, output: &mut
             command: Some(command), ..
         } => queue::run(&machine, command, output).await,
         Command::Queue { shown, command: None } => jobs::run(machine, View::Queued, &shown, output).await,
+        Command::Relay(asked) => relay::run(machine, asked, output).await,
         Command::Requeue(asked) => forge_jobs::run(&machine, Change::Requeue, &asked, output).await,
         Command::Skip(asked) => forge_jobs::run(&machine, Change::Skip, &asked, output).await,
         Command::Runtimes(asked) => runtimes::run(machine, asked, output).await,

@@ -34,6 +34,18 @@ impl RelayServer {
         self.0.as_str().trim_end_matches('/')
     }
 
+    /// The host of the address.
+    #[must_use]
+    pub fn host(&self) -> &str {
+        self.0.host_str().unwrap_or_default()
+    }
+
+    /// Whether it is the hosted Relay, which an account does not have to name.
+    #[must_use]
+    pub fn is_hosted(&self) -> bool {
+        self.origin() == DEFAULT_SERVER
+    }
+
     pub(super) fn at(&self, path: &str) -> Url {
         let mut url = self.0.clone();
         url.set_path(path);
@@ -64,6 +76,24 @@ impl RelayCredentials {
             token,
         })
     }
+
+    /// The server.
+    #[must_use]
+    pub const fn server(&self) -> &RelayServer {
+        &self.server
+    }
+
+    /// The id of the machine there.
+    #[must_use]
+    pub fn machine_id(&self) -> &str {
+        &self.machine_id
+    }
+
+    /// Its token.
+    #[must_use]
+    pub const fn token(&self) -> &Secret<String> {
+        &self.token
+    }
 }
 
 pub(super) fn is_machine_id(id: &str) -> bool {
@@ -93,6 +123,8 @@ mod tests {
         ] {
             let server = RelayServer::new(instance, insecure, &MaskToken).unwrap();
             assert_eq!(server.origin(), origin);
+            assert_eq!(server.is_hosted(), instance.is_none());
+            assert!(origin.contains(server.host()), "{origin}");
         }
         for bad in ["http://relay.lan", "relay.example.com", "https://relay.example.com/x"] {
             assert!(RelayServer::new(Some(bad), false, &MaskToken).is_err(), "{bad}");

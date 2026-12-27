@@ -455,6 +455,18 @@ fn a_forge_without_an_account_says_what_to_add() {
 }
 
 #[test]
+fn a_machine_of_a_relay_signs_in_again() {
+    let accounts = "{name: relay, forge: kinhin-relay, scope: m-1}";
+    let mut exam = healthy();
+    exam.config = ConfigFound::Good(Box::new(config_with(HostOs::Linux, accounts, DOCKER)));
+    exam.tokens.accounts.clear();
+    let auth = report(exam).auth;
+    let hint = "no token stored — run: kinhin auth relay --account relay";
+    assert_eq!(auth.accounts[0].detail, hint);
+    assert_eq!(auth.forges.last().unwrap().detail, hint);
+}
+
+#[test]
 fn a_refused_token_is_in_the_way() {
     let config = config("");
     let account = &config.accounts[0];

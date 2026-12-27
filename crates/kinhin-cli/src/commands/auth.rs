@@ -13,6 +13,7 @@ use kinhin_schema::rpc::{CredentialState, DoctorReplyAuth};
 use serde::Serialize;
 
 use super::keychain::FreshCheck;
+use super::relay::sign_in;
 use super::secret::{Prompt, cancelled};
 use crate::arguments::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
 use crate::failure::{AUTH, Failure, NEEDS_ATTENTION, USAGE};
@@ -32,6 +33,7 @@ pub(super) async fn run(machine: Machine, command: AuthCommand, output: &mut Out
         AuthCommand::Remove { name } => remove(machine, &name, output).await,
         AuthCommand::Repair => repair(machine, output).await,
         AuthCommand::Status(asked) => status(machine, asked, output).await,
+        AuthCommand::Relay(asked) => sign_in::run(machine, asked, output).await,
         AuthCommand::Clear(target) => clear(machine, &target, output).await,
     }
 }
@@ -154,7 +156,7 @@ fn forge_flags(between: &str) -> String {
 }
 
 /// What there is to know from the config. One that does not load is no reason to stop: a token does not depend on it.
-async fn config(workshop: &Workshop, output: &mut Output) -> Option<Config> {
+pub(super) async fn config(workshop: &Workshop, output: &mut Output) -> Option<Config> {
     let (config, problem) = workshop.outlined().await;
     if let Some(problem) = problem {
         output.warn(&format!("the config does not load: {problem}"));
@@ -232,7 +234,7 @@ async fn set_guest_password(mut machine: Machine, is_piped: bool, output: &mut O
 }
 
 /// A token that was saved.
-struct Stored {
+pub(super) struct Stored {
     /// Where, as messages call the place.
     place: &'static str,
     /// Why the daemon that runs does not use it.
@@ -240,7 +242,12 @@ struct Stored {
 }
 
 /// Lets the daemon store `token` if one runs that can, and else stores it here. One that is too old hears of it.
-async fn store(client: &Client, workshop: &Workshop, owner: &TokenOwner, token: String) -> Result<Stored, Failure> {
+pub(super) async fn store(
+    client: &Client,
+    workshop: &Workshop,
+    owner: &TokenOwner,
+    token: String,
+) -> Result<Stored, Failure> {
     let token = SecretText::new(token);
     let is_alive = client.is_alive().await;
     if is_alive && let Some(reply) = client.credential_set(owner, token.clone()).await.map_err(refused)? {
@@ -268,7 +275,7 @@ async fn forget(client: &Client, workshop: &Workshop, owner: &TokenOwner) -> Res
 }
 
 /// Tells the daemon that runs about the new config file.
-async fn reload(client: &Client, output: &mut Output) {
+pub(super) async fn reload(client: &Client, output: &mut Output) {
     if !client.is_alive().await {
         return;
     }
