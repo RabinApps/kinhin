@@ -48,7 +48,9 @@ describe("socket and lock", { concurrency: true }, () => {
     test(`the socket left by ${signal} is replaced`, async (t) => {
       const daemon = await (await sandbox(t)).start();
       await daemon.stop(signal);
-      assert.ok(lstatSync(daemon.socket).isSocket(), "left behind");
+      // A daemon that ends in order may remove its socket: the Rust one does, the Swift one leaves it.
+      const left = lstatSync(daemon.socket, { throwIfNoEntry: signal === "SIGKILL" });
+      assert.ok(left === undefined || left.isSocket(), "left behind");
       await daemon.start();
       assert.equal((await daemon.call("ping")).ok, true);
     });

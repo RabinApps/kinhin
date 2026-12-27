@@ -6,15 +6,20 @@ import { makeSandbox, PREFIX, until } from "./harness.mjs";
 const skip = process.env.KINHIN_CONTRACT_SKIP_SLOW === "1";
 
 test("a slow operation is answered with a timeout and still completes", { skip, timeout: 240_000 }, async (t) => {
-  const id = `${PREFIX}1700000000-aaaa`;
+  const first = `${PREFIX}1700000000-aaaa`;
+  const id = `${PREFIX}1700000000-bbbb`;
   const daemon = await makeSandbox();
+  daemon.seed(first, { busy: true });
   daemon.seed(id, { busy: true });
   t.after(() => daemon.close());
   await daemon.start();
-  // Each step is under tart's own 120 s limit; together they are over the handler's.
-  daemon.control({ stopDelayMs: 70_000, deleteDelayMs: 70_000 });
+  // Each delete is under the 120 s limit of one command. The second one waits for the first, and its caller's time runs.
+  daemon.slowRemoval({ remove: 70_000 });
+  const ahead = daemon.call("delete_vm", { id: first }, { timeout: 180_000 });
+  await until(() => daemon.removalBegan(first), "the first delete to reach the runtime");
   const started = Date.now();
   const reply = await daemon.call("delete_vm", { id }, { timeout: 180_000 });
+  assert.equal((await ahead).ok, true);
   const elapsed = (Date.now() - started) / 1000;
   assert.equal(reply.ok, false);
   assert.equal(reply.error, "daemon timed out handling delete_vm");

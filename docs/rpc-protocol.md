@@ -50,7 +50,7 @@ over standard input and output. The command is not in the help, and nothing else
 - A stale socket is removed only if it is a socket owned by the current user that refuses connections. A live socket (`connect` succeeds or is busy),
   a symlink, a directory or any other file is never replaced.
 - The socket is created, then `chmod 0600`, then `listen` (backlog 8), so it is never reachable with a looser mode.
-- A daemon stopped with `SIGTERM` leaves `daemon.sock` behind; the next start removes it as stale.
+- A Swift daemon stopped with `SIGTERM` leaves `daemon.sock` behind; the next start removes it as stale. The Rust daemon removes it as it ends.
 - The socket appears only after the engine's first start attempt, which can take seconds when a forge is slow or unreachable. The socket checks above
   run at that point too, so a daemon that goes on to refuse the path has already started its fleet (the lock, taken first, is what keeps out a second daemon).
 - The daemon holds an exclusive non-blocking `flock` on `daemon.lock` (same directory, mode `0600`, opened with `O_NOFOLLOW`) for its lifetime. The file
@@ -623,9 +623,9 @@ A new daemon or client passes when, against a temporary support directory:
 ## 9. Verification
 
 `Tests/Contract` (Node, no dependencies; [how to run it](../Tests/Contract/README.md)) starts a debug daemon in a temporary support directory with a
-fake `tart` and fake forges (Gitea and GitHub Enterprise) on 127.0.0.1, and checks sections 1 to 4, 6 and 7 and the checklist above. Every call it makes is also checked
+fake `tart` or `docker` and fake forges (Gitea and GitHub Enterprise) on 127.0.0.1, and checks sections 1 to 4, 6 and 7 and the checklist above. Every call it makes is also checked
 against [the schema](schema/rpc.schema.json): a request the daemon accepts and an answer it gives must both fit their types (objects closed, so a field the schema
-lacks fails). `scripts/check.sh` and CI run it.
+lacks fails). `scripts/check.sh` and CI run it against the Swift daemon, and the `Rust` workflow against the Rust daemon: with Docker on Linux and with Tart on macOS.
 
 Not covered:
 
@@ -635,4 +635,4 @@ Not covered:
 | No-engine answers | Unreachable in the Swift daemon (section 4) |
 | `pipeline_log` with a payload | Needs a forge job log or a guest streaming output |
 | Benchmark progress and reports | No fake guest answers, so a run is only started, read and cancelled |
-| `delete_vm`, `stop` on runtimes other than Tart | The suite configures no container runtime |
+| `delete_vm`, `stop` on runtimes other than Tart and Docker | The suite has a stand-in for these two only |

@@ -50,7 +50,7 @@ No cutover: pure additive Swift work. Rollback is reverting a PR.
 
 ## Definition of done
 - [ ] `docs/rpc-protocol.md`, `docs/state-format.md` and the config JSON Schema exist and are linked from `docs/architecture.md`.
-- [ ] Contract suite green against the Swift daemon in CI.
+- [ ] Contract suite green against the Swift daemon in CI. It is green on Linux by hand (2026-12-27).
 - [x] `scripts/golden` covers every command.
 - [x] No `FleetEngine` reference in `Sources/kinhin-app`.
 - [ ] G0 criteria in [README.md](README.md#7-gates) shown in CI.

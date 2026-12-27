@@ -132,7 +132,7 @@ releases and pull requests ([docs/ci-video.md](docs/ci-video.md)). See [docs/mak
 ### Daemon contract suite (Tests/Contract)
 
 `node --test Tests/Contract/*.test.mjs` drives [docs/rpc-protocol.md](docs/rpc-protocol.md) against a real debug daemon
-with a fake tart and forge; `scripts/check.sh` and CI run it (about 2.5 minutes). Change the protocol, the document and
+with a fake tart and forge; `scripts/check.sh` and CI run it (about 2.5 minutes). It tests the Swift daemon or the Rust one. Change the protocol, the document and
 the suite together. See [Tests/Contract/README.md](Tests/Contract/README.md).
 
 ### CLI goldens (scripts/golden)

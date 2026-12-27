@@ -17,6 +17,7 @@ on:
       - "scripts/rust-check.sh"
       - "scripts/rust/**"
       - "docs/schema/**"
+      - "Tests/Contract/**"
       - "Tests/Fixtures/**"
       - ".github/workflows/rust.yml"
   pull_request:
@@ -31,6 +32,7 @@ on:
       - "scripts/rust-check.sh"
       - "scripts/rust/**"
       - "docs/schema/**"
+      - "Tests/Contract/**"
       - "Tests/Fixtures/**"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
@@ -107,6 +109,36 @@ jobs:
         # Windows takes just under 30 minutes, and some of GitHub's machines are slower.
         timeout-minutes: 45
         run: bash scripts/rust-check.sh
+
+  contract:
+    # What the daemon answers, checked by the suite that also tests the Swift daemon. Its runtime and its forge are fake.
+    name: Contract suite (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Docker on Linux, Tart on macOS. The suite speaks over a Unix socket, so not on Windows.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Build the daemon
+        run: |
+          rustup toolchain install
+          cargo build --locked -p kinhin-cli
+
+      - name: Contract suite
+        env:
+          KINHIN_CONTRACT_BIN: target/debug/kinhin
+          KINHIN_CONTRACT_ENGINE: rust
+        run: node --test --test-timeout=240000 Tests/Contract/*.test.mjs
 
   windows-containers:
     # The tests that need a Docker with Windows containers and a hypervisor. The other jobs skip them.

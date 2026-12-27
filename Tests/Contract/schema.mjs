@@ -1,12 +1,27 @@
-// A validator for docs/schema/rpc.schema.json and the subset of JSON Schema (2020-12) it uses, so the contract suite
+// A validator for docs/schema/rpc.schema.json, with rpc-rust.schema.json for the Rust daemon, and the subset of JSON Schema (2020-12) it uses, so the contract suite
 // stays dependency free. A keyword outside the subset throws: the schema can never hold a rule this skips.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const schema = JSON.parse(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../docs/schema/rpc.schema.json"), "utf8")
-);
+/** The engine under test: `swift`, or `rust`, whose daemon answers more methods and says more in some answers. */
+export const ENGINE = process.env.KINHIN_CONTRACT_ENGINE ?? "swift";
+if (!["rust", "swift"].includes(ENGINE)) throw new Error(`KINHIN_CONTRACT_ENGINE is swift or rust, not ${ENGINE}`);
+
+const read = (name) =>
+  JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../docs/schema", name), "utf8"));
+
+/** `ours` with what rpc-rust.schema.json adds: methods, types, and optional fields of types that both daemons have. */
+export function withRustMethods(ours, rust) {
+  const merged = structuredClone(ours);
+  Object.assign(merged.$defs, rust.$defs);
+  Object.assign(merged["x-methods"], rust["x-methods"]);
+  for (const [type, fields] of Object.entries(rust["x-fields"])) Object.assign(merged.$defs[type].properties, fields);
+  return merged;
+}
+
+const ofBoth = read("rpc.schema.json");
+export const schema = ENGINE === "rust" ? withRustMethods(ofBoth, read("rpc-rust.schema.json")) : ofBoth;
 
 const ANNOTATIONS = new Set(["$schema", "$id", "title", "description", "$comment", "$defs", "format", "contentMediaType"]);
 
@@ -30,7 +45,9 @@ function check(value, rules, path, strict, errors) {
     if (ANNOTATIONS.has(keyword) || keyword.startsWith("x-")) continue;
     switch (keyword) {
       case "$ref": {
-        const name = rule.replace(/^#\/\$defs\//, "");
+        // The whole config: `ConfigSchemaParityTests` and the crate kinhin-config check that one.
+        if (rule.startsWith("config.schema.json")) break;
+        const name = rule.replace(/^(rpc\.schema\.json)?#\/\$defs\//, "");
         if (!schema.$defs[name]) throw new Error(`unresolved ${rule}`);
         check(value, schema.$defs[name], path, strict, errors);
         break;

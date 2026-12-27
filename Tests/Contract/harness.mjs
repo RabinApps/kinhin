@@ -1,17 +1,44 @@
 // Starts a real daemon in a throwaway sandbox and speaks its socket protocol (docs/rpc-protocol.md) with nothing
 // but Node, so the same suite runs against any implementation: set KINHIN_CONTRACT_BIN to the binary to test.
 import { execFile, spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { startForge } from "./fake-forge.mjs";
-import { exchangeProblems } from "./schema.mjs";
+import { ENGINE, exchangeProblems } from "./schema.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const PREFIX = "kct-";
+
+/**
+ * What the daemon under test runs its instances on: `tart`, or `docker` where there is no Tart. Each has a stand-in, and
+ * what differs between them is here, so that the tests hold for both.
+ */
+export const RUNTIME = process.env.KINHIN_CONTRACT_RUNTIME ?? (process.platform === "darwin" ? "tart" : "docker");
+if (!["docker", "tart"].includes(RUNTIME)) throw new Error(`KINHIN_CONTRACT_RUNTIME is docker or tart, not ${RUNTIME}`);
+const IS_DOCKER = RUNTIME === "docker";
+
+/**
+ * The Swift daemon looks for programs in these directories first, whatever the sandbox says. With a real Docker in one of
+ * them the tests would start real containers, so they do not run there.
+ */
+const SWIFT_LOOKS_FIRST = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+if (IS_DOCKER && ENGINE === "swift") {
+  const real = SWIFT_LOOKS_FIRST.map((directory) => join(directory, "docker")).find(isExecutable);
+  if (real) throw new Error(`the Swift daemon would use the real Docker at ${real}: run the suite where there is none`);
+}
+
+function isExecutable(path) {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function daemonBinary() {
   const root = resolve(here, "../..");
@@ -28,27 +55,42 @@ export function daemonBinary() {
 
 // MARK: - Sandbox
 
+// Small enough for any machine: how many fit is `max_runners`.
+const DOCKER_SETTINGS = {
+  docker: { image: "contract-runner", cpus: 1, memory_gb: 1 },
+  image_updates: { mode: "off" },
+  runtimes: { default: "docker", tart: { enabled: false } },
+  reserve: { cpu: 0, memory_gb: 0, disk_gb: 0 },
+  disk_gb: 1,
+};
+
 const running = new Set();
 process.on("exit", () => {
   for (const sandbox of running) sandbox.destroy();
 });
 
-/** A private support directory, fake tart and fake forge. `daemon.start()` runs the binary inside it. */
+/** A private support directory, fake runtime and fake forge. `daemon.start()` runs the binary inside it. */
 export async function makeSandbox({ config = {}, forge } = {}) {
   // Under /tmp: the socket path must stay under 104 bytes.
   const root = mkdtempSync("/tmp/kct-");
   const support = join(root, "s");
-  const tartState = join(root, "tart");
+  const runtimeState = join(root, "runtime");
+  const instances = join(runtimeState, "instances");
   const home = join(root, "home");
-  for (const dir of [support, tartState, join(tartState, "vms"), home]) mkdirSync(dir, { mode: 0o700 });
-  forge ??= await startForge();
+  // Where Docker Desktop puts its command: the Swift daemon looks nowhere else that a test may write to.
+  const bin = join(home, ".docker", "bin");
+  for (const dir of [support, runtimeState, instances, home]) mkdirSync(dir, { mode: 0o700 });
+  mkdirSync(bin, { recursive: true });
+  // Containers have a label of their own, so that no job for a VM gets one.
+  forge ??= await startForge({ label: IS_DOCKER ? "kinhin-docker" : "kinhin" });
 
-  const tart = join(root, "tart-bin");
-  writeFileSync(tart, `#!/bin/sh\nexec "${process.execPath}" "${join(here, "fake-tart.mjs")}" "${tartState}" "$@"\n`);
-  chmodSync(tart, 0o755);
+  const program = join(bin, RUNTIME);
+  const fake = join(here, `fake-${RUNTIME}.mjs`);
+  writeFileSync(program, `#!/bin/sh\nexec "${process.execPath}" "${fake}" "${runtimeState}" "$@"\n`);
+  chmodSync(program, 0o755);
 
   const sandbox = {
-    root, support, tartState, forge,
+    root, support, forge,
     socket: join(support, "daemon.sock"),
     lock: join(support, "daemon.lock"),
     env: {
@@ -62,11 +104,12 @@ export async function makeSandbox({ config = {}, forge } = {}) {
       KINHIN_TOKEN_STORE: "env",
       KINHIN_TOKEN_GITEA: "contract-token",
       KINHIN_HEALING_TIMINGS: "fast",
+      KINHIN_DOCKER_PATH: join(bin, "docker"),
     },
     child: null,
     output: "",
     settings: {
-      tart_path: tart,
+      ...(IS_DOCKER ? DOCKER_SETTINGS : { tart_path: program }),
       min_runners: 0,
       max_runners: 2,
       warm_pool: 0,
@@ -83,12 +126,19 @@ export async function makeSandbox({ config = {}, forge } = {}) {
       // JSON is YAML.
       writeFileSync(join(support, "config.yaml"), JSON.stringify({ accounts: [account], ...sandbox.settings }, null, 2));
     },
-    control(values) {
-      writeFileSync(join(tartState, "control.json"), JSON.stringify(values));
+    /** Makes removing an instance take this long. */
+    slowRemoval({ remove = 0 } = {}) {
+      writeFileSync(join(runtimeState, "control.json"), JSON.stringify({ deleteDelayMs: remove }));
     },
-    tartCalls() {
-      const log = join(tartState, "calls.log");
-      return existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
+    /** Whether the runtime was told to remove `id`, done or not. */
+    removalBegan(id) {
+      const log = join(runtimeState, "calls.log");
+      const calls = existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
+      return calls.includes(IS_DOCKER ? `rm --force ${id}` : `delete ${id}`);
+    },
+    /** Puts the image there that the benchmarks want. A fake Docker has every image. */
+    addBaseImage() {
+      if (!IS_DOCKER) writeFileSync(join(instances, "tahoe-base"), "stopped");
     },
 
     /** A CLI command of the implementation's own client, pointed at this sandbox's daemon. */
@@ -97,15 +147,15 @@ export async function makeSandbox({ config = {}, forge } = {}) {
       return promisify(execFile)(binary, args, { env: sandbox.env, cwd: root, timeout: 60_000 });
     },
 
-    /** Puts an instance on disk and in the fake tart, for the daemon to adopt at start. */
+    /** Puts an instance on disk and in the fake runtime, for the daemon to adopt at start. */
     seed(id, { busy = false } = {}) {
       mkdirSync(join(support, "state"), { recursive: true, mode: 0o700 });
       const file = join(support, "state", "fleet.json");
       const records = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
       const at = referenceNow() - 60;
-      records.push({ id, phase: "ready", createdAt: at, updatedAt: at, platform: "gitea", runtime: "tart", runnerName: id });
+      records.push({ id, phase: "ready", createdAt: at, updatedAt: at, platform: "gitea", runtime: RUNTIME, runnerName: id });
       writeFileSync(file, JSON.stringify(records));
-      writeFileSync(join(tartState, "vms", id), "running");
+      writeFileSync(join(instances, id), "running");
       forge.runners.push({ id: forge.runners.length + 1, name: id, status: "online", busy });
       if (busy) forge.running.push(forge.runningJob(7, id));
     },
