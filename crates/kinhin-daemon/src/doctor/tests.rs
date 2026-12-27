@@ -415,6 +415,7 @@ fn each_forge_has_a_row() {
                 "no token stored — add a bitbucket account to config.yaml, then run: kinhin auth set --account NAME",
                 false
             ),
+            ("kinhin-relay", "not signed in — run: kinhin auth relay", false),
         ]
     );
 }
@@ -436,6 +437,7 @@ fn a_forge_without_an_account_says_what_to_add() {
             "no token stored — add a buildkite account to config.yaml, then run: kinhin auth set --account NAME",
             "no token stored — add an azuredevops account to config.yaml, then run: kinhin auth set --account NAME",
             "no token stored — add a bitbucket account to config.yaml, then run: kinhin auth set --account NAME",
+            "not signed in — run: kinhin auth relay",
         ]
     );
     assert!(rows.iter().all(|row| !row.configured && row.scope.is_none()));

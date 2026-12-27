@@ -78,6 +78,14 @@ pub(super) fn decide(finding: &Finding<'_>) -> Decision {
     if !needs_listing(finding.record) {
         return drive(forge, Entry::Registered, phase);
     }
+    if forge.pushed_runs().is_some() {
+        // Its job went back when the connection of the last engine broke, unless its runner may have started.
+        return if phase == VmPhase::Registering {
+            drive(forge, Entry::Registered, VmPhase::Busy)
+        } else {
+            Decision::Delete("its job went back to Kinhin Relay".to_owned())
+        };
+    }
     let Some(listing) = finding.listing else {
         return Decision::Hold;
     };

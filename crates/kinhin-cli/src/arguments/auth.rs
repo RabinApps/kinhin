@@ -118,6 +118,9 @@ pub(crate) struct ForgeFlag {
     /// Bitbucket
     #[arg(long)]
     bitbucket: bool,
+    /// Kinhin Relay (`kinhin auth relay` signs in and adds the account)
+    #[arg(long)]
+    kinhin_relay: bool,
 }
 
 impl ForgeFlag {
@@ -131,6 +134,7 @@ impl ForgeFlag {
             (self.buildkite, ForgeId::Buildkite),
             (self.azuredevops, ForgeId::AzureDevOps),
             (self.bitbucket, ForgeId::Bitbucket),
+            (self.kinhin_relay, ForgeId::KinhinRelay),
         ];
         flags.into_iter().find_map(|(is_set, forge)| is_set.then_some(forge))
     }

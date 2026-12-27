@@ -180,6 +180,7 @@ impl Fleet {
             if demand.depth == 0 && !answers.is_empty() {
                 self.info("engine", "auto-resume: queue is empty while paused");
                 self.board.change(|status| status.paused = false);
+                self.share_pause();
             }
             if self.has_jobs() {
                 self.attribute(&forges).await;

@@ -3,8 +3,11 @@
 //! The text is a credential. `run.sh` takes it from the environment as `ACTIONS_RUNNER_INPUT_JITCONFIG` in place of
 //! `--jitconfig`, and removes it there before a job runs: `ps` shows arguments to everyone. It comes to that shell in a file
 //! that only the runner's user can read and that is gone before `run.sh` starts.
+//!
+//! Kinhin Relay hands out the same text for a job, but no server tells kinhin when that runner is done. So its status is
+//! written down when it ends, by the one who started it and not by the user the job runs as.
 
-use kinhin_domain::RegistrationRequest;
+use kinhin_domain::{RegistrationRequest, RunnerProcess};
 
 use super::AGENT;
 use super::install::download_newest;
@@ -21,11 +24,54 @@ const VM: &str = include_str!("../scripts/github/vm-jit.sh");
 const DOWNLOAD: &str = include_str!("../scripts/github/download.sh");
 const ISOLATED: &str = include_str!("../scripts/github/isolated-jit.sh");
 const ISOLATED_START: &str = include_str!("../scripts/github/isolated-jit-start.sh");
+const WATCHED_BEFORE: &str = include_str!("../scripts/github/watched-before.sh");
+const WATCHED_STATE: &str = include_str!("../scripts/github/watched-state.sh");
 /// What the runner takes the text from.
 pub(super) const VARIABLE: &str = "ACTIONS_RUNNER_INPUT_JITCONFIG";
 /// Starts the runner with the text in the file `$1`.
 const RUN: &str = "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; \
     rm -f \"$1\"; exec ./run.sh > run.log 2>&1 </dev/null";
+
+/// What is around the start of a runner. Nothing for one whose server tells when it is done.
+#[derive(Default)]
+struct Around {
+    before: String,
+    after: String,
+}
+
+impl Around {
+    /// Has the status of the runner written down in a `guest`.
+    fn watched(guest: Guest) -> (Self, &'static str) {
+        let state = match guest {
+            Guest::Container => "/var/run/kinhin-relay",
+            Guest::Vm => "\"$HOME/.kinhin-relay\"",
+        };
+        let around = Self {
+            before: render(WATCHED_BEFORE, &[("state", state)]) + "\n",
+            after: format!("; echo \"$?\" > {state}/exit) >/dev/null 2>&1 </dev/null"),
+        };
+        (around, state)
+    }
+}
+
+/// The script that prints how the runner of a job from Kinhin Relay is doing, for [`runner_process_from_output`].
+#[must_use]
+pub fn runner_process_script() -> String {
+    WATCHED_STATE.to_owned()
+}
+
+/// What the output of [`runner_process_script`] says; `None` when that is nothing it prints.
+#[must_use]
+pub fn runner_process_from_output(output: &str) -> Option<RunnerProcess> {
+    match output.trim() {
+        "running" => Some(RunnerProcess::Running),
+        "gone" => Some(RunnerProcess::Gone),
+        other => {
+            let status = other.strip_prefix("exited")?;
+            Some(RunnerProcess::Exited(status.trim().parse().ok()))
+        }
+    }
+}
 
 /// The text of each runner of the instance.
 pub(crate) fn configs<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<&'a str>, BootstrapError> {
@@ -38,6 +84,20 @@ pub(crate) fn configs<'a>(request: &RegistrationRequest<'a>) -> Result<Vec<&'a s
 
 /// The script that starts the runners of a scale set.
 pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Guest) -> Result<String, BootstrapError> {
+    script(request, guest, &Around::default())
+}
+
+/// The script that starts the runner of a job from Kinhin Relay, which [`runner_process_script`] looks at.
+pub(crate) fn watched_registration_script(
+    request: &RegistrationRequest<'_>,
+    guest: Guest,
+) -> Result<String, BootstrapError> {
+    let (around, state) = Around::watched(guest);
+    let script = script(request, guest, &around)?;
+    Ok(format!("{script}\necho \"$runner_pid\" > {state}/pid"))
+}
+
+fn script(request: &RegistrationRequest<'_>, guest: Guest, around: &Around) -> Result<String, BootstrapError> {
     let configs: Vec<_> = configs(request)?.into_iter().map(shell_quote).collect();
     let run = shell_quote(RUN);
     match &*configs {
@@ -49,16 +109,22 @@ pub(crate) fn registration_script(request: &RegistrationRequest<'_>, guest: Gues
             };
             Ok(render(
                 template,
-                &[("config", config), ("run", &run), ("pid_file", &pid_file)],
+                &[
+                    ("config", config),
+                    ("run", &run),
+                    ("pid_file", &pid_file),
+                    ("before", &around.before),
+                    ("after", &around.after),
+                ],
             ))
         }
-        _ => Ok(isolated(request, &configs, &run, guest)),
+        _ => Ok(isolated(request, &configs, &run, guest, around)),
     }
 }
 
 /// One guest user for each runner. Every directory is ready before the first runner starts, since a runner runs job code
 /// at once.
-fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str, guest: Guest) -> String {
+fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str, guest: Guest, around: &Around) -> String {
     let is_sandboxed = request.route.runner_sandbox;
     let start = if is_sandboxed { "kinhin_start" } else { "kinhin_as" };
     let template = guest.path("actions-runner");
@@ -87,6 +153,8 @@ fn isolated(request: &RegistrationRequest<'_>, configs: &[String], run: &str, gu
                 ("write_config", &write_config),
                 ("start", start),
                 ("run", run),
+                ("before", &around.before),
+                ("after", &around.after),
             ],
         ));
     }

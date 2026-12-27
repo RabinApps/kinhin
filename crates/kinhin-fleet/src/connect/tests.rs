@@ -33,6 +33,14 @@ impl TokenSource for Tokens {
             }),
         }
     }
+
+    fn replace(&self, forge: ForgeId, name: &AccountName, _token: &Secret<String>) -> Result<(), CredentialError> {
+        Err(CredentialError::Unreadable {
+            account: format!("{}-pat:{name}", forge.as_str()),
+            place: "the Keychain",
+            source: io::Error::from(io::ErrorKind::PermissionDenied).into(),
+        })
+    }
 }
 
 /// Tries again without a pause.
@@ -85,7 +93,17 @@ impl Fixture {
 
     /// Connects an account of a fleet that has `fleet` in its config.
     async fn connect_in(&self, fleet: &str, name: &str, more: &str) -> Result<Arc<dyn Forge>, ConnectError> {
-        let settings = settings_of(&format!("{{name: {name}, scope: acme/api, {more}}}"), fleet);
+        self.connect_scope(fleet, name, "acme/api", more).await
+    }
+
+    async fn connect_scope(
+        &self,
+        fleet: &str,
+        name: &str,
+        scope: &str,
+        more: &str,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let settings = settings_of(&format!("{{name: {name}, scope: {scope}, {more}}}"), fleet);
         self.connector.connect(&settings.accounts[0], &settings, None).await
     }
 }
@@ -398,6 +416,39 @@ async fn a_bitbucket_account_is_connected_with_the_labels_of_the_pools() {
     assert!(refused.starts_with("invalid Bitbucket scope 'acme/api'"), "{refused}");
 }
 
+/// What Kinhin Relay hears of this machine is tried in `kinhin-forges`, against its contract.
+#[tokio::test]
+async fn an_account_of_kinhin_relay_is_a_machine_with_a_token() {
+    let server = MockServer::start().await;
+    Mock::given(path("/api/machines/me"))
+        .and(header("Authorization", "Bearer token-of-main"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("{}"))
+        .mount(&server)
+        .await;
+    let fixture = Fixture::new();
+    let more = format!("forge: kinhin-relay, instance: '{}'", server.uri());
+    let connected = fixture.connect_scope("", "main", "m-1", &more).await.unwrap();
+    assert_eq!((connected.id(), connected.scope()), (ForgeId::KinhinRelay, "m-1"));
+    assert_eq!(connected.account().as_str(), "main");
+    assert!(connected.pushed_runs().is_some());
+    let missing = fixture.connect_scope("", "new", "m-1", &more).await.err().unwrap();
+    assert_eq!(
+        missing.to_string(),
+        "account 'new' has no machine token — run: kinhin auth relay --account new"
+    );
+    assert_eq!(missing.category(), ErrorCategory::Auth);
+    assert_eq!(missing.access_problem(), None);
+    assert!(missing.is_about_token());
+}
+
+#[test]
+fn a_disk_that_cannot_be_read_is_left_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let found = disk(&SystemOs, folder.path()).unwrap();
+    assert!(found.free_mb <= found.total_mb && found.total_mb > 0);
+    assert_eq!(disk(&SystemOs, &folder.path().join("missing/folder")), None);
+}
+
 #[tokio::test]
 async fn an_account_that_cannot_be_connected_says_why() {
     // It knows none of the paths.
@@ -466,8 +517,13 @@ async fn every_forge_tells_an_absent_server_from_a_refused_token() {
                 ForgeId::AzureDevOps => format!(", instance: '{address}/acme', labels: [mine]"),
                 _ => format!(", instance: '{address}'"),
             };
+            let scope = if *forge == ForgeId::KinhinRelay {
+                "m-1"
+            } else {
+                "acme/api"
+            };
             let more = format!("isolation: shared, forge: {}{instance}", forge.as_str());
-            let error = fixture.connect("main", &more).await.err().unwrap();
+            let error = fixture.connect_scope("", "main", scope, &more).await.err().unwrap();
             assert_eq!(error.access_problem(), Some(expected), "{status:?} {error}");
         }
     }

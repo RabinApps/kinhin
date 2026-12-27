@@ -64,6 +64,13 @@ impl Fleet {
         let listens = |forge: &Arc<dyn Forge>| forge.listener().is_some();
         let listening = self.forges().into_iter().filter(|(_, forge)| listens(forge));
         input.includes_running = listening.map(|(account, _)| account).collect();
+        let pushes = |forge: &Arc<dyn Forge>| forge.pushed_runs().is_some();
+        let pushing = self.forges().into_iter().filter(|(_, forge)| pushes(forge));
+        input.on_demand = pushing.map(|(account, _)| account).collect();
+        if input.attached.is_subset(&input.on_demand) {
+            // Nobody is left who could keep an instance waiting.
+            input.bounds.min_runners = 0;
+        }
         input.failed_accounts.clone_from(&demand.failed);
         input.pins.clone_from(&demand.pins);
         input.runners_per_vm = settings.density.most();
@@ -108,7 +115,9 @@ impl Fleet {
             let mut pools = settings.pools.iter().filter(|pool| pool.key() == *key);
             pools.any(|pool| refusals.refuse_everyone_in(pool.runtime, pool.name.as_deref()))
         };
-        input.min_idle.retain(|key, _| !is_closed(key));
+        input
+            .min_idle
+            .retain(|key, _| !is_closed(key) && !input.attached.is_subset(&input.on_demand));
         input
     }
 
@@ -349,6 +358,13 @@ impl Fleet {
         let project = settings.pools.project_image(slot.image.as_deref());
         record.image = project.map(str::to_owned).or(record.image);
         if slot.runtime != RuntimeId::Host && !self.takes_slot(&record, Some(place)).await {
+            return;
+        }
+        if let Some(runs) = forge.pushed_runs()
+            && runs.claim_run(id.as_str(), slot.runtime).is_none()
+        {
+            // The job went back meanwhile.
+            self.free_slot(id).await;
             return;
         }
         // Before the instance exists, so that it is never without a record.

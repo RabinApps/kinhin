@@ -162,7 +162,7 @@ fn a_forge_without_host_runners_is_refused() {
             ..Case::gitlab()
         };
         let guest = RegistrationGuest::Host;
-        let is_ported = !matches!(forge, ForgeId::Buildkite | ForgeId::AzureDevOps);
+        let is_ported = !matches!(forge, ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::KinhinRelay);
         let expected = (!is_ported).then_some(BootstrapError::NotPorted { forge, guest });
         assert_eq!(case.on_host(Path::new(FOLDER)).err(), expected, "{forge:?}");
     }

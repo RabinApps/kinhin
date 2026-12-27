@@ -76,6 +76,7 @@ impl Target {
             ForgeId::Buildkite => "Buildkite API access token",
             ForgeId::AzureDevOps => "Azure DevOps personal access token",
             ForgeId::Bitbucket => "Bitbucket access token",
+            ForgeId::KinhinRelay => "Kinhin Relay machine token",
         };
         if self.is_primary() {
             kind.to_owned()
@@ -113,11 +114,12 @@ fn resolve(asked: &TokenTarget, config: Option<&Config>) -> Result<Target, Failu
         let found = primary.or_else(|| of_forge().next()).map(Target::of);
         let found = found.or_else(|| PRIMARY.contains(&forge).then(|| waiting(forge)));
         return found.ok_or_else(|| {
-            let text = format!(
-                "no {} account in config — add one first: kinhin auth add NAME --{} --scope SCOPE",
-                forge.display_name(),
-                forge.as_str()
-            );
+            let way_out = if forge == ForgeId::KinhinRelay {
+                "sign this machine in first: kinhin auth relay".to_owned()
+            } else {
+                format!("add one first: kinhin auth add NAME --{} --scope SCOPE", forge.as_str())
+            };
+            let text = format!("no {} account in config — {way_out}", forge.display_name());
             Failure::new(text, AUTH)
         });
     };
@@ -335,6 +337,7 @@ const fn scope_hint(forge: ForgeId) -> &'static str {
         ForgeId::Buildkite => "org-slug/cluster, the cluster's name or id",
         ForgeId::AzureDevOps => "the agent pool's name, with --instance https://dev.azure.com/ORG",
         ForgeId::Bitbucket => "a workspace slug, or workspace/repo-slug for one repository",
+        ForgeId::KinhinRelay => "the machine id; easier: kinhin auth relay signs in and adds the account",
         ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => "an org name, or owner/name for one repository",
     }
 }

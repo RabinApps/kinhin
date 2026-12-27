@@ -73,6 +73,7 @@ pub(crate) type Forges = BTreeMap<String, Arc<dyn Forge>>;
 /// | in `eta`, `jobs`, `reports`, `usage`, `healer`, `follower`, `builds`, `files`, `store`, `board`, `directory`, `pacer`, `hold`, `pipelines`, `live_logs` | see there | |
 ///
 /// `attaching` is no such lock: whoever puts another forge in the place of one holds it until it listens to the new one.
+/// Nor is `sharing_pause`, which is held while a forge is asked.
 ///
 /// Each is a leaf: no two of them are held at once, except `writing` in [`Store`] and the file in [`Healer`], and none across an await.
 ///
@@ -101,6 +102,8 @@ pub(crate) struct Fleet {
     pub(crate) forges: Mutex<Forges>,
     /// Held while a forge takes the place of another, so that only one of them listens in the end.
     pub(crate) attaching: tokio::sync::Mutex<()>,
+    /// Held while a forge is told about a pause.
+    pub(crate) sharing_pause: tokio::sync::Mutex<()>,
     pub(crate) retry: Mutex<Retry>,
     pub(crate) backoff: Mutex<SpawnBackoff>,
     pub(crate) held: Mutex<BTreeMap<InstanceId, Instant>>,
@@ -162,6 +165,7 @@ impl Fleet {
             run: Mutex::default(),
             forges: Mutex::default(),
             attaching: tokio::sync::Mutex::default(),
+            sharing_pause: tokio::sync::Mutex::default(),
             retry: Mutex::new(Retry::new(parts.timings.retry)),
             backoff: Mutex::default(),
             held: Mutex::default(),

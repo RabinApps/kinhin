@@ -2,8 +2,8 @@
 //!
 //! [`ForgeHttp`] holds what all of them share: one HTTP client with its timeouts and redirect rules, the retry policy, and
 //! the redactor every error text goes through. [`gitea`] serves Gitea and Forgejo, [`github`] GitHub,
-//! [`gitlab`] GitLab, [`buildkite`] Buildkite, [`azure_devops`] Azure DevOps and [`bitbucket`] Bitbucket. [`relay`] is the
-//! connection to Kinhin Relay, which no account can use yet.
+//! [`gitlab`] GitLab, [`buildkite`] Buildkite, [`azure_devops`] Azure DevOps and [`bitbucket`] Bitbucket. [`relay`] is
+//! Kinhin Relay.
 #![forbid(unsafe_code)]
 
 pub mod azure_devops;

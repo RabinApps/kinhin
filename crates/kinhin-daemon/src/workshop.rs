@@ -511,8 +511,10 @@ impl Workshop {
     /// The stored tokens of the accounts in `config`.
     pub(crate) fn tokens(&self, config: &Config) -> Result<Tokens, CredentialError> {
         let store = credentials::open(self.credentials.clone())?;
+        let written = Arc::clone(&store);
         Ok(Tokens {
             read: Box::new(move |account| store.get(account)),
+            write: Box::new(move |account, token| written.set(account, token)),
             accounts: config.accounts.clone(),
         })
     }
@@ -557,9 +559,12 @@ pub(crate) fn stored(
 
 type ReadAccountToken = dyn Fn(&credentials::Account) -> Result<Option<Secret<String>>, CredentialError> + Send + Sync;
 
+type WriteAccountToken = dyn Fn(&credentials::Account, &Secret<String>) -> Result<(), CredentialError> + Send + Sync;
+
 /// The stored tokens, by account.
 pub(crate) struct Tokens {
     read: Box<ReadAccountToken>,
+    write: Box<WriteAccountToken>,
     accounts: Vec<Account>,
 }
 
@@ -585,6 +590,10 @@ impl Tokens {
 impl TokenSource for Tokens {
     fn token(&self, forge: ForgeId, name: &AccountName) -> Result<Option<Secret<String>>, CredentialError> {
         (self.read)(&credentials::Account::forge(forge, name))
+    }
+
+    fn replace(&self, forge: ForgeId, name: &AccountName, token: &Secret<String>) -> Result<(), CredentialError> {
+        (self.write)(&credentials::Account::forge(forge, name), token)
     }
 }
 
@@ -612,6 +621,12 @@ mod tests {
         }
     }
 
+    /// A store that keeps nothing.
+    fn unwritable(_: &credentials::Account, _: &Secret<String>) -> Result<(), CredentialError> {
+        let platform = Platform::MacOs;
+        Err(StoreError::Unavailable { platform }.into())
+    }
+
     /// `stored` has a token, `empty` none, and that of `locked` cannot be read.
     fn tokens(accounts: &[&str]) -> Tokens {
         let named = |name| credentials::Account::forge(ForgeId::Gitea, &account(name).name);
@@ -624,6 +639,7 @@ mod tests {
                 }
                 Ok((*asked == stored).then(|| Secret::new("a-token".to_owned())))
             }),
+            write: Box::new(unwritable),
             accounts: accounts.iter().copied().map(account).collect(),
         }
     }
@@ -715,6 +731,7 @@ mod tests {
         let platform = Platform::MacOs;
         let locked = Tokens {
             read: Box::new(move |_| Err(StoreError::Unavailable { platform }.into())),
+            write: Box::new(unwritable),
             accounts: Vec::new(),
         };
         let hyperv = "hyperv: {image: 'C:\\base.vhdx'}";
@@ -739,6 +756,12 @@ mod tests {
             self::tokens(&["stored", "empty"]).forges().unwrap(),
             [ForgeId::Gitea].into()
         );
+        let replaced = tokens.replace(
+            ForgeId::Gitea,
+            &account("stored").name,
+            &Secret::new("another".to_owned()),
+        );
+        assert!(replaced.unwrap_err().to_string().contains("cannot keep tokens"));
         assert!(token("locked").unwrap_err().to_string().contains("cannot keep tokens"));
     }
 }

@@ -21,6 +21,8 @@ pub struct Input {
     pub demand: ByAccount<BTreeMap<RuntimeId, i64>>,
     /// The accounts whose demand also counts running jobs (GitHub scale sets).
     pub includes_running: BTreeSet<String>,
+    /// The accounts whose runners each start for a job that is there (Kinhin Relay). No instance of theirs waits for one.
+    pub on_demand: BTreeSet<String>,
     /// The accounts with a working forge: the ones a new instance can register with.
     pub attached: BTreeSet<String>,
     /// The accounts whose queue could not be read in this pass.
@@ -160,6 +162,7 @@ impl Input {
             records: Vec::new(),
             demand: BTreeMap::new(),
             includes_running: BTreeSet::new(),
+            on_demand: BTreeSet::new(),
             attached: BTreeSet::new(),
             failed_accounts: BTreeSet::new(),
             queue_dates: BTreeMap::new(),

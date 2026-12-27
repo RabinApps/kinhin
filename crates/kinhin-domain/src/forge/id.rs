@@ -19,6 +19,9 @@ raw_enum! {
         AzureDevOps = "azuredevops",
         /// Bitbucket Cloud; the scope is a workspace, or `workspace/repo` to serve one repository.
         Bitbucket = "bitbucket",
+        /// Kinhin Relay: this machine as one of a Relay server's, which sends it GitHub Actions jobs. The instance is the
+        /// server and the scope the machine's id there.
+        KinhinRelay = "kinhin-relay",
     }
 }
 
@@ -34,6 +37,7 @@ impl ForgeId {
             Self::Buildkite => "Buildkite",
             Self::AzureDevOps => "Azure DevOps",
             Self::Bitbucket => "Bitbucket",
+            Self::KinhinRelay => "Kinhin Relay",
         }
     }
 
@@ -45,7 +49,8 @@ impl ForgeId {
             Self::GitHub | Self::Gitea | Self::Forgejo | Self::Bitbucket => scope.split('/').count() == 2,
             // GitLab paths nest, so a deep one may also be a group: the forge asks the server.
             Self::GitLab => scope.split('/').filter(|part| !part.is_empty()).count() >= 2,
-            Self::Buildkite | Self::AzureDevOps => false,
+            // A machine gets the jobs of every repository that its workspaces send it.
+            Self::Buildkite | Self::AzureDevOps | Self::KinhinRelay => false,
         }
     }
 
@@ -84,7 +89,8 @@ mod tests {
                 "Forgejo",
                 "Buildkite",
                 "Azure DevOps",
-                "Bitbucket"
+                "Bitbucket",
+                "Kinhin Relay"
             ]
         );
     }

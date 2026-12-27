@@ -14,8 +14,8 @@ use super::AccountSettings;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Density {
     most: i64,
-    /// Whether some runner must be strict. The plan counts with one figure for each runtime, so then it holds for the
-    /// others too.
+    /// Whether some runner must be strict, or alone for another reason. The plan counts with one figure for each runtime,
+    /// so then it holds for the others too.
     is_strict: bool,
     /// The images whose VMs several strict runners share if they are of macOS, which only Tart can tell.
     vm_images: Vec<String>,
@@ -52,7 +52,8 @@ impl Density {
     pub(super) fn new(config: &Config, accounts: &[AccountSettings], has_vms: bool) -> Self {
         let is_strict = accounts
             .iter()
-            .any(|account| account.isolation == IsolationMode::Strict);
+            // A job of Kinhin Relay brings the config of one runner.
+            .any(|account| account.isolation == IsolationMode::Strict || account.is_relay());
         let is_asked = has_vms && config.shares_strict_vms();
         let images = config.tart_images().filter(|image| is_asked && !image.is_linux());
         Self {

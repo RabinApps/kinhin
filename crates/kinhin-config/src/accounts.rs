@@ -11,6 +11,9 @@ use crate::url::Url;
 use crate::value::{isolation, listed};
 use crate::written;
 
+/// The most characters of the id that Kinhin Relay gives a machine.
+const MAX_MACHINE_ID: usize = 128;
+
 /// One forge, and what kinhin serves on it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
@@ -76,7 +79,10 @@ impl Account {
         match self.forge {
             ForgeId::GitHub => self.scale_set.is_none(),
             ForgeId::Gitea | ForgeId::Forgejo => true,
-            ForgeId::GitLab | ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket => false,
+            // An instance of Relay has the one runner that Relay sent it.
+            ForgeId::GitLab | ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket | ForgeId::KinhinRelay => {
+                false
+            }
         }
     }
 }
@@ -138,7 +144,7 @@ fn read_one(written: &written::Account, index: usize, names: &mut BTreeSet<Accou
 /// Whether the forge has servers other than a hosted one.
 const fn is_self_hosted(forge: ForgeId) -> bool {
     match forge {
-        ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo | ForgeId::AzureDevOps => true,
+        ForgeId::GitLab | ForgeId::Gitea | ForgeId::Forgejo | ForgeId::AzureDevOps | ForgeId::KinhinRelay => true,
         ForgeId::GitHub | ForgeId::Buildkite | ForgeId::Bitbucket => false,
     }
 }
@@ -161,6 +167,10 @@ fn is_scope(forge: ForgeId, scope: &str) -> bool {
             Some((workspace, repository)) => is_slug(workspace, "-_.") && is_slug(repository, "-_."),
             None => is_slug(scope, "-_."),
         },
+        ForgeId::KinhinRelay => {
+            let is_plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+            scope.len() <= MAX_MACHINE_ID && is_word(scope, is_plain, is_plain)
+        }
     }
 }
 
@@ -179,6 +189,7 @@ const fn scope_hint(forge: ForgeId) -> &'static str {
         ForgeId::Buildkite => "'org-slug/cluster' (the cluster's name or id)",
         ForgeId::AzureDevOps => "the agent pool's name",
         ForgeId::Bitbucket => "a workspace slug, or 'workspace/repo-slug' for one repository",
+        ForgeId::KinhinRelay => "the machine id that `kinhin auth relay` saved",
     }
 }
 
@@ -233,6 +244,9 @@ fn check_instance(account: &Account, key: &str) -> Result<()> {
         ForgeId::AzureDevOps if !is_base(&|url| !has_part(url, "_apis")) => {
             invalid!("{key}: instance must be an organization URL like https://dev.azure.com/acme")
         }
+        ForgeId::KinhinRelay if instance.is_some() && !is_base(&|url| matches!(url.path, "" | "/")) => {
+            invalid!("{key}: instance must be a Kinhin Relay server URL like https://relay.kinhin.dev (no path)")
+        }
         ForgeId::Buildkite | ForgeId::Bitbucket if instance.is_some() => {
             invalid!("{key}: {} is hosted only; remove instance", forge.display_name())
         }
@@ -243,6 +257,8 @@ fn check_instance(account: &Account, key: &str) -> Result<()> {
 fn check_labels(forge: ForgeId, labels: Option<&[String]>, key: &str) -> Result<()> {
     let Some(labels) = labels else { return Ok(()) };
     match forge {
+        // Relay chooses the machine, and says in which pool a job runs.
+        ForgeId::KinhinRelay => invalid!("{key}: labels do not apply to Kinhin Relay; remove labels"),
         ForgeId::Buildkite if labels.is_empty() || !labels.iter().all(|label| is_agent_tag(label)) => {
             invalid!("{key}: labels must be agent tags like 'queue=kinhin' (key=value)")
         }

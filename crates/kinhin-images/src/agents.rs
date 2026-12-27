@@ -84,7 +84,8 @@ struct Feed {
 static AGENTS: [Agent; 6] = [
     Agent {
         forge: ForgeId::GitHub,
-        also: None,
+        // Its jobs are those of GitHub, in GitHub's own runner.
+        also: Some(ForgeId::KinhinRelay),
         credential: "GitHub PAT",
         artifact: "actions-runner",
         feed: Some(Feed {

@@ -34,7 +34,7 @@ pub fn github_agent_script() -> String {
 #[must_use]
 pub fn agent_script(forge: ForgeId, version: &RunnerVersion) -> Option<String> {
     let agent = match forge {
-        ForgeId::GitHub => GITHUB_AGENT.to_owned(),
+        ForgeId::GitHub | ForgeId::KinhinRelay => GITHUB_AGENT.to_owned(),
         ForgeId::Gitea | ForgeId::Forgejo => gitea_agent(version),
         ForgeId::GitLab => gitlab_agent(version),
         ForgeId::Buildkite => buildkite_agent(version),

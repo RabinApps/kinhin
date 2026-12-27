@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::thread::available_parallelism;
 
+use kinhin_bootstrap::RunnerVersion;
 use kinhin_domain::{HostArch, HostFacts, HostOs, RuntimeId};
 use serde::Serialize;
 
@@ -25,6 +26,8 @@ const ORDER: [RuntimeId; 5] = [
 pub struct PoolFacts {
     /// How many jobs it can have at once.
     pub slots: usize,
+    /// How many it can have now, those that run included. A job that comes beyond that goes back.
+    pub room: usize,
     /// The cores of an instance.
     pub cpus: u32,
     /// The memory of an instance.
@@ -52,6 +55,12 @@ pub struct FleetFacts {
     pub runner_version: String,
     /// The disk, when it can be read.
     pub disk: Option<Disk>,
+}
+
+/// The version of GitHub's runner that new images get.
+#[must_use]
+pub fn runner_version() -> String {
+    RunnerVersion::PINNED_GITHUB.as_str().to_owned()
 }
 
 /// The first request of a connection.
@@ -125,14 +134,14 @@ impl FleetFacts {
         ORDER.into_iter().filter(|runtime| self.pools.contains_key(runtime))
     }
 
-    /// The runtime of the pool that Relay calls `id`, and how many jobs it can have. A full one still has one slot, as
-    /// Relay knows no pool without any, and turns down what comes.
+    /// The runtime of the pool that Relay calls `id`, and how many jobs it can have now.
     pub(super) fn pool(&self, id: &str) -> Option<(RuntimeId, usize)> {
         let (runtime, pool) = self.pools.iter().find(|(runtime, _)| runtime.as_str() == id)?;
-        Some((*runtime, pool.slots.max(1)))
+        Some((*runtime, pool.room))
     }
 
-    /// `None` when there is no pool.
+    /// `None` when there is no pool. A full one still has one slot, as Relay knows no pool without any, and turns down what
+    /// comes.
     pub(super) fn connect(&self, machine_id: &str, version: &str) -> Option<Connect> {
         let arch = arch(self.host.arch);
         let offered = ORDER.into_iter().filter_map(|runtime| {
@@ -208,6 +217,7 @@ mod tests {
     fn facts(os: HostOs, arch: HostArch, runtimes: &[RuntimeId]) -> FleetFacts {
         let pool = PoolFacts {
             slots: 0,
+            room: 0,
             cpus: 4,
             memory_mb: 512,
         };
@@ -274,7 +284,7 @@ mod tests {
         assert_eq!(sent["pools"], json!([expected]));
         assert_eq!(sent["device"]["memoryMb"], 16384);
         assert_eq!(sent["device"]["osVersion"], "26.1");
-        assert_eq!(facts.pool("docker"), Some((RuntimeId::Docker, 1)));
+        assert_eq!(facts.pool("docker"), Some((RuntimeId::Docker, 0)));
         assert_eq!(facts.pool("tart"), None);
     }
 

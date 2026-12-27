@@ -1,8 +1,8 @@
-//! The part of Relay's HTTP API that signs a machine in. `RelayClient.swift`.
+//! Asks Relay over HTTP. `RelayClient.swift`.
 
 use kinhin_domain::{RedactedText, Secret};
 use reqwest::header::ACCEPT;
-use reqwest::{Method, StatusCode};
+use reqwest::{Method, StatusCode, Url};
 use serde_json::Value;
 
 use super::error::RelayError;
@@ -28,7 +28,7 @@ pub(super) struct Reply {
 
 impl Client {
     pub(super) async fn get(&self, path: &str) -> Result<Reply, RelayError> {
-        self.exchange(Method::GET, path, None, None).await
+        self.exchange(Method::GET, self.server.at(path), None, None).await
     }
 
     /// Sends `body`, with `token` if there is one.
@@ -38,17 +38,18 @@ impl Client {
         body: &Value,
         token: Option<&Secret<String>>,
     ) -> Result<Reply, RelayError> {
-        self.exchange(Method::POST, path, Some(body), token).await
+        self.exchange(Method::POST, self.server.at(path), Some(body), token)
+            .await
     }
 
-    async fn exchange(
+    pub(super) async fn exchange(
         &self,
         method: Method,
-        path: &str,
+        url: Url,
         body: Option<&Value>,
         token: Option<&Secret<String>>,
     ) -> Result<Reply, RelayError> {
-        let mut request = self.http.request(method, self.server.at(path));
+        let mut request = self.http.request(method, url);
         request = request.header(ACCEPT, "application/json");
         if let Some(body) = body {
             request = request

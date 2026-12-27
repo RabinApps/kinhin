@@ -13,7 +13,7 @@ use async_trait::async_trait;
 
 pub use capabilities::{
     FinishedJob, FinishedJobsForge, ForgeListener, GuestJobs, GuestJobsForge, HeldJobState, HeldJobsForge, JitForge,
-    JobAcquisition, JobAcquisitionForge, ListenerForge, QueueActionsForge,
+    JobAcquisition, JobAcquisitionForge, ListenerForge, PushedRunsForge, QueueActionsForge, RunnerProcess,
 };
 pub use credentials::{ForgeCredentials, ForgeExitSemantics, ForgeRegistration, RegistrationToken};
 pub use id::ForgeId;
@@ -30,7 +30,8 @@ use crate::{
 ///
 /// What only some forges can do is its own trait, reached through an accessor that is `None` by default:
 /// [`jit`](Forge::jit), [`queue_actions`](Forge::queue_actions), [`listener`](Forge::listener),
-/// [`job_acquisition`](Forge::job_acquisition), [`guest_jobs`](Forge::guest_jobs), [`history`](Forge::history) and [`held_jobs`](Forge::held_jobs).
+/// [`job_acquisition`](Forge::job_acquisition), [`guest_jobs`](Forge::guest_jobs), [`history`](Forge::history),
+/// [`held_jobs`](Forge::held_jobs) and [`pushed_runs`](Forge::pushed_runs).
 #[async_trait]
 pub trait Forge: Send + Sync {
     /// Which forge this is.
@@ -255,6 +256,11 @@ pub trait Forge: Send + Sync {
 
     /// `strict` runners hold their job until the runner is closed.
     fn held_jobs(&self) -> Option<&dyn HeldJobsForge> {
+        None
+    }
+
+    /// Each job comes with the config of its runner.
+    fn pushed_runs(&self) -> Option<&dyn PushedRunsForge> {
         None
     }
 }

@@ -44,6 +44,36 @@ impl Fleet {
         self.drain().await;
     }
 
+    /// Has the forges that push jobs do so only while the fleet is not paused. It does not wait for them, and one that cannot
+    /// be reached goes on: the pause holds here all the same.
+    pub(crate) fn share_pause(self: &Arc<Self>) {
+        for forge in self
+            .forges()
+            .into_values()
+            .filter(|forge| forge.pushed_runs().is_some())
+        {
+            let (fleet, run) = (Arc::clone(self), lock(&self.run).clone());
+            self.tasks.spawn(async move {
+                let share = async {
+                    // One after another, and each says what holds then, so that the last word is the right one.
+                    let _turn = fleet.sharing_pause.lock().await;
+                    let is_paused = fleet.board.is_paused();
+                    match forge.pushed_runs() {
+                        Some(runs) => runs.set_paused(is_paused).await,
+                        None => Ok(()),
+                    }
+                };
+                if let Some(Err(error)) = run.run_until_cancelled(share).await {
+                    let (name, account) = (forge.name(), forge.account());
+                    fleet.warn(
+                        "engine",
+                        &format!("could not tell {name} about the pause of '{account}': {error}"),
+                    );
+                }
+            });
+        }
+    }
+
     /// Tells the forges that hand out jobs how many the fleet can run for them at once.
     pub(crate) fn offer_room(&self) {
         let closed = self.unbuilt_images().into_iter().map(|pool| pool.image.clone());

@@ -86,6 +86,7 @@ fn server(account: &Account) -> String {
         let usual = match account.forge {
             ForgeId::GitHub => "https://github.com",
             ForgeId::GitLab => "https://gitlab.com",
+            ForgeId::KinhinRelay => "https://relay.kinhin.dev",
             ForgeId::Gitea | ForgeId::Forgejo | ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket => {
                 account.forge.display_name()
             }

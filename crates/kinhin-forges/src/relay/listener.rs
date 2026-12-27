@@ -21,7 +21,7 @@ use super::client::Client;
 use super::error::RelayError;
 use super::frames::{FinishedRun, Incoming, Item, Outgoing, Refusal, Run, Tag, Waiting};
 use super::pools::FleetFacts;
-use super::runs::Runs;
+use super::runs::{Placed, Runs};
 use super::server::RelayCredentials;
 use super::socket::{Ending, Socket};
 use crate::ForgeHttp;
@@ -203,6 +203,16 @@ impl RelayListener {
         self.work.beat();
     }
 
+    /// The machine with the token it has now.
+    pub(super) fn credentials(&self) -> RelayCredentials {
+        self.work.credentials()
+    }
+
+    /// The runs that are here.
+    pub(super) fn runs(&self) -> Vec<Placed> {
+        self.work.state().runs.all()
+    }
+
     /// How it is doing.
     #[must_use]
     pub fn snapshot(&self) -> RelaySnapshot {
@@ -285,8 +295,7 @@ impl Work {
             return Some(End::Lasting(problem));
         }
         let facts = self.facts();
-        let mut credentials = self.settings.credentials.clone();
-        credentials.token = self.state().token.clone();
+        let credentials = self.credentials();
         let Some(connect) = facts.connect(&credentials.machine_id, &self.settings.version) else {
             return Some(End::Unopened(RelayError::NoPools));
         };
@@ -512,6 +521,13 @@ impl Work {
 
     fn warn(&self, text: &str) {
         self.client.http.services().log.warn("relay", text);
+    }
+
+    fn credentials(&self) -> RelayCredentials {
+        RelayCredentials {
+            token: self.state().token.clone(),
+            ..self.settings.credentials.clone()
+        }
     }
 
     fn facts(&self) -> FleetFacts {

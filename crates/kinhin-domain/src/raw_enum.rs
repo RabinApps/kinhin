@@ -61,7 +61,8 @@ mod tests {
             "forgejo",
             "buildkite",
             "azuredevops",
-            "bitbucket"
+            "bitbucket",
+            "kinhin-relay"
         );
         assert_raw_values!(
             VmPhase,

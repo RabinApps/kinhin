@@ -41,6 +41,7 @@ fn options(setup: &Value) -> Options {
         let pools = pools.iter().map(|(id, pool)| {
             let facts = PoolFacts {
                 slots: number(pool, "slots", 1).try_into().unwrap(),
+                room: number(pool, "slots", 1).try_into().unwrap(),
                 cpus: number(pool, "cpus", 4).try_into().unwrap(),
                 memory_mb: number(pool, "memoryMB", 8192).try_into().unwrap(),
             };

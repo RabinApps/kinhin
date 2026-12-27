@@ -13,6 +13,17 @@ use super::usage::Samples;
 /// its size would come first on every new connection.
 const MAX_MESSAGE: usize = 2000;
 
+/// A run and where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Placed {
+    pub(super) run: Run,
+    pub(super) runtime: RuntimeId,
+    /// The runner that has it. None while it waits for an instance.
+    pub(super) runner: Option<String>,
+    /// Whether that runner has started.
+    pub(super) is_started: bool,
+}
+
 /// A run that waits for an instance.
 #[derive(Debug)]
 struct Pending {
@@ -59,9 +70,9 @@ impl Runs {
         }
         let refusal = if self.is_draining {
             quitting(facts.host.os)
-        } else if let Some((runtime, slots)) = facts.pool(&run.pool_id) {
+        } else if let Some((runtime, room)) = facts.pool(&run.pool_id) {
             let taken = known.iter().filter(|(_, other)| *other == runtime).count();
-            if taken < slots {
+            if taken < room {
                 self.pending.push(Pending {
                     run,
                     runtime,
@@ -69,12 +80,11 @@ impl Runs {
                 });
                 return true;
             }
-            let jobs = if taken == 1 {
-                "a job".to_owned()
-            } else {
-                counted(taken, "job", "jobs")
-            };
-            format!("The pool is already running {jobs}.")
+            match taken {
+                0 => format!("This {} takes no jobs right now.", facts.host.os.noun()),
+                1 => "The pool is already running a job.".to_owned(),
+                _ => format!("The pool is already running {}.", counted(taken, "job", "jobs")),
+            }
         } else {
             format!("This {} has no pool '{}'.", facts.host.os.noun(), run.pool_id)
         };
@@ -151,6 +161,23 @@ impl Runs {
         for pending in over {
             self.update(pending.run, RunState::Declined, Some(why.to_owned()), None);
         }
+    }
+
+    /// All of them, those that wait first.
+    pub(super) fn all(&self) -> Vec<Placed> {
+        let pending = self.pending.iter().map(|pending| Placed {
+            run: pending.run.clone(),
+            runtime: pending.runtime,
+            runner: None,
+            is_started: false,
+        });
+        let bound = self.bound.iter().map(|(runner, bound)| Placed {
+            run: bound.run.clone(),
+            runtime: bound.runtime,
+            runner: Some(runner.clone()),
+            is_started: bound.samples.is_some(),
+        });
+        pending.chain(bound).collect()
     }
 
     /// Forgets what waits: the server that sent it hears nothing from here any more.

@@ -84,7 +84,7 @@ impl Reader {
                 let client = access.and_then(|access| http.and_then(|http| GitLabClient::new(http, access)));
                 client.map(Self::GitLab)
             }
-            ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket => return Ok(None),
+            ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::Bitbucket | ForgeId::KinhinRelay => return Ok(None),
         };
         reader.map(Some)
     }

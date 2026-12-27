@@ -164,11 +164,13 @@ fn account(config: &Config) -> Result<&Account, Failure> {
     })?;
     match account.forge {
         ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo | ForgeId::Bitbucket => Ok(account),
-        forge @ (ForgeId::GitLab | ForgeId::Buildkite | ForgeId::AzureDevOps) => Err(wrong(format!(
-            "{} targets jobs by tags/queues/demands, not runs-on: — write a config route: kinhin runtimes route add \
+        forge @ (ForgeId::GitLab | ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::KinhinRelay) => {
+            Err(wrong(format!(
+                "{} targets jobs by tags/queues/demands, not runs-on: — write a config route: kinhin runtimes route add \
              owner/repo@workflow tart",
-            forge.display_name()
-        ))),
+                forge.display_name()
+            )))
+        }
     }
 }
 

@@ -171,7 +171,9 @@ impl Settings {
             stamp_outside(record);
         }
         let route = self.route(IsolationPolicy::new(mode, false, JobOrigin::Unknown), pool);
-        record.softnet = Some(self.has_softnet(pool.runtime, mode));
+        // Nobody here knows who wrote the jobs that Kinhin Relay sends.
+        let is_cut_off = pool.runtime == RuntimeId::Tart && account.is_relay();
+        record.softnet = Some(is_cut_off || self.has_softnet(pool.runtime, mode));
         record.cpus = Some(pool.shape.cpu);
         record.memory_gb = Some(pool.shape.memory_gb);
         record.isolation = Some(mode.as_str().to_owned());

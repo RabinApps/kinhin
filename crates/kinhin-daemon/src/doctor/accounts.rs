@@ -44,9 +44,14 @@ impl TokenFindings {
     }
 }
 
-/// The command that stores a token.
-pub(crate) fn fix(account: &str) -> String {
-    format!("kinhin auth set --account {account}")
+/// The command that stores the token of `account`.
+pub(crate) fn fix(account: &Account) -> String {
+    let command = if account.forge == ForgeId::KinhinRelay {
+        "relay"
+    } else {
+        "set"
+    };
+    format!("kinhin auth {command} --account {}", account.name)
 }
 
 /// What the forge of `account` said about its token.
@@ -58,7 +63,7 @@ pub(crate) fn probed(account: &Account, said: Result<(), String>) -> DoctorReply
     };
     DoctorReplyTokenCheck {
         account: account.name.to_string(),
-        fix: (!ok).then(|| fix(account.name.as_str())),
+        fix: (!ok).then(|| fix(account)),
         forge: account.forge.as_str().to_owned(),
         message: said.map_or_else(|why| format!("Token check failed: {why}"), |()| works()),
         ok,
@@ -85,7 +90,7 @@ fn row(account: &Account, tokens: &TokenFindings) -> DoctorReplyAuthAccount {
     DoctorReplyAuthAccount {
         detail: match state {
             TokenState::Stored => format!("stored in {} · scope: {}", tokens.place, account.scope),
-            TokenState::Missing => format!("no token stored — run: {}", fix(&name)),
+            TokenState::Missing => format!("no token stored — run: {}", fix(account)),
             TokenState::Unreadable(why) => why.clone(),
         },
         forge: account.forge.as_str().to_owned(),
@@ -121,12 +126,16 @@ fn forge_row(forge: ForgeId, accounts: &[Account], tokens: &TokenFindings) -> Do
         (TokenState::Stored, None) => {
             format!("stored in {place} — add {article} {id} account to config.yaml to use it")
         }
-        (TokenState::Missing, Some(account)) => format!("no token stored — run: {}", fix(account.name.as_str())),
+        (TokenState::Missing, Some(account)) => format!("no token stored — run: {}", fix(account)),
+        // That command adds the account too.
+        (TokenState::Missing, None) if forge == ForgeId::KinhinRelay => {
+            "not signed in — run: kinhin auth relay".to_owned()
+        }
         (TokenState::Missing, None) => {
             let fix = if forge == ForgeId::GitHub {
-                "kinhin auth set".to_owned()
+                "kinhin auth set"
             } else {
-                fix("NAME")
+                "kinhin auth set --account NAME"
             };
             format!("no token stored — add {article} {id} account to config.yaml, then run: {fix}")
         }
@@ -153,7 +162,7 @@ pub(super) fn checks(config: Option<&Config>, tokens: &TokenFindings) -> Vec<Doc
             ),
             TokenState::Missing => (
                 false,
-                format!("a token for {} is required ({})", account.scope, fix(name.as_str())),
+                format!("a token for {} is required ({})", account.scope, fix(account)),
                 Some("enter_account_token"),
             ),
             // Another token would be as unreadable.

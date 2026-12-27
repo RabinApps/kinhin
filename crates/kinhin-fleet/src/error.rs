@@ -37,6 +37,9 @@ pub enum ConnectError {
     /// Nobody stored a token for it.
     #[error("account '{0}' has no token stored — run: kinhin auth set --account {0}")]
     NoToken(AccountName),
+    /// Nobody signed the machine in to Kinhin Relay for it.
+    #[error("account '{0}' has no machine token — run: kinhin auth relay --account {0}")]
+    NotSignedIn(AccountName),
     /// The stored token could not be read.
     #[error("the token of account '{account}' could not be read: {}", .source.reason())]
     UnreadableToken {
@@ -62,7 +65,9 @@ impl ConnectError {
     /// Whether the forge was not even asked, because there is no token to show it.
     pub(crate) const fn is_about_token(&self) -> bool {
         match self {
-            Self::NoToken(_) | Self::UnreadableToken { .. } | Self::TokenReadFailed { .. } => true,
+            Self::NoToken(_) | Self::NotSignedIn(_) | Self::UnreadableToken { .. } | Self::TokenReadFailed { .. } => {
+                true
+            }
             Self::Forge(_) => false,
         }
     }
@@ -71,7 +76,7 @@ impl ConnectError {
 impl CategorizedError for ConnectError {
     fn category(&self) -> ErrorCategory {
         match self {
-            Self::NoToken(_) => ErrorCategory::Auth,
+            Self::NoToken(_) | Self::NotSignedIn(_) => ErrorCategory::Auth,
             Self::UnreadableToken { source, .. } => source.category(),
             Self::TokenReadFailed { .. } => ErrorCategory::Runtime,
             Self::Forge(error) => error.category(),
@@ -80,7 +85,9 @@ impl CategorizedError for ConnectError {
 
     fn access_problem(&self) -> Option<AccessProblem> {
         match self {
-            Self::NoToken(_) | Self::UnreadableToken { .. } | Self::TokenReadFailed { .. } => None,
+            Self::NoToken(_) | Self::NotSignedIn(_) | Self::UnreadableToken { .. } | Self::TokenReadFailed { .. } => {
+                None
+            }
             Self::Forge(error) => error.access_problem(),
         }
     }
@@ -88,6 +95,12 @@ impl CategorizedError for ConnectError {
 
 impl From<kinhin_forges::Error> for ConnectError {
     fn from(error: kinhin_forges::Error) -> Self {
+        Self::Forge(error.into())
+    }
+}
+
+impl From<kinhin_forges::relay::RelayError> for ConnectError {
+    fn from(error: kinhin_forges::relay::RelayError) -> Self {
         Self::Forge(error.into())
     }
 }

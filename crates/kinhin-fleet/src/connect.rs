@@ -1,6 +1,6 @@
 //! Connects accounts to their forges. The parts of `ForgeDescriptor` and `AccountConfig` this engine needs.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -21,6 +21,7 @@ use kinhin_forges::github::{
     GitHubClient, GitHubCredentials, GitHubForge, GitHubSettings, ScaleSetForge, ScaleSetSettings,
 };
 use kinhin_forges::gitlab::{GitLabClient, GitLabCredentials, GitLabForge, GitLabSettings};
+use kinhin_forges::relay::{self, Disk, FleetFacts, RelayCredentials, RelayForge, RelayForgeSettings, RelayServer};
 use kinhin_forges::{ForgeHttp, Services};
 use tokio::task::spawn_blocking;
 
@@ -39,6 +40,13 @@ pub trait TokenSource: Send + Sync {
     /// # Errors
     /// When the store cannot be read.
     fn token(&self, forge: ForgeId, name: &AccountName) -> Result<Option<Secret<String>>, CredentialError>;
+
+    /// Stores another token for the account `name` on `forge`, which the forge gave it in place of the one it had. It may
+    /// block like [`token`](Self::token).
+    ///
+    /// # Errors
+    /// When it was not stored. The old one is still there then.
+    fn replace(&self, forge: ForgeId, name: &AccountName, token: &Secret<String>) -> Result<(), CredentialError>;
 }
 
 /// Connects accounts over HTTP.
@@ -84,6 +92,7 @@ impl HttpConnector {
         let account = account.name.clone();
         match spawn_blocking(move || tokens.token(forge, &name)).await {
             Ok(Ok(Some(token))) => Ok(token),
+            Ok(Ok(None)) if forge == ForgeId::KinhinRelay => Err(ConnectError::NotSignedIn(account)),
             Ok(Ok(None)) => Err(ConnectError::NoToken(account)),
             Ok(Err(source)) => Err(ConnectError::UnreadableToken { account, source }),
             Err(source) => Err(ConnectError::TokenReadFailed { account, source }),
@@ -124,6 +133,7 @@ impl ForgeConnector for HttpConnector {
             ForgeId::AzureDevOps => self.azure_devops(account, token).await,
             ForgeId::Bitbucket => self.bitbucket(account, settings, token).await,
             ForgeId::Gitea => self.gitea(GiteaServer::Gitea, account, settings, token).await,
+            ForgeId::KinhinRelay => self.relay(account, settings, token).await,
         }
     }
 }
@@ -235,6 +245,37 @@ impl HttpConnector {
         Ok(Arc::new(BitbucketForge::connect(client, forge_settings).await?))
     }
 
+    async fn relay(
+        &self,
+        account: &Account,
+        settings: &Settings,
+        token: Secret<String>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
+        let redactor = &*self.services.redactor;
+        let server = RelayServer::new(account.instance.as_deref(), account.allow_insecure_http, redactor);
+        let credentials = server.and_then(|server| RelayCredentials::new(server, &account.scope, token))?;
+        let (tokens, name) = (Arc::clone(&self.tokens), account.name.clone());
+        let (os, folder) = (Arc::clone(&self.os), self.state_directory.clone());
+        let pools = settings.relay_pools();
+        let host = host::facts();
+        let forge_settings = RelayForgeSettings {
+            account: account.name.clone(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            facts: Arc::new(move || FleetFacts {
+                host,
+                pools: pools.clone(),
+                runner_version: relay::runner_version(),
+                disk: disk(&*os, &folder),
+            }),
+            save_token: Arc::new(move |token| {
+                let saved = tokens.replace(ForgeId::KinhinRelay, &name, token);
+                saved.map_err(|error| error.to_string())
+            }),
+        };
+        let forge = RelayForge::connect(self.http.clone(), credentials, forge_settings).await?;
+        Ok(Arc::new(forge))
+    }
+
     async fn gitea(
         &self,
         server: GiteaServer,
@@ -259,6 +300,15 @@ impl HttpConnector {
         };
         Ok(Arc::new(GiteaForge::connect(client, forge_settings).await?))
     }
+}
+
+/// The disk with `folder`, for Kinhin Relay. It does without when it cannot be read.
+fn disk(os: &dyn Os, folder: &Path) -> Option<Disk> {
+    let space = os.disk_space(folder).ok()?;
+    Some(Disk {
+        free_mb: space.after_cleanup >> 20,
+        total_mb: space.total >> 20,
+    })
 }
 
 /// Whether a token that is sent to `instance` can be read on its way: plain http, and not to this machine.

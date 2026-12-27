@@ -53,6 +53,8 @@ struct Shared {
     /// Those of the next connections that are not usual.
     welcomes: Vec<Welcome>,
     refused: Vec<String>,
+    /// The first line of each request but those for a connection.
+    asked: Vec<String>,
     tokens: Vec<String>,
     speaker: Option<mpsc::UnboundedSender<Say>>,
 }
@@ -107,6 +109,11 @@ impl Relay {
 
     pub(crate) fn welcome(&self, welcome: Welcome) {
         self.shared.lock().unwrap().welcomes.push(welcome);
+    }
+
+    /// The requests but those for a connection.
+    pub(crate) fn asked(&self) -> Vec<String> {
+        self.shared.lock().unwrap().asked.clone()
     }
 
     /// The tokens of all connections.
@@ -219,7 +226,13 @@ async fn serve(
         }
     };
     if let Some(answer) = answer {
-        let _ = stream.read(&mut [0; 4096]).await;
+        let mut request = [0; 4096];
+        let length = stream.read(&mut request).await.unwrap_or_default();
+        let request = String::from_utf8_lossy(&request[..length]).into_owned();
+        if !request.as_bytes().starts_with(CONNECT) {
+            let line = request.split(" HTTP/").next().unwrap_or_default().to_owned();
+            shared.lock().unwrap().asked.push(line);
+        }
         if let Welcome::Raw(answer) = answer {
             let _ = stream.write_all(answer.as_bytes()).await;
         } else {
@@ -304,6 +317,7 @@ impl Default for Options {
 pub(crate) fn mac(pools: &[(RuntimeId, usize)]) -> FleetFacts {
     let pool = |slots| PoolFacts {
         slots,
+        room: slots,
         cpus: 4,
         memory_mb: 8192,
     };

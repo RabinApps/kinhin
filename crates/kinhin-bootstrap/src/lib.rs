@@ -55,7 +55,7 @@ pub use gitea::{
 };
 pub use github::{
     GITHUB_API, GITHUB_RELEASES, github_runner_asset, github_runner_digest, github_runner_install_script,
-    github_runner_platform,
+    github_runner_platform, runner_process_from_output, runner_process_script,
 };
 pub use gitlab::{GITLAB_API, GITLAB_RUNNER_RELEASES, gitlab_runner_asset, gitlab_runner_install_script};
 pub use host::{

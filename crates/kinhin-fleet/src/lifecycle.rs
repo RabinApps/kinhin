@@ -6,6 +6,7 @@ mod guest;
 mod held;
 mod leavers;
 mod lookups;
+mod pushed;
 mod register;
 mod verdict;
 mod warm;
@@ -114,6 +115,7 @@ impl Fleet {
             Err(problem) => {
                 self.count_failure(id.as_str(), &problem, Phase::Registration);
                 self.error(id.as_str(), &format!("lifecycle failed: {problem}"));
+                self.run_lost(id, &format!("The instance could not start the runner: {problem}"));
                 let problem = self.redacted(&problem);
                 self.update(id, |record| {
                     record.phase = VmPhase::Failed;
@@ -189,7 +191,9 @@ impl Worker {
             }
             self.fleet.follow_new(&self.id);
             self.register(address.as_deref()).await?;
-            self.enter(VmPhase::Ready);
+            if !self.begin_run() {
+                self.enter(VmPhase::Ready);
+            }
         }
         self.watch_and_follow(address.as_deref()).await
     }

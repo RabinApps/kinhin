@@ -4,6 +4,8 @@
 
 mod connection;
 mod contract;
+mod forge;
+mod machine;
 mod relay;
 mod replay;
 mod sign_in;

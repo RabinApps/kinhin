@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::{ForgeError, JobCorrelation, JobOutcome, RuntimeId, Secret, Timestamp};
+use crate::{ForgeError, JobCorrelation, JobOutcome, ResourceUsage, RuntimeId, Secret, Timestamp};
 
 /// Runners register with a generated config instead of a registration token (GitHub scale sets).
 #[async_trait]
@@ -168,4 +168,45 @@ pub enum HeldJobState {
     Open,
     /// The runner has already finished a job, so this one is not its first.
     SecondJob,
+}
+
+/// The forge sends each job together with the config of its runner (Kinhin Relay), so an instance is only started for a job
+/// that is there. The forge has no list of these runners. The fleet asks the instance how its runner is doing, and tells
+/// the forge.
+#[async_trait]
+pub trait PushedRunsForge: Send + Sync {
+    /// Gives the job that waits longest for `runtime` to `runner`, and returns the config of the runner. `None` when none
+    /// waits. Asked again for the same runner, it is the same job.
+    fn claim_run(&self, runner: &str, runtime: RuntimeId) -> Option<Secret<String>>;
+
+    /// The runner works on its job now, in an instance with `cpus` cores and `memory_mb` of memory.
+    fn run_started(&self, runner: &str, cpus: u32, memory_mb: u32);
+
+    /// What the instance of the runner uses now.
+    fn run_uses(&self, runner: &str, usage: &ResourceUsage);
+
+    /// The runner is gone, and whether it ended well by itself. The forge sends a job elsewhere whose runner never started.
+    /// Only the first call for a runner counts, and one for a runner that has no job does nothing.
+    fn run_ended(&self, runner: &str, succeeded: bool, message: Option<String>);
+
+    /// A guest script that prints how the runner is doing, for
+    /// [`runner_process_from_output`](PushedRunsForge::runner_process_from_output).
+    fn runner_process_script(&self) -> String;
+
+    /// What the script's output says; `None` when that is nothing it prints.
+    fn runner_process_from_output(&self, output: &str) -> Option<RunnerProcess>;
+
+    /// Has the forge send no more jobs, or send them again.
+    async fn set_paused(&self, is_paused: bool) -> Result<(), ForgeError>;
+}
+
+/// How a runner is doing that no forge lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunnerProcess {
+    /// It runs.
+    Running,
+    /// It ended with this status, if that can be read.
+    Exited(Option<i32>),
+    /// It ended without a word, such as when the instance started again.
+    Gone,
 }

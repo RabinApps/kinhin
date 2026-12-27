@@ -211,6 +211,10 @@ fn an_account_that_moves_to_another_server_is_a_warning() {
     let own = "accounts: [{name: gl, forge: gitlab, scope: g/p, instance: 'https://gl.example.net'}]";
     let found = warnings(own, Some(gitlab), &[]);
     assert!(found[0].contains("from https://gitlab.com to"), "{found:?}");
+    let relay = "accounts: [{name: relay, forge: kinhin-relay, scope: m}]";
+    let own = "accounts: [{name: relay, forge: kinhin-relay, scope: m, instance: 'https://relay.example.net'}]";
+    let found = warnings(own, Some(relay), &[]);
+    assert!(found[0].contains("from https://relay.kinhin.dev to"), "{found:?}");
     let bitbucket = "accounts: [{name: bb, forge: bitbucket, scope: w}]";
     assert_eq!(warnings(bitbucket, Some(bitbucket), &["bb"]), Vec::<String>::new());
 }

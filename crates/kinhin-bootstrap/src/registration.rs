@@ -42,6 +42,7 @@ pub fn registration_script(
         ForgeId::GitHub if request.forge.registration() == ForgeRegistration::JitConfig => {
             github::jit::registration_script(request, in_guest)?
         }
+        ForgeId::KinhinRelay => github::jit::watched_registration_script(request, in_guest)?,
         ForgeId::GitHub => github::registration_script(request, in_guest),
         ForgeId::GitLab => gitlab::registration_script(request, in_guest)?,
         ForgeId::Buildkite => buildkite::registration_script(request, in_guest)?,

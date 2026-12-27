@@ -1,6 +1,6 @@
 //! What can go wrong with Kinhin Relay. `RelayError` in `RelayModels.swift`.
 
-use kinhin_domain::{CategorizedError, ErrorCategory, RedactedText};
+use kinhin_domain::{AccessProblem, CategorizedError, ErrorCategory, RedactedText};
 
 use super::server::DEFAULT_SERVER;
 
@@ -60,6 +60,22 @@ pub enum RelayError {
     /// No complete answer arrived.
     #[error("Kinhin Relay did not answer: {0}")]
     Unreachable(RedactedText),
+    /// The server is older than what was asked of it.
+    #[error("This Kinhin Relay server doesn't support {0} yet")]
+    NotOnServer(&'static str),
+    /// The server refused what was asked of it.
+    #[error("Kinhin Relay refused {what}: {reason}")]
+    Refused {
+        /// What that was.
+        what: &'static str,
+        /// The HTTP status.
+        status: u16,
+        /// What the server says.
+        reason: RedactedText,
+    },
+    /// Its runners never take one: each job comes with the config of its runner.
+    #[error("Kinhin Relay has no registration tokens")]
+    NoRegistrationToken,
     /// The fleet has nowhere to run a job.
     #[error("Kinhin Relay: the fleet has no pool Relay jobs can run in")]
     NoPools,
@@ -79,14 +95,54 @@ impl CategorizedError for RelayError {
             | Self::Rejected(_)
             | Self::UpdateRequired { .. }
             | Self::Unreachable(_)
+            | Self::NotOnServer(_)
+            | Self::Refused { .. }
+            | Self::NoRegistrationToken
             | Self::NoPools => ErrorCategory::Runtime,
+        }
+    }
+
+    fn access_problem(&self) -> Option<AccessProblem> {
+        match self {
+            Self::Unreachable(_) => Some(AccessProblem::Unreachable),
+            Self::Revoked => Some(AccessProblem::TokenRefused),
+            Self::NotOnServer(_) => Some(AccessProblem::NotFound),
+            Self::Refused { status, .. } => match status {
+                403 => Some(AccessProblem::MissingPermission),
+                429 => Some(AccessProblem::RateLimited),
+                500.. => Some(AccessProblem::ServerError),
+                _ => None,
+            },
+            _ => None,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use kinhin_testkit::control::Unmasked;
+
     use super::*;
+
+    #[test]
+    fn a_client_can_tell_the_problems_with_a_token_apart() {
+        let refused = |status| RelayError::Refused {
+            what: "sharing",
+            status,
+            reason: RedactedText::new("why", &Unmasked),
+        };
+        for (error, expected) in [
+            (refused(400), None),
+            (refused(403), Some(AccessProblem::MissingPermission)),
+            (refused(429), Some(AccessProblem::RateLimited)),
+            (refused(503), Some(AccessProblem::ServerError)),
+            (RelayError::NotOnServer("sharing"), Some(AccessProblem::NotFound)),
+            (RelayError::Revoked, Some(AccessProblem::TokenRefused)),
+            (RelayError::NoPools, None),
+        ] {
+            assert_eq!(error.access_problem(), expected, "{error}");
+        }
+    }
 
     #[test]
     fn an_error_says_what_to_do_and_whose_fault_it_is() {

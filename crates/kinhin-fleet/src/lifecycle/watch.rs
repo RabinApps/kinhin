@@ -25,14 +25,23 @@ pub(super) struct Watched {
 }
 
 /// Asks now and then whether an instance is alive.
-struct Liveness {
+pub(super) struct Liveness {
     asked: Instant,
     misses: u32,
+}
+
+impl Liveness {
+    pub(super) const fn new(asked: Instant) -> Self {
+        Self { asked, misses: 0 }
+    }
 }
 
 impl Worker {
     /// Watches the runners until they are done or lost. Returns why the instance is to be removed.
     pub(super) async fn watch(&self) -> Result<String, LifecycleError> {
+        if self.forge().pushed_runs().is_some() {
+            return self.watch_run().await;
+        }
         let timings = self.fleet.parts.timings;
         let boot_timeout = self.fleet.parts.settings.boot_timeout;
         let started = Instant::now();
@@ -49,10 +58,7 @@ impl Worker {
             lookups: Lookups::new(self.forge().finished_lookup_costs_requests(), timings.watch, started),
         };
         let mut has_worked = false;
-        let mut liveness = Liveness {
-            asked: started,
-            misses: 0,
-        };
+        let mut liveness = Liveness::new(started);
         // One that takes job after job has no end of its own: `vm.ephemeral: false`.
         while reuses || Instant::now() < end {
             self.check()?;
@@ -192,7 +198,7 @@ impl Worker {
 
     /// Whether the instance is dead: several answers in a row have to say so, because one can come in the middle of a
     /// restart. An instance that cannot be asked about counts as neither.
-    async fn check_liveness(&self, liveness: &mut Liveness) -> Option<String> {
+    pub(super) async fn check_liveness(&self, liveness: &mut Liveness) -> Option<String> {
         let timings = self.fleet.parts.timings;
         if liveness.asked.elapsed() < timings.liveness {
             return None;

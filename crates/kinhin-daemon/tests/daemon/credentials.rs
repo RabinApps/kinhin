@@ -142,6 +142,7 @@ async fn the_status_names_every_token_there_could_be() {
         "buildkite buildkite: missing",
         "azuredevops azuredevops: missing",
         "bitbucket bitbucket: missing",
+        "kinhin-relay kinhin-relay: missing",
         "ops: missing",
     ];
     assert_eq!(states(&daemon.client).await, expected);

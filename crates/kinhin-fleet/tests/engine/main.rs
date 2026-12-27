@@ -31,6 +31,7 @@ mod pipelines;
 mod placement;
 mod project_files;
 mod project_images;
+mod pushed;
 mod reclaim;
 mod reuse;
 mod runtime;
