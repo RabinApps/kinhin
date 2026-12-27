@@ -81,19 +81,19 @@ enum LogRedactor {
             (#"(?i)([?&](?:sig|signature|auth)=)[^&\s'"<>]+"#, "$1" + mask),
             // JWTs (header and payload both start `eyJ`), AWS access key ids, `sk-` API keys (OpenAI, Anthropic),
             // Stripe keys, npm tokens and Slack tokens.
-            (#"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}(?:\.[A-Za-z0-9_-]+)?"#, mask),
-            (#"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#, mask),
-            (#"\bsk-[A-Za-z0-9_-]{20,}"#, mask),
-            (#"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"#, mask),
-            (#"\bnpm_[A-Za-z0-9]{30,}"#, mask),
-            (#"\bxox[abposr]-[A-Za-z0-9-]{10,}"#, mask),
+            (CredentialPatterns.jwt, mask),
+            (CredentialPatterns.awsAccessKeyID, mask),
+            (CredentialPatterns.modelAPIKey, mask),
+            (CredentialPatterns.stripeKey, mask),
+            (CredentialPatterns.npmToken, mask),
+            (CredentialPatterns.slackToken, mask),
             // GitHub token families: ghp_, gho_, ghu_, ghs_, ghr_ and fine-grained PATs.
-            (#"\bgh[pousr]_[A-Za-z0-9]{20,}"#, mask),
-            (#"\bgithub_pat_[A-Za-z0-9_]{20,}"#, mask),
+            (CredentialPatterns.gitHubToken, mask),
+            (CredentialPatterns.gitHubFineGrainedToken, mask),
             // GitLab personal/runner tokens, Bitbucket (Atlassian) tokens, Buildkite API tokens.
-            (#"\bgl(?:pat|rt|cbt|ptt|oas)-[A-Za-z0-9_-]{10,}"#, mask),
-            (#"\bAT(?:CTT|ATT)[A-Za-z0-9_=.-]{20,}"#, mask),
-            (#"\bbkua_[A-Za-z0-9]{20,}"#, mask),
+            (CredentialPatterns.gitLabToken, mask),
+            (CredentialPatterns.atlassianToken, mask),
+            (CredentialPatterns.buildkiteToken, mask),
             // GitLab's header-style credential.
             (#"(?i)(private-token:?\s*)[^\s'"]+"#, "$1" + mask),
             // Authorization headers (token/Bearer/Basic schemes).
@@ -103,8 +103,8 @@ enum LogRedactor {
             // Bearer credentials outside an Authorization header.
             (#"(?i)\b(bearer(?:\s|%20|\+)+)[A-Za-z0-9._~+/=%-]{16,}"#, "$1" + mask),
             // Bitbucket app passwords and GitLab legacy runner registration tokens.
-            (#"\bATBB[A-Za-z0-9]{20,}"#, mask),
-            (#"\bGR1[0-9a-f]{20,}"#, mask),
+            (CredentialPatterns.bitbucketAppPassword, mask),
+            (CredentialPatterns.gitLabRegistrationToken, mask),
             // Credentials embedded in a URL: scheme://user:secret@host. The password may hold "/"; the lookahead keeps
             // a port plus path ("host:443/org/repo@v1") from reading as one, and the bound and the stop at the next
             // "://" keep a long run of "://a:" from rescanning the rest of the line at every start.
@@ -217,6 +217,11 @@ enum LogRedactor {
 
     /// How much of a text an excerpt reads; far more than any message shows.
     private static let excerptWindow = 16 * 1024
+
+    /// Whether `text` holds a value this process loaded as a secret, or a form a server echoes it in.
+    static func containsKnownSecret(_ text: String) -> Bool {
+        !SecretMatcher.occurrences(of: allSecrets(), in: Array(text.utf8)).ranges.isEmpty
+    }
 
     private static func allSecrets() -> [[UInt8]] {
         (knownSecrets.withLock { Array($0) } + registrationSecrets.withLock { $0 }).map { Array($0.utf8) }
