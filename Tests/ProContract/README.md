@@ -124,11 +124,13 @@ hex SHA-256 of its bytes, is private to the workspace, and is stored once howeve
 
 A blob's `digest` is `sha256:` and the hex hash of its bytes, and `size` is their number. Its bytes are
 the chunks in `chunks`, joined in order, and decompressed when `encoding` is `"gzip"`. Every chunk but a
-blob's last is exactly 32 MiB. The reader checks each chunk, each blob and that the blobs are the ones
+blob's last is exactly 32 MiB, so a blob without `encoding` has as many chunks as its `size` needs. The
+manifest's blob has one chunk and no `encoding`. The reader checks each chunk, each blob and that the blobs are the ones
 the manifest names. Unknown fields are refused at both levels.
 
 To save an image: ask which chunks are missing, send those, then put the content. Chunks no image uses
-are removed after about a day, so an upload that stopped can go on where it was.
+are removed after about a day, so an upload that stopped can go on where it was. Deleting an image frees
+its space at once, except for chunks sent or checked in the last hour, which also go within about a day.
 
 ### `POST /api/images/v1/workspaces/:workspace/chunks/check`
 
@@ -148,8 +150,8 @@ was. `400 HASH_MISMATCH`, `413 PAYLOAD_TOO_LARGE` or `409 STORAGE_FULL`.
 `:version` is a number. Body `{ "content", "sha256" }`, where `sha256` is the hash of `content`. It
 replaces the version's image if it has one. The answer is `{ "image": Image }`: `201`, or `200` when the
 content is the same as before. `409 MISSING_CHUNKS` when a chunk isn't stored; `details.missing` lists
-them, so send those and try again. `422 INVALID_IMAGE` when the recipe can't have an image, the platform
-isn't the recipe's, or the content breaks a rule above.
+them, so send those and try again. `422 INVALID_IMAGE` when the recipe can't have an image, it names
+another platform, or the content breaks a rule above.
 
 ### `GET /api/images/v1/workspaces/:workspace/recipes/:name/versions/:version/image`
 
