@@ -219,3 +219,12 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   starts the `kinhin.exe` in its bundle, which carries the calls and already knew how to check that the pipe is the user's own.
 - *Learned:* the package test had started the app and the daemon side by side since the first MSI and asked only the CLI whether the daemon answers. It now also asks the app's log.
 - *Not tried yet:* by hand on a real Windows PC. The [test plan](macos-windows-test-plan.md) has the steps, W19 to W21 and W42 to W48.
+
+### 2026-12-27: develop is merged again
+
+- **The branch has all of `develop` up to `a46814c6`**: the queue ETA of the Swift product, its config reload that ends no jobs, the smaller search for GitHub runners
+  that never register, and the code signing policy. Rust had these features already, so no behaviour was ported in this merge.
+- **Both engines now share the contract of the queue ETA.** Its methods and the `eta:` settings are in the schemas that are generated from Swift, and no longer
+  in the list of what only Rust has.
+- *Learned:* the shared schema found a mistake in Swift at once. A misspelled key under `eta:` was ignored there; it is refused now, as in Rust.
+- *Learned:* the design file cannot be merged by git. It was merged frame by frame, by the ids that both sides kept.

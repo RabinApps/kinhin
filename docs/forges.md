@@ -239,6 +239,9 @@ accounts:
 
 - `kinhin auth add work --github --scope bigco` writes the entry, `kinhin auth list` shows every account, and
   `kinhin auth remove work` deletes the entry and its token. The app's Connect form has the same controls.
+- Remove an account, or change its `forge`, `instance` or `scope`, when it has no instances left (`kinhin status`), or stop
+  the fleet first. A reload [refuses such a change](/guide/config#live-reload) while the account still has instances. A
+  restart of the daemon or the app does not check: it uses the new config and deletes them.
 - Each account has its own token and attach state. One account with a bad token is detached with the reason in the
   status line while the others keep serving.
 - Top-level `repo:`, `gitea:` and `forgejo:` keys are rejected; declare every forge in `accounts:`.

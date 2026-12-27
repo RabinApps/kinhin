@@ -62,6 +62,7 @@ public struct PartialConfig: Decodable {
     var imageUpdates: PartialImageUpdates?
     var tasks: [PartialTask]?
     var placement: PartialPlacement?
+    var eta: PartialEta?
     var tartHome: String?
     var containerAppRoot: String?
     var registryCachePath: String?
@@ -388,6 +389,7 @@ public struct PartialConfig: Decodable {
         case imageUpdates = "image_updates"
         case tasks
         case placement
+        case eta
         case tartHome = "tart_home"
         case containerAppRoot = "container_app_root"
         case registryCachePath = "registry_cache_path"

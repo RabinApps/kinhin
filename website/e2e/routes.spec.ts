@@ -111,8 +111,8 @@ test.describe('the community page', () => {
     expect(problems, problems.join('\n')).toEqual([])
   })
 
-  test('/privacy and /terms are legal pages, and the contact form links to what happens to a message', async ({ page }) => {
-    for (const [path, title] of [['/privacy', 'Privacy'], ['/terms', 'Terms']]) {
+  test('/privacy, /code-signing-policy and /terms are legal pages, and the contact form links to what happens to a message', async ({ page }) => {
+    for (const [path, title] of [['/privacy', 'Privacy'], ['/code-signing-policy', 'Code signing policy'], ['/terms', 'Terms']]) {
       expect((await page.goto(path))?.status(), path).toBe(200)
       await expect(page.locator('h1')).toHaveText(title)
       await expect(page.locator('.kicker')).toHaveText('// LEGAL')

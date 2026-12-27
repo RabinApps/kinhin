@@ -230,6 +230,11 @@ public struct SetupStatusComputer: Sendable {
                         "Gatekeeper blocked the un-notarized binary (openai/homebrew-tools#27) — reinstall from the OpenAI tap",
                     action: "rollback_tart"
                 ))
+        case .timedOut:
+            checks.append(
+                SetupCheckResult(
+                    id: "tart", title: "Tart did not answer", ok: false, detail: TartHealthProbe.timedOutDetail,
+                    action: nil))
         case .broken(let reason):
             checks.append(
                 SetupCheckResult(

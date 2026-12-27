@@ -76,6 +76,8 @@ final class RPCSchemaTests: XCTestCase {
             "healing_status": (nil, "HealingSnapshot"),
             "healing_approve": ("HealingEventRequest", nil), "healing_dismiss": ("HealingEventRequest", nil),
             "telemetry_status": (nil, "TelemetryStatus"),
+            "eta_status": (nil, "ETAStatus"), "eta_clear": ("ETAStoreRequest", nil),
+            "eta_rebuild": ("ETAStoreRequest", "ETARebuildReply"),
         ]
         XCTAssertEqual(Set(expected.keys), Set(methods.keys))
         for (name, want) in expected {
@@ -116,6 +118,7 @@ final class RPCSchemaTests: XCTestCase {
             ("FleetStatus", status, .reference),
             ("PingReply", PingReply(protocolVersion: nil, version: nil, capabilities: nil), .reference),
             ("TelemetryStatus", TelemetryStatus.disabled, .reference),
+            ("ETAStatus", ETAStatus(enabled: false, storeBuilt: false, queueClear: nil), .reference),
             ("BenchmarkOptions", BenchmarkOptions(), .reference),
             ("StatusRequest", Daemon.StatusRequest(includeUsage: true), .reference),
             ("PipelineLogRequest", Daemon.PipelineLogRequest(id: "a", jobID: "b", stepIndex: nil), .reference),

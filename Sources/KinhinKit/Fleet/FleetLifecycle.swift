@@ -391,6 +391,8 @@ extension FleetEngine {
         // Runners the forge's event stream says ran a job and finished it: a short job can start
         // and end between two list reads, so this is the only sign some runners leave.
         var reportedFinished: Set<String> = []
+        var finishedLookup = FinishedLookupPace(
+            interval: exitWatchInterval, isCostly: forge.finishedLookupCostsRequests, now: .now)
         // Several `strict` runners in one guest: a finished runner's user is removed while the others work.
         let sharesStrictGuest = sharesStrictGuest(id)
         var reaped: Set<String> = []
@@ -485,7 +487,9 @@ extension FleetEngine {
                     }
                 }
             }
-            if idleGrace == nil, !expected.allSatisfy({ appeared.contains($0) }) {
+            if idleGrace == nil, !expected.allSatisfy({ appeared.contains($0) }),
+                finishedLookup.isDue(at: .now, isLastChance: Date() > registrationDeadline)
+            {
                 let finished = await forge.runnersReportedFinished(expected)
                 reportedFinished.formUnion(finished)
                 appeared.formUnion(finished)

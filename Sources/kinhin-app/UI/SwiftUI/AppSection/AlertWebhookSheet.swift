@@ -57,7 +57,13 @@ struct AlertWebhookSheet: View {
                         .toggleStyle(.checkbox)
                         .accessibilityIdentifier("alerts-sheet-all-events")
                     if model.draft?.allEvents == false {
-                        HStack(spacing: Spacing.lg) {
+                        LazyVGrid(
+                            columns: [
+                                GridItem(.flexible(), spacing: Spacing.lg, alignment: .leading),
+                                GridItem(.flexible(), alignment: .leading),
+                            ],
+                            alignment: .leading, spacing: Spacing.sm
+                        ) {
                             ForEach(AlertsModel.selectableKinds, id: \.self) { kind in
                                 Toggle(
                                     isOn: Binding(

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installs Swift on a CI runner that has none: the Linux job runs directly on a kinhin fleet runner (Ubuntu 24.04,
-# root), which cannot start a `container:` image. Does nothing where `swift` already exists. The packages and the
-# toolchain layout follow the official swift:6.3-noble image (swiftlang/swift-docker).
+# root), which cannot start a `container:` image. The packages and the toolchain layout follow the official
+# swift:6.3-noble image (swiftlang/swift-docker), plus libsqlite3-dev, which building KinhinKit needs and that image
+# lacks. Where `swift` already exists (the official images), it only installs libsqlite3-dev.
 #
 # Usage: scripts/ci-install-swift.sh
 set -euo pipefail
@@ -12,7 +13,12 @@ SIGNING_KEY=52BB7E3DE28A71BE22EC05FFEF80A866B47A981F
 
 die() { echo "FATAL: $*" >&2; exit 1; }
 
+export DEBIAN_FRONTEND=noninteractive
 if command -v swift >/dev/null 2>&1; then
+    if [[ ! -e /usr/include/sqlite3.h ]]; then
+        apt-get update -qq
+        apt-get install -y -qq libsqlite3-dev
+    fi
     swift --version
     exit 0
 fi
@@ -26,10 +32,9 @@ case "$(uname -m)" in
     *) die "unsupported architecture $(uname -m)" ;;
 esac
 
-export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq binutils curl git gnupg2 libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev \
-    libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev openssl pkg-config \
+    libncurses-dev libpython3-dev libsqlite3-dev libstdc++-13-dev libxml2-dev libz3-dev openssl pkg-config \
     tzdata unzip zlib1g-dev
 
 work="$(mktemp -d)"

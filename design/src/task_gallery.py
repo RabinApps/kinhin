@@ -94,7 +94,7 @@ def draw():
         nt_check_card("error"),
         gap=16, fill=True)
     render(nt_sheet("Customize · error", "Customize task", err_source, err_body, footer_title="Add Task"),
-           680, 960, "customize error")
+           680, 1360, "customize error")
 
 if __name__ == "__main__":
     draw()

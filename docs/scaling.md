@@ -99,8 +99,37 @@ cancelled on GitHub before a runner picks it up is not a failure: the idle insta
   below 10% a quarter as often. When the budget is exhausted it waits for the reset (at most 15 minutes). The status
   line notes any slowdown, for example `queue age: 12s old · checking every 60s (idle)`.
 
-GitHub reads are conditional, so a poll that finds nothing changed gets a 304, which doesn't count against the rate
-limit.
+GitHub reads are conditional: a list that has not changed since the last read gets a 304, which doesn't count against the
+rate limit. A list that changed counts in full, so the busier the queue, the more a poll costs.
+
+#### What polling GitHub costs
+
+GitHub has no list of an organization's queued jobs, so without [`scale_set:`](forges/github.md#scale-set-mode-in-kinhin)
+kinhin reads the queued and in-progress workflow runs, then the jobs of each run. It does this twice per poll: once for
+the queue and once for the jobs that are running. The second read is skipped below 10% of the budget.
+
+| Account scope | Requests per poll | At 20s | At 60s |
+| --- | --- | --- | --- |
+| One repository, 10 active runs | 24 | 4,320 an hour | 1,440 an hour |
+| Organization, 20 repositories, 10 active runs | 100 | 18,000 an hour | 6,000 an hour |
+
+These are requests sent. Those answered with a 304 are free, and on a quiet fleet that is nearly all of them.
+
+- **One budget per GitHub user.** A personal access token gets 5,000 requests an hour, shared with every other token of
+  the same user, `gh` included. Two accounts in the config with tokens of one user share it. If their scopes overlap (an
+  organization and one of its repositories), the same runs are read once for each account.
+- **At most 20 repositories and 50 runs.** An organization account reads the 20 most recently pushed repositories, and
+  the jobs of at most 50 runs. A job in any other repository is not seen until that repository is pushed to. Give such a
+  repository its own account.
+- **Some requests don't follow `poll_interval`.** While instances run, each account's runner list is read about every 5
+  seconds. When a runner finishes, and about every second while a new runner has not appeared on GitHub yet, kinhin also
+  searches recent runs for its job. On an organization, one search can take from about 40 to over 200 requests, so a
+  runner that fails to register can use up the budget by itself.
+- **An exhausted budget stops more than polling.** Removing runners from GitHub and checking on them fail too, until the
+  budget resets.
+
+A longer `poll_interval` lowers the cost of polling only. A new job then waits up to that long before kinhin sees it, plus
+the start of its instance.
 
 ### `min_runners`: a fleet-wide floor, not an idle one
 

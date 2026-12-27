@@ -151,9 +151,10 @@ extension DoctorReport {
             case "missing": row("tart", "NOT FOUND — install with: \(tart.repairCommands.first ?? "brew install tart")")
             case "killedOnLaunch":
                 row("tart", "INSTALLED BUT KILLED ON LAUNCH ✗ (Gatekeeper/notarization)")
+            case "timedOut": row("tart", "NO ANSWER ✗ (\(tart.reason ?? "timed out"))")
             default: row("tart", "BROKEN ✗ (\(tart.reason ?? "unknown"))")
             }
-            if !tart.ok, tart.state != "missing" {
+            if !tart.ok, tart.state != "missing", !tart.repairCommands.isEmpty {
                 row("tart fix", "reinstall from the OpenAI tap:")
                 tart.repairCommands.forEach(more)
             }

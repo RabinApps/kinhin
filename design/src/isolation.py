@@ -1,4 +1,5 @@
 import sys;sys.path.insert(0,".")
+import lib
 from lib import *
 # Isolation page: levels, CI jobs and their overrides, sandbox profile, shared cache, engine, host.
 def tier(name,sel,badge,line,yes,no,w=232):
@@ -111,7 +112,8 @@ BLOCKS=[head("Isolation","How jobs and tasks are kept apart from your Mac and fr
   banner("info","Tested live against hostile jobs. Tasks sandboxed as your own user are off, so a sandboxed task runs as a separate user and reads only what every user of this Mac can.",info_button()),
   tiers,jobs,accounts_card(),prof,cache,eng,own_user_card(False),users_card("ready"),host]
 if __name__=="__main__":
-    page("Isolation");clear("Isolation")
-    render(window("Isolation","Isolation · full page","".join(BLOCKS),h=1700),0,0,"isolation")
+    # Only its own two frames: sandbox_limits.py draws the other states on this page, and clear() would delete them.
+    page("Isolation");lib._remove("Isolation",'c=>["Isolation · full page","Isolation · engine missing"].includes(c.name)')
+    render(window("Isolation","Isolation · full page","".join(BLOCKS),h=2696),0,0,"isolation")
     miss=head("Isolation","")+card("Sandbox engine","",banner("warn","Sandboxed tasks can't start until everything below is installed.",sbtn("Copy command")))
     render(window("Isolation","Isolation · engine missing",miss,h=360),1100,0,"engmiss")

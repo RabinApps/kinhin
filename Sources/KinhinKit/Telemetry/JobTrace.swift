@@ -36,7 +36,7 @@ public struct JobCorrelation: Sendable, Equatable {
 /// is optional (a forge fills what its API exposes), and a nil result is "unknown", never a guess.
 public struct JobOutcome: Sendable, Equatable {
     /// The `cicd.pipeline.result` values.
-    public enum Result: String, Sendable, Equatable {
+    public enum Result: String, Codable, Sendable, Equatable {
         case success, failure, cancellation, timeout, skip
     }
 

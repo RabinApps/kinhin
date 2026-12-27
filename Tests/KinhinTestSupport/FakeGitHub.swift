@@ -46,6 +46,10 @@ final class FakeGitHub: GitHubServing, Sendable {
         /// What `jobOutcome` answers per job id (a job with no entry reads as unknown).
         var jobOutcomes: [Int: JobOutcome] = [:]
         var jobOutcomeCalls = 0
+        /// What `finishedJobs` answers (nil: the fake cannot list history).
+        var finishedJobs: [ForgeFinishedJob]?
+        var finishedJobsError: GitHubError?
+        var finishedJobsCalls = 0
         var pipelineRunnerNames: [String] = []
         var jobLogs: [String: String] = [:]
         /// Branch/tag, sha and fork flag cycled through the queued jobs.
@@ -157,6 +161,27 @@ final class FakeGitHub: GitHubServing, Sendable {
             state.jobOutcomeCalls += 1
             return state.jobOutcomes[jobID]
         }
+    }
+
+    var finishedJobsResult: [ForgeFinishedJob]? {
+        get { state.withLock { $0.finishedJobs } }
+        set { state.withLock { $0.finishedJobs = newValue } }
+    }
+
+    var finishedJobsError: GitHubError? {
+        get { state.withLock { $0.finishedJobsError } }
+        set { state.withLock { $0.finishedJobsError = newValue } }
+    }
+
+    var finishedJobsCalls: Int { state.withLock { $0.finishedJobsCalls } }
+
+    func finishedJobs(since: Date, limit: Int) async throws -> [ForgeFinishedJob]? {
+        let (jobs, error): ([ForgeFinishedJob]?, GitHubError?) = state.withLock { state in
+            state.finishedJobsCalls += 1
+            return (state.finishedJobs, state.finishedJobsError)
+        }
+        if let error { throw error }
+        return jobs.map { Array($0.prefix(limit)) }
     }
 
     func pipelineDetail(runnerName: String) async throws -> PipelineDetail? {

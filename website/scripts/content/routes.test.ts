@@ -10,6 +10,7 @@ test('routes mirror the old VitePress rewrites', () => {
   assert.equal(routeFor('website/search/how-many-macos-vms-can-run-at-once.md'), 'how-many-macos-vms-can-run-at-once')
   assert.equal(routeFor('website/legal/privacy.md'), 'privacy')
   assert.equal(routeFor('website/legal/terms.md'), 'terms')
+  assert.equal(routeFor('website/legal/code-signing-policy.md'), 'code-signing-policy')
   assert.equal(routeFor('docs/why.md'), 'guide/why-kinhin')
   assert.equal(routeFor('docs/forges.md'), 'guide/forges')
   assert.equal(routeFor('docs/forges/README.md'), 'guide/forges/overview')

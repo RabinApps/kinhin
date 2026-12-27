@@ -46,6 +46,10 @@ enum RPCSchemaSamples {
         case .healingStatus: return Contract(response: healingSnapshot)
         case .healingApprove, .healingDismiss: return Contract(request: healingEventRequest)
         case .telemetryStatus: return Contract(response: telemetryStatus)
+        case .etaStatus: return Contract(response: etaStatus)
+        case .etaClear: return Contract(request: ETAStoreRequest())
+        case .etaRebuild:
+            return Contract(request: ETAStoreRequest(), response: ETARebuildReply(enabled: true, rebuilt: true))
         }
     }
 
@@ -160,8 +164,9 @@ enum RPCSchemaSamples {
                 url: "https://example.com/1/1",
                 steps: [
                     PipelineStep(
-                        name: "compile", state: .failed, startedAt: when, finishedAt: when, logRef: "step-1")
-                ], isCurrent: true, logRef: "job-1", runnerName: "kinhin-1")
+                        name: "compile", state: .failed, startedAt: when, finishedAt: when, logRef: "step-1",
+                        estimatedDurationSeconds: 90.5)
+                ], isCurrent: true, logRef: "job-1", runnerName: "kinhin-1", estimatedDurationSeconds: 300.5)
         ], granularity: .step, fetchedAt: when)
 
     static let pipelineLog = PipelineLog(text: "output", scope: .step, truncated: true, fetchedAt: when)
@@ -171,6 +176,15 @@ enum RPCSchemaSamples {
         endpoints: ["metrics": "https://collector.example.com/v1/metrics"], prometheus: "127.0.0.1:9464",
         jobAttributes: ["repo"], startedAt: when, exportFailures: 2, lastFailureAt: when, lastFailure: "refused",
         samplingRatio: 0.25, persist: true)
+
+    static let etaStatus = ETAStatus(
+        enabled: true, storeBuilt: true,
+        queueClear: QueueClearETA(
+            samples: 40, typicalDurationSeconds: 300.5, medianDurationSeconds: 280.5, queueDepth: 3,
+            effectiveJobCapacity: 2, estimatedClearSeconds: 450.5, confidence: .medium,
+            jobEstimates: [QueueJobETA(id: "github:42", estimatedFinishSeconds: 120.5)]),
+        samples: 40, minSamples: 20, lookbackDays: 30,
+        runningJobEstimates: [RunningJobETA(vm: "kinhin-1", runner: "kinhin-1-r1", estimatedRemainingSeconds: 60.5)])
 
     static let benchmarkReport = BenchmarkReport(
         runID: "bench-1", startedAt: whenWholeSeconds, finishedAt: whenWholeSeconds, kinhinVersion: "1.0.0",
