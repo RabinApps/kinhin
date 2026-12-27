@@ -465,6 +465,7 @@ async fn jobs_are_listed() {
     let server = relay(&[
         ("GET", "/api/machines/me/jobs", 200, page.clone()),
         ("GET", "/api/machines/me/jobs/7", 200, job.clone()),
+        ("GET", "/api/machines/me/jobs/-17", 200, job.clone()),
     ])
     .await;
     let world = signed_in(&server);
@@ -491,6 +492,7 @@ async fn jobs_are_listed() {
     );
     assert_eq!(world.run(&["relay", "jobs", "--json"]).await.json(), page);
     assert_eq!(world.run(&["relay", "jobs", "7"]).await.json(), job);
+    assert_eq!(world.run(&["relay", "jobs", "-17"]).await.json(), job);
     let gone = world.run(&["relay", "jobs", "8"]).await;
     let text = "kinhin: job 8 didn't run on this machine, or it's older than a week\n";
     assert_eq!((gone.code, gone.stderr.as_str()), (1, text));
