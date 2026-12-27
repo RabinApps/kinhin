@@ -35,12 +35,13 @@ pub(crate) fn is_pooled(record: &VmRecord) -> bool {
 }
 
 impl Settings {
-    /// The account that a warm VM is built for: the strictest of those that may use VMs.
+    /// The account that a warm VM is built for: the strictest of those that may use VMs. One whose runner stays outside
+    /// has no use for a VM that is there before its step.
     fn warm_builder(&self, refusals: &Refusals) -> Option<&AccountSettings> {
         let able = self
             .accounts
             .iter()
-            .filter(|account| !refusals.refuse(account.name(), RuntimeId::Tart));
+            .filter(|account| !account.needs_outside_runner() && !refusals.refuse(account.name(), RuntimeId::Tart));
         // The modes are ordered from the strictest.
         able.min_by_key(|account| account.isolation)
     }

@@ -10,11 +10,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use kinhin_domain::{Forge, ForgeId, HostOs, IsolationMode, RuntimeId, StepFrontEnd, StepPairings, VmRecord};
+use kinhin_forges::bitbucket::bitbucket_guest_platform;
 
 use crate::fleet::Fleet;
 use crate::isolation::runtime_of;
 use crate::lock::lock;
-use crate::settings::{AccountSettings, Settings};
+use crate::settings::{AccountSettings, Pool, Settings, Systems};
 
 pub use known::{RefusedAccount, StrictRefusals, is_one_job_unenforced};
 
@@ -127,15 +128,18 @@ impl Refusal {
         }
     }
 
-    /// Bitbucket's jobs in a fleet with Apple containers or VMs, beside which this engine keeps no runner.
-    fn outside_guest(guest: &str) -> Self {
+    /// Bitbucket's jobs in the VMs of an image whose system and labels disagree. Its runner is made with the labels, and
+    /// Bitbucket sends it the steps they ask for.
+    fn outside_image() -> Self {
         Self {
             code: RefusalCode::OutsideRunner,
-            reason: format!(
-                "strict Bitbucket jobs need a runner outside their guest, which the Rust engine cannot keep for {guest} \
-                 yet"
+            reason:
+                "this Tart image is Linux without a linux label, or macOS with one, so its Bitbucket runner would take \
+                     steps meant for the other system"
+                    .to_owned(),
+            remedy: Cow::Borrowed(
+                "Give a Linux image (or its pool) a linux label and a macOS one none, or set isolation: shared",
             ),
-            remedy: Cow::Borrowed("Use the Swift engine, or set isolation: shared to use it"),
         }
     }
 
@@ -230,6 +234,9 @@ pub(crate) struct Refusals {
     strict: BTreeSet<String>,
     /// The named container pools that strict starts nothing in.
     widened: BTreeSet<String>,
+    /// The Tart images that an account whose runner stays outside gets no VM of, by its name. "" is the default image. Each
+    /// such account is in here.
+    images: BTreeMap<String, BTreeSet<String>>,
     /// The parts of the config that start nothing, for the user: those that are refused as a whole, then the others.
     entries: Vec<(String, Refusal)>,
 }
@@ -245,9 +252,37 @@ impl Refusals {
         self.places.iter().all(|runtime| self.refuse(account, *runtime))
     }
 
-    /// Whether `account` gets no runner in the named container pool `pool`.
-    pub(crate) fn refuse_pool(&self, account: &str, pool: Option<&str>) -> bool {
-        self.strict.contains(account) && pool.is_some_and(|pool| self.widened.contains(pool))
+    /// Whether `account` gets no runner in the container pool or the VMs of the image `name` on `runtime`. `None` is what has
+    /// no name of its own.
+    pub(crate) fn refuse_in(&self, account: &str, runtime: RuntimeId, name: Option<&str>) -> bool {
+        let is_part_refused = match runtime {
+            RuntimeId::AppleContainer => {
+                self.strict.contains(account) && name.is_some_and(|name| self.widened.contains(name))
+            }
+            RuntimeId::Tart => {
+                let images = self.images.get(account);
+                images.is_some_and(|images| images.contains(name.unwrap_or_default()))
+            }
+            _ => false,
+        };
+        is_part_refused || self.refuse(account, runtime)
+    }
+
+    /// Whether no account gets a runner there.
+    pub(crate) fn refuse_everyone_in(&self, runtime: RuntimeId, name: Option<&str>) -> bool {
+        self.accounts
+            .keys()
+            .all(|account| self.refuse_in(account, runtime, name))
+    }
+
+    /// Whether no account has runners inside their guests.
+    pub(crate) fn keep_every_runner_outside(&self) -> bool {
+        self.accounts.keys().all(|account| self.images.contains_key(account))
+    }
+
+    /// The accounts whose runners stay outside, each with the Tart images it gets no VM of.
+    pub(crate) const fn outside_images(&self) -> &BTreeMap<String, BTreeSet<String>> {
+        &self.images
     }
 
     /// The named container pools that no account gets a runner in.
@@ -256,19 +291,14 @@ impl Refusals {
         self.widened.iter().filter(|_| is_closed).cloned().collect()
     }
 
-    /// Whether no account gets a runner on `runtime`.
-    pub(crate) fn refuse_everyone(&self, runtime: RuntimeId) -> bool {
-        self.accounts.values().all(|on| on.contains(&runtime))
-    }
-
-    /// Whether the instance of `record`, from the container pool `pool` if it has a name, may get no job, for the forge of
-    /// its account or, without one, of any.
-    pub(crate) fn refuse_record(&self, record: &VmRecord, pool: Option<&str>) -> bool {
+    /// Whether the instance of `record`, from the container pool or image `name` if it has one, may get no job, for the
+    /// forge of its account or, without one, of any.
+    pub(crate) fn refuse_record(&self, record: &VmRecord, name: Option<&str>) -> bool {
         let runtime = runtime_of(record);
         let account = record.platform.as_deref();
         match account.filter(|account| self.accounts.contains_key(*account)) {
-            Some(account) => self.refuse(account, runtime) || self.refuse_pool(account, pool),
-            None => self.refuse_everyone(runtime) || pool.is_some_and(|pool| self.closed_pools().contains(pool)),
+            Some(account) => self.refuse_in(account, runtime, name),
+            None => self.refuse_everyone_in(runtime, name),
         }
     }
 
@@ -294,8 +324,13 @@ impl Refusals {
 }
 
 impl Settings {
-    /// What is refused, when `one_job` says what the server of each account does.
+    /// What is refused as far as the config tells, when `one_job` says what the server of each account does.
     pub(crate) fn refusals(&self, one_job: impl Fn(&str) -> OneJob) -> Refusals {
+        self.refusals_with(&self.systems, one_job)
+    }
+
+    /// The same where `systems` are those in the VMs.
+    pub(crate) fn refusals_with(&self, systems: &Systems, one_job: impl Fn(&str) -> OneJob) -> Refusals {
         let used: Vec<_> = self.pools.runtimes().collect();
         let has_docker = used.contains(&RuntimeId::Docker);
         let mut refusals = Refusals {
@@ -332,7 +367,10 @@ impl Settings {
             let name = account.name();
             let is_strict = account.isolation == IsolationMode::Strict;
             let refused = if account.needs_outside_runner() {
-                self.refuse_outside_runner(&refusals.places)
+                let images = self.images_of_another_system(account, systems);
+                let refused = self.refuse_outside_runner(&refusals.places, &closed, &images);
+                refusals.images.insert(name.to_owned(), images);
+                refused
             } else if is_strict {
                 refuse_account(account, one_job(name), has_container, &refusals.places)
             } else {
@@ -344,6 +382,12 @@ impl Settings {
                 on.clone_from(&closed);
             }
             on.extend(refused.iter().map(|(runtime, _)| *runtime));
+            let images = refusals.images.get(name);
+            on.extend(
+                images
+                    .filter(|images| self.has_no_other(images))
+                    .map(|_| RuntimeId::Tart),
+            );
             refusals.accounts.insert(name.to_owned(), on);
             let key = format!("accounts.{name}");
             let is_whole = refused.len() == refusals.places.len();
@@ -355,6 +399,10 @@ impl Settings {
                 if runtime != RuntimeId::Host || account.has_host_route {
                     partial.push((format!("{key} on {}", runtime.as_str()), refusal));
                 }
+            }
+            for image in refusals.images.get(name).into_iter().flatten() {
+                let image = &self.pools.of(RuntimeId::Tart, Some(image)).image;
+                partial.push((format!("{key} on image {image}"), Refusal::outside_image()));
             }
         }
         if !refusals.strict.is_empty() {
@@ -371,28 +419,57 @@ impl Settings {
         refusals
     }
 
-    /// Whether some runner stays outside its Docker containers.
+    /// The runtimes on which some runner stays outside its guests.
     #[must_use]
-    pub fn has_outside_runners(&self) -> bool {
-        self.serves_outside() && self.accounts.iter().any(AccountSettings::needs_outside_runner)
+    pub fn outside_runtimes(&self) -> BTreeSet<RuntimeId> {
+        let has_accounts = self.accounts.iter().any(AccountSettings::needs_outside_runner);
+        let used = self.pools.runtimes().filter(|_| has_accounts);
+        used.filter(|runtime| self.serves_outside(*runtime)).collect()
     }
 
-    fn serves_outside(&self) -> bool {
-        self.pairings.serves_on(ForgeId::Bitbucket, RuntimeId::Docker, self.os)
+    fn serves_outside(&self, runtime: RuntimeId) -> bool {
+        self.pairings.serves_on(ForgeId::Bitbucket, runtime, self.os)
     }
 
-    /// Where among `places` an account gets no runner whose credential no guest may hold.
-    fn refuse_outside_runner(&self, places: &[RuntimeId]) -> Vec<(RuntimeId, Refusal)> {
+    /// The Tart images whose VMs would run another system than a Bitbucket runner of `account` is made for. A VM is Linux
+    /// by what Tart says of it or by the name of its image or base, and macOS by the name of its base. Of any other image
+    /// the labels are believed, and each VM is asked once it runs.
+    fn images_of_another_system(&self, account: &AccountSettings, systems: &Systems) -> BTreeSet<String> {
+        let own = account.account.labels.as_deref().unwrap_or_default();
+        let is_other = |pool: &&Pool| {
+            let runner = bitbucket_guest_platform(&[&*pool.labels, own].concat());
+            match systems.of(&pool.image).or(pool.named_system) {
+                Some(HostOs::Linux) => runner == "macos",
+                Some(_) => runner != "macos",
+                None => false,
+            }
+        };
+        let images = self.pools.on(RuntimeId::Tart).filter(is_other);
+        images
+            .map(|pool| pool.vm_name().unwrap_or_default().to_owned())
+            .collect()
+    }
+
+    /// Whether every Tart image is one of `images`, of which there are some.
+    fn has_no_other(&self, images: &BTreeSet<String>) -> bool {
+        !images.is_empty() && self.pools.on(RuntimeId::Tart).count() == images.len()
+    }
+
+    /// Where among `places` an account gets no runner whose credential no guest may hold, when it gets no VM of `images`.
+    /// Strict starts nothing on the runtimes in `closed`, whichever account asks.
+    fn refuse_outside_runner(
+        &self,
+        places: &[RuntimeId],
+        closed: &BTreeSet<RuntimeId>,
+        images: &BTreeSet<String>,
+    ) -> Vec<(RuntimeId, Refusal)> {
         let (pairings, os) = (&self.pairings, self.os);
-        if self.serves_outside() {
-            return vec![(RuntimeId::Host, Refusal::outside_on_host(pairings, os))];
-        }
-        let refusal = if places.contains(&RuntimeId::AppleContainer) {
-            Refusal::outside_guest("an Apple container")
-        } else if places.contains(&RuntimeId::Tart) {
-            Refusal::outside_guest("a Tart VM")
-        } else {
-            Refusal::outside_nowhere(pairings, os)
+        let mut open: Vec<_> = places.iter().filter(|on| !closed.contains(on)).collect();
+        open.retain(|on| self.serves_outside(**on));
+        let refusal = match open.as_slice() {
+            [] => Refusal::outside_nowhere(pairings, os),
+            [RuntimeId::Tart] if self.has_no_other(images) => Refusal::outside_image(),
+            _ => return vec![(RuntimeId::Host, Refusal::outside_on_host(pairings, os))],
         };
         places.iter().map(|on| (*on, refusal.clone())).collect()
     }
@@ -430,7 +507,7 @@ impl Fleet {
     /// What is refused now. An account without a forge gets no runner anyway.
     pub(crate) fn refusals(&self) -> Refusals {
         let forges = self.forges();
-        self.parts.settings.refusals(|account| {
+        self.parts.settings.refusals_with(&self.systems(), |account| {
             let forge = forges.get(account);
             forge.map_or(OneJob::Held, |forge| OneJob::of(&**forge))
         })
@@ -614,16 +691,13 @@ mod tests {
         let (on, entries) = refused(HostOs::Linux, BuildKind::Release, "isolation: shared");
         assert_eq!((on, entries), (vec![], vec![]));
         let trial = StepPairings::served(BuildKind::Debug, |_| Some("1".to_owned()));
-        let has_outside = |os, more| {
+        let outside = |os, more| {
             let settings = settings_on(os, bucket, more).serving(trial.clone());
-            settings.has_outside_runners()
+            settings.outside_runtimes().into_iter().collect::<Vec<_>>()
         };
-        let found = [
-            has_outside(HostOs::Linux, ""),
-            has_outside(HostOs::Linux, "isolation: shared"),
-            has_outside(HostOs::MacOs, ""),
-        ];
-        assert_eq!(found, [true, false, false]);
+        assert_eq!(outside(HostOs::Linux, ""), [Docker]);
+        assert_eq!(outside(HostOs::Linux, "isolation: shared"), []);
+        assert_eq!(outside(HostOs::MacOs, ""), []);
     }
 
     #[test]
@@ -640,7 +714,7 @@ mod tests {
         assert!(refusals.refuse_record(&record(Some("near")), None));
         assert!(!refusals.refuse_record(&record(Some("main")), None));
         assert!(!refusals.refuse_record(&record(Some("gone")), None) && !refusals.refuse_record(&record(None), None));
-        assert!(refusals.refuse_all_of("near") && !refusals.refuse_everyone(Docker));
+        assert!(refusals.refuse_all_of("near") && !refusals.refuse_everyone_in(Docker, None));
         let pairs = refusals.pairs().into_iter().collect::<Vec<_>>();
         assert_eq!(pairs, [("near".to_owned(), Docker), ("near".to_owned(), Host)]);
     }

@@ -108,7 +108,7 @@ impl Settings {
     /// for the jobs of any. `systems` are those in the VMs.
     pub(crate) fn accepts(&self, record: &VmRecord, refusals: &Refusals, systems: &Systems) -> bool {
         let account = record.platform.as_deref().and_then(|name| self.account(name));
-        let is_refused = refusals.refuse_record(record, self.pool_of(record).container_name());
+        let is_refused = refusals.refuse_record(record, self.pool_of(record).name.as_deref());
         let strictest = || self.accounts.iter().map(|account| account.isolation).min();
         let required = account.map(|account| account.isolation).or_else(strictest);
         // The modes are ordered from the strictest.

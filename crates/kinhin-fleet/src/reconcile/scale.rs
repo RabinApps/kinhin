@@ -5,10 +5,13 @@ use std::sync::Arc;
 
 use kinhin_config::MACOS_VMS;
 use kinhin_domain::{Forge, ForgeRunner, HostOs, InstanceId, RuntimeId, Timestamp, VmPhase, VmRecord};
-use kinhin_plan::scale::{Disk, IdleKey, Input, MacosVms, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk};
+use kinhin_plan::scale::{
+    Disk, IdleKey, Input, MacosVms, OutsideRunners, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk,
+};
 
 use super::demand::Demand;
 use crate::fleet::Fleet;
+use crate::isolation::{is_outside, runtime_of};
 use crate::lifecycle::Entry;
 use crate::lock::lock;
 use crate::settings::{AccountSettings, Pool};
@@ -74,24 +77,37 @@ impl Fleet {
             let dates = jobs.iter().map(|(runtime, (_, dates))| (*runtime, dates.clone()));
             input.queue_dates.insert(account.clone(), dates.collect());
         }
+        // Those of `min_runners` start on the default runtime or, when all accounts keep their runners outside, on one that
+        // serves these.
+        let is_open = |runtime: &RuntimeId| {
+            let mut pools = settings.pools.on(*runtime);
+            pools
+                .next()
+                .is_some_and(|pool| !refusals.refuse_everyone_in(*runtime, pool.name.as_deref()))
+        };
+        let others = [RuntimeId::Tart, RuntimeId::AppleContainer, RuntimeId::Docker];
+        let others = others.into_iter().filter(|_| refusals.keep_every_runner_outside());
+        match [default].into_iter().chain(others).find(is_open) {
+            Some(runtime) => input.default_runtime = runtime,
+            None => input.bounds.min_runners = 0,
+        }
         self.plan_pools(&mut input, demand);
         self.plan_images(&mut input, demand);
         self.plan_warm(&mut input, &refusals);
         input.refused = refusals.pairs();
+        // Which runtimes they may use is among those pairs.
+        input.outside = OutsideRunners {
+            refused_images: refusals.outside_images().clone(),
+            in_containers: true,
+            on_docker: true,
+        };
         input.containers.unavailable.extend(refusals.closed_pools());
         // A floor names no account, so it goes only when none may use the pool.
         let is_closed = |key: &IdleKey| {
             let mut pools = settings.pools.iter().filter(|pool| pool.key() == *key);
-            pools.any(|pool| {
-                let name = pool.container_name();
-                let is_named = name.is_some_and(|name| refusals.closed_pools().contains(name));
-                is_named || refusals.refuse_everyone(pool.runtime)
-            })
+            pools.any(|pool| refusals.refuse_everyone_in(pool.runtime, pool.name.as_deref()))
         };
         input.min_idle.retain(|key, _| !is_closed(key));
-        if refusals.refuse_everyone(default) {
-            input.bounds.min_runners = 0;
-        }
         input
     }
 
@@ -237,8 +253,8 @@ impl Fleet {
         let account = |slot: &Slot| {
             let settings = self.parts.settings.account(&slot.account);
             // Where no account may start, the plan names one all the same.
-            let is_refused = refusals.refuse(&slot.account, slot.runtime)
-                || refusals.refuse_pool(&slot.account, slot.pool.as_deref());
+            let pool = self.parts.settings.pools.of(slot.runtime, pool_of(slot));
+            let is_refused = refusals.refuse_in(&slot.account, slot.runtime, pool.name.as_deref());
             let settings = settings.filter(|_| !is_refused);
             settings.zip(self.forge(&slot.account))
         };
@@ -266,7 +282,7 @@ impl Fleet {
         let free_gb = if slots.is_empty() {
             0
         } else {
-            (self.parts.free_disk_gb)().into()
+            i64::from((self.parts.free_disk_gb)()) - self.disk_of_coming_steps_gb()
         };
         let admission = admit_by_disk(slots, Disk { free_gb, reserve_gb }, |slot| {
             settings.pools.of(slot.runtime, pool_of(slot)).disk_gb
@@ -285,6 +301,17 @@ impl Fleet {
         self.board.alert("disk", notice.clone());
         self.board.change(|status| status.disk_pressure_notice = notice);
         admission.admitted
+    }
+
+    /// The disk that the next step of each idle runner outside its VMs is going to take: its VM is cloned only then, so the
+    /// free disk does not show it yet. `unclonedOutsideDiskGB` in Swift, which asks Tart what is there already.
+    fn disk_of_coming_steps_gb(&self) -> i64 {
+        let records = self.store.all().into_iter();
+        let waiting = records.filter(|record| {
+            let is_idle = record.phase.is_active() && record.phase != VmPhase::Busy;
+            is_idle && is_outside(record) && runtime_of(record) == RuntimeId::Tart
+        });
+        waiting.map(|record| self.parts.settings.pool_of(&record).disk_gb).sum()
     }
 
     /// The record of a new instance, with a name of its own.

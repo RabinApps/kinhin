@@ -343,8 +343,11 @@ fn strict_refuses_a_widened_pool_alone() {
         record
     };
     let (fleet, one, known) = refusals(&widened);
-    assert!(one.refuse_pool("main", Some("big")) && !one.refuse_pool("main", Some("linux")));
-    assert!(!one.refuse_pool("main", None) && !one.refuse_all_of("main"));
+    assert!(
+        one.refuse_in("main", RuntimeId::AppleContainer, Some("big"))
+            && !one.refuse_in("main", RuntimeId::AppleContainer, Some("linux"))
+    );
+    assert!(!one.refuse_in("main", RuntimeId::AppleContainer, None) && !one.refuse_all_of("main"));
     assert_eq!(one.closed_pools().into_iter().collect::<Vec<_>>(), ["big"]);
     let (key, why) = &known.entries[0];
     assert_eq!(known.entries.len(), 1);
@@ -368,7 +371,7 @@ fn strict_refuses_a_widened_pool_alone() {
     assert!(known.accounts[0].reason.contains("docker: true"), "{known:?}");
 
     let (_, shared, known) = refusals(&format!("{widened}isolation: shared"));
-    assert!(!shared.refuse_pool("main", Some("big")) && known.entries.is_empty());
+    assert!(!shared.refuse_in("main", RuntimeId::AppleContainer, Some("big")) && known.entries.is_empty());
     assert!(shared.closed_pools().is_empty());
 }
 
@@ -388,17 +391,6 @@ fn a_strict_container_serves_an_old_server() {
         .map(|(key, _)| key)
         .collect();
     assert_eq!(keys, ["accounts.main on host"]);
-
-    // Nothing here keeps a runner outside an Apple container.
-    let bitbucket = format!("accounts: [{{name: main, forge: bitbucket, scope: acme/ci}}]\n{PLAIN}");
-    let known = settings(&bitbucket).strict_refusals(|_| false);
-    assert_eq!(known.entries.len(), 1);
-    assert!(
-        known.accounts[0]
-            .reason
-            .contains("cannot keep for an Apple container yet"),
-        "{known:?}"
-    );
 }
 
 #[test]
@@ -607,6 +599,112 @@ fn what_vms_cannot_do_yet_is_refused_by_name() {
     assert!(load(own).is_ok());
 }
 
+/// `OutsideRunnersConfigTests` and `OutsideRunnerLinuxImageTests`: where the runner of an account stays outside, by what the
+/// images and pools are.
+#[test]
+fn a_runner_outside_gets_the_vms_and_containers_that_fit_it() {
+    use RuntimeId::{AppleContainer, Host, Tart};
+    const UBUNTU: &str = "ghcr.io/cirruslabs/ubuntu:latest";
+    const MACOS: &str = "ghcr.io/cirruslabs/macos-tahoe-base:latest";
+    let linux = |labels: &str| format!("images: [{{name: tux, base_image: '{UBUNTU}', labels: [{labels}]}}]\n");
+    let mac = |labels: &str| format!("images: [{{name: mac, base_image: '{MACOS}', labels: [{labels}]}}]\n");
+    let own = "images: [{name: own, base_image: my-vm, labels: [linux]}]\n";
+    let with = |containers: &str, more: &str| format!("container: {{image: ci{containers}}}\n{more}");
+    let both = |containers: &str| with(containers, "runtimes: {default: tart}");
+    let alone = with("", "runtimes: {default: appleContainer, tart: {enabled: false}}");
+    // The runtimes that take none of its jobs, the images that take none, and what the user is told.
+    for (more, on, images, told) in [
+        (String::new(), &[Host][..], &[][..], &[][..]),
+        (linux("tux, linux"), &[Host], &[], &[]),
+        (linux("tux"), &[Host], &["tux"], &["accounts.main on image tux"]),
+        (mac("mac"), &[Host], &[], &[]),
+        (mac("linux"), &[Host], &["mac"], &["accounts.main on image mac"]),
+        // Nobody can tell what is in it, so its labels are believed until a VM runs.
+        (own.to_owned(), &[Host], &[], &[]),
+        // The only image there is.
+        (
+            "image_labels: [linux]".to_owned(),
+            &[Tart, Host],
+            &[""],
+            &["accounts.main"],
+        ),
+        (both(""), &[Host], &[], &[]),
+        (alone, &[Host], &[], &[]),
+        (
+            format!("{}\nimage_labels: [linux]", both("")),
+            &[Tart, Host],
+            &[""],
+            &["accounts.main on image base"],
+        ),
+        // Strict starts nothing in such a pool, whichever account asks.
+        (
+            both(", docker: {cache: false}"),
+            &[AppleContainer, Host],
+            &[],
+            &["container"],
+        ),
+    ] {
+        let more = format!("accounts: [{{name: main, forge: bitbucket, scope: acme/ci}}]\nimage: base\n{more}");
+        let settings = settings(&more);
+        let refusals = settings.refusals(|_| OneJob::Held);
+        let refused = [Tart, AppleContainer, Host].map(|runtime| (runtime, refusals.refuse("main", runtime)));
+        let refused: Vec<_> = refused.into_iter().filter_map(|(on, is)| is.then_some(on)).collect();
+        assert_eq!(refused, on, "{more}");
+        assert!(refusals.outside_images()["main"].iter().eq(images), "{more}");
+        for pool in settings.pools.on(Tart) {
+            let name = pool.vm_name();
+            let is_refused = on.contains(&Tart) || images.contains(&name.unwrap_or_default());
+            assert_eq!(refusals.refuse_in("main", Tart, name), is_refused, "{more}");
+            assert_eq!(refusals.refuse_everyone_in(Tart, name), is_refused, "{more}");
+        }
+        let known = settings.strict_refusals(|_| false);
+        let entries: Vec<_> = known.entries.iter().map(|(key, _)| key.as_str()).collect();
+        assert_eq!(entries, told, "{more}");
+        let is_whole = told == ["accounts.main"];
+        assert_eq!(known.accounts.len(), usize::from(is_whole), "{more}");
+    }
+
+    let nothing = with(
+        ", docker: {cache: false}",
+        "runtimes: {default: appleContainer, tart: {enabled: false}}",
+    );
+    let bitbucket = "accounts: [{name: main, forge: bitbucket, scope: acme/ci}]\n";
+    let known = settings(&format!("{bitbucket}{nothing}")).strict_refusals(|_| false);
+    assert!(
+        known.accounts[0].reason.contains("this fleet has no Tart pool"),
+        "{known:?}"
+    );
+    let labels = settings(&format!("{bitbucket}{}", linux("tux"))).strict_refusals(|_| false);
+    assert_eq!(
+        labels.entries[0].1,
+        "isolation: strict refuses this: this Tart image is Linux without a linux label, or macOS with one, so its \
+         Bitbucket runner would take steps meant for the other system. Give a Linux image (or its pool) a linux label and \
+         a macOS one none, or set isolation: shared (docs/isolation.md)"
+    );
+}
+
+/// What Tart says of an image counts more than its name, and an account's own labels count too.
+#[test]
+fn an_image_is_what_tart_says_it_is() {
+    let bitbucket = |labels: &str| {
+        let account = format!("accounts: [{{name: main, forge: bitbucket, scope: acme/ci, labels: [{labels}]}}]");
+        settings(&format!("{account}\nimage: own\nbase_image: my-vm"))
+    };
+    for (labels, system, is_refused) in [
+        ("ci", None, false),
+        ("ci", Some(HostOs::MacOs), false),
+        ("ci", Some(HostOs::Linux), true),
+        ("linux", None, false),
+        ("linux", Some(HostOs::MacOs), true),
+        ("linux", Some(HostOs::Linux), false),
+    ] {
+        let mut systems = Systems::default();
+        systems.set("own", system);
+        let refusals = bitbucket(labels).refusals_with(&systems, |_| OneJob::Held);
+        assert_eq!(refusals.refuse_all_of("main"), is_refused, "{labels} {system:?}");
+    }
+}
+
 /// `StrictRefusalTests` for `oneJobServerInVM`, and `IsolationStampTests` for `softnet`.
 #[test]
 fn a_vm_is_not_a_place_for_every_strict_job() {
@@ -626,13 +724,6 @@ fn a_vm_is_not_a_place_for_every_strict_job() {
     let alone = settings("").refusals(|_| OneJob::Missing);
     assert!(alone.refuse_all_of("main"));
     assert!(!settings("").refusals(|_| OneJob::Held).refuse("main", Tart));
-
-    let bitbucket = "accounts: [{name: main, forge: bitbucket, scope: acme/ci}]\nimage: base";
-    let known = settings(bitbucket).strict_refusals(|_| false);
-    assert!(
-        known.accounts[0].reason.contains("cannot keep for a Tart VM yet"),
-        "{known:?}"
-    );
 
     let created = Timestamp::from_unix_seconds(1_797_000_000.0).unwrap();
     let stamped = |more: &str| {
