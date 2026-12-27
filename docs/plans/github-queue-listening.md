@@ -1,13 +1,15 @@
 # Plan: learn about queued GitHub jobs with fewer requests
 
-> **Status:** research from 2026-12-25, nothing built. The limits that users meet are in
-> [How scaling works](../scaling.md#what-polling-github-costs). The code was read on `develop` at `82ee283c`.
+> **Status:** research from 2026-12-25. The finished-runner search is bounded since `48e3f4e2` (2026-12-25), after
+> beta 10; nothing else is built. The limits that users meet are in
+> [How scaling works](../scaling.md#what-polling-github-costs). The rest of the code was read on `develop` at `82ee283c`.
 
 ## Summary
 
 - The poll is expensive, but it is probably not the main reason a busy fleet runs out of requests. A search for finished
-  runners (`runnersFinished`) can cost over 200 requests, and it repeats about every second while a runner is missing.
-- **Now:** bound that search, then read each list once per poll and once per token.
+  runners (`runnersFinished`) could cost over 200 requests, and in beta 10 it repeats about every second while a runner is
+  missing. **Fixed on `develop`**, but the effect on a real budget is not measured yet.
+- **Now:** read each list once per poll and once per token.
 - **Next:** make scale sets the recommended way to listen on GitHub. GitHub pushes the demand over an outgoing
   connection, so no public address is needed.
 - **Later, if needed:** GitHub App sign-in for a separate budget, and webhooks as a hint to poll now.
@@ -68,7 +70,7 @@ accounts.
 | --- | --- | --- |
 | Runner list | While an instance is watched, at most every 5 s per account | Up to 720 an hour per 100 runners; 304 if no runner changed |
 | Registration token | First runner, then about hourly per account | 1 POST |
-| **Finished-runner search** | Once when an instance's runners are gone, and on each pass of the 1 s watch while a runner was never listed | See below |
+| **Finished-runner search** | Once when an instance's runners are gone, and about 7 times in 5 minutes while a runner was never listed (beta 10: on each pass of the 1 s watch) | See below |
 | Job result | After a job | 1 to 8 |
 | Clean-up | Each delete | 1 runner list per attached account, plus 1 DELETE per leftover runner |
 | Orphan sweep | Every 2 minutes | 1 runner list per account |
@@ -79,25 +81,40 @@ The ETA uses kinhin's own history and sends nothing.
 
 ### The finished-runner search
 
-`GitHubClient.runnersFinished` reads every in-progress run, then every **completed** run, and then the jobs of the first 20
-runs. It uses only 20 runs, but it follows the completed list to its end first. GitHub returns at most 1,000 runs for a
-status ([workflow runs](https://docs.github.com/en/rest/actions/workflow-runs)), which is up to 11 requests per repository.
+A runner can take a short job and be gone between two reads of the runner list. `GitHubClient.runnersFinished` looks for
+such a job in the newest 20 runs.
 
-| Scope | Requests per search |
-| --- | --- |
-| Repository | 3 to 32 |
-| Organization, 20 repositories | about 41 to 260 |
+| Scope | Requests per search, beta 10 | Now |
+| --- | --- | --- |
+| Repository | 3 to 32 | 3 to 22 |
+| Organization, 20 repositories | about 41 to 260 | about 41 to 60 |
 
-- `awaitRunnerExit` repeats it on every pass while a runner has not been listed. A runner that never registers is watched
+More than 100 in-progress runs in one repository add a request per extra 100.
+
+**In beta 10** the search arrived with `1e473756` (2026-12-18) and had these problems:
+
+- It followed the list of completed runs to its end, although it used only 20. GitHub returns at most 1,000 runs for a
+  status ([workflow runs](https://docs.github.com/en/rest/actions/workflow-runs)), which is 10 pages per repository.
+- `awaitRunnerExit` repeated it on every pass while a runner had not been listed. A runner that never registers is watched
   for `vm_boot_timeout` (300 s by default).
-- The large pages push the poll's own ETags out of the cache, so the next poll pays in full.
-- It does not check the remaining budget.
-- In an organization the first 20 runs mostly belong to the most recently pushed repository, so a job elsewhere is often
-  not found, after paying for the whole search.
+- The large pages pushed the poll's own ETags out of the cache, so the next poll paid in full.
+- It did not check the remaining budget.
+- In an organization the first 20 runs mostly belonged to the most recently pushed repository, so a job elsewhere was
+  often not found, after paying for the whole search.
 
-It arrived with `1e473756` (2026-12-18) and is in beta 10.
+**Since `48e3f4e2`:**
+
+- It reads one page with the 20 newest completed runs of each repository, and looks at the newest of all of them.
+- `FinishedLookupPace` waits 10 s before the first search, then twice as long each time up to 60 s, and searches once more
+  before the runner is given up on. That is about 7 searches in 300 s, so at most about 420 requests for a runner that
+  never registers in an organization with 20 repositories.
+- It is skipped while the budget is low.
+
+In-progress runs still come first, so 20 or more of them leave no room for completed ones.
 
 ## Why 5,000 requests last 10 to 40 minutes
+
+This section is about beta 10, before the search was bounded.
 
 **Proven by the code:** the costs above. At 60 requests a search, 5,000 are gone after 83 searches; at 260, after 19.
 
@@ -109,10 +126,13 @@ It arrived with `1e473756` (2026-12-18) and is in beta 10.
   sends at most 284 per poll for the queue, so about half or more would have to be paid every time.
 - In 10 of those 11 hours at least one runner had never registered. The busy hour that did not run low had none.
 - Only 7 to 23 jobs finished per hour, so the number of jobs does not explain it.
+- Polling every 60 s did not help enough. In the six hours read afterwards, the budget ran low 10 to 23 minutes after each
+  reset, and each time a runner had not registered shortly before.
 
 **Not proven:** requests were not counted by URL. The poll adds a real share, and one hour ran low with no
 registration timeout. Anything else signed in as the same user, such as `gh`, also spends it. Confidence that the search
-is the largest part: high, but not certain. Counting requests by path for one hour would settle it.
+is the largest part: high, but not certain. The same fleet with the bounded search, or counting requests by path for one
+hour, would settle it.
 `kinhin.forge.requests` counts only by forge and status class today.
 
 ## GitHub's limits
@@ -202,7 +222,7 @@ shutting down.
 
 | Change | Today | Saves | Work |
 | --- | --- | --- | --- |
-| Bound the finished-runner search: one page of 20 completed runs per repository, back off while a runner is missing, skip it on a low budget | Not done | Probably most of the waste | Small |
+| Bound the finished-runner search: one page of 20 completed runs per repository, back off while a runner is missing, skip it on a low budget | Done in `48e3f4e2`, after beta 10 | Probably most of the waste | |
 | Read runs and jobs once per pass for both the queue and the running jobs | Not done; the second read is often a 304 | Half of the requests sent | Small |
 | Share ETags, lists in flight and rate limit between accounts with the same host and token | Not done | Up to half, where scopes overlap | Medium |
 | Pace by the budget left and the time to the reset, and keep a reserve for clean-up | Slows at 25% and 10% only | No more dead time | Small |
@@ -215,9 +235,9 @@ shutting down.
 ## Recommendation
 
 1. **Now, in the config:** `poll_interval: 60` cuts the poll's share to a third. It does not touch the search or the runner
-   list, so it may not be enough. Remove a repository account that its organization account already covers, unless the
-   repository falls outside the 20. Find out why runners do not register.
-2. **Now, in the code:** the first two rows above, then the shared answers and the request count.
+   list, and with beta 10 it was not enough for the fleet above. Remove a repository account that its organization account
+   already covers, unless the repository falls outside the 20. Find out why runners do not register.
+2. **Now, in the code:** the second row above, then the shared answers and the request count. The first row is done.
 3. **Next:** finish scale sets: drop the `runningJobs()` read, test several labels on github.com, then recommend them for
    GitHub and keep polling as the fallback.
 4. **Later:** GitHub App sign-in. Build webhooks only for users who cannot change `runs-on` and need a start within seconds.
@@ -228,5 +248,4 @@ Read on `feat/rust-rewrite` at `e8f51b00`. It polls the same way: the same two r
 cache of 256 answers and 8 MB per account, the same slowdown, and nothing shared between accounts.
 
 It differs in one way: every run list is one page. A finished-runner search therefore costs at most 60 requests on an
-organization with 20 repositories, and 22 on a repository. It still repeats on every look while a runner is missing, so the
-back-off and the budget check are needed there too.
+organization with 20 repositories, and 22 on a repository. It has the same back-off and budget check since `026ee22b`.
