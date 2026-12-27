@@ -105,10 +105,8 @@ impl Fleet {
             admitted.map_err(|error| error.to_string())
         });
         // Nothing starts without an answer: the room may be taken.
-        let why = match asked
-            .await
-            .unwrap_or_else(|| Err("the instance ledger broke down".to_owned()))
-        {
+        let broke_down = Err("the instance ledger broke down".to_owned());
+        let why = match asked.await.unwrap_or(broke_down) {
             Ok(None) => return true,
             Ok(Some(blockage)) => blockage.explanation(self.parts.settings.os),
             Err(problem) => problem,
