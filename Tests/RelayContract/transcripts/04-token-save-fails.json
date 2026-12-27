@@ -1,0 +1,86 @@
+{
+  "about": "A token that can't be saved is not acknowledged, and the stream goes on.",
+  "setup": {
+    "failSave": true
+  },
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": "*"
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "token",
+            "token": "tok-2"
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "paused",
+            "paused": true,
+            "by": "Sam",
+            "message": "Sam paused this machine."
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "expect": {
+        "paused": true,
+        "pausedBy": "Sam",
+        "saved": []
+      }
+    }
+  ]
+}

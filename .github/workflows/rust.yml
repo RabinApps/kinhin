@@ -19,6 +19,7 @@ on:
       - "docs/schema/**"
       - "Tests/Contract/**"
       - "Tests/Fixtures/**"
+      - "Tests/RelayContract/**"
       - ".github/workflows/rust.yml"
   pull_request:
     paths:
@@ -34,6 +35,7 @@ on:
       - "docs/schema/**"
       - "Tests/Contract/**"
       - "Tests/Fixtures/**"
+      - "Tests/RelayContract/**"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
 

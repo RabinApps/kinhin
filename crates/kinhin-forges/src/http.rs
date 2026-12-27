@@ -18,14 +18,14 @@ use kinhin_core::clock::Clock;
 use kinhin_core::log::Log;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::Timestamp;
-use reqwest::Client;
 use reqwest::redirect::Policy;
+use reqwest::{Client, Method, RequestBuilder, Url};
 
 use crate::Error;
 
 pub use pacer::{Pacer, SystemPacer};
 pub(crate) use style::Style;
-pub(crate) use transport::{Answer, Call, MAX_RESPONSE_BYTES, Transport};
+pub(crate) use transport::{Answer, Call, MAX_RESPONSE_BYTES, Transport, answer};
 
 /// How long a server may stay silent.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -101,6 +101,11 @@ impl ForgeHttp {
                 patient,
                 services,
             })
+    }
+
+    /// A request for a client that reads the statuses itself.
+    pub(crate) fn request(&self, method: Method, url: Url) -> RequestBuilder {
+        self.client.request(method, url)
     }
 
     pub(crate) const fn services(&self) -> &Services {
