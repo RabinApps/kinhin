@@ -14,7 +14,7 @@
         |                neither knows a widget or a word
      client/             one client per area, each in two versions: the daemon and one in memory
         |
-      rpc/               socket, framing, deadlines, failures
+      rpc/               socket or relay, framing, deadlines, failures
         |
   schema/, kinhin_schema types: written by hand until the daemon has the method, then generated
 
@@ -24,7 +24,7 @@
 | Layer | May import | Holds |
 |---|---|---|
 | `schema/` | nothing | Types of the RPC methods that the daemon does not have yet. When a method lands, its types move to the generated `kinhin_schema` |
-| `rpc/` | nothing | One call over the socket. Every way it can fail is an `RpcFailure` type |
+| `rpc/` | nothing | One call to the daemon: over its socket, or on Windows through the CLI (`relay_channel.dart`). Every way it can fail is an `RpcFailure` type |
 | `client/` | `desktop`, `rpc`, `schema` | `KinhinClient`: the fleet's calls, and one client for each other area (`client.tasks`, `client.config`). `LocalDaemon` does what no daemon can, with the CLI in the bundle. `fake/` has them in memory, where actions really change things |
 | `models/` | `schema` | Pure functions from an answer to what a page shows (`FleetOverview`), and drafts of a form with their checks |
 | `state/` | `client`, `models`, `rpc`, `schema` | `LiveController` and its subclasses, `Poller`, `JobsController`, `ShellModel` (where the user is) |

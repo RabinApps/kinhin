@@ -14,9 +14,8 @@ import 'desktop/system_desktop.dart';
 import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
 import 'models/app_version.dart';
+import 'rpc/rpc_channel.dart';
 import 'rpc/rpc_failure.dart';
-import 'rpc/socket_channel.dart';
-import 'rpc/support_directory.dart';
 import 'state/accounts_controller.dart';
 import 'state/app_log.dart';
 import 'state/app_preferences.dart';
@@ -63,15 +62,14 @@ import 'ui/system/window_host.dart';
 import 'ui/theme/theme.dart';
 import 'ui/tray/tray_host.dart';
 
-/// The client for this run: the daemon, or with `KINHIN_DEMO` a fleet in memory. That is any name in [DemoFleet],
+/// The client for this run: the daemon on [channel], or with `KINHIN_DEMO` a fleet in memory. That is any name in [DemoFleet],
 /// `launch`, or the path of a script that ends in `.json`; `KINHIN_DEMO_ORIGIN` (seconds since 1970) says when a script
 /// starts. Only a debug build ([allowDemo]) has demos.
 ///
 /// A demo that cannot be shown leads to no daemon at all: somebody who wants a demo must not act on the real fleet.
 KinhinClient chooseClient({
-  required HostOs os,
+  required RpcChannel channel,
   required Map<String, String> environment,
-  required String workingDirectory,
   required bool allowDemo,
   AppLog? log,
 }) {
@@ -88,9 +86,7 @@ KinhinClient chooseClient({
     }
   }
   if (demo.isNotEmpty) log?.warn('app', 'only a debug build has demos: KINHIN_DEMO is ignored');
-  return RpcKinhinClient(
-    SocketChannel(daemonSocketPath(os: os, environment: environment, workingDirectory: workingDirectory)),
-  );
+  return RpcKinhinClient(channel);
 }
 
 KinhinClient _demoClient(String demo, Map<String, String> environment) {

@@ -7,6 +7,7 @@ mod containers;
 mod doorway;
 mod limits;
 mod lock;
+mod relay;
 mod running;
 mod shutdown;
 #[cfg(unix)]

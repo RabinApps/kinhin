@@ -212,3 +212,10 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 
 - **An instance forgets its job and starts to be removed in one step.** Before, a late answer of the forge could come in between, and the app showed a job that
   had ended until the instance was gone. A test that failed once on GitHub's Linux machine showed it.
+
+### 2026-12-27: the Windows app talks to its daemon
+
+- **The app on Windows reaches the daemon.** Until now it looked for a Unix socket while the daemon served a named pipe, so it never showed a real fleet. The app now
+  starts the `kinhin.exe` in its bundle, which carries the calls and already knew how to check that the pipe is the user's own.
+- *Learned:* the package test had started the app and the daemon side by side since the first MSI and asked only the CLI whether the daemon answers. It now also asks the app's log.
+- *Not tried yet:* by hand on a real Windows PC. The [test plan](macos-windows-test-plan.md) has the steps, W19 to W21 and W42 to W48.

@@ -42,6 +42,7 @@
 //! | `dispatch` | Runs calls: reads at once, changes in order, each with a time limit |
 //! | `server` | Accepts connections and shuts down |
 //! | `client` | Calls a daemon |
+//! | `relay` | Carries the calls of the app to the daemon on Windows |
 //! | `lock` | Lets one daemon run per support directory |
 //! | `workshop` | Turns the config file into an engine |
 //! | `service` | Carries out calls with that engine, or says why there is none |
@@ -84,6 +85,7 @@ mod healing;
 mod installed;
 mod lock;
 mod machine_jobs;
+mod relay;
 mod reset;
 mod run;
 mod server;
@@ -121,6 +123,7 @@ pub use installed::{
 };
 pub use lock::DaemonLock;
 pub use machine_jobs::{JobOutput, SandboxPart};
+pub use relay::{RELAY_ARGUMENT, relay};
 pub use reset::{RESET_WORD, Reset, ResetError, ResetPlan, ResetReport, ResetScope, UsersUninstall};
 pub use run::{Daemon, Doorway, SocketDoorway, Terminal, TerminalError};
 pub use server::{Limits, Server, Stopped};

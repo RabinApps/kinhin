@@ -290,11 +290,10 @@ stop or delete still completes in the daemon.
 | OS | Plan |
 |---|---|
 | macOS, Linux | The Unix socket `daemon.sock`, straight from `dart:io` |
-| Windows | **Open.** The Rust daemon serves a [named pipe](../../rpc-protocol.md#the-named-pipe-on-windows). Proposed before that: the same Unix socket. Dart supports `AF_UNIX` on Windows since [3.11](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md); current stable Flutter (3.50.4) ships Dart 3.14.4 |
+| Windows | The CLI in the app's bundle [carries the calls](../../rpc-protocol.md#the-relay-of-the-app) to the daemon's [named pipe](../../rpc-protocol.md#the-named-pipe-on-windows) |
 
-[14](14-windows-host.md) plans a named pipe, and [R10](research/R10-all-dart.md) says `dart:io` has no Unix sockets on Windows. The changelog says otherwise (Dart's API page still
-has the old text). Neither has been run on Windows here. A named pipe would need hand-written Win32 calls in the app. R6 must settle how the daemon checks
-that the caller is the same user, before this replaces the pipe.
+Dart supports Unix sockets on Windows since [3.11](https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md), but nothing there tells either side who the other is. A named pipe tells it, and would need
+hand-written Win32 calls in the app. The CLI has that code and its tests already.
 
 On macOS, Flutter's app template turns the App Sandbox on. It must be off, as in the SwiftUI app, or the app cannot reach the socket or run the CLI.
 

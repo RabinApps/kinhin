@@ -79,6 +79,12 @@ function Launch($program, $arguments) {
     (Start-Process $program -PassThru @options).Id
 }
 function Lives($id) { $null -ne (Get-Process -Id $id -ErrorAction SilentlyContinue) }
+# Whether the app says in its log that it reached the daemon, `$times` times so far.
+function Attached($times) {
+    @(Select-String -SimpleMatch 'attached to the daemon' "$data\logs\kinhin-app.log" -ErrorAction SilentlyContinue).Count -ge $times
+}
+# The kinhin.exe that carries the calls of the app.
+function Relays { @(Get-CimInstance Win32_Process -Filter "Name = 'kinhin.exe'" | Where-Object { $_.CommandLine -like '*__app-relay*' }) }
 # The task that starts the daemon when this user logs on.
 function DaemonTask { Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'kinhin-daemon-*' } }
 function Answers { (Run-Kinhin @('status', '--json')) -match '"daemonRunning": true' }
@@ -122,7 +128,12 @@ try {
     Check (Lives $appId) 'the app ended by itself'
     $log = "$data\logs\kinhin-app.log"
     Check ((Test-Path $log) -and (Select-String -Quiet 'the app starts' $log)) 'the app did not get to its start'
-    Ok 'the app and the daemon run'
+    for ($i = 0; $i -lt 30 -and -not (Attached 1); $i++) { Start-Sleep -Seconds 1 }
+    Check (Attached 1) "the app does not reach the daemon: $(Get-Content $log -Tail 20 | Out-String)"
+    $relay = Relays
+    Check ($relay.Count -eq 1 -and $relay[0].ParentProcessId -eq $appId) "the app has $($relay.Count) relays, not one of its own"
+    Check ((Get-Process -Id $relay[0].ProcessId).MainWindowHandle -eq 0) 'the relay has a window'
+    Ok 'the app and the daemon run, and talk'
     # The installer cannot set aside a file that does not let itself be renamed: it leaves a copy behind.
     $locked = @(Get-ChildItem -File "$app\data\flutter_assets\assets\icons" | Where-Object {
             try { Rename-Item $_.FullName "$($_.Name).moved" } catch { return $true }
@@ -162,6 +173,8 @@ try {
     Ok 'the app of the new version runs'
     Stop-Process -Id $appId -Force
     Start-Sleep -Seconds 2
+    Check ((Relays).Count -eq 0) 'a relay outlived its app'
+    Ok 'the relay ends with the app, also when that is killed'
 
     $said = Run-Kinhin @('daemon', 'install')
     Check ($LASTEXITCODE -eq 0) "the daemon was not installed: $said"

@@ -40,7 +40,8 @@ Dependencies point down only. CI fails on an edge that is not in this table (`ca
 Notes:
 
 - **One binary.** `kinhin start` with no daemon runs the engine in its own process, and `kinhin daemon` is a subcommand, so the CLI links the engine.
-  The same binary serves the hidden commands `__outside-runner`, `__outside-runner-relay`, `__outside-runner-exec` and `__host-runner`.
+  The same binary serves the hidden commands `__outside-runner`, `__outside-runner-relay`, `__outside-runner-exec`, `__host-runner`, and
+  `__app-relay` for the [app on Windows](../../rpc-protocol.md#the-relay-of-the-app).
 - **The traits sit in `kinhin-domain`** so `kinhin-forges` and `kinhin-runtimes` never depend on each other.
 - **Fleet does not depend on features.** Where Swift's engine calls setup, cache, benchmarks or tasks, Rust takes a trait object at construction, as
   `HealingHostActions` and `FleetEngine.Dependencies` already do.
