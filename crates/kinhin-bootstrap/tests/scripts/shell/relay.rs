@@ -4,6 +4,7 @@ use kinhin_bootstrap::{runner_process_from_output, runner_process_script};
 use kinhin_domain::{RegistrationGuest, RunnerProcess};
 
 use super::*;
+use crate::relay::relay;
 
 /// Runs until it is told to end, with the status `$KH_STATUS`.
 const RUN: &str = r#"#!/bin/bash
@@ -13,13 +14,6 @@ printf '%s' "$ACTIONS_RUNNER_INPUT_JITCONFIG" > config
 while [ -d "$KH_ROOT" ] && [ ! -e "$KH_ROOT/done" ]; do sleep 0.01; done
 exit "${KH_STATUS:-0}"
 "#;
-
-fn relay() -> Case {
-    Case {
-        forge: ForgeId::KinhinRelay,
-        ..Case::scale_set()
-    }
-}
 
 /// The script of `case`, and the one that asks for its runner before and after that ends.
 fn script(guest: &Guest, case: &Case, kind: RegistrationGuest) -> String {
@@ -106,25 +100,4 @@ fn a_runner_that_left_no_status_is_gone() {
             "{pid:?}"
         );
     }
-}
-
-#[test]
-fn only_what_the_script_prints_is_understood() {
-    for (output, expected) in [
-        ("running\n", Some(RunnerProcess::Running)),
-        ("exited 143\n", Some(RunnerProcess::Exited(Some(143)))),
-        // The disk was full, or it is being written.
-        ("exited \n", Some(RunnerProcess::Exited(None))),
-        ("gone", Some(RunnerProcess::Gone)),
-        ("", None),
-        ("command not found", None),
-    ] {
-        assert_eq!(runner_process_from_output(output), expected, "{output:?}");
-    }
-}
-
-#[test]
-fn a_runner_without_a_config_is_refused() {
-    let case = Case { runners: 2, ..relay() };
-    assert!(case.build(RegistrationGuest::LinuxContainer).is_err());
 }

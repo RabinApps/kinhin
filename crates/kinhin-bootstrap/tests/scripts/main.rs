@@ -9,6 +9,7 @@
 
 mod golden;
 mod host;
+mod relay;
 mod request;
 #[cfg(unix)]
 mod shell;
