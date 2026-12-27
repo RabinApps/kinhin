@@ -262,3 +262,9 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **Every state file has a sample that both engines read**: tokens, scale sets, the marker of a one-job runner, and the files of an outside runner.
 - **The app says in its eight languages what it noticed about a file or folder** when it proposes a task. Until now these warnings were always in the daemon's English. The new texts are machine-made.
 - *Not tried yet:* on a real Mac or Windows PC.
+
+### 2026-12-27: the contract suite on a Mac
+
+- **The contract suite's first full run with the Rust daemon on a Mac waited in vain for its fleet** ([PR 356](https://github.com/RabinApps/kinhin/pull/356) had been tried on Linux only). The test setup was
+  wrong, not the daemon: the stand-in Tart had no base image, no VM of the default size fits on GitHub's Macs, and the queued jobs asked for a label that no runner has.
+- *Learned:* a wait that runs out has to say what the daemon said. The suite now prints its last status and its log, which showed all three causes.
