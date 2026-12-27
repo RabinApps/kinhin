@@ -190,6 +190,47 @@ fn sharing_can_be_accepted_and_some_forges_keep_runners_apart() {
     ]);
 }
 
+// Swift: DoctorReportTests, for `sharedCacheWritable`.
+#[test]
+fn only_an_unisolated_project_writes_the_shared_cache_itself() {
+    let project = "projects: [{pattern: 'acme/*', share_cache: true}, {pattern: acme/web";
+    let route = "runtimes: {routes: [{pattern: 'acme/web', runtime: tart, isolation: none}]}";
+    for (text, expected) in [
+        (format!("{project}}}]"), false),
+        (format!("isolation: none\n{project}}}]"), true),
+        (
+            format!("isolation: shared\n{project}, share_cache: true, isolation: none}}]"),
+            true,
+        ),
+        (format!("{project}, isolation: none}}]"), false),
+        // The route of a repository says more than its project.
+        (
+            format!("{project}, share_cache: true, isolation: shared}}]\n{route}"),
+            true,
+        ),
+    ] {
+        assert_eq!(config(&text).has_writable_shared_cache(), expected, "{text}");
+    }
+}
+
+// Swift: DoctorReportTests, for `sharedGuestsWithoutRunnerUsers`.
+#[test]
+fn accounts_that_share_an_instance_without_users_of_their_own_are_exposed() {
+    let accounts = "accounts: [{name: gh, forge: github, scope: acme/api}, {name: bb, forge: bitbucket, scope: a/b}]";
+    for (more, most, names) in [
+        ("isolation: shared\nrunners_per_vm: 3", 3, &["bb"][..]),
+        ("isolation: shared\nrunners_per_vm: 1", 1, &[]),
+        ("isolation: shared", 1, &[]),
+        ("isolation: shared\nrunners_per_vm: 3\nrunner_sandbox: true", 3, &[]),
+        // One strict runner next to an account that cannot share its VM holds all of them at one.
+        ("isolation: strict\nrunners_per_vm: 3", 1, &[]),
+    ] {
+        let config = config(&format!("{accounts}\n{more}"));
+        let exposed: Vec<_> = config.exposed_accounts().map(|account| account.name.as_str()).collect();
+        assert_eq!((config.most_runners(), exposed.as_slice()), (most, names), "{more}");
+    }
+}
+
 /// The notes about a config that names its image.
 fn notes(text: &str) -> Vec<String> {
     let os = kinhin_domain::HostOs::MacOs;

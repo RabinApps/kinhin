@@ -712,6 +712,55 @@ async fn a_forge_lists_what_a_token_sees() {
     assert_eq!(ask().await, Ok(Some(vec!["acme/api".to_owned()])));
 }
 
+/// This machine reads the service where the install puts it, and the `PATH` that it was given.
+#[tokio::test]
+async fn the_doctor_reads_how_kinhin_was_installed() {
+    let world = World::empty();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    let folder = world.folder.path();
+    let text = |path: &Path| path.display().to_string();
+    machine.environment = [
+        ("KINHIN_LAUNCH_AGENTS_DIR".to_owned(), text(&folder.join("agents"))),
+        ("XDG_CONFIG_HOME".to_owned(), text(folder)),
+    ]
+    .into();
+    let found = machine.examine_install().unwrap();
+    assert_eq!(
+        (found.path.as_str(), found.source.as_str()),
+        ("/opt/kinhin", "unmanaged")
+    );
+    assert_eq!((found.warnings, found.path_copies), (Vec::new(), None));
+
+    let bins = ["one", "two"].map(|name| folder.join(name));
+    for bin in &bins {
+        std::fs::create_dir(bin).unwrap();
+        install(bin, "kinhin");
+    }
+    machine.path = Some(std::env::join_paths(&bins).unwrap());
+    let agent = "<plist version=\"1.0\"><dict><key>ProgramArguments</key><array><string>/gone/kinhin</string></array></dict></plist>";
+    for (os, file, service) in [
+        (HostOs::MacOs, "agents/com.kinhin.daemon.plist", agent),
+        (
+            HostOs::Linux,
+            "systemd/user/kinhin.service",
+            "[Service]\nExecStart=\"/gone/kinhin\" daemon\n",
+        ),
+    ] {
+        let file = folder.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, service).unwrap();
+        machine.facts.os = os;
+        let found = machine.examine_install().unwrap();
+        assert_eq!(found.missing_daemon_binary.as_deref(), Some("/gone/kinhin"));
+        assert_eq!((found.path_copies.unwrap().len(), found.warnings.len()), (2, 2));
+    }
+    machine.facts.os = HostOs::Windows;
+    assert_eq!(machine.examine_install().unwrap().missing_daemon_binary, None);
+    machine.supervisor = PathBuf::new();
+    assert_eq!(machine.examine_install(), None);
+}
+
 /// The doctor's row about the task that starts the daemon, which only Windows has.
 #[tokio::test]
 async fn the_doctor_asks_windows_about_the_task() {

@@ -42,6 +42,33 @@ impl Config {
         route.and_then(|route| route.isolation).or_else(project)
     }
 
+    /// Whether some project with `share_cache` has `isolation: none`. Its jobs write the cache itself, which holds programs that
+    /// other jobs run; those of a looser mode get a copy, and strict ones get nothing.
+    #[must_use]
+    pub fn has_writable_shared_cache(&self) -> bool {
+        let mode = |project: &Project| self.repository_isolation(&project.pattern).or(self.fleet.isolation);
+        let mut projects = self.projects.iter();
+        projects.any(|project| project.share_cache && mode(project) == Some(IsolationMode::Off))
+    }
+
+    /// The most runners that any instance gets: `runners_per_vm`, or one where a strict runner could get a VM with one that
+    /// cannot share it.
+    #[must_use]
+    pub fn most_runners(&self) -> i64 {
+        let mut modes = self.accounts.iter().map(|account| self.required_isolation(account));
+        let is_held = modes.any(|mode| mode == IsolationMode::Strict)
+            && self.accounts.iter().any(|account| !account.can_share_strict_vm());
+        if is_held { 1 } else { self.fleet.runners_per_vm.max(1) }
+    }
+
+    /// The accounts whose runners share an instance and can read each other's credentials there: their forge does not keep
+    /// them apart, and neither does `runner_sandbox`.
+    pub fn exposed_accounts(&self) -> impl Iterator<Item = &Account> {
+        let is_shared = self.most_runners() > 1 && !self.guest.runner_sandbox;
+        let accounts = self.accounts.iter();
+        accounts.filter(move |account| is_shared && !account.forge.has_per_runner_users())
+    }
+
     /// Whether the config has a strict runner. Without accounts, only the fleet says.
     fn has_strict_runner(&self) -> bool {
         let fleet = self.fleet.isolation.unwrap_or(IsolationMode::Strict);

@@ -1,11 +1,11 @@
 import 'package:kinhin_schema/kinhin_schema.dart';
 
 /// What `kinhin doctor` finds on the daemon's machine, for the Health and Isolation panes: the daemon's [reply], and the
-/// parts that no daemon has in its reply yet. A part that is null does not apply to this machine, unless [skips] says
+/// part that no daemon has in its reply yet. A part that is null does not apply to this machine, unless [skips] says
 /// that nobody looked at it.
 final class DoctorReport {
   /// Creates the report.
-  const DoctorReport(this.reply, {this.sharing, this.registryCache});
+  const DoctorReport(this.reply, {this.registryCache});
 
   /// The daemon's answer to `doctor`. Its `ready` and `checks` say nothing about what [skips].
   final DoctorReply reply;
@@ -56,8 +56,15 @@ final class DoctorReport {
   /// Whether [check] is about a provision script of the config: `docker-provision-script`, or `image-provision-script-NAME`.
   static bool _isScript(DoctorReplyCheck check) => check.id.contains('-provision-script');
 
-  /// What jobs share. The rest of what weakens isolation is in [reply].
-  final SharingCheck? sharing;
+  /// What jobs share; null when an older daemon left it out. The rest of what weakens isolation is in [reply].
+  SharingCheck? get sharing => switch (reply.security) {
+    DoctorReplySecurity(
+      sharedCacheWritable: final cacheWritable?,
+      isolation: DoctorReplySecurityIsolation(sharedGuestsWithoutRunnerUsers: final guests?),
+    ) =>
+      SharingCheck(cacheWritable: cacheWritable, guests: guests),
+    _ => null,
+  };
 
   /// The cache of Docker Hub images; null when it is off.
   final RegistryCacheCheck? registryCache;
@@ -118,7 +125,7 @@ extension type const DoctorPart(String raw) {
 /// What jobs share.
 final class SharingCheck {
   /// Creates the check.
-  const SharingCheck({required this.cacheWritable, this.guests = const []});
+  const SharingCheck({required this.cacheWritable, required this.guests});
 
   /// Whether a job can write to the cache that all jobs read.
   final bool cacheWritable;

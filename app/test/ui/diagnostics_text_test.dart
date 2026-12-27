@@ -26,6 +26,7 @@ DoctorReply _reply({
   DoctorReplyImagePrune? prune,
   Map<String, int>? images,
   List<DoctorReplyStoragePath>? storage,
+  DoctorReplyInstall? install,
 }) => DoctorReply(
   auth: const DoctorReplyAuth(accounts: [], allGood: true, forges: []),
   blockedTasks: const [],
@@ -44,6 +45,7 @@ DoctorReply _reply({
   container: container,
   imagePrune: prune,
   imageTotalGb: images,
+  install: install,
   storage: storage == null ? null : DoctorReplyStorage(ok: storage.every((folder) => folder.ok), paths: storage),
 );
 
@@ -55,16 +57,20 @@ DoctorReplySecurity _security({
   bool? softnet,
   bool softnetRequired = false,
   bool softnetInstalled = true,
+  bool? cacheWritable,
+  List<String>? guests,
 }) => DoctorReplySecurity(
   insecureHttpAccounts: const [],
   isolation: DoctorReplySecurityIsolation(
     overrides: const {},
     runnerSandbox: runnerSandbox,
+    sharedGuestsWithoutRunnerUsers: guests,
     unisolated: const [],
     untrustedDefault: 'strict',
   ),
   ok: ok,
   refusedAccounts: refused,
+  sharedCacheWritable: cacheWritable,
   softnetEnabled: softnet,
   softnetRequired: softnet == null ? null : softnetRequired,
   softnetInstalled: softnet == null ? null : softnetInstalled,
@@ -382,13 +388,36 @@ void main() {
     expect(_row(rows, 'Runner sandbox'), 'ok | off');
     final open = t.isolationChecks(
       onMac: true,
-      DoctorReport(_reply(security: _security(runnerSandbox: true)), sharing: const SharingCheck(cacheWritable: true)),
+      DoctorReport(_reply(security: _security(runnerSandbox: true, cacheWritable: true, guests: const []))),
     );
     expect(_row(open, 'Sandbox engine'), 'ok | not checked — nothing in the config uses the sandbox');
     expect(_row(open, 'Shared guests'), 'ok | none');
     expect(_row(open, 'Unisolated routes and tasks'), 'ok | none');
     expect(_row(open, 'Shared toolchain cache'), 'bad | writable by jobs with isolation: none');
     expect(_row(open, 'Runner sandbox'), 'ok | on — each runner of a non-strict Linux guest is sandboxed');
+  });
+
+  test('what an older daemon does not say about sharing is not shown as fine', () {
+    for (final security in [_security(), _security(cacheWritable: false), _security(guests: const [])]) {
+      final rows = t.isolationChecks(DoctorReport(_reply(security: security)), onMac: true);
+      expect(_row(rows, 'Shared guests'), 'unknown | not checked by this daemon');
+      expect(_row(rows, 'Shared toolchain cache'), 'unknown | not checked by this daemon');
+      expect(_row(rows, 'Unisolated routes and tasks'), 'ok | none');
+    }
+  });
+
+  test('says how kinhin is installed, with what is wrong with that as advice', () {
+    DoctorReport report(List<String> warnings) => DoctorReport(
+      _reply(
+        install: DoctorReplyInstall(path: '/usr/bin/kinhin', source: 'deb', version: '1.2.3', warnings: warnings),
+      ),
+    );
+    expect(_row(health(report(const [])), 'Installation'), 'ok | 1.2.3 · deb / /usr/bin/kinhin');
+    expect(
+      _row(health(report(const ["the daemon's binary is gone", 'more than one kinhin'])), 'Installation'),
+      "ok | 1.2.3 · deb / /usr/bin/kinhin | the daemon's binary is gone\nmore than one kinhin",
+    );
+    expect(health(DoctorReport(_reply())).map((row) => row.title), isNot(contains('Installation')));
   });
 
   test('what the daemon does not check is not shown as fine', () {

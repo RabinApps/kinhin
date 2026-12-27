@@ -11,6 +11,7 @@ mod container;
 mod docker;
 mod hyperv;
 mod images;
+mod install;
 mod isolation;
 mod room;
 mod scripts;
@@ -24,8 +25,8 @@ use kinhin_domain::{HostArch, HostOs};
 use kinhin_fleet::PoolWithoutRoom;
 use kinhin_plan::scale::Budget;
 use kinhin_schema::rpc::{
-    DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplySandboxUser, DoctorReplySecurity, DoctorReplyTokenCheck,
-    DoctorReplyToolchainCache,
+    DoctorReply, DoctorReplyCheck, DoctorReplyHost, DoctorReplyInstall, DoctorReplySandboxUser, DoctorReplySecurity,
+    DoctorReplyTokenCheck, DoctorReplyToolchainCache,
 };
 
 pub(crate) use accounts::{FORGES, TokenFindings, TokenState, auth, probed};
@@ -34,6 +35,7 @@ pub(crate) use container::{checks as container_checks, image_problem as containe
 pub(crate) use docker::{availability, checks as docker_checks, image_problem};
 pub(crate) use hyperv::HyperVFindings;
 pub(crate) use images::ImageFindings;
+pub(crate) use install::{InstallPlace, install};
 pub(crate) use isolation::{HostFindings, IsolationFindings, engine_check, task_problem};
 pub use room::Room;
 pub(crate) use room::room;
@@ -42,10 +44,6 @@ pub(crate) use tart::{checks as tart_checks, missing_image as missing_tart_image
 
 use crate::workshop::{Gap, labels};
 use crate::{ContainerFindings, DockerFindings, TartFindings};
-
-/// The parts of Swift's report that this doctor has no checks for, by their names there.
-/// How kinhin itself was installed is for its command to say, which also asks for a newer release.
-const NOT_CHECKED: &[&str] = &["install"];
 
 /// The config file.
 pub(crate) enum ConfigFound {
@@ -85,6 +83,8 @@ pub(crate) struct Exam {
     pub(crate) scripts: Vec<DoctorReplyCheck>,
     /// The row about the task that starts the daemon, on Windows.
     pub(crate) daemon_task: Option<DoctorReplyCheck>,
+    /// How this copy of kinhin was installed, if it knows where it is.
+    pub(crate) install: Option<DoctorReplyInstall>,
     pub(crate) docker: DockerFindings,
     /// Apple's `container`, on a Mac whose config uses it.
     pub(crate) container: Option<ContainerFindings>,
@@ -179,6 +179,7 @@ pub(crate) fn report(exam: Exam) -> DoctorReply {
         host_runtime,
         image_prune: exam.images.as_ref().and_then(ImageFindings::prune),
         image_total_gb: exam.images.as_ref().and_then(ImageFindings::total_gb),
+        install: exam.install,
         not_checked,
         sandbox,
         sandbox_user: exam.isolation.sandbox_user.map(|status| DoctorReplySandboxUser {
@@ -203,6 +204,7 @@ fn not_checked(exam: &Exam, has_toolchain_cache: bool) -> Vec<String> {
     let is_mac = exam.os == HostOs::MacOs;
     let lacks_images = exam.images.as_ref().is_none_or(|images| !images.is_complete);
     let unknown = [
+        (exam.install.is_none(), "install"),
         (lacks_images, "imagePrune"),
         (lacks_images, "imageTotalGB"),
         (config.is_none(), "storage"),
@@ -213,14 +215,10 @@ fn not_checked(exam: &Exam, has_toolchain_cache: bool) -> Vec<String> {
         (lacks_host, "hostRuntime"),
         (!has_toolchain_cache, "toolchainCache"),
     ];
-    let unknown = unknown
+    unknown
         .iter()
         .filter(|(is_unknown, _)| *is_unknown)
-        .map(|(_, name)| name);
-    NOT_CHECKED
-        .iter()
-        .chain(unknown)
-        .map(|name| (*name).to_owned())
+        .map(|(_, name)| (*name).to_owned())
         .collect()
 }
 

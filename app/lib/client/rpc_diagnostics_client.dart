@@ -11,7 +11,7 @@ import '../schema/doctor_report.dart';
 import 'diagnostics_client.dart';
 import 'rpc_ask.dart';
 
-/// The checks, healing, logs and benchmarks from a daemon. The daemon has no methods yet for the rest, which fails with
+/// The checks, healing, logs, benchmarks and containers from a daemon. What an older daemon has no method for fails with
 /// [DaemonTooOld].
 final class RpcDiagnosticsClient implements DiagnosticsClient {
   /// Creates a client that calls over [_channel].

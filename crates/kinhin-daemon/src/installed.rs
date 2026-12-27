@@ -16,7 +16,7 @@ mod task;
 mod task_xml;
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -31,7 +31,7 @@ use kinhin_core::paths::{Paths, Platform};
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
-use kinhin_domain::ShellResult;
+use kinhin_domain::{HostOs, ShellResult};
 use tokio_util::sync::CancellationToken;
 
 use crate::Client;
@@ -81,6 +81,38 @@ pub struct ServiceHost {
     pub redactor: Arc<LogRedactor>,
 }
 
+/// Where the files are that describe a service of launchd or systemd.
+#[derive(Clone, Copy)]
+pub(crate) struct ServicePlace<'a> {
+    /// The user's home folder.
+    pub(crate) home: &'a Path,
+    /// As in [`ServiceHost`].
+    pub(crate) launch_agents: Option<&'a OsStr>,
+    /// As in [`ServiceHost`].
+    pub(crate) xdg_config_home: Option<&'a OsStr>,
+}
+
+impl ServiceHost {
+    fn service_place(&self) -> ServicePlace<'_> {
+        ServicePlace {
+            home: &self.home,
+            launch_agents: self.launch_agents.as_deref(),
+            xdg_config_home: self.xdg_config_home.as_deref(),
+        }
+    }
+}
+
+/// The program that the installed service of launchd or systemd runs. `None` when none is installed or its file does not say.
+/// The task of Windows has a check of its own, [`task_check`].
+pub(crate) fn service_program(os: &dyn Os, system: HostOs, place: ServicePlace<'_>) -> Option<String> {
+    let read = |file: PathBuf| read_bounded(os, &file, MAX_FILE_BYTES).ok();
+    match system {
+        HostOs::MacOs => launch_agent::program(&read(launch_agent::file(place))?),
+        HostOs::Linux => systemd::program(&read(systemd::file(place))?),
+        HostOs::Windows => None,
+    }
+}
+
 /// Who runs services here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Manager {
@@ -110,8 +142,8 @@ impl InstalledDaemon {
     #[must_use]
     pub fn new(host: ServiceHost) -> Self {
         let (manager, file) = match host.platform {
-            Platform::MacOs => (Manager::Launchd, launch_agent::file(&host)),
-            Platform::Linux => (Manager::Systemd, systemd::file(&host)),
+            Platform::MacOs => (Manager::Launchd, launch_agent::file(host.service_place())),
+            Platform::Linux => (Manager::Systemd, systemd::file(host.service_place())),
             Platform::Windows => (Manager::TaskScheduler, task::file(host.paths.support())),
         };
         Self { host, manager, file }
@@ -286,4 +318,60 @@ fn escaped(text: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&apos;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kinhin_core::os::SystemOs;
+
+    /// `testTheUnitNamesItsBinary`: each file is read as the install writes it.
+    #[test]
+    fn the_program_of_a_service_is_the_one_that_was_installed() {
+        let folder = tempfile::tempdir().unwrap();
+        let agents = folder.path().join("agents");
+        let place = ServicePlace {
+            home: folder.path(),
+            launch_agents: Some(agents.as_os_str()),
+            xdg_config_home: Some(folder.path().as_os_str()),
+        };
+        let look = |system| service_program(&SystemOs, system, place);
+        for system in [HostOs::MacOs, HostOs::Linux, HostOs::Windows] {
+            assert_eq!(look(system), None, "nothing is installed");
+        }
+        let write = |file: PathBuf, text: &str| {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let binary = "/opt/100% me & you/kinhin";
+        let agent = launch_agent::plist(binary, Path::new("/logs"), &BTreeMap::new());
+        write(launch_agent::file(place), &agent);
+        write(systemd::file(place), &systemd::unit(binary).unwrap());
+        for system in [HostOs::MacOs, HostOs::Linux] {
+            assert_eq!(look(system).as_deref(), Some(binary));
+        }
+        assert_eq!(look(HostOs::Windows), None);
+    }
+
+    #[test]
+    fn a_file_that_names_no_program_says_nothing() {
+        for agent in [
+            "no plist",
+            "<plist version=\"1.0\"><array/></plist>",
+            "<plist version=\"1.0\"><dict/></plist>",
+            "<plist version=\"1.0\"><dict><key>ProgramArguments</key><true/></dict></plist>",
+            "<plist version=\"1.0\"><dict><key>ProgramArguments</key><array/></dict></plist>",
+            "<plist version=\"1.0\"><dict><key>ProgramArguments</key><array><true/></array></dict></plist>",
+        ] {
+            assert_eq!(launch_agent::program(agent.as_bytes()), None, "{agent}");
+        }
+        for unit in [
+            &b"\xff"[..],
+            b"[Service]",
+            b"ExecStart=/bin/kinhin daemon",
+            b"ExecStart=\"/bin/kinhin",
+        ] {
+            assert_eq!(systemd::program(unit), None);
+        }
+    }
 }

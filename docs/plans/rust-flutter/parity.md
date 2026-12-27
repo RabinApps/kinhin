@@ -13,7 +13,7 @@
 | Updates on Linux and Windows. New: the Swift app has none there | Yes ([how](flutter-architecture.md#updates-on-linux-and-windows)). Tried on Linux with a stand-in for the CLI; not tried on Windows | No, it needs the Rust CLI beside the app | A signed release with the packages of both, and a CLI with the key ([11](11-packaging-release.md#linux-and-windows)) |
 | Shortcuts and Siri: status, start, stop, pause, resume, delete a VM, diagnose a VM | Yes, not tried on a Mac | Yes | Nothing |
 | Shortcuts and Siri: turn auto-resume on and off | Yes, with the Rust daemon; not tried on a Mac | No | Nothing |
-| Shortcuts and Siri: run diagnostics | Yes, with the Rust daemon; not tried on a Mac | No | The parts that `doctor` of the Rust daemon does not check yet (E5) |
+| Shortcuts and Siri: run diagnostics | Yes, with the Rust daemon; not tried on a Mac | No | Nothing |
 
 ## 2. The app without a daemon
 
@@ -37,14 +37,12 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 | Swift feature | Package |
 |---|---|
 | `daemon install`, `restart` and `uninstall` on the three systems | X1 |
-| The rest of the app's methods over RPC: what `setup_status` and `runtimes_status` do not cover (macOS) | X2 |
 | CPU and memory use in `status`; checks for newer images and their notice | X3 |
 | `kinhin update`, with the check of the signature | Done, not tried with a real release |
 | `issue`, and the support bundle (`doctor --bundle`) | Done |
 | Sandbox: users for a job, the sudoers rule, running as your own user ([details](#4-isolation-and-sandboxes)) | X6 |
 | `kinhin video record` | X7 |
 
-- `replace_token` answers "ok" in the Rust daemon and does nothing. It must refuse until it is ported.
 - **Tasks:** New Task, the gallery and the change of a task (new: the Swift app has none) save with the Rust daemon, tried on Linux with a variable, a secret and every refusal. "Choose a File or Folder…" and "Check"
   use `task_analyze` and `task_check`, tried with folders, a script, checks on the machine itself, and a daemon that dies during one. A check in Docker is not tried. Neither app deletes a task; that is done in `config.yaml`.
 - The Foundation Models healing advisor stays, as a call of the macOS helper, and Video and Mobile are part of the first release. The plan had left both open.
@@ -64,7 +62,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Level of each account | Picker on Isolation | The same; also on Accounts and in the setup when strict refuses the account. Works | Has it | Nothing |
 | Runners per VM, and what holds it at 1 | Runtimes and Isolation | The same. Works for the setting | Keeps a strict container at one runner | Tart VMs ([05](05-runtimes-images.md)) |
 | An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the daemon's reason, also before the fleet runs. `shared` stands next to it and is never chosen for the user. It is not offered when a project or route asks for `strict`, or when the app does not know the code. Works | Sends the alert `isolation`, and says why in `strictRefusal` of `forge_probe` and in `doctor`. `isolation_status` names the accounts, each with a code and the reason (`accountRefusals`) | See [what strict refuses](#what-strict-refuses) |
-| Pools that strict refuses: Docker on macOS and Windows, a container pool with Docker inside or with flags that widen it | The alert on Fleet, and `doctor` | The alert, with a button to Isolation | Docker: refused at the start of each instance. Not named in the alert | Name `docker` in the alert (X6) |
+| Pools that strict refuses: Docker on macOS and Windows, a container pool with Docker inside or with flags that widen it | The alert on Fleet, and `doctor` | The alert, with a button to Isolation | The alert and `doctor` name `docker` and the pool | None |
 | Jobs on the machine itself: consent, badge "unisolated", what a sandbox would block | Add route, Fleet, Runtimes, Isolation, Diagnostics | The same words, and the consent is never ticked for the user. It is `consent: true` on the route in `config.yaml`. On Linux and Windows the consent and its warnings also say that a job can read kinhin's tokens, and use Docker if the user can. Works | Refuses a route without consent, and one with `shared` or `strict`. A strict fleet starts no host runner (alert `host-sandbox`). GitHub, Gitea and Forgejo have host routes, GitLab too unless it is strict. For other forges the refusal names the account, and the app shows it as it is | Nothing in the app |
 | `runner_sandbox` | Shown | Shown | Reads it. Only Linux Tart VMs use it | Tart VMs ([05](05-runtimes-images.md)) |
 | gVisor for strict containers (`docker.runtime_sandbox`) | A switch that cannot be used; it says that there is no such setting, though there is one | The switch shows what the file says, and whether `runsc` is there. Works | Uses it, starts no strict container without `runsc`, and says whether it is there | Nothing |
@@ -75,7 +73,7 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 | Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. It waits up to six minutes and says that macOS asks; "cancelled" is no error. Not on Linux, where these tasks always run as the own user. Tried with a fake only | Has it (X6, [09](09-macos-helper.md)). Linux needs no consent | Try it on a Mac |
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked". Tried with a fake only | `kinhin sandbox setup`, `status`, `uninstall` (X6, [09](09-macos-helper.md)) | Try it on a Mac |
 | Remove the sandbox users | Settings, and a reset of everything after a question of its own | Settings, Isolation and the reset show the command for Terminal, with a button to copy it: `sudo "$(command -v kinhin)" sandbox uninstall` | `kinhin sandbox uninstall`, in a terminal. `reset` leaves them and says so | Try it on a Mac |
-| Health of the sandbox | Diagnostics → Isolation | The same. Health also shows the sandbox users (`sandboxUser`), jobs on the machine itself and the tasks that cannot run. What `doctor` lists in `notChecked`, or leaves out of `security`, shows "Not checked". Works; the sandbox users with a fake only | Checks `sandbox`, `sandboxUser`, `security`, `hostRuntime` and `blockedTasks`, with Softnet in `security`. Not shared guests | Shared guests in the daemon |
+| Health of the sandbox | Diagnostics → Isolation | The same. Health also shows the sandbox users (`sandboxUser`), jobs on the machine itself and the tasks that cannot run. What `doctor` lists in `notChecked`, or an older daemon leaves out of `security`, shows "Not checked". Works; the sandbox users with a fake only | Checks `sandbox`, `sandboxUser`, `security`, `hostRuntime` and `blockedTasks`, with Softnet, shared guests and the shared toolchain cache in `security` | None |
 | The hostile tests of the sandbox | "Tested live" on Isolation, a row on Diagnostics | The same for a Mac with sandbox users. On Linux both say that it held in a cloud container, and that no physical machine was tried | 18 of 18 held in a cloud container | Run them on a physical Linux machine (X6) |
 | Hardening of the daemon's own process, runs without `launchd`, putting `launchd` back after an `xcode` run | In the daemon | Not the app's work | None | X6, [09](09-macos-helper.md) |
 
@@ -142,8 +140,9 @@ The app already takes a missing `engine`, `profiles` or `ownUserAllowed` for "No
 **`status`** has `runningTasks`, which every restart waits for. It must count each run, also those the scheduler starts.
 
 **`doctor`** has `sandbox`, `sandboxUser`, `hostRuntime`, `security` and `blockedTasks` in the Rust daemon. `security` has `softnetEnabled`, `softnetRequired` and
-`softnetInstalled` on a Mac with Tart VMs, and `storage`, `tart`, `tartBaseImage`, `container`, `imageTotalGB` and `imagePrune` are there too. Health shows them, each once: a row of `checks` that a section repeats is left out. Still missing in `security`: what Swift says about shared guests. The daemon does
-not name that in `notChecked`, so the app treats it as not checked.
+`softnetInstalled` on a Mac with Tart VMs, and `storage`, `tart`, `tartBaseImage`, `container`, `imageTotalGB` and `imagePrune` are there too. Health shows them, each once: a row of `checks` that a section repeats is left out. `security` also has `sharedCacheWritable` and
+`isolation.sharedGuestsWithoutRunnerUsers`, as in Swift. A daemon from before 2026-12-27 has neither and does not name them in `notChecked`, so the app then shows them as not checked.
+`install` says how kinhin was installed. The Docker Hub cache is not in the report, because this engine has none: it refuses a config with `container.docker` and a cache.
 
 **The CLI** creates and removes the sandbox users, since that needs `sudo` in a terminal. The app runs neither: it shows `fix`, and the command that removes them. For the Sandbox card in Settings, which must work without a daemon, it
 needs `kinhin sandbox status --json`: `installed`, `ok`, `problems`, `fix`.

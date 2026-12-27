@@ -143,9 +143,24 @@ pub(super) fn security(config: &Config, found: &IsolationFindings, docker: &Dock
                     another, and each job finds what the last one left";
         warnings.push(text.to_owned());
     }
+    let shared_cache_writable = config.has_writable_shared_cache();
+    if shared_cache_writable {
+        let text = "a project has share_cache on with isolation: none: its jobs write the shared cache itself, and it \
+                    holds binaries other jobs run. Use isolation: shared (a private copy per job) or strict (no cache) \
+                    (docs/security.md)";
+        warnings.push(text.to_owned());
+    }
     let isolation = isolation(config);
     warnings.extend(isolation.unisolated.iter().map(|scope| {
         format!("isolation: none for {scope}: jobs there get no isolation from this machine or each other")
+    }));
+    let exposed = isolation.shared_guests_without_runner_users.iter().flatten();
+    let runners = config.fleet.runners_per_vm;
+    warnings.extend(exposed.map(|name| {
+        format!(
+            "account '{name}' shares VMs between runners (runners_per_vm {runners}) and its forge does not keep them \
+             apart: runners in one VM can read each other's credentials"
+        )
     }));
     // The known ways out of a container that these versions still have.
     let versions = docker.versions.iter();
@@ -162,6 +177,7 @@ pub(super) fn security(config: &Config, found: &IsolationFindings, docker: &Dock
             && entries
                 .iter()
                 .all(|(key, _)| !["docker", "container"].contains(&key.as_str())),
+        shared_cache_writable: Some(shared_cache_writable),
         // The report adds what it knows of Tart.
         softnet_enabled: None,
         softnet_installed: None,
@@ -190,6 +206,12 @@ fn isolation(config: &Config) -> DoctorReplySecurityIsolation {
     DoctorReplySecurityIsolation {
         fleet_mode: fleet.map(|mode| mode.as_str().to_owned()),
         runner_sandbox: config.guest.runner_sandbox,
+        shared_guests_without_runner_users: Some(
+            config
+                .exposed_accounts()
+                .map(|account| account.name.to_string())
+                .collect(),
+        ),
         unisolated: off.map(|(scope, _)| scope.clone()).collect(),
         overrides: chosen
             .into_iter()

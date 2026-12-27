@@ -103,6 +103,28 @@ async fn an_account_that_strict_refuses_is_named() {
     daemon.end().await.unwrap();
 }
 
+/// What the jobs of several runners share, as the app shows it.
+#[tokio::test]
+async fn the_doctor_says_what_runners_share() {
+    let world = World::new();
+    let rest = CONFIG.split_once('\n').unwrap().1;
+    let accounts = "accounts: [{name: team, forge: bitbucket, scope: acme/api}]";
+    let shared = async |more: &str| {
+        world.configure(&format!("{accounts}\n{rest}{more}"));
+        let security = world.workshop().0.doctor(false).await.unwrap().security.unwrap();
+        let is_writable = security.shared_cache_writable.unwrap();
+        let exposed = security.isolation.shared_guests_without_runner_users.unwrap();
+        (is_writable, exposed, security.warnings.len())
+    };
+    let (is_writable, exposed, usual) = shared("").await;
+    assert_eq!((is_writable, exposed), (false, Vec::new()));
+    let more = "runners_per_vm: 2\nprojects: [{pattern: acme/api, share_cache: true, isolation: none}]\n";
+    let (is_writable, exposed, warnings) = shared(more).await;
+    assert_eq!((is_writable, exposed), (true, vec!["team".to_owned()]));
+    // The third is that this project has no isolation.
+    assert_eq!(warnings, usual + 3);
+}
+
 /// Only looks, also on a Mac that has them.
 #[cfg(unix)]
 #[tokio::test]

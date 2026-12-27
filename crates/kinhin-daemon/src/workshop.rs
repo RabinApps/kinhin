@@ -43,7 +43,7 @@ use kinhin_fleet::{
 };
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, NewDisk};
-use kinhin_schema::rpc::{DoctorReplyCheck, SetupProblem};
+use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyInstall, SetupProblem};
 use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
 
@@ -250,6 +250,9 @@ pub trait Outside: Send + Sync {
 
     /// The doctor's row about the task that starts the daemon. `None` on another system than Windows.
     async fn examine_daemon_task(&self) -> Option<DoctorReplyCheck>;
+
+    /// How this copy of kinhin was installed, for the doctor. `None` when it does not know where it is. It waits for the disk.
+    fn examine_install(&self) -> Option<DoctorReplyInstall>;
 
     /// Looks at Docker for the doctor: with `docker`, also whether it can run the containers it describes.
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings;
