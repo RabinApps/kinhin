@@ -1,5 +1,6 @@
 //! `outside.rs` on Windows: no runner can be held in there outside its guest.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use kinhin_config::{Config, Docker};
@@ -31,7 +32,7 @@ impl ThisMachine {
 
     /// Nothing is missing for what is never started.
     #[expect(clippy::unused_async, reason = "it looks like the one of the other systems")]
-    pub(super) async fn outside_prerequisite(&self, _: RuntimeId, _: Option<&Path>) -> Option<String> {
-        None
+    pub(super) async fn outside_prerequisites(&self, _: &BTreeSet<RuntimeId>, _: Option<&Path>) -> BTreeSet<String> {
+        BTreeSet::new()
     }
 }

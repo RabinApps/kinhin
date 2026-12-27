@@ -612,13 +612,16 @@ async fn a_machine_says_what_it_lacks_for_a_runner_outside() {
     // Its config says where Tart is. Nothing else is on the `PATH` of this machine.
     machine.path = Some(world.folder.path().join("empty").into());
     let lacks = [
-        machine.outside_lacks(RuntimeId::Docker, None).await,
-        machine.outside_lacks(RuntimeId::Tart, Some(&nowhere)).await,
-        machine.outside_lacks(RuntimeId::Tart, Some(&tart)).await,
+        machine.outside_lacks(&[RuntimeId::Docker].into(), None).await,
+        machine.outside_lacks(&[RuntimeId::Tart].into(), Some(&nowhere)).await,
+        machine.outside_lacks(&[RuntimeId::Tart].into(), Some(&tart)).await,
     ];
-    assert_eq!(lacks.each_ref().map(Option::as_deref), expected);
+    assert_eq!(
+        lacks,
+        expected.map(|text| text.into_iter().map(str::to_owned).collect())
+    );
     // No step runs there.
-    assert_eq!(machine.outside_lacks(RuntimeId::Host, None).await, None);
+    assert!(machine.outside_lacks(&[RuntimeId::Host].into(), None).await.is_empty());
 }
 
 /// `testServedBitbucket…` of `OutsideRunnersOnDockerTests`: the account runs in a trial, and the doctor says what it

@@ -146,14 +146,12 @@ impl Workshop {
             let problem = machine.or(lacks)?;
             Some((task.name.clone(), self.redactor.redact(&problem)))
         });
-        let mut outside_lacks = BTreeSet::new();
-        for runtime in found.outside_runtimes {
-            // Two runtimes of a Mac can miss the same.
-            outside_lacks.extend(self.outside.outside_lacks(runtime, found.tart.as_deref()).await);
-        }
+        let outside_lacks = self
+            .outside
+            .outside_lacks(&found.outside_runtimes, found.tart.as_deref());
         IsolationFindings {
             refused: found.refused,
-            outside_lacks,
+            outside_lacks: outside_lacks.await,
             host,
             blocked: blocked.collect(),
             sandbox: checks,

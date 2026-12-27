@@ -29,9 +29,9 @@ async fn steps_run_in_containers_of_their_own() {
     assert_eq!(
         machine
             .outside()
-            .outside_lacks(kinhin_domain::RuntimeId::Docker, None)
+            .outside_lacks(&[kinhin_domain::RuntimeId::Docker].into(), None)
             .await,
-        None
+        std::collections::BTreeSet::new()
     );
     let runtime = machine.runtime();
     let id = machine.start(&runtime).await;
