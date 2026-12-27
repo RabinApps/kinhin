@@ -67,6 +67,31 @@ Where Rust differs from Swift:
 
 GitLab CE has shown that its runner works under `strict` without its token in the job, and that nothing is left of it afterwards. Only a real server can show: which scopes a fine-grained GitLab token reports, that a Buildkite agent leaves the list after its job, and that the Stacks API answers as its documentation says. For Azure DevOps: that a job waits in its hold until the agent is disabled, and that the server refuses to delete an agent with a reserved job. For Bitbucket: that its runner works with `linux-shell` or `macos` as its runtime and takes its secret from its standard input (tried only with a stand-in and with Java alone), the wording of the runner's log and how many requests its limit really allows.
 
+## Kinhin Relay in Rust
+
+Pull request [200](https://github.com/RabinApps/kinhin/pull/200) (Swift, open) lets a machine take jobs from Kinhin Relay. Alex asked on 2026-12-27 to bring it to Rust before it merges, beginning
+with what is least likely to change. That part is in `kinhin_forges::relay`, ported from the pull request at `11f19748`:
+
+- the messages of machine protocol 2, checked against Relay's contract (`Tests/RelayContract`, a copy from the pull request),
+- the sign-in with a code (`DeviceSignIn`), which gives the machine its id and token,
+- the connection (`RelayListener`): runs, declines, token rotation, status, reconnects, and the ends that are for good. All 13 transcripts of the pull request replay over a real WebSocket on the machine.
+
+No account can use it yet. **Still to do**, in this order: the forge id `kinhin-relay` with its config, editors and token check; the engine's part (claim a run before its instance is made, start the runner
+from the JIT config, usage, `pause`, status); `kinhin auth relay`, `kinhin relay` and `start --relay`; caches and softnet; the app. The caches and the app wait until the pull request has merged.
+**Not tried:** a real Relay, in Swift or in Rust.
+
+What differs from Swift:
+
+- It also runs on Linux and Windows. The sign-in and the pools name the real system, and texts say "this machine". Docker counts as Linux: a pool of Windows containers is not told apart yet.
+- A connection on which the server says nothing for three beats is given up. Swift waits until the system notices.
+- A listener that gave up forgets the runs that wait, because nobody would hear how they end.
+- A listener that stops first sends what is left, such as the runs it hands back.
+- A message about a run is masked, and cut at 2,000 characters. The device has no model id.
+- A server address with a path is refused, as for the other forges.
+
+As in Swift, an update that was handed to a connection which broke at that moment is lost. Whether Relay accepts one twice, so that kinhin could send it again, is a question for Relay. The version in
+`Cargo.toml` is `0.0.0`, which a Relay with a higher minimum would refuse; the release has to set it before accounts can use this.
+
 ## Suspected bugs in the Swift forges
 
 The Rust code behaves the same until Alex decides, unless the row says otherwise.
