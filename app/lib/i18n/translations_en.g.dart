@@ -8600,6 +8600,10 @@ class Translations$tasks$form$source$en {
 
   /// en: 'Put mine back'
   String get putBack => 'Put mine back';
+
+  late final Translations$tasks$form$source$warnings$en warnings = Translations$tasks$form$source$warnings$en.internal(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -8833,4 +8837,65 @@ class Translations$tools$video$show$en {
 
   /// en: 'Open Folder'
   String get other => 'Open Folder';
+}
+
+// Path: tasks.form.source.warnings
+class Translations$tasks$form$source$warnings$en {
+  Translations$tasks$form$source$warnings$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'No build or test command was found in the folder; edit run before adding the task.'
+  String get noCommand => 'No build or test command was found in the folder; edit run before adding the task.';
+
+  /// en: 'Not in the catalog, so no task can install them: {names}'
+  String unknownTools({required Object names}) => 'Not in the catalog, so no task can install them: ${names}';
+
+  /// en: 'A runner VM cannot see a folder on this Mac, so this task runs here with no isolation. Give the folder a git remote to run it in a runner VM.'
+  String get noRemote =>
+      'A runner VM cannot see a folder on this Mac, so this task runs here with no isolation. Give the folder a git remote to run it in a runner VM.';
+
+  /// en: 'A Docker container cannot see a folder on this machine, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container.'
+  String get noRemoteOther =>
+      'A Docker container cannot see a folder on this machine, so this task runs here with no isolation. Give the folder a git remote to run it in a Docker container.';
+
+  /// en: 'No language or tool was detected in the file; edit run before adding the task.'
+  String get nothingDetected => 'No language or tool was detected in the file; edit run before adding the task.';
+
+  /// en: 'The file is {language}, but a task is read by a shell; edit run so that it calls the program for {language}.'
+  String notAShellScript({required Object language}) =>
+      'The file is ${language}, but a task is read by a shell; edit run so that it calls the program for ${language}.';
+
+  /// en: 'kinhin could not read config.yaml, so it does not know what the image bakes. The check shows which tools are missing.'
+  String get configUnreadable =>
+      'kinhin could not read config.yaml, so it does not know what the image bakes. The check shows which tools are missing.';
+
+  /// en: 'The run references environment variables ({names}). A runner VM does not inherit this Mac's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME.'
+  String environmentVariables({required Object names}) =>
+      'The run references environment variables (${names}). A runner VM does not inherit this Mac\'s environment: put non-sensitive values in env: and secrets in secrets:, read as \$KINHIN_SECRETS_DIR/NAME or, with env: true, as \$NAME.';
+
+  /// en: 'The run references environment variables ({names}). A Docker container does not inherit this machine's environment: put non-sensitive values in env: and secrets in secrets:, read as $KINHIN_SECRETS_DIR/NAME or, with env: true, as $NAME.'
+  String environmentVariablesOther({required Object names}) =>
+      'The run references environment variables (${names}). A Docker container does not inherit this machine\'s environment: put non-sensitive values in env: and secrets in secrets:, read as \$KINHIN_SECRETS_DIR/NAME or, with env: true, as \$NAME.';
+
+  /// en: 'This needs full Xcode: prepare the image from a base that includes it, such as {image}.'
+  String xcodeImage({required Object image}) =>
+      'This needs full Xcode: prepare the image from a base that includes it, such as ${image}.';
+
+  /// en: 'Full Xcode is needed and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as {image}'
+  String xcodeBaseImage({required Object image}) =>
+      'Full Xcode is needed and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as ${image}';
+
+  /// en: 'Full Xcode is needed (pins Xcode {version}) and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as {image}'
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      'Full Xcode is needed (pins Xcode ${version}) and cannot be installed as a toolchain: set base_image: (or `image prepare --source`) to an image that includes it, such as ${image}';
+
+  /// en: 'This needs Xcode, which runs only on a Mac, so the task cannot work on this machine.'
+  String get xcodeNeedsMac => 'This needs Xcode, which runs only on a Mac, so the task cannot work on this machine.';
+
+  /// en: 'The script has what looks like a credential, which is hidden here. Store it as a secret of the task and put its name in run instead.'
+  String get hiddenCredential =>
+      'The script has what looks like a credential, which is hidden here. Store it as a secret of the task and put its name in run instead.';
 }

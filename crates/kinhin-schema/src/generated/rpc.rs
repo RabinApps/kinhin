@@ -4324,6 +4324,9 @@ pub struct TaskAnalyzeReply {
     pub task: ConfiguredTask,
     /// `tools`.
     pub tools: Vec<TaskAnalyzeReplyTool>,
+    /// `warningReasons`.
+    #[serde(rename = "warningReasons", skip_serializing_if = "Option::is_none")]
+    pub warning_reasons: Option<Vec<TaskAnalyzeReplyWarning>>,
     /// `warnings`.
     pub warnings: Vec<String>,
 }
@@ -4342,6 +4345,118 @@ pub struct TaskAnalyzeReplyTool {
     /// `verify`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verify: Option<String>,
+}
+
+/// `TaskAnalyzeReplyWarning`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TaskAnalyzeReplyWarning {
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    /// `kind`.
+    pub kind: TaskAnalyzeReplyWarningKind,
+    /// `language`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// `message`.
+    pub message: String,
+    /// `names`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub names: Option<Vec<String>>,
+    /// `xcodeVersion`.
+    #[serde(rename = "xcodeVersion", skip_serializing_if = "Option::is_none")]
+    pub xcode_version: Option<String>,
+}
+
+/// `TaskAnalyzeReplyWarningKind`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum TaskAnalyzeReplyWarningKind {
+    /// `noCommand`.
+    NoCommand,
+    /// `unknownTools`.
+    UnknownTools,
+    /// `noRemote`.
+    NoRemote,
+    /// `nothingDetected`.
+    NothingDetected,
+    /// `notAShellScript`.
+    NotAShellScript,
+    /// `configUnreadable`.
+    ConfigUnreadable,
+    /// `environmentVariables`.
+    EnvironmentVariables,
+    /// `xcodeImage`.
+    XcodeImage,
+    /// `xcodeBaseImage`.
+    XcodeBaseImage,
+    /// `xcodeNeedsMac`.
+    XcodeNeedsMac,
+    /// `hiddenCredential`.
+    HiddenCredential,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl TaskAnalyzeReplyWarningKind {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::NoCommand,
+        Self::UnknownTools,
+        Self::NoRemote,
+        Self::NothingDetected,
+        Self::NotAShellScript,
+        Self::ConfigUnreadable,
+        Self::EnvironmentVariables,
+        Self::XcodeImage,
+        Self::XcodeBaseImage,
+        Self::XcodeNeedsMac,
+        Self::HiddenCredential,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::NoCommand => "noCommand",
+            Self::UnknownTools => "unknownTools",
+            Self::NoRemote => "noRemote",
+            Self::NothingDetected => "nothingDetected",
+            Self::NotAShellScript => "notAShellScript",
+            Self::ConfigUnreadable => "configUnreadable",
+            Self::EnvironmentVariables => "environmentVariables",
+            Self::XcodeImage => "xcodeImage",
+            Self::XcodeBaseImage => "xcodeBaseImage",
+            Self::XcodeNeedsMac => "xcodeNeedsMac",
+            Self::HiddenCredential => "hiddenCredential",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for TaskAnalyzeReplyWarningKind {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "noCommand" => Self::NoCommand,
+            "unknownTools" => Self::UnknownTools,
+            "noRemote" => Self::NoRemote,
+            "nothingDetected" => Self::NothingDetected,
+            "notAShellScript" => Self::NotAShellScript,
+            "configUnreadable" => Self::ConfigUnreadable,
+            "environmentVariables" => Self::EnvironmentVariables,
+            "xcodeImage" => Self::XcodeImage,
+            "xcodeBaseImage" => Self::XcodeBaseImage,
+            "xcodeNeedsMac" => Self::XcodeNeedsMac,
+            "hiddenCredential" => Self::HiddenCredential,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<TaskAnalyzeReplyWarningKind> for String {
+    fn from(value: TaskAnalyzeReplyWarningKind) -> Self {
+        value.as_str().to_owned()
+    }
 }
 
 /// `TaskAnalyzeRequest`.

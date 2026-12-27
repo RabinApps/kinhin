@@ -201,6 +201,11 @@ pub const RPC_TYPES: &[(&str, RoundTrip)] = &[
     ("StoredCredential", round_trip::<rpc::StoredCredential>),
     ("TaskAnalyzeReply", round_trip::<rpc::TaskAnalyzeReply>),
     ("TaskAnalyzeReplyTool", round_trip::<rpc::TaskAnalyzeReplyTool>),
+    ("TaskAnalyzeReplyWarning", round_trip::<rpc::TaskAnalyzeReplyWarning>),
+    (
+        "TaskAnalyzeReplyWarningKind",
+        round_trip::<rpc::TaskAnalyzeReplyWarningKind>,
+    ),
     ("TaskAnalyzeRequest", round_trip::<rpc::TaskAnalyzeRequest>),
     ("TaskCheckReply", round_trip::<rpc::TaskCheckReply>),
     ("TaskCheckReportReply", round_trip::<rpc::TaskCheckReportReply>),

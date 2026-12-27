@@ -6941,6 +6941,10 @@ class _Translations$tasks$form$source$fr extends Translations$tasks$form$source$
   String replaced({required Object fields}) => 'La source a remplacé ce que vous aviez réglé : ${fields}.';
   @override
   String get putBack => 'Rétablir mes valeurs';
+  @override
+  late final _Translations$tasks$form$source$warnings$fr warnings = _Translations$tasks$form$source$warnings$fr._(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -7139,4 +7143,55 @@ class _Translations$tools$video$show$fr extends Translations$tools$video$show$en
   String get mac => 'Afficher dans le Finder';
   @override
   String get other => 'Ouvrir le dossier';
+}
+
+// Path: tasks.form.source.warnings
+class _Translations$tasks$form$source$warnings$fr extends Translations$tasks$form$source$warnings$en {
+  _Translations$tasks$form$source$warnings$fr._(TranslationsFr root) : this._root = root, super.internal(root);
+
+  final TranslationsFr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get noCommand =>
+      'Aucune commande de compilation ou de test n’a été trouvée dans le dossier ; modifiez la commande avant d’ajouter la tâche.';
+  @override
+  String unknownTools({required Object names}) =>
+      'Absents du catalogue, donc aucune tâche ne peut les installer : ${names}';
+  @override
+  String get noRemote =>
+      'Une VM de runner ne voit aucun dossier de ce Mac, donc cette tâche s’exécute ici sans isolation. Ajoutez un dépôt git distant au dossier pour l’exécuter dans une VM de runner.';
+  @override
+  String get noRemoteOther =>
+      'Un conteneur Docker ne voit aucun dossier de cette machine, donc cette tâche s’exécute ici sans isolation. Ajoutez un dépôt git distant au dossier pour l’exécuter dans un conteneur Docker.';
+  @override
+  String get nothingDetected =>
+      'Aucun langage ni outil n’a été détecté dans le fichier ; modifiez la commande avant d’ajouter la tâche.';
+  @override
+  String notAShellScript({required Object language}) =>
+      'Le fichier est en ${language}, mais une tâche est lue par un shell ; modifiez la commande pour qu’elle appelle le programme de ${language}.';
+  @override
+  String get configUnreadable =>
+      'kinhin n’a pas pu lire config.yaml et ne sait donc pas ce que contient l’image. La vérification montre quels outils manquent.';
+  @override
+  String environmentVariables({required Object names}) =>
+      'La commande utilise des variables d’environnement (${names}). Une VM de runner n’hérite pas de l’environnement de ce Mac : mettez les valeurs non sensibles dans env: et les secrets dans secrets:, lus via \$KINHIN_SECRETS_DIR/NAME ou, avec env: true, via \$NAME.';
+  @override
+  String environmentVariablesOther({required Object names}) =>
+      'La commande utilise des variables d’environnement (${names}). Un conteneur Docker n’hérite pas de l’environnement de cette machine : mettez les valeurs non sensibles dans env: et les secrets dans secrets:, lus via \$KINHIN_SECRETS_DIR/NAME ou, avec env: true, via \$NAME.';
+  @override
+  String xcodeImage({required Object image}) =>
+      'Xcode complet est nécessaire : préparez l’image à partir d’une base qui l’inclut, comme ${image}.';
+  @override
+  String xcodeBaseImage({required Object image}) =>
+      'Xcode complet est nécessaire et ne peut pas être installé comme toolchain : définissez base_image: (ou `image prepare --source`) sur une image qui l’inclut, comme ${image}';
+  @override
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      'Xcode complet est nécessaire (version fixée : Xcode ${version}) et ne peut pas être installé comme toolchain : définissez base_image: (ou `image prepare --source`) sur une image qui l’inclut, comme ${image}';
+  @override
+  String get xcodeNeedsMac =>
+      'Xcode est nécessaire et ne fonctionne que sur un Mac, donc la tâche ne peut pas fonctionner sur cette machine.';
+  @override
+  String get hiddenCredential =>
+      'Le script contient ce qui ressemble à un identifiant secret, masqué ici. Enregistrez-le comme secret de la tâche et mettez son nom dans la commande.';
 }

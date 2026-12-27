@@ -8,9 +8,9 @@ use kinhin_core::redact::MASK;
 use kinhin_daemon::Client;
 use kinhin_schema::SecretText;
 use kinhin_schema::rpc::{
-    ConfiguredTask, ConfiguredTaskSecret, RpcMethod, TaskAnalyzeReply, TaskAnalyzeRequest, TaskCheckReply,
-    TaskCheckReportReply, TaskCheckRequest, TaskCheckResult, TaskCheckResultToolState, TaskListReply, TaskRunIdRequest,
-    TaskRunRecordReasonKind, TaskRunRecordStatus, TaskSecretValue,
+    ConfiguredTask, ConfiguredTaskSecret, RpcMethod, TaskAnalyzeReply, TaskAnalyzeReplyWarningKind, TaskAnalyzeRequest,
+    TaskCheckReply, TaskCheckReportReply, TaskCheckRequest, TaskCheckResult, TaskCheckResultToolState, TaskListReply,
+    TaskRunIdRequest, TaskRunRecordReasonKind, TaskRunRecordStatus, TaskSecretValue,
 };
 use kinhin_testkit::command::Reply;
 use serde_json::json;
@@ -26,6 +26,14 @@ fn world(replies: impl IntoIterator<Item = Reply>) -> World {
     let replies = [Reply::says("")].into_iter().chain(replies);
     world.outside.task_commands.on("-ls", replies.collect::<Vec<_>>());
     world
+}
+
+/// What `found` warns of. Its texts say the same to a client that does not know the kinds.
+fn kinds(found: &TaskAnalyzeReply) -> Vec<TaskAnalyzeReplyWarningKind> {
+    let reasons = found.warning_reasons.as_deref().unwrap();
+    let texts: Vec<_> = reasons.iter().map(|reason| reason.message.clone()).collect();
+    assert_eq!(texts, found.warnings);
+    reasons.iter().map(|reason| reason.kind.clone()).collect()
 }
 
 async fn analyze(client: &Client, path: &str) -> TaskAnalyzeReply {
@@ -70,6 +78,7 @@ async fn a_folder_becomes_a_task_that_a_client_can_save() {
     );
     assert!(found.task.run.ends_with("npm test"), "{}", found.task.run);
     assert!(!found.task.masked && found.warnings.len() == 1, "{found:?}");
+    assert_eq!(kinds(&found), [TaskAnalyzeReplyWarningKind::NoRemote]);
     let asked = json!({"task": found.task});
     daemon.client.command_with(RpcMethod::TaskSave, &asked).await.unwrap();
     let list: TaskListReply = ask(&daemon.client, RpcMethod::TaskList).await;
@@ -97,6 +106,11 @@ async fn a_credential_in_a_script_is_not_shown() {
         "{:?}",
         found.warnings
     );
+    let expected = [
+        TaskAnalyzeReplyWarningKind::ConfigUnreadable,
+        TaskAnalyzeReplyWarningKind::HiddenCredential,
+    ];
+    assert_eq!(kinds(&found), expected);
     let tools: Vec<_> = found
         .tools
         .iter()

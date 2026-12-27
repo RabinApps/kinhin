@@ -6908,6 +6908,10 @@ class _Translations$tasks$form$source$it extends Translations$tasks$form$source$
   String replaced({required Object fields}) => 'L’origine ha sostituito ciò che avevi impostato: ${fields}.';
   @override
   String get putBack => 'Ripristina i miei valori';
+  @override
+  late final _Translations$tasks$form$source$warnings$it warnings = _Translations$tasks$form$source$warnings$it._(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -7107,4 +7111,55 @@ class _Translations$tools$video$show$it extends Translations$tools$video$show$en
   String get mac => 'Mostra nel Finder';
   @override
   String get other => 'Apri cartella';
+}
+
+// Path: tasks.form.source.warnings
+class _Translations$tasks$form$source$warnings$it extends Translations$tasks$form$source$warnings$en {
+  _Translations$tasks$form$source$warnings$it._(TranslationsIt root) : this._root = root, super.internal(root);
+
+  final TranslationsIt _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get noCommand =>
+      'Nella cartella non è stato trovato alcun comando di build o di test; modifica il comando prima di aggiungere l’attività.';
+  @override
+  String unknownTools({required Object names}) =>
+      'Non sono nel catalogo, quindi nessuna attività può installarli: ${names}';
+  @override
+  String get noRemote =>
+      'Una VM del runner non vede alcuna cartella di questo Mac, quindi questa attività viene eseguita qui senza isolamento. Aggiungi un remote git alla cartella per eseguirla in una VM del runner.';
+  @override
+  String get noRemoteOther =>
+      'Un container Docker non vede alcuna cartella di questo computer, quindi questa attività viene eseguita qui senza isolamento. Aggiungi un remote git alla cartella per eseguirla in un container Docker.';
+  @override
+  String get nothingDetected =>
+      'Nel file non è stato rilevato alcun linguaggio o strumento; modifica il comando prima di aggiungere l’attività.';
+  @override
+  String notAShellScript({required Object language}) =>
+      'Il file è in ${language}, ma un’attività viene letta da una shell; modifica il comando in modo che chiami il programma per ${language}.';
+  @override
+  String get configUnreadable =>
+      'kinhin non è riuscito a leggere config.yaml, quindi non sa che cosa contiene l’immagine. La verifica mostra quali strumenti mancano.';
+  @override
+  String environmentVariables({required Object names}) =>
+      'Il comando usa variabili d’ambiente (${names}). Una VM del runner non eredita l’ambiente di questo Mac: inserisci i valori non sensibili in env: e i segreti in secrets:, letti come \$KINHIN_SECRETS_DIR/NAME oppure, con env: true, come \$NAME.';
+  @override
+  String environmentVariablesOther({required Object names}) =>
+      'Il comando usa variabili d’ambiente (${names}). Un container Docker non eredita l’ambiente di questo computer: inserisci i valori non sensibili in env: e i segreti in secrets:, letti come \$KINHIN_SECRETS_DIR/NAME oppure, con env: true, come \$NAME.';
+  @override
+  String xcodeImage({required Object image}) =>
+      'Serve Xcode completo: prepara l’immagine da una base che lo include, come ${image}.';
+  @override
+  String xcodeBaseImage({required Object image}) =>
+      'Serve Xcode completo, che non si può installare come toolchain: imposta base_image: (o `image prepare --source`) su un’immagine che lo include, come ${image}';
+  @override
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      'Serve Xcode completo (versione fissata: Xcode ${version}), che non si può installare come toolchain: imposta base_image: (o `image prepare --source`) su un’immagine che lo include, come ${image}';
+  @override
+  String get xcodeNeedsMac =>
+      'Serve Xcode, che funziona solo su un Mac, quindi l’attività non può funzionare su questo computer.';
+  @override
+  String get hiddenCredential =>
+      'Lo script contiene qualcosa che sembra una credenziale, nascosta qui. Salvala come segreto dell’attività e metti il suo nome nel comando.';
 }
