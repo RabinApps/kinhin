@@ -37,6 +37,8 @@ public struct RecipeInstallPlan: Sendable, Equatable {
     public let notes: [String]
     /// The arguments of the `kinhin` command that builds the image.
     public let prepareArguments: [String]
+    /// The name of the container image the config runs; nil for a Tart image.
+    public let imageName: String?
 
     /// The config's text when the plan was made, and the text to write (nil to leave it alone).
     let originalConfig: String

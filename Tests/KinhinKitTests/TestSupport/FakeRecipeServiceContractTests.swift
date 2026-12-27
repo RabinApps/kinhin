@@ -61,6 +61,36 @@ final class FakeRecipeServiceContractTests: XCTestCase {
         try assertShape(conflict.1, of: "conflict")
     }
 
+    func testTheAnswersAboutImagesHaveTheFieldsOfTheirFixtures() throws {
+        let recipe = try XCTUnwrap(ProContract.cases().valid.first { $0.name == "docker-minimal" })
+        let workspace = "workspaces/\(FakeRecipeService.workspace)"
+        service.put("web", document: recipe.document)
+        let platform = try RecipeDocument.read(recipe.document, sha256: recipe.sha256).platform ?? .amd64
+        let bytes = Data("manifest".utf8)
+        let hash = RecipeClient.sha256(of: bytes)
+        let content = try RecipeImageContent(
+            platform: platform, manifest: "sha256:\(hash)",
+            blobs: [.init(digest: "sha256:\(hash)", size: 8, chunks: [hash])]
+        ).document()
+        let put: [String: Any] = ["content": content.text, "sha256": content.sha256]
+        let image = "\(workspace)/recipes/web/versions/1/image"
+
+        try assertShape(
+            answer("\(workspace)/chunks/check", method: "POST", body: ["chunks": [hash]]).1, of: "missing")
+        let refused = try answer(image, method: "PUT", body: put)
+        XCTAssertEqual(refused.0, 409)
+        try assertShape(refused.1, of: "missingChunks")
+        service.chunks = [hash: bytes]
+        let saved = try answer(image, method: "PUT", body: put)
+        XCTAssertEqual(saved.0, 201)
+        try assertShape(saved.1, of: "imageSaved")
+        XCTAssertEqual(try answer(image, method: "PUT", body: put).0, 200, "the same again")
+        try assertShape(answer(image).1, of: "image")
+        try assertShape(answer("\(workspace)/usage").1, of: "usage")
+        XCTAssertEqual(try answer(image, method: "DELETE").0, 204)
+        XCTAssertEqual(try answer(image).0, 404)
+    }
+
     func testAVersionNumberIsNotUsedAgainAfterADelete() async throws {
         let client = try service.client(ProServer())
         let recipe = try ProContract.recipe("docker-minimal")

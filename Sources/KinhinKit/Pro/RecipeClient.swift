@@ -15,22 +15,31 @@ public struct RecipeClient: Sendable {
     public let server: ProServer
     private let token: String
     private let session: URLSession
+    /// For chunks of images, which take far longer than any other request.
+    private let chunkSession: URLSession
     private let retryDelay: TimeInterval
 
     public init(server: ProServer, token: String) throws {
-        try self.init(server: server, token: token, session: Self.sharedSession)
+        try self.init(
+            server: server, token: token, session: Self.sharedSession, chunkSession: Self.sharedChunkSession)
     }
 
-    init(server: ProServer, token: String, session: URLSession, retryDelay: TimeInterval = 1) throws {
+    init(
+        server: ProServer, token: String, session: URLSession, chunkSession: URLSession? = nil,
+        retryDelay: TimeInterval = 1
+    ) throws {
         try Self.validate(token: token)
         LogRedactor.registerSecret(token)
         self.server = server
         self.token = token
         self.session = session
+        self.chunkSession = chunkSession ?? session
         self.retryDelay = retryDelay
     }
 
     private static let sharedSession = makeSession()
+    /// An hour for 32 MB is a connection of 75 kbit/s; five minutes without a byte is a dead one.
+    private static let sharedChunkSession = ForgeHTTP.makeSession(requestTimeout: 300, resourceTimeout: 3600)
 
     static func makeSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
         ForgeHTTP.makeSession(requestTimeout: 30, resourceTimeout: 60, protocolClasses: protocolClasses)
@@ -121,41 +130,52 @@ public struct RecipeClient: Sendable {
     // MARK: - Requests
 
     /// `workspaces/ID/recipes[/NAME]`. Both parts are checked, so neither can change which route is called.
-    private func recipePath(_ workspace: String, _ name: String? = nil) throws -> [String] {
+    func recipePath(_ workspace: String, _ name: String? = nil) throws -> [String] {
         try RecipeName.validateWorkspace(workspace)
         if let name { try RecipeName.validate(name) }
         return ["workspaces", workspace, "recipes"] + (name.map { [$0] } ?? [])
     }
 
-    private struct Answer {
+    struct Answer {
         let status: Int
         let body: Data
     }
 
-    private func send(_ method: String, _ path: [String], body: Data? = nil) async throws -> Answer {
+    /// `isChunk`: what goes up or comes down is a chunk of an image, not JSON.
+    func send(_ method: String, _ path: [String], body: Data? = nil, isChunk: Bool = false) async throws -> Answer {
         var url = server.url
         for part in ["api", "images", "v1"] + path { url.appendPathComponent(part) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(isChunk ? "*/*" : "application/json", forHTTPHeaderField: "Accept")
         request.setValue(ForgeHTTP.userAgent, forHTTPHeaderField: "User-Agent")
         if let body {
             request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(
+                isChunk ? "application/octet-stream" : "application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await transfer(request)
-        guard let http = response as? HTTPURLResponse else {
-            throw RecipeError.unexpectedAnswer("it isn't an HTTP answer")
-        }
-        switch http.statusCode {
-        case 200..<300: return Answer(status: http.statusCode, body: data)
-        case 300..<400: throw RecipeError.redirected(server: server.origin)
-        default: throw RecipeError.service(RecipeServiceFailure(status: http.statusCode, body: data))
+        // An image has up to a thousand chunks, so one bad moment of the server must not end the transfer.
+        return try await withTransientRetry(
+            retries: isChunk ? 3 : 0, baseDelay: retryDelay,
+            isTransient: {
+                guard case RecipeError.service(let failure) = $0 else { return false }
+                return ForgeHTTP.isTransientStatus(failure.status)
+            }
+        ) {
+            let (data, response) = try await transfer(request, isChunk: isChunk)
+            guard let http = response as? HTTPURLResponse else {
+                throw RecipeError.unexpectedAnswer("it isn't an HTTP answer")
+            }
+            switch http.statusCode {
+            case 200..<300: return Answer(status: http.statusCode, body: data)
+            case 300..<400: throw RecipeError.redirected(server: server.origin)
+            default: throw RecipeError.service(RecipeServiceFailure(status: http.statusCode, body: data))
+            }
         }
     }
 
-    private func transfer(_ request: URLRequest) async throws -> (Data, URLResponse) {
+    private func transfer(_ request: URLRequest, isChunk: Bool) async throws -> (Data, URLResponse) {
         do {
             // Every request is safe to repeat, a save included: the same document again is the same version. Except a
             // delete, which would take a recipe someone saved in between.
@@ -163,7 +183,8 @@ public struct RecipeClient: Sendable {
             return try await withTransientRetry(
                 retries: retries, baseDelay: retryDelay, isTransient: ForgeHTTP.isTransientNetworkError
             ) {
-                try await session.boundedData(for: request, maxBytes: Self.maxResponseBytes)
+                try await (isChunk ? chunkSession : session).boundedData(
+                    for: request, maxBytes: isChunk ? RecipeImageContent.chunkBytes : Self.maxResponseBytes)
             }
         } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
@@ -171,7 +192,7 @@ public struct RecipeClient: Sendable {
         }
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, from answer: Answer) throws -> T {
+    func decode<T: Decodable>(_ type: T.Type, from answer: Answer) throws -> T {
         do {
             return try JSONDecoder().decode(type, from: answer.body)
         } catch {
@@ -180,7 +201,7 @@ public struct RecipeClient: Sendable {
     }
 
     /// A version for another recipe than the one asked for is refused: its hash would fit, and the wrong code would run.
-    private func check(_ version: RecipeVersion, isFor name: String) throws {
+    func check(_ version: RecipeVersion, isFor name: String) throws {
         guard version.name.lowercased() == name.lowercased(), version.version > 0 else {
             throw RecipeError.unexpectedAnswer("it is about another recipe than '\(name)'")
         }

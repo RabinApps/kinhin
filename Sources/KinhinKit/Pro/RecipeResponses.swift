@@ -31,6 +31,8 @@ public struct RecipeSummary: Codable, Sendable, Equatable {
     public let sha256: String
     public let updatedAt: String
     public let updatedBy: String
+    /// The latest version's finished image, when it has one.
+    public let image: RecipeImage?
 }
 
 /// One saved version of a recipe.
@@ -40,12 +42,14 @@ public struct RecipeVersion: Codable, Sendable, Equatable {
     public let sha256: String
     public let createdAt: String
     public let createdBy: String
+    /// The finished image built from this version, when it has one.
+    public let image: RecipeImage?
 }
 
 /// Something that happened to a workspace's recipes.
 public struct RecipeEvent: Codable, Sendable, Equatable {
     public let at: String
-    /// `saved`, `read` or `deleted`.
+    /// `saved`, `read` or `deleted`, or the same about a finished image: `image-saved` and so on.
     public let action: String
     public let recipe: String
     /// nil for `deleted`.

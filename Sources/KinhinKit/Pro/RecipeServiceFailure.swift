@@ -11,9 +11,12 @@ public struct RecipeServiceFailure: Sendable, Equatable {
         case notFound = "NOT_FOUND"
         case methodNotAllowed = "METHOD_NOT_ALLOWED"
         case versionConflict = "VERSION_CONFLICT"
+        case missingChunks = "MISSING_CHUNKS"
+        case storageFull = "STORAGE_FULL"
         case recipeLimit = "RECIPE_LIMIT"
         case payloadTooLarge = "PAYLOAD_TOO_LARGE"
         case invalidRecipe = "INVALID_RECIPE"
+        case invalidImage = "INVALID_IMAGE"
         case internalError = "INTERNAL_ERROR"
         case storageUnavailable = "STORAGE_UNAVAILABLE"
         case signInUnavailable = "SIGN_IN_UNAVAILABLE"
@@ -27,7 +30,7 @@ public struct RecipeServiceFailure: Sendable, Equatable {
             case 413: self = .payloadTooLarge
             case 422: self = .invalidRecipe
             case 503: self = .storageUnavailable
-            // 409 too: which of its two codes it is decides what a client does, and the status alone doesn't say.
+            // 409 too: which of its codes it is decides what a client does, and the status alone doesn't say.
             case 400..<500: self = .invalidRequest
             default: self = .internalError
             }
@@ -39,6 +42,8 @@ public struct RecipeServiceFailure: Sendable, Equatable {
     public let message: String
     /// The newest version the service has, with `versionConflict`; 0 when the recipe was deleted.
     public let latestVersion: Int?
+    /// The chunks the service doesn't have, with `missingChunks`.
+    let missing: [String]
 
     private struct Envelope: Decodable {
         struct Failure: Decodable {
@@ -48,13 +53,15 @@ public struct RecipeServiceFailure: Sendable, Equatable {
         }
         struct Details: Decodable {
             let latestVersion: Int?
+            let missing: [String]?
 
-            enum CodingKeys: String, CodingKey { case latestVersion }
+            enum CodingKeys: String, CodingKey { case latestVersion, missing }
 
             init(from decoder: Decoder) throws {
-                // Details are free-form apart from this one, so an unexpected shape is no reason to lose the message.
+                // Details are free-form apart from these, so an unexpected shape is no reason to lose the message.
                 let container = try? decoder.container(keyedBy: CodingKeys.self)  // no object: no version
                 latestVersion = try? container?.decodeIfPresent(Int.self, forKey: .latestVersion)  // not a number: none
+                missing = try? container?.decodeIfPresent([String].self, forKey: .missing)  // no list: none
             }
         }
         let error: Failure
@@ -69,6 +76,7 @@ public struct RecipeServiceFailure: Sendable, Equatable {
         self.status = status
         code = failure.flatMap { Code(rawValue: $0.code) } ?? Code(status: status)
         latestVersion = failure?.details?.latestVersion
+        missing = failure?.details?.missing ?? []
         let said = TerminalText.sanitize(LogRedactor.head(failure?.message ?? "", limit: Self.messageLimit))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         message = said.isEmpty ? "The server answered with status \(status)." : said
@@ -85,9 +93,13 @@ public struct RecipeServiceFailure: Sendable, Equatable {
         case .unauthenticated: return "Sign in again with: kinhin recipe login"
         case .notFound: return "Check the name with: kinhin recipe list"
         case .recipeLimit: return "Delete one you no longer need with: kinhin recipe delete NAME"
+        case .storageFull:
+            return "Make room by deleting a finished image nobody needs with: kinhin recipe delete NAME --image"
         case .payloadTooLarge: return "Shorten the setup script."
         case .internalError, .storageUnavailable, .signInUnavailable: return "Try again later."
-        case .invalidRequest, .hashMismatch, .forbidden, .methodNotAllowed, .versionConflict, .invalidRecipe: return nil
+        case .invalidRequest, .hashMismatch, .forbidden, .methodNotAllowed, .versionConflict, .invalidRecipe,
+            .invalidImage, .missingChunks:
+            return nil
         }
     }
 }

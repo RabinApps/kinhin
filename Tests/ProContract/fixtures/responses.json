@@ -104,5 +104,54 @@
         "latestVersion": 4
       }
     }
+  },
+  "image": {
+    "version": {
+      "name": "web",
+      "version": 2,
+      "sha256": "da925a30e31f7fdaa7044e3e5ba4ae17670de82d677b0e7adf5700428a137a36",
+      "createdAt": "2026-12-27T21:00:00.000Z",
+      "createdBy": "Sam",
+      "image": {
+        "platform": "linux/amd64",
+        "size": 61000000,
+        "sha256": "945e3d711c2d4c2446425db13014f06b767035973e64e513b3ff6a7ea2d52a03",
+        "createdAt": "2026-12-27T21:00:00.000Z",
+        "createdBy": "Sam"
+      }
+    },
+    "image": {
+      "platform": "linux/amd64",
+      "size": 61000000,
+      "sha256": "945e3d711c2d4c2446425db13014f06b767035973e64e513b3ff6a7ea2d52a03",
+      "createdAt": "2026-12-27T21:00:00.000Z",
+      "createdBy": "Sam"
+    },
+    "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}"
+  },
+  "imageSaved": {
+    "image": {
+      "platform": "linux/amd64",
+      "size": 61000000,
+      "sha256": "945e3d711c2d4c2446425db13014f06b767035973e64e513b3ff6a7ea2d52a03",
+      "createdAt": "2026-12-27T21:00:00.000Z",
+      "createdBy": "Sam"
+    }
+  },
+  "missing": {
+    "missing": ["3333333333333333333333333333333333333333333333333333333333333333"]
+  },
+  "usage": {
+    "usedBytes": 61000000,
+    "limitBytes": 21474836480
+  },
+  "missingChunks": {
+    "error": {
+      "code": "MISSING_CHUNKS",
+      "message": "Some parts of this image aren't stored yet.",
+      "details": {
+        "missing": ["3333333333333333333333333333333333333333333333333333333333333333"]
+      }
+    }
   }
 }

@@ -45,7 +45,8 @@ public struct RecipeInstaller: Sendable {
         return RecipeInstallPlan(
             recipe: recipe, localName: localName, entry: outcome.entry, configURL: configURL, config: outcome.change,
             scriptURL: scriptURL, script: try scriptChange(scriptText, at: scriptURL), notes: notes,
-            prepareArguments: outcome.prepareArguments, originalConfig: original, updatedConfig: outcome.updated)
+            prepareArguments: outcome.prepareArguments, imageName: outcome.imageName, originalConfig: original,
+            updatedConfig: outcome.updated)
     }
 
     private func checkHost(_ recipe: Recipe) throws {

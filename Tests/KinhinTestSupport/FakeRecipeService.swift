@@ -16,15 +16,29 @@ final class FakeRecipeService: Sendable {
         let authorization: String?
     }
 
+    private struct Version {
+        let number: Int
+        let document: String
+        let sha256: String
+        /// The content document of its finished image.
+        var content: String?
+    }
+
     private struct Stored {
         var name: String
-        var versions: [(number: Int, document: String, sha256: String)]
+        var versions: [Version]
         var last: Int
     }
 
     private struct State {
         var recipes: [String: Stored] = [:]
         var requests: [Request] = []
+        var chunks: [String: Data] = [:]
+        var limit = 21_474_836_480
+        /// Chunks that are lost when an image is put, once.
+        var losing: Set<String> = []
+        /// Answers to give before the real ones, for requests for chunks.
+        var chunkFailures: [(Int, String)] = []
         var workspaces: [[String: String]]
     }
 
@@ -37,6 +51,35 @@ final class FakeRecipeService: Sendable {
     }
 
     var requests: [Request] { state.withLock { $0.requests } }
+
+    /// The stored chunks, by name.
+    var chunks: [String: Data] {
+        get { state.withLock { $0.chunks } }
+        set { state.withLock { $0.chunks = newValue } }
+    }
+
+    /// The bytes a workspace may store.
+    func limit(_ bytes: Int) { state.withLock { $0.limit = bytes } }
+
+    /// Every chunk stored now is gone by the time an image that names it is put.
+    func loseChunksOnce() { state.withLock { $0.losing = Set($0.chunks.keys) } }
+
+    /// The next requests for chunks fail like this.
+    func failChunks(_ failures: [(Int, String)]) { state.withLock { $0.chunkFailures = failures } }
+
+    /// The content document of a version's finished image.
+    func content(_ name: String, version: Int) -> String? {
+        state.withLock { $0.recipes[name.lowercased()]?.versions.first { $0.number == version }?.content }
+    }
+
+    /// Puts a content document without the checks of the real service, as a broken or hostile one could.
+    func setContent(_ content: String, _ name: String, version: Int) {
+        state.withLock { state in
+            guard let index = state.recipes[name.lowercased()]?.versions.firstIndex(where: { $0.number == version })
+            else { return }
+            state.recipes[name.lowercased()]?.versions[index].content = content
+        }
+    }
 
     /// A client whose requests come here.
     func client(_ server: ProServer, _ token: String = "test-token-123456") throws -> RecipeClient {
@@ -72,9 +115,10 @@ final class FakeRecipeService: Sendable {
                     200,
                     ["caller": ["kind": "user", "id": "usr_1", "name": "Sam"], "workspaces": state.workspaces])
             }
-            guard route.count >= 3, route[0] == "workspaces", route[2] == "recipes",
+            guard route.count >= 3, route[0] == "workspaces",
                 state.workspaces.contains(where: { $0["id"] == route[1] })
             else { return Self.failure(404, "NOT_FOUND") }
+            if route[2] != "recipes" { return Self.storage(method, Array(route.dropFirst(2)), body, &state) }
             return Self.recipes(method, Array(route.dropFirst(3)), body, &state)
         }
     }
@@ -84,7 +128,7 @@ final class FakeRecipeService: Sendable {
     ) -> (Int, Data, [String: String]) {
         guard let name = rest.first else {
             let list = state.recipes.values.filter { !$0.versions.isEmpty }.sorted { $0.name < $1.name }
-            return json(200, ["recipes": list.map(summary)])
+            return json(200, ["recipes": list.map { summary($0, state) }])
         }
         let key = name.lowercased()
         if method == "POST", rest.count == 2 { return save(name, body, &state) }
@@ -97,14 +141,14 @@ final class FakeRecipeService: Sendable {
         }
         if rest.count == 2 {
             return json(
-                200, ["versions": stored.versions.reversed().map { version(stored.name, $0.number, $0.sha256) }])
+                200, ["versions": stored.versions.reversed().map { version(stored.name, $0, state) }])
         }
         let wanted = rest[2] == "latest" ? latest.number : Int(rest[2])
         guard let found = stored.versions.first(where: { $0.number == wanted }) else {
             return failure(404, "NOT_FOUND")
         }
-        return json(
-            200, ["version": version(stored.name, found.number, found.sha256), "document": found.document])
+        if rest.count == 4, rest[3] == "image" { return image(method, stored.name, found, body, &state) }
+        return json(200, ["version": version(stored.name, found, state), "document": found.document])
     }
 
     private static func save(_ name: String, _ body: Data, _ state: inout State) -> (Int, Data, [String: String]) {
@@ -114,37 +158,113 @@ final class FakeRecipeService: Sendable {
         guard RecipeDocument.sha256(of: document) == hash else { return failure(400, "HASH_MISMATCH") }
         let latest = state.recipes[name.lowercased()]?.versions.last
         if let latest, latest.sha256 == hash {
-            return json(200, ["version": version(name, latest.number, hash)])
+            return json(200, ["version": version(name, latest, state)])
         }
         guard (latest?.number ?? 0) == parent else {
             return failure(409, "VERSION_CONFLICT", details: ["latestVersion": latest?.number ?? 0])
         }
-        let number = append(name, document, hash, to: &state)
-        return json(201, ["version": version(name, number, hash)])
+        let saved = append(name, document, hash, to: &state)
+        return json(201, ["version": version(name, saved, state)])
     }
 
-    private static func append(_ name: String, _ document: String, _ hash: String, to state: inout State) -> Int {
+    private static func append(_ name: String, _ document: String, _ hash: String, to state: inout State) -> Version {
         var stored = state.recipes[name.lowercased()] ?? Stored(name: name, versions: [], last: 0)
         stored.last += 1
-        stored.versions.append((stored.last, document, hash))
+        let version = Version(number: stored.last, document: document, sha256: hash)
+        stored.versions.append(version)
         state.recipes[name.lowercased()] = stored
-        return stored.last
+        return version
+    }
+
+    // MARK: - Finished images
+
+    private static func storage(
+        _ method: String, _ rest: [String], _ body: Data, _ state: inout State
+    ) -> (Int, Data, [String: String]) {
+        let used = state.chunks.values.reduce(0) { $0 + $1.count }
+        if rest == ["usage"] { return json(200, ["usedBytes": used, "limitBytes": state.limit]) }
+        guard rest.count == 2, rest[0] == "chunks" else { return failure(404, "NOT_FOUND") }
+        if method == "POST" {
+            guard let names = object(body)?["chunks"] as? [String], names.count <= 1000 else {
+                return failure(400, "INVALID_REQUEST")
+            }
+            return json(200, ["missing": names.filter { state.chunks[$0] == nil }])
+        }
+        if !state.chunkFailures.isEmpty {
+            let (status, code) = state.chunkFailures.removeFirst()
+            return failure(status, code)
+        }
+        if method == "GET" {
+            guard let chunk = state.chunks[rest[1]] else { return failure(404, "NOT_FOUND") }
+            return (200, chunk, ["Content-Type": "application/octet-stream"])
+        }
+        guard RecipeClient.sha256(of: body) == rest[1] else { return failure(400, "HASH_MISMATCH") }
+        guard used + body.count <= state.limit else { return failure(409, "STORAGE_FULL") }
+        state.chunks[rest[1]] = body
+        return (204, Data(), [:])
+    }
+
+    private static func image(
+        _ method: String, _ name: String, _ version: Version, _ body: Data, _ state: inout State
+    ) -> (Int, Data, [String: String]) {
+        let index = version.number - (state.recipes[name.lowercased()]?.versions.first?.number ?? 1)
+        switch method {
+        case "GET":
+            guard let content = version.content else { return failure(404, "NOT_FOUND") }
+            return json(
+                200,
+                ["version": self.version(name, version, state), "image": image(content, state), "content": content])
+        case "DELETE":
+            state.recipes[name.lowercased()]?.versions[index].content = nil
+            return (204, Data(), [:])
+        default:
+            guard let request = object(body), let text = request["content"] as? String,
+                let hash = request["sha256"] as? String
+            else { return failure(400, "INVALID_REQUEST") }
+            for name in state.losing { state.chunks[name] = nil }
+            state.losing = []
+            // The client's own reader has the contract's rules, and is held to them by the fixtures.
+            guard let content = try? RecipeImageContent.read(text, sha256: hash),
+                object(Data(version.document.utf8))?["platform"] as? String ?? content.platform.rawValue
+                    == content.platform.rawValue
+            else { return failure(422, "INVALID_IMAGE") }
+            let missing = Set(content.blobs.flatMap(\.chunks)).filter { state.chunks[$0] == nil }.sorted()
+            guard missing.isEmpty else { return failure(409, "MISSING_CHUNKS", details: ["missing": missing]) }
+            state.recipes[name.lowercased()]?.versions[index].content = text
+            return json(version.content == text ? 200 : 201, ["image": image(text, state)])
+        }
+    }
+
+    private static func image(_ content: String, _ state: State) -> [String: Any] {
+        let hash = RecipeDocument.sha256(of: content)
+        let object = object(Data(content.utf8)) ?? [:]
+        let chunks = (object["blobs"] as? [[String: Any]] ?? []).flatMap { $0["chunks"] as? [String] ?? [] }
+        return [
+            "platform": object["platform"] ?? "", "size": Set(chunks).reduce(0) { $0 + (state.chunks[$1]?.count ?? 0) },
+            "sha256": hash, "createdAt": time, "createdBy": "Sam",
+        ]
     }
 
     // MARK: - Answers
 
-    private static func version(_ name: String, _ number: Int, _ hash: String) -> [String: Any] {
-        ["name": name, "version": number, "sha256": hash, "createdAt": time, "createdBy": "Sam"]
+    private static func version(_ name: String, _ version: Version, _ state: State) -> [String: Any] {
+        var answer: [String: Any] = [
+            "name": name, "version": version.number, "sha256": version.sha256, "createdAt": time, "createdBy": "Sam",
+        ]
+        answer["image"] = version.content.map { image($0, state) }
+        return answer
     }
 
-    private static func summary(_ stored: Stored) -> [String: Any] {
+    private static func summary(_ stored: Stored, _ state: State) -> [String: Any] {
         let latest = stored.versions[stored.versions.count - 1]
         let recipe = object(Data(latest.document.utf8)) ?? [:]
-        return [
+        var answer: [String: Any] = [
             "name": stored.name, "runtime": recipe["runtime"] ?? "", "guest": recipe["guest"] ?? "",
             "base": recipe["base"] ?? [:], "latestVersion": latest.number, "sha256": latest.sha256,
             "updatedAt": time, "updatedBy": "Sam",
         ]
+        answer["image"] = latest.content.map { image($0, state) }
+        return answer
     }
 
     static func failure(

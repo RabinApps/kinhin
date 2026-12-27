@@ -122,6 +122,7 @@ final class RecipeClientTests: XCTestCase {
         let contract = [
             (400, "INVALID_REQUEST"), (400, "HASH_MISMATCH"), (401, "UNAUTHENTICATED"), (403, "FORBIDDEN"),
             (404, "NOT_FOUND"), (405, "METHOD_NOT_ALLOWED"), (409, "VERSION_CONFLICT"), (409, "RECIPE_LIMIT"),
+            (409, "MISSING_CHUNKS"), (409, "STORAGE_FULL"), (422, "INVALID_IMAGE"),
             (413, "PAYLOAD_TOO_LARGE"), (422, "INVALID_RECIPE"), (500, "INTERNAL_ERROR"),
             (503, "STORAGE_UNAVAILABLE"), (503, "SIGN_IN_UNAVAILABLE"),
         ]

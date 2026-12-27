@@ -49,7 +49,7 @@ public enum RecipeSecretScan {
     }
 
     /// What `line` seems to hold, each kind once. `following` is needed for a private key, whose first line says nothing.
-    private static func kinds(in line: String, following: ArraySlice<String>) -> [String] {
+    static func kinds(in line: String, following: ArraySlice<String>) -> [String] {
         var found: [String] = []
         for token in tokens where hasToken(token.pattern, in: line) { found.append(token.kind) }
         if holdsPrivateKey(line, following: following) { found.append("a private key") }
@@ -59,6 +59,18 @@ public enum RecipeSecretScan {
         }
         if found.isEmpty, let kind = RecipeSecretAssignments.kind(in: line) { found.append(kind) }
         if found.isEmpty, LogRedactor.containsKnownSecret(line) { found.append("a token kinhin has stored") }
+        return found
+    }
+
+    /// The kinds that look like nothing else: tokens of known shapes, private keys, and URLs with a password. For files
+    /// other people wrote, where a name such as `password=` mostly stands before a setting.
+    static func distinctKinds(in line: String, following: ArraySlice<String>) -> [String] {
+        // `sk-` also starts the names of CSS classes, so a token has to have a digit in it.
+        var found = tokens.filter { hasToken($0.pattern, in: line, withDigit: true) }.map(\.kind)
+        if holdsPrivateKey(line, following: following) { found.append("a private key") }
+        if found.isEmpty, RecipeSecretAssignments.urlHasCredentials(line) {
+            found.append("a URL with a password in it")
+        }
         return found
     }
 
@@ -96,9 +108,12 @@ public enum RecipeSecretScan {
         ("a signed web token (JWT)", CredentialPatterns.jwt),
     ].map { Token(kind: $0.0, pattern: regex($0.1)) }
 
-    private static func hasToken(_ pattern: NSRegularExpression, in line: String) -> Bool {
+    private static func hasToken(
+        _ pattern: NSRegularExpression, in line: String, withDigit: Bool = false
+    ) -> Bool {
         pattern.matches(in: line, range: NSRange(line.startIndex..., in: line)).contains { match in
-            Range(match.range, in: line).map { !isPlaceholder(line[$0]) } ?? false
+            guard let range = Range(match.range, in: line) else { return false }
+            return !isPlaceholder(line[range]) && (!withDigit || line[range].contains(where: \.isNumber))
         }
     }
 

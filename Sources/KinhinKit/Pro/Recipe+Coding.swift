@@ -1,5 +1,13 @@
 import Foundation
 
+/// Any key, to see the ones the contract doesn't have.
+struct AnyCodingKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
 // MARK: - The document's fields
 
 extension Recipe: Codable {
@@ -8,14 +16,6 @@ extension Recipe: Codable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case schema, runtime, guest, base, platform, labels, toolchains, dockerInside, provisionScript
-    }
-
-    /// Any key, to see the ones the contract doesn't have.
-    private struct AnyKey: CodingKey {
-        let stringValue: String
-        var intValue: Int? { nil }
-        init(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { nil }
     }
 
     public init(from decoder: Decoder) throws {
@@ -28,7 +28,7 @@ extension Recipe: Codable {
                     + "Update kinhin")
         }
         let known = Set(CodingKeys.allCases.map(\.rawValue))
-        let keys = try decoder.container(keyedBy: AnyKey.self).allKeys.map(\.stringValue)
+        let keys = try decoder.container(keyedBy: AnyCodingKey.self).allKeys.map(\.stringValue)
         if let unknown = keys.filter({ !known.contains($0) }).min() {
             // Never dropped in silence: the image built here would differ from the one the recipe describes.
             throw RecipeError.invalidDocument(
@@ -129,7 +129,7 @@ extension Recipe.Base: Codable {
 
 extension KeyedDecodingContainer {
     /// nil only when the key isn't there. `decodeIfPresent` also takes `null` for that, which the contract doesn't.
-    fileprivate func decodeUnlessAbsent<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T? {
+    func decodeUnlessAbsent<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T? {
         contains(key) ? try decode(type, forKey: key) : nil
     }
 }

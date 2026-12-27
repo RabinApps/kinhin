@@ -23,6 +23,21 @@ enum ProContract {
             Cases.self, from: Data(contentsOf: directory.appendingPathComponent("recipes.json")))
     }
 
+    struct ImageCases: Decodable {
+        struct Case: Decodable {
+            let name: String
+            let content: String
+            let sha256: String
+        }
+        let valid: [Case]
+        let invalid: [Case]
+    }
+
+    static func imageCases() throws -> ImageCases {
+        try JSONDecoder().decode(
+            ImageCases.self, from: Data(contentsOf: directory.appendingPathComponent("images.json")))
+    }
+
     /// One recorded answer, as the bytes a server would send.
     static func response(_ key: String) throws -> Data {
         let data = try Data(contentsOf: directory.appendingPathComponent("responses.json"))

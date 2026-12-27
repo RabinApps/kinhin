@@ -13,6 +13,8 @@ struct RecipeConfigEdit {
         var updated: String?
         var notes: [String] = []
         var prepareArguments: [String]
+        /// The container image the entry runs.
+        var imageName: String?
     }
 
     private typealias Container = GeneralConfigEditor.Snapshot.Container
@@ -102,6 +104,7 @@ struct RecipeConfigEdit {
                 isRight: { [pinned = recipe.base.pinned] in $0.container?.baseImage == pinned })
             outcome.entry = "container: section"
             outcome.prepareArguments = ["image", "prepare", "--container", "--target", imageName]
+            outcome.imageName = imageName
             if !isOurs, let current { outcome.notes += Self.hint(image: current.image) }
             if current == nil {
                 outcome.notes.append("The config has no container: section yet; adding one starts Linux runners in it.")
@@ -131,6 +134,7 @@ struct RecipeConfigEdit {
             })
         outcome.entry = "container pool '\(localName)'"
         outcome.prepareArguments = ["image", "prepare", "--container", "--pool", localName]
+        outcome.imageName = pool.image
         if scriptPath == nil, current.provisionScript != nil {
             outcome.notes.append(
                 "The recipe has no setup script, but your own container.provision_script runs in every pool's image "
@@ -159,6 +163,7 @@ struct RecipeConfigEdit {
             isRight: { [pinned = recipe.base.pinned] in $0.docker?.baseImage == pinned })
         outcome.entry = "docker: section"
         outcome.prepareArguments = ["image", "prepare", "--docker", "--target", imageName]
+        outcome.imageName = imageName
         if !isOurs, let current { outcome.notes += Self.hint(image: current.image) }
         if current == nil {
             outcome.notes.append("The config has no docker: section yet; adding one starts Linux runners in it.")
