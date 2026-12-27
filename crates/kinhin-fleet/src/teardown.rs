@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use kinhin_core::telemetry::Phase;
-use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase};
+use kinhin_domain::{Forge, InstanceId, RuntimeId, VmPhase, VmRecord};
 use tokio_util::sync::CancellationToken;
 
 use crate::fleet::{Fleet, supervised};
@@ -21,6 +21,17 @@ impl Fleet {
         id: &InstanceId,
         reason: impl Into<String>,
     ) -> Option<CancellationToken> {
+        self.schedule_teardown_after(id, reason, |_| ())
+    }
+
+    /// The same, with a last `change` of the record. It is one step with the new phase: in between, a late answer about
+    /// the running jobs could show one again that has ended.
+    pub(crate) fn schedule_teardown_after(
+        self: &Arc<Self>,
+        id: &InstanceId,
+        reason: impl Into<String>,
+        change: impl FnOnce(&mut VmRecord),
+    ) -> Option<CancellationToken> {
         if !lock(&self.teardowns).insert(id.clone()) {
             return None;
         }
@@ -30,7 +41,10 @@ impl Fleet {
         if let Some(trace) = self.trace(id.as_str()) {
             trace.leave(&reason);
         }
-        self.update(id, |record| record.phase = VmPhase::Deleting);
+        self.update(id, |record| {
+            change(record);
+            record.phase = VmPhase::Deleting;
+        });
         // Unless its lifecycle said that its work is done.
         self.jobs_over(id, false);
         let ended = self.end_lifecycle(id);

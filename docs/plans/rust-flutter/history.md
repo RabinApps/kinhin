@@ -207,3 +207,8 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   It is the last of the four steps. kinhin neither downloads nor hands out Windows.
 - *Changed from the design:* all disks share one stored password, so a fleet goes on with its old disk until the config names the new one.
 - *Not tried yet:* any of it with a real installer. The [test plan](macos-windows-test-plan.md#64-docker-mode) has the steps, W60 to W63.
+
+### 2026-12-26: an ended job does not come back for a moment
+
+- **An instance forgets its job and starts to be removed in one step.** Before, a late answer of the forge could come in between, and the app showed a job that
+  had ended until the instance was gone. A test that failed once on GitHub's Linux machine showed it.

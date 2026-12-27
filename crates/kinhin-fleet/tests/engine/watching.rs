@@ -5,6 +5,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use kinhin_domain::{InstanceNaming, InstanceState, VmPhase};
+use kinhin_fleet::FleetStatus;
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::ForgeOperation;
 use kinhin_testkit::runtime::RuntimeOperation;
@@ -23,6 +24,7 @@ scenarios!(
     a_runner_that_deregisters_is_done,
     a_job_that_ended_is_not_shown_any_more,
     a_late_answer_does_not_show_an_ended_job_again,
+    a_late_answer_does_not_show_the_job_of_an_instance_that_goes,
     a_forge_that_does_not_answer_changes_nothing_about_its_jobs,
 );
 
@@ -233,6 +235,33 @@ async fn a_late_answer_does_not_show_an_ended_job_again(mode: Mode) {
     assert_eq!(job, None);
     next.release();
     world.engine.stop().await;
+}
+
+/// The answer comes when the job is just gone from the record, and the instance is about to be removed.
+async fn a_late_answer_does_not_show_the_job_of_an_instance_that_goes(mode: Mode) {
+    let world = Setup::new(mode).config("max_runners: 1").start().await;
+    let name = world.until_busy().await;
+    let mut call = world.forge().control().park_next(ForgeOperation::RunningJobs);
+    world.engine.poll_now();
+    call.reached().await;
+    world.runtime.teardowns.are_held.store(true, Ordering::SeqCst);
+    // The server had read its jobs before this one ended.
+    world.forge().remove_runner(&name);
+    let shows_none = |status: &FleetStatus| status.records.iter().all(|record| record.job.is_none());
+    world.until_so("no job", shows_none).await;
+    // Only this answer comes. The next looks get none.
+    world
+        .forge()
+        .control()
+        .fail_after(ForgeOperation::RunningJobs, 1, || failure().into());
+    call.release();
+    world.until_one(VmPhase::Deleting).await;
+    // By then the look is over.
+    world.passes(1).await;
+    assert!(shows_none(&world.engine.status()));
+    world.runtime.teardowns.are_held.store(false, Ordering::SeqCst);
+    world.runtime.teardowns.release.notify_one();
+    world.stop_clean().await;
 }
 
 /// `SpawnBackoffEngineTests.testRegistrationTimeoutsCountTowardTheBackoff`
