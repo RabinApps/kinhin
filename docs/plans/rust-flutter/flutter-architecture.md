@@ -333,7 +333,7 @@ change of the wizard, or of what the daemon does for it.
 
 ## 9. Not there yet
 
-All eight sections, the setup wizard and their sheets exist. What the daemon has no method for runs against the fake only.
+All eight sections, the setup wizard and their sheets exist.
 
 - **The daemon's side:** the Rust daemon has every method that the app calls ([the list](flutter-design.md#what-the-rpc-lacks)). With a daemon that lacks one, a page says that it needs a newer daemon and keeps
   what works without it.
@@ -387,11 +387,11 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Tokens:** a token goes to `forge_probe` and `credential_set` only, and the field is emptied once it is stored. A `problem` in the answer means that it is stored and not in use yet; the app never asks for the
   fleet's `replace_account_token` after it. Azure DevOps and Bitbucket cannot check a token without its scope, so the form asks for that first. An address with `http://` outside this machine needs
   `allow_insecure_http: true` in the file, which only the user writes.
-- **Installs and image builds** wait for `job_*`. Until then the wizard and Runtimes give the command to run in a terminal, or the guide of the tool, and see by themselves when it is done. The setup can be finished
+- **Installs and image builds** go through `job_*` of the Rust daemon. With a daemon without it the wizard and Runtimes give the command to run in a terminal, or the guide of the tool, and see by themselves when it is done. The setup can be finished
   without the image; a job then waits for it.
 - **What the daemon says about itself:** `startRetryAt`, `configChanged`, `waitingFor` and the code of `forge_probe` were tried with the Rust daemon on Linux. An older daemon leaves them out, and the app then says what it said before.
   A changed `config.yaml` is used only when the user presses "Use the new settings" (`reload_config`). The app asks with `withoutCommands: true` and shows the commands itself, in a box with Copy.
-- **Tart:** the app says that this version makes no Tart images, and offers none. It was tried with a fake only.
+- **Tart:** the app builds its images with `job_*`. With a daemon without it, it says that this version makes none. It was tried with a fake only.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
   document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds the type of the one that `DoctorReply` has no section for: the Docker Hub cache, which the Rust engine does not have. Everything else comes from the generated types. A video build is tried up to its start only: the video image could not be pulled where this was tried.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `isolation_status`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, `task_analyze`, `task_check` on the machine itself, every level of isolation, a host route with consent, and what it refuses), also with
@@ -403,7 +403,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
 - **Queue ETA:** the estimates are real once enough jobs ended. The daemon records every job, also with `isolation: shared`.
   `eta_clear` and `eta_rebuild` have no button, as in PR 284.
 - **After a reset of the config** the Rust daemon ends its fleet and waits: `host_info` says `setupComplete: false` at once, so the wizard can come without a restart.
-- **Settings:** no update of a real release was tried on any system. Launch at login was not tried on macOS and Windows. No package has the CLI in it yet ([11](11-packaging-release.md#the-cli-in-the-bundle)), so there "Start daemon" is not shown.
+- **Settings:** no update of a real release was tried on any system. Launch at login was not tried on macOS and Windows. The packages have the CLI in them ([11](11-packaging-release.md#the-cli-in-the-bundle)); none is released yet.
 - **The app's log and the alert after a failure, the Swift app's preferences, and the keys in `Info.plist`:** not tried on a Mac. The step that installs the daemon must also bring the old
   auto-start into `config.yaml` ([user migration](user-migration.md)).
 - **In the window:** the shortcuts, the selection of text and the labels were tested in widget tests only, not with a real screen reader (VoiceOver, Orca, Narrator).

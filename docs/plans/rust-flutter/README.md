@@ -1,6 +1,7 @@
 # Rust core + Flutter UI: master plan
 
-> **Status:** started: [01](01-contracts.md) and [02](02-workspace-harness.md) are in progress.
+> **Status:** in progress; no gate is passed yet. The Rust engine, daemon and CLI and the Flutter app are built and run real jobs. What is left is mostly tries on real
+> machines and servers, a trace of a live fleet, signing and the cutover: [open work](rust-open-work.md), [test plan](macos-windows-test-plan.md). Status checked on 2026-12-27.
 > **Scope decision:** move kinhin from a Swift engine, CLI and SwiftUI app to a Rust core and daemon, a Rust CLI, and one Flutter app for macOS,
 > Linux and Windows. A thin Swift helper stays on macOS for Apple-only APIs. Strangler migration: Swift remains the default until cutover.
 > **This README is the only document that sets order and gates.** The numbered sub-plans carry the detail and must follow the template in
@@ -101,20 +102,20 @@ Which crate takes what from Swift, and which may depend on which, is in [rust-co
 
 | # | Sub-plan | Phase | Blocked by | Blocks | Gate | Status |
 |---|---|---|---|---|---|---|
-| 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | In progress |
-| 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | In progress |
-| 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | Started |
-| 04 | [Forges](04-forges.md) | P2 | 03 | 06 | feeds G2 | Started |
-| 05 | [Runtimes and images](05-runtimes-images.md) | P2 | 03, 09 | 06 | feeds G2 | Started |
-| 06 | [Fleet engine](06-fleet-engine.md) | P3 | 03, 04, 05 | 07, 08, 12 | G2 | Not started |
-| 07 | [Features](07-features.md) | P3 | 06 | 12 | feeds G5 | Not started |
-| 08 | [CLI](08-cli.md) | P4 | 06 | 12 | G3 | Not started |
-| 09 | [macOS helper](09-macos-helper.md) | P2 | 02 | 05, 12 | feeds G2 | Not started |
-| 10 | [Flutter app](10-flutter-app.md) | P5 | 02 (starts against the Swift daemon) | 12 | G4 | In progress |
-| 11 | [Packaging and release](11-packaging-release.md) | P6 | 08, 10 | 12, 13, 14 | feeds G5 | Started |
+| 01 | [Contracts](01-contracts.md) | P0 | none | 02 to 14 | G0 | In progress: step 3 in part |
+| 02 | [Workspace and harness](02-workspace-harness.md) | P1 | 01 | 03 to 11 | G1 | In progress: the workspace is done, steps 3 and 8 are open |
+| 03 | [Core, config, state](03-core-config-state.md) | P2 | 02 | 04, 05, 06, 08 | feeds G2 | In progress: ported, comparison with Swift open |
+| 04 | [Forges](04-forges.md) | P2 | 03 | 06 | feeds G2 | In progress: all ported, tries on real servers open |
+| 05 | [Runtimes and images](05-runtimes-images.md) | P2 | 03, 09 | 06 | feeds G2 | In progress: all ported, tries on real machines open |
+| 06 | [Fleet engine](06-fleet-engine.md) | P3 | 03, 04, 05 | 07, 08, 12 | G2 | In progress: built, shadow and acting mode open |
+| 07 | [Features](07-features.md) | P3 | 06 | 12 | feeds G5 | In progress: all but `video record` |
+| 08 | [CLI](08-cli.md) | P4 | 06 | 12 | G3 | In progress: all commands but `video record` |
+| 09 | [macOS helper](09-macos-helper.md) | P2 | 02 | 05, 12 | feeds G2 | In progress: made, not signed |
+| 10 | [Flutter app](10-flutter-app.md) | P5 | 02 (starts against the Swift daemon) | 12 | G4 | In progress: all pages, with the Rust daemon |
+| 11 | [Packaging and release](11-packaging-release.md) | P6 | 08, 10 | 12, 13, 14 | feeds G5 | Started: packages, not signed and not released |
 | 12 | [Cutover and removal](12-cutover-removal.md) | P6 | 06, 07, 08, 10, 11 | 13, 14 | G5 | Not started |
-| 13 | [Linux host](13-linux-host.md) | P7 | 12 | none | G6 | Not started |
-| 14 | [Windows host](14-windows-host.md) | P8 | 12 | none | G7 | Not started |
+| 13 | [Linux host](13-linux-host.md) | P7 | 12 | none | G6 | Started: jobs, service and packages, ahead of 12 |
+| 14 | [Windows host](14-windows-host.md) | P8 | 12 | none | G7 | Started: Docker, host mode, service and MSI, ahead of 12 |
 
 ## 6. Dependency graph and critical path
 

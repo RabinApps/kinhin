@@ -1,6 +1,6 @@
 # Rust core: design
 
-> **Status:** planned, 2026-12-24; the workspace ([02](02-workspace-harness.md)) is being built. This page is the design the sub-plans share: which crates exist, what each takes from Swift, the rules
+> **Status:** designed on 2026-12-24 and built since: all 15 crates exist ([open work](rust-open-work.md)). This page is the design the sub-plans share: which crates exist, what each takes from Swift, the rules
 > they all follow and how they are tested. Order and gates stay in the [README](README.md); steps stay in [02](02-workspace-harness.md) to
 > [08](08-cli.md). Line counts are from `feat/rust-rewrite` at `fac7048b`.
 

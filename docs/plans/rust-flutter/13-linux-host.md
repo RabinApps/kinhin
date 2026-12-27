@@ -1,6 +1,6 @@
 # 13 Linux host
 
-> **Phase:** P7 · **Status:** Not started · **Blocked by:** 12 · **Blocks:** none · **Gate:** G6
+> **Phase:** P7 · **Status:** Started ahead of 12: Docker and host mode run real jobs, the systemd service and the deb and rpm packages exist. Not started: the support matrix, the VM provider · **Blocked by:** 12 · **Blocks:** none · **Gate:** G6
 > **Primary sources:** `scripts/build-linux.sh`, `scripts/linux-test.sh`, `Fleet/Daemon/Daemon+Systemd.swift`, `docs/` Linux pages, `Runtimes/HostPlatform.swift`
 > **Destination:** `kinhin-runtimes` providers, `kinhin-daemon` systemd installer, deb/rpm packaging
 
