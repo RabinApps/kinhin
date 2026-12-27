@@ -567,6 +567,10 @@ extension ConfigSchemaExport {
             "placement.sizes.*.memory_gb": atLeastOne,
             "placement.sizes.*.disk_gb": atLeastOne,
             "placement.exclude": list(string()),
+            "eta.enabled": boolean,
+            "eta.lookback_days": integer(1, 365),
+            "eta.max_samples": integer(10, 10_000),
+            "eta.min_samples": integer(1, 500),
         ]
         let events = oneOf(AlertEventKind.selectable.map(\.rawValue))
         for prefix in ["alerts.webhook", "alerts.webhooks[]"] {

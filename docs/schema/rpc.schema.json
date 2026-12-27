@@ -404,6 +404,68 @@
       ],
       "type" : "object"
     },
+    "ETAConfidence" : {
+      "enum" : [
+        "low",
+        "medium",
+        "high"
+      ],
+      "type" : "string"
+    },
+    "ETARebuildReply" : {
+      "properties" : {
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "rebuilt" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [
+        "enabled",
+        "rebuilt"
+      ],
+      "type" : "object"
+    },
+    "ETAStatus" : {
+      "properties" : {
+        "enabled" : {
+          "type" : "boolean"
+        },
+        "lookbackDays" : {
+          "type" : "integer"
+        },
+        "minSamples" : {
+          "type" : "integer"
+        },
+        "queueClear" : {
+          "$ref" : "#/$defs/QueueClearETA"
+        },
+        "runningJobEstimates" : {
+          "items" : {
+            "$ref" : "#/$defs/RunningJobETA"
+          },
+          "type" : "array"
+        },
+        "samples" : {
+          "type" : "integer"
+        },
+        "storeBuilt" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [
+        "enabled",
+        "storeBuilt"
+      ],
+      "type" : "object"
+    },
+    "ETAStoreRequest" : {
+      "properties" : {
+
+      },
+      "type" : "object"
+    },
     "FleetJobsReportEntry" : {
       "properties" : {
         "enqueuedAt" : {
@@ -926,6 +988,9 @@
     },
     "PipelineJob" : {
       "properties" : {
+        "estimatedDurationSeconds" : {
+          "type" : "number"
+        },
         "finishedAt" : {
           "$ref" : "#/$defs/ReferenceDate"
         },
@@ -1019,6 +1084,9 @@
     },
     "PipelineStep" : {
       "properties" : {
+        "estimatedDurationSeconds" : {
+          "type" : "number"
+        },
         "finishedAt" : {
           "$ref" : "#/$defs/ReferenceDate"
         },
@@ -1051,6 +1119,54 @@
         "cancelled"
       ],
       "type" : "string"
+    },
+    "QueueClearETA" : {
+      "properties" : {
+        "confidence" : {
+          "$ref" : "#/$defs/ETAConfidence"
+        },
+        "effectiveJobCapacity" : {
+          "type" : "integer"
+        },
+        "estimatedClearSeconds" : {
+          "type" : "number"
+        },
+        "jobEstimates" : {
+          "items" : {
+            "$ref" : "#/$defs/QueueJobETA"
+          },
+          "type" : "array"
+        },
+        "medianDurationSeconds" : {
+          "type" : "number"
+        },
+        "queueDepth" : {
+          "type" : "integer"
+        },
+        "samples" : {
+          "type" : "integer"
+        },
+        "typicalDurationSeconds" : {
+          "type" : "number"
+        }
+      },
+      "required" : [
+        "effectiveJobCapacity",
+        "queueDepth",
+        "samples"
+      ],
+      "type" : "object"
+    },
+    "QueueJobETA" : {
+      "properties" : {
+        "estimatedFinishSeconds" : {
+          "type" : "number"
+        },
+        "id" : {
+          "type" : "string"
+        }
+      },
+      "type" : "object"
     },
     "QueuedJobRequest" : {
       "properties" : {
@@ -1096,7 +1212,10 @@
         "healing_status",
         "healing_approve",
         "healing_dismiss",
-        "telemetry_status"
+        "telemetry_status",
+        "eta_status",
+        "eta_clear",
+        "eta_rebuild"
       ],
       "type" : "string"
     },
@@ -1206,6 +1325,24 @@
           "type" : "integer"
         }
       },
+      "type" : "object"
+    },
+    "RunningJobETA" : {
+      "properties" : {
+        "estimatedRemainingSeconds" : {
+          "type" : "number"
+        },
+        "runner" : {
+          "type" : "string"
+        },
+        "vm" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "runner",
+        "vm"
+      ],
       "type" : "object"
     },
     "RunningJobStamp" : {
@@ -1518,6 +1655,19 @@
     },
     "drain" : {
       "gated" : true
+    },
+    "eta_clear" : {
+      "gated" : true,
+      "request" : "ETAStoreRequest"
+    },
+    "eta_rebuild" : {
+      "gated" : true,
+      "request" : "ETAStoreRequest",
+      "response" : "ETARebuildReply"
+    },
+    "eta_status" : {
+      "gated" : false,
+      "response" : "ETAStatus"
     },
     "healing_approve" : {
       "gated" : true,

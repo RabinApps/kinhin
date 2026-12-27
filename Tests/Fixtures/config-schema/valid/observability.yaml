@@ -36,6 +36,7 @@ alerts:
       events: [disk, spawn-backoff]
       notify_on_resolve: false
 image_updates: {mode: off, check_interval_hours: 24, quiet_minutes: 15}
+eta: {enabled: true, lookback_days: 14, max_samples: 500, min_samples: 5}
 placement:
   enabled: true
   sizes:

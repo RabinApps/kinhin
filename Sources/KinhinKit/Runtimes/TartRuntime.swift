@@ -100,6 +100,8 @@ struct TartRuntime: Runtime {
                 tool: "tart", fix: TartHealthProbe.installCommand)
         case .killedOnLaunch:
             return .missing(tool: "tart (notarization rollback)", fix: "reinstall from the OpenAI tap")
+        case .timedOut:
+            return .broken(TartHealthProbe.timedOutDetail)
         case .broken(let why):
             return .broken(why)
         }

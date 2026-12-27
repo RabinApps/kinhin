@@ -276,6 +276,39 @@ final class PipelineModel {
             state: job.state, startedAt: job.startedAt, finishedAt: job.finishedAt, now: clock(now, for: job.state))
     }
 
+    /// "≈ 48s left" for a running job or "≈ 1m 18s left" for a pending one; nil
+    /// when the ETA store has no estimate, the job is finished, or a running
+    /// job has already passed its typical duration.
+    func eta(of job: PipelineJob, now: Date = Date()) -> String? {
+        Self.etaLabel(
+            state: job.state, startedAt: job.startedAt,
+            estimatedDurationSeconds: job.estimatedDurationSeconds, now: clock(now, for: job.state))
+    }
+
+    /// "≈ 12s left" for a running step or "≈ 45s left" for a pending one.
+    func eta(of step: PipelineStep, now: Date = Date()) -> String? {
+        Self.etaLabel(
+            state: step.state, startedAt: step.startedAt,
+            estimatedDurationSeconds: step.estimatedDurationSeconds, now: clock(now, for: step.state))
+    }
+
+    static func etaLabel(
+        state: PipelineStepState, startedAt: Date?, estimatedDurationSeconds: Double?, now: Date
+    ) -> String? {
+        guard let estimate = estimatedDurationSeconds, estimate > 0 else { return nil }
+        switch state {
+        case .pending:
+            return ETAFormat.remaining(estimate)
+        case .running:
+            let elapsed = startedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0
+            let remaining = estimate - elapsed
+            guard remaining > 0 else { return nil }
+            return ETAFormat.remaining(remaining)
+        case .succeeded, .failed, .skipped, .cancelled:
+            return nil
+        }
+    }
+
     /// Once the pipeline has ended, items still "running" in the frozen snapshot stop their clock there;
     /// finished items keep the live clock so "finished … ago" keeps aging.
     private func clock(_ now: Date, for state: PipelineStepState) -> Date {

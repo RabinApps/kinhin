@@ -57,6 +57,7 @@ struct ConfigSchema {
                 .init(
                     PartialConfig.PartialPlacement.CodingKeys.self,
                     ["sizes": .map(.init(PartialConfig.PartialPlacement.PartialSize.CodingKeys.self))])),
+            "eta": .object(.init(PartialConfig.PartialEta.CodingKeys.self)),
             "alerts": .object(
                 .init(
                     PartialConfig.PartialAlerts.CodingKeys.self,

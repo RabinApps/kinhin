@@ -6084,6 +6084,12 @@ extension type const RpcMethod(String raw) {
   static const healingDismiss = RpcMethod('healing_dismiss');
   /// `telemetry_status`.
   static const telemetryStatus = RpcMethod('telemetry_status');
+  /// `eta_status`.
+  static const etaStatus = RpcMethod('eta_status');
+  /// `eta_clear`.
+  static const etaClear = RpcMethod('eta_clear');
+  /// `eta_rebuild`.
+  static const etaRebuild = RpcMethod('eta_rebuild');
   /// `alerts_test`.
   static const alertsTest = RpcMethod('alerts_test');
   /// `allow_own_user_sandbox`.
@@ -6118,12 +6124,6 @@ extension type const RpcMethod(String raw) {
   static const credentialStatus = RpcMethod('credential_status');
   /// `doctor`.
   static const doctor = RpcMethod('doctor');
-  /// `eta_clear`.
-  static const etaClear = RpcMethod('eta_clear');
-  /// `eta_rebuild`.
-  static const etaRebuild = RpcMethod('eta_rebuild');
-  /// `eta_status`.
-  static const etaStatus = RpcMethod('eta_status');
   /// `forge_probe`.
   static const forgeProbe = RpcMethod('forge_probe');
   /// `host_info`.
@@ -6184,7 +6184,7 @@ extension type const RpcMethod(String raw) {
   static const workflowRead = RpcMethod('workflow_read');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, alertsTest, allowOwnUserSandbox, benchReport, benchReports, configEdit, configGet, configValidate, containerDelete, containerRestart, containerStart, containerStop, containersList, credentialDelete, credentialRepair, credentialSet, credentialStatus, doctor, etaClear, etaRebuild, etaStatus, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, shutdown, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, volumeDelete, workflowRead];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, etaStatus, etaClear, etaRebuild, alertsTest, allowOwnUserSandbox, benchReport, benchReports, configEdit, configGet, configValidate, containerDelete, containerRestart, containerStart, containerStop, containersList, credentialDelete, credentialRepair, credentialSet, credentialStatus, doctor, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, shutdown, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, volumeDelete, workflowRead];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);

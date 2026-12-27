@@ -19,7 +19,7 @@ public struct DoctorReport: Codable, Equatable, Sendable {
     }
 
     public struct TartSection: Codable, Equatable, Sendable {
-        /// "healthy" | "missing" | "killedOnLaunch" | "broken".
+        /// "healthy" | "missing" | "killedOnLaunch" | "timedOut" | "broken".
         public let state: String
         public let ok: Bool
         /// Failure reason when not healthy, null otherwise.

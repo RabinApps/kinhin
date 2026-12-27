@@ -20,6 +20,9 @@ struct StatusDocument: Codable, Equatable, Sendable {
     /// Seconds since a forge last answered a queue poll — the freshness of
     /// `fleet.queueDepth`. Absent when never polled or unknown.
     var queueAgeSeconds: Int?
+    /// The daemon's ETA store status. Absent when the daemon predates the
+    /// ETA surface or when the ETA command did not request it.
+    var eta: ETAStatusPayload?
 
     init(daemonRunning: Bool, fleet: FleetStatus?) {
         self.daemonRunning = daemonRunning

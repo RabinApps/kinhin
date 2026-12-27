@@ -2384,6 +2384,29 @@
         }
       }
     },
+    "%lld finished jobs recorded" : {
+      "comment" : "Fleet ETA card building headline without a known minimum; plural by finished-job count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld finished job recorded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld finished jobs recorded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld in Docker" : {
       "comment" : "Tasks page tile; count of running tasks in Docker containers, shown after the other counts",
       "localizations" : {
@@ -2948,6 +2971,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld は %lld-%lld の範囲外です"
+          }
+        }
+      }
+    },
+    "%lld job slots" : {
+      "comment" : "Fleet ETA card job-duration summary; plural by job slots",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job slot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job slots"
+                }
+              }
+            }
           }
         }
       }
@@ -3536,6 +3582,29 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 行"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld finished jobs recorded" : {
+      "comment" : "Fleet ETA card building headline; plural by finished-job count; %lld is recorded samples, then min_samples",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld of %2$lld finished job recorded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld of %2$lld finished jobs recorded"
                 }
               }
             }
@@ -4797,6 +4866,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "`shared` や `none` は、そのアカウントが実行するすべてを信頼することを意味します。"
+          }
+        }
+      }
+    },
+    "≈ %@ left" : {
+      "comment" : "Estimated time left for a queued, pending, or running job or step; %@ is the formatted duration"
+    },
+    "≈ %@ to clear %lld queued jobs" : {
+      "comment" : "Fleet ETA card headline; plural by queued job count; %@ is the formatted duration, %lld the queued jobs",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "≈ %1$@ to clear %2$lld queued job"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "≈ %1$@ to clear %2$lld queued jobs"
+                }
+              }
+            }
           }
         }
       }
@@ -9852,6 +9947,9 @@
         }
       }
     },
+    "Building samples" : {
+      "comment" : "Fleet ETA card subtitle while the store has fewer samples than min_samples"
+    },
     "Building the Apple container image — this takes a while…" : {
       "comment" : "This Mac form: progress line",
       "localizations" : {
@@ -12516,6 +12614,9 @@
           }
         }
       }
+    },
+    "Confidence reflects sample spread, recency and runtime coverage." : {
+      "comment" : "Text in FleetETAHelp"
     },
     "Config change not applied" : {
       "comment" : "Alert title when a saved config edit couldn't be applied to the running fleet",
@@ -18041,6 +18142,9 @@
         }
       }
     },
+    "Each queued job is placed in the next free job slot for its runtime. Each running job and step shows the time left from its typical duration." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "Each secret needs a name and a Keychain item." : {
       "comment" : "New task form: a secret row is missing its variable name or Keychain item",
       "localizations" : {
@@ -19907,6 +20011,9 @@
         }
       }
     },
+    "Failed, cancelled, timed-out and skipped jobs do not count as samples." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "Fast preview" : {
       "comment" : "Toggle in VideosView",
       "localizations" : {
@@ -20820,6 +20927,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ジョブごとに新しい VM (推奨)"
+          }
+        }
+      }
+    },
+    "From %lld finished jobs" : {
+      "comment" : "Fleet ETA card subtitle when an estimate is ready; plural by finished-job count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %lld finished job"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %lld finished jobs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "From %lld finished jobs · last %lld days" : {
+      "comment" : "Fleet ETA card subtitle when an estimate is ready; plural by finished-job count; %lld is the sample count, then the lookback window in days",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %1$lld finished job · last %2$lld days"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "From %1$lld finished jobs · last %2$lld days"
+                }
+              }
+            }
           }
         }
       }
@@ -21823,6 +21976,9 @@
         }
       }
     },
+    "High confidence" : {
+      "comment" : "Fleet ETA card confidence indicator when the queue-clear estimate has high confidence"
+    },
     "Highest density if a Docker provider already runs; amd64 via emulation with JIT/Go/Java/.NET caveats; shared kernel." : {
       "comment" : "Linux runtime comparison summary",
       "localizations" : {
@@ -22442,6 +22598,9 @@
           }
         }
       }
+    },
+    "How Queue ETA works" : {
+      "comment" : ".help in FleetETAHelp"
     },
     "How toolchains work" : {
       "comment" : "Card in ToolchainsGuideView"
@@ -26730,6 +26889,9 @@
         }
       }
     },
+    "Kinhin records how long finished jobs and their steps take." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "kinhin stops starting runners for this pool, and jobs that ask for its labels wait. Its image stays on disk." : {
       "comment" : "Confirmation body for removing a container pool; keep kinhin",
       "localizations" : {
@@ -28943,6 +29105,9 @@
         }
       }
     },
+    "Low confidence" : {
+      "comment" : "Fleet ETA card confidence indicator when the queue-clear estimate has low confidence"
+    },
     "macOS · Linux" : {
       "comment" : "Toolchain catalog: platforms an entry supports",
       "localizations" : {
@@ -29569,6 +29734,32 @@
         }
       }
     },
+    "Mean %@ · median %@" : {
+      "comment" : "Fleet ETA card job-duration summary; %@ are formatted durations"
+    },
+    "Mean %@ · median %@ · %lld job slots" : {
+      "comment" : "Fleet ETA card job-duration summary; plural by job slots; %@ are formatted durations, %lld the concurrent job slots",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mean %1$@ · median %2$@ · %3$lld job slot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mean %1$@ · median %2$@ · %3$lld job slots"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Measure how fast runtimes boot, workloads run and toolchains install on this Mac. Temporary VMs and containers are removed afterwards." : {
       "comment" : "Subtitle of the main card in Advanced → Benchmarks",
       "localizations" : {
@@ -29662,6 +29853,9 @@
           }
         }
       }
+    },
+    "Medium confidence" : {
+      "comment" : "Fleet ETA card confidence indicator when the queue-clear estimate has medium confidence"
     },
     "Memory (GB)" : {
       "comment" : "row in CapacityView",
@@ -32389,6 +32583,9 @@
           }
         }
       }
+    },
+    "No finished jobs recorded yet. Timings appear as jobs finish." : {
+      "comment" : "Fleet ETA card body when the enabled ETA store is empty"
     },
     "No forges attached — queue will always be empty." : {
       "comment" : "Text in FleetView",
@@ -37427,6 +37624,53 @@
     "Pause the fleet" : {
       "comment" : "VoiceOver label of the Pause button"
     },
+    "Pause the fleet?" : {
+      "comment" : "Confirmation title for pausing the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول مؤقتًا؟"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte pausieren?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Pausar la flota?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre la flotte en pause ?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להשהות את הצי?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettere in pausa la flotta?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを一時停止しますか?"
+          }
+        }
+      }
+    },
     "Paused" : {
       "comment" : "Fleet state chip"
     },
@@ -39233,6 +39477,15 @@
     },
     "Queue %lld · Desired %@ · Cap %lld" : {
       "comment" : "Fleet status headline: queued jobs, desired and maximum VMs"
+    },
+    "Queue ETA" : {
+      "comment" : "Text in FleetETACard"
+    },
+    "Queue ETA uses the mean of successful samples in the lookback window, grouped by runtime when enough samples exist, and subtracts time already spent by running jobs." : {
+      "comment" : "Text in FleetETAHelp"
+    },
+    "Queue is empty — nothing to clear" : {
+      "comment" : "Fleet ETA card headline when the queue has no jobs to clear"
     },
     "Queue the new run" : {
       "comment" : "Overlap policy",
@@ -44141,6 +44394,53 @@
     "running at %@ ✓" : {
       "comment" : "Diagnostics Docker Hub cache row; %@ is the cache's host:port address"
     },
+    "Running jobs finish, but no new ones start until you resume." : {
+      "comment" : "Confirmation body for pausing the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتهي المهام الجارية، لكن لن تبدأ مهام جديدة حتى تستأنف الأسطول."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufende Jobs werden beendet, aber bis zum Fortsetzen starten keine neuen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los trabajos en curso terminan, pero no empieza ninguno nuevo hasta que reanudes la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les jobs en cours se terminent, mais aucun nouveau ne démarre jusqu’à la reprise de la flotte."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משימות שרצות מסתיימות, אבל לא יתחילו חדשות עד שתחדשו את הצי."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I job in esecuzione terminano, ma non ne partono di nuovi finché non si riprende la flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のジョブは完了しますが、再開するまで新しいジョブは開始されません。"
+          }
+        }
+      }
+    },
     "Running now" : {
       "comment" : "Text in TasksView",
       "localizations" : {
@@ -46400,6 +46700,9 @@
           }
         }
       }
+    },
+    "Set eta.enabled: true in config.yaml to record finished-job timings." : {
+      "comment" : "Fleet ETA card body when ETA is off; eta.enabled and config.yaml stay verbatim"
     },
     "Set up Linux jobs…" : {
       "comment" : "Text in MacToolsView",
@@ -48957,6 +49260,9 @@
         }
       }
     },
+    "Step estimates match finished steps by name, preferring the job's runtime." : {
+      "comment" : "Text in FleetETAHelp"
+    },
     "Steps" : {
       "comment" : "Text in PipelineView"
     },
@@ -49289,6 +49595,53 @@
         }
       }
     },
+    "Stop the fleet?" : {
+      "comment" : "Confirmation title for stopping the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الأسطول؟"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotte stoppen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Detener la flota?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la flotte ?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לעצור את הצי?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrestare la flotta?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリートを停止しますか?"
+          }
+        }
+      }
+    },
     "Stopped" : {
       "comment" : "Fleet state chip"
     },
@@ -49532,6 +49885,9 @@
     },
     "Storage · %@" : {
       "comment" : "Diagnostics row title; %@ is a config key such as tart_home that stays verbatim"
+    },
+    "Store empty" : {
+      "comment" : "Fleet ETA card subtitle when the enabled store has no finished-job samples"
     },
     "stored" : {
       "comment" : "Text in SecretStoredStatus",
@@ -51733,6 +52089,32 @@
           }
         }
       }
+    },
+    "The estimate appears once %lld finished jobs are recorded." : {
+      "comment" : "Fleet ETA card hint while building samples; plural by finished-job count",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The estimate appears once %lld finished job is recorded."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The estimate appears once %lld finished jobs are recorded."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "The estimate appears once enough finished jobs are recorded." : {
+      "comment" : "Fleet ETA card hint while building samples when the daemon does not report min_samples"
     },
     "The derived image this repo's jobs use." : {
       "comment" : "Card in ToolchainsView"
@@ -54442,6 +54824,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "このプロファイルはアプリ共通の一時フォルダを開きます。信頼できるコードにだけ使ってください。"
+          }
+        }
+      }
+    },
+    "This removes every runner and cancels any job running on one. To let running jobs finish, pause the fleet instead." : {
+      "comment" : "Confirmation body for stopping the fleet",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يؤدي هذا إلى إزالة كل المشغّلات وإلغاء أي مهمة تعمل عليها. للسماح للمهام الجارية بالانتهاء، أوقف الأسطول مؤقتًا بدلًا من ذلك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dadurch wird jeder Runner entfernt und jeder darauf laufende Job abgebrochen. Sollen laufende Jobs noch fertig werden, stattdessen die Flotte pausieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto elimina todos los runners y cancela cualquier trabajo que se esté ejecutando en ellos. Para dejar que terminen los trabajos en curso, pausa la flota en su lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela supprime tous les runners et annule tout job en cours sur l’un d’eux. Pour laisser les jobs en cours se terminer, mettez plutôt la flotte en pause."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פעולה זו מסירה את כל ה-runners ומבטלת כל משימה שרצה עליהם. כדי לאפשר למשימות שרצות להסתיים, השהו את הצי במקום זאת."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo rimuove tutti i runner e annulla qualsiasi job in esecuzione su di essi. Per lasciare terminare i job in esecuzione, mettere invece in pausa la flotta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのランナーを削除し、ランナー上で実行中のジョブをキャンセルします。実行中のジョブを完了させるには、代わりにフリートを一時停止してください。"
           }
         }
       }

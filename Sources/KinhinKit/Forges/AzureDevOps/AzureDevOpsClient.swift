@@ -114,6 +114,16 @@ public struct AzureDevOpsClient: Sendable {
         return list.value
     }
 
+    /// The pool's job requests including a bounded window of recent completed
+    /// requests, for rebuilding the ETA timing history. The endpoint has no
+    /// completion-time filter; it returns the latest requests, capped at 200.
+    func recentCompletedJobRequests(pool: AzureDevOpsPool, limit: Int) async throws -> [AzureDevOpsJobRequest] {
+        let count = min(max(limit, 100), 200)
+        return try await list(
+            "/_apis/distributedtask/pools/\(pool.id)/jobrequests",
+            [URLQueryItem(name: "completedRequestCount", value: "\(count)")], what: "job requests")
+    }
+
     /// The build's timeline (stages, jobs, tasks) and its summary. `project`
     /// is the project id the job request reports.
     func timeline(project: String, buildID: Int) async throws -> AzureDevOpsTimeline {

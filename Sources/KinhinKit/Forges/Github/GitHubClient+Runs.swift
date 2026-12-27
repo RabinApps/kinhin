@@ -33,19 +33,23 @@ extension GitHubClient {
     /// (see `runsFromRepos`), bounded by `maxReposPerPoll` repositories and
     /// `maxRunsPerPoll` runs per poll. Each run is attributed
     /// (`attributedRepository`) to the repository it was read from.
-    func fetchRuns(status: String) async throws -> [RunRef] {
+    /// `newest` reads only that many (at most 100) of each repository, in one request, instead of all pages.
+    func fetchRuns(status: String, newest: Int? = nil) async throws -> [RunRef] {
         guard credentials.isOrgScope else {
-            return try await pagedRuns(path: "\(credentials.actionsBase)/runs", status: status, repository: nil)
+            return try await pagedRuns(
+                path: "\(credentials.actionsBase)/runs", status: status, repository: nil, newest: newest)
         }
-        return try await runsFromRepos(status: status)
+        return try await runsFromRepos(status: status, newest: newest)
     }
 
     /// One paginated runs fetch against a single endpoint. `repository`
     /// attaches attribution for per-repository reads.
-    func pagedRuns(path: String, status: String, repository: String?) async throws -> [RunRef] {
+    func pagedRuns(path: String, status: String, repository: String?, newest: Int? = nil) async throws -> [RunRef] {
         var runs: [RunRef] = []
-        for page in 1...ForgePagination.maxPages {
-            let req = try request(method: "GET", path: "\(path)?status=\(status)&per_page=100&page=\(page)")
+        let perPage = newest ?? 100
+        for page in 1...(newest == nil ? ForgePagination.maxPages : 1) {
+            let req = try request(
+                method: "GET", path: "\(path)?status=\(status)&per_page=\(perPage)&page=\(page)")
             let (data, _) = try await send(req)
             let decoded: RunsResponse
             do {
@@ -64,7 +68,7 @@ extension GitHubClient {
     /// each run to the repository it was read from. Repos the token cannot
     /// see (404) are skipped: one unreadable repository must not fail the
     /// whole queue read, and it contributes no jobs by definition.
-    func runsFromRepos(status: String) async throws -> [RunRef] {
+    func runsFromRepos(status: String, newest: Int? = nil) async throws -> [RunRef] {
         let repos = try await listScopeRepositories()
         // Concurrent per-repo reads; `nil` marks a repository the token
         // cannot read. Results keep the repos' (most recently pushed) order.
@@ -72,7 +76,7 @@ extension GitHubClient {
             repo -> [RunRef]? in
             do {
                 return try await self.pagedRuns(
-                    path: "/repos/\(repo)/actions/runs", status: status, repository: repo)
+                    path: "/repos/\(repo)/actions/runs", status: status, repository: repo, newest: newest)
             } catch GitHubError.notFound {
                 return nil  // token has no Actions read on this repository
             }
@@ -208,14 +212,19 @@ extension GitHubClient {
             startedAt: mapped.compactMap(\.startedAt).min(), jobs: mapped, granularity: .step)
     }
 
-    /// One job as GitHub reports it now: the conclusion, its times and its steps. A single read.
     /// The names among `names` whose job completed in one of the newest in-progress or completed runs. Stops as
-    /// soon as every name is found, and scans at most `recentRunsScanned` runs.
+    /// soon as every name is found, and scans at most `recentRunsScanned` runs. Finds none on a low API budget, which
+    /// the poll and the removal of runners need more.
     public func runnersFinished(among names: [String]) async throws -> Set<String> {
         let wanted = Set(names)
         guard !wanted.isEmpty else { return [] }
+        // A budget that has been reset since is not low any more.
+        if let rateLimit, rateLimit.isLow, rateLimit.resetAt > Date() { return [] }
         let inProgress = try await runs(status: "in_progress")
-        let completed = try await runs(status: "completed")
+        // GitHub keeps up to 1,000 completed runs per repository; only the newest are looked at. An organization's
+        // come repository by repository, and the job can have run in any of them.
+        let completed = try await fetchRuns(status: "completed", newest: Self.recentRunsScanned)
+            .sorted { ($0.updatedAt ?? "") > ($1.updatedAt ?? "") }
         let candidates = Array((inProgress + completed).prefix(Self.recentRunsScanned))
         var found = Set<String>()
         for run in candidates {
@@ -231,6 +240,7 @@ extension GitHubClient {
 
     static var recentRunsScanned: Int { 20 }
 
+    /// One job as GitHub reports it now: the conclusion, its times and its steps. A single read.
     public func jobOutcome(repository: String?, jobID: Int) async throws -> JobOutcome? {
         guard let repository = repository ?? (credentials.isOrgScope ? nil : credentials.scope) else { return nil }
         let segments = repository.split(separator: "/")
@@ -306,6 +316,8 @@ extension GitHubClient {
         let scopedRepository: String?
         let ref: String?
         let sha: String?
+        /// As GitHub writes it, in UTC: later times sort after earlier ones.
+        let updatedAt: String?
         let isFork: Bool
         /// Both the head and base repository were in the payload.
         let forkKnown: Bool
@@ -316,6 +328,7 @@ extension GitHubClient {
             self.scopedRepository = repository
             self.ref = summary.head_branch
             self.sha = summary.head_sha
+            self.updatedAt = summary.updated_at
             // A pull request from a fork runs with the fork as head repository.
             let base = summary.repository?.full_name ?? repository
             if let head = summary.head_repository?.full_name, let base {
@@ -349,6 +362,7 @@ extension GitHubClient {
         let repository: RepoSummary?
         let head_branch: String?
         let head_sha: String?
+        let updated_at: String?
         let head_repository: RepoSummary?
     }
 

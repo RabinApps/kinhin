@@ -52,6 +52,8 @@ struct DrainHold: Sendable {
 struct RunState: Sendable {
     var running = false
     var paused = false
+    /// Stopped on request: its instances are being removed, so a reload has none left to keep.
+    var stopped = false
     /// No new instances while a restart is waited for. Unlike a pause, an empty queue never lifts it.
     var drainHold: DrainHold?
     var draining: Bool { drainHold?.isActive ?? false }

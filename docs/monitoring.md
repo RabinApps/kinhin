@@ -32,7 +32,7 @@ Everything is local to the Mac. Nothing here needs a network call except the Git
 | `~/Library/Application Support/Kinhin/state/healing.json` | The healing journal (the last 100 entries) | Owner-only. Read it with `python3`, and print only the fields you need |
 | `~/Library/Application Support/Kinhin/state/fleet.json` | The fleet state | Owner-only |
 | `~/Library/Application Support/Kinhin/state/baked-images.json` | Which images have been baked | |
-| `~/Library/Application Support/Kinhin/config.yaml` | The config | Owner-only. Read it; change it only after a deliberate decision, then run `kinhin config reload` |
+| `~/Library/Application Support/Kinhin/config.yaml` | The config | Owner-only. Read it; change it only after a deliberate decision, then run `kinhin config reload` (it asks first while the fleet runs; an agent or a script adds `--yes`) |
 | `~/Library/Application Support/Kinhin/daemon.sock` | The daemon's RPC socket | The CLI talks to the daemon through it |
 
 Read the log from the end, and count by pattern rather than reading it whole.
@@ -170,7 +170,7 @@ Approve or dismiss only after reading the entry in `kinhin heal` and deciding.
 | ---- | ------- | ---- |
 | Prometheus | `brew services restart prometheus` (Homebrew) | After changing its config |
 | Grafana | `brew services restart grafana` (Homebrew) | After changing provisioning files, which load only at startup |
-| Config | `kinhin config reload` | After editing `config.yaml` (no restart needed) |
+| Config | `kinhin config reload` | After editing `config.yaml` (no restart needed). Running jobs go on. It asks first while the fleet runs; without a terminal it needs `--yes` |
 | The daemon | `kinhin daemon install` | Only when the daemon is down (`could not connect to daemon`). It installs and starts the daemon's LaunchAgent. Reopening the app does not start a daemon whose ping fails |
 | Kinhin app | Quit and reopen the app | Only for the app's own state. It does not recover a down daemon |
 

@@ -43,6 +43,9 @@ pub struct Config {
     /// `docker`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub docker: Option<ConfigDocker>,
+    /// `eta`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eta: Option<ConfigEta>,
     /// `healing`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub healing: Option<ConfigHealing>,
@@ -653,6 +656,23 @@ pub struct ConfigDocker {
     /// `toolchains`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub toolchains: Option<ConfigToolchains>,
+}
+
+/// `eta`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ConfigEta {
+    /// `enabled`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<Toggle>,
+    /// `lookback_days`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lookback_days: Option<i64>,
+    /// `max_samples`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_samples: Option<i64>,
+    /// `min_samples`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_samples: Option<i64>,
 }
 
 /// `healing`.

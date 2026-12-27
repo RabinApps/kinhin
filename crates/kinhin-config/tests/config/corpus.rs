@@ -27,7 +27,11 @@ pub fn files(folder: &str) -> Vec<(String, String)> {
 const LOADER_ONLY: [(&str, &[&str]); 17] = [
     (
         "cross-field-limits",
-        &["max_runners (2) must be >= min_runners (3)", "weights sum to 1.80"],
+        &[
+            "max_runners (2) must be >= min_runners (3)",
+            "weights sum to 1.80",
+            "eta.max_samples (10) must be >= eta.min_samples (20)",
+        ],
     ),
     ("derived-labels", &["kinhin adds it from this target's toolchains"]),
     (

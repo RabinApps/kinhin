@@ -75,6 +75,14 @@ describe("reads", () => {
     assert.ok(!JSON.stringify(status).includes("contract-token"));
   });
 
+  test("the queue ETA is off without `eta:` in the config, and its methods still answer", async () => {
+    const status = await ok("eta_status");
+    assert.equal(status.enabled, false);
+    assert.equal(status.queueClear, undefined);
+    await noPayload("eta_clear", {});
+    assert.deepEqual(await ok("eta_rebuild", {}), { enabled: false, rebuilt: false });
+  });
+
   test("an instance the fleet does not have is an error", async () => {
     const id = `${PREFIX}1700000000-dead`;
     const unknown = new RegExp(`'${id}' is not a VM managed by kinhin`);

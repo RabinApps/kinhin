@@ -155,9 +155,12 @@ gives each method's request and response type. Types marked * are defined in the
 | `healing_approve` | yes | `{"id": "<event id>"}` | none | Carry out a fix waiting for approval; answers once it has started. An unknown id or an event not pending is an error |
 | `healing_dismiss` | yes | `{"id"}` | none | Close a pending or surfaced event; any other id is an error |
 | `telemetry_status` | no | none | `TelemetryStatus`* | What the telemetry pipeline is doing; never credentials |
+| `eta_status` | no | none | `ETAStatus` | When the queue will be clear and how long each running and waiting job still takes, from how long finished jobs took. `enabled: false` without `eta:` in the config; no estimates below `minSamples` jobs |
+| `eta_clear` | yes | `{}` | none | Forgets how long finished jobs took. Does nothing while `eta:` is off |
+| `eta_rebuild` | yes | `{}` | `ETARebuildReply`: `{"enabled", "rebuilt"}` | Reads the finished jobs of every forge that lists them, and adds those that are missing. `rebuilt: false` when no job is known |
 
-Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All but
-`eta_*` also work when the daemon has no engine. `config_edit`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `credential_set`, `credential_delete`, `eta_clear`, `eta_rebuild`, `task_save`, `task_set_enabled` and `shutdown` change something and take the gate; the others do not.
+Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.json](schema/rpc-rust.schema.json). All
+also work when the daemon has no engine. `config_edit`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`, `credential_set`, `credential_delete`, `task_save`, `task_set_enabled` and `shutdown` change something and take the gate; the others do not.
 
 | Method | Request payload | Response payload | Effect |
 |---|---|---|---|
@@ -182,9 +185,6 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 | `config_edit` | `ConfigEditRequest`: `{"revision", "edits"}` or `{"revision", "text"}` | `ConfigEditReply`: `{"outcome", "config", "reloadProblem"?}` | Changes `config.yaml` and reloads it ([below](#editing-the-config)) |
 | `doctor` | optional `{"checkTokens"?}` (absent = false) | `DoctorReply` | The document of `kinhin doctor --json`. `checkTokens` asks the forges |
 | `isolation_status` | none | `IsolationStatusReply` | What isolates jobs and tasks on this machine ([below](#isolation)) |
-| `eta_status` | none | `ETAStatus` | When the queue will be clear and how long each running and waiting job still takes, from how long finished jobs took. `enabled: false` without `eta:` in the config; no estimates below `minSamples` jobs |
-| `eta_clear` | `{}` | none | Forgets how long finished jobs took. Does nothing while `eta:` is off |
-| `eta_rebuild` | `{}` | `ETARebuildReply`: `{"enabled", "rebuilt"}` | Reads the finished jobs of every forge that lists them, and adds those that are missing. `rebuilt: false` when no job is known |
 | `task_list` | none | `TaskListReply` | The tasks of the config in its order, each with its settings, where it runs here, its next and last run. Also how the runs of the last 24 hours went, and the time zones a schedule can use |
 | `task_detail` | `{"name"}` | `TaskDetailReply`: `{"summary", "runs", "storedSecrets", "secretsProblem"?}` | One task with its last 50 runs, the newest first, and which of its Keychain items have a value |
 | `task_log` | `{"id"}` | `TaskLogReply`: `{"lines", "truncated"}` | The newest 500 lines of a run, also while it goes on. Empty for a run that printed nothing |
@@ -214,8 +214,8 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
 - **A run that waits:** a run in Docker starts when there is room beside the runners. Until then its `status` is `running`, as in every version, and `waitingFor` says why it does not
   work yet. The field is absent once it does. `waiting` in a task of `task_list` counts such runs; they are part of `running`, so `running - waiting` of them work. `runningTasks` in `status` counts both.
 - **The first run in Docker** on a machine builds the firewall of the containers, which takes minutes. The log of the run says so.
-- **`eta_*`:** the names and types are those of the Swift engine, which has them in an open pull request. An `eta.sqlite` that cannot be used is an error of `eta_clear` and
-  `eta_rebuild`; `eta_status` then has no samples.
+- **`eta_*`:** they need an engine. An `eta.sqlite` that cannot be used is an error of `eta_clear` and `eta_rebuild` in the Rust daemon, where Swift answers `ok`;
+  `eta_status` then has no samples.
 - **`estimatedDurationSeconds`:** with `eta:` on, the jobs and steps of `pipeline_detail` that are not over also say how long they typically take.
 
 - **Secrets in `config_get`:** the config holds no tokens, but the address of a webhook can be one. Only its scheme and host are sent, and everything else that

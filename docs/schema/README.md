@@ -48,7 +48,7 @@ The schema accepts a file that breaks one of these; a loader must check them its
 | Rule | What the loader checks |
 |------|------------------------|
 | `unique-names` | No two accounts, `images:`, webhooks, tasks, route or project patterns share a name (projects ignore case). An image name differs from `image:`, and images advertise distinct labels. |
-| `cross-field-limits` | `min_runners`, `warm_pool`, every `min_idle` and their sums fit `max_runners`; pool and Docker floors fit `max` and `max_slots`; at most 2 idle macOS VMs; `runtimes.budget` sums to at most 1; `fast_model` differs from `model`. |
+| `cross-field-limits` | `min_runners`, `warm_pool`, every `min_idle` and their sums fit `max_runners`; pool and Docker floors fit `max` and `max_slots`; at most 2 idle macOS VMs; `runtimes.budget` sums to at most 1; `fast_model` differs from `model`; `eta.max_samples` is at least `eta.min_samples`. |
 | `runtime-references` | A runtime named by `default`, a route or a budget has its `container:` or `docker:` section; `default` and routes name an enabled pool; one pool stays enabled. |
 | `host-scope` | With a `host` route, every account's scope is a single repository. |
 | `forge-and-vm` | GitLab needs `vm.ephemeral: true`; `runners_per_vm` above 1 needs `isolation:` set for a forge without per-runner users. |

@@ -3318,6 +3318,12 @@ pub enum RpcMethod {
     HealingDismiss,
     /// `telemetry_status`.
     TelemetryStatus,
+    /// `eta_status`.
+    EtaStatus,
+    /// `eta_clear`.
+    EtaClear,
+    /// `eta_rebuild`.
+    EtaRebuild,
     /// `alerts_test`.
     AlertsTest,
     /// `allow_own_user_sandbox`.
@@ -3352,12 +3358,6 @@ pub enum RpcMethod {
     CredentialStatus,
     /// `doctor`.
     Doctor,
-    /// `eta_clear`.
-    EtaClear,
-    /// `eta_rebuild`.
-    EtaRebuild,
-    /// `eta_status`.
-    EtaStatus,
     /// `forge_probe`.
     ForgeProbe,
     /// `host_info`.
@@ -3452,6 +3452,9 @@ impl RpcMethod {
         Self::HealingApprove,
         Self::HealingDismiss,
         Self::TelemetryStatus,
+        Self::EtaStatus,
+        Self::EtaClear,
+        Self::EtaRebuild,
         Self::AlertsTest,
         Self::AllowOwnUserSandbox,
         Self::BenchReport,
@@ -3469,9 +3472,6 @@ impl RpcMethod {
         Self::CredentialSet,
         Self::CredentialStatus,
         Self::Doctor,
-        Self::EtaClear,
-        Self::EtaRebuild,
-        Self::EtaStatus,
         Self::ForgeProbe,
         Self::HostInfo,
         Self::IsolationStatus,
@@ -3536,6 +3536,9 @@ impl RpcMethod {
             Self::HealingApprove => "healing_approve",
             Self::HealingDismiss => "healing_dismiss",
             Self::TelemetryStatus => "telemetry_status",
+            Self::EtaStatus => "eta_status",
+            Self::EtaClear => "eta_clear",
+            Self::EtaRebuild => "eta_rebuild",
             Self::AlertsTest => "alerts_test",
             Self::AllowOwnUserSandbox => "allow_own_user_sandbox",
             Self::BenchReport => "bench_report",
@@ -3553,9 +3556,6 @@ impl RpcMethod {
             Self::CredentialSet => "credential_set",
             Self::CredentialStatus => "credential_status",
             Self::Doctor => "doctor",
-            Self::EtaClear => "eta_clear",
-            Self::EtaRebuild => "eta_rebuild",
-            Self::EtaStatus => "eta_status",
             Self::ForgeProbe => "forge_probe",
             Self::HostInfo => "host_info",
             Self::IsolationStatus => "isolation_status",
@@ -3622,6 +3622,9 @@ impl From<String> for RpcMethod {
             "healing_approve" => Self::HealingApprove,
             "healing_dismiss" => Self::HealingDismiss,
             "telemetry_status" => Self::TelemetryStatus,
+            "eta_status" => Self::EtaStatus,
+            "eta_clear" => Self::EtaClear,
+            "eta_rebuild" => Self::EtaRebuild,
             "alerts_test" => Self::AlertsTest,
             "allow_own_user_sandbox" => Self::AllowOwnUserSandbox,
             "bench_report" => Self::BenchReport,
@@ -3639,9 +3642,6 @@ impl From<String> for RpcMethod {
             "credential_set" => Self::CredentialSet,
             "credential_status" => Self::CredentialStatus,
             "doctor" => Self::Doctor,
-            "eta_clear" => Self::EtaClear,
-            "eta_rebuild" => Self::EtaRebuild,
-            "eta_status" => Self::EtaStatus,
             "forge_probe" => Self::ForgeProbe,
             "host_info" => Self::HostInfo,
             "isolation_status" => Self::IsolationStatus,

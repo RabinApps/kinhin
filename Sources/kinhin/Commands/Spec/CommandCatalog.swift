@@ -63,10 +63,14 @@ enum CommandCatalog {
                         name: "reload",
                         command: .configInit,
                         summary: "Make the running daemon re-read the config",
+                        flags: [.bool("--yes", "Reload without asking while the fleet is running")],
                         details: [
                             "Validates the file first (exit 3 when invalid, so a bad edit never reaches the daemon). "
-                                + "Telemetry and routing changes apply in place; other changes rebuild the engine without "
-                                + "touching running instances. Exits 1 when no daemon is running."
+                                + "Telemetry and routing changes apply in place; other changes rebuild the engine. "
+                                + "Running jobs and instances go on.",
+                            "Asks first while the fleet is running; without a terminal it needs --yes (exit 2).",
+                            "Refuses a config that removes or moves an account, or drops a runtime, that still has "
+                                + "instances. Exits 1 when no daemon is running.",
                         ]),
                     CommandSpec(
                         name: "migrate",
@@ -649,6 +653,44 @@ enum CommandCatalog {
                 positionals: "<forge>",
                 flags: [yesFlag],
                 docs: "docs/requeue-skip.md"),
+            CommandSpec(
+                name: "eta",
+                command: .eta,
+                group: .running,
+                summary: "Shared ETA store status, clear and rebuild",
+                flags: [jsonFlag, quietFlag],
+                subcommands: [
+                    CommandSpec(
+                        name: "status",
+                        command: .eta,
+                        summary: "Show the ETA store status and queue-clear estimate",
+                        flags: [jsonFlag, quietFlag]),
+                    CommandSpec(
+                        name: "clear",
+                        command: .eta,
+                        summary: "Clear the ETA store's history",
+                        flags: [yesFlag, jsonFlag, quietFlag],
+                        details: [
+                            "Clears the finished-job timing store under Application Support/kinhin/eta.sqlite. Rebuild it with `kinhin eta rebuild`."
+                        ]),
+                    CommandSpec(
+                        name: "rebuild",
+                        command: .eta,
+                        summary: "Rebuild the ETA store's history",
+                        flags: [yesFlag, jsonFlag, quietFlag],
+                        details: [
+                            "Rebuilds the finished-job timing store from the engine's captured job traces. Use after a config change that enables ETA, or to grow the store beyond the engine's live traces."
+                        ]),
+                ],
+                defaultSubcommand: "status",
+                details: [
+                    "The ETA store keeps finished-job timings in Application Support/kinhin/eta.sqlite (no credentials). "
+                        + "`kinhin eta status` reports whether it is enabled, whether it has history, and a queue-clear estimate "
+                        + "from the current queue depth, effective job capacity and the store's mean finished-job duration. "
+                        + "`clear` and `rebuild` mutate the store; both need --yes unless the intent is to report only. "
+                        + "The store is off by default; turn it on with `eta:` in config.yaml."
+                ],
+                docs: "website/guide/eta.md"),
             CommandSpec(
                 name: "heal",
                 command: .heal,
