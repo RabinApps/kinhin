@@ -114,6 +114,13 @@ async fn nothing_starts_while_the_containers_are_elsewhere() {
     mac.settings.app_root = Some("/Volumes/away/container".into());
     let error = provision(&outside(&mac, true).0, &outside_route()).await.unwrap_err();
     assert!(error.to_string().contains("/Volumes/away"), "{error}");
+
+    // The disk is there, but the service keeps its containers on another one.
+    mac.settings.app_root = Some(mac.bench.disk.path().to_path_buf());
+    let other = r#"{"status": "running", "paths": {"appRoot": "/Volumes/other"}}"#;
+    mac.tool().always("--format json", ok(other));
+    let error = provision(&outside(&mac, true).0, &outside_route()).await.unwrap_err();
+    assert!(error.to_string().contains("the app root /Volumes/other"), "{error}");
 }
 
 #[tokio::test]

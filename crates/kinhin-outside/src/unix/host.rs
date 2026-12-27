@@ -1,17 +1,19 @@
 //! What a step uses of this machine: the runner's folders and the instance's disk.
 
+use std::fs;
 use std::io;
+use std::os::unix::fs::MetadataExt as _;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kinhin_core::os::Os;
+use kinhin_core::os::{Os, SystemOs};
 use tokio::task::spawn_blocking;
 
+use super::cage::Disks;
 use super::shares::Shares;
 use crate::Error;
 use crate::disk::DiskLook;
 use crate::layout::Layout;
-use crate::linux::volume::Mounts;
 use crate::request::Share;
 use crate::step::{SharedFolder, StepHost};
 
@@ -21,8 +23,8 @@ pub struct Host {
     pub layout: Layout,
     /// The folders of the runner.
     pub shares: Shares,
-    /// What is mounted.
-    pub mounts: Arc<dyn Mounts>,
+    /// Its disk.
+    pub disks: Arc<dyn Disks>,
     /// Asks how much is free.
     pub os: Arc<dyn Os>,
 }
@@ -33,6 +35,20 @@ pub(crate) async fn blocking<T: Send + 'static>(
 ) -> Result<T, Error> {
     let done = spawn_blocking(work).await;
     done.map_err(io::Error::from).map_err(Error::from).flatten()
+}
+
+/// What is left on the disk that is mounted at `volume`; `None` when nothing is, but the folder is on the disk of `root` or
+/// missing.
+pub(crate) fn left_on(volume: &str, root: &str) -> io::Result<Option<u64>> {
+    let mounted = match fs::symlink_metadata(volume) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        other => other,
+    };
+    let is_mounted = mounted.and_then(|info| fs::symlink_metadata(root).map(|root| root.dev() != info.dev()));
+    is_mounted.and_then(|is_mounted| {
+        let space = is_mounted.then(|| SystemOs.disk_space(volume.as_ref()));
+        space.map(|space| space.map(|space| space.available)).transpose()
+    })
 }
 
 #[async_trait]
@@ -53,9 +69,9 @@ impl StepHost for Host {
     }
 
     async fn look(&self) -> Result<DiskLook, Error> {
-        let (os, mounts, layout) = (Arc::clone(&self.os), Arc::clone(&self.mounts), self.layout.clone());
+        let (os, disks, layout) = (Arc::clone(&self.os), Arc::clone(&self.disks), self.layout.clone());
         blocking(move || {
-            let left = mounts.left(&layout.volume(), layout.root());
+            let left = disks.left(&layout);
             let look = left.and_then(|left| {
                 let space = os.disk_space(layout.root().as_ref());
                 space.map(|space| DiskLook {

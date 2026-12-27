@@ -552,25 +552,73 @@ async fn a_daemon_can_be_made_for_this_machine() {
     let _ = (built.parts.free_disk_gb)();
 }
 
-/// Only Linux has them. The doctor says what is missing, and an instance that is there is found also when none is served.
+/// Each runtime has those whose steps it runs, also when none is served, so that one that is there is removed.
 #[tokio::test]
-async fn the_runners_outside_their_containers_are_looked_after() {
+async fn the_runners_outside_their_guests_are_looked_after() {
     let world = World::new();
     let (workshop, _writer) = world.workshop();
-    let mut config = workshop.config().unwrap().docker.unwrap();
-    config.disk_gb = Some(40);
-    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
-    machine.docker = Some(world.folder.path().join("nothing"));
-    let is_linux = cfg!(target_os = "linux");
-    let missing = "the docker CLI is not installed: kinhin setup repair docker";
-    let missing = is_linux.then(|| missing.to_owned());
-    assert_eq!(machine.outside_lacks(RuntimeId::Docker).await, missing);
-
+    let config = workshop.config().unwrap();
+    let mut docker = config.docker.clone().unwrap();
+    docker.disk_gb = Some(40);
+    let machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
     let id = InstanceNaming::default().instance_id("kinhin-0a1b2c").unwrap();
     let folder = world.folder.path().join("outside-runners").join(id.as_str());
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("spec.json"), "{}").unwrap();
-    assert_eq!(machine.runtime(&config, 5).keeps_runner_outside(&id), is_linux);
+    // A Mac is only played here, and so are its VMs and containers.
+    let keep = |kind: &str| {
+        let spec = format!(
+            r#"{{"id": "{id}", "image": "img", "cpu": 1, "memoryMB": 1024, "bootTimeout": 1, "program": "/", "environment": "{kind}"}}"#
+        );
+        std::fs::write(folder.join("spec.json"), spec).unwrap();
+        let containers = |config| machine.containers_on(HostOs::MacOs, config).unwrap();
+        [
+            machine.runtime(&docker, 5).keeps_runner_outside(&id),
+            machine
+                .vms_on(HostOs::MacOs, &config)
+                .unwrap()
+                .keeps_runner_outside(&id),
+            containers(Some(&config)).keeps_runner_outside(&id),
+            containers(None).keeps_runner_outside(&id),
+        ]
+    };
+    // Windows can hold none in.
+    let here = cfg!(unix);
+    assert_eq!(keep("docker"), [here, false, false, false]);
+    assert_eq!(keep("tart-vm"), [false, here, false, false]);
+    assert_eq!(keep("apple-container"), [false, false, here, here]);
+}
+
+/// The doctor says what is missing.
+#[tokio::test]
+async fn a_machine_says_what_it_lacks_for_a_runner_outside() {
+    let world = World::new();
+    let (workshop, _writer) = world.workshop();
+    let mut machine = this_machine(&world, &workshop, Arc::new(FakeRunner::new()));
+    machine.docker = Some(world.folder.path().join("nothing"));
+    let nowhere = world.folder.path().join("nowhere");
+    let tart = install(world.folder.path(), "tart");
+    let expected = match host::OS {
+        HostOs::Linux => [Some("the docker CLI is not installed: kinhin setup repair docker"); 3],
+        HostOs::MacOs => [
+            Some(
+                "strict Bitbucket steps run in Docker containers only on a Linux host: on a Mac every container shares \
+                 one VM",
+            ),
+            Some("tart is not installed: kinhin setup repair tart"),
+            Some("Softnet is not installed: kinhin setup repair tart"),
+        ],
+        HostOs::Windows => [None; 3],
+    };
+    // Its config says where Tart is. Nothing else is on the `PATH` of this machine.
+    machine.path = Some(world.folder.path().join("empty").into());
+    let lacks = [
+        machine.outside_lacks(RuntimeId::Docker, None).await,
+        machine.outside_lacks(RuntimeId::Tart, Some(&nowhere)).await,
+        machine.outside_lacks(RuntimeId::Tart, Some(&tart)).await,
+    ];
+    assert_eq!(lacks.each_ref().map(Option::as_deref), expected);
+    // No step runs there.
+    assert_eq!(machine.outside_lacks(RuntimeId::Host, None).await, None);
 }
 
 /// `testServedBitbucket…` of `OutsideRunnersOnDockerTests`: the account runs in a trial, and the doctor says what it
@@ -579,22 +627,30 @@ async fn the_runners_outside_their_containers_are_looked_after() {
 async fn a_strict_bitbucket_account_waits_for_what_is_missing() {
     let mut world = World::empty();
     world.configure(BITBUCKET);
-    let warnings = async |world: &World| {
+    let findings = async |world: &World| {
         let (workshop, _writer) = world.workshop();
         let security = workshop.doctor(false).await.unwrap().security.unwrap();
-        (security.refused_accounts, security.warnings.join("\n"))
+        let waits = "strict Bitbucket jobs wait: socat is not installed";
+        (security.refused_accounts, security.warnings.join("\n").contains(waits))
     };
-    let (refused, said) = warnings(&world).await;
-    assert_eq!(refused, ["team"]);
-    assert!(!said.contains("strict Bitbucket jobs wait"), "{said}");
+    let refused = (vec!["team".to_owned()], false);
+    assert_eq!(findings(&world).await, refused);
 
     let is_on = |name: &str| (name == "KINHIN_TRIAL_BITBUCKET_DOCKER").then(|| "1".to_owned());
     world.pairings = StepPairings::served(BuildKind::Debug, is_on);
-    let (refused, said) = warnings(&world).await;
+    let served = (Vec::new(), true);
     let is_linux = cfg!(target_os = "linux");
-    assert_eq!(refused.is_empty(), is_linux);
-    let waits = "strict Bitbucket jobs wait: socat is not installed";
-    assert_eq!(said.contains(waits), is_linux, "{said}");
+    assert_eq!(
+        findings(&world).await,
+        if is_linux { served.clone() } else { refused.clone() }
+    );
+
+    // The VMs of a Mac need no trial. Another system refuses this config.
+    if cfg!(target_os = "macos") {
+        world.configure(&BITBUCKET.replace("docker, tart: {enabled: false}", "tart, tart: {enabled: true}"));
+        world.pairings = StepPairings::served(BuildKind::Release, |_| None);
+        assert_eq!(findings(&world).await, served);
+    }
 }
 
 #[tokio::test]

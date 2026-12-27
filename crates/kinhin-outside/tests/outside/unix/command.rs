@@ -1,4 +1,4 @@
-//! `OutsideRunnerCommand` with scripts in the place of the programs.
+//! `OutsideRunnerCommand` with scripts in the place of the programs, and what this system really brings to it.
 
 use std::fs;
 use std::io::{self, Cursor, Read, Write};
@@ -8,19 +8,22 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kinhin_core::clock::SystemClock;
+use kinhin_core::os::SystemOs;
 use kinhin_core::redact::LogRedactor;
-use kinhin_domain::{BuildKind, InstanceNaming, StepPairings};
+use kinhin_domain::{BuildKind, HostOs, InstanceNaming, StepPairings};
 use kinhin_outside::Error;
 use kinhin_outside::layout::Layout;
-use kinhin_outside::linux::processes::begin_session;
-use kinhin_outside::linux::volume::Mounts;
+use kinhin_outside::mac::cage::MacCage;
+use kinhin_outside::unix::cage::Keeping;
 use kinhin_outside::unix::command::HelperProcess;
+use kinhin_outside::unix::processes::begin_session;
 use rustix::process::{getpid, getsid};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 
-use super::helper::{BUBBLEWRAP, script};
+use super::fakes::{self, Disk, Runs};
+use super::helper::script;
 use super::scratch;
 use crate::{SECRET, bundle};
 
@@ -40,20 +43,6 @@ impl Write for Errors {
     }
 }
 
-/// The disk is mounted on the second value for as long as the first is there.
-struct Marked(PathBuf, String);
-
-impl Mounts for Marked {
-    fn table(&self) -> io::Result<String> {
-        let line = format!("1 2 0:1 / {} rw - fuse x rw\n", self.1);
-        Ok(if self.0.exists() { line } else { String::new() })
-    }
-
-    fn left(&self, _volume: &str, _root: &str) -> io::Result<Option<u64>> {
-        Ok(self.0.exists().then_some(1 << 40))
-    }
-}
-
 struct NoInput;
 
 impl Read for NoInput {
@@ -66,6 +55,8 @@ struct Bench {
     folder: TempDir,
     layout: Layout,
     errors: Errors,
+    disk: Arc<Disk>,
+    os: HostOs,
 }
 
 impl Bench {
@@ -75,15 +66,12 @@ impl Bench {
             folder,
             layout,
             errors: Errors::default(),
+            disk: Arc::default(),
+            os: HostOs::Linux,
         };
-        let mounted = bench.path("mounted").display().to_string();
         for (name, text) in [
-            ("bwrap", BUBBLEWRAP.replace("@ROOT@", bench.layout.root())),
-            ("socat", "#!/bin/sh\n".to_owned()),
-            ("docker", "#!/bin/sh\n".to_owned()),
-            ("mkfs.ext4", "#!/bin/sh\n".to_owned()),
-            ("fuse2fs", format!("#!/bin/sh\n: > '{mounted}'\n")),
-            ("fusermount3", format!("#!/bin/sh\nrm -f '{mounted}'\n")),
+            ("launcher", fakes::launcher(&bench.layout)),
+            ("tool", "#!/bin/sh\necho '[]'\n".to_owned()),
             ("kinhin", String::new()),
         ] {
             script(&bench.path(name), &text);
@@ -102,21 +90,34 @@ impl Bench {
         let mut spec = json!({
             "id": "kinhin-1-ab", "image": "img", "cpu": 2, "memoryMB": 4096, "diskGB": 1, "reserveDiskGB": 0,
             "bootTimeout": 60, "program": self.path("program"), "environment": "docker",
-            "containerPath": self.path("docker"), "platform": "linux/amd64"
+            "containerPath": self.path("tool"), "tartPath": self.path("tool"), "tartHome": self.path("home"),
+            "platform": "linux/amd64"
         });
         spec[name] = value;
+        fs::create_dir_all(self.path("home")).unwrap();
         fs::write(self.layout.spec(), spec.to_string()).unwrap();
     }
 
     fn process(&self, arguments: &[&str]) -> HelperProcess {
-        let folder = self.folder.path().to_owned();
+        let cage = MacCage {
+            launcher: self.path("launcher").to_str().unwrap().to_owned(),
+            user: "me".to_owned(),
+            os: Arc::new(SystemOs),
+        };
+        let keeping = Keeping {
+            cage: Arc::new(cage),
+            reaper: Arc::new(Runs::default()),
+            disks: self.disk.clone(),
+        };
         HelperProcess {
             arguments: arguments.iter().map(|&word| word.to_owned()).collect(),
             input: Box::new(Cursor::new(format!("runner-1\n{}\n", bundle()))),
             errors: Box::new(self.errors.clone()),
             cli: self.path("kinhin"),
-            find: Arc::new(move |name| Some(folder.join(name)).filter(|path| path.exists())),
-            mounts: Arc::new(Marked(self.path("mounted"), self.layout.volume())),
+            find: Arc::new(|_| None),
+            keeping: Box::new(|_, _| Ok(keeping)),
+            os: self.os,
+            user: "me".to_owned(),
             path: None,
             home: self.folder.path().to_owned(),
             temporary_directory: self.folder.path().to_owned(),
@@ -143,9 +144,11 @@ impl Bench {
     }
 }
 
-#[tokio::test]
-async fn the_helper_runs_until_it_is_told_to_end() {
-    let bench = Bench::new();
+/// Has a helper on `os` whose steps run in `environment` run until it is told to end.
+async fn runs_until_the_end(os: HostOs, environment: &str) {
+    let mut bench = Bench::new();
+    bench.specify("environment", json!(environment));
+    bench.os = os;
     let (ask, asked) = oneshot::channel::<()>();
     let process = bench.process(&[bench.layout.root()]);
     let running = tokio::spawn(process.run(async { drop(asked.await) }));
@@ -160,9 +163,20 @@ async fn the_helper_runs_until_it_is_told_to_end() {
     }
     ask.send(()).unwrap();
     assert_eq!(running.await.unwrap(), 0);
-    assert!(!bench.path("mounted").exists());
+    assert!(!bench.disk.is_mounted());
     let log = fs::read_to_string(bench.layout.runner_log("runner-1")).unwrap();
     assert!(log.contains("bye") && !log.contains(SECRET), "{log}");
+}
+
+#[tokio::test]
+async fn the_helper_runs_until_it_is_told_to_end() {
+    for (os, environment) in [
+        (HostOs::Linux, "docker"),
+        (HostOs::MacOs, "tart-vm"),
+        (HostOs::MacOs, "apple-container"),
+    ] {
+        runs_until_the_end(os, environment).await;
+    }
 }
 
 #[tokio::test]
@@ -178,7 +192,7 @@ async fn a_runner_that_ends_is_said_in_the_log_of_the_helper() {
     fs::write(format!("{}/finish", bench.layout.root()), "").unwrap();
     let status = running.await.unwrap();
     let log = fs::read_to_string(bench.layout.helper_log()).unwrap();
-    assert_eq!((status, bench.path("mounted").exists()), (0, false), "{log}");
+    assert_eq!((status, bench.disk.is_mounted()), (0, false), "{log}");
 }
 
 #[tokio::test]
@@ -203,7 +217,7 @@ async fn a_start_that_is_no_instances_is_told_to_whoever_started_it() {
 
 #[tokio::test]
 async fn a_helper_that_cannot_start_says_why_in_its_log() {
-    let bench = Bench::new();
+    let mut bench = Bench::new();
     let start = || bench.process(&[bench.layout.root()]);
     let no_input = HelperProcess {
         input: Box::new(NoInput),
@@ -228,12 +242,31 @@ async fn a_helper_that_cannot_start_says_why_in_its_log() {
             "{log}"
         );
     }
-    bench.specify("cpu", json!(2));
-    for name in ["socat", "bwrap"] {
-        fs::remove_file(bench.path(name)).unwrap();
-        let log = bench.logs(start()).await;
-        assert!(log.contains(&format!("{name} is not installed on this host")), "{log}");
+    bench.os = HostOs::MacOs;
+    // A Mac runs no Docker of its own: all containers would share one VM.
+    for (name, value, why) in [
+        ("environment", json!("docker"), "such a guest on a Mac"),
+        ("environment", json!("apple-container"), "the platform of its steps"),
+    ] {
+        bench.specify(name, value);
+        if why.contains("platform") {
+            let spec = fs::read_to_string(bench.layout.spec()).unwrap();
+            fs::write(bench.layout.spec(), spec.replace("linux/amd64", "darwin")).unwrap();
+        }
+        let log = bench.logs(bench.process(&[bench.layout.root()])).await;
+        assert!(
+            log.contains(&format!("this version of kinhin does not know {why}")),
+            "{log}"
+        );
     }
+    bench.os = HostOs::Linux;
+    bench.specify("cpu", json!(2));
+    let start = || bench.process(&[bench.layout.root()]);
+    let lacks = HelperProcess {
+        keeping: Box::new(|_, id| Err(Error::Step(format!("{id}: socat is not installed")))),
+        ..start()
+    };
+    assert!(bench.logs(lacks).await.contains("socat is not installed"));
     fs::remove_file(bench.layout.spec()).unwrap();
     bench.logs(start()).await;
 }

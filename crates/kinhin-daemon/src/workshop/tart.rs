@@ -102,7 +102,11 @@ impl ThisMachine {
     /// Runs the VMs that `config` describes on a machine with `os`. `None` when that is no Mac.
     #[must_use]
     pub fn vms_on(&self, os: HostOs, config: &Config) -> Option<Arc<dyn VmPhases>> {
-        (os == HostOs::MacOs).then(|| -> Arc<dyn VmPhases> { Arc::new(self.tart(os, self.tart_settings(config))) })
+        (os == HostOs::MacOs).then(|| -> Arc<dyn VmPhases> {
+            let settings = self.tart_settings(config);
+            let program = settings.binary.clone();
+            Arc::new(self.tart_with_outside(self.tart(os, settings), config, program))
+        })
     }
 
     /// What Tart pulled on a machine with `os`. `None` when that is no Mac, or `tart_cache:` in `config` has no bound.

@@ -1,6 +1,7 @@
 //! What keeps jobs and tasks apart on this machine, looked at for the doctor and for the page about it.
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use kinhin_config::{Config, Docker, Task};
 use kinhin_core::credentials::Account;
@@ -25,6 +26,8 @@ pub(super) struct OnDisk {
     host: Option<(HostSandboxMode, Option<String>)>,
     /// The runtimes that some runner stays outside of.
     outside_runtimes: BTreeSet<RuntimeId>,
+    /// `tart_path`.
+    tart: Option<PathBuf>,
     has_plain_tokens: bool,
     /// What each task lacks, in the order of the config.
     tasks: Vec<Option<String>>,
@@ -146,7 +149,7 @@ impl Workshop {
         let mut outside_lacks = BTreeSet::new();
         for runtime in found.outside_runtimes {
             // Two runtimes of a Mac can miss the same.
-            outside_lacks.extend(self.outside.outside_lacks(runtime).await);
+            outside_lacks.extend(self.outside.outside_lacks(runtime, found.tart.as_deref()).await);
         }
         IsolationFindings {
             refused: found.refused,
@@ -168,6 +171,7 @@ impl Workshop {
             refused: self.refused(settings.as_ref()),
             host: uses_host.map(|settings| (settings.host_sandbox(), settings.host_refusal())),
             outside_runtimes: settings.as_ref().map(Settings::outside_runtimes).unwrap_or_default(),
+            tart: config.guest.tart_path.as_ref().map(PathBuf::from),
             has_plain_tokens: offers_encryption(&self.credentials),
             tasks: config.tasks.iter().map(|task| self.task_lacks(task)).collect(),
         }

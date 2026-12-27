@@ -21,19 +21,18 @@ use tokio::io::AsyncWriteExt as _;
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
+use super::cage::{Disks, Reaper};
+use super::empty::empty_in_place;
 use super::helper::read_spec;
 use super::host::blocking;
-use super::{fifo, links};
+use super::{fifo, links, processes};
 use crate::Error;
 use crate::credential::Credential;
 use crate::layout::Layout;
-use crate::linux::volume::{Mounts, Volume, VolumeTools};
-use crate::linux::{empty::empty_in_place, processes};
 use crate::spec::{Spec, State};
 use crate::systemd::{HELPER_ARGUMENT, run_arguments, unit_name};
 use crate::text::is_safe_name;
 
-const LOOK_PAUSE: Duration = Duration::from_millis(20);
 /// How long a killed process may take to be gone.
 const KILL_TIME: Duration = Duration::from_secs(5);
 const SYSTEMCTL_TIME: Duration = Duration::from_mins(2);
@@ -80,10 +79,10 @@ pub struct OutsideRunners {
     pub systemctl: PathBuf,
     /// The variables that the helper gets.
     pub environment: BTreeMap<String, String>,
-    /// The programs of the disks.
-    pub volume: VolumeTools,
-    /// What is mounted.
-    pub mounts: Arc<dyn Mounts>,
+    /// The disks.
+    pub disks: Arc<dyn Disks>,
+    /// Ends what is left of a runner.
+    pub reaper: Arc<dyn Reaper>,
     /// Runs programs to their end.
     pub commands: Arc<dyn CommandRunner>,
     /// The files.
@@ -323,12 +322,12 @@ impl OutsideRunners {
             } else if Instant::now() >= deadline {
                 return Err(Error::Step("the helper did not start Atlassian's runner.".to_owned()));
             }
-            sleep(LOOK_PAUSE).await;
+            sleep(processes::LOOK_PAUSE).await;
         }
     }
 
     /// Ends the runner, its scripts and its helper, and deletes the disk. Nothing of the instance runs or starts a step
-    /// afterwards. The container of its step and its folder are the caller's to delete.
+    /// afterwards. The guest of its step and its folder are the caller's to delete.
     pub async fn stop(&self, id: &InstanceId) {
         // Without a folder there is no instance, and a helper does not outlive it.
         let Ok(layout) = self.layout(id) else { return };
@@ -351,22 +350,13 @@ impl OutsideRunners {
             // "Not loaded" is the usual answer: the unit ends with its helper.
             let _ = self.systemctl(["stop", &unit]).await;
         }
-        let sandbox = processes::end_sandbox(&layout).await;
+        let sandbox = self.reaper.end(&layout).await;
         links::remove(&layout);
         // The helper's own work, unless it was killed.
-        let disk = self.volume_of(layout).remove().await;
+        let disk = self.disks.remove(&layout).await;
         for error in [sandbox.err(), disk.err()].into_iter().flatten() {
             self.log
                 .warn(id.as_str(), &format!("something of the runner is left: {error}"));
-        }
-    }
-
-    fn volume_of(&self, layout: Layout) -> Volume {
-        Volume {
-            layout,
-            tools: self.volume.clone(),
-            runner: Arc::clone(&self.commands),
-            mounts: Arc::clone(&self.mounts),
         }
     }
 
@@ -380,7 +370,7 @@ impl OutsideRunners {
         }
         let layout = self.layout(id)?;
         let root = layout.root().to_owned();
-        self.volume_of(layout).remove().await?;
+        self.disks.remove(&layout).await?;
         blocking(move || {
             let emptied = empty_in_place(&root).and_then(|()| fs::remove_dir(&root));
             emptied.map_err(Error::from)

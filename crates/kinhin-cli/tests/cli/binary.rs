@@ -228,18 +228,13 @@ fn an_interrupted_prompt_leaves_the_terminal_as_it_was() {
     assert!(shows());
 }
 
-/// The three commands that kinhin runs itself for a runner outside its containers. `kinhin-outside` tests what they do.
-#[cfg(target_os = "linux")]
+/// The commands that kinhin runs itself for a runner outside its guests. `kinhin-outside` tests what they do.
+#[cfg(unix)]
 #[test]
-fn it_is_also_what_looks_after_a_runner_outside_its_containers() {
+fn it_is_also_what_looks_after_a_runner_outside_its_guests() {
     let folder = tempfile::tempdir().unwrap();
-    let confined = |words: &[&str]| kinhin(folder.path(), &[&["__outside-runner-exec"], words].concat());
     let nowhere = folder.path().join("nowhere");
     let nowhere = nowhere.to_str().unwrap();
-    let (code, stdout, stderr) = confined(&["--what"]);
-    assert_eq!((code, stdout.as_str()), (Some(1), ""));
-    assert!(stderr.starts_with("kinhin: "), "{stderr}");
-
     let (code, stdout, stderr) = kinhin(folder.path(), &["__outside-runner-relay", nowhere, "tart", "list"]);
     assert_eq!((code, stdout.as_str()), (Some(1), ""));
     assert!(stderr.contains("cannot reach kinhin's helper"), "{stderr}");
@@ -249,10 +244,20 @@ fn it_is_also_what_looks_after_a_runner_outside_its_containers() {
     assert!(stderr.contains("a start by hand"), "{stderr}");
 }
 
-/// Elsewhere there are no such runners.
-#[cfg(not(target_os = "linux"))]
+/// Only on Linux a program of kinhin's is in the sandbox of that runner.
+#[cfg(target_os = "linux")]
 #[test]
-fn it_looks_after_no_runner_outside_its_containers() {
+fn it_is_also_what_holds_a_runner_in() {
+    let folder = tempfile::tempdir().unwrap();
+    let (code, stdout, stderr) = kinhin(folder.path(), &["__outside-runner-exec", "--what"]);
+    assert_eq!((code, stdout.as_str()), (Some(1), ""));
+    assert!(stderr.starts_with("kinhin: "), "{stderr}");
+}
+
+/// Elsewhere there are no such runners.
+#[cfg(not(unix))]
+#[test]
+fn it_looks_after_no_runner_outside_its_guests() {
     let folder = tempfile::tempdir().unwrap();
     for name in ["__outside-runner", "__outside-runner-relay", "__outside-runner-exec"] {
         assert_eq!(kinhin(folder.path(), &[name]).0, Some(2), "{name}");

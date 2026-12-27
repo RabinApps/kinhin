@@ -179,7 +179,7 @@ impl TartRuntime {
         id: &InstanceId,
         timeout: Duration,
         cancel: &CancellationToken,
-    ) -> Result<String, RuntimeError> {
+    ) -> Result<Ipv4Addr, RuntimeError> {
         let stop = cancel.child_token();
         let ready = async {
             let address = self.await_address(id, timeout, &stop).await?;
@@ -196,16 +196,16 @@ impl TartRuntime {
         id: &InstanceId,
         timeout: Duration,
         cancel: &CancellationToken,
-    ) -> Result<String, RuntimeError> {
+    ) -> Result<Ipv4Addr, RuntimeError> {
         let tool = self.tool()?;
         let until = Instant::now() + timeout;
         while Instant::now() < until {
             // It waits for up to five seconds itself.
             let ask = tool.command(["ip", "--wait", "5", id.as_str()], SHORT);
             let answer = tool.run(&ask, cancel).await?;
-            let address = answer.stdout.trim();
-            if answer.succeeded() && address.parse::<Ipv4Addr>().is_ok() {
-                return Ok(address.to_owned());
+            let address = answer.stdout.trim().parse().ok().filter(|_| answer.succeeded());
+            if let Some(address) = address {
+                return Ok(address);
             }
             pause(POLL, cancel).await?;
         }

@@ -1,4 +1,4 @@
-//! What a Linux guest needs before Atlassian's runner sends it anything.
+//! What a Linux guest needs before Atlassian's runner sends it anything, and what a macOS guest needs for its clone.
 //!
 //! The runner's `macos-tart` mode was written for macOS guests. In runner 6.0.8 it runs each step with
 //! `cd <folder> && source ~/.zprofile && /bin/zsh <script>`, finds the step's folders at `/Volumes/My Shared Files/<name>`,
@@ -59,7 +59,7 @@ done
 [ -z "$missing" ] || failed "the image lacks$missing, which Atlassian's runner uses in a step: add it to the image"
 sudo -n true 2>/dev/null || failed "the image gives the step's user no sudo without a password"
 shares=@SHARES@
-printf '%s' @CHMOD@ \
+@MOUNT@printf '%s' @CHMOD@ \
   | sudo -n tee /usr/local/bin/chmod >/dev/null && sudo -n /bin/chmod 755 /usr/local/bin/chmod && hash -r \
   && [ "$(command -v chmod)" = /usr/local/bin/chmod ] \
   || failed "putting kinhin's chmod for the step's folders in the guest failed"
@@ -75,16 +75,46 @@ fi
 sudo -n touch /etc/zshenv && touch "$HOME/.zprofile" || failed "preparing zsh's files failed"
 "#;
 
+/// Runs the runner's clone in a macOS guest. The shared folder refuses changes of permissions and times, and is slow for
+/// many files, so the clone goes to a disk image that is mounted over it, and is copied out afterwards.
+const CLONE: &str = r#"shared=@BUILD@
+failed() { echo "kinhin: $1" >&2; exit 1; }
+disk="$(/usr/bin/mktemp -d /private/tmp/kinhin-clone.XXXXXX)" || failed "no folder for the clone in the VM"
+attach() {
+  sudo -n /usr/bin/hdiutil attach "$disk/clone.sparseimage" -mountpoint "$1" -nobrowse -owners on \
+    </dev/null >/dev/null
+}
+/usr/bin/hdiutil create -size 500g -type SPARSE -fs APFS -volname kinhin-clone "$disk/clone" \
+  </dev/null >/dev/null || failed "making a disk for the clone in the VM failed"
+attach "$shared" || failed "mounting a disk for the clone in the VM failed"
+sudo -n /usr/sbin/chown "$(id -u):$(id -g)" "$shared" && chmod 777 "$shared" \
+  || failed "preparing the disk for the clone in the VM failed"
+/bin/zsh -c @COMMAND@ </dev/null
+status=$?
+[ "$status" -eq 0 ] || exit "$status"
+# Git may still tidy up in the background.
+sudo -n /usr/bin/hdiutil detach "$shared" </dev/null >/dev/null 2>&1 \
+  || sudo -n /usr/bin/hdiutil detach "$shared" -force </dev/null >/dev/null \
+  || failed "unmounting the clone's disk in the VM failed"
+mkdir "$disk/mount" && attach "$disk/mount" || failed "mounting the clone to copy it failed"
+umask 000
+# As Atlassian's own copy: the shared folder refuses changes of permissions and times.
+/usr/bin/rsync -Dglor --exclude=/.fseventsd --exclude=/.Spotlight-V100 --exclude=/.Trashes \
+  "$disk/mount/" "$shared" </dev/null || failed "copying the clone out of the VM failed"
+"#;
+
 /// Where the runner finds the step's folder `name`.
 #[must_use]
 pub fn guest_path(name: &str) -> String {
     format!("{SHARES}/{name}")
 }
 
-/// Runs in the guest before the step, as the user that the runner's commands run as.
+/// Runs in a Linux guest before the step, as the user that the runner's commands run as. `mounting` are the lines that make
+/// the step's folders show at `$shares`, if it takes any.
 #[must_use]
-pub fn preparation() -> String {
+pub fn preparation(mounting: &str) -> String {
     PREPARE
+        .replace("@MOUNT@", mounting)
         .replace("@SHARES@", &shell_quote(SHARES))
         .replace("@ZSHENV@", &shell_quote(ZSHENV))
         .replace("@CHMOD@", &shell_quote(CHMOD))
@@ -95,4 +125,13 @@ pub fn preparation() -> String {
 #[must_use]
 pub fn step_command(command: &str) -> String {
     format!("exec /bin/zsh -c {} </dev/null\n", shell_quote(command))
+}
+
+/// Runs `command`, the one of the runner that clones the repository, in a macOS guest whose shared build folder it fills.
+#[must_use]
+pub fn clone_command(command: &str) -> String {
+    // The command last: it can hold anything.
+    CLONE
+        .replace("@BUILD@", &shell_quote(&guest_path("build")))
+        .replace("@COMMAND@", &shell_quote(command))
 }

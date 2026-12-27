@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use kinhin_outside::frame::{Frame, Stream, receive, send};
-use kinhin_outside::tunnel::Network;
-use kinhin_outside::unix::sockets::{Service, SystemNetwork, listen, relay_command, serve};
+use kinhin_outside::tunnel::{Connection, Network};
+use kinhin_outside::unix::sockets::{Listener, Service, SystemNetwork, relay_command, serve};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, UnixStream};
 use tokio::sync::Notify;
@@ -22,7 +22,7 @@ struct Slow {
 
 #[async_trait]
 impl Service for Slow {
-    async fn serve(&self, mut stream: UnixStream) {
+    async fn serve(&self, mut stream: Box<dyn Connection>) {
         receive(&mut stream).await.unwrap();
         self.go_on.notified().await;
         send(&mut stream, &Frame::Output(Stream::Stdout, Vec::new()))
@@ -32,31 +32,27 @@ impl Service for Slow {
         self.served.fetch_add(1, Ordering::SeqCst);
     }
 
-    async fn turn_away(&self, mut stream: UnixStream) {
+    async fn turn_away(&self, mut stream: Box<dyn Connection>) {
         stream.write_all(b"full").await.unwrap();
     }
-}
-
-fn own() -> u32 {
-    rustix::process::geteuid().as_raw()
 }
 
 #[tokio::test]
 async fn a_socket_serves_this_user_and_so_many_at_once() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("s").to_str().unwrap().to_owned();
-    let listener = listen(&path).unwrap();
+    let listener = Listener::own(&path).unwrap();
     assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
     // One of an earlier runner makes room.
     let listener = {
         drop(listener);
-        listen(&path).unwrap()
+        Listener::own(&path).unwrap()
     };
-    listen("/missing/s").unwrap_err();
+    Listener::own("/missing/s").unwrap_err();
     let (slow, stop) = (Arc::new(Slow::default()), CancellationToken::new());
     let serving = tokio::spawn({
         let (slow, stop) = (slow.clone(), stop.clone());
-        async move { serve(listener, own(), slow, 1, &stop).await }
+        async move { serve(listener, slow, 1, &stop).await }
     });
 
     let mut first = UnixStream::connect(&path).await.unwrap();
@@ -76,12 +72,13 @@ async fn a_socket_serves_this_user_and_so_many_at_once() {
 async fn another_user_gets_no_answer() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("s").to_str().unwrap().to_owned();
-    let listener = listen(&path).unwrap();
+    // This user is another one to it.
+    let own = rustix::process::geteuid().as_raw();
+    let listener = Listener::Own(tokio::net::UnixListener::bind(&path).unwrap(), own + 1);
     let stop = CancellationToken::new();
     let serving = tokio::spawn({
         let stop = stop.clone();
-        // This user is another one to it.
-        async move { serve(listener, own() + 1, Arc::new(Slow::default()), 1, &stop).await }
+        async move { serve(listener, Arc::new(Slow::default()), 1, &stop).await }
     });
     let mut refused = UnixStream::connect(&path).await.unwrap();
     assert_eq!(refused.read(&mut [0; 4]).await.unwrap(), 0);
@@ -97,12 +94,12 @@ async fn a_shim_reaches_the_helper_through_the_socket() {
     assert_eq!(relay_command(&words[..1]).await, 1);
     // Nobody is there yet.
     assert_eq!(relay_command(&words).await, 1);
-    let listener = listen(&path).unwrap();
+    let listener = Listener::own(&path).unwrap();
     let (slow, stop) = (Arc::new(Slow::default()), CancellationToken::new());
     slow.go_on.notify_one();
     let serving = tokio::spawn({
         let stop = stop.clone();
-        async move { serve(listener, own(), slow, 1, &stop).await }
+        async move { serve(listener, slow, 1, &stop).await }
     });
     assert_eq!(relay_command(&words).await, 7);
     stop.cancel();
@@ -121,4 +118,24 @@ async fn the_network_of_this_machine() {
     assert_eq!(accepted.read_u8().await.unwrap(), b'x');
     drop(listener);
     assert!(SystemNetwork.dial(address).await.is_err());
+}
+
+/// The way to the internet of a runner on a Mac.
+#[tokio::test]
+async fn a_port_serves_this_machine() {
+    let (listener, port) = Listener::loopback().unwrap();
+    let (slow, stop) = (Arc::new(Slow::default()), CancellationToken::new());
+    slow.go_on.notify_one();
+    let serving = tokio::spawn({
+        let (slow, stop) = (slow.clone(), stop.clone());
+        async move { serve(listener, slow, 1, &stop).await }
+    });
+    let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    send(&mut stream, &Frame::Request(Vec::new())).await.unwrap();
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).await.unwrap();
+    assert!(!answer.is_empty());
+    stop.cancel();
+    serving.await.unwrap();
+    assert_eq!(slow.served.load(Ordering::SeqCst), 1);
 }

@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use kinhin_core::log::Log;
-use kinhin_domain::StepPairings;
+use kinhin_domain::{StepPairings, StepSystem};
 use tokio::sync::{Notify, watch};
 use tokio_util::sync::{CancellationToken, DropGuard};
 use tokio_util::task::TaskTracker;
@@ -24,7 +24,7 @@ use crate::Error;
 use crate::broker::Handler;
 use crate::disk::DiskLimit;
 use crate::frame::Stream;
-use crate::guest::step_command;
+use crate::guest::{clone_command, step_command};
 use crate::request::Request;
 use crate::step::{StepEnvironment, StepGuest, StepHost, StepOutput};
 use turn::Turns;
@@ -73,6 +73,8 @@ type Booted = Option<Result<StepGuest, String>>;
 struct Boot {
     /// What the runner calls it.
     name: String,
+    /// Whether the runner's build folder is one of its shares.
+    has_build: bool,
     /// Ends the start, and the commands in it.
     cancel: CancellationToken,
     result: watch::Receiver<Booted>,
@@ -189,7 +191,8 @@ impl Inner {
                 if guest.address != address {
                     return Err(refused());
                 }
-                return self.run(&command, &boot.cancel, output, cancel).await;
+                let script = self.script(&command, &boot, guest);
+                return self.run(&script, &boot.cancel, output, cancel).await;
             }
         }
         Ok(0)
@@ -228,18 +231,28 @@ impl Inner {
         booted(boot.result, cancel).await
     }
 
-    /// Runs a command of the runner in the guest whose end is `guest`.
+    /// What runs `command` of the runner in `guest`, which `boot` started. The one that clones the repository in a macOS
+    /// guest needs a disk there.
+    fn script(&self, command: &str, boot: &Boot, guest: StepGuest) -> String {
+        let is_cloning = self.state().cloning.as_ref() == Some(&boot.name);
+        if guest.system == StepSystem::MacOs && is_cloning && boot.has_build {
+            clone_command(command)
+        } else {
+            step_command(command)
+        }
+    }
+
+    /// Runs `script` in the guest whose end is `guest`.
     async fn run(
         &self,
-        command: &str,
+        script: &str,
         guest: &CancellationToken,
         output: &dyn StepOutput,
         cancel: &CancellationToken,
     ) -> Result<i32, Error> {
         // A guest that is gone does not hang up, so the end of the step ends its commands too.
         let ends = guest.child_token();
-        let script = step_command(command);
-        let run = self.parts.environment.exec(&script, Some(output), COMMAND_TIME, &ends);
+        let run = self.parts.environment.exec(script, Some(output), COMMAND_TIME, &ends);
         tokio::pin!(run);
         let result = tokio::select! {
             result = &mut run => result,

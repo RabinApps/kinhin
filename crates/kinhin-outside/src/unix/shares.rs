@@ -8,9 +8,9 @@ use std::path::Path;
 
 use rustix::fs::OFlags;
 
+use super::empty::{empty_in_place, open_folder, open_without_links};
 use crate::Error;
 use crate::layout::Layout;
-use crate::linux::empty::{empty_in_place, open_without_links};
 use crate::request::{SHARE_NAMES, Share};
 use crate::step::SharedFolder;
 use crate::text::shown;
@@ -141,8 +141,7 @@ impl Shares {
 
 /// Whether the folder at `path` is one of this user's, with no link on the way to it.
 fn is_own_folder(path: &str) -> bool {
-    let place = open_without_links(path, OFlags::PATH | OFlags::DIRECTORY);
-    let info = place.and_then(|place| File::from(place).metadata());
+    let info = open_folder(path).and_then(|place| File::from(place).metadata());
     info.is_ok_and(|info| info.uid() == rustix::process::geteuid().as_raw())
 }
 
@@ -171,8 +170,9 @@ fn copy_folder(from: &str, to: &str, depth: u32) -> io::Result<()> {
             entries.try_for_each(|entry| {
                 let entry = entry.and_then(|entry| entry.file_type().map(|kind| (entry, kind)));
                 entry.and_then(|(entry, kind)| {
-                    let name = entry.file_name().into_string();
-                    let name = name.map_err(|_| io::Error::other("a name in the runner's tmp is no text"))?;
+                    // One that is no text is not found by what is left of it, which fails the copy.
+                    let name = entry.file_name();
+                    let name = name.to_string_lossy();
                     let (from, to) = (format!("{from}/{name}"), format!("{to}/{name}"));
                     if kind.is_dir() {
                         copy_folder(&from, &to, depth + 1)

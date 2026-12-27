@@ -1,4 +1,4 @@
-//! `OutsideRunnerHelperTests`: the whole helper with a script in the place of bubblewrap, and a disk that is a folder.
+//! `OutsideRunnerHelperTests`: the whole helper with a script in the place of the sandbox, and a disk that is a folder.
 
 use std::fs;
 use std::net::{IpAddr, SocketAddr};
@@ -11,98 +11,29 @@ use std::{io, iter};
 
 use async_trait::async_trait;
 use kinhin_core::clock::SystemClock;
-use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
 use kinhin_core::log::Log;
 use kinhin_core::os::SystemOs;
 use kinhin_domain::{BuildKind, Secret, ShellResult, StepEnvironmentKind, StepPairings, StepSystem};
 use kinhin_outside::Error;
 use kinhin_outside::layout::Layout;
-use kinhin_outside::linux::processes::is_alive;
-use kinhin_outside::linux::volume::{Mounts, VolumeTools};
+use kinhin_outside::mac::cage::MacCage;
 use kinhin_outside::spec::{Spec, State};
 use kinhin_outside::step::{Admit, StepEnvironment, StepGuest, StepMount, StepOutput};
 use kinhin_outside::tunnel::{Connection, Network};
+use kinhin_outside::unix::cage::{Cage, Keeping, Reaper};
 use kinhin_outside::unix::helper::{Helper, Services, Times, read_spec};
 use kinhin_outside::unix::sockets::relay_command;
 use serde_json::json;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-use tokio::net::UnixStream;
+use tokio::net::{TcpStream, UnixStream};
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
+use super::fakes::{self, Disk, Nested, Runs};
 use super::scratch;
 use crate::{SECRET, bundle, log, logged};
-
-/// Its first child is the sandbox and plays Java: it reads its secret, prints it, and waits for its end or for `finish`.
-/// With `over` it logs the end of a step and goes on, as the real one does.
-pub(super) const BUBBLEWRAP: &str = r#"#!/bin/sh
-root='@ROOT@'
-sh -c '
-    trap "echo bye; exit 0" TERM
-    IFS= read -r secret < "$1/control/arguments"
-    printf "read %s\nand no end" "$secret"
-    : > "$1/ready"
-    while [ ! -e "$1/finish" ]; do
-        if [ -e "$1/over" ]; then
-            rm "$1/over" "$1/ready"
-            printf "\\n[2026-12-24 21:28:34,844] Finished executing step. StepId{stepUuid={2}}\\n"
-        fi
-        sleep 0.02
-    done
-    exit 3
-' sh "$root" &
-wait $!
-"#;
-
-/// The commands for the disk and what they do. Nothing is mounted.
-#[derive(Default)]
-struct Disk {
-    is_mounted: AtomicBool,
-    fails: Mutex<Option<&'static str>>,
-}
-
-#[async_trait]
-impl CommandRunner for Disk {
-    async fn stream(
-        &self,
-        command: &Command,
-        _cancel: &CancellationToken,
-        _on_stdout: &mut OnText<'_>,
-    ) -> Result<ShellResult, CommandError> {
-        let program = command.program.to_str().unwrap();
-        let fails = *self.fails.lock().unwrap() == Some(program);
-        if !fails && program == "fuse2fs" {
-            self.is_mounted.store(true, Ordering::SeqCst);
-        }
-        if !fails && program == "fusermount" {
-            self.is_mounted.store(false, Ordering::SeqCst);
-        }
-        Ok(ShellResult {
-            exit_code: i32::from(fails),
-            ..ShellResult::default()
-        })
-    }
-}
-
-/// The disk of the instance whose folder of the disk is the second value.
-struct Table(Arc<Disk>, String);
-
-impl Mounts for Table {
-    fn table(&self) -> io::Result<String> {
-        let is_mounted = self.0.is_mounted.load(Ordering::SeqCst);
-        Ok(if is_mounted {
-            format!("1 2 0:1 / {} rw - fuse x rw\n", self.1)
-        } else {
-            String::new()
-        })
-    }
-
-    fn left(&self, _volume: &str, _root: &str) -> io::Result<Option<u64>> {
-        Ok(self.0.is_mounted.load(Ordering::SeqCst).then_some(1 << 40))
-    }
-}
 
 struct NoNetwork;
 
@@ -167,48 +98,65 @@ impl StepEnvironment for Steps {
     }
 }
 
-struct Bench {
-    folder: TempDir,
-    layout: Layout,
+pub(crate) struct Bench {
+    pub(crate) folder: TempDir,
+    pub(crate) layout: Layout,
+    pub(crate) cage: Arc<dyn Cage>,
+    pub(crate) reaper: Arc<dyn Reaper>,
+    runs: Arc<Runs>,
     disk: Arc<Disk>,
     steps: Arc<Steps>,
-    log: Log,
-    bubblewrap: String,
-    socat: String,
+    pub(crate) log: Log,
+    /// Runs in the place of the sandbox.
+    pub(crate) launcher: String,
     cli: PathBuf,
     program: PathBuf,
-    times: Times,
+    pub(crate) times: Times,
 }
 
-pub(super) fn script(path: &Path, text: &str) -> String {
+pub(crate) fn script(path: &Path, text: &str) -> String {
     fs::write(path, text).unwrap();
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     path.to_str().unwrap().to_owned()
 }
 
 impl Bench {
-    fn new() -> Self {
+    /// As a Mac does it, with a script for its launcher.
+    pub(crate) fn new() -> Self {
         let (folder, layout) = scratch();
-        let bubblewrap = script(
-            &folder.path().join("bwrap"),
-            &BUBBLEWRAP.replace("@ROOT@", layout.root()),
-        );
+        let launcher = script(&folder.path().join("launcher"), &fakes::launcher(&layout));
         let (cli, program) = (folder.path().join("cli"), folder.path().join("program"));
         script(&cli, "");
         fs::create_dir(&program).unwrap();
+        let runs = Arc::<Runs>::default();
+        let cage = MacCage {
+            launcher: launcher.clone(),
+            user: "me".to_owned(),
+            os: Arc::new(SystemOs),
+        };
         Self {
             log: log().0,
             folder,
             layout,
+            cage: Arc::new(cage),
+            reaper: runs.clone(),
+            runs,
             disk: Arc::default(),
             steps: Arc::default(),
-            bubblewrap,
-            // Any program will do: only the real bubblewrap would bind it.
-            socat: "/bin/sh".to_owned(),
+            launcher,
             cli,
             program,
             times: Times::default(),
         }
+    }
+
+    /// Whose sandbox is a child of the launcher.
+    fn nested(is_lost: bool) -> Self {
+        let mut bench = Self::new();
+        script(Path::new(&bench.launcher), &fakes::wrapper(&bench.layout));
+        let program = bench.launcher.clone();
+        bench.cage = Arc::new(Nested { program, is_lost });
+        bench
     }
 
     fn helper(&mut self, input: &str) -> Result<Helper, Error> {
@@ -216,15 +164,11 @@ impl Bench {
         self.log = log.clone();
         let services = Services {
             cli: self.cli.clone(),
-            bubblewrap: self.bubblewrap.clone(),
-            socat: self.socat.clone(),
-            volume: VolumeTools {
-                make: PathBuf::from("mkfs"),
-                mount: PathBuf::from("fuse2fs"),
-                unmount: PathBuf::from("fusermount"),
+            keeping: Keeping {
+                cage: self.cage.clone(),
+                reaper: self.reaper.clone(),
+                disks: self.disk.clone(),
             },
-            commands: self.disk.clone(),
-            mounts: Arc::new(Table(self.disk.clone(), self.layout.volume())),
             network: Arc::new(NoNetwork),
             os: Arc::new(SystemOs),
             clock: Arc::new(SystemClock::new()),
@@ -243,7 +187,14 @@ impl Bench {
         Helper::new(self.layout.clone(), spec, &Secret::new(input.to_owned()), services)
     }
 
-    fn spawn(&mut self) -> (JoinHandle<Result<(), Error>>, CancellationToken) {
+    /// The port of the relay, which the runner's profile has.
+    fn relay_port(&self) -> u16 {
+        let profile = fs::read_to_string(self.layout.profile()).unwrap();
+        let (_, port) = profile.split_once(r#"(remote tcp "*:"#).unwrap();
+        port.split_once('"').unwrap().0.parse().unwrap()
+    }
+
+    pub(crate) fn spawn(&mut self) -> (JoinHandle<Result<(), Error>>, CancellationToken) {
         let helper = self.helper(&format!("runner-1\n{}\n", bundle())).unwrap();
         let asked = CancellationToken::new();
         let task = tokio::spawn({
@@ -253,32 +204,32 @@ impl Bench {
         (task, asked)
     }
 
-    async fn fails(&mut self) -> String {
+    pub(crate) async fn fails(&mut self) -> String {
         let (task, _asked) = self.spawn();
         let why = task.await.unwrap().unwrap_err().to_string();
-        assert!(!self.disk.is_mounted.load(Ordering::SeqCst), "{why}");
+        assert!(!self.disk.is_mounted(), "{why}");
         why
     }
 
-    fn state(&self) -> Option<State> {
+    pub(crate) fn state(&self) -> Option<State> {
         let text = fs::read(self.layout.state()).ok()?;
         serde_json::from_slice(&text).ok()
     }
 
-    async fn until(&self, is_so: impl Fn(&Self) -> bool) {
+    pub(crate) async fn until(&self, is_so: impl Fn(&Self) -> bool) {
         while !is_so(self) {
             sleep(Duration::from_millis(10)).await;
         }
     }
 
-    async fn until_up(&self) {
+    pub(crate) async fn until_up(&self) {
         let ready = format!("{}/ready", self.layout.root());
         self.until(|bench| bench.state().is_some_and(|state| state.runner_since.is_some()))
             .await;
         self.until(|_| Path::new(&ready).exists()).await;
     }
 
-    fn runner_log(&self) -> String {
+    pub(crate) fn runner_log(&self) -> String {
         fs::read_to_string(self.layout.runner_log("runner-1")).unwrap()
     }
 }
@@ -309,23 +260,28 @@ async fn a_runner_runs_until_it_is_told_to_end() {
     // The next step would find the same folder, and is refused.
     assert_eq!(shim("tart clone image other".to_owned()).await, 1);
     // Its way to the internet is the relay.
-    let mut relay = UnixStream::connect(bench.layout.relay_socket()).await.unwrap();
+    let way_out = ("127.0.0.1", bench.relay_port());
+    let mut relay = TcpStream::connect(way_out).await.unwrap();
     relay.write_all(b"CONNECT a.test:443 HTTP/1.1\r\n\r\n").await.unwrap();
     let mut answer = String::new();
     relay.read_to_string(&mut answer).await.unwrap();
     assert!(answer.starts_with("HTTP/1.1 502 "), "{answer}");
     // Neither takes any number of connections.
     let mut last = String::new();
-    for (path, limit, answer) in [(&socket, 32, ""), (&bench.layout.relay_socket(), 64, "HTTP/1.1 503 ")] {
-        let mut held = Vec::new();
-        for _ in 0..limit {
-            held.push(UnixStream::connect(path).await.unwrap());
-        }
-        let mut refused = UnixStream::connect(path).await.unwrap();
-        last.clear();
-        refused.read_to_string(&mut last).await.unwrap();
-        assert!(last.starts_with(answer), "{last}");
+    let mut held = Vec::new();
+    for _ in 0..32 {
+        held.push(UnixStream::connect(&socket).await.unwrap());
     }
+    let mut refused = UnixStream::connect(&socket).await.unwrap();
+    refused.read_to_string(&mut last).await.unwrap();
+    let mut held = Vec::new();
+    for _ in 0..64 {
+        held.push(TcpStream::connect(way_out).await.unwrap());
+    }
+    let mut refused = TcpStream::connect(way_out).await.unwrap();
+    last.clear();
+    refused.read_to_string(&mut last).await.unwrap();
+    assert!(last.starts_with("HTTP/1.1 503 "), "{last}");
     // Somebody cleans up the folder of the links.
     fs::remove_file(bench.layout.link()).unwrap();
     bench.until(|bench| Path::new(bench.layout.link()).exists()).await;
@@ -343,8 +299,7 @@ async fn a_runner_runs_until_it_is_told_to_end() {
     second.await.unwrap().unwrap_err();
     asked.cancel();
     task.await.unwrap().unwrap();
-    assert!(!bench.disk.is_mounted.load(Ordering::SeqCst));
-    assert!(!Path::new(&bench.layout.image()).exists());
+    assert!(!bench.disk.is_mounted());
     let state = bench.state().unwrap();
     assert!(state.runner_since.is_some());
     assert_eq!(state.ended, None);
@@ -392,14 +347,15 @@ async fn a_runner_that_ends_by_itself_takes_its_step_with_it() {
 async fn each_step_gets_a_runner_and_a_disk_of_its_own() {
     let mut bench = Bench::new();
     let (task, asked) = bench.spawn();
-    let mut earlier: Vec<Vec<u8>> = Vec::new();
     for step in 1..=3 {
+        let started = |bench: &Bench| {
+            let said = logged(&bench.log);
+            said.iter()
+                .filter(|line| line.contains("started Atlassian's runner"))
+                .count()
+        };
+        bench.until(|bench| started(bench) == step).await;
         bench.until_up().await;
-        // Noted a little later.
-        let sandbox = || fs::read(bench.layout.sandbox_process()).ok();
-        let new = |note: Vec<u8>| (!earlier.contains(&note)).then_some(note);
-        bench.until(|_| sandbox().and_then(new).is_some()).await;
-        earlier.extend(sandbox());
         let words = ["tart", "clone", "image", "vm"].map(str::to_owned);
         let words: Vec<_> = iter::once(bench.layout.broker_socket()).chain(words).collect();
         assert_eq!(relay_command(&words).await, 0, "{step}");
@@ -412,21 +368,18 @@ async fn each_step_gets_a_runner_and_a_disk_of_its_own() {
         }
         if step < 3 {
             fs::write(format!("{}/over", bench.layout.root()), "").unwrap();
-            bench.until(|_| sandbox_is_gone(earlier.last().unwrap())).await;
         }
     }
     asked.cancel();
     task.await.unwrap().unwrap();
     assert_eq!(*bench.steps.ends.lock().unwrap(), 5);
+    // Before each runner and after it.
+    assert_eq!(bench.runs.ends.load(Ordering::SeqCst), 6);
     let said = logged(&bench.log);
     let count = |text: &str| said.iter().filter(|line| line.contains(text)).count();
     assert_eq!((count("started Atlassian's runner"), count("a step is over")), (3, 2));
     // The fleet reads there what the runners did.
     assert_eq!(bench.runner_log().matches("Finished executing step.").count(), 2);
-}
-
-fn sandbox_is_gone(noted: &[u8]) -> bool {
-    !is_alive(&serde_json::from_slice(noted).unwrap())
 }
 
 #[tokio::test]
@@ -441,10 +394,19 @@ async fn no_step_starts_while_something_of_the_last_one_is_left() {
     let mut bench = Bench::new();
     let (task, _asked) = bench.spawn();
     bench.until_up().await;
-    *bench.disk.fails.lock().unwrap() = Some("fusermount");
+    bench.runs.fails_from.store(2, Ordering::SeqCst);
+    fs::write(format!("{}/over", bench.layout.root()), "").unwrap();
+    assert_eq!(task.await.unwrap().unwrap_err().to_string(), "a process stays");
+    // Its guest is deleted all the same.
+    assert_eq!(*bench.steps.ends.lock().unwrap(), 1);
+
+    let mut bench = Bench::new();
+    let (task, _asked) = bench.spawn();
+    bench.until_up().await;
+    *bench.disk.fails.lock().unwrap() = Some("remove");
     fs::write(format!("{}/over", bench.layout.root()), "").unwrap();
     let why = task.await.unwrap().unwrap_err().to_string();
-    assert!(why.ends_with("its disk could not be unmounted"), "{why}");
+    assert!(why.ends_with("the disk does not remove"), "{why}");
     let started = logged(&bench.log);
     let started = started.iter().filter(|line| line.starts_with("started "));
     assert_eq!(started.count(), 1);
@@ -466,17 +428,24 @@ async fn a_start_that_fails_leaves_nothing() {
     assert!(bench.fails().await.ends_with("the Bitbucket runner is missing"));
 
     let mut bench = Bench::new();
-    *bench.disk.fails.lock().unwrap() = Some("mkfs");
-    assert!(bench.fails().await.contains("making the runner's disk failed"));
+    *bench.disk.fails.lock().unwrap() = Some("create");
+    assert_eq!(bench.fails().await, "the disk does not create");
+    // Something of a helper that was killed is left.
+    let mut bench = Bench::new();
+    bench.runs.fails_from.store(1, Ordering::SeqCst);
+    assert_eq!(bench.fails().await, "a process stays");
 
     let mut bench = Bench::new();
     bench.cli = PathBuf::from("/missing");
     bench.fails().await;
     let mut bench = Bench::new();
-    bench.socat = "/missing".to_owned();
-    assert!(bench.fails().await.contains("without socat"));
+    fs::remove_file(&bench.launcher).unwrap();
+    bench.fails().await;
     let mut bench = Bench::new();
-    bench.bubblewrap = "/missing".to_owned();
+    fs::create_dir(bench.layout.inside_marker()).unwrap();
+    bench.fails().await;
+    let mut bench = Bench::new();
+    fs::create_dir(bench.layout.profile()).unwrap();
     bench.fails().await;
 
     // The name of a log is taken, that of the state, and the way to a socket is too long.
@@ -492,41 +461,45 @@ async fn a_start_that_fails_leaves_nothing() {
     bench.layout = Layout::new(crate::instance(), bench.layout.root(), long.to_str().unwrap()).unwrap();
     bench.fails().await;
 
-    // bubblewrap makes no sandbox, and does not care to be told to end.
-    let mut bench = Bench::new();
-    script(
-        Path::new(&bench.bubblewrap),
-        "#!/bin/sh\ntrap '' TERM\necho 'bwrap: no namespace' >&2\nwhile :; do read -r line < /dev/zero; done\n",
-    );
-    bench.times.sandbox = Duration::from_millis(300);
-    let why = bench.fails().await;
-    assert!(
-        why.contains("did not start the runner's sandbox: 'bwrap: no namespace'. An ordinary user needs"),
-        "{why}"
-    );
+    // Nobody could end its sandbox.
+    let mut bench = Bench::nested(true);
+    script(Path::new(&bench.launcher), "#!/bin/sh\nexec sleep 1000\n");
+    assert_eq!(bench.fails().await, "nobody could end it");
+}
 
-    // It made one, but that cannot be noted. The script starts nothing before that one, which would be taken for it.
-    let mut bench = Bench::new();
-    let (taken, starts) = (bench.layout.sandbox_process(), bench.folder.path().join("starts"));
-    let text = format!(
-        "#!/bin/sh\n: > '{}'\nwhile ! [ -d '{taken}' ]; do :; done\n(while :; do sleep 0.02; done) &\nwait\n",
-        starts.display()
-    );
-    script(Path::new(&bench.bubblewrap), &text);
-    let (task, _asked) = bench.spawn();
-    bench.until(|_| starts.exists()).await;
-    fs::create_dir(taken).unwrap();
-    let why = task.await.unwrap().unwrap_err().to_string();
-    assert!(!why.contains("did not start"), "{why}");
+/// `OutsideRunnerProcess` on Linux, where the sandbox is a child of what was started.
+#[tokio::test]
+async fn a_sandbox_that_is_a_child_is_told_to_end() {
+    let mut bench = Bench::nested(false);
+    let (task, asked) = bench.spawn();
+    bench.until_up().await;
+    asked.cancel();
+    task.await.unwrap().unwrap();
+    assert!(bench.runner_log().contains("bye"), "{}", bench.runner_log());
+}
+
+/// Neither Java nor a script that it started. It tells Bitbucket for as long as it may.
+#[tokio::test]
+async fn a_runner_that_does_not_listen_is_killed() {
+    let killed = async |mut bench: Bench| {
+        let root = bench.layout.root();
+        let loops = format!("trap '' TERM; while [ -d '{root}' ]; do sleep 0.02; done");
+        let text = format!(
+            "#!/bin/sh\nread -r secret < '{root}/control/arguments'\n({loops}) &\n: > '{root}/ready'\n{loops}\n"
+        );
+        script(Path::new(&bench.launcher), &text);
+        let (task, asked) = bench.spawn();
+        bench.until_up().await;
+        asked.cancel();
+        task.await.unwrap().unwrap();
+    };
+    tokio::join!(killed(Bench::new()), killed(Bench::nested(false)));
 }
 
 #[tokio::test]
 async fn a_runner_that_does_not_ask_for_its_secret_ends() {
     let mut bench = Bench::new();
-    script(
-        Path::new(&bench.bubblewrap),
-        "#!/bin/sh\n(while :; do sleep 0.02; done) &\nwait\n",
-    );
+    script(Path::new(&bench.launcher), "#!/bin/sh\nsleep 1000 &\nwait\n");
     bench.times.secret = Duration::from_millis(50);
     let (task, _asked) = bench.spawn();
     task.await.unwrap().unwrap();
@@ -543,7 +516,7 @@ async fn a_disk_that_stays_is_said() {
     let mut bench = Bench::new();
     let (task, asked) = bench.spawn();
     bench.until_up().await;
-    *bench.disk.fails.lock().unwrap() = Some("fusermount");
+    *bench.disk.fails.lock().unwrap() = Some("remove");
     asked.cancel();
     task.await.unwrap().unwrap();
     let said = logged(&bench.log);

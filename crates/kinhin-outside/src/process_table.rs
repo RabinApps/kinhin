@@ -1,4 +1,4 @@
-//! Which process is still the one that was started, from `/proc/<pid>/stat`. The system gives the number of a process
+//! Which process is still the one that was started, from `/proc/<pid>/stat` or `ps`. The system gives the number of a process
 //! that ended to another one, so nothing is stopped of which number and start do not fit.
 
 use serde::{Deserialize, Serialize};
@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 pub struct ProcessIdentity {
     /// Its number.
     pub pid: i32,
-    /// On Linux the clock ticks between the start of the machine and that of the process. Only ever compared.
+    /// On Linux the clock ticks between the start of the machine and that of the process, on a Mac the seconds since 1970.
+    /// Only ever compared.
     pub start_seconds: u64,
-    /// Always 0 on Linux.
+    /// 0 on Linux, and where only the second is known.
     pub start_microseconds: u32,
 }
 
@@ -26,8 +27,19 @@ pub struct ProcessStat {
     pub session: i32,
 }
 
+impl ProcessIdentity {
+    /// Whether both are the same process. Not every program that lists processes knows more than the second of a start.
+    #[must_use]
+    pub const fn is(&self, other: &Self) -> bool {
+        let is_vague = self.start_microseconds == 0 || other.start_microseconds == 0;
+        self.pid == other.pid
+            && self.start_seconds == other.start_seconds
+            && (is_vague || self.start_microseconds == other.start_microseconds)
+    }
+}
+
 impl ProcessStat {
-    /// `None` for a process that has ended and only waits to be collected, and for a line that does not read so. The name
+    /// From `/proc/<pid>/stat`. `None` for a process that has ended and only waits to be collected, and for a line that does not read so. The name
     /// in parentheses is the process's own to choose, spaces and parentheses included, so the fields are counted from the
     /// last `)`.
     #[must_use]

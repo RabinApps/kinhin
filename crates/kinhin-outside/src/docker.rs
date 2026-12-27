@@ -5,7 +5,6 @@
 //! after every command the folders are handed back to this machine's user, as whom the runner reads and deletes them; the
 //! end does it once more from a throwaway container.
 
-use std::net::Ipv4Addr;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -13,16 +12,12 @@ use async_trait::async_trait;
 use kinhin_core::command::Command;
 use kinhin_domain::{InstanceId, Runtime, RuntimeError, Secret, ShellResult, StepEnvironmentKind, StepSystem};
 use kinhin_runtimes::{DockerRuntime, Services, Tool};
-use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::Error;
-use crate::step::{Admit, StepEnvironment, StepGuest, StepMount, StepOutput};
+use crate::step::{Admit, StepEnvironment, StepGuest, StepMount, StepOutput, Tokens, Window};
 use crate::text::is_plain_path;
 
-/// How long the image may be away: `kinhin image prepare` replaces it in another process.
-const IMAGE_TIME: Duration = Duration::from_mins(2);
-const IMAGE_PAUSE: Duration = Duration::from_secs(1);
 const SHORT: Duration = Duration::from_mins(1);
 /// A step can leave a lot of files.
 const HAND_BACK_TIME: Duration = Duration::from_mins(10);
@@ -55,8 +50,8 @@ pub struct DockerSteps {
 
 #[derive(Default)]
 struct State {
-    /// How many were started, so that a step's address is not the one before's.
-    starts: u8,
+    /// Gives each start another address.
+    addresses: Tokens,
     /// What the running container has mounted. Every hand-back covers it.
     mounts: Vec<StepMount>,
 }
@@ -226,7 +221,7 @@ impl StepEnvironment for DockerSteps {
     }
 
     async fn prepare(&self, cancel: &CancellationToken) -> Result<(), Error> {
-        let started = Instant::now();
+        let window = Window::of_image();
         let image = self.runtime.image();
         loop {
             let ask = ["image", "inspect", "--format", "{{.Id}}", image]
@@ -235,11 +230,10 @@ impl StepEnvironment for DockerSteps {
             if self.run(ask, SHORT, cancel).await?.1.succeeded() {
                 return Ok(());
             }
-            if started.elapsed() >= IMAGE_TIME {
+            if !window.goes_on(cancel).await? {
                 let text = format!("there is no Docker image '{image}': kinhin image prepare --docker");
                 return Err(self.unavailable(text));
             }
-            let _: Option<()> = cancel.run_until_cancelled(sleep(IMAGE_PAUSE)).await;
         }
     }
 
@@ -261,11 +255,7 @@ impl StepEnvironment for DockerSteps {
         self.runtime.provision_step(&self.id, &flags, cancel).await?;
         let system = self.system(cancel).await?;
         admit(system)?;
-        let mut state = self.state();
-        // Never 0, and one byte is enough: a runner knows only the address of its last step.
-        state.starts = state.starts % 254 + 1;
-        let address = Ipv4Addr::new(192, 0, 2, state.starts);
-        drop(state);
+        let address = self.state().addresses.next();
         Ok(StepGuest { address, system })
     }
 

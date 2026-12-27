@@ -158,7 +158,7 @@ impl Outside for ThisMachine {
     }
 
     fn runtime(&self, docker: &Docker, reserve_disk_gb: u32) -> Arc<dyn Runtime> {
-        Arc::new(self.with_outside(self.docker_runtime(docker), docker, reserve_disk_gb))
+        Arc::new(self.docker_with_outside(self.docker_runtime(docker), docker, reserve_disk_gb))
     }
 
     fn apple_runtime(&self, config: &Config) -> Option<Arc<dyn Runtime>> {
@@ -202,8 +202,8 @@ impl Outside for ThisMachine {
         self.tart_findings(&self.facts, config).await
     }
 
-    async fn outside_lacks(&self, runtime: RuntimeId) -> Option<String> {
-        self.outside_prerequisite(runtime).await
+    async fn outside_lacks(&self, runtime: RuntimeId, tart: Option<&Path>) -> Option<String> {
+        self.outside_prerequisite(runtime, tart).await
     }
 
     fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {

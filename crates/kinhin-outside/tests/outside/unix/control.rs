@@ -15,7 +15,6 @@ use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
 use kinhin_core::os::SystemOs;
 use kinhin_domain::{InstanceId, InstanceNaming, Secret, ShellResult};
 use kinhin_outside::Error;
-use kinhin_outside::linux::volume::{Mounts, VolumeTools};
 use kinhin_outside::spec::Spec;
 use kinhin_outside::unix::control::{OutsideRunners, Patience};
 use kinhin_testkit::os::{Call, FaultyOs};
@@ -23,13 +22,15 @@ use serde_json::json;
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
+use super::fakes::{Disk, Runs};
+use super::odd_name;
 use crate::{SECRET, bundle, instance, log, logged};
 
 /// Reads its input, notes itself as the helper writes it, and does what the test says from there on.
 const HELPER: &str = r#"#!/bin/sh
 root="$2"
 cat > "$root/input"
-start=$(cut -d ' ' -f 22 "/proc/$$/stat")
+@START@
 note() {
     printf '{"helper":{"pid":%s,"startSeconds":%s,"startMicroseconds":0}%s}' $$ "$start" "$1" > "$root/new"
     mv "$root/new" "$root/state.json"
@@ -37,6 +38,12 @@ note() {
 echo "the helper says hello" >&2
 @REST@
 "#;
+/// Its start, as this system counts it.
+const START: &str = if cfg!(target_os = "linux") {
+    "start=$(cut -d ' ' -f 22 \"/proc/$$/stat\")"
+} else {
+    "export LC_ALL=C TZ=UTC0; start=$(date -j -f '%a %b %d %T %Y' \"$(ps -o lstart= -p $$)\" +%s)"
+};
 pub(super) const UP: &str = "note ',\"runnerSince\":700000000'; trap 'exit 0' TERM; while :; do sleep 0.02; done";
 
 /// `systemd-run`, `systemctl` and nothing else.
@@ -93,18 +100,6 @@ impl CommandRunner for Systemd {
     }
 }
 
-struct NoMounts(bool);
-
-impl Mounts for NoMounts {
-    fn table(&self) -> io::Result<String> {
-        Ok(String::new())
-    }
-
-    fn left(&self, _volume: &str, _root: &str) -> io::Result<Option<u64>> {
-        Ok(self.0.then_some(1))
-    }
-}
-
 pub(super) struct Bench {
     folder: TempDir,
     systemd: Arc<Systemd>,
@@ -116,7 +111,7 @@ impl Bench {
     pub(super) fn new(rest: &str) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let cli = folder.path().join("kinhin");
-        fs::write(&cli, HELPER.replace("@REST@", rest)).unwrap();
+        fs::write(&cli, HELPER.replace("@START@", START).replace("@REST@", rest)).unwrap();
         fs::set_permissions(&cli, fs::Permissions::from_mode(0o755)).unwrap();
         let systemd = Arc::new(Systemd::default());
         let (log, redactor) = log();
@@ -128,12 +123,8 @@ impl Bench {
             systemd_run: None,
             systemctl: PathBuf::from("systemctl"),
             environment: [("PATH".to_owned(), "/usr/bin:/bin".to_owned())].into(),
-            volume: VolumeTools {
-                make: PathBuf::from("mkfs"),
-                mount: PathBuf::from("fuse2fs"),
-                unmount: PathBuf::from("fusermount"),
-            },
-            mounts: Arc::new(NoMounts(false)),
+            disks: Arc::new(Disk::default()),
+            reaper: Arc::new(Runs::default()),
             commands: systemd.clone(),
             os: Arc::new(SystemOs),
             log,
@@ -193,8 +184,7 @@ fn an_instance_is_its_folder() {
     assert_eq!(runners.spec(&other()), None);
     // Not every folder is one, and neither is a name that is no text.
     fs::create_dir(runners.base.join("other things")).unwrap();
-    let odd: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xFF]);
-    fs::create_dir(runners.base.join(odd)).unwrap();
+    fs::create_dir(runners.base.join(odd_name())).unwrap();
     runners.prepare(&other(), &spec()).unwrap();
     assert_eq!(runners.existing().unwrap(), [instance(), other()]);
 
@@ -391,9 +381,13 @@ async fn what_does_not_end_is_killed_and_said() {
     // Also the disk stays, and the mark cannot be written.
     let faulty = FaultyOs::new();
     faulty.fail(Call::Rename, 1, io::ErrorKind::StorageFull);
+    let (stays, left) = (Disk::default(), Runs::default());
+    *stays.fails.lock().unwrap() = Some("remove");
+    left.fails_from.store(1, Ordering::SeqCst);
     let runners = OutsideRunners {
         os: Arc::new(faulty),
-        mounts: Arc::new(NoMounts(true)),
+        disks: Arc::new(stays),
+        reaper: Arc::new(left),
         ..bench.runners.clone()
     };
     runners.stop(&instance()).await;
@@ -402,10 +396,11 @@ async fn what_does_not_end_is_killed_and_said() {
     let starts = [
         "marking the runner as stopped failed: ",
         "the outside runner's helper did not end; killing it",
-        "something of the runner is left: ",
+        "something of the runner is left: a process stays",
+        "something of the runner is left: the disk does not remove",
     ];
     assert!(
-        said.iter().zip(starts).all(|(said, start)| said.starts_with(start)) && said.len() == 3,
+        said.iter().zip(starts).all(|(said, start)| said.starts_with(start)) && said.len() == 4,
         "{said:?}"
     );
     // Its folder stays until its disk is gone.

@@ -1,32 +1,30 @@
 //! The outside runners of this machine, as the runtimes know them. `LiveOutsideRunners.swift`.
 
-use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kinhin_domain::{InstanceId, RuntimeError, Secret};
+use kinhin_domain::{InstanceId, RuntimeError, Secret, StepEnvironmentKind};
 use kinhin_runtimes::{ContainerSandbox, OutsidePlan, OutsideRunning};
 use tokio_util::sync::CancellationToken;
 
 use super::control::OutsideRunners;
 use super::host::blocking;
 use crate::Error;
-use crate::linux::confine;
-use crate::prerequisite::{Find, Machine, missing};
-use crate::program::JAVA;
 use crate::spec::Spec;
 
-/// Where FUSE has its settings.
-const FUSE_SETTINGS: &str = "/etc/fuse.conf";
+/// Looks what this machine misses, with the command that helps. Blocks.
+pub type Lacks = dyn Fn() -> Option<String> + Send + Sync;
 
-/// The outside runners with what an instance needs of this machine.
+/// The outside runners whose steps run in guests of one kind, with what an instance needs of this machine.
 pub struct InstalledRunners {
-    /// Looks after the instances.
+    /// Looks after the instances, also those of other kinds.
     pub runners: OutsideRunners,
-    /// Finds the programs of this machine.
-    pub find: Arc<Find>,
+    /// What the steps run in.
+    pub kind: StepEnvironmentKind,
+    /// What is missing for those.
+    pub lacks: Arc<Lacks>,
     /// Where the Bitbucket runner and its JDK are installed.
     pub program: PathBuf,
 }
@@ -39,8 +37,21 @@ fn told(error: Error) -> RuntimeError {
     }
 }
 
+/// Whether `id` is one of `runners` whose steps run in `kind`. One whose spec cannot be read is one of the kind that this
+/// system has always had, so that somebody removes it.
+fn is_of_kind(runners: &OutsideRunners, kind: StepEnvironmentKind, id: &InstanceId) -> bool {
+    const USUAL: StepEnvironmentKind = if cfg!(target_os = "linux") {
+        StepEnvironmentKind::Docker
+    } else {
+        StepEnvironmentKind::TartVm
+    };
+    runners.spec(id).map_or(USUAL, |spec| spec.environment()) == kind
+}
+
 impl InstalledRunners {
     fn spec(&self, id: &InstanceId, plan: &OutsidePlan) -> Spec {
+        let tool = Some(plan.tool.to_string_lossy().into_owned());
+        let is_tart = plan.environment == StepEnvironmentKind::TartVm;
         Spec {
             id: id.as_str().to_owned(),
             image: plan.image.clone(),
@@ -51,7 +62,9 @@ impl InstalledRunners {
             boot_timeout: u32::try_from(plan.boot_timeout.as_secs()).unwrap_or(u32::MAX),
             program: self.program.to_string_lossy().into_owned(),
             environment: Some(plan.environment),
-            container_path: Some(plan.tool.to_string_lossy().into_owned()),
+            tart_path: tool.clone().filter(|_| is_tart),
+            tart_home: plan.tart_home.as_ref().map(|home| home.to_string_lossy().into_owned()),
+            container_path: tool.filter(|_| !is_tart),
             platform: plan.platform.map(|platform| platform.as_str().to_owned()),
             container_runtime: plan.sandbox.map(ContainerSandbox::runtime_name).map(str::to_owned),
         }
@@ -61,17 +74,13 @@ impl InstalledRunners {
 #[async_trait]
 impl OutsideRunning for InstalledRunners {
     async fn missing_prerequisite(&self) -> Option<String> {
-        let (find, java) = (Arc::clone(&self.find), self.program.join(JAVA));
-        let look = move || {
-            missing(&Machine {
-                find: &*find,
-                fuse_settings: fs::read_to_string(FUSE_SETTINGS).ok(),
-                has_landlock: confine::is_available(),
-                has_runner: java.is_file(),
-            })
-        };
+        let lacks = Arc::clone(&self.lacks);
         // It has no error of its own. If the look broke down, the start says what is wrong.
-        blocking(move || Ok(look())).await.unwrap_or_default()
+        let missing = blocking(move || Ok(lacks())).await.unwrap_or_default();
+        match missing {
+            None => self.runners.reaper.missing().await,
+            missing => missing,
+        }
     }
 
     async fn prepare(&self, id: &InstanceId, plan: &OutsidePlan) -> Result<(), RuntimeError> {
@@ -99,13 +108,17 @@ impl OutsideRunning for InstalledRunners {
     }
 
     async fn existing(&self) -> Result<Vec<InstanceId>, RuntimeError> {
-        let runners = self.runners.clone();
-        let found = blocking(move || runners.existing().map_err(Error::from));
+        let (runners, kind) = (self.runners.clone(), self.kind);
+        let found = blocking(move || {
+            let mut found = runners.existing()?;
+            found.retain(|id| is_of_kind(&runners, kind, id));
+            Ok(found)
+        });
         found.await.map_err(told)
     }
 
     fn owns(&self, id: &InstanceId) -> bool {
-        self.runners.owns(id)
+        self.runners.owns(id) && is_of_kind(&self.runners, self.kind, id)
     }
 
     async fn log(&self, id: &InstanceId, name: &str) -> Result<Option<Vec<u8>>, RuntimeError> {

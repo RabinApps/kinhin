@@ -15,43 +15,33 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::TryFutureExt as _;
 use kinhin_core::clock::Clock;
-use kinhin_core::command::CommandRunner;
 use kinhin_core::file_lock::{FileLock, IfHeld};
 use kinhin_core::log::{Log, RotatingLogFile};
 use kinhin_core::os::Os;
 use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{ReferenceDate, Secret, StepPairings, Timestamp};
-use rustix::process::geteuid;
-use tokio::net::UnixStream;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
+use super::cage::{Contents, Keeping, Launch};
 use super::host::{Host, blocking};
-use super::links;
 use super::runner::Runner;
 use super::shares::Shares;
-use super::sockets::{Service, listen, serve};
+use super::sockets::{Listener, Service, serve};
+use super::{links, machine, processes};
 use crate::Error;
 use crate::broker::{self, Broker};
-use crate::bubblewrap::{Sandbox, Tools};
 use crate::credential::Credential;
 use crate::disk::DiskLimit;
 use crate::front_end::{FrontEnd, Parts};
 use crate::layout::Layout;
-use crate::linux::machine::{self, SystemFiles};
-use crate::linux::processes;
-use crate::linux::volume::{Mounts, Volume, VolumeTools};
 use crate::process_table::ProcessIdentity;
-use crate::program::java_arguments;
-use crate::shims::RELAY;
 use crate::spec::{Spec, State};
 use crate::step::StepEnvironment;
 use crate::text::is_safe_name;
-use crate::tunnel::{self, Network, Tunnel};
+use crate::tunnel::{self, Connection, Network, Tunnel};
 
-/// The port of the relay in the runner's own network, where nothing else listens.
-const RELAY_PORT: u16 = 3128;
 /// The most of the runner's log, and as much again in the one before it.
 const RUNNER_LOG: u64 = 5 << 20;
 
@@ -60,8 +50,6 @@ const RUNNER_LOG: u64 = 5 << 20;
 pub struct Times {
     /// How often the link to the instance is renewed: what cleans up such folders takes away what is older.
     pub renew: Duration,
-    /// How long bubblewrap may take to make the first process of its sandbox.
-    pub sandbox: Duration,
     /// How long Java may take until it reads its secret.
     pub secret: Duration,
 }
@@ -70,7 +58,6 @@ impl Default for Times {
     fn default() -> Self {
         Self {
             renew: Duration::from_mins(30),
-            sandbox: Duration::from_secs(10),
             secret: Duration::from_secs(30),
         }
     }
@@ -80,16 +67,8 @@ impl Default for Times {
 pub struct Services {
     /// The `kinhin` that runs the shims and confines the runner.
     pub cli: PathBuf,
-    /// bubblewrap and `socat`, with every link followed.
-    pub bubblewrap: String,
-    /// See `bubblewrap`.
-    pub socat: String,
-    /// The programs of the disk.
-    pub volume: VolumeTools,
-    /// Runs programs to their end.
-    pub commands: Arc<dyn CommandRunner>,
-    /// What is mounted.
-    pub mounts: Arc<dyn Mounts>,
+    /// Holds the runners in, and makes their disks.
+    pub keeping: Keeping,
     /// The internet.
     pub network: Arc<dyn Network>,
     /// The files.
@@ -168,15 +147,9 @@ impl Helper {
         if Path::new(&self.layout.stopped()).exists() {
             return Ok(());
         }
-        let volume = Volume {
-            layout: self.layout.clone(),
-            tools: self.services.volume.clone(),
-            runner: Arc::clone(&self.services.commands),
-            mounts: Arc::clone(&self.services.mounts),
-        };
-        let served = self.serve(&volume, helper, asked).await;
+        let served = self.serve(helper, asked).await;
         // Once everything that could have a file open on it has ended.
-        if let Err(error) = volume.remove().await {
+        if let Err(error) = self.services.keeping.disks.remove(&self.layout).await {
             self.warn(&format!("removing the runner's disk failed: {error}"));
         }
         served
@@ -204,19 +177,21 @@ impl Helper {
     }
 
     /// Runs one runner after the other, a new one for each step.
-    async fn serve(&self, volume: &Volume, helper: ProcessIdentity, asked: &CancellationToken) -> Result<(), Error> {
+    async fn serve(&self, helper: ProcessIdentity, asked: &CancellationToken) -> Result<(), Error> {
         let (os, cli, layout) = (
             Arc::clone(&self.services.os),
             self.services.cli.clone(),
             self.layout.clone(),
         );
+        let cage = Arc::clone(&self.services.keeping.cage);
         let logs = format!("{}/{}", layout.root(), self.name);
         blocking(move || {
             let made = create_private_directory(os.as_ref(), Path::new(&logs)).map_err(Error::from);
             made.and_then(|()| machine::prepare(os.as_ref(), &layout, &cli))
+                .and_then(|()| cage.prepare(&layout))
         })
         .await?;
-        while self.serve_step(volume, helper, asked).await? == End::StepOver && !asked.is_cancelled() {
+        while self.serve_step(helper, asked).await? == End::StepOver && !asked.is_cancelled() {
             let text = "a step is over; starting another runner on a new disk";
             self.services.log.info(&self.spec.id, text);
         }
@@ -224,19 +199,16 @@ impl Helper {
     }
 
     /// Makes a new disk with the folders, and runs one runner on them. Nothing of it runs afterwards.
-    async fn serve_step(
-        &self,
-        volume: &Volume,
-        helper: ProcessIdentity,
-        asked: &CancellationToken,
-    ) -> Result<End, Error> {
+    async fn serve_step(&self, helper: ProcessIdentity, asked: &CancellationToken) -> Result<End, Error> {
         let limit = DiskLimit::new(&self.spec);
+        let Keeping { cage, reaper, disks } = &self.services.keeping;
         let (os, layout) = (Arc::clone(&self.services.os), self.layout.clone());
         let folder = self.credential.folder().to_owned();
         // First the sandbox of the runner before, or of an earlier helper that was killed: it could write to the disk.
         // Then the disk, which deletes the one before first, and fails when that stays.
-        processes::end_sandbox(&self.layout)
-            .and_then(|()| volume.create(limit.image_bytes()))
+        reaper
+            .end(&self.layout)
+            .and_then(|()| disks.create(&self.layout, limit.limit))
             .and_then(|()| blocking(move || machine::prepare_disk(os.as_ref(), &layout, &folder)))
             .await?;
         let front_end = FrontEnd::new(Parts {
@@ -245,16 +217,17 @@ impl Helper {
             host: Arc::new(Host {
                 layout: self.layout.clone(),
                 shares: Shares::new(self.layout.clone(), self.credential.folder()),
-                mounts: Arc::clone(&self.services.mounts),
+                disks: Arc::clone(disks),
                 os: Arc::clone(&self.services.os),
             }),
             limit,
             pairings: self.services.pairings.clone(),
             log: self.services.log.clone(),
         });
-        let sockets = listen(&self.layout.relay_socket())
-            .and_then(|relay| listen(&self.layout.broker_socket()).map(|broker| (relay, broker)));
-        let (relay, shims) = sockets?;
+        let sockets = cage
+            .listen(&self.layout)
+            .and_then(|relay| Listener::own(&self.layout.broker_socket()).map(|broker| (relay, broker)));
+        let ((relay, relay_port), shims) = sockets?;
         let calls_end = CancellationToken::new();
         let calls = Arc::new(Calls {
             broker: Broker {
@@ -270,9 +243,9 @@ impl Helper {
             network: Arc::clone(&self.services.network),
             log: self.services.log.clone(),
         });
-        let (user, relay_ends) = (geteuid().as_raw(), CancellationToken::new());
+        let relay_ends = CancellationToken::new();
         let served = async {
-            let ended = self.run_runner(&front_end, helper, asked, &calls_end).await;
+            let ended = self.run_runner(&front_end, helper, relay_port, asked, &calls_end).await;
             // Also when it did not start.
             calls_end.cancel();
             // After the runner has ended, so that it could still tell Bitbucket.
@@ -280,33 +253,30 @@ impl Helper {
             ended
         };
         let relay_ended =
-            relay_ends.run_until_cancelled(serve(relay, user, tunnel, tunnel::MAXIMUM_CONNECTIONS, &relay_ends));
-        let calls = serve(shims, user, calls, broker::MAXIMUM_CONNECTIONS, &calls_end);
+            relay_ends.run_until_cancelled(serve(relay, tunnel, tunnel::MAXIMUM_CONNECTIONS, &relay_ends));
+        let calls = serve(shims, calls, broker::MAXIMUM_CONNECTIONS, &calls_end);
         let (ended, _, ()) = tokio::join!(served, relay_ended, calls);
         front_end.close().await;
         processes::end_session(&helper).await;
         ended
     }
 
-    /// The arguments of bubblewrap for a new runner.
-    fn sandbox_arguments(&self) -> Result<Vec<String>, Error> {
-        let program = fs::canonicalize(&self.spec.program).ok();
-        let program = program.and_then(|program| program.into_os_string().into_string().ok());
-        let program = program.ok_or_else(|| Error::unavailable(&self.spec.id, "the Bitbucket runner is missing"))?;
-        let java = java_arguments(&self.layout, &program, &self.credential, RELAY_PORT);
-        let tools = Tools {
-            bubblewrap: self.services.bubblewrap.clone(),
-            socat: self.services.socat.clone(),
-            cli: format!("{}/{RELAY}", self.layout.shims()),
-        };
-        let sandbox = Sandbox {
-            layout: &self.layout,
-            program: &program,
-            runner_folder: self.credential.folder(),
-            tools: &tools,
-            files: &SystemFiles,
-        };
-        sandbox.runner_arguments(java, RELAY_PORT)
+    /// How a new runner starts, whose network relay has `relay_port`.
+    async fn launch(&self, relay_port: u16) -> Result<Launch, Error> {
+        let (cage, layout) = (Arc::clone(&self.services.keeping.cage), self.layout.clone());
+        let (spec, credential) = (self.spec.clone(), self.credential.clone());
+        blocking(move || {
+            let program = fs::canonicalize(&spec.program).ok();
+            let program = program.and_then(|program| program.into_os_string().into_string().ok());
+            let program = program.ok_or_else(|| Error::unavailable(&spec.id, "the Bitbucket runner is missing"))?;
+            cage.launch(Contents {
+                layout: &layout,
+                program: &program,
+                credential: &credential,
+                relay_port,
+            })
+        })
+        .await
     }
 
     /// Runs a runner until it ends, its step is over or the helper is told to end.
@@ -314,31 +284,29 @@ impl Helper {
         &self,
         front_end: &FrontEnd,
         helper: ProcessIdentity,
+        relay_port: u16,
         asked: &CancellationToken,
         calls_end: &CancellationToken,
     ) -> Result<End, Error> {
-        let arguments = self.sandbox_arguments()?;
-        let path = PathBuf::from(self.layout.runner_log(&self.name));
-        let log = RotatingLogFile::open(Arc::clone(&self.services.os), path, RUNNER_LOG, 1)?;
+        let launch = self.launch(relay_port).await?;
+        let path = self.layout.runner_log(&self.name);
+        let log = RotatingLogFile::open(Arc::clone(&self.services.os), path.clone().into(), RUNNER_LOG, 1)?;
         let outputs = (log, self.services.log.clone(), Arc::clone(&self.services.redactor));
         let secret = (self.credential.secret_argument(), self.services.times.secret);
-        let mut runner = Runner::start(&self.layout, &self.services.bubblewrap, &arguments, secret, outputs)?;
+        let mut runner = Runner::start(&self.layout, &launch, secret, outputs)?;
 
-        // Noted, so that it ends whatever becomes of this helper.
-        let sandbox = processes::sandbox_of(runner.identity(), self.services.times.sandbox).await;
+        // So that it ends whatever becomes of this helper.
+        let Keeping { cage, reaper, .. } = &self.services.keeping;
         let since = ReferenceDate::from(Timestamp::from(self.services.clock.wall()));
-        let started = sandbox.map(|sandbox| {
-            processes::note_sandbox(self.services.os.as_ref(), &self.layout, &sandbox)
-                .and_then(|()| self.note(helper, Some(since), None))
-        });
-        let Some(started) = started else {
-            runner.end(None).await;
-            return Err(self.no_sandbox());
+        let held = cage.hold(&self.layout, runner.identity(), &path).await;
+        let held = held.and_then(|sandbox| self.note(helper, Some(since), None).map(|()| sandbox));
+        let sandbox = match held {
+            Ok(sandbox) => sandbox,
+            Err(error) => {
+                runner.end(None).await;
+                return Err(error);
+            }
         };
-        if let Err(error) = started {
-            runner.end(sandbox.as_ref()).await;
-            return Err(error);
-        }
         let text = format!("started Atlassian's runner '{}' outside the VM", self.name);
         self.services.log.info(&self.spec.id, &text);
 
@@ -356,23 +324,13 @@ impl Helper {
         }
         // Before the guest goes, which takes longer: it must not be handed another step.
         runner.end(sandbox.as_ref()).await;
-        if end == End::Asked {
-            // Whoever asked deletes the guest.
-            return Ok(end);
+        // What left it on the way.
+        let reaped = reaper.end(&self.layout).await;
+        if end != End::Asked {
+            front_end.remove_everything().await?;
         }
-        front_end.remove_everything().await.map(|()| end)
-    }
-
-    /// Why bubblewrap made no sandbox. The log of the runner ends with what it said, which nobody would look for there.
-    fn no_sandbox(&self) -> Error {
-        let log = fs::read(self.layout.runner_log(&self.name)).unwrap_or_default();
-        let log = String::from_utf8_lossy(&log);
-        let said: String = log.lines().next_back().unwrap_or_default().chars().take(200).collect();
-        let why = format!(
-            "bubblewrap did not start the runner's sandbox: '{said}'. An ordinary user needs user namespaces for it; \
-             Ubuntu 23.10 and later allow them with an AppArmor profile, which docs/tasks.md has"
-        );
-        Error::unavailable(&self.spec.id, why)
+        // Else whoever asked deletes the guest.
+        reaped.map(|()| end)
     }
 
     /// Renews the link to the instance's folder for as long as it is polled.
@@ -405,23 +363,23 @@ struct Calls {
 
 #[async_trait]
 impl Service for Calls {
-    async fn serve(&self, stream: UnixStream) {
+    async fn serve(&self, stream: Box<dyn Connection>) {
         self.broker.answer(stream, &self.stop).await;
     }
 
     /// The shim says that nobody answers.
-    async fn turn_away(&self, stream: UnixStream) {
+    async fn turn_away(&self, stream: Box<dyn Connection>) {
         drop(stream);
     }
 }
 
 #[async_trait]
 impl Service for Tunnel {
-    async fn serve(&self, stream: UnixStream) {
+    async fn serve(&self, stream: Box<dyn Connection>) {
         Self::serve(self, stream).await;
     }
 
-    async fn turn_away(&self, stream: UnixStream) {
+    async fn turn_away(&self, stream: Box<dyn Connection>) {
         Self::turn_away(self, stream).await;
     }
 }

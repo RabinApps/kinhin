@@ -277,7 +277,7 @@ impl World {
     }
 
     /// Runs what looks after a runner outside its containers, with these arguments after its name.
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     pub async fn help_outside_runner(&self, arguments: &[&str]) -> Outcome {
         let arguments: Vec<_> = arguments.iter().map(|word| (*word).to_owned()).collect();
         let help = |process| kinhin_cli::help_outside_runner(process, arguments);

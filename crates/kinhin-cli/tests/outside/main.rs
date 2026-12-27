@@ -27,7 +27,10 @@ const STEP_TIME: Duration = Duration::from_mins(2);
 async fn steps_run_in_containers_of_their_own() {
     let machine = Machine::new("steps").await;
     assert_eq!(
-        machine.outside().outside_lacks(kinhin_domain::RuntimeId::Docker).await,
+        machine
+            .outside()
+            .outside_lacks(kinhin_domain::RuntimeId::Docker, None)
+            .await,
         None
     );
     let runtime = machine.runtime();

@@ -10,7 +10,7 @@
 //! | `commands` | The commands |
 //! | `background` | What runs the daemon for the Task Scheduler of Windows |
 //! | `failure` | How a command fails, and the exit code of that |
-//! | `outside` | What kinhin calls itself for a runner outside its containers, on Linux |
+//! | `outside` | What kinhin calls itself for a runner outside its guests, on Linux and macOS |
 //! | `output` | Text and JSON that cannot drive the terminal |
 //! | `findings` | What the doctor found, for a person |
 //! | `requirements` | What a token has to be allowed to do |
@@ -24,7 +24,7 @@ mod commands;
 mod failure;
 mod findings;
 mod output;
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod outside;
 mod process;
 mod report;
@@ -32,7 +32,7 @@ mod requirements;
 mod terminal;
 
 pub use background::keep_daemon;
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub use outside::OutsideCommand;
 pub use process::{EndRequest, Executable, Process, RunInTerminal, ToolHost};
 pub use terminal::Hidden;
@@ -65,7 +65,7 @@ pub async fn run(process: Process) -> u8 {
 
 /// Looks after the runner in the folder that `arguments` name, until that ends or `process` is asked to. Returns the exit
 /// status.
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub async fn help_outside_runner(process: Process, arguments: Vec<String>) -> u8 {
     let (machine, mut output) = process.split();
     match machine.outside_helper(arguments) {

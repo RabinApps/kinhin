@@ -619,6 +619,9 @@ fn a_runner_outside_gets_the_vms_and_containers_that_fit_it() {
         (linux("tux"), &[Host], &["tux"], &["accounts.main on image tux"]),
         (mac("mac"), &[Host], &[], &[]),
         (mac("linux"), &[Host], &["mac"], &["accounts.main on image mac"]),
+        // One of a registry says it by itself.
+        (format!("image: '{UBUNTU}'\n"), &[Tart, Host], &[""], &["accounts.main"]),
+        (format!("image: '{UBUNTU}'\nimage_labels: [linux]\n"), &[Host], &[], &[]),
         // Nobody can tell what is in it, so its labels are believed until a VM runs.
         (own.to_owned(), &[Host], &[], &[]),
         // The only image there is.
@@ -644,7 +647,12 @@ fn a_runner_outside_gets_the_vms_and_containers_that_fit_it() {
             &["container"],
         ),
     ] {
-        let more = format!("accounts: [{{name: main, forge: bitbucket, scope: acme/ci}}]\nimage: base\n{more}");
+        let image = if more.starts_with("image: ") {
+            ""
+        } else {
+            "image: base\n"
+        };
+        let more = format!("accounts: [{{name: main, forge: bitbucket, scope: acme/ci}}]\n{image}{more}");
         let settings = settings(&more);
         let refusals = settings.refusals(|_| OneJob::Held);
         let refused = [Tart, AppleContainer, Host].map(|runtime| (runtime, refusals.refuse("main", runtime)));

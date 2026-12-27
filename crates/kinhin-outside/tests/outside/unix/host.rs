@@ -5,10 +5,13 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use kinhin_core::os::SystemOs;
-use kinhin_outside::linux::volume::Mounts;
+use kinhin_outside::Error;
+use kinhin_outside::layout::Layout;
 use kinhin_outside::request::Share;
 use kinhin_outside::step::StepHost as _;
+use kinhin_outside::unix::cage::Disks;
 use kinhin_outside::unix::host::Host;
 use kinhin_outside::unix::shares::Shares;
 
@@ -17,12 +20,17 @@ use crate::RUNNER;
 
 struct Left(Option<u64>);
 
-impl Mounts for Left {
-    fn table(&self) -> io::Result<String> {
-        Ok(String::new())
+#[async_trait]
+impl Disks for Left {
+    async fn create(&self, _layout: &Layout, _limit: u64) -> Result<(), Error> {
+        Ok(())
     }
 
-    fn left(&self, _volume: &str, _root: &str) -> io::Result<Option<u64>> {
+    async fn remove(&self, _layout: &Layout) -> Result<(), Error> {
+        Ok(())
+    }
+
+    fn left(&self, _layout: &Layout) -> io::Result<Option<u64>> {
         self.0.map(Some).ok_or(io::ErrorKind::NotConnected.into())
     }
 }
@@ -36,7 +44,7 @@ async fn the_folders_and_the_disk_of_an_instance() {
     let host = |left| Host {
         layout: layout.clone(),
         shares: shares.clone(),
-        mounts: Arc::new(Left(left)),
+        disks: Arc::new(Left(left)),
         os: Arc::new(SystemOs),
     };
     let fit = host(Some(7));

@@ -11,7 +11,7 @@ use kinhin_outside::request::{SHARE_NAMES, Share};
 use kinhin_outside::unix::shares::Shares;
 use tempfile::TempDir;
 
-use super::scratch;
+use super::{odd_name, scratch};
 use crate::RUNNER;
 
 struct Bench {
@@ -137,11 +137,11 @@ fn a_guest_gets_a_copy_of_tmp() {
     let why = bench.shares.open(&[bench.ask("tmp")]).unwrap_err().to_string();
     assert_eq!(why, "the runner's tmp is too deep");
     fs::remove_dir_all(tmp.join("d")).unwrap();
-    let odd = std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xFF]);
-    let odd: std::ffi::OsString = odd;
-    fs::write(tmp.join(odd), "").unwrap();
-    let why = bench.shares.open(&[bench.ask("tmp")]).unwrap_err().to_string();
-    assert_eq!(why, "a name in the runner's tmp is no text");
+    fs::write(tmp.join(odd_name()), "").unwrap();
+    assert_eq!(
+        bench.shares.open(&[bench.ask("tmp")]).is_err(),
+        cfg!(target_os = "linux")
+    );
 }
 
 #[test]
@@ -205,8 +205,7 @@ fn a_step_leaves_nothing_whatever_it_made() {
     fs::write(outside.join("mine"), "").unwrap();
     symlink(&outside, build.join("link")).unwrap();
     fs::hard_link(outside.join("mine"), build.join("hard")).unwrap();
-    let odd: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'a', 0xFF]);
-    fs::create_dir(build.join(odd)).unwrap();
+    fs::create_dir(build.join(odd_name())).unwrap();
     // Closed for its owner, inside of another closed one.
     fs::create_dir_all(build.join("closed/inner")).unwrap();
     fs::write(build.join("closed/inner/file"), "").unwrap();

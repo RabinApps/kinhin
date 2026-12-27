@@ -263,7 +263,8 @@ impl ImageWork<'_> {
     async fn address(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<String, RuntimeError> {
         let stop = cancel.child_token();
         let address = self.tart.await_address(id, ADDRESS, &stop);
-        self.tart.unless_it_ends(id, &stop, address).await
+        let address = self.tart.unless_it_ends(id, &stop, address).await;
+        address.map(|address| address.to_string())
     }
 
     async fn install_key(

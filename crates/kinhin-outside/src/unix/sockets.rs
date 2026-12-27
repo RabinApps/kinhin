@@ -1,13 +1,15 @@
-//! The two ways out of the runner's sandbox: Unix sockets in a folder of this user's, each for this user only.
+//! The two ways out of the runner's sandbox: Unix sockets in a folder of this user's, each for this user only. On a Mac
+//! the way to the internet is a port of this machine.
 
 use std::io;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::net::{TcpStream, UnixListener, UnixStream, lookup_host};
+use rustix::process::geteuid;
+use tokio::net::{TcpListener, TcpStream, UnixListener, UnixStream, lookup_host};
 use tokio::sync::Semaphore;
 use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
@@ -25,39 +27,73 @@ const ACCEPT_PAUSE: Duration = Duration::from_millis(100);
 #[async_trait]
 pub trait Service: Send + Sync + 'static {
     /// Answers `stream` to its end.
-    async fn serve(&self, stream: UnixStream);
+    async fn serve(&self, stream: Box<dyn Connection>);
 
     /// Refuses `stream`, which is one too many.
-    async fn turn_away(&self, stream: UnixStream);
+    async fn turn_away(&self, stream: Box<dyn Connection>);
 }
 
-/// A socket at `path`, in a private folder, that only this user may connect to. One that is there already, which nobody
-/// answers any more, is replaced.
-///
-/// # Errors
-/// It cannot be made.
-pub fn listen(path: &str) -> io::Result<UnixListener> {
-    // Nothing is there the first time.
-    let _ = std::fs::remove_file(path);
-    let listener = UnixListener::bind(path)?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map(|()| listener)
+/// Where connections come in.
+#[derive(Debug)]
+pub enum Listener {
+    /// A socket in a private folder. Only processes of the user with this number get an answer.
+    Own(UnixListener, u32),
+    /// A port of this machine. The kernel does not say who is at the other end.
+    Loopback(TcpListener),
 }
 
-/// Answers the connections of processes of `user` to `listener`, at most `limit` at once, until `stop`. Returns once every
-/// answer has ended.
-pub async fn serve(
-    listener: UnixListener,
-    user: u32,
-    service: Arc<dyn Service>,
-    limit: usize,
-    stop: &CancellationToken,
-) {
+impl Listener {
+    /// A socket at `path`, in a private folder, that only this user may connect to. One that is there already, which nobody
+    /// answers any more, is replaced.
+    ///
+    /// # Errors
+    /// It cannot be made.
+    pub fn own(path: &str) -> io::Result<Self> {
+        // Nothing is there the first time.
+        let _ = std::fs::remove_file(path);
+        let listener = UnixListener::bind(path)?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+            .map(|()| Self::Own(listener, geteuid().as_raw()))
+    }
+
+    /// A free port that only this machine reaches, picked by the kernel, and its number.
+    ///
+    /// # Errors
+    /// There is none.
+    pub fn loopback() -> io::Result<(Self, u16)> {
+        let bound = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0));
+        let ready = bound.and_then(|listener| listener.set_nonblocking(true).map(|()| listener));
+        let listener = ready.and_then(TcpListener::from_std);
+        listener.and_then(|listener| {
+            let port = listener.local_addr().map(|address| address.port());
+            port.map(|port| (Self::Loopback(listener), port))
+        })
+    }
+
+    /// The next connection; `None` for one of another user's.
+    async fn accept(&self) -> io::Result<Option<Box<dyn Connection>>> {
+        match self {
+            Self::Own(listener, user) => {
+                let accepted = listener.accept().await;
+                let own = accepted.map(|(stream, _)| Some(stream).filter(|stream| is_of(stream, *user)));
+                own.map(|own| own.map(|stream| -> Box<dyn Connection> { Box::new(stream) }))
+            }
+            Self::Loopback(listener) => {
+                let accepted = listener.accept().await;
+                accepted.map(|(stream, _)| -> Option<Box<dyn Connection>> { Some(Box::new(stream)) })
+            }
+        }
+    }
+}
+
+/// Answers the connections to `listener`, at most `limit` at once, until `stop`. Returns once every answer has ended.
+pub async fn serve(listener: Listener, service: Arc<dyn Service>, limit: usize, stop: &CancellationToken) {
     let places = Arc::new(Semaphore::new(limit));
     let answers = TaskTracker::new();
     let accept = async {
         loop {
             match listener.accept().await {
-                Ok((stream, _)) if is_of(&stream, user) => {
+                Ok(Some(stream)) => {
                     let service = Arc::clone(&service);
                     let place = Arc::clone(&places).try_acquire_owned();
                     answers.spawn(async move {

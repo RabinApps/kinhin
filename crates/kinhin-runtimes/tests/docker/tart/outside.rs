@@ -108,7 +108,7 @@ async fn a_step_gets_a_sealed_vm_with_its_folders() {
     let shares = shares.map(|(name, folder)| (name.to_owned(), folder.to_owned()));
     let limit = Duration::from_mins(1);
     let address = runtime.start_step(&one, &shares, limit, &cancel).await.unwrap();
-    assert_eq!(address, "192.168.64.3");
+    assert_eq!(address.to_string(), "192.168.64.3");
     let arguments = &mac.started()[0].arguments;
     assert!(arguments.contains(&"--net-softnet".to_owned()), "{arguments:?}");
     assert!(
@@ -121,7 +121,7 @@ async fn a_step_gets_a_sealed_vm_with_its_folders() {
 
     let pin = std::fs::read_to_string(mac.pin("kinhin-1")).unwrap();
     assert_eq!(pin, format!("kinhin-1 {HOST_KEY}\n"));
-    let (_, command) = runtime.step_command(&one, &address, "uname -s\n", limit).unwrap();
+    let (_, command) = runtime.step_command(&one, address, "uname -s\n", limit).unwrap();
     assert!(command.arguments.contains(&"StrictHostKeyChecking=yes".to_owned()));
     assert_eq!(
         command.arguments[command.arguments.len() - 2..],
@@ -134,7 +134,7 @@ async fn a_step_gets_a_sealed_vm_with_its_folders() {
     assert!(mac.lines().contains(&"stop kinhin-1 --timeout 1".to_owned()));
     assert!(!mac.pin("kinhin-1").exists());
     runtime
-        .step_command(&one, &address, "true", limit)
+        .step_command(&one, address, "true", limit)
         .map(drop)
         .unwrap_err();
     runtime.remove_step(&one).await.unwrap();

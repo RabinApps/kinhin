@@ -22,8 +22,17 @@ pub const LOGBACK: &str = r#"<configuration>
 </configuration>
 "#;
 
-/// Java in the folder of the installed runner.
+/// The runner itself in the folder where it is installed.
+pub const RUNNER: &str = "bin/runner.jar";
+
+/// Java in the folder of the installed runner, on a Linux host.
 pub const JAVA: &str = "jdk/bin/java";
+
+/// The JDK in the runner package `program` on a Mac, where it is a bundle.
+#[must_use]
+pub fn mac_java_home(program: &str) -> String {
+    format!("{program}/jdk/Contents/Home")
+}
 
 /// The user that the runner's sandbox knows. Not the real name, which is nothing a step has to learn.
 pub const USER: &str = "kinhin";
@@ -76,20 +85,30 @@ pub fn java_arguments(layout: &Layout, program: &str, credential: &Credential, r
         .into_iter()
         .chain(proxy)
         .chain(settings)
-        .chain(["-jar".to_owned(), format!("{program}/bin/runner.jar")])
+        .chain(["-jar".to_owned(), format!("{program}/{RUNNER}")])
         .collect()
 }
 
 /// What the runner's environment holds, by name. Bubblewrap sets it; nothing of ours gets in.
 #[must_use]
 pub fn environment(layout: &Layout) -> [(&'static str, String); 6] {
+    linked_environment(layout, USER, "C.UTF-8", "")
+}
+
+/// The variables of a runner that runs as `user`, with `more` folders at the end of its `PATH`.
+pub(crate) fn linked_environment(
+    layout: &Layout,
+    user: &str,
+    language: &str,
+    more: &str,
+) -> [(&'static str, String); 6] {
     let link = layout.link();
     [
         ("HOME", format!("{link}/home")),
-        ("LANG", "C.UTF-8".to_owned()),
-        ("LOGNAME", USER.to_owned()),
-        ("PATH", format!("{link}/shims:/usr/bin:/bin")),
+        ("LANG", language.to_owned()),
+        ("LOGNAME", user.to_owned()),
+        ("PATH", format!("{link}/shims:/usr/bin:/bin{more}")),
         ("TMPDIR", layout.linked_temporary()),
-        ("USER", USER.to_owned()),
+        ("USER", user.to_owned()),
     ]
 }

@@ -365,7 +365,8 @@ impl Runtime for TartRuntime {
         if self.outside.of(id).is_some() {
             return Ok(None);
         }
-        self.await_pinned(id, timeout, cancel).await.map(Some)
+        let address = self.await_pinned(id, timeout, cancel).await?;
+        Ok(Some(address.to_string()))
     }
 
     fn require_verified_connections(&self, id: &InstanceId) {

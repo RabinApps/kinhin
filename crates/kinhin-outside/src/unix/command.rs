@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,26 +14,36 @@ use kinhin_core::log::{Log, LogOptions, RotatingLogFile};
 use kinhin_core::os::SystemOs;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{HostOs, InstanceNaming, LinuxPlatform, Secret, StepEnvironmentKind, StepPairings};
-use kinhin_runtimes::{ContainerSandbox, DockerRuntime, DockerSettings, Host, system_interfaces};
+use kinhin_runtimes::{
+    AppleContainerRuntime, ApplePool, AppleSettings, ContainerSandbox, DockerRuntime, DockerSettings, Host,
+    SystemLauncher, TartRuntime, TartServices, TartSettings, system_interfaces,
+};
 use rustix::process::{getegid, geteuid};
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
 use super::bytes::SystemBytes;
+use super::cage::Keeping;
 use super::helper::{Helper, Services, Times, read_spec};
+use super::here::Programs;
 use super::host::blocking;
 use super::sockets::SystemNetwork;
 use crate::Error;
+use crate::apple::AppleSteps;
 use crate::docker::DockerSteps;
 use crate::layout::Layout;
-use crate::linux::volume::{Mounts, VolumeTools};
 use crate::prerequisite::Find;
 use crate::spec::Spec;
+use crate::step::StepEnvironment;
+use crate::tart::TartSteps;
 
 /// The most of the helper's log, and as much again in the one before it.
 const HELPER_LOG: u64 = 1 << 20;
 /// At most a name and a credential.
 const INPUT: u64 = 16 * 1024;
+
+/// Gives a helper what it needs of its system for the instance with that id.
+pub type Keep = dyn FnOnce(&Programs, &str) -> Result<Keeping, Error> + Send;
 
 /// What the helper gets from the process it is.
 pub struct HelperProcess {
@@ -47,8 +57,12 @@ pub struct HelperProcess {
     pub cli: PathBuf,
     /// Finds the programs of this machine.
     pub find: Arc<Find>,
-    /// What is mounted.
-    pub mounts: Arc<dyn Mounts>,
+    /// What the runner of an instance is held in with: [`Programs::keeping`].
+    pub keeping: Box<Keep>,
+    /// The system of this machine.
+    pub os: HostOs,
+    /// The name of this user.
+    pub user: String,
     /// The value of `PATH`.
     pub path: Option<OsString>,
     /// The user's home folder.
@@ -93,11 +107,17 @@ impl HelperProcess {
         let writing = spawn_blocking(|| writer.run());
         let process = Process {
             input: self.input,
-            cli: self.cli,
-            find: self.find,
-            mounts: self.mounts,
+            programs: Programs {
+                find: self.find,
+                commands: Arc::new(SystemRunner::new(Reach::Process)),
+                kinhin: self.cli,
+                user: self.user,
+                os: Arc::new(SystemOs),
+                log: log.clone(),
+            },
+            keeping: self.keeping,
             machine: Host {
-                os: HostOs::Linux,
+                os: self.os,
                 home: self.home,
                 path: self.path,
                 temporary_directory: self.temporary_directory,
@@ -108,7 +128,6 @@ impl HelperProcess {
             pairings: self.pairings,
             redactor,
             clock: self.clock,
-            log: log.clone(),
         };
         let ended = match place {
             Ok(layout) => process.serve(layout, asked).await,
@@ -142,15 +161,13 @@ impl HelperProcess {
 /// The rest of [`HelperProcess`], once it has a log.
 struct Process {
     input: Box<dyn Read + Send>,
-    cli: PathBuf,
-    find: Arc<Find>,
-    mounts: Arc<dyn Mounts>,
+    programs: Programs,
+    keeping: Box<Keep>,
     machine: Host,
     naming: InstanceNaming,
     pairings: StepPairings,
     redactor: Arc<LogRedactor>,
     clock: Arc<dyn Clock>,
-    log: Log,
 }
 
 impl Process {
@@ -163,36 +180,24 @@ impl Process {
         });
         let input = input.await?;
         let spec = read_spec(&layout)?;
-        let runner = Arc::new(SystemRunner::new(Reach::Process));
-        let docker = kinhin_runtimes::Services {
-            runner: runner.clone(),
+        let common = kinhin_runtimes::Services {
+            runner: Arc::clone(&self.programs.commands),
             redactor: Arc::clone(&self.redactor),
-            log: self.log.clone(),
+            log: self.programs.log.clone(),
         };
-        let runtime = DockerRuntime::new(docker_settings(&spec)?, self.naming, self.machine, docker.clone());
-        let steps = DockerSteps::new(
-            layout.instance().clone(),
-            runtime,
-            docker,
-            Box::new(SystemBytes),
-            Duration::from_secs(spec.boot_timeout.into()),
-            (geteuid().as_raw(), getegid().as_raw()),
-        );
-        let program = |name: &str| find_real(&*self.find, name).ok_or_else(|| lacks(&spec.id, name));
+        let environment = steps(&layout, &spec, self.naming, self.machine, common)?;
+        let keeping = (self.keeping)(&self.programs, &spec.id)?;
+        let Programs { kinhin, os, log, .. } = self.programs;
         let services = Services {
-            cli: self.cli,
-            bubblewrap: program("bwrap")?.to_string_lossy().into_owned(),
-            socat: program("socat")?.to_string_lossy().into_owned(),
-            volume: VolumeTools::of_machine(&*self.find),
-            commands: runner,
-            mounts: self.mounts,
+            cli: kinhin,
+            keeping,
             network: Arc::new(SystemNetwork),
-            os: Arc::new(SystemOs),
+            os,
             clock: self.clock,
-            log: self.log,
+            log,
             redactor: self.redactor,
             pairings: self.pairings,
-            environment: Arc::new(steps),
+            environment,
             times: Times::default(),
         };
         let helper = Helper::new(layout, spec, &input, services)?;
@@ -208,34 +213,93 @@ impl Process {
     }
 }
 
-/// The program `name` with every link followed: bubblewrap is told what a file is, not what leads to it.
-fn find_real(find: &Find, name: &str) -> Option<PathBuf> {
-    find(name).and_then(|path| std::fs::canonicalize(path).ok())
-}
-
-fn lacks(id: &str, name: &str) -> Error {
-    Error::unavailable(id, format!("{name} is not installed on this host"))
-}
-
-/// What the containers of the steps are. Anything that this version cannot make as it was asked for is an error: another
-/// kernel or another kind of guest would be a weaker one.
-fn docker_settings(spec: &Spec) -> Result<DockerSettings, Error> {
-    let refused = |what: &str| Error::unavailable(&spec.id, format!("this version of kinhin does not know {what}"));
-    if spec.environment() != StepEnvironmentKind::Docker {
-        return Err(refused("such a guest on a Linux host"));
+/// What the steps of `spec` run in on `machine`. Anything that this version cannot make as it was asked for is an error:
+/// another kernel or another kind of guest would be a weaker one.
+fn steps(
+    layout: &Layout,
+    spec: &Spec,
+    naming: InstanceNaming,
+    machine: Host,
+    common: kinhin_runtimes::Services,
+) -> Result<Arc<dyn StepEnvironment>, Error> {
+    let (id, bytes) = (layout.instance().clone(), Box::new(SystemBytes));
+    let boot_time = Duration::from_secs(spec.boot_timeout.into());
+    match (spec.environment(), machine.os) {
+        (StepEnvironmentKind::Docker, HostOs::Linux) => {
+            let runtime = DockerRuntime::new(docker_settings(spec)?, naming, machine, common.clone());
+            let user = (geteuid().as_raw(), getegid().as_raw());
+            Ok(Arc::new(DockerSteps::new(id, runtime, common, bytes, boot_time, user)))
+        }
+        (StepEnvironmentKind::TartVm, HostOs::MacOs) => {
+            let services = TartServices {
+                common,
+                launcher: Arc::new(SystemLauncher),
+            };
+            let runtime = TartRuntime::new(tart_settings(layout, spec, boot_time), naming, machine, services);
+            Ok(Arc::new(TartSteps::new(
+                id,
+                runtime,
+                spec.image.clone(),
+                bytes,
+                boot_time,
+            )))
+        }
+        (StepEnvironmentKind::AppleContainer, HostOs::MacOs) => {
+            let runtime = AppleContainerRuntime::new(apple_settings(spec)?, naming, machine, common);
+            Ok(Arc::new(AppleSteps::new(id, runtime, bytes, boot_time)))
+        }
+        (_, HostOs::MacOs) => Err(unknown(spec, "such a guest on a Mac")),
+        _ => Err(unknown(spec, "such a guest on a Linux host")),
     }
-    let platform = spec.platform.as_deref().unwrap_or_default();
+}
+
+fn unknown(spec: &Spec, what: &str) -> Error {
+    Error::unavailable(&spec.id, format!("this version of kinhin does not know {what}"))
+}
+
+fn tart_settings(layout: &Layout, spec: &Spec, boot_timeout: Duration) -> TartSettings {
+    TartSettings {
+        binary: spec.tart_path.as_ref().map(PathBuf::from),
+        softnet: true,
+        cpus: spec.cpu,
+        memory_gb: spec.memory_mb / 1024,
+        disk_gb: spec.disk_gb,
+        boot_timeout,
+        tart_home: spec.tart_home.as_ref().map(PathBuf::from),
+        // Not that of the daemon, which reads it while this one writes.
+        ..TartSettings::new(format!("{}/tart", layout.root()).into())
+    }
+}
+
+/// The platform of the containers.
+fn platform(spec: &Spec) -> Result<LinuxPlatform, Error> {
+    let platform = spec.platform.as_deref().and_then(LinuxPlatform::from_raw);
+    platform.ok_or_else(|| unknown(spec, "the platform of its steps"))
+}
+
+fn apple_settings(spec: &Spec) -> Result<AppleSettings, Error> {
+    let pool = ApplePool {
+        cpus: spec.cpu,
+        memory_gb: spec.memory_mb / 1024,
+        ..ApplePool::new(&spec.image, platform(spec)?)
+    };
+    Ok(AppleSettings {
+        binary: spec.container_path.as_ref().map(PathBuf::from),
+        ..AppleSettings::new(pool)
+    })
+}
+
+fn docker_settings(spec: &Spec) -> Result<DockerSettings, Error> {
     let sandbox = match spec.container_runtime.as_deref() {
         None => None,
         Some(name) if name == ContainerSandbox::GVisor.runtime_name() => Some(ContainerSandbox::GVisor),
-        Some(_) => return Err(refused("the kernel that its steps ask for")),
+        Some(_) => return Err(unknown(spec, "the kernel that its steps ask for")),
     };
-    let platform = LinuxPlatform::from_raw(platform).ok_or_else(|| refused("the platform of its steps"))?;
     Ok(DockerSettings {
         cpus: spec.cpu,
         memory_gb: spec.memory_mb / 1024,
         sandbox,
-        binary: spec.container_path.as_deref().map(|path| Path::new(path).to_owned()),
-        ..DockerSettings::new(&spec.image, platform)
+        binary: spec.container_path.as_ref().map(PathBuf::from),
+        ..DockerSettings::new(&spec.image, platform(spec)?)
     })
 }

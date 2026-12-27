@@ -2,6 +2,7 @@
 //! `TartRuntime+OutsideRunner.swift`, and the part of `TartStepEnvironment.swift` that is about VMs; `kinhin-outside` does
 //! the rest.
 
+use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use kinhin_core::command::Command;
@@ -93,7 +94,7 @@ impl TartRuntime {
         shares: &[(String, String)],
         timeout: Duration,
         cancel: &CancellationToken,
-    ) -> Result<String, RuntimeError> {
+    ) -> Result<Ipv4Addr, RuntimeError> {
         let (tart, network) = (self.tool()?, self.network(&step_route("").isolation)?);
         let shares: Vec<_> = shares
             .iter()
@@ -106,15 +107,15 @@ impl TartRuntime {
     /// The command that runs `script` in the VM of a step, over SSH with its pinned host key.
     ///
     /// # Errors
-    /// The host key is not pinned, or `address` is none.
+    /// The host key is not pinned.
     pub fn step_command(
         &self,
         id: &InstanceId,
-        address: &str,
+        address: Ipv4Addr,
         script: &str,
         timeout: Duration,
     ) -> Result<(Tool, Command), RuntimeError> {
-        self.ssh(id, Some(address), &PLAIN, script, timeout)
+        self.ssh(id, Some(&address.to_string()), &PLAIN, script, timeout)
     }
 
     /// Stops the VM of a step at once and removes it. One that is not there is fine.

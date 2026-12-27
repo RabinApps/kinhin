@@ -8,15 +8,15 @@ mod downloads;
 mod hyperv;
 mod images;
 mod machine;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(unix))]
 mod no_outside;
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod outside;
 mod repositories;
 mod secrets;
 mod tart;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -216,7 +216,7 @@ pub trait Outside: Send + Sync {
 
     /// What is missing here for a runner that stays outside the guests of `runtime`, with the command that helps. `None` when
     /// all is there.
-    async fn outside_lacks(&self, runtime: RuntimeId) -> Option<String>;
+    async fn outside_lacks(&self, runtime: RuntimeId, tart: Option<&Path>) -> Option<String>;
 
     /// Runs the container of a task, of the size that `docker` describes and as closed as a strict one. With
     /// `accepts_shared_kernel` also where all containers share one VM.

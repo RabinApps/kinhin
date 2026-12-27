@@ -10,8 +10,10 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
 use kinhin_domain::ShellResult;
+use kinhin_outside::disk::image_bytes;
 use kinhin_outside::layout::Layout;
-use kinhin_outside::linux::volume::{Mounts, SystemMounts, Volume, VolumeTools};
+use kinhin_outside::linux::volume::{FuseDisks, Mounts, SystemMounts, Volume, VolumeTools};
+use kinhin_outside::unix::cage::Disks as _;
 use kinhin_testkit::command::{FakeRunner, Reply};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
@@ -284,4 +286,21 @@ fn a_program_that_is_not_there_keeps_its_name() {
         paths,
         ["mkfs.ext4", "/usr/bin/fuse2fs", "fusermount3"].map(std::path::PathBuf::from)
     );
+}
+
+/// As a helper and whoever removes an instance use them.
+#[tokio::test]
+async fn the_disks_of_the_instances() {
+    let bench = Bench::new([], [None, Some(5), Some(6), None]);
+    let disks = FuseDisks {
+        tools: bench.volume.tools.clone(),
+        runner: bench.runner.clone(),
+        mounts: Arc::clone(&bench.volume.mounts),
+    };
+    disks.create(&bench.layout, 1 << 30).await.unwrap();
+    let image = fs::metadata(bench.layout.image()).unwrap();
+    assert_eq!(image.len(), image_bytes(1 << 30));
+    assert_eq!(disks.left(&bench.layout).unwrap(), Some(6));
+    disks.remove(&bench.layout).await.unwrap();
+    assert!(!Path::new(&bench.layout.image()).exists());
 }

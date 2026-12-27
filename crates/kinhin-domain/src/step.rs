@@ -140,6 +140,13 @@ impl StepPairing {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StepPairings(Vec<StepPairing>);
 
+/// Those alone, for a test of what `strict` does without the others.
+impl FromIterator<StepPairing> for StepPairings {
+    fn from_iter<T: IntoIterator<Item = StepPairing>>(pairings: T) -> Self {
+        Self(pairings.into_iter().collect())
+    }
+}
+
 impl StepPairings {
     /// The pairings that have passed a live run. Add one only after that run, and say so in docs/isolation.md and on the
     /// page of the forge.
@@ -158,12 +165,8 @@ impl StepPairings {
     pub fn served(build: BuildKind, variable: impl Fn(&str) -> Option<String>) -> Self {
         let is_on = |name: &str| build == BuildKind::Debug && variable(name).as_deref() == Some("1");
         let trials = Self::TRIALS.into_iter().filter(|(_, name)| is_on(name));
-        Self(
-            Self::LIVE_TESTED
-                .into_iter()
-                .chain(trials.map(|(pairing, _)| pairing))
-                .collect(),
-        )
+        let served = Self::LIVE_TESTED.into_iter();
+        served.chain(trials.map(|(pairing, _)| pairing)).collect()
     }
 
     /// Whether `strict` serves `pairing`.

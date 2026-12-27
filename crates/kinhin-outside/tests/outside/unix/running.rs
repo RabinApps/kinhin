@@ -12,6 +12,7 @@ use kinhin_runtimes::{ContainerSandbox, OutsidePlan, OutsideRunning as _};
 use tokio_util::sync::CancellationToken;
 
 use super::control::{Bench, UP, other};
+use super::fakes::Runs;
 use crate::{bundle, instance};
 
 fn plan() -> OutsidePlan {
@@ -33,7 +34,8 @@ fn plan() -> OutsidePlan {
 fn installed(bench: &Bench) -> InstalledRunners {
     InstalledRunners {
         runners: bench.runners.clone(),
-        find: Arc::new(|_| None),
+        kind: StepEnvironmentKind::Docker,
+        lacks: Arc::new(|| None),
         program: PathBuf::from("/opt/runner"),
     }
 }
@@ -54,6 +56,8 @@ async fn an_instance_is_made_run_and_removed() {
         boot_timeout: 90,
         program: "/opt/runner".to_owned(),
         environment: Some(StepEnvironmentKind::Docker),
+        tart_path: None,
+        tart_home: None,
         container_path: Some("/usr/bin/docker".to_owned()),
         platform: Some("linux/amd64".to_owned()),
         container_runtime: Some("runsc".to_owned()),
@@ -95,6 +99,53 @@ async fn what_cannot_be_read_is_an_error() {
 #[tokio::test]
 async fn the_machine_is_asked_for_what_is_missing() {
     let bench = Bench::new(UP);
-    let why = installed(&bench).missing_prerequisite().await.unwrap();
-    assert!(why.starts_with("the docker CLI is not installed"), "{why}");
+    let runs = Arc::new(Runs::default());
+    *runs.lacks.lock().unwrap() = Some("no helper".to_owned());
+    let mut runners = installed(&bench);
+    assert_eq!(runners.missing_prerequisite().await, None);
+    runners.runners.reaper = runs;
+    assert_eq!(runners.missing_prerequisite().await.unwrap(), "no helper");
+    runners.lacks = Arc::new(|| Some("no tart".to_owned()));
+    assert_eq!(runners.missing_prerequisite().await.unwrap(), "no tart");
+}
+
+/// The runtimes of a Mac share one folder, and each finds only what is its own.
+#[tokio::test]
+async fn an_instance_is_one_of_its_runtime() {
+    let bench = Bench::new(UP);
+    let of = |kind| InstalledRunners {
+        kind,
+        ..installed(&bench)
+    };
+    let kinds = StepEnvironmentKind::ALL;
+    let (vm, container) = (of(StepEnvironmentKind::TartVm), of(StepEnvironmentKind::AppleContainer));
+    let plan = |environment| OutsidePlan {
+        environment,
+        tart_home: Some(PathBuf::from("/x/tart")),
+        platform: None,
+        tool: PathBuf::from("/x/tool"),
+        ..plan()
+    };
+    vm.prepare(&instance(), &plan(StepEnvironmentKind::TartVm))
+        .await
+        .unwrap();
+    container
+        .prepare(&other(), &plan(StepEnvironmentKind::AppleContainer))
+        .await
+        .unwrap();
+    let spec = bench.runners.spec(&instance()).unwrap();
+    assert_eq!(spec.tart_path.as_deref(), Some("/x/tool"));
+    assert_eq!(
+        (spec.tart_home.as_deref(), spec.container_path),
+        (Some("/x/tart"), None)
+    );
+    assert_eq!(vm.existing().await.unwrap(), [instance()]);
+    assert_eq!(container.existing().await.unwrap(), [other()]);
+    assert!(vm.owns(&instance()) && !vm.owns(&other()));
+
+    // Somebody has to remove one that says nothing any more: exactly one of them.
+    fs::write(bench.path("spec.json"), "{").unwrap();
+    let owners = kinds.iter().filter(|kind| of(**kind).owns(&instance()));
+    assert_eq!(owners.count(), 1);
+    assert!(!container.owns(&instance()));
 }
