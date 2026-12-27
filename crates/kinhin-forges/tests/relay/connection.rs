@@ -215,9 +215,12 @@ async fn what_a_server_did_not_take_goes_to_the_next_connection() {
     relay.stream(&json!([run("r1")]));
     machine.until(|snapshot| snapshot.queued == 1).await;
     let first = machine.listener.claim("vm-1", None).unwrap();
-    // A status that is more than the buffers of the two sockets hold.
-    machine.facts.lock().unwrap().runner_version = "x".repeat(32 << 20);
-    machine.listener.beat();
+    // More than the buffers of the two sockets hold, in several statuses: Windows can take a single one of any size, and
+    // what follows it. Each has another version, because a status names only a new one.
+    for version in ["w", "x", "y", "z"] {
+        machine.facts.lock().unwrap().runner_version = version.repeat(16 << 20);
+        machine.listener.beat();
+    }
     machine.facts.lock().unwrap().runner_version = "2.330.0".to_owned();
     machine.listener.runner_ended(
         "vm-1",

@@ -179,12 +179,17 @@ impl Relay {
 
     /// Skips what comes before the next request or ack called `tag`.
     pub(crate) async fn hear_next(&mut self, tag: &str) -> Value {
-        loop {
-            let frame = self.hear().await;
-            if frame["tag"] == tag || frame["_tag"] == tag {
-                return frame;
+        let wait = async {
+            loop {
+                let frame = self.hear().await;
+                if frame["tag"] == tag || frame["_tag"] == tag {
+                    return frame;
+                }
             }
-        }
+        };
+        // The statuses of a short beat never end.
+        let found = timeout(PATIENCE, wait).await;
+        found.unwrap_or_else(|_| panic!("kinhin says no {tag}"))
     }
 
     /// What was heard and not looked at.
