@@ -64,6 +64,9 @@ const DOCKER_SETTINGS = {
   disk_gb: 1,
 };
 
+// The same for the VMs: with the defaults none fits on a small Mac, such as those of GitHub's CI.
+const TART_SETTINGS = { vm: { cpu: 1, memory_gb: 2 }, disk_gb: 1, reserve: { cpu: 0, memory_gb: 0, disk_gb: 0 } };
+
 const running = new Set();
 process.on("exit", () => {
   for (const sandbox of running) sandbox.destroy();
@@ -81,8 +84,9 @@ export async function makeSandbox({ config = {}, forge } = {}) {
   const bin = join(home, ".docker", "bin");
   for (const dir of [support, runtimeState, instances, home]) mkdirSync(dir, { mode: 0o700 });
   mkdirSync(bin, { recursive: true });
-  // Containers have a label of their own, so that no job for a VM gets one.
-  forge ??= await startForge({ label: IS_DOCKER ? "kinhin-docker" : "kinhin" });
+  // A label that the runners register with: the Rust daemon leaves out jobs that none of them can take. Containers have one
+  // of their own, so that no job for a VM gets one.
+  forge ??= await startForge({ label: IS_DOCKER ? "kinhin-docker" : "self-hosted" });
 
   const program = join(bin, RUNTIME);
   const fake = join(here, `fake-${RUNTIME}.mjs`);
@@ -108,8 +112,9 @@ export async function makeSandbox({ config = {}, forge } = {}) {
     },
     child: null,
     output: "",
+    lastStatus: undefined,
     settings: {
-      ...(IS_DOCKER ? DOCKER_SETTINGS : { tart_path: program }),
+      ...(IS_DOCKER ? DOCKER_SETTINGS : { tart_path: program, ...TART_SETTINGS }),
       min_runners: 0,
       max_runners: 2,
       warm_pool: 0,
@@ -136,7 +141,7 @@ export async function makeSandbox({ config = {}, forge } = {}) {
       const calls = existsSync(log) ? readFileSync(log, "utf8").split("\n") : [];
       return calls.includes(IS_DOCKER ? `rm --force ${id}` : `delete ${id}`);
     },
-    /** Puts the image there that the benchmarks want. A fake Docker has every image. */
+    /** Puts the image of the VMs there. Without it the daemon starts none and takes no jobs. A fake Docker has every image. */
     addBaseImage() {
       if (!IS_DOCKER) writeFileSync(join(instances, "tahoe-base"), "stopped");
     },
@@ -209,6 +214,7 @@ export async function makeSandbox({ config = {}, forge } = {}) {
       const reply = decode(raw, id);
       // Every exchange the daemon accepts is checked against docs/schema/rpc.schema.json.
       const problems = validate ? exchangeProblems(method, payload, reply) : [];
+      if (method === "status") sandbox.lastStatus = reply;
       if (problems.length) throw new Error(`${method} breaks docs/schema/rpc.schema.json:\n${problems.join("\n")}`);
       return reply;
     },
@@ -262,12 +268,18 @@ export function decode(raw, id) {
   return envelope;
 }
 
+/** What each running daemon said last: a wait that ran out is of no use without it. */
+function whatDaemonsSaid() {
+  const said = [...running].filter((sandbox) => sandbox.child);
+  return said.map(({ lastStatus, output }) => `\nlast status: ${JSON.stringify(lastStatus)}\ndaemon output:\n${output.slice(-8000)}`);
+}
+
 export async function until(probe, what, timeout = 20_000) {
   const deadline = Date.now() + timeout;
   for (;;) {
     const value = await probe();
     if (value) return value;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}${whatDaemonsSaid().join("")}`);
     await sleep(100);
   }
 }

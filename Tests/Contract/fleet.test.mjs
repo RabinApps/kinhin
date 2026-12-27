@@ -9,6 +9,7 @@ let daemon;
 
 before(async () => {
   daemon = await makeSandbox({ config: { max_runners: 2 } });
+  daemon.addBaseImage();
   daemon.seed(BUSY, { busy: true });
   daemon.seed(IDLE);
   daemon.forge.queued.push(daemon.forge.queuedJob(8), daemon.forge.queuedJob(9));
