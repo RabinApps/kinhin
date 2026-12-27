@@ -3,7 +3,7 @@
 use kinhin_domain::{CacheAccess, InstanceId, IsolationMode, LinuxPlatform, RepoRoute, Runtime, RuntimeError};
 use tokio_util::sync::CancellationToken;
 
-use super::{AppleContainerRuntime, ApplePool, COMMAND_TIMEOUT, outside_runner, strict_refusal};
+use super::{AppleContainerRuntime, ApplePool, COMMAND_TIMEOUT, strict_refusal};
 use crate::tool::Tool;
 use crate::{ContainerNetworks, Error, firewall, hardening};
 
@@ -20,7 +20,7 @@ impl AppleContainerRuntime {
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         if route.outside_runner {
-            return Err(outside_runner(id, "this version cannot run one yet"));
+            return self.provision_outside(id, route, cancel).await;
         }
         let pool = self.pool(route)?;
         let is_strict = route.isolation.mode == IsolationMode::Strict;
@@ -40,7 +40,7 @@ impl AppleContainerRuntime {
             let result = tool.run(&start, cancel).await?;
             tool.require(result, format!("container: starting container {id}"))?;
         } else {
-            self.run_new(&tool, pool, id, route, cancel).await?;
+            self.run_new(&tool, pool, id, route, &[], cancel).await?;
         }
         if is_strict {
             // Also after a start: it says nothing about how the container was made.
@@ -49,12 +49,14 @@ impl AppleContainerRuntime {
         Ok(())
     }
 
-    async fn run_new(
+    /// `volumes` are what follows each `--volume`.
+    pub(super) async fn run_new(
         &self,
         tool: &Tool,
         pool: &ApplePool,
         id: &InstanceId,
         route: &RepoRoute,
+        volumes: &[String],
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         if route.cache_access() != CacheAccess::Off {
@@ -74,7 +76,7 @@ impl AppleContainerRuntime {
         let text = format!("starting Linux container from {image} ({cpus} vCPU, {memory_gb} GB{platform})");
         self.services.log.info(id.as_str(), &text);
         // Before the container: without its firewall and its own network a strict one does not start.
-        let strict = if route.isolation.mode == IsolationMode::Strict {
+        let mut strict = if route.isolation.mode == IsolationMode::Strict {
             let mut flags = firewall::init_flags(tool, &self.firewall, &self.host, cancel).await?;
             let network = ContainerNetworks::new(tool.clone()).create(id, cancel).await?;
             flags.extend(["--network".to_owned(), network]);
@@ -82,11 +84,17 @@ impl AppleContainerRuntime {
         } else {
             Vec::new()
         };
+        let has_network = !strict.is_empty();
+        strict.extend(
+            volumes
+                .iter()
+                .flat_map(|volume| ["--volume".to_owned(), volume.clone()]),
+        );
         let command = tool.command(run_arguments(pool, id, route, &strict), COMMAND_TIMEOUT);
         let result = tool.run(&command, cancel).await;
         let what = format!("container: starting a container from {image}");
         let started = result.and_then(|result| tool.require(result, what));
-        if started.is_err() && !strict.is_empty() {
+        if started.is_err() && has_network {
             self.remove_network(tool, id).await;
         }
         started.map(drop)
@@ -105,7 +113,7 @@ impl AppleContainerRuntime {
 
     /// Checks the firewall of the running container. One that it does not hold in is removed: nothing of a job may run
     /// there.
-    async fn check_firewall(
+    pub(super) async fn check_firewall(
         &self,
         tool: &Tool,
         id: &InstanceId,

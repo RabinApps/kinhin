@@ -17,7 +17,6 @@ use super::list::Vm;
 use super::network::Network;
 use super::{COMMAND, SHORT, TartRuntime};
 use crate::Error;
-use crate::apple::outside_runner;
 
 /// How long a clone may take. One of an image in a registry gets it from there first.
 pub(super) const CLONE: Duration = Duration::from_mins(5);
@@ -35,7 +34,7 @@ impl TartRuntime {
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         if route.outside_runner {
-            return Err(outside_runner(id, "this version cannot run one yet"));
+            return self.provision_outside(id, route, cancel).await;
         }
         if route.isolation.mode == IsolationMode::Strict {
             self.pins.require(id);
@@ -54,7 +53,8 @@ impl TartRuntime {
         }
         self.resize(id, cancel).await?;
         let share = self.cache_share(id, route, cancel).await;
-        self.boot(tart.program(), id, &network, share.as_deref(), cancel).await
+        let shares: Vec<_> = share.iter().flat_map(|share| share_arguments(share)).collect();
+        self.boot(tart.program(), id, &network, &shares, cancel).await
     }
 
     /// Makes the VM of `id` from `image`, and does not start it. `vms` are those there were a moment ago.
@@ -106,18 +106,19 @@ impl TartRuntime {
         Ok(())
     }
 
+    /// Starts the VM, with the arguments `shares` for the folders of this Mac that it gets.
     pub(super) async fn boot(
         &self,
         program: &Path,
         id: &InstanceId,
         network: &Network,
-        share: Option<&Path>,
+        shares: &[String],
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
         let mut arguments = vec!["run".to_owned(), "--no-graphics".to_owned()];
         arguments.extend(self.device_refusals(network, cancel).await?.map(str::to_owned));
         arguments.extend(network.arguments());
-        arguments.extend(share.into_iter().flat_map(share_arguments));
+        arguments.extend_from_slice(shares);
         arguments.push(id.as_str().to_owned());
         let order = Order {
             program: program.to_path_buf(),
@@ -170,6 +171,23 @@ impl TartRuntime {
         let all = first.into_iter().chain(split_paths(&path));
         // It fails for a folder with a `:` in its name, which cannot be on a `PATH`.
         join_paths(all).unwrap_or(path)
+    }
+
+    /// Waits until the VM has an address and a host key of its own that is pinned, unless it ends first.
+    pub(super) async fn await_pinned(
+        &self,
+        id: &InstanceId,
+        timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<String, RuntimeError> {
+        let stop = cancel.child_token();
+        let ready = async {
+            let address = self.await_address(id, timeout, &stop).await?;
+            // Before any SSH: the registration, which holds a credential, only goes to the VM that was started here.
+            self.pin_host_key(id, timeout, &stop).await?;
+            Ok(address)
+        };
+        self.unless_it_ends(id, &stop, ready).await
     }
 
     /// Waits until the VM has an address.

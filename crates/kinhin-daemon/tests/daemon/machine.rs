@@ -564,7 +564,7 @@ async fn the_runners_outside_their_containers_are_looked_after() {
     let is_linux = cfg!(target_os = "linux");
     let missing = "the docker CLI is not installed: kinhin setup repair docker";
     let missing = is_linux.then(|| missing.to_owned());
-    assert_eq!(machine.outside_lacks().await, missing);
+    assert_eq!(machine.outside_lacks(RuntimeId::Docker).await, missing);
 
     let id = InstanceNaming::default().instance_id("kinhin-0a1b2c").unwrap();
     let folder = world.folder.path().join("outside-runners").join(id.as_str());

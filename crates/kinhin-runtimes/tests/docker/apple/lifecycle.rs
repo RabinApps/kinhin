@@ -333,15 +333,6 @@ fn a_kernel_is_found_in_the_folder_of_the_command() {
 #[tokio::test]
 async fn what_this_version_cannot_do_is_refused() {
     let mac = Mac::new();
-    let outside = RepoRoute {
-        outside_runner: true,
-        ..route(IsolationMode::Strict)
-    };
-    let error = provision(&mac, "kinhin-a", &outside).await.unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "kinhin-a keeps its runner outside the VM: this version cannot run one yet"
-    );
     let cached = RepoRoute {
         cache_mount: true,
         ..route(IsolationMode::Shared)
@@ -403,7 +394,7 @@ async fn docker_starts_before_the_runner_registers() {
         ..shared.clone()
     };
     for (route, forge, problem) in [
-        (&outside, &gitea, "no script registers it"),
+        (&outside, &gitea, "it needs the credential of one runner"),
         (&cached, &gitea, "share_cache is on"),
         (&elsewhere, &gitea, "there is no pool"),
         (&shared, &FakeForge::gitlab(), "no GitLab runner token"),

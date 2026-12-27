@@ -35,7 +35,7 @@ use kinhin_core::redact::LogRedactor;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
     AccountName, CategorizedError, ErrorCategory, ForgeId, HostFacts, HostSandboxMode, InstanceNaming, LinuxPlatform,
-    Redactor, Runtime, RuntimeError, Secret, StepPairings, Timestamp, VmPhases,
+    Redactor, Runtime, RuntimeError, RuntimeId, Secret, StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, ReadToken};
 use kinhin_fleet::{
@@ -214,9 +214,9 @@ pub trait Outside: Send + Sync {
     /// VMs or `auto_prune: false`, and on another system than a Mac's.
     fn toolchain_downloads(&self, config: &Config) -> Option<Arc<dyn BoundedCache>>;
 
-    /// What is missing here for a runner that stays outside its Docker containers, with the command that helps. `None` when
+    /// What is missing here for a runner that stays outside the guests of `runtime`, with the command that helps. `None` when
     /// all is there.
-    async fn outside_lacks(&self) -> Option<String>;
+    async fn outside_lacks(&self, runtime: RuntimeId) -> Option<String>;
 
     /// Runs the container of a task, of the size that `docker` describes and as closed as a strict one. With
     /// `accepts_shared_kernel` also where all containers share one VM.

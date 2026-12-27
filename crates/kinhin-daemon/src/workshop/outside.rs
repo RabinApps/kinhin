@@ -31,7 +31,7 @@ impl ThisMachine {
     }
 
     /// What this machine misses to start one, with the command that helps.
-    pub(super) async fn outside_prerequisite(&self) -> Option<String> {
+    pub(super) async fn outside_prerequisite(&self, _: RuntimeId) -> Option<String> {
         self.outside_runners().missing_prerequisite().await
     }
 

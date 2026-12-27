@@ -271,7 +271,7 @@ impl Outside for TestOutside {
         self.tart.lock().unwrap().clone()
     }
 
-    async fn outside_lacks(&self) -> Option<String> {
+    async fn outside_lacks(&self, _runtime: RuntimeId) -> Option<String> {
         Some("socat is not installed".to_owned())
     }
 

@@ -17,8 +17,8 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{
-    BuildKind, HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, RuntimeError, Secret, StepPairings,
-    Timestamp, VmPhases,
+    BuildKind, HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, RuntimeError, RuntimeId, Secret,
+    StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
@@ -202,8 +202,8 @@ impl Outside for ThisMachine {
         self.tart_findings(&self.facts, config).await
     }
 
-    async fn outside_lacks(&self) -> Option<String> {
-        self.outside_prerequisite().await
+    async fn outside_lacks(&self, runtime: RuntimeId) -> Option<String> {
+        self.outside_prerequisite(runtime).await
     }
 
     fn task_runtime(&self, docker: &Docker, accepts_shared_kernel: bool) -> Arc<dyn Runtime> {

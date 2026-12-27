@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use kinhin_domain::{InstanceId, RuntimeError, Secret, StepEnvironmentKind};
+use kinhin_domain::{InstanceId, RuntimeError, Secret};
 use kinhin_runtimes::{ContainerSandbox, OutsidePlan, OutsideRunning};
 use tokio_util::sync::CancellationToken;
 
@@ -50,9 +50,9 @@ impl InstalledRunners {
             reserve_disk_gb: Some(plan.reserve_disk_gb),
             boot_timeout: u32::try_from(plan.boot_timeout.as_secs()).unwrap_or(u32::MAX),
             program: self.program.to_string_lossy().into_owned(),
-            environment: Some(StepEnvironmentKind::Docker),
-            container_path: Some(plan.docker.to_string_lossy().into_owned()),
-            platform: Some(plan.platform.as_str().to_owned()),
+            environment: Some(plan.environment),
+            container_path: Some(plan.tool.to_string_lossy().into_owned()),
+            platform: plan.platform.map(|platform| platform.as_str().to_owned()),
             container_runtime: plan.sandbox.map(ContainerSandbox::runtime_name).map(str::to_owned),
         }
     }

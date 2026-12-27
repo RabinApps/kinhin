@@ -26,7 +26,10 @@ const STEP_TIME: Duration = Duration::from_mins(2);
 #[ignore = "scripts/rust/outside-test.sh runs it"]
 async fn steps_run_in_containers_of_their_own() {
     let machine = Machine::new("steps").await;
-    assert_eq!(machine.outside().outside_lacks().await, None);
+    assert_eq!(
+        machine.outside().outside_lacks(kinhin_domain::RuntimeId::Docker).await,
+        None
+    );
     let runtime = machine.runtime();
     let id = machine.start(&runtime).await;
     assert_eq!(runtime.state(&id).await.unwrap(), InstanceState::Running);

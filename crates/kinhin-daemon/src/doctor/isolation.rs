@@ -4,7 +4,7 @@
 //!
 //! What Softnet adds to `security` is in `doctor/tart.rs`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kinhin_config::{Config, SandboxProfile, Task, TaskRuntime};
 use kinhin_domain::{HostOs, HostSandboxMode, IsolationMode, RuntimeHealth, RuntimeId};
@@ -24,8 +24,8 @@ use crate::DockerFindings;
 pub(crate) struct IsolationFindings {
     /// What `strict` refuses.
     pub(crate) refused: StrictRefusals,
-    /// What the runners that stay outside their containers miss here, if there are any.
-    pub(crate) outside_lacks: Option<String>,
+    /// What the runners that stay outside their guests miss here, if there are any.
+    pub(crate) outside_lacks: BTreeSet<String>,
     /// The runners on the machine itself, if a route sends jobs to them.
     pub(crate) host: Option<HostFindings>,
     /// What the task sandbox needs, if something could use it.

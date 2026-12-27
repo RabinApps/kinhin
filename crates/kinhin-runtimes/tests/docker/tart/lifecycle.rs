@@ -372,17 +372,13 @@ pub(super) async fn script(route: &RepoRoute, runner_count: usize) -> String {
 
 /// What cannot be done is refused, in the VM and in its script.
 #[tokio::test]
-async fn what_is_not_here_yet_is_refused_by_name() {
+async fn what_cannot_be_registered_is_refused_by_name() {
     let outside = RepoRoute {
         outside_runner: true,
         ..shared()
     };
-    let keeps = "kinhin-1 keeps its runner outside the VM: ";
-    let mac = Mac::new();
-    let error = provision(&mac.runtime(), "kinhin-1", &outside).await.unwrap_err();
-    assert_eq!(error.to_string(), format!("{keeps}this version cannot run one yet"));
-    assert_eq!(mac.lines(), [""; 0]);
-    assert_eq!(script(&outside, 1).await, format!("{keeps}no script registers it"));
+    let refused = "kinhin-1 keeps its runner outside the VM: it needs the credential of one runner";
+    assert_eq!(script(&outside, 1).await, refused);
     let sudo = RepoRoute {
         runner_user_sudo: true,
         ..route(IsolationMode::Strict)

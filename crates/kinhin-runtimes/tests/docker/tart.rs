@@ -6,6 +6,7 @@ mod image;
 mod lifecycle;
 mod live;
 mod network;
+mod outside;
 mod owner;
 mod phases;
 mod prune;

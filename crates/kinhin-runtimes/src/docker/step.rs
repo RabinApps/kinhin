@@ -1,13 +1,12 @@
 //! The container of one step, for a runner that stays outside it with its credential. The part of
 //! `DockerStepEnvironment.swift` that is about containers; `kinhin-outside` does the rest.
 
-use std::time::Duration;
-
-use kinhin_domain::{InstanceId, IsolationMode, IsolationPolicy, JobOrigin, RepoRoute, RuntimeError};
+use kinhin_domain::{InstanceId, RuntimeError};
 use tokio_util::sync::CancellationToken;
 
 use super::provision::run_arguments;
 use super::{COMMAND_TIMEOUT, DockerRuntime};
+use crate::outside::step_route;
 
 impl DockerRuntime {
     /// The image that containers start from.
@@ -30,11 +29,7 @@ impl DockerRuntime {
     ) -> Result<(), RuntimeError> {
         self.require_strict_support()?;
         let tool = self.tool()?;
-        let route = RepoRoute {
-            isolation: IsolationPolicy::new(IsolationMode::Strict, true, JobOrigin::Trusted),
-            ..RepoRoute::new("", "", true, Duration::ZERO)
-        };
-        let run = run_arguments(&self.settings, id, &route, mounts);
+        let run = run_arguments(&self.settings, id, &step_route(""), mounts);
         let result = tool.run(&tool.command(run, COMMAND_TIMEOUT), cancel).await?;
         tool.require(
             result,

@@ -1,6 +1,7 @@
 //! `outside.rs` on the systems where Docker's containers share one virtual machine: there are no such runners.
 
 use kinhin_config::Docker;
+use kinhin_domain::RuntimeId;
 use kinhin_runtimes::DockerRuntime;
 
 use super::ThisMachine;
@@ -14,7 +15,7 @@ impl ThisMachine {
 
     /// Nothing is missing for what is never started.
     #[expect(clippy::unused_async, reason = "it looks like the one of Linux")]
-    pub(super) async fn outside_prerequisite(&self) -> Option<String> {
+    pub(super) async fn outside_prerequisite(&self, _: RuntimeId) -> Option<String> {
         None
     }
 }
