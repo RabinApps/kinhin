@@ -254,6 +254,7 @@ final class DaemonLaunchTests: XCTestCase {
         let model = AppSectionModel(prefs: prefs, updates: UpdateController())
         model.fleetController = fleet
         model.daemonShell = installer
+        model.findDaemonCLI = { "/Applications/kinhin.app/kinhin" }
         model.confirmDaemonUninstall = { false }
         model.uninstallDaemon()
         XCTAssertFalse(model.daemonBusy)

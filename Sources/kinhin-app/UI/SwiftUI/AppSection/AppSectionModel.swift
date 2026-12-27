@@ -98,6 +98,12 @@ final class AppSectionModel {
     /// Runs `kinhin daemon install` / `uninstall`. Injectable so tests never
     /// spawn a real CLI.
     @ObservationIgnored var daemonShell: ShellRunning = Shell()
+    /// Finds the CLI those run; nil when there is none. Injectable, or tests would need a kinhin on the machine.
+    @ObservationIgnored var findDaemonCLI: () -> String? = {
+        BundledCLI.daemonInstaller(
+            bundled: BundledCLI.url, isBundledApp: LaunchAtLoginService.isBundled,
+            search: { Paths.findExecutable(named: "kinhin") })
+    }
 
     /// A daemon install/uninstall is in flight (the button disables).
     private(set) var daemonBusy = false
@@ -196,10 +202,7 @@ final class AppSectionModel {
             }
         }
         do {
-            let kinhin = BundledCLI.daemonInstaller(
-                bundled: BundledCLI.url, isBundledApp: LaunchAtLoginService.isBundled,
-                search: { Paths.findExecutable(named: "kinhin") })
-            guard let kinhin else {
+            guard let kinhin = findDaemonCLI() else {
                 daemonLine = StatusLine(
                     text:
                         String(
