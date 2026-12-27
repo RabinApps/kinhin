@@ -219,3 +219,10 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   starts the `kinhin.exe` in its bundle, which carries the calls and already knew how to check that the pipe is the user's own.
 - *Learned:* the package test had started the app and the daemon side by side since the first MSI and asked only the CLI whether the daemon answers. It now also asks the app's log.
 - *Not tried yet:* by hand on a real Windows PC. The [test plan](macos-windows-test-plan.md) has the steps, W19 to W21 and W42 to W48.
+
+### 2026-12-27: both engines decide the same
+
+- **The Swift engine can write down what it decides, and Rust makes the same decisions again.** 30,000 random scaling plans and 1,860 random first passes of whole engines were
+  compared: which job runs where, with which isolation and runners, and what is refused. What still differs was known and is [listed](06-fleet-engine.md#shadow-cutover-and-rollback).
+- *Found in Rust and fixed:* on a Mac with VMs and a host route, the jobs on the Mac itself took the places of its two VMs, so a large Mac ran two runners where Swift ran five.
+- *Still open:* a trace of a real fleet. The random queues do not have what only days of use bring.
