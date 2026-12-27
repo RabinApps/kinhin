@@ -228,7 +228,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 
 ### What the RPC lacks
 
-"Has" is answered by today's Swift daemon, or where it says so by the Rust daemon only. "Needs" is proposed; names are drafts for the owners of [03](03-core-config-state.md), [06](06-fleet-engine.md) and [07](07-features.md).
+Nothing any more: since 2026-12-27 the Rust daemon answers everything that the pages ask. "Has" is answered by today's Swift daemon, or where it says so by the Rust daemon only.
 
 | Page | Has | Needs |
 |---|---|---|
@@ -241,7 +241,7 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 | Isolation | The settings, from `config_get` and `config_edit`; Rust: `isolation_status` with a code for each refused account, `allow_own_user_sandbox` | Nothing |
 | Accounts | `replace_account_token`; Rust: `credential_set`, `credential_delete`, `credential_status`, `forge_probe` (is the token good, which repositories does it see, why would `strict` refuse the account) | Nothing |
 | Toolchains | Rust: `toolchains_overview`, `toolchains_inspect` | Nothing |
-| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `bench_*`, `bench_reports`, `bench_report`, `healing_*`, `doctor`, `video_projects`, `video_create`, `video_music_search`, `video_music_add`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`. A container that kinhin made can only be deleted: one of the fleet with `delete_vm`, which also ends its job | What `doctor` lists in `notChecked`; workflow report |
+| Diagnostics | `logs`, `bench_*`, `healing_*`; Rust: `logs`, `bench_*`, `bench_reports`, `bench_report`, `healing_*`, `doctor`, `video_projects`, `video_create`, `video_music_search`, `video_music_add`, `credential_repair`, `containers_list`, `container_start`, `container_stop`, `container_restart`, `container_delete`, `volume_delete`. A container that kinhin made can only be deleted: one of the fleet with `delete_vm`, which also ends its job | Nothing |
 | Settings | `telemetry_status`, also in Rust; Rust: `alerts_test` | Nothing |
 | Installs, image builds, workflow test, videos | Rust: `job_start`, `job_status`, `job_cancel` for installs, the service of Apple container, images, the sandbox, one command in it, a reset of the config, a workflow test, with `workflow_read`, and a video. The app uses all but the reset, which its CLI does | Nothing |
 
@@ -259,13 +259,13 @@ A tiling window manager may ignore the minimum. Below 350 × 500 the app keeps i
 - **Credentials:** a token goes in and never comes back. `credential_status` answers present, missing or locked.
 - **Long work:** a request may take at most 120 s and an image build takes up to an hour, so `job_start` answers at once with an id. `job_status` returns its state and
   the output after a given line. This is the `bench_start` and `bench_status` pattern. Closing the app does not stop the job.
-- **What building the pages showed:** the last methods in the table have no final names; `app/lib/schema/` has the types that the app expects. `runtimes_status` and
+- **What building the pages showed:** `runtimes_status` and
   `setup_status` offer the same ways to install a tool, so an install job takes the `runtime` and the `method` of one.
 - **Not the daemon's work:** installing, restarting and removing the daemon, installing the command line tool, every reset, and the health check while no daemon runs. The daemon cannot
   finish a job that removes it, so the app runs the CLI for these. It cannot remove the sandbox users, because `sudo` needs a terminal: Settings, Isolation and the reset show the command to copy.
 - **Errors:** answers gain an optional `code` beside the English `error` text, so the app can translate it and offer the right button. Without a code it shows the text.
 
-**They land in the Rust daemon only** (decided 2026-12-24). Until then Fleet and part of Diagnostics run against the Swift daemon and the other pages against the fake, so the
+**They land in the Rust daemon only** (decided 2026-12-24). The Swift daemon answers only Fleet and part of Diagnostics, so the
 app's macOS beta waits for the Rust daemon.
 
 ### Connection states

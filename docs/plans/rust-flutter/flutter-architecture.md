@@ -335,8 +335,8 @@ change of the wizard, or of what the daemon does for it.
 
 All eight sections, the setup wizard and their sheets exist. What the daemon has no method for runs against the fake only.
 
-- **The daemon's side:** the methods in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). Until a daemon has them, a page says that it needs a newer daemon and keeps
-  what works without them.
+- **The daemon's side:** the Rust daemon has every method that the app calls ([the list](flutter-design.md#what-the-rpc-lacks)). With a daemon that lacks one, a page says that it needs a newer daemon and keeps
+  what works without it.
 - **Settings:** the pages, Capacity, the YAML editor and the Shortcut change `config.yaml` with `config_edit`. The app's `ConfigEdit` has the daemon's four actions, and the fake
   refuses what the daemon refuses. `client/fake/config_keys.dart` is a copy of the keys in `kinhin-config/src/edit/keys.rs`; a test compares the two.
   - A setting that is not in the file is not in the answer, and the page shows its default. Tart is off by default on a machine that cannot run it.
@@ -393,7 +393,7 @@ All eight sections, the setup wizard and their sheets exist. What the daemon has
   A changed `config.yaml` is used only when the user presses "Use the new settings" (`reload_config`). The app asks with `withoutCommands: true` and shows the commands itself, in a box with Copy.
 - **Tart:** the app says that this version makes no Tart images, and offers none. It was tried with a fake only.
 - **Health:** while no daemon answers, Diagnostics → Health has the CLI in the app check the machine (`doctor --json`, `client/cli_doctor.dart`). That works with the Rust CLI. The Swift one prints another
-  document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds the types of the three that `DoctorReply` has no section for: the Command Line Tools, what jobs share, and the Docker Hub cache. Everything else comes from the generated types. A video build is tried up to its start only: the video image could not be pulled where this was tried.
+  document, so there the page says that the daemon does not run. The Rust daemon does not check everything. The page names those parts (`notChecked`), and `DoctorReport` holds the type of the one that `DoctorReply` has no section for: the Docker Hub cache, which the Rust engine does not have. Everything else comes from the generated types. A video build is tried up to its start only: the video image could not be pulled where this was tried.
 - **Tested against a daemon:** on Linux, the Rust one of 2026-12-24 (`ping`, `status`, `logs`, `pause`, `resume`, `host_info`, `config_get`, `config_edit`, `config_validate`, `doctor`, `healing_*`, `eta_*`, `pipeline_detail`, `setup_status`, `runtimes_status`, `credential_*`, `forge_probe`, `isolation_status`, `telemetry_status`, `task_*` on the machine itself and in Docker, `task_save` and `task_preview` with what they refuse, `task_analyze`, `task_check` on the machine itself, every level of isolation, a host route with consent, and what it refuses), also with
   jobs from a real Gitea in Docker, the whole setup from an empty folder to a job that ran (`app/tool/live_setup.sh`), and its CLI with `doctor` and `reset`. Not the Swift daemon. What the edits of Apple container and its pools write was not seen: the daemon refuses them on Linux.
 - **Only with fakes in the daemon's form** (`test/ui/apple_container_test.dart` and the tests of Isolation, Settings and Diagnostics): Apple container beside Docker in `runtimes_status`, `setup_status`, `capacityByRuntime` and

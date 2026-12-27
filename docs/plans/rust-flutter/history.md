@@ -219,3 +219,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
   starts the `kinhin.exe` in its bundle, which carries the calls and already knew how to check that the pipe is the user's own.
 - *Learned:* the package test had started the app and the daemon side by side since the first MSI and asked only the CLI whether the daemon answers. It now also asks the app's log.
 - *Not tried yet:* by hand on a real Windows PC. The [test plan](macos-windows-test-plan.md) has the steps, W19 to W21 and W42 to W48.
+
+### 2026-12-27: the daemon answers everything the app asks
+
+- **The health check says how kinhin was installed**: from which package, whether the program of the installed service is gone, and whether several copies are on `PATH`. The app shows it on
+  Health and `kinhin doctor` prints it. It is advice and never stops a fleet.
+- **The app's Isolation tab no longer says "not checked" for shared guests and the shared toolchain cache.** The Rust daemon now reports both, as the Swift doctor does.
+- *Learned:* the plan still listed methods as missing that had been built days before. Comparing the schema, the daemon and the app's calls showed that only these parts of one answer were open.
+- *Not tried yet:* on a real Mac or Windows PC.

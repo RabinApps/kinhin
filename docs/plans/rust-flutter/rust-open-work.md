@@ -73,7 +73,7 @@ The exit of each is in [04](04-forges.md) and [05](05-runtimes-images.md).
 | E2 Queue ETA, written | Done: the history file, recording, rebuild, the estimates and the RPC methods. Each forge lists its finished jobs ([rust-core](rust-core.md#queue-eta)) | `kinhin-forges`, `kinhin-cli` |
 | E3 Tasks | Done: the schedule, the runs on the host and in Docker, secrets, alerts, and the RPC methods to look at tasks and run them ([what differs](07-features.md#tasks-in-rust)). Also done: `task_save`, `task_preview`, `task_analyze`, `task_check`, `task_check_report`, the `task` commands, and `isolation: none` on Windows. Still to do: the templates, and real runs on a Mac and on Windows (Linux with a real Docker works) | `kinhin-features`, `kinhin-daemon`, `kinhin-cli` |
 | E4 Telemetry and alerts | Same names as Swift. Done: the webhooks, `kinhin alerts` and [telemetry](07-features.md#telemetry-in-rust). A real OpenTelemetry Collector gets all of it over HTTP and gRPC, also after it hung during a job (2026-12-26). Still to do: a commercial backend | `kinhin-features`, `kinhin-cli` |
-| E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done but for what it names in `notChecked`. Benchmarks are done ([what differs](../../benchmarks.md#kinhin-in-rust)); still to do: a real run of the suites `xcode`, `toolchains` and `video` | `kinhin-features` |
+| E5 Doctor, caches, benchmarks | Same reports as Swift. `doctor` is done: `notChecked` names only what it could not look at this time. Benchmarks are done ([what differs](../../benchmarks.md#kinhin-in-rust)); still to do: a real run of the suites `xcode`, `toolchains` and `video` | `kinhin-features` |
 | E6 Config | Done: the migrator, and editing `config.yaml` and the music of a video. Nothing of Swift's editors is missing: `Edit::SaveTask` adds a task and also changes one, and the only editor of workflows belongs to `workflow route` (E7) | `kinhin-config` |
 | E7 Commands | Every command of `kinhin`, with the same output. Done: all but `video record` ([what differs](08-cli.md#what-exists)) | `kinhin-cli`, after the feature of each |
 
@@ -82,7 +82,7 @@ These came from the [comparison with the Swift product](parity.md). X1 and X2 co
 | Package | Work | Crates |
 |---|---|---|
 | X1 Daemon as a service | `daemon install`, `restart` and `uninstall`: LaunchAgent, systemd user unit, Windows. Waits for the daemon's answer and prints why it failed. Done; on [Windows](08-cli.md#the-daemon-on-windows) it was only tried with stand-ins, and the MSI has to bring the launcher | `kinhin-cli` |
-| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused". Done up to `credential_*`, `setup_status`, `runtimes_status`, `forge_probe`, `pin_image` and `job_*` ([what is left of it](#the-methods-for-long-work)). The app finishes the setup with `config_edit` and `start`, so it needs no `setup_finish` | `kinhin-daemon`, after E6 |
+| X2 Methods of the app | In this order: `host_info`; `config_get`, `config_edit`, `config_validate`; `credential_*`; `setup_*`; `job_*`; the rest of [What the RPC lacks](flutter-design.md#what-the-rpc-lacks). An edit also reloads the engine, and its answer tells "saved but not applied" from "refused". Done: the daemon carries out every method of the schema, and the app calls all it needs. `allow_own_user_sandbox` is for a Mac only. Still to do: [the tries on real machines](#the-methods-for-long-work). The app finishes the setup with `config_edit` and `start`, so it needs no `setup_finish` | `kinhin-daemon`, after E6 |
 | X3 Usage and image notices | Done: the CPU and memory in use by the machine and the containers, in `status`. And newer versions of the image, as the alert `image-update`, a repair or a bake of its own. `imageNotice` says which images for projects are being made, or why one could not be | `kinhin-fleet`, `kinhin-daemon` |
 | X4 Update | Done against a stand-in server: `kinhin update`, as [11](11-packaging-release.md#linux-and-windows) says. Still to do: a release that lists and signs the packages, the button in the app, and a run on Windows | `kinhin-core`, `kinhin-cli` |
 | X5 Support | Done: `issue`, the support bundle as `doctor --bundle`, `config export` and `import`, `keychain-verify`, and `setup repair` for Docker, Apple container and Tart ([what differs](08-cli.md#what-exists)). `setup status` has every row of Swift's. Still to do: a run of `auth repair` and `setup repair` on a Mac | `kinhin-config`, `kinhin-cli` |
@@ -99,14 +99,13 @@ button and no way to run one again but to start it anew. The names stay `job_*`,
 - **`prepare_image`** makes the images of Docker, Tart and Apple's `container`.
 - **`install_sandbox`, `run_command` and `reset`** are built too. The command runs through the executor of sandboxed tasks, because the CLI has no command for a single one, and a reset is only
   that of the config: the daemon cannot remove itself. The app lets the CLI beside it do all resets, which also works without a daemon.
-- **`test_workflow`** is built, with `workflow_read` for the sheet of the app. `app/lib` does not call them yet: `RpcPipelinesClient` and the kinds of `RpcJobsClient` lack them.
-- **`make_video`** is built, with `video_projects`, `video_create`, `video_music_search` and `video_music_add` for the sheet of the app. `app/lib` does not call them yet.
+- **`test_workflow`** is built, with `workflow_read` for the sheet of the app. The app calls both.
+- **`make_video`** is built, with `video_projects`, `video_create`, `video_music_search` and `video_music_add` for the sheet of the app, which calls them.
 - **Not tried yet:** a real Homebrew, a real `container` and a real Tart. The tests have stand-ins.
-- **For the app:** `app/lib` still has the types it expected. It has to take those of [rpc-rust.schema.json](../../schema/rpc-rust.schema.json).
 - Running a CI job again or cancelling it is the forge's work. Neither app offers it: `cancel_tasks`, `task_cancel` and `delete_vm` are what there is.
 
-`doctor` of E5 answers over RPC with the fields of `kinhin doctor --json`, among them `ready` and `checks`: the app's Shortcuts read them. `replace_token` must refuse until
-it does something.
+`doctor` of E5 answers over RPC with the fields of `kinhin doctor --json`, among them `ready` and `checks`: the app's Shortcuts read them. `replace_token` replaces the token of
+the GitHub account, as in Swift.
 
 E1 and E2 share `kinhin-fleet`, and E3 to E5 share `kinhin-features`, so each group is a line of its own. After this wave the
 engine can run next to Swift in shadow mode, which is what [G2](README.md#7-gates) asks for.
