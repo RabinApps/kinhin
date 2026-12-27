@@ -12,7 +12,7 @@ use kinhin_domain::ShellResult;
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
-use super::{InstalledDaemon, MAX_FILE_BYTES, ServiceError, ServiceHost, escaped};
+use super::{InstalledDaemon, MAX_FILE_BYTES, ServiceError, ServicePlace, escaped};
 
 const LABEL: &str = "com.kinhin.daemon";
 /// The path, because a bare name would be looked for in the working directory or in PATH.
@@ -38,15 +38,15 @@ pub enum TartHome {
     Unknown,
 }
 
-pub(super) fn file(host: &ServiceHost) -> PathBuf {
-    let moved = host.launch_agents.as_deref().filter(|folder| !folder.is_empty());
+pub(super) fn file(place: ServicePlace<'_>) -> PathBuf {
+    let moved = place.launch_agents.filter(|folder| !folder.is_empty());
     moved
-        .map_or_else(|| host.home.join("Library/LaunchAgents"), PathBuf::from)
+        .map_or_else(|| place.home.join("Library/LaunchAgents"), PathBuf::from)
         .join(format!("{LABEL}.plist"))
 }
 
 /// The text of the agent.
-fn plist(binary: &str, logs: &Path, variables: &Variables) -> String {
+pub(super) fn plist(binary: &str, logs: &Path, variables: &Variables) -> String {
     let log = |name| escaped(&logs.join(name).to_string_lossy());
     let (binary, stdout, stderr) = (escaped(binary), log("daemon.out.log"), log("daemon.err.log"));
     let entries: Vec<String> = variables
@@ -85,6 +85,13 @@ fn plist(binary: &str, logs: &Path, variables: &Variables) -> String {
 {variables}</dict>
 </plist>"#
     )
+}
+
+/// The program that an agent runs.
+pub(super) fn program(plist: &[u8]) -> Option<String> {
+    let root = plist::Value::from_reader(Cursor::new(plist)).ok()?;
+    let arguments = root.as_dictionary()?.get("ProgramArguments")?.as_array()?;
+    Some(arguments.first()?.as_string()?.to_owned())
 }
 
 /// The `EnvironmentVariables` of an agent, as far as they are text.

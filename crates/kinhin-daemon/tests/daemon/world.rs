@@ -30,7 +30,7 @@ use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, NewDisk};
-use kinhin_schema::rpc::{DoctorReplyCheck, FleetStatus, RpcMethod, RpcResponse};
+use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyInstall, FleetStatus, RpcMethod, RpcResponse};
 use kinhin_testkit::command::FakeRunner;
 use kinhin_testkit::control::FakeError;
 use kinhin_testkit::forge::{FakeForge, FakeQueue};
@@ -90,6 +90,8 @@ pub struct TestOutside {
     pub repositories: Mutex<Result<Option<Vec<String>>, String>>,
     /// The files of repositories, for each account, or why they cannot be read.
     pub files: Mutex<BTreeMap<String, Result<FakeRepositories, String>>>,
+    /// How this copy of kinhin was installed, if it knows.
+    pub install: Mutex<Option<DoctorReplyInstall>>,
     /// Has the images of Docker, for a test that is about them.
     pub images: Mutex<Option<ThisMachine>>,
     /// Has those that a test is not about, for the doctor.
@@ -317,6 +319,10 @@ impl Outside for TestOutside {
 
     async fn examine_daemon_task(&self) -> Option<DoctorReplyCheck> {
         None
+    }
+
+    fn examine_install(&self) -> Option<DoctorReplyInstall> {
+        self.install.lock().unwrap().clone()
     }
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {
@@ -572,6 +578,7 @@ impl World {
                 hyperv: Mutex::default(),
                 vms: Mutex::default(),
                 container_tools: Mutex::default(),
+                install: Mutex::default(),
                 panics: AtomicBool::new(false),
                 agent: Mutex::new(Ok(false)),
                 agent_problem: Mutex::default(),

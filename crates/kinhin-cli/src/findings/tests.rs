@@ -82,6 +82,29 @@ fn a_new_machine_says_what_to_do() {
 }
 
 #[test]
+fn the_copy_of_kinhin_has_a_row_with_what_is_wrong_with_it() {
+    let install = |warnings: Value| {
+        json!({"install": {
+            "path": "/usr/bin/kinhin", "source": "deb", "version": "1.2.3", "warnings": warnings,
+        }})
+    };
+    assert_eq!(added(install(json!([]))), ["  install:    deb, 1.2.3"]);
+    let expected = [
+        "  install:    deb, 1.2.3",
+        "              ⚠ the daemon's binary is gone",
+        "              ⚠ more than one kinhin",
+    ];
+    let warnings = json!(["the daemon's binary is gone", "more than one kinhin"]);
+    assert_eq!(added(install(warnings)), expected);
+}
+
+#[test]
+fn a_doctor_that_looked_at_everything_names_no_gap() {
+    let all = text(json!({"notChecked": []}), HostOs::Linux);
+    assert!(!all.iter().any(|line| line.contains("not checked")), "{all:?}");
+}
+
+#[test]
 fn docker_says_what_is_missing() {
     let docker = |more: Value| {
         let mut docker = json!({

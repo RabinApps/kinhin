@@ -53,13 +53,10 @@ impl Density {
         let is_strict = accounts
             .iter()
             .any(|account| account.isolation == IsolationMode::Strict);
-        // Any runner could get a VM that is shared.
-        let is_held = is_strict && accounts.iter().any(|account| !account.account.can_share_strict_vm());
-        let most = if is_held { 1 } else { config.fleet.runners_per_vm.max(1) };
         let is_asked = has_vms && config.shares_strict_vms();
         let images = config.tart_images().filter(|image| is_asked && !image.is_linux());
         Self {
-            most,
+            most: config.most_runners(),
             is_strict,
             vm_images: images.map(|image| image.name.clone()).collect(),
         }

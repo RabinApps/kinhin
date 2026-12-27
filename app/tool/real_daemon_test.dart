@@ -35,6 +35,7 @@ import 'package:kinhin_app/rpc/socket_channel.dart';
 import 'package:kinhin_app/schema/background_job.dart';
 import 'package:kinhin_app/schema/config_file.dart';
 import 'package:kinhin_app/schema/container_action.dart';
+import 'package:kinhin_app/schema/doctor_report.dart';
 import 'package:kinhin_app/schema/queue_eta.dart';
 import 'package:kinhin_app/schema/settings.dart';
 import 'package:kinhin_app/schema/tasks.dart';
@@ -235,7 +236,7 @@ CliRunner _cli(Directory folder) {
 
 /// Why this daemon's engine did not take a file, which does not matter for how the file was changed.
 final _engineLacks = startsWith(
-  'reload failed: the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac or, for ',
+  'reload failed: the Rust engine only runs jobs in Docker, in Apple containers and Tart VMs on a Mac, in Hyper-V VMs on Windows or, for ',
 );
 
 /// Whether this machine has a Docker with [image].
@@ -433,6 +434,13 @@ ${_start}tasks:
       {for (final check in reply.sandbox!.checks) check.name: check.ok},
       {for (final check in engine) check.name: check.ok},
     );
+    final install = reply.install!;
+    expect(install.source, 'unmanaged');
+    expect(install.warnings, isEmpty);
+    expect(File(install.path).existsSync(), isTrue);
+    final sharing = DoctorReport(reply).sharing!;
+    expect(sharing.cacheWritable, isFalse);
+    expect(sharing.guests, isEmpty);
     expect(reply.hostRuntime, isNull, reason: 'no route needs it');
     expect(reply.blockedTasks.map((task) => task.name), isReady ? isEmpty : ['tidy']);
     expect(reply.security!.ok, isFalse);

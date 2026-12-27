@@ -380,6 +380,9 @@
             "type": "integer"
           }
         },
+        "install": {
+          "$ref": "#/$defs/DoctorReplyInstall"
+        },
         "notChecked": {
           "type": "array",
           "items": {
@@ -858,6 +861,9 @@
             "type": "string"
           }
         },
+        "sharedCacheWritable": {
+          "type": "boolean"
+        },
         "softnetEnabled": {
           "type": "boolean"
         },
@@ -896,6 +902,12 @@
         },
         "runnerSandbox": {
           "type": "boolean"
+        },
+        "sharedGuestsWithoutRunnerUsers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "unisolated": {
           "type": "array",
@@ -1112,6 +1124,41 @@
       "required": [
         "command",
         "count"
+      ]
+    },
+    "DoctorReplyInstall": {
+      "type": "object",
+      "properties": {
+        "missingDaemonBinary": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "pathCopies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "source",
+        "version",
+        "warnings"
       ]
     },
     "DoctorReplyTokenCheck": {

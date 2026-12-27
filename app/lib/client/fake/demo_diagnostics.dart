@@ -5,7 +5,6 @@ import '../../schema/doctor_report.dart';
 /// The checks of the design's Health and Isolation frames.
 const demoReport = DoctorReport(
   demoReply,
-  sharing: SharingCheck(cacheWritable: false, guests: ['bitbucket']),
   registryCache: RegistryCacheCheck(
     running: true,
     address: '127.0.0.1:5000',
@@ -54,6 +53,12 @@ const demoReply = DoctorReply(
   host: DoctorReplyHost(arm64: true, freeDiskGb: 210, logicalCores: 10, memoryGb: 32),
   imagePrune: DoctorReplyImagePrune(command: 'kinhin image prune', count: 2, reclaimGb: 3),
   imageTotalGb: {'tart': 45, 'container': 4},
+  install: DoctorReplyInstall(
+    path: '/opt/homebrew/Cellar/kinhin-cli/1.0.0/bin/kinhin',
+    source: 'formula',
+    version: '1.0.0',
+    warnings: [],
+  ),
   notChecked: [],
   ready: false,
   sandbox: DoctorReplySandbox(
@@ -71,11 +76,13 @@ const demoReply = DoctorReply(
     isolation: DoctorReplySecurityIsolation(
       overrides: {},
       runnerSandbox: false,
+      sharedGuestsWithoutRunnerUsers: ['bitbucket'],
       unisolated: ['legacy-script', 'route acme/legacy'],
       untrustedDefault: 'strict',
     ),
     ok: true,
     refusedAccounts: [],
+    sharedCacheWritable: false,
     softnetEnabled: true,
     softnetInstalled: true,
     softnetRequired: true,
