@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinhin_app/client/fake/fake_kinhin_client.dart';
 import 'package:kinhin_app/client/rpc_diagnostics_client.dart';
+import 'package:kinhin_app/rpc/relay_channel.dart';
 import 'package:kinhin_app/rpc/rpc_channel.dart';
 import 'package:kinhin_app/rpc/rpc_failure.dart';
 import 'package:kinhin_app/rpc/socket_channel.dart';
@@ -103,8 +104,10 @@ void main() {
   });
 
   test('the log files are beside the socket', () async {
-    final socket = RpcDiagnosticsClient(SocketChannel('/home/me/kinhin/kinhin.sock'));
-    expect(p.split(await socket.logsFolder()), [...p.split('/home/me/kinhin'), 'logs']);
+    const path = '/home/me/kinhin/kinhin.sock';
+    for (final channel in [SocketChannel(path), RelayChannel(null, path)]) {
+      expect(p.split(await RpcDiagnosticsClient(channel).logsFolder()), [...p.split('/home/me/kinhin'), 'logs']);
+    }
     expect(client.logsFolder(), throwsA(isA<DaemonTooOld>()));
   });
 

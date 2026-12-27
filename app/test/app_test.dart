@@ -13,7 +13,7 @@ import 'package:kinhin_app/desktop/only_copy.dart';
 import 'package:kinhin_app/desktop/system_services.dart';
 import 'package:kinhin_app/main.dart' as program;
 import 'package:kinhin_app/rpc/rpc_failure.dart';
-import 'package:kinhin_app/rpc/support_directory.dart';
+import 'package:kinhin_app/rpc/socket_channel.dart';
 import 'package:kinhin_app/state/app_log.dart';
 import 'package:kinhin_app/state/preferences_store.dart';
 import 'package:kinhin_app/ui/shell/app_shell.dart';
@@ -22,9 +22,8 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   test('a demo needs its name and a debug build', () {
     Object client(String? demo, {bool allowDemo = true}) => chooseClient(
-      os: HostOs.linux,
+      channel: SocketChannel('/none'),
       environment: {'HOME': '/home/a', 'KINHIN_DEMO': ?demo},
-      workingDirectory: '/',
       allowDemo: allowDemo,
     );
     expect(client('running'), isA<FakeKinhinClient>());
@@ -38,9 +37,8 @@ void main() {
   test('a demo that does not work never leads to the real daemon, and says why', () async {
     final log = AppLog();
     KinhinClient client(String demo, {bool allowDemo = true}) => chooseClient(
-      os: HostOs.linux,
+      channel: SocketChannel('/none'),
       environment: {'KINHIN_DEMO': demo},
-      workingDirectory: '/',
       allowDemo: allowDemo,
       log: log,
     );
@@ -66,9 +64,8 @@ void main() {
     Future<int> records(int secondsAgo) async {
       final origin = DateTime.now().subtract(Duration(seconds: secondsAgo)).millisecondsSinceEpoch / 1000;
       final client = chooseClient(
-        os: HostOs.linux,
+        channel: SocketChannel('/none'),
         environment: {'KINHIN_DEMO': 'launch', 'KINHIN_DEMO_ORIGIN': '$origin'},
-        workingDirectory: '/',
         allowDemo: true,
       );
       return (await client.status(includeUsage: false)).records.length;

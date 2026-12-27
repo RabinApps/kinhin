@@ -9,9 +9,10 @@ import 'client/local_daemon.dart';
 import 'client/rpc_kinhin_client.dart';
 import 'desktop/native_services.dart';
 import 'desktop/only_copy.dart';
+import 'desktop/process_cli.dart';
 import 'desktop/system_services.dart';
 import 'i18n/translations.g.dart';
-import 'rpc/socket_channel.dart';
+import 'rpc/daemon_channel.dart';
 import 'rpc/support_directory.dart';
 import 'state/app_log.dart';
 import 'state/failure_record.dart';
@@ -48,13 +49,17 @@ Future<void> main(
   if (services.oldPreferences case final old?) await takeOldPreferences(preferences, old.launchMode, log: log);
   // The alert keeps the words that it opens with.
   if (failures.last != null) await locale;
-  final client = chooseClient(
+  final channel = daemonChannel(
     os: os,
-    environment: environment,
-    workingDirectory: workingDirectory,
-    allowDemo: kDebugMode,
-    log: log,
+    path: daemonSocketPath(os: os, environment: environment, workingDirectory: workingDirectory),
+    cli: bundledCliPath(
+      system: Platform.operatingSystem,
+      executable: Platform.resolvedExecutable,
+      environment: environment,
+      allowOverride: kDebugMode,
+    ),
   );
+  final client = chooseClient(channel: channel, environment: environment, allowDemo: kDebugMode, log: log);
   runApp(
     KinhinApp(
       client: client,
@@ -63,7 +68,7 @@ Future<void> main(
           ? null
           : LocalDaemon.onThisMachine(
               client,
-              SocketChannel(daemonSocketPath(os: os, environment: environment, workingDirectory: workingDirectory)),
+              channel,
               system: Platform.operatingSystem,
               environment: environment,
               executable: Platform.resolvedExecutable,

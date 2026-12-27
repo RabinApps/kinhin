@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:kinhin_schema/kinhin_schema.dart';
 
+import '../rpc/relay_channel.dart';
 import '../rpc/rpc_channel.dart';
 import '../rpc/rpc_failure.dart';
 import '../rpc/socket_channel.dart';
@@ -46,7 +47,7 @@ final class RpcDiagnosticsClient implements DiagnosticsClient {
   /// Beside the socket, as in `Paths` of the daemon.
   @override
   Future<String> logsFolder() async => switch (_channel) {
-    SocketChannel(:final path) => '${File(path).parent.path}${Platform.pathSeparator}logs',
+    SocketChannel(:final path) || RelayChannel(:final path) => '${File(path).parent.path}${Platform.pathSeparator}logs',
     _ => throw const DaemonTooOld(),
   };
 
