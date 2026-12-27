@@ -79,6 +79,40 @@ fn the_times_and_the_waiting_runs_come_back() {
     assert_eq!(rig.store.waiting(), waiting);
 }
 
+/// `StateFixtureTests` does the same with the Swift engine.
+#[test]
+fn the_files_of_swift_are_read_and_written_unchanged() {
+    let rig = rig();
+    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Tests/Fixtures/state");
+    let files = [
+        ("schedule.json", "schedule.json"),
+        ("queue.json", "queue.json"),
+        ("disabled.json", "disabled.json"),
+        ("task-history.json", "history/nightly.json"),
+    ];
+    fs::create_dir_all(rig.root.join("history")).unwrap();
+    for (sample, place) in files {
+        fs::copy(samples.join(sample), rig.root.join(place)).unwrap();
+    }
+
+    let states = rig.store.states();
+    assert_eq!(states["nightly"].last_status, Some(RunStatus::Failed));
+    rig.store.save_states(&states).unwrap();
+    let waiting = rig.store.waiting();
+    assert_eq!(waiting["nightly"][0].trigger, RunTrigger::Schedule);
+    rig.store.save_waiting(&waiting).unwrap();
+    rig.store.set_enabled("other", false).unwrap();
+    rig.store.set_enabled("other", true).unwrap();
+    let runs = rig.store.history("nightly");
+    assert_eq!(ids(&runs), ["7b8236dd"]);
+    rig.store.record(&runs[0]).unwrap();
+
+    let read = |file: PathBuf| -> serde_json::Value { serde_json::from_slice(&fs::read(file).unwrap()).unwrap() };
+    for (sample, place) in files {
+        assert_eq!(read(rig.root.join(place)), read(samples.join(sample)), "{sample}");
+    }
+}
+
 #[test]
 fn a_task_is_switched_off_and_on() {
     let rig = rig();

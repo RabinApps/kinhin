@@ -1,15 +1,14 @@
 // docs/rpc-protocol.md section 4 against a fleet with no instances.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { makeSandbox, PREFIX, until } from "./harness.mjs";
+import { makeSandbox, PREFIX, RUNTIME, until } from "./harness.mjs";
+import { ENGINE } from "./schema.mjs";
 
 let daemon;
 before(async () => {
   daemon = await makeSandbox();
   // The base image the boot benchmark wants. It must be there before the daemon's first `tart list`, which it caches.
-  writeFileSync(join(daemon.tartState, "vms", "tahoe-base"), "stopped");
+  daemon.addBaseImage();
   await daemon.start();
 });
 after(() => daemon.close());
@@ -27,10 +26,11 @@ const fails = async (method, payload, error) => {
   assert.equal(reply.payload, undefined, method);
 };
 
+const RUST_FIELDS = ENGINE === "rust" ? ["configChanged", "machineJob", "startRetryAt"] : [];
 const STATUS_FIELDS = new Set(
   ("running paused draining runningTasks autoResume pollInterval currentPollInterval pollSlowdown rateLimitResetAt " +
     "queuePolledAt queueDepth desired capacityCap jobCapacity queueByRepo queueByForge queuedJobs runningByRepo " +
-    "records alerts updatedAt runtime imageNotice diskPressureNotice host capacityByRuntime healing lastError forges").split(" ")
+    "records alerts updatedAt runtime imageNotice diskPressureNotice host capacityByRuntime healing lastError forges").split(" ").concat(RUST_FIELDS)
 );
 
 describe("reads", () => {
@@ -162,7 +162,7 @@ describe("queue and healing errors", () => {
 
 describe("benchmarks", () => {
   const options = {
-    suites: ["boot"], intensity: "quick", runtimes: ["tart"], toolchains: [], allToolchains: false,
+    suites: ["boot"], intensity: "quick", runtimes: [RUNTIME], toolchains: [], allToolchains: false,
     includeHost: false, keep: false, force: false, confirmed: true,
   };
   const iso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
@@ -184,7 +184,11 @@ describe("benchmarks", () => {
     assert.equal(live.state, "running");
     assert.match(live.startedAt, iso);
     assert.equal((await ok("bench_status")).runID, runID, "absent runID: the latest");
-    await until(async () => (await ok("bench_status", { runID })).progress.phase !== "preflight", "preflight", 30_000);
+    await until(async () => {
+      const { state, progress, error } = await ok("bench_status", { runID });
+      assert.equal(state, "running", error);
+      return progress.phase !== "preflight";
+    }, "preflight", 30_000);
     await noPayload("bench_cancel", { runID });
     const done = await until(async () => {
       const status = await ok("bench_status", { runID });

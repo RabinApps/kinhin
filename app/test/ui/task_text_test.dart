@@ -3,6 +3,8 @@ import 'package:kinhin_app/client/fake/demo_diagnostics.dart';
 import 'package:kinhin_app/client/fake/fake_tasks_client.dart';
 import 'package:kinhin_app/i18n/translations.g.dart';
 import 'package:kinhin_app/models/task_draft.dart';
+import 'package:kinhin_app/schema/host_info.dart';
+import 'package:kinhin_app/schema/tasks.dart';
 import 'package:kinhin_app/ui/pages/tasks/task_text.dart';
 import 'package:kinhin_schema/kinhin_schema.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,6 +103,66 @@ void main() {
       ].map(t.exitText),
       ['timeout', '7', '—'],
     );
+  });
+
+  test('says in every language what a proposal warns of', () async {
+    TaskAnalyzeReplyWarning warning(TaskAnalyzeReplyWarningKind kind) => TaskAnalyzeReplyWarning(
+      kind: kind,
+      names: const [r'$A', r'$B'],
+      language: 'Python',
+      image: 'xcode:26',
+      xcodeVersion: '26.1',
+      message: "the daemon's words",
+    );
+    for (final locale in AppLocale.values) {
+      final words = await locale.build();
+      for (final system in [HostSystem.macos, HostSystem.linux]) {
+        final texts = [
+          for (final kind in TaskAnalyzeReplyWarningKind.known) words.analysisWarning(warning(kind), system),
+        ];
+        expect(texts.toSet(), hasLength(TaskAnalyzeReplyWarningKind.known.length), reason: '$locale');
+        expect(texts, isNot(contains("the daemon's words")), reason: '$locale');
+        expect(texts.where((text) => text.contains(r'$A, $B')), hasLength(2), reason: '$locale');
+        expect(texts.where((text) => text.contains(r'$KINHIN_SECRETS_DIR/NAME')), hasLength(1), reason: '$locale');
+        expect(texts.where((text) => text.contains('Python')), hasLength(1), reason: '$locale');
+        expect(texts.where((text) => text.contains('xcode:26')), hasLength(2), reason: '$locale');
+        expect(texts.where((text) => text.contains('26.1')), hasLength(1), reason: '$locale');
+      }
+    }
+    String english(TaskAnalyzeReplyWarningKind kind, HostSystem system) => t.analysisWarning(warning(kind), system);
+    for (final kind in [TaskAnalyzeReplyWarningKind.noRemote, TaskAnalyzeReplyWarningKind.environmentVariables]) {
+      expect(english(kind, HostSystem.macos), contains('runner VM'));
+      expect(english(kind, HostSystem.windows), allOf(contains('Docker container'), isNot(contains('Mac'))));
+    }
+  });
+
+  test("keeps the daemon's words for a warning that it cannot say", () {
+    const unpinned = TaskAnalyzeReplyWarning(
+      kind: TaskAnalyzeReplyWarningKind.xcodeBaseImage,
+      image: 'xcode:26',
+      message: '',
+    );
+    expect(t.analysisWarning(unpinned, HostSystem.macos), startsWith('Full Xcode is needed and cannot'));
+    // One of a newer daemon, and those that lack their value.
+    for (final kind in const [
+      TaskAnalyzeReplyWarningKind('newer'),
+      TaskAnalyzeReplyWarningKind.unknownTools,
+      TaskAnalyzeReplyWarningKind.environmentVariables,
+      TaskAnalyzeReplyWarningKind.notAShellScript,
+      TaskAnalyzeReplyWarningKind.xcodeImage,
+      TaskAnalyzeReplyWarningKind.xcodeBaseImage,
+    ]) {
+      final bare = TaskAnalyzeReplyWarning(kind: kind, message: 'as it is');
+      expect(t.analysisWarning(bare, HostSystem.macos), 'as it is', reason: kind.raw);
+    }
+    // A daemon from before the kinds.
+    final older = TaskAnalyzeReply(
+      task: taskWith(name: 'x', run: 'make'),
+      languages: const [],
+      tools: const [],
+      warnings: const ['only words'],
+    );
+    expect(t.analysisWarnings(older, HostSystem.linux), ['only words']);
   });
 
   test('says when a task runs', () {

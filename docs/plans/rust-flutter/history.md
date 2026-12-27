@@ -251,3 +251,20 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - *Changed from Swift:* the runner, its sandbox and its disk are new for each step too, as on Linux. Swift keeps them and cleans up between two steps.
 - *Learned:* Linux and macOS differ in only four things: the sandbox, how what is in it is ended, the disk, and how processes are listed. The rest is shared.
 - *Not tried yet:* on a real Mac, or against the real Bitbucket. The [test plan](macos-windows-test-plan.md#59-apple-container-and-tart) has the steps, M78 and M79.
+
+### 2026-12-27: what could still be checked on Linux
+
+- **One test suite holds both daemons to the same contract.** The 81 RPC tests that only the Swift daemon had now run against the Rust daemon too, and all pass with both on Linux. CI runs them for Rust
+  with Docker on Linux and with Tart stand-ins on a Mac.
+- **The Rust fleet counts running tasks when it decides what fits on the machine**, as the Swift fleet does. A job waits while a task needs the room, and a task gets the place of an idle runner. Tried with a
+  real Gitea, a real Docker and a real task on Linux.
+  *Learned:* two idle runners could be ended for one task, because the first was still being removed. Running the same test hundreds of times found it.
+- **Every state file has a sample that both engines read**: tokens, scale sets, the marker of a one-job runner, and the files of an outside runner.
+- **The app says in its eight languages what it noticed about a file or folder** when it proposes a task. Until now these warnings were always in the daemon's English. The new texts are machine-made.
+- *Not tried yet:* on a real Mac or Windows PC.
+
+### 2026-12-27: the contract suite on a Mac
+
+- **The contract suite's first full run with the Rust daemon on a Mac waited in vain for its fleet** ([PR 356](https://github.com/RabinApps/kinhin/pull/356) had been tried on Linux only). The test setup was
+  wrong, not the daemon: the stand-in Tart had no base image, no VM of the default size fits on GitHub's Macs, and the queued jobs asked for a label that no runner has.
+- *Learned:* a wait that runs out has to say what the daemon said. The suite now prints its last status and its log, which showed all three causes.

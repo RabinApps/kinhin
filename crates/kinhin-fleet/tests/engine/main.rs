@@ -36,6 +36,7 @@ mod reuse;
 mod runtime;
 mod scale_sets;
 mod scaling;
+mod slots;
 mod starting;
 mod strict_host;
 mod strict_vms;

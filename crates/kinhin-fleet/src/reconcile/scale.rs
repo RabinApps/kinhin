@@ -8,6 +8,7 @@ use kinhin_domain::{Forge, ForgeRunner, HostOs, InstanceId, RuntimeId, Timestamp
 use kinhin_plan::scale::{
     Disk, IdleKey, Input, MacosVms, OutsideRunners, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk,
 };
+use tokio_util::sync::CancellationToken;
 
 use super::demand::Demand;
 use crate::fleet::Fleet;
@@ -235,8 +236,9 @@ impl Fleet {
         }
     }
 
-    /// Starts the planned instances, as far as the disk can hold them. Nothing in here waits.
-    pub(super) fn scale_up(self: &Arc<Self>, plan: &Plan, depth: usize) {
+    /// Starts the planned instances, as far as the disk can hold them and tasks leave room. Waits for nothing but the
+    /// files of the ledger.
+    pub(super) async fn scale_up(self: &Arc<Self>, plan: &Plan, depth: usize, run: &CancellationToken) {
         self.note_servers();
         self.evict_warm(plan);
         // The pass that comes once the VMs in the way are gone starts the others.
@@ -259,17 +261,24 @@ impl Fleet {
             settings.zip(self.forge(&slot.account))
         };
         let mut claimed = Vec::new();
+        let mut places = 0;
         for ((settings, forge), slot) in slots.iter().filter_map(|slot| account(slot).zip(Some(slot))) {
             match &slot.claim {
                 Some(id) => claimed.extend(self.claim_warm(id, settings)),
-                None => self.start(settings, slot, forge),
+                // A pause or a stop may have come while the ledger was asked.
+                None if self.starts_nothing(run) => {}
+                None => {
+                    self.start(settings, slot, forge, places).await;
+                    places += 1;
+                }
             }
         }
+        self.keep_places(places).await;
         for record in &claimed {
             self.note_claim(record);
         }
-        if self.board.read().disk_pressure_notice.is_none() {
-            self.top_up_warm(plan, depth);
+        if self.board.read().disk_pressure_notice.is_none() && !self.starts_nothing(run) {
+            self.top_up_warm(plan, depth).await;
         }
         let summary = lock(&self.backoff).summary(self.now.get());
         self.board.alert("spawn-backoff", summary);
@@ -327,7 +336,8 @@ impl Fleet {
         Some((id, record))
     }
 
-    fn start(self: &Arc<Self>, account: &AccountSettings, slot: &Slot, forge: Arc<dyn Forge>) {
+    /// Starts the instance of `slot`, or keeps `place` in the line for it.
+    async fn start(self: &Arc<Self>, account: &AccountSettings, slot: &Slot, forge: Arc<dyn Forge>, place: usize) {
         let Some((id, mut record)) = self.new_record() else {
             return;
         };
@@ -338,6 +348,9 @@ impl Fleet {
         settings.stamp(&mut record, pool, account, &self.systems());
         let project = settings.pools.project_image(slot.image.as_deref());
         record.image = project.map(str::to_owned).or(record.image);
+        if slot.runtime != RuntimeId::Host && !self.takes_slot(&record, Some(place)).await {
+            return;
+        }
         // Before the instance exists, so that it is never without a record.
         self.store.upsert(record.clone());
         self.board.touch();

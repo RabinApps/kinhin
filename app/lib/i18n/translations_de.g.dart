@@ -6870,6 +6870,10 @@ class _Translations$tasks$form$source$de extends Translations$tasks$form$source$
   String replaced({required Object fields}) => 'Die Quelle hat ersetzt, was du eingestellt hattest: ${fields}.';
   @override
   String get putBack => 'Meine Werte zurückholen';
+  @override
+  late final _Translations$tasks$form$source$warnings$de warnings = _Translations$tasks$form$source$warnings$de._(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -7066,4 +7070,55 @@ class _Translations$tools$video$show$de extends Translations$tools$video$show$en
   String get mac => 'Im Finder zeigen';
   @override
   String get other => 'Ordner öffnen';
+}
+
+// Path: tasks.form.source.warnings
+class _Translations$tasks$form$source$warnings$de extends Translations$tasks$form$source$warnings$en {
+  _Translations$tasks$form$source$warnings$de._(TranslationsDe root) : this._root = root, super.internal(root);
+
+  final TranslationsDe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get noCommand =>
+      'Im Ordner wurde kein Build- oder Testbefehl gefunden; bearbeite den Befehl, bevor du die Aufgabe hinzufügst.';
+  @override
+  String unknownTools({required Object names}) =>
+      'Nicht im Katalog, daher kann keine Aufgabe sie installieren: ${names}';
+  @override
+  String get noRemote =>
+      'Eine Runner-VM sieht keinen Ordner dieses Macs, daher läuft diese Aufgabe hier ohne Isolation. Gib dem Ordner ein Git-Remote, um sie in einer Runner-VM auszuführen.';
+  @override
+  String get noRemoteOther =>
+      'Ein Docker-Container sieht keinen Ordner dieses Rechners, daher läuft diese Aufgabe hier ohne Isolation. Gib dem Ordner ein Git-Remote, um sie in einem Docker-Container auszuführen.';
+  @override
+  String get nothingDetected =>
+      'In der Datei wurde keine Sprache und kein Tool erkannt; bearbeite den Befehl, bevor du die Aufgabe hinzufügst.';
+  @override
+  String notAShellScript({required Object language}) =>
+      'Die Datei ist in ${language} geschrieben, aber eine Shell liest die Aufgabe; bearbeite den Befehl so, dass er das Programm für ${language} aufruft.';
+  @override
+  String get configUnreadable =>
+      'kinhin konnte config.yaml nicht lesen und weiß daher nicht, was das Image enthält. Die Prüfung zeigt, welche Tools fehlen.';
+  @override
+  String environmentVariables({required Object names}) =>
+      'Der Befehl verwendet Umgebungsvariablen (${names}). Eine Runner-VM erbt die Umgebung dieses Macs nicht: Trage unkritische Werte in env: ein und Geheimnisse in secrets:, lesbar als \$KINHIN_SECRETS_DIR/NAME oder, mit env: true, als \$NAME.';
+  @override
+  String environmentVariablesOther({required Object names}) =>
+      'Der Befehl verwendet Umgebungsvariablen (${names}). Ein Docker-Container erbt die Umgebung dieses Rechners nicht: Trage unkritische Werte in env: ein und Geheimnisse in secrets:, lesbar als \$KINHIN_SECRETS_DIR/NAME oder, mit env: true, als \$NAME.';
+  @override
+  String xcodeImage({required Object image}) =>
+      'Hierfür ist das vollständige Xcode nötig: Bereite das Image aus einer Basis vor, die es enthält, etwa ${image}.';
+  @override
+  String xcodeBaseImage({required Object image}) =>
+      'Das vollständige Xcode ist nötig und lässt sich nicht als Toolchain installieren: Setze base_image: (oder `image prepare --source`) auf ein Image, das es enthält, etwa ${image}';
+  @override
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      'Das vollständige Xcode ist nötig (festgelegt auf Xcode ${version}) und lässt sich nicht als Toolchain installieren: Setze base_image: (oder `image prepare --source`) auf ein Image, das es enthält, etwa ${image}';
+  @override
+  String get xcodeNeedsMac =>
+      'Hierfür ist Xcode nötig, das nur auf einem Mac läuft. Die Aufgabe kann auf diesem Rechner daher nicht funktionieren.';
+  @override
+  String get hiddenCredential =>
+      'Das Skript enthält etwas, das wie Zugangsdaten aussieht und hier verborgen ist. Speichere es als Geheimnis der Aufgabe und verwende im Befehl stattdessen dessen Namen.';
 }

@@ -15,7 +15,9 @@ after(() => daemon.close());
 describe("method table", () => {
   test("names exactly the methods the daemon advertises, at the protocol it speaks", async () => {
     const ping = (await daemon.call("ping")).payload;
-    assert.deepEqual(Object.keys(schema["x-methods"]).sort(), [...ping.capabilities].sort());
+    // The one method for a single system: only a Mac asks an administrator for this.
+    const isHere = (method) => method !== "allow_own_user_sandbox" || process.platform === "darwin";
+    assert.deepEqual(Object.keys(schema["x-methods"]).filter(isHere).sort(), [...ping.capabilities].sort());
     assert.equal(schema["x-protocol"], ping.protocol);
   });
 

@@ -1,6 +1,6 @@
 # 07 Features: tasks, setup, telemetry and the long tail
 
-> **Phase:** P3 · **Status:** Not started · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** feeds G5
+> **Phase:** P3 · **Status:** In progress: every area is built in Rust but `video record`; tries on real machines are [open](rust-open-work.md#5-wave-3-features-config-and-commands) · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** feeds G5
 > **Primary sources:** `Sources/KinhinKit/Tasks/` (5.6k), `Setup/` (4.1k), `Benchmarks/` (3.2k), `Video/` (2.7k), `Telemetry/` (2.3k), `Mobile/` (2.3k), `Workflow/` (1.1k), `Cache/` (0.5k), `Alerting/` (0.4k), `Fleet/Healing/` advisors
 > **Destination:** `kinhin-features` (one module per area)
 
@@ -117,7 +117,8 @@ task. `task_check_report` has the result, which the daemon keeps in memory only.
 - A script that no shell can read, such as one in Python, comes with a warning. Swift puts it into `run` without one.
 - In a check, only what is printed before the task's own script starts counts as a tool. In Swift the script can overrule it.
 
-**Known gap:** a task waits for room among the instances of the fleet, but the Rust fleet does not count those of tasks yet. Both together can exceed what fits on the machine.
+**Room on the machine.** The fleet and the tasks share one list of instances, in `state/instances`. Whoever asks first gets the next room, and the fleet gives up one idle instance for a task that waits
+(`crates/kinhin-fleet/src/slots.rs`). A busy instance ends its job first.
 
 ## Test migration
 Matching `KinhinKitTests` groups per area; golden doctor and telemetry corpora are new.

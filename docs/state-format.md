@@ -140,6 +140,20 @@ startup, `running` records whose marker lock is free become `failed` with an int
 | `ssh-hostkey-unpinned` | text: why the last guest connection was unverified |
 | `logs/kinhin.log` | rotates at 5 MiB into `.1`, `.2`, `.3`; lines carry levels such as ` [error] ` which the restart code parses |
 
+### Outside runners
+Under `isolation: strict` the runner of Bitbucket stays outside the guest, behind a helper process (`kinhin __outside-runner <folder>`) that outlives the daemon. So either engine
+watches and stops a helper that the other one started. `outside-runners/<instance>/` in the support directory exists exactly as long as the instance:
+
+| File | Content |
+|---|---|
+| `spec.json` | What the helper needs, written before it starts: `{id, image, cpu, memoryMB, diskGB?, reserveDiskGB?, bootTimeout (seconds), program, environment?, tartPath?, containerPath?, platform?}`. Without `environment` a step runs in a Tart VM. The Rust engine adds `tartHome` and `containerRuntime`, which Swift ignores. No secret |
+| `state.json` | Written by the helper: `{helper: {pid, startSeconds, startMicroseconds}, runnerSince?, ended?}`. `runnerSince` is in seconds since 2001 and there once Atlassian's runner was started; `ended: true` says that it ended by itself. A process is the helper only if its number and its start both fit. On Linux the start is in clock ticks since the machine started, and the microseconds are 0 |
+| `stopped` | Empty. Written before the helper is asked to end (`SIGTERM`, after 20 seconds `SIGKILL`). A helper that finds it does nothing |
+| `lock` | Held by the helper with `flock` while it lives |
+
+The helper reads two lines from its standard input: the name of the runner, and its credential as `workspace|repository|runner|client id|secret`, with an empty repository for a runner of
+the whole workspace. The credential is in no file, no argument and no environment.
+
 ## 8. Secrets
 
 ### Keychain (macOS)
@@ -175,8 +189,7 @@ Only the Rust engine runs on Windows. It stores one generic credential per token
 ## 9. Not covered yet
 - `config.yaml` keys, validation and how it is written: the JSON Schema step of sub-plan 01.
 - Sandbox-user state outside the support directory, which stays with the macOS helper.
-- `outside-runners/<id>/`: `spec.json`, `state.json`, the `stopped` marker, the lock and what the helper reads on stdin. The helper outlives the daemon, so
-  another implementation must be able to watch and stop one it did not start.
+- The other files in `outside-runners/<id>/`, which only the helper itself uses.
 - Internal layouts of `host-runner/`, `host-instances/`, `registry-cache/`, `bench/` and `telemetry-queue/`.
 - Music and video caches.
 
@@ -192,9 +205,10 @@ Only the Rust engine runs on Windows. It stores one generic credential per token
 Checked on 2026-12-18 with a debug daemon on a temporary support directory: directory layout and modes, `restart-handoff.json` being consumed, the task
 files (`schedule.json`, `disabled.json`, `history/`, `logs/`, locks) around one sandboxed run, and the empty instance-ledger directories.
 
-Not checked, because no VM was started and no such file was written: `fleet.json`, ledger leases and tickets, token files, `healing.json`, the image
+Not checked in that run, because no VM was started and no such file was written: `fleet.json`, ledger leases and tickets, token files, `healing.json`, the image
 records, scale-set sessions and the marker files.
 
-Sample files for `fleet.json`, the image records, `healing.json`, `restart-handoff.json`, the task files and one ledger lease and ticket are in
-`Tests/Fixtures/state`. `StateFixtureTests` loads each with the Swift store and writes it back unchanged (the ledger samples are read only); another
-implementation should pass the same samples. Token files, scale-set sessions and the marker files have no sample yet.
+Sample files are in `Tests/Fixtures/state`: `fleet.json`, the image records, `healing.json`, `restart-handoff.json`, the task files, one ledger lease and ticket, both forms of the token
+file, a scale-set session, a `one-job-unenforced` marker, and the spec and state of an outside runner. `StateFixtureTests` loads each with the Swift store and writes it back unchanged (the
+ledger samples are read only, and an encrypted token file is compared by its tokens). The Rust tests read the same samples. The marker files `fleet-running`, `ssh-hostkey-unpinned` and `stopped`
+have no sample: their text is of one machine, or there is none.

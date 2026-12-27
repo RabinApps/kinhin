@@ -169,9 +169,9 @@ impl Fleet {
         self.info(&claimed.id, &format!("claimed for {account}"));
     }
 
-    /// Starts the warm VMs that `plan` wants, as far as the disk can hold them. They are a convenience, so a short disk is
-    /// no news here.
-    pub(crate) fn top_up_warm(self: &Arc<Self>, plan: &Plan, depth: usize) {
+    /// Starts the warm VMs that `plan` wants, as far as the disk can hold them and nobody waits for the room. They are a
+    /// convenience, so a short disk is no news here.
+    pub(crate) async fn top_up_warm(self: &Arc<Self>, plan: &Plan, depth: usize) {
         let is_held = {
             let mut warm = lock(&self.warm);
             warm.is_held = warm.is_held && depth == 0;
@@ -205,6 +205,9 @@ impl Fleet {
         for (slot, (id, mut record)) in new {
             settings.stamp(&mut record, Some(pool(&slot)), builder, &self.systems());
             record.pooled = Some(true);
+            if !self.takes_slot(&record, None).await {
+                continue;
+            }
             self.info(
                 id.as_str(),
                 &format!(

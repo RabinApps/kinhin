@@ -153,6 +153,86 @@ final class StateFixtureTests: XCTestCase {
         }
     }
 
+    func testScaleSetSession() async throws {
+        let store = ScaleSetSessionStore(directory: directory, account: "my-team_2", scaleSet: "kinhin linux/arm")
+        XCTAssertEqual(store.url.lastPathComponent, "scaleset-session-my-team_2-kinhin_linux_arm.json")
+        let session = ScaleSetSessionStore.Record(
+            scaleSetId: 5, sessionId: "0f8fad5b-d9cb-469f-a165-70867728950e", ownerName: "acme", createdAt: then)
+        try await roundTrip("scaleset-session.json", at: store.url.lastPathComponent) {
+            store.save(session)
+        } rewrite: {
+            store.save(try XCTUnwrap(store.load()))
+        }
+    }
+
+    /// Both forms of the token file. The encrypted one differs with each write, so its tokens are compared.
+    func testTokenFiles() async throws {
+        let tokens = [
+            "gitea-pat:main": "made-up-gitea/\"é", "github-pat": "made-up-github", "task:report": "made-up task",
+        ]
+        let key = [TokenFile.keyEnvironmentName: "made-up-key-material"]
+        for (name, environment) in [("tokens-plain.json", [:]), ("tokens-encrypted.json", key)] {
+            let sample = Self.fixtures.appendingPathComponent(name)
+            var file = TokenFile.forService(name, directory: directory)
+            file.environment = environment
+            if Self.recording {
+                for (account, token) in tokens { try file.set(token, account: account) }
+                try Data(contentsOf: file.url).write(to: sample)
+            } else {
+                try Data(contentsOf: sample).write(to: file.url)
+            }
+            XCTAssertEqual(file.hasEnvelope, !environment.isEmpty, name)
+            XCTAssertEqual(try file.entries(), tokens, name)
+            try file.set("made-up-github", account: "github-pat")
+            XCTAssertEqual(try file.entries(), tokens, name)
+            if environment.isEmpty {
+                XCTAssertEqual(try Data(contentsOf: file.url), try Data(contentsOf: sample), name)
+            }
+        }
+    }
+
+    /// The marker is an empty file with the name of the account.
+    func testOneJobMarker() throws {
+        let account = "my-team_2"
+        let samples = Self.fixtures.appendingPathComponent("one-job-unenforced")
+        if Self.recording { OneJobEnforcement.record(account: account, enforced: false, in: samples) }
+        XCTAssertTrue(OneJobEnforcement.isUnenforced(account: account, in: samples))
+        XCTAssertFalse(OneJobEnforcement.isUnenforced(account: "main", in: samples))
+        OneJobEnforcement.record(account: account, enforced: false, in: directory)
+        for folder in [samples, directory] {
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [account])
+            XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(account)), Data())
+        }
+    }
+
+    /// What a helper is started with and says about itself. It outlives the daemon, so the other engine reads both.
+    func testOutsideRunner() async throws {
+        let id = "kinhin-1797000000-a1b2"
+        let spec = OutsideRunner.Spec(
+            id: id, image: "kinhin-ci-linux", cpu: 4, memoryMB: 8192, diskGB: 40, reserveDiskGB: 20, tartPath: nil,
+            bootTimeout: 120, program: "/opt/kinhin/bitbucket-runner", environment: .docker,
+            containerPath: "/usr/bin/docker", platform: "linux/amd64")
+        try await roundTrip("outside-spec.json", at: "\(id)/spec.json") {
+            try OutsideRunner.prepare(spec, in: directory)
+        } rewrite: {
+            let file = OutsideRunner.directory(for: id, in: directory).appendingPathComponent("spec.json")
+            let read = try JSONDecoder().decode(OutsideRunner.Spec.self, from: Data(contentsOf: file))
+            XCTAssertEqual(read, spec)
+            try OutsideRunner.prepare(read, in: directory)
+        }
+        let layout = try OutsideRunnerLayout(directory: OutsideRunner.directory(for: id, in: directory))
+        let state = OutsideRunnerState(
+            helper: .init(pid: 4242, startSeconds: 1_797_000_000, startMicroseconds: 250_000), runnerSince: then,
+            ended: true)
+        try await roundTrip("outside-state.json", at: "\(id)/state.json") {
+            try state.write(layout)
+        } rewrite: {
+            let read = try XCTUnwrap(OutsideRunnerState.read(layout))
+            XCTAssertEqual(read, state)
+            try read.write(layout)
+        }
+    }
+
     /// The ledger's records are written and locked together, so the samples are checked through its readers: a lease
     /// and a ticket nobody holds locked read as a dead instance and a gone waiter.
     func testInstanceLedgerRecords() throws {

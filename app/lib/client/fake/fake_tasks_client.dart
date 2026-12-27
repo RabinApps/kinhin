@@ -86,6 +86,13 @@ final class FakeTasksClient implements TasksClient {
       TaskAnalyzeReplyTool(command: 'acme-lint', calledAs: 'acme-lint'),
     ],
     warnings: const ['Not in the catalog, so no task can install them: acme-lint'],
+    warningReasons: const [
+      TaskAnalyzeReplyWarning(
+        kind: TaskAnalyzeReplyWarningKind.unknownTools,
+        names: ['acme-lint'],
+        message: 'Not in the catalog, so no task can install them: acme-lint',
+      ),
+    ],
   );
 
   /// The saved tasks.

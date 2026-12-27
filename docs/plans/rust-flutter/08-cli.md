@@ -1,6 +1,6 @@
 # 08 CLI
 
-> **Phase:** P4 · **Status:** Started · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** G3
+> **Phase:** P4 · **Status:** In progress: every command but `video record`; `scripts/golden` has not run against it · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** G3
 > **Primary sources:** `Sources/kinhin/` (10.2k; `Commands/*`, `MCP/`, `Spec/`), `scripts/golden/`, `Tests/KinhinCLITests/` (7.9k), `npm/`
 > **Destination:** `kinhin-cli` (clap)
 

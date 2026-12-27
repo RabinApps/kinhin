@@ -6841,6 +6841,10 @@ class _Translations$tasks$form$source$he extends Translations$tasks$form$source$
   String replaced({required Object fields}) => 'המקור החליף את מה שהגדרתם: ${fields}.';
   @override
   String get putBack => 'החזרת מה שהגדרתי';
+  @override
+  late final _Translations$tasks$form$source$warnings$he warnings = _Translations$tasks$form$source$warnings$he._(
+    _root,
+  );
 }
 
 // Path: tasks.form.problems
@@ -7036,4 +7040,50 @@ class _Translations$tools$video$show$he extends Translations$tools$video$show$en
   String get mac => 'הצגה ב-Finder';
   @override
   String get other => 'פתיחת התיקייה';
+}
+
+// Path: tasks.form.source.warnings
+class _Translations$tasks$form$source$warnings$he extends Translations$tasks$form$source$warnings$en {
+  _Translations$tasks$form$source$warnings$he._(TranslationsHe root) : this._root = root, super.internal(root);
+
+  final TranslationsHe _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get noCommand => 'לא נמצאה בתיקייה פקודת בנייה או בדיקה; ערכו את הפקודה לפני הוספת המשימה.';
+  @override
+  String unknownTools({required Object names}) => 'לא נמצאים בקטלוג, ולכן שום משימה לא יכולה להתקין אותם: ${names}';
+  @override
+  String get noRemote =>
+      'VM של runner אינו רואה תיקייה של ה-Mac הזה, ולכן המשימה רצה כאן ללא בידוד. הוסיפו לתיקייה git remote כדי להריץ אותה ב-VM של runner.';
+  @override
+  String get noRemoteOther =>
+      'קונטיינר Docker אינו רואה תיקייה של המחשב הזה, ולכן המשימה רצה כאן ללא בידוד. הוסיפו לתיקייה git remote כדי להריץ אותה בקונטיינר Docker.';
+  @override
+  String get nothingDetected => 'לא זוהו בקובץ שפה או כלי; ערכו את הפקודה לפני הוספת המשימה.';
+  @override
+  String notAShellScript({required Object language}) =>
+      'הקובץ כתוב ב-${language}, אבל shell הוא שקורא את המשימה; ערכו את הפקודה כך שתקרא לתוכנית של ${language}.';
+  @override
+  String get configUnreadable =>
+      'kinhin לא הצליח לקרוא את config.yaml, ולכן אינו יודע מה האימג\' כולל. הבדיקה מראה אילו כלים חסרים.';
+  @override
+  String environmentVariables({required Object names}) =>
+      'הפקודה משתמשת במשתני סביבה (${names}). VM של runner אינו יורש את הסביבה של ה-Mac הזה: שימו ערכים לא רגישים ב-env: וסודות ב-secrets:, שנקראים כ-\$KINHIN_SECRETS_DIR/NAME או, עם env: true, כ-\$NAME.';
+  @override
+  String environmentVariablesOther({required Object names}) =>
+      'הפקודה משתמשת במשתני סביבה (${names}). קונטיינר Docker אינו יורש את הסביבה של המחשב הזה: שימו ערכים לא רגישים ב-env: וסודות ב-secrets:, שנקראים כ-\$KINHIN_SECRETS_DIR/NAME או, עם env: true, כ-\$NAME.';
+  @override
+  String xcodeImage({required Object image}) => 'נדרש Xcode מלא: הכינו את האימג\' מבסיס שכולל אותו, כמו ${image}.';
+  @override
+  String xcodeBaseImage({required Object image}) =>
+      'נדרש Xcode מלא, ואי אפשר להתקין אותו כ-toolchain: הגדירו את base_image: (או `image prepare --source`) לאימג\' שכולל אותו, כמו ${image}';
+  @override
+  String xcodeBaseImageVersion({required Object version, required Object image}) =>
+      'נדרש Xcode מלא (מקובע ל-Xcode ${version}), ואי אפשר להתקין אותו כ-toolchain: הגדירו את base_image: (או `image prepare --source`) לאימג\' שכולל אותו, כמו ${image}';
+  @override
+  String get xcodeNeedsMac => 'נדרש Xcode, שרץ רק על Mac, ולכן המשימה לא יכולה לעבוד על המחשב הזה.';
+  @override
+  String get hiddenCredential =>
+      'הסקריפט מכיל משהו שנראה כמו פרטי גישה, והוא מוסתר כאן. שמרו אותו כסוד של המשימה ושימו את שמו בפקודה במקומו.';
 }

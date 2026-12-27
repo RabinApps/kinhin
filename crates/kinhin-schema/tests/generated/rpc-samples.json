@@ -11487,6 +11487,18 @@
           "verify": "text / \"quoted\" 🦀"
         }
       ],
+      "warningReasons": [
+        {
+          "image": "text / \"quoted\" 🦀",
+          "kind": "noCommand",
+          "language": "text / \"quoted\" 🦀",
+          "message": "text / \"quoted\" 🦀",
+          "names": [
+            "text / \"quoted\" 🦀"
+          ],
+          "xcodeVersion": "text / \"quoted\" 🦀"
+        }
+      ],
       "warnings": [
         "text / \"quoted\" 🦀"
       ]
@@ -11571,6 +11583,24 @@
           "verify": "text / \"quoted\" 🦀"
         }
       ],
+      "warningReasons": [
+        {
+          "image": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "kind": "value-from-the-future",
+          "language": "text / \"quoted\" 🦀",
+          "message": "text / \"quoted\" 🦀",
+          "names": [
+            "text / \"quoted\" 🦀"
+          ],
+          "xcodeVersion": "text / \"quoted\" 🦀"
+        }
+      ],
       "warnings": [
         "text / \"quoted\" 🦀"
       ]
@@ -11623,6 +11653,18 @@
           "command": "text / \"quoted\" 🦀",
           "spec": "text / \"quoted\" 🦀",
           "verify": "text / \"quoted\" 🦀"
+        }
+      ],
+      "warningReasons": [
+        {
+          "image": "text / \"quoted\" 🦀",
+          "kind": "value-from-the-future",
+          "language": "text / \"quoted\" 🦀",
+          "message": "text / \"quoted\" 🦀",
+          "names": [
+            "text / \"quoted\" 🦀"
+          ],
+          "xcodeVersion": "text / \"quoted\" 🦀"
         }
       ],
       "warnings": [
@@ -11681,6 +11723,54 @@
     "minimal": {
       "command": "text / \"quoted\" 🦀"
     }
+  },
+  "TaskAnalyzeReplyWarning": {
+    "filled": {
+      "image": "text / \"quoted\" 🦀",
+      "kind": "noCommand",
+      "language": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "names": [
+        "text / \"quoted\" 🦀"
+      ],
+      "xcodeVersion": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "kind": "value-from-the-future",
+      "language": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "names": [
+        "text / \"quoted\" 🦀"
+      ],
+      "xcodeVersion": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "image": "text / \"quoted\" 🦀",
+      "kind": "value-from-the-future",
+      "language": "text / \"quoted\" 🦀",
+      "message": "text / \"quoted\" 🦀",
+      "names": [
+        "text / \"quoted\" 🦀"
+      ],
+      "xcodeVersion": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "kind": "noCommand",
+      "message": "text / \"quoted\" 🦀"
+    }
+  },
+  "TaskAnalyzeReplyWarningKind": {
+    "filled": "noCommand",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "noCommand"
   },
   "TaskAnalyzeRequest": {
     "filled": {

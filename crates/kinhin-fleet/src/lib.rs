@@ -36,6 +36,7 @@ mod refusals;
 mod run_stamp;
 mod runners;
 mod settings;
+mod slots;
 mod status;
 mod store;
 mod sweep;

@@ -354,3 +354,22 @@ async fn an_idle_fleet_and_a_low_budget_poll_less_often() {
     world.engine.pause();
     world.stop_clean().await;
 }
+
+/// A pause asks for the running jobs only while something may have one.
+#[tokio::test(start_paused = true)]
+async fn a_pause_with_idle_runners_asks_for_no_jobs() {
+    let config = "isolation: shared\nmax_runners: 1\nauto_resume: true";
+    let world = Setup::new(Mode::Paused).config(config).start().await;
+    // More than one runner takes, so that the queue does not end the pause.
+    world.forge().queue(2);
+    world.engine.poll_now();
+    world.until_one(VmPhase::Ready).await;
+    world.engine.pause();
+    world.passes(1).await;
+    let asked = || world.forge().control().count(ForgeOperation::RunningJobs);
+    let before = asked();
+    world.passes(2).await;
+    assert_eq!(asked(), before);
+    assert!(world.engine.status().paused);
+    world.stop_clean().await;
+}

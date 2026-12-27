@@ -1,0 +1,1 @@
+{"id":"kinhin-1797000000-a1b2","platform":"linux\/amd64","diskGB":40,"program":"\/opt\/kinhin\/bitbucket-runner","cpu":4,"reserveDiskGB":20,"image":"kinhin-ci-linux","containerPath":"\/usr\/bin\/docker","memoryMB":8192,"bootTimeout":120,"environment":"docker"}

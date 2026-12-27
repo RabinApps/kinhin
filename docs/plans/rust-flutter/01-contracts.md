@@ -1,6 +1,6 @@
 # 01 Contracts: freeze the interfaces before porting
 
-> **Phase:** P0 · **Status:** In progress (step 3 partly open) · **Blocked by:** none · **Blocks:** 02 to 14 · **Gate:** G0
+> **Phase:** P0 · **Status:** Built; its checks have yet to pass in CI · **Blocked by:** none · **Blocks:** 02 to 14 · **Gate:** G0
 > **Primary sources:** `Sources/KinhinKit/Fleet/RPC/` (~0.8k lines), `Fleet/Daemon/Daemon+Requests.swift`, `Config/ConfigModel.swift`, `Config/ConfigSchema.swift`,
 > `Fleet/FleetStore.swift`, `Fleet/VMRecord.swift`, `Core/StateFile.swift`, `scripts/golden/`, `Sources/kinhin-app/AppState/`
 > **Destination:** `docs/` (wire spec, schema, state formats), `Tests/` contract suite. Swift-only; shippable on its own.
@@ -29,7 +29,7 @@ Make every interface a second implementation must match explicit, versioned and 
 1. **Done.** Inventory RPC methods and payload types into [docs/rpc-protocol.md](../../rpc-protocol.md), with [docs/schema/rpc.schema.json](../../schema/README.md#rpc-json-schema): the envelope, every request and response payload and the method table, generated from the Swift types. Exit: a reviewer can implement a client from the doc. Test: `RPCSchemaTests` (stale file, samples validate, mutations fail) and the contract suite (step 4) validating every call it makes.
 2. **Done.** Export JSON Schema for `config.yaml` from Swift (`ConfigSchema`), check it in. Exit: schema validates every fixture config in `Tests/` and `examples/`. Test: schema-vs-loader parity test.
    [docs/schema/](../../schema/README.md) has the schema, the YAML-to-JSON rules and the rules it cannot express; `ConfigSchemaParityTests` covers `Tests/`, `templates/`, the test sources' inline configs and mutations of them (`examples/` holds no kinhin config yet).
-3. **Done except token files, scale-set sessions, markers and `outside-runners/`** ([why it matters](rust-core.md#contracts-it-must-satisfy)) (`Tests/Fixtures/state`). Document on-disk state formats in [docs/state-format.md](../../state-format.md) (first draft written), with sample files. Exit: samples round-trip through the Swift loader. Test: round-trip test.
+3. **Done** (2026-12-27; [why it matters](rust-core.md#contracts-it-must-satisfy)) (`Tests/Fixtures/state`). Document on-disk state formats in [docs/state-format.md](../../state-format.md) (first draft written), with sample files. Exit: samples round-trip through the Swift loader. Test: `StateFixtureTests`, and the Rust tests that read the same samples.
 4. **Done** (`Tests/Contract`; the CI step has not run yet). Build the contract suite: a runner that exercises every RPC method against a daemon started from a temp state directory. Exit: green on the Swift daemon. Test: the suite itself, in `scripts/check.sh`.
 5. **Done** (the CI step has not run yet). Extend `scripts/golden` to every CLI command and every `--json` shape. Exit: `golden` check lists no uncovered command. Test: golden diff in CI.
    [scripts/golden](../../../scripts/golden/README.md) runs the binary; `exceptions.json` lists the commands pinned only by help and refusals.
@@ -50,7 +50,7 @@ No cutover: pure additive Swift work. Rollback is reverting a PR.
 
 ## Definition of done
 - [ ] `docs/rpc-protocol.md`, `docs/state-format.md` and the config JSON Schema exist and are linked from `docs/architecture.md`.
-- [ ] Contract suite green against the Swift daemon in CI.
+- [ ] Contract suite green against the Swift daemon in CI. It is green on Linux by hand (2026-12-27).
 - [x] `scripts/golden` covers every command.
 - [x] No `FleetEngine` reference in `Sources/kinhin-app`.
 - [ ] G0 criteria in [README.md](README.md#7-gates) shown in CI.

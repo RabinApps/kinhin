@@ -6,9 +6,11 @@ use std::path::Path;
 use kinhin_config::Task;
 use kinhin_core::host;
 use kinhin_core::redact::MASK;
-use kinhin_domain::Secret;
-use kinhin_features::tasks::{NeededTool, Proposal, analyze};
-use kinhin_schema::rpc::{TaskAnalyzeReply, TaskAnalyzeReplyTool};
+use kinhin_domain::{HostOs, Secret};
+use kinhin_features::tasks::{NeededTool, Proposal, ProposalWarning, analyze};
+use kinhin_schema::rpc::{
+    TaskAnalyzeReply, TaskAnalyzeReplyTool, TaskAnalyzeReplyWarning, TaskAnalyzeReplyWarningKind,
+};
 
 use super::Service;
 use super::task_edit::usable;
@@ -35,10 +37,16 @@ impl Service {
 
     fn shown(&self, proposal: Proposal) -> TaskAnalyzeReply {
         let task = on_the_wire(&proposal.task, &*self.workshop.redactor);
-        let warnings = proposal.warnings.iter().map(|warning| warning.describe(host::OS));
-        let hidden = task.masked.then(|| HIDDEN.to_owned());
+        let warnings = proposal.warnings.into_iter().map(|warning| reason(warning, host::OS));
+        let hidden = task.masked.then(|| {
+            let kind = TaskAnalyzeReplyWarningKind::HiddenCredential;
+            plain(kind, HIDDEN.to_owned())
+        });
+        let reasons: Vec<_> = warnings.chain(hidden).collect();
         TaskAnalyzeReply {
-            warnings: warnings.chain(hidden).collect(),
+            // For a client that does not know the reasons.
+            warnings: reasons.iter().map(|reason| reason.message.clone()).collect(),
+            warning_reasons: Some(reasons),
             languages: proposal.languages,
             tools: proposal.tools.into_iter().map(tool).collect(),
             task,
@@ -63,6 +71,54 @@ fn tool(tool: NeededTool) -> TaskAnalyzeReplyTool {
     }
 }
 
+/// `warning` for a client, which says it in the language of its user, on a machine with `host`.
+fn reason(warning: ProposalWarning, host: HostOs) -> TaskAnalyzeReplyWarning {
+    use TaskAnalyzeReplyWarningKind as Kind;
+
+    let message = warning.describe(host);
+    match warning {
+        ProposalWarning::NoCommandInFolder {} => plain(Kind::NoCommand, message),
+        ProposalWarning::NoRemoteFolder {} => plain(Kind::NoRemote, message),
+        ProposalWarning::NoLanguageOrToolInFile {} => plain(Kind::NothingDetected, message),
+        ProposalWarning::ConfigUnreadable {} => plain(Kind::ConfigUnreadable, message),
+        ProposalWarning::UnmatchedTools { names } => TaskAnalyzeReplyWarning {
+            names: Some(names),
+            ..plain(Kind::UnknownTools, message)
+        },
+        ProposalWarning::EnvironmentVariables { names } => TaskAnalyzeReplyWarning {
+            names: Some(names),
+            ..plain(Kind::EnvironmentVariables, message)
+        },
+        ProposalWarning::NotAShellScript { language } => TaskAnalyzeReplyWarning {
+            language: Some(language),
+            ..plain(Kind::NotAShellScript, message)
+        },
+        ProposalWarning::NeedsFullXcode { .. } | ProposalWarning::FullXcodeNeeded { .. } if host != HostOs::MacOs => {
+            plain(Kind::XcodeNeedsMac, message)
+        }
+        ProposalWarning::NeedsFullXcode { image } => TaskAnalyzeReplyWarning {
+            image: Some(image),
+            ..plain(Kind::XcodeImage, message)
+        },
+        ProposalWarning::FullXcodeNeeded { image, pinned_version } => TaskAnalyzeReplyWarning {
+            image: Some(image),
+            xcode_version: pinned_version,
+            ..plain(Kind::XcodeBaseImage, message)
+        },
+    }
+}
+
+const fn plain(kind: TaskAnalyzeReplyWarningKind, message: String) -> TaskAnalyzeReplyWarning {
+    TaskAnalyzeReplyWarning {
+        kind,
+        message,
+        image: None,
+        language: None,
+        names: None,
+        xcode_version: None,
+    }
+}
+
 impl Workshop {
     /// The task of `change`, and the values that it has for its secrets.
     fn task_to_check(
@@ -84,5 +140,73 @@ impl Workshop {
         }
         let secrets = usable(&task, change)?;
         Ok((task, secrets.into_iter().collect()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    /// What a client gets of `warning`, without the text.
+    fn sent(warning: ProposalWarning, host: HostOs) -> Value {
+        let message = warning.describe(host);
+        let mut sent = serde_json::to_value(reason(warning, host)).unwrap();
+        let text = sent.as_object_mut().unwrap().remove("message");
+        assert_eq!(text, Some(message.into()));
+        sent
+    }
+
+    #[test]
+    fn a_client_gets_the_kind_of_a_warning_and_its_values() {
+        let names = || vec!["a".to_owned(), "b".to_owned()];
+        let language = "Python".to_owned();
+        let cases = [
+            (ProposalWarning::NoCommandInFolder {}, json!({"kind": "noCommand"})),
+            (ProposalWarning::NoRemoteFolder {}, json!({"kind": "noRemote"})),
+            (
+                ProposalWarning::NoLanguageOrToolInFile {},
+                json!({"kind": "nothingDetected"}),
+            ),
+            (
+                ProposalWarning::ConfigUnreadable {},
+                json!({"kind": "configUnreadable"}),
+            ),
+            (
+                ProposalWarning::UnmatchedTools { names: names() },
+                json!({"kind": "unknownTools", "names": ["a", "b"]}),
+            ),
+            (
+                ProposalWarning::EnvironmentVariables { names: names() },
+                json!({"kind": "environmentVariables", "names": ["a", "b"]}),
+            ),
+            (
+                ProposalWarning::NotAShellScript { language },
+                json!({"kind": "notAShellScript", "language": "Python"}),
+            ),
+        ];
+        for (warning, expected) in cases {
+            assert_eq!(sent(warning, HostOs::Linux), expected);
+        }
+    }
+
+    #[test]
+    fn xcode_needs_an_image_on_a_mac_and_a_mac_elsewhere() {
+        let image = || "xcode:26".to_owned();
+        let bakes = ProposalWarning::NeedsFullXcode { image: image() };
+        let pins = ProposalWarning::FullXcodeNeeded {
+            image: image(),
+            pinned_version: Some("26.1".to_owned()),
+        };
+        for warning in [&bakes, &pins] {
+            for host in [HostOs::Linux, HostOs::Windows] {
+                assert_eq!(sent(warning.clone(), host), json!({"kind": "xcodeNeedsMac"}));
+            }
+        }
+        let expected = json!({"kind": "xcodeImage", "image": "xcode:26"});
+        assert_eq!(sent(bakes, HostOs::MacOs), expected);
+        let expected = json!({"kind": "xcodeBaseImage", "image": "xcode:26", "xcodeVersion": "26.1"});
+        assert_eq!(sent(pins, HostOs::MacOs), expected);
     }
 }

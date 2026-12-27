@@ -1,6 +1,6 @@
 # Rust core: design
 
-> **Status:** planned, 2026-12-24; the workspace ([02](02-workspace-harness.md)) is being built. This page is the design the sub-plans share: which crates exist, what each takes from Swift, the rules
+> **Status:** designed on 2026-12-24 and built since: all 15 crates exist ([open work](rust-open-work.md)). This page is the design the sub-plans share: which crates exist, what each takes from Swift, the rules
 > they all follow and how they are tested. Order and gates stay in the [README](README.md); steps stay in [02](02-workspace-harness.md) to
 > [08](08-cli.md). Line counts are from `feat/rust-rewrite` at `fac7048b`.
 
@@ -92,9 +92,8 @@ pub trait Runtime: Send + Sync {
 | Commands to `tart`, `container`, `docker`, `ssh` | `argv` and stdin recorded from the Swift fakes | Replay |
 | Scripts sent to guests | Output of `RunnerBootstrap*` for a matrix of inputs | Byte comparison |
 
-**Contract missing today:** `outside-runners/<id>/` (`spec.json`, `state.json`, `stopped`, the lock and the credential on stdin). A helper outlives its
-daemon, so after a switch a Rust daemon has to watch and stop a helper that Swift started, and the reverse. [01](01-contracts.md) step 3 must
-document it, with fixtures, before `kinhin-outside` starts. Both binaries stay on disk while such a helper runs.
+**Shared with a helper that runs:** `outside-runners/<id>/`. A helper outlives its daemon, so after a switch a Rust daemon has to watch and stop a helper that Swift started, and the
+reverse. [state-format.md](../../state-format.md#outside-runners) has the form, and both engines are tested with the same samples. Both binaries stay on disk while such a helper runs.
 
 ### What the Flutter app adds
 

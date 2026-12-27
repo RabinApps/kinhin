@@ -1,6 +1,6 @@
 # 14 Windows host
 
-> **Phase:** P8 · **Status:** Started: host mode, in part, Windows containers, and the first step of Hyper-V VMs · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
+> **Phase:** P8 · **Status:** Started ahead of 12: the daemon as a task, the MSI, host mode in part, Windows containers, and Hyper-V VMs without a Windows in them so far · **Blocked by:** 12 · **Blocks:** none · **Gate:** G7
 > **Primary sources:** none in Swift for the platform; `Runtimes/HostRuntime/` (per-forge host agents) and `Runtimes/Docker*` for the behavior; [windows-vms-apple-silicon.md](../windows-vms-apple-silicon.md) is separate and out of scope
 > **Destination:** `kinhin-runtimes` providers (`::docker`, `::host`), `kinhin-daemon` service and named-pipe RPC, MSI
 

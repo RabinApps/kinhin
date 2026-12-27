@@ -348,7 +348,23 @@
       "origin": "{spec} · {source}",
       "noTools": "Aucun outil n’a été détecté ; la commande ci-dessous est un point de départ.",
       "replaced": "La source a remplacé ce que vous aviez réglé : {fields}.",
-      "putBack": "Rétablir mes valeurs"
+      "putBack": "Rétablir mes valeurs",
+      "warnings": {
+        "noCommand": "Aucune commande de compilation ou de test n’a été trouvée dans le dossier ; modifiez la commande avant d’ajouter la tâche.",
+        "unknownTools": "Absents du catalogue, donc aucune tâche ne peut les installer : {names}",
+        "noRemote": "Une VM de runner ne voit aucun dossier de ce Mac, donc cette tâche s’exécute ici sans isolation. Ajoutez un dépôt git distant au dossier pour l’exécuter dans une VM de runner.",
+        "noRemoteOther": "Un conteneur Docker ne voit aucun dossier de cette machine, donc cette tâche s’exécute ici sans isolation. Ajoutez un dépôt git distant au dossier pour l’exécuter dans un conteneur Docker.",
+        "nothingDetected": "Aucun langage ni outil n’a été détecté dans le fichier ; modifiez la commande avant d’ajouter la tâche.",
+        "notAShellScript": "Le fichier est en {language}, mais une tâche est lue par un shell ; modifiez la commande pour qu’elle appelle le programme de {language}.",
+        "configUnreadable": "kinhin n’a pas pu lire config.yaml et ne sait donc pas ce que contient l’image. La vérification montre quels outils manquent.",
+        "environmentVariables": "La commande utilise des variables d’environnement ({names}). Une VM de runner n’hérite pas de l’environnement de ce Mac : mettez les valeurs non sensibles dans env: et les secrets dans secrets:, lus via $KINHIN_SECRETS_DIR/NAME ou, avec env: true, via $NAME.",
+        "environmentVariablesOther": "La commande utilise des variables d’environnement ({names}). Un conteneur Docker n’hérite pas de l’environnement de cette machine : mettez les valeurs non sensibles dans env: et les secrets dans secrets:, lus via $KINHIN_SECRETS_DIR/NAME ou, avec env: true, via $NAME.",
+        "xcodeImage": "Xcode complet est nécessaire : préparez l’image à partir d’une base qui l’inclut, comme {image}.",
+        "xcodeBaseImage": "Xcode complet est nécessaire et ne peut pas être installé comme toolchain : définissez base_image: (ou `image prepare --source`) sur une image qui l’inclut, comme {image}",
+        "xcodeBaseImageVersion": "Xcode complet est nécessaire (version fixée : Xcode {version}) et ne peut pas être installé comme toolchain : définissez base_image: (ou `image prepare --source`) sur une image qui l’inclut, comme {image}",
+        "xcodeNeedsMac": "Xcode est nécessaire et ne fonctionne que sur un Mac, donc la tâche ne peut pas fonctionner sur cette machine.",
+        "hiddenCredential": "Le script contient ce qui ressemble à un identifiant secret, masqué ici. Enregistrez-le comme secret de la tâche et mettez son nom dans la commande."
+      }
     },
     "task": "Tâche",
     "masked": "Ce qui ressemble à un identifiant secret est masqué ici par [REDACTED]. Ce que vous laissez tel quel garde sa valeur.",

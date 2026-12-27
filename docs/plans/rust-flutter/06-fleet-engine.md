@@ -1,6 +1,6 @@
 # 06 Fleet engine and daemon
 
-> **Phase:** P3 · **Status:** Started: the pure decisions · **Blocked by:** 03, 04, 05 · **Blocks:** 07, 08, 12 · **Gate:** G2
+> **Phase:** P3 · **Status:** In progress: the engine and the daemon are built and run real jobs; steps 5 and 6 (shadow and acting mode) are open · **Blocked by:** 03, 04, 05 · **Blocks:** 07, 08, 12 · **Gate:** G2
 > **Primary sources:** `Sources/KinhinKit/Fleet/` (15.3k: `ScalePlan*`, `FleetReconcile*`, `FleetLifecycle*`, `Autoscaler`, `Placement/`, `Healing/`, `FleetAdoption`, `FleetStore`), `Fleet/RPC/`, `Fleet/Daemon/`
 > **Destination:** `kinhin-fleet`, `kinhin-daemon`
 
@@ -25,15 +25,15 @@ Port the scaling, reconcile and lifecycle engine plus the RPC server and daemon,
 Every RPC method in [01](01-contracts.md) behaves identically. State files are shared with Swift; `FleetAdoption` lets either engine adopt the other's instances. Engine selection: `KINHIN_ENGINE=swift|rust`.
 
 ## Work breakdown
-1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay. Done in `kinhin-plan` with the ported tests, together with poll cadence, start backoff and label matching. Trace replay is done too ([how](rust-core.md#recording-and-replaying)). Still to do: `SpawnPacer`.
+1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay. Done in `kinhin-plan` with the ported tests, together with poll cadence, start backoff and label matching. Trace replay is done too ([how](rust-core.md#recording-and-replaying)). `SpawnPacer` is in `kinhin-fleet` (`pacer.rs`).
 2. Port reconcile and lifecycle against the fake runtime and forge. Exit: scripted scenarios equal Swift. Test: ported reconcile tests, and 31 configs whose first pass is compared with Swift's (`crates/kinhin-fleet/tests/engine/decisions.rs`).
 3. Port `FleetStore` and adoption. Exit: Swift-started fleet adopted by Rust and the reverse. Test: round-trip test.
-4. Implement the RPC server and daemon (socket, lock, drain, restart). Exit: contract suite green against the Rust daemon. Test: the suite from [01](01-contracts.md).
+4. Implement the RPC server and daemon (socket, lock, drain, restart). Exit: contract suite green against the Rust daemon. Test: the suite from [01](01-contracts.md). Done: all 81 tests pass on Linux (2026-12-27).
 5. **Shadow mode:** Rust computes decisions from the same inputs while Swift acts. Exit: zero diffs over 7 days of traces. Test: diff report in CI nightly. The traces and their replay exist; a week of a live fleet is still to be recorded.
 6. **Acting mode** per runtime and account behind the flag. Exit: 7 days of a real fleet with no e2e regressions. Test: `scripts/e2e.sh`, `scripts/hostile.sh`, soak run.
 7. Setup mode and the added RPC methods the Flutter app needs ([rust-core.md](rust-core.md#what-the-flutter-app-adds)); each method lands with the slice that owns its code. Exit: a daemon with no config serves setup and then starts its fleet without a restart. Test: contract suite cases with no config, a bad config and no token.
 8. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
-9. Queue ETA: the history store, recording, rebuild and the three RPC methods ([rust-core.md](rust-core.md#queue-eta)). Done, except that no forge lists its finished jobs yet. Exit: Swift and Rust read each other's `eta.sqlite` and answer `eta_status` alike. Test: store fault tests, contract suite, a Gitea end-to-end run.
+9. Queue ETA: the history store, recording, rebuild and the three RPC methods ([rust-core.md](rust-core.md#queue-eta)). Done. Every forge but Forgejo lists its finished jobs, so far only tested against mock servers. Exit: Swift and Rust read each other's `eta.sqlite` and answer `eta_status` alike. Test: store fault tests, contract suite, a Gitea end-to-end run.
 
 ## Test migration
 `KinhinKitTests/Fleet*`, `ScalePlan*`, `Reconcile*`, `Daemon*`, `RPC*`, `Healing*`; trace corpus becomes a permanent regression suite.
@@ -60,8 +60,10 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - Open healing events expire when the fleet stops, and their alert goes away.
 - `healing` shows the image as a problem only once Docker works.
 - The memory in use on a Mac is what Activity Monitor shows; Swift leaves out some inactive pages. A `docker stats` that keeps failing is logged once.
+- An instance waits for room behind the tasks, and an idle one goes for a task that waits, also in Docker, because tasks run there. Swift does so for VMs and Apple containers only.
+  Rust doesn't count the VMs that the user started with Tart themselves; Swift does.
 - The history of finished jobs differs in the points listed under [Queue ETA](rust-core.md#queue-eta).
-- A fleet can have pools of Docker, Apple containers and the host at once (`crates/kinhin-fleet/src/settings/pools.rs`). VMs are missing. In these points Rust differs:
+- A fleet can have pools of Docker, Apple containers, Tart VMs and the host at once (`crates/kinhin-fleet/src/settings/pools.rs`). In these points Rust differs:
   - Docker keeps its `max_slots` also without a share in `runtimes.budget`.
   - `scale_set` together with `container.pools` is refused by name.
   - An account on a private server, whose jobs a host route takes, gets no strict container either, as with Docker.

@@ -32,12 +32,11 @@ use kinhin_features::tasks::{
     DockerExecutor, DockerSource, HostExecutor, PlacedExecutor, SandboxExecutor, Scheduler, TaskRunner, TaskSecrets,
     TaskStore,
 };
-use kinhin_runtimes::InstanceLedger;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-use crate::Workshop;
 use crate::workshop::stored;
+use crate::{Workshop, instance_ledger};
 
 pub(crate) use answers::{named, on_the_wire};
 pub(crate) use config::ConfigFile;
@@ -171,13 +170,12 @@ fn work_folder(workshop: &Workshop) -> PathBuf {
 /// Runs what needs a closed container, of the size and with the image that `source` says.
 fn docker_executor(workshop: &Workshop, source: Arc<dyn DockerSource>) -> DockerExecutor {
     let Workshop { os, log, outside, .. } = workshop;
-    let instances = workshop.paths.state().join("instances");
     DockerExecutor {
         source,
         // Only finds and removes containers, whose size and image are no matter then.
         leftovers: outside.task_runtime(&usual_docker(), false),
         commands: outside.task_commands(),
-        ledger: Arc::new(InstanceLedger::new(instances, Arc::clone(os), log.clone())),
+        ledger: Arc::new(instance_ledger(&workshop.paths, os, log)),
         fleet: workshop.naming.clone(),
         os: Arc::clone(os),
         system: host::OS,
