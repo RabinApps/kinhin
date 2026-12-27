@@ -60,15 +60,18 @@ final class SoftnetInstallerTests: XCTestCase {
     }
 
     func testAFailedStepStops() async {
+        // A path that exists on no machine: install() resolves symlinks, and a real Homebrew softnet would resolve
+        // to its Cellar path.
         let installer = SoftnetInstaller(
-            brew: nil, find: { "/opt/homebrew/bin/softnet" }, isSetuidRoot: { _ in false }, runner: { _, _ in 1 })
+            brew: nil, find: { "/kinhin-test-missing/bin/softnet" }, isSetuidRoot: { _ in false },
+            runner: { _, _ in 1 })
         do {
             try await installer.install { _ in }
             XCTFail("sudo was refused")
         } catch {
             XCTAssertEqual(
                 error as? SoftnetInstaller.Failure,
-                .commandFailed("/usr/bin/sudo /usr/sbin/chown root /opt/homebrew/bin/softnet"))
+                .commandFailed("/usr/bin/sudo /usr/sbin/chown root /kinhin-test-missing/bin/softnet"))
         }
     }
 }
