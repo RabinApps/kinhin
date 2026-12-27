@@ -213,6 +213,13 @@ final class GeneralConfigEditorTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.load(from: file, host: .macOS()).images.first?.warmPool, 1)
     }
 
+    func testSnapshotImagesKeepTheirOwnProvisionScript() throws {
+        try write(Self.sample + "\nimages:\n  - name: xcode\n    labels: [xcode]\n    provision_script: /own.sh\n")
+        let images = try XCTUnwrap(ConfigStore.snapshot(at: file)?.images)
+        try ImagesConfigEditor.apply(images, to: file, host: .macOS())
+        XCTAssertEqual(try ConfigLoader.load(from: file, host: .macOS()).images.first?.provisionScript, "/own.sh")
+    }
+
     func testIdempotentToggleKeepsSingleSection() throws {
         try write(Self.sample)
         _ = try GeneralConfigEditor.apply(

@@ -226,7 +226,8 @@ extension GeneralConfigEditor {
                     .init(
                         name: $0, baseImage: entry.baseImage, labels: entry.labels, warmPool: entry.warmPool ?? 0,
                         minIdle: entry.minIdle ?? 0, update: entry.update.flatMap(ImageUpdateMode.init(rawValue:)),
-                        toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains))
+                        toolchains: KinhinConfig.ToolchainsConfig(raw: entry.toolchains),
+                        provisionScript: entry.provisionScript)
                 }
             },
             imageMinIdle: partial.imageMinIdle ?? d.imageMinIdle,
