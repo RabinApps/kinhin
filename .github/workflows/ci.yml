@@ -112,6 +112,7 @@ jobs:
         # Pinned to a release, and install.sh checks the binary's checksum. trimtest selects the Swift tests a pull
         # request can reach (`[runner] swift` in trimtest.toml gives it the swiftbuild flags), so a change that touches
         # one target runs only what it can affect. Pushes, the nightly run and manual dispatches run the whole package.
+        # `--project swiftpm`: the Rust tests run in rust.yml, and this runner has no cargo.
         run: |
           curl -fsSL https://raw.githubusercontent.com/RabinApps/trimtest/v0.1.8/install.sh | TRIMTEST_VERSION=v0.1.8 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -139,10 +140,10 @@ jobs:
           swift package clean
           if [ "$EVENT" = "pull_request" ]; then
             bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
-              "$HOME/.local/bin/trimtest" run --base "$BASE_SHA" --timeout 2700
+              "$HOME/.local/bin/trimtest" run --base "$BASE_SHA" --project swiftpm --timeout 2700
           else
             bash scripts/stall-watchdog.sh --log "$RUNNER_TEMP/swift-test.log" --stall 600 -- \
-              "$HOME/.local/bin/trimtest" run --full --timeout 2700
+              "$HOME/.local/bin/trimtest" run --full --project swiftpm --timeout 2700
           fi
           bash scripts/warnings-check.sh --scan "$RUNNER_TEMP/swift-test.log"
 
