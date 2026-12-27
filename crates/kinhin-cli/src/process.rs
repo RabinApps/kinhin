@@ -560,11 +560,10 @@ impl Machine {
         let path = self.variable("PATH");
         let runtime_directory = self.variable("XDG_RUNTIME_DIR");
         let runtime_directory = runtime_directory.as_deref().and_then(OsStr::to_str);
-        let search = path.clone();
         let helper = HelperProcess {
             arguments,
             cli: (self.executable)().map_err(|error| Failure::new(error.to_string(), RUNTIME))?,
-            find: Arc::new(move |name| find(&SystemOs, name, None, search.as_deref(), &[])),
+            find: searching(path.clone()),
             keeping: Box::new(Programs::keeping),
             os: host::OS,
             user: self.variable("USER").unwrap_or_default().to_string_lossy().into_owned(),
@@ -654,6 +653,12 @@ fn cannot_listen(error: io::Error) -> Failure {
     Failure::new(format!("cannot listen for signals: {error}"), NEEDS_ATTENTION)
 }
 
+/// Finds programs in the folders of `path`, for a runner outside its guests. On a Mac its helper needs none.
+#[cfg(unix)]
+fn searching(path: Option<OsString>) -> Arc<kinhin_daemon::outside::prerequisite::Find> {
+    Arc::new(move |name| find(&SystemOs, name, None, path.as_deref(), &[]))
+}
+
 /// The `docker` that a test brings along. Release builds ignore it: whoever can set a variable must not choose what the
 /// daemon runs.
 fn own_docker(path: Option<OsString>, build: BuildKind) -> Option<PathBuf> {
@@ -679,6 +684,14 @@ mod tests {
         for line in [vec!["/nothing/here".to_owned(), "word".to_owned()], Vec::new()] {
             assert_eq!(exec(&line).kind(), io::ErrorKind::NotFound);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_is_looked_for_on_the_path() {
+        let find = searching(Some("/bin".into()));
+        assert!(find("sh").is_some());
+        assert_eq!(find("no-such-program-of-kinhin"), None);
     }
 
     #[test]
