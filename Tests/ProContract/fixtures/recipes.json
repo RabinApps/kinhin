@@ -1,0 +1,66 @@
+{
+  "valid": [
+    {
+      "name": "tart-macos",
+      "document": "{\"schema\":1,\"runtime\":\"tart\",\"guest\":\"macos\",\"base\":{\"reference\":\"ghcr.io/cirruslabs/macos-tahoe-xcode:latest\",\"digest\":\"sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\"},\"labels\":[\"xcode\"],\"toolchains\":{\"specs\":[\"node@22\",\"trimtest\"],\"brew\":[\"swiftlint\"],\"stacks\":[\"flutter\"],\"releases\":{\"trimtest\":{\"checksum\":\"c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3\",\"repository\":\"acme/trimtest\"}}},\"provisionScript\":\"#!/bin/bash\\nset -euo pipefail\\n# café ☕\\nxcodebuild -version\\n\"}",
+      "sha256": "04e69b41d263921b70f159688cfa6b679202b687e21fb2368d03be118b7abb9b"
+    },
+    {
+      "name": "container-docker-inside",
+      "document": "{\"schema\":1,\"runtime\":\"container\",\"guest\":\"linux\",\"base\":{\"reference\":\"ubuntu:24.04\",\"digest\":\"sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\"},\"platform\":\"linux/amd64\",\"labels\":[\"linux\",\"docker\"],\"dockerInside\":true}",
+      "sha256": "f8e68bcbf73b235b7f43106449de908494330d4e88f7dbf9df59a2a7caa414e4"
+    },
+    {
+      "name": "docker-minimal",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\",\"labels\":[]}",
+      "sha256": "6ac0b7a72609d6a04c49d525a24971b90c4222d235e513e1f927b39f4ca2d6bf"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown-schema",
+      "document": "{\"schema\":2,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\",\"labels\":[]}",
+      "sha256": "68c88930b06f319a88e4d7faee78e22c9afd3558d50232f1539ffe94be2f0596"
+    },
+    {
+      "name": "unknown-field",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\",\"labels\":[],\"extra\":true}",
+      "sha256": "6c265d8f8d0c5365cf7b1a8048e919f0ea05331aaadf899b3733863fd4de9e66"
+    },
+    {
+      "name": "digest-in-reference",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"ubuntu:24.04@sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2\"},\"platform\":\"linux/arm64\",\"labels\":[]}",
+      "sha256": "b0a253b13abbec4d3991f32e619d086d2cc5c0f7c44c569898e0e2c50acda0be"
+    },
+    {
+      "name": "bad-digest",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"ubuntu:24.04\",\"digest\":\"sha256:nope\"},\"platform\":\"linux/arm64\",\"labels\":[]}",
+      "sha256": "e2f397b607443745018ee6511d810fbd5e11d276a2baf4fb27aac7bbeccb6f5e"
+    },
+    {
+      "name": "macos-container",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"macos\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\",\"labels\":[]}",
+      "sha256": "110b9eeda0edf93377b8fc01b4b04f39ee6cc8580ddcab15e1d6197dff13f7fc"
+    },
+    {
+      "name": "platform-on-tart",
+      "document": "{\"schema\":1,\"runtime\":\"tart\",\"guest\":\"macos\",\"base\":{\"reference\":\"ghcr.io/cirruslabs/macos-tahoe-xcode:latest\",\"digest\":\"sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\"},\"labels\":[\"xcode\"],\"toolchains\":{\"specs\":[\"node@22\",\"trimtest\"],\"brew\":[\"swiftlint\"],\"stacks\":[\"flutter\"],\"releases\":{\"trimtest\":{\"checksum\":\"c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3\",\"repository\":\"acme/trimtest\"}}},\"provisionScript\":\"#!/bin/bash\\nset -euo pipefail\\n# café ☕\\nxcodebuild -version\\n\",\"platform\":\"linux/arm64\"}",
+      "sha256": "03716b442ab572c6c2658efd6a230321e7d57e1f96c79cda3d9f223b1b24771a"
+    },
+    {
+      "name": "docker-inside-docker",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\",\"labels\":[],\"dockerInside\":true}",
+      "sha256": "36ca7ec79e6446964282678ba0970ae463125e2fcaefaec7809bb01f2f32e122"
+    },
+    {
+      "name": "unknown-runtime",
+      "document": "{\"schema\":1,\"runtime\":\"podman\",\"guest\":\"linux\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\",\"labels\":[]}",
+      "sha256": "6cef914a59796007313f7003dc4fdfa07e7687e8bab08b0ba5ef1b4d56fdd25f"
+    },
+    {
+      "name": "missing-labels",
+      "document": "{\"schema\":1,\"runtime\":\"docker\",\"guest\":\"linux\",\"base\":{\"reference\":\"registry.example.com:5000/ci/base\"},\"platform\":\"linux/arm64\"}",
+      "sha256": "08082330cda2170719c06f689953417f0ebe017ba7eab86d42ba4c354bb30e93"
+    }
+  ]
+}

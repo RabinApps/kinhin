@@ -50,6 +50,7 @@ enum CLICommand: Equatable, Hashable {
     case workflow
     case video
     case mcp
+    case recipe
 
     /// The command a line routes to by its head tokens, ignoring unknown
     /// subcommands and flags (the historical dispatch: `config bogus` is still
@@ -77,6 +78,9 @@ enum CLICommand: Equatable, Hashable {
             return false
         case .reset:  // Auto-creating a starter config seconds before deleting it would
             // be absurd (and would print the creation note mid-reset).
+            return false
+        case .recipe:
+            // Signing in or listing needs no config; saving and using one say so when there is none.
             return false
         case .mcp:
             // A stdio server must not touch disk on boot; its tools report a

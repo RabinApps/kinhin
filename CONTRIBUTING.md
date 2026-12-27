@@ -280,6 +280,7 @@ generates `kinhin help`, each `kinhin <command> --help` page and the skills-lint
   - Core: `ShellError`, `KeychainTokenStore.TokenError` (`Core/TokenStore.swift`), `StorageProblem` (a configured
     storage path whose volume is not ready, `Core/StoragePreflight.swift`), `SelfUpdate.UpdateError` (`kinhin update`,
     declared in `Core/SelfUpdate.swift`).
+  - Kinhin Pro (`Sources/KinhinKit/Pro`): `RecipeError` (image recipes and the service that keeps them).
   - Workflows: `WorkflowError`, `WorkflowRouteEditor.EditError`.
   - Video and mobile: `VideoError`, `MusicError`, `MobileScaffoldError`.
   - CLI (`Sources/kinhin`): `CLIError` (a failure with its exit code); the usage and route errors

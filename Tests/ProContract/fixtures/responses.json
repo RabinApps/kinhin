@@ -1,0 +1,108 @@
+{
+  "me": {
+    "caller": {
+      "kind": "user",
+      "id": "usr_1",
+      "name": "Sam"
+    },
+    "workspaces": [
+      {
+        "id": "0b6f1f0e-8a55-4c6e-9d0a-0d8f5b1f2a11",
+        "role": "owner",
+        "name": "Acme"
+      },
+      {
+        "id": "5a1e7c52-1f0b-4b57-8c39-9f1f2a7c6d22",
+        "role": "member"
+      }
+    ]
+  },
+  "recipes": {
+    "recipes": [
+      {
+        "name": "xcode",
+        "runtime": "tart",
+        "guest": "macos",
+        "base": {
+          "reference": "ghcr.io/cirruslabs/macos-tahoe-xcode:latest",
+          "digest": "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        "latestVersion": 3,
+        "sha256": "04e69b41d263921b70f159688cfa6b679202b687e21fb2368d03be118b7abb9b",
+        "updatedAt": "2026-12-27T21:00:00.000Z",
+        "updatedBy": "Sam"
+      }
+    ]
+  },
+  "saved": {
+    "version": {
+      "name": "xcode",
+      "version": 3,
+      "sha256": "04e69b41d263921b70f159688cfa6b679202b687e21fb2368d03be118b7abb9b",
+      "createdAt": "2026-12-27T21:00:00.000Z",
+      "createdBy": "Sam"
+    }
+  },
+  "versions": {
+    "versions": [
+      {
+        "name": "xcode",
+        "version": 3,
+        "sha256": "04e69b41d263921b70f159688cfa6b679202b687e21fb2368d03be118b7abb9b",
+        "createdAt": "2026-12-27T21:00:00.000Z",
+        "createdBy": "Sam"
+      },
+      {
+        "name": "xcode",
+        "version": 2,
+        "sha256": "da925a30e31f7fdaa7044e3e5ba4ae17670de82d677b0e7adf5700428a137a36",
+        "createdAt": "2026-12-27T21:00:00.000Z",
+        "createdBy": "Sam"
+      }
+    ]
+  },
+  "document": {
+    "version": {
+      "name": "xcode",
+      "version": 3,
+      "sha256": "04e69b41d263921b70f159688cfa6b679202b687e21fb2368d03be118b7abb9b",
+      "createdAt": "2026-12-27T21:00:00.000Z",
+      "createdBy": "Sam"
+    },
+    "document": "{\"schema\":1,\"runtime\":\"tart\",\"guest\":\"macos\",\"base\":{\"reference\":\"ghcr.io/cirruslabs/macos-tahoe-xcode:latest\",\"digest\":\"sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\"},\"labels\":[\"xcode\"],\"toolchains\":{\"specs\":[\"node@22\",\"trimtest\"],\"brew\":[\"swiftlint\"],\"stacks\":[\"flutter\"],\"releases\":{\"trimtest\":{\"checksum\":\"c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3\",\"repository\":\"acme/trimtest\"}}},\"provisionScript\":\"#!/bin/bash\\nset -euo pipefail\\n# café ☕\\nxcodebuild -version\\n\"}"
+  },
+  "activity": {
+    "events": [
+      {
+        "at": "2026-12-27T21:00:00.000Z",
+        "action": "deleted",
+        "recipe": "old",
+        "version": null,
+        "by": "Sam"
+      },
+      {
+        "at": "2026-12-27T21:00:00.000Z",
+        "action": "read",
+        "recipe": "xcode",
+        "version": 3,
+        "by": "build-mac"
+      },
+      {
+        "at": "2026-12-27T21:00:00.000Z",
+        "action": "saved",
+        "recipe": "xcode",
+        "version": 3,
+        "by": "Sam"
+      }
+    ]
+  },
+  "conflict": {
+    "error": {
+      "code": "VERSION_CONFLICT",
+      "message": "Someone saved a newer version of this recipe.",
+      "details": {
+        "latestVersion": 4
+      }
+    }
+  }
+}

@@ -233,7 +233,7 @@ public enum KeychainTokenStore {
     }
 
     @discardableResult
-    private static func delete(from service: String, account: String) -> OSStatus {
+    static func delete(from service: String, account: String) -> OSStatus {
         #if canImport(Security)
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,

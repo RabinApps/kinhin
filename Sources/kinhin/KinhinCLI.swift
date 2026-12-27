@@ -301,6 +301,9 @@ struct KinhinCLI {
 
         case .update:
             try await UpdateCommand.run(args)
+        case .recipe:
+            try await RecipeCommand().run(invocation.rest, subcommand: invocation.subcommand)
+
         case .keychainVerify:
             runKeychainVerify()
 
