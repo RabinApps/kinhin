@@ -1056,6 +1056,9 @@ pub struct DoctorReply {
     /// `imageTotalGB`.
     #[serde(rename = "imageTotalGB", skip_serializing_if = "Option::is_none")]
     pub image_total_gb: Option<BTreeMap<String, i64>>,
+    /// `install`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install: Option<DoctorReplyInstall>,
     /// `notChecked`.
     #[serde(rename = "notChecked")]
     pub not_checked: Vec<String>,
@@ -1389,6 +1392,25 @@ pub struct DoctorReplyImagePrune {
     pub reclaim_gb: Option<i64>,
 }
 
+/// `DoctorReplyInstall`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct DoctorReplyInstall {
+    /// `missingDaemonBinary`.
+    #[serde(rename = "missingDaemonBinary", skip_serializing_if = "Option::is_none")]
+    pub missing_daemon_binary: Option<String>,
+    /// `path`.
+    pub path: String,
+    /// `pathCopies`.
+    #[serde(rename = "pathCopies", skip_serializing_if = "Option::is_none")]
+    pub path_copies: Option<Vec<String>>,
+    /// `source`.
+    pub source: String,
+    /// `version`.
+    pub version: String,
+    /// `warnings`.
+    pub warnings: Vec<String>,
+}
+
 /// `DoctorReplySandbox`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DoctorReplySandbox {
@@ -1428,6 +1450,9 @@ pub struct DoctorReplySecurity {
     /// `refusedAccounts`.
     #[serde(rename = "refusedAccounts")]
     pub refused_accounts: Vec<String>,
+    /// `sharedCacheWritable`.
+    #[serde(rename = "sharedCacheWritable", skip_serializing_if = "Option::is_none")]
+    pub shared_cache_writable: Option<bool>,
     /// `softnetEnabled`.
     #[serde(rename = "softnetEnabled", skip_serializing_if = "Option::is_none")]
     pub softnet_enabled: Option<bool>,
@@ -1452,6 +1477,9 @@ pub struct DoctorReplySecurityIsolation {
     /// `runnerSandbox`.
     #[serde(rename = "runnerSandbox")]
     pub runner_sandbox: bool,
+    /// `sharedGuestsWithoutRunnerUsers`.
+    #[serde(rename = "sharedGuestsWithoutRunnerUsers", skip_serializing_if = "Option::is_none")]
+    pub shared_guests_without_runner_users: Option<Vec<String>>,
     /// `unisolated`.
     pub unisolated: Vec<String>,
     /// `untrustedDefault`.

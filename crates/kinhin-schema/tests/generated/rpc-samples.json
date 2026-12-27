@@ -5666,6 +5666,18 @@
       "imageTotalGB": {
         "some/key": -3
       },
+      "install": {
+        "missingDaemonBinary": "text / \"quoted\" 🦀",
+        "path": "text / \"quoted\" 🦀",
+        "pathCopies": [
+          "text / \"quoted\" 🦀"
+        ],
+        "source": "text / \"quoted\" 🦀",
+        "version": "text / \"quoted\" 🦀",
+        "warnings": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
       "notChecked": [
         "text / \"quoted\" 🦀"
       ],
@@ -5718,6 +5730,9 @@
             "some/key": "text / \"quoted\" 🦀"
           },
           "runnerSandbox": true,
+          "sharedGuestsWithoutRunnerUsers": [
+            "text / \"quoted\" 🦀"
+          ],
           "unisolated": [
             "text / \"quoted\" 🦀"
           ],
@@ -5727,6 +5742,7 @@
         "refusedAccounts": [
           "text / \"quoted\" 🦀"
         ],
+        "sharedCacheWritable": true,
         "softnetEnabled": true,
         "softnetInstalled": true,
         "softnetRequired": true,
@@ -6017,6 +6033,24 @@
       "imageTotalGB": {
         "some/key": -3
       },
+      "install": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "missingDaemonBinary": "text / \"quoted\" 🦀",
+        "path": "text / \"quoted\" 🦀",
+        "pathCopies": [
+          "text / \"quoted\" 🦀"
+        ],
+        "source": "text / \"quoted\" 🦀",
+        "version": "text / \"quoted\" 🦀",
+        "warnings": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
       "keyFromTheFuture": {
         "nested": [
           1,
@@ -6111,6 +6145,9 @@
             "some/key": "text / \"quoted\" 🦀"
           },
           "runnerSandbox": true,
+          "sharedGuestsWithoutRunnerUsers": [
+            "text / \"quoted\" 🦀"
+          ],
           "unisolated": [
             "text / \"quoted\" 🦀"
           ],
@@ -6126,6 +6163,7 @@
         "refusedAccounts": [
           "text / \"quoted\" 🦀"
         ],
+        "sharedCacheWritable": true,
         "softnetEnabled": true,
         "softnetInstalled": true,
         "softnetRequired": true,
@@ -6350,6 +6388,18 @@
       "imageTotalGB": {
         "some/key": -3
       },
+      "install": {
+        "missingDaemonBinary": "text / \"quoted\" 🦀",
+        "path": "text / \"quoted\" 🦀",
+        "pathCopies": [
+          "text / \"quoted\" 🦀"
+        ],
+        "source": "text / \"quoted\" 🦀",
+        "version": "text / \"quoted\" 🦀",
+        "warnings": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
       "notChecked": [
         "text / \"quoted\" 🦀"
       ],
@@ -6402,6 +6452,9 @@
             "some/key": "text / \"quoted\" 🦀"
           },
           "runnerSandbox": true,
+          "sharedGuestsWithoutRunnerUsers": [
+            "text / \"quoted\" 🦀"
+          ],
           "unisolated": [
             "text / \"quoted\" 🦀"
           ],
@@ -6411,6 +6464,7 @@
         "refusedAccounts": [
           "text / \"quoted\" 🦀"
         ],
+        "sharedCacheWritable": true,
         "softnetEnabled": true,
         "softnetInstalled": true,
         "softnetRequired": true,
@@ -7267,6 +7321,56 @@
       "count": -3
     }
   },
+  "DoctorReplyInstall": {
+    "filled": {
+      "missingDaemonBinary": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀",
+      "pathCopies": [
+        "text / \"quoted\" 🦀"
+      ],
+      "source": "text / \"quoted\" 🦀",
+      "version": "text / \"quoted\" 🦀",
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "missingDaemonBinary": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀",
+      "pathCopies": [
+        "text / \"quoted\" 🦀"
+      ],
+      "source": "text / \"quoted\" 🦀",
+      "version": "text / \"quoted\" 🦀",
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "missingDaemonBinary": "text / \"quoted\" 🦀",
+      "path": "text / \"quoted\" 🦀",
+      "pathCopies": [
+        "text / \"quoted\" 🦀"
+      ],
+      "source": "text / \"quoted\" 🦀",
+      "version": "text / \"quoted\" 🦀",
+      "warnings": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "path": "text / \"quoted\" 🦀",
+      "source": "text / \"quoted\" 🦀",
+      "version": "text / \"quoted\" 🦀",
+      "warnings": []
+    }
+  },
   "DoctorReplySandbox": {
     "filled": {
       "checks": [
@@ -7442,6 +7546,9 @@
           "some/key": "text / \"quoted\" 🦀"
         },
         "runnerSandbox": true,
+        "sharedGuestsWithoutRunnerUsers": [
+          "text / \"quoted\" 🦀"
+        ],
         "unisolated": [
           "text / \"quoted\" 🦀"
         ],
@@ -7451,6 +7558,7 @@
       "refusedAccounts": [
         "text / \"quoted\" 🦀"
       ],
+      "sharedCacheWritable": true,
       "softnetEnabled": true,
       "softnetInstalled": true,
       "softnetRequired": true,
@@ -7474,6 +7582,9 @@
           "some/key": "text / \"quoted\" 🦀"
         },
         "runnerSandbox": true,
+        "sharedGuestsWithoutRunnerUsers": [
+          "text / \"quoted\" 🦀"
+        ],
         "unisolated": [
           "text / \"quoted\" 🦀"
         ],
@@ -7489,6 +7600,7 @@
       "refusedAccounts": [
         "text / \"quoted\" 🦀"
       ],
+      "sharedCacheWritable": true,
       "softnetEnabled": true,
       "softnetInstalled": true,
       "softnetRequired": true,
@@ -7506,6 +7618,9 @@
           "some/key": "text / \"quoted\" 🦀"
         },
         "runnerSandbox": true,
+        "sharedGuestsWithoutRunnerUsers": [
+          "text / \"quoted\" 🦀"
+        ],
         "unisolated": [
           "text / \"quoted\" 🦀"
         ],
@@ -7515,6 +7630,7 @@
       "refusedAccounts": [
         "text / \"quoted\" 🦀"
       ],
+      "sharedCacheWritable": true,
       "softnetEnabled": true,
       "softnetInstalled": true,
       "softnetRequired": true,
@@ -7542,6 +7658,9 @@
         "some/key": "text / \"quoted\" 🦀"
       },
       "runnerSandbox": true,
+      "sharedGuestsWithoutRunnerUsers": [
+        "text / \"quoted\" 🦀"
+      ],
       "unisolated": [
         "text / \"quoted\" 🦀"
       ],
@@ -7559,6 +7678,9 @@
         "some/key": "text / \"quoted\" 🦀"
       },
       "runnerSandbox": true,
+      "sharedGuestsWithoutRunnerUsers": [
+        "text / \"quoted\" 🦀"
+      ],
       "unisolated": [
         "text / \"quoted\" 🦀"
       ],
@@ -7570,6 +7692,9 @@
         "some/key": "text / \"quoted\" 🦀"
       },
       "runnerSandbox": true,
+      "sharedGuestsWithoutRunnerUsers": [
+        "text / \"quoted\" 🦀"
+      ],
       "unisolated": [
         "text / \"quoted\" 🦀"
       ],

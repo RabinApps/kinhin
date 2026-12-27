@@ -11,7 +11,7 @@ use kinhin_domain::{AccountName, HostOs, Redactor, RuntimeHealth, RuntimeId, Tim
 use kinhin_fleet::{ForgeConnector, Settings};
 use kinhin_runtimes::ToolchainCache;
 use kinhin_schema::rpc::{
-    self, DoctorReply, DoctorReplyCheck, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem,
+    self, DoctorReply, DoctorReplyCheck, DoctorReplyInstall, DoctorReplyTokenCheck, HostInfoReply, HostInfoReplySystem,
 };
 use serde::Serialize;
 use tokio::task::{JoinError, spawn_blocking};
@@ -38,6 +38,7 @@ struct OnDisk {
     /// The folders that the config names, in its order.
     storage: Vec<StorageState>,
     scripts: Vec<DoctorReplyCheck>,
+    install: Option<DoctorReplyInstall>,
 }
 
 /// Whether each runtime that the config uses works. `None` for one that it does not use.
@@ -165,6 +166,7 @@ impl Workshop {
             toolchain_cache,
             storage,
             scripts,
+            install,
         } = found;
         let toolchain_cache_path = self.toolchain_cache(config.config()).display().to_string();
         let command_line_tools = self.outside.examine_command_line_tools().await;
@@ -216,6 +218,7 @@ impl Workshop {
             command_line_tools,
             scripts,
             daemon_task,
+            install,
             docker,
             container,
             hyperv,
@@ -283,6 +286,7 @@ impl Workshop {
             toolchain_cache: ToolchainCache::new(self.toolchain_cache(ours)).size(),
             storage: ours.map(|config| self.storage_states(config)).unwrap_or_default(),
             scripts: ours.map(|config| self.scripts(config)).unwrap_or_default(),
+            install: self.outside.examine_install(),
             config,
         }
     }

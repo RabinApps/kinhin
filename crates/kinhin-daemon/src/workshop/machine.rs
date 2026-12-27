@@ -17,8 +17,8 @@ use kinhin_core::log::Log;
 use kinhin_core::os::Os;
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{
-    HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, RuntimeError, Secret, StepPairings, Timestamp,
-    VmPhases,
+    BuildKind, HostFacts, HostOs, HostSandboxMode, InstanceNaming, Runtime, RuntimeError, Secret, StepPairings,
+    Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
@@ -28,11 +28,12 @@ use kinhin_runtimes::{
     ContainerSandbox, ContainerTool, DockerRuntime, DockerSettings, GuestPassword, Host, HostAgent, HostAgentInstaller,
     HostAgentSource, HostRuntime, HostSettings, Launcher, NewDisk, SwapGate, system_interfaces,
 };
-use kinhin_schema::rpc::DoctorReplyCheck;
+use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyInstall};
 use tokio_util::sync::CancellationToken;
 
 use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, WantedContainers, repositories};
-use crate::installed::{TaskPlace, stable_path, task_check};
+use crate::doctor::{InstallPlace, install};
+use crate::installed::{ServicePlace, TaskPlace, service_program, stable_path, task_check};
 use crate::{BoundedCache, CommandLineTools, JobOutput, Programs, ToolInstaller};
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
@@ -262,6 +263,21 @@ impl Outside for ThisMachine {
             runner: &*self.runner,
         };
         Some(task_check(place).await)
+    }
+
+    fn examine_install(&self) -> Option<DoctorReplyInstall> {
+        let service = ServicePlace {
+            home: &self.home,
+            launch_agents: self.environment.get("KINHIN_LAUNCH_AGENTS_DIR").map(OsStr::new),
+            xdg_config_home: self.environment.get("XDG_CONFIG_HOME").map(OsStr::new),
+        };
+        install(InstallPlace {
+            os: &*self.os,
+            build: BuildKind::CURRENT,
+            program: &self.supervisor,
+            path: self.path.as_deref(),
+            service: service_program(&*self.os, self.facts.os, service),
+        })
     }
 
     async fn examine_docker(&self, docker: Option<&Docker>) -> DockerFindings {

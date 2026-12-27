@@ -8,8 +8,8 @@ use kinhin_core::paths::Platform;
 use kinhin_daemon::{Client, ContainerFindings, TartFindings};
 use kinhin_domain::{HostOs, RuntimeHealth};
 use kinhin_schema::rpc::{
-    ConfigReply, ConfigValidateRequest, ConfigValidation, DoctorReply, DoctorRequest, HostInfoReply,
-    HostInfoReplySystem, RpcMethod, RuntimeId, SetupProblem,
+    ConfigReply, ConfigValidateRequest, ConfigValidation, DoctorReply, DoctorReplyInstall, DoctorRequest,
+    HostInfoReply, HostInfoReplySystem, RpcMethod, RuntimeId, SetupProblem,
 };
 use kinhin_testkit::command::Reply;
 use serde_json::json;
@@ -343,6 +343,31 @@ async fn the_doctor_looks_at_the_folders_the_sizes_and_the_images() {
     let asked = runner.calls().len();
     assert!(has(&look("").await, "imagePrune"));
     assert_eq!(runner.calls().len(), asked);
+}
+
+/// How kinhin was installed comes with the answer of a daemon, and is never in the way of the fleet.
+#[tokio::test]
+async fn the_doctor_says_how_kinhin_was_installed() {
+    let world = World::new();
+    let daemon = world.start().await;
+    let look = async || ask::<DoctorReply>(&daemon.client, RpcMethod::Doctor).await;
+    let found = look().await;
+    assert!(found.install.is_none() && found.not_checked.iter().any(|name| name == "install"));
+    let is_ready = found.ready;
+
+    let copy = DoctorReplyInstall {
+        missing_daemon_binary: Some("/old/kinhin".to_owned()),
+        path: "/usr/bin/kinhin".to_owned(),
+        path_copies: None,
+        source: "deb".to_owned(),
+        version: "1.2.3".to_owned(),
+        warnings: vec!["the daemon's binary is gone".to_owned()],
+    };
+    *world.outside.install.lock().unwrap() = Some(copy.clone());
+    let found = look().await;
+    assert_eq!((found.install, found.ready), (Some(copy), is_ready));
+    assert!(!found.not_checked.iter().any(|name| name == "install"));
+    daemon.end().await.unwrap();
 }
 
 /// On a Mac there can be all three.

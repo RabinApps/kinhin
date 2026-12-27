@@ -1980,6 +1980,7 @@ final class DoctorReply {
     this.hostRuntime,
     this.imagePrune,
     this.imageTotalGb,
+    this.install,
     required this.notChecked,
     required this.ready,
     this.sandbox,
@@ -2011,6 +2012,7 @@ final class DoctorReply {
       hostRuntime: readOptional(object, 'hostRuntime', DoctorReplyHostRuntime.fromJson),
       imagePrune: readOptional(object, 'imagePrune', DoctorReplyImagePrune.fromJson),
       imageTotalGb: readOptional(object, 'imageTotalGB', mapOf(readInt)),
+      install: readOptional(object, 'install', DoctorReplyInstall.fromJson),
       notChecked: readField(object, 'notChecked', listOf(readString)),
       ready: readField(object, 'ready', readBool),
       sandbox: readOptional(object, 'sandbox', DoctorReplySandbox.fromJson),
@@ -2064,6 +2066,9 @@ final class DoctorReply {
   /// `imageTotalGB`.
   final Map<String, int>? imageTotalGb;
 
+  /// `install`.
+  final DoctorReplyInstall? install;
+
   /// `notChecked`.
   final List<String> notChecked;
 
@@ -2112,6 +2117,7 @@ final class DoctorReply {
     'hostRuntime': ?hostRuntime,
     'imagePrune': ?imagePrune,
     'imageTotalGB': ?imageTotalGb,
+    'install': ?install,
     'notChecked': notChecked,
     'ready': ready,
     'sandbox': ?sandbox,
@@ -2971,6 +2977,61 @@ final class DoctorReplyImagePrune {
   };
 }
 
+/// `DoctorReplyInstall`.
+final class DoctorReplyInstall {
+  /// Creates the value from its fields.
+  const DoctorReplyInstall({
+    this.missingDaemonBinary,
+    required this.path,
+    this.pathCopies,
+    required this.source,
+    required this.version,
+    required this.warnings,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory DoctorReplyInstall.fromJson(Object? json) {
+    final object = readObject(json);
+    return DoctorReplyInstall(
+      missingDaemonBinary: readOptional(object, 'missingDaemonBinary', readString),
+      path: readField(object, 'path', readString),
+      pathCopies: readOptional(object, 'pathCopies', listOf(readString)),
+      source: readField(object, 'source', readString),
+      version: readField(object, 'version', readString),
+      warnings: readField(object, 'warnings', listOf(readString)),
+    );
+  }
+
+  /// `missingDaemonBinary`.
+  final String? missingDaemonBinary;
+
+  /// `path`.
+  final String path;
+
+  /// `pathCopies`.
+  final List<String>? pathCopies;
+
+  /// `source`.
+  final String source;
+
+  /// `version`.
+  final String version;
+
+  /// `warnings`.
+  final List<String> warnings;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'missingDaemonBinary': ?missingDaemonBinary,
+    'path': path,
+    'pathCopies': ?pathCopies,
+    'source': source,
+    'version': version,
+    'warnings': warnings,
+  };
+}
+
 /// `DoctorReplySandbox`.
 final class DoctorReplySandbox {
   /// Creates the value from its fields.
@@ -3059,6 +3120,7 @@ final class DoctorReplySecurity {
     required this.isolation,
     required this.ok,
     required this.refusedAccounts,
+    this.sharedCacheWritable,
     this.softnetEnabled,
     this.softnetInstalled,
     this.softnetRequired,
@@ -3074,6 +3136,7 @@ final class DoctorReplySecurity {
       isolation: readField(object, 'isolation', DoctorReplySecurityIsolation.fromJson),
       ok: readField(object, 'ok', readBool),
       refusedAccounts: readField(object, 'refusedAccounts', listOf(readString)),
+      sharedCacheWritable: readOptional(object, 'sharedCacheWritable', readBool),
       softnetEnabled: readOptional(object, 'softnetEnabled', readBool),
       softnetInstalled: readOptional(object, 'softnetInstalled', readBool),
       softnetRequired: readOptional(object, 'softnetRequired', readBool),
@@ -3093,6 +3156,9 @@ final class DoctorReplySecurity {
   /// `refusedAccounts`.
   final List<String> refusedAccounts;
 
+  /// `sharedCacheWritable`.
+  final bool? sharedCacheWritable;
+
   /// `softnetEnabled`.
   final bool? softnetEnabled;
 
@@ -3111,6 +3177,7 @@ final class DoctorReplySecurity {
     'isolation': isolation,
     'ok': ok,
     'refusedAccounts': refusedAccounts,
+    'sharedCacheWritable': ?sharedCacheWritable,
     'softnetEnabled': ?softnetEnabled,
     'softnetInstalled': ?softnetInstalled,
     'softnetRequired': ?softnetRequired,
@@ -3125,6 +3192,7 @@ final class DoctorReplySecurityIsolation {
     this.fleetMode,
     required this.overrides,
     required this.runnerSandbox,
+    this.sharedGuestsWithoutRunnerUsers,
     required this.unisolated,
     required this.untrustedDefault,
   });
@@ -3137,6 +3205,7 @@ final class DoctorReplySecurityIsolation {
       fleetMode: readOptional(object, 'fleetMode', readString),
       overrides: readField(object, 'overrides', mapOf(readString)),
       runnerSandbox: readField(object, 'runnerSandbox', readBool),
+      sharedGuestsWithoutRunnerUsers: readOptional(object, 'sharedGuestsWithoutRunnerUsers', listOf(readString)),
       unisolated: readField(object, 'unisolated', listOf(readString)),
       untrustedDefault: readField(object, 'untrustedDefault', readString),
     );
@@ -3151,6 +3220,9 @@ final class DoctorReplySecurityIsolation {
   /// `runnerSandbox`.
   final bool runnerSandbox;
 
+  /// `sharedGuestsWithoutRunnerUsers`.
+  final List<String>? sharedGuestsWithoutRunnerUsers;
+
   /// `unisolated`.
   final List<String> unisolated;
 
@@ -3162,6 +3234,7 @@ final class DoctorReplySecurityIsolation {
     'fleetMode': ?fleetMode,
     'overrides': overrides,
     'runnerSandbox': runnerSandbox,
+    'sharedGuestsWithoutRunnerUsers': ?sharedGuestsWithoutRunnerUsers,
     'unisolated': unisolated,
     'untrustedDefault': untrustedDefault,
   };

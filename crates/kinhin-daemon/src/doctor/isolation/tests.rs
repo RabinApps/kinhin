@@ -219,6 +219,52 @@ fn everything_that_weakens_the_isolation_is_named() {
     }
 }
 
+/// The security of a Mac whose only account is on `forge`.
+fn security_on_a_mac(forge: &str, more: &str) -> DoctorReplySecurity {
+    let account = format!("{{name: team, forge: {forge}, scope: acme/api}}");
+    let more = format!("runtimes: {{default: tart}}\nimage: base\n{more}");
+    let config = crate::doctor::tests::config_with(HostOs::MacOs, &account, &more);
+    security(&config, &IsolationFindings::default(), &healthy().docker)
+}
+
+/// `testSecuritySection`: the cache holds programs that the jobs of others run.
+#[test]
+fn a_cache_that_a_job_can_write_is_named() {
+    let project = |more: &str| format!("projects: [{{pattern: acme/api, {more}}}]");
+    for (more, is_writable) in [
+        ("share_cache: true, isolation: none", true),
+        ("share_cache: true, isolation: shared", false),
+        ("share_cache: true", false),
+        ("isolation: none", false),
+    ] {
+        let found = security_on_a_mac("github", &project(more));
+        assert_eq!(found.shared_cache_writable, Some(is_writable), "{more}");
+        let mut warnings = found.warnings.iter();
+        let is_said = warnings.any(|text| text.starts_with("a project has share_cache on with isolation: none"));
+        assert_eq!(is_said, is_writable, "{more}");
+        assert!(found.ok, "it is advice");
+    }
+}
+
+/// `testIsolationPosture`
+#[test]
+fn accounts_whose_runners_read_each_others_credentials_are_named() {
+    let shared = "runners_per_vm: 2\nisolation: shared";
+    for (forge, more, names) in [
+        ("bitbucket", shared, &["team"][..]),
+        ("github", shared, &[]),
+        ("bitbucket", "runners_per_vm: 1\nisolation: shared", &[]),
+        ("bitbucket", &*format!("{shared}\nrunner_sandbox: true"), &[]),
+    ] {
+        let found = security_on_a_mac(forge, more);
+        let exposed = found.isolation.shared_guests_without_runner_users.unwrap();
+        assert_eq!(exposed, names, "{forge} {more}");
+        let warning = "account 'team' shares VMs between runners (runners_per_vm 2) and its forge does not keep them \
+                       apart: runners in one VM can read each other's credentials";
+        assert_eq!(found.warnings.iter().any(|text| text == warning), !names.is_empty());
+    }
+}
+
 /// The task that `more` describes, on Linux.
 fn problem(os: HostOs, more: &str, sandbox: Option<&[Check]>, docker: Option<&RuntimeHealth>) -> String {
     let config = config(&format!("tasks: [{{name: a, run: ls, {more}}}]"));

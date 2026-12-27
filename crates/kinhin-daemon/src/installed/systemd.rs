@@ -7,18 +7,18 @@ use kinhin_core::executable;
 use kinhin_domain::ShellResult;
 use tokio_util::sync::CancellationToken;
 
-use super::{InstalledDaemon, ServiceError, ServiceHost};
+use super::{InstalledDaemon, ServiceError, ServicePlace};
 
 const UNIT: &str = "kinhin.service";
 /// In seconds. Longer than the daemon takes to let go of its instances.
 const TIME_LIMIT: u64 = 60;
 
 /// `$XDG_CONFIG_HOME/systemd/user`, or `~/.config/systemd/user`.
-pub(super) fn file(host: &ServiceHost) -> PathBuf {
-    let configured = host.xdg_config_home.as_deref().map(Path::new);
+pub(super) fn file(place: ServicePlace<'_>) -> PathBuf {
+    let configured = place.xdg_config_home.map(Path::new);
     let config = configured
         .filter(|folder| folder.has_root())
-        .map_or_else(|| host.home.join(".config"), Path::to_path_buf);
+        .map_or_else(|| place.home.join(".config"), Path::to_path_buf);
     config.join("systemd/user").join(UNIT)
 }
 
@@ -46,6 +46,13 @@ KillMode=process
 WantedBy=default.target
 "#
     ))
+}
+
+/// The program that a unit runs, as [`unit`] writes it. A line that someone else wrote in another way names none.
+pub(super) fn program(unit: &[u8]) -> Option<String> {
+    let mut lines = str::from_utf8(unit).ok()?.lines();
+    let command = lines.find_map(|line| line.strip_prefix("ExecStart=\""))?;
+    Some(command.split_once('"')?.0.replace("%%", "%"))
 }
 
 /// Refuses a path that `ExecStart=` cannot name. A line break would end the line and make the rest of the path settings

@@ -240,6 +240,11 @@ Only the Rust daemon has these. Their types are in [docs/schema/rpc-rust.schema.
   `killedOnLaunch`, `timedOut` or `broken`), `tartBaseImage` (`state`: `known`, `local` or `unknown`) and `container` (`state`: `ready`, `missing` or `broken`; `pools` when the config names some, each with `fits`), each only when the config
   uses it. `imageTotalGB` has the GB of the images for `tart`, `container` and `docker`, and `imagePrune` what `kinhin image prune` could remove. When a runtime could not list its images, both are named in `notChecked`, and what the others said is
   there. `security` has `softnetEnabled`, `softnetRequired` and `softnetInstalled` where jobs run in Tart VMs.
+  `security.sharedCacheWritable` is true when a project has `share_cache` with `isolation: none`, and `security.isolation.sharedGuestsWithoutRunnerUsers` names the accounts whose runners share an instance and can read each other's
+  credentials there. Both are absent in the answer of an older daemon: show them as not checked then.
+- **`install` in `doctor`:** the copy of kinhin that answers: `source` (`deb`, `rpm`, `managed` for the archive, `msi`, `app`, `formula` or `unmanaged`), `path` and `version`. `missingDaemonBinary` is the program of the installed
+  service when it is gone, and `pathCopies` the `kinhin` commands on the daemon's `PATH` when they lead to more than one program. `warnings` says both for the user. It is advice, so `ready` does not depend on it. Unlike Swift's it
+  does not say whether there is a newer version, because `doctor` would have to ask the network: `kinhin update --check` does that. `notChecked` names it when the daemon does not know its own program.
 - **`blockedTasks` in `doctor`:** the tasks that cannot run on this machine, and why. `ready` is false while there is one, or while an account can get no runner.
 - **`toolchainCache` in `doctor`:** the folder with the downloads of `projects` that have `share_cache` (`root`), its size (`totalBytes`), and whether any project uses it
   (`sharedWithRunners`). Only on a Mac whose jobs run in Tart VMs; elsewhere it is absent.

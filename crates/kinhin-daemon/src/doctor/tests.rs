@@ -54,6 +54,18 @@ fn tokens(state: TokenState) -> TokenFindings {
     }
 }
 
+/// A copy of kinhin with these warnings.
+fn copy(warnings: &[&str]) -> DoctorReplyInstall {
+    DoctorReplyInstall {
+        missing_daemon_binary: None,
+        path: "/usr/bin/kinhin".to_owned(),
+        path_copies: None,
+        source: "deb".to_owned(),
+        version: "1.2.3".to_owned(),
+        warnings: warnings.iter().copied().map(str::to_owned).collect(),
+    }
+}
+
 /// A machine on which nothing is in the way.
 pub(super) fn healthy() -> Exam {
     Exam {
@@ -71,6 +83,7 @@ pub(super) fn healthy() -> Exam {
         command_line_tools: None,
         scripts: Vec::new(),
         daemon_task: None,
+        install: Some(copy(&[])),
         docker: DockerFindings {
             is_installed: true,
             health: Some(RuntimeHealth::Ready),
@@ -204,9 +217,9 @@ fn a_webhook_without_its_token_is_not_ready() {
 fn what_is_not_checked_is_named() {
     let names = |os| report(Exam { os, ..healthy() }).not_checked;
     let cache = &["toolchainCache"][..];
-    assert_eq!(names(HostOs::Linux), [NOT_CHECKED, cache].concat());
-    assert_eq!(names(HostOs::Windows), [NOT_CHECKED, cache].concat());
-    assert_eq!(names(HostOs::MacOs), [NOT_CHECKED, cache].concat());
+    assert_eq!(names(HostOs::Linux), cache);
+    assert_eq!(names(HostOs::Windows), cache);
+    assert_eq!(names(HostOs::MacOs), cache);
 
     // Without a config nobody knows which runtimes to ask, nor what a Mac should have.
     let blind = |os| {
@@ -237,8 +250,25 @@ fn what_is_not_checked_is_named() {
         "hostRuntime",
         "toolchainCache",
     ];
-    assert_eq!(blind(HostOs::Linux), [NOT_CHECKED, &usual].concat());
-    assert_eq!(blind(HostOs::MacOs), [NOT_CHECKED, &all_there].concat());
+    assert_eq!(blind(HostOs::Linux), usual);
+    assert_eq!(blind(HostOs::MacOs), all_there);
+}
+
+/// How kinhin was installed is advice: a machine with an old copy too many can still run jobs.
+#[test]
+fn the_copy_of_kinhin_does_not_decide_whether_the_machine_is_ready() {
+    let reply = report(Exam {
+        install: Some(copy(&["more than one kinhin"])),
+        ..healthy()
+    });
+    assert_eq!(reply.install.unwrap().warnings, ["more than one kinhin"]);
+    assert!(reply.ready);
+    let reply = report(Exam {
+        install: None,
+        ..healthy()
+    });
+    assert_eq!((reply.ready, reply.install), (true, None));
+    assert!(reply.not_checked.iter().any(|name| name == "install"));
 }
 
 #[test]
@@ -847,9 +877,7 @@ fn vms_are_looked_at_on_a_mac() {
     };
     let reply = report(exam(HostOs::MacOs, "vm: {cpu: 1, memory_gb: 2}"));
     assert!(row(&reply, "tart").0 && row(&reply, "image").0 && reply.ready);
-    let looked_at = ["softnet", "tart", "tartBaseImage"];
-    let is_named = |part: &&str| reply.not_checked.iter().any(|name| name == part);
-    assert!(!looked_at.iter().any(is_named));
+    assert_eq!(reply.not_checked, [""; 0]);
     assert_eq!(reply.capacity.unwrap().max_concurrent, 2);
     let linux = "vm: {cpu: 2, memory_gb: 4}\nbase_image: 'ghcr.io/cirruslabs/ubuntu:latest'";
     assert_eq!(report(exam(HostOs::MacOs, linux)).capacity.unwrap().max_concurrent, 7);

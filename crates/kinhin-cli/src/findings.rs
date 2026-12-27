@@ -30,6 +30,12 @@ impl Text {
 pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
     let mut text = Text(vec!["kinhin doctor".to_owned()]);
     machine(found, facts, &mut text);
+    if let Some(copy) = &found.install {
+        text.row("install", &format!("{}, {}", copy.source, copy.version));
+        for warning in &copy.warnings {
+            text.more(&format!("⚠ {warning}"));
+        }
+    }
     for check in found.checks.iter().filter(|check| check.id == "clt") {
         text.row("clt", &marked(check));
     }
@@ -88,7 +94,9 @@ pub(crate) fn findings(found: &DoctorReply, facts: &HostFacts) -> String {
         runtimes::base_image(found, &mut text);
     }
     // Swift looks at all of it. A gap must not look like good news.
-    text.row("not checked", &found.not_checked.join(", "));
+    if !found.not_checked.is_empty() {
+        text.row("not checked", &found.not_checked.join(", "));
+    }
     text.0.join("\n")
 }
 
