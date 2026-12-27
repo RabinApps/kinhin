@@ -266,6 +266,31 @@ This answers most of [R5](research/README.md): record at the edges of pure funct
    reported as unstable, not counted as a Rust diff.
 4. Traces hold repository names and labels, so they are opt-in, stay on the machine and are scrubbed before one enters the repository.
 
+### Recording and replaying
+
+`KINHIN_TRACE_DIR=<folder>` in the environment of the Swift daemon makes its engine write `decisions-<id>.jsonl` there, a file for each start. Without it nothing is
+recorded and nothing changes. Only the owner can read a file, and it stops growing at 256 MB. It holds names of accounts, repositories, jobs and labels, and no token
+or config, so it stays on the machine.
+
+A line is `{"v":1,"kind":…,"body":…}`. Dates are seconds since 2001, and what is empty or off is left out.
+
+| Kind | What it holds | Replayed |
+|---|---|---|
+| `plan`, `disk`, `cadence`, `backoff` | The input and the output of the scaling plan, the disk check, the poll interval and the pause after failed starts | From any trace |
+| `queue` | The jobs of each account, the runtime, image and pool each is to run on, and why `strict` refuses it | From the scenarios |
+| `start`, `skip` | Each instance that starts, with its isolation, runners, guards, size and labels, or why a planned one does not | From the scenarios |
+| `retire` | An instance deleted because it has less isolation than its account now needs | No |
+
+- **A trace of a real fleet:** `KINHIN_REPLAY_DIR=<folder> cargo test -p kinhin-plan --test decisions -- --nocapture`.
+- **What every test run compares:** `Tests/Fixtures/decisions/`. `plans.jsonl` has 500 random plans. `engine.jsonl` has 248 first passes of whole engines, with made-up queues for 31
+  configs. `DecisionCorpusTests` fails when Swift no longer decides that, and `cargo test -p kinhin-plan --test decisions` and `cargo test -p kinhin-fleet --test engine decisions` when Rust does not.
+- **After a change on purpose:** `KINHIN_UPDATE_DECISIONS=1 swift test --filter DecisionCorpusTests` records both again.
+- **More of them:** `KINHIN_DECISION_CASES=6000 KINHIN_TRACE_DIR=<folder> swift test --filter testRecordsManyDecisionsWhenAsked`, then replay the folder, and its `engine-passes.txt` with
+  `KINHIN_REPLAY_PASSES=<file>` and the test of `kinhin-fleet`.
+
+Not compared yet: a pass of an engine that already has instances (only its plan), adoption, `retire`, when a runner counts as finished, and a trace of a live fleet. The scenarios for
+a Mac use stand-ins for Tart and `container`. The labels `arm64` and `x64` are left out of them, because Swift names the machine that the test was built for.
+
 **Engine switch.** The service file points at one binary, so the choice is made there: `kinhin daemon` and `kinhin start` read the engine setting before
 taking `daemon.lock` and `exec` the Rust binary when it says `rust`. The process id and service entry stay the same.
 

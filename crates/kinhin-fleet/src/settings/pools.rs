@@ -436,6 +436,9 @@ impl Shares {
         let slots_of = |runtime| pools.on(runtime).find_map(|pool| pool.max);
         let slots = slots_of(RuntimeId::Docker);
         let borrows = config.runtimes.as_ref().is_some_and(|runtimes| runtimes.borrow_idle);
+        // The runners on the machine itself have no part. They count in the total, so with them a Mac has room for more
+        // than its two VMs, whose cap stays.
+        let has_host_runners = config.uses_host();
         let (mut caps, mut total) = (BTreeMap::new(), 0);
         for (runtime, part) in &parts {
             let most = match runtime {
@@ -444,11 +447,15 @@ impl Shares {
                 RuntimeId::Tart => pools.on(RuntimeId::Tart).all(|pool| pool.is_macos).then_some(MACOS_VMS),
                 RuntimeId::AppleContainer | RuntimeId::Host => None,
             };
-            let count = |of: Budget| of.count(smallest(pools, *runtime)).min(most.unwrap_or(i64::MAX));
+            let fitting = |of: Budget| of.count(smallest(pools, *runtime));
+            let count = |of: Budget| fitting(of).min(most.unwrap_or(i64::MAX));
             caps.insert(*runtime, count(*part));
             // Whoever may borrow can grow past its part, and the plan then keeps all of them within the host. VMs only lend.
             let can_grow = borrows && !matches!(runtime, RuntimeId::Tart | RuntimeId::HyperV);
-            total += count(if can_grow { usable } else { *part });
+            total += match runtime {
+                RuntimeId::Tart if has_host_runners => fitting(*part),
+                _ => count(if can_grow { usable } else { *part }),
+            };
         }
         // Without a share of the host it has no limit but its own.
         if let Some(slots) = slots {

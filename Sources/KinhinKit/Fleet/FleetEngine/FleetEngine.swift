@@ -90,6 +90,8 @@ public final class FleetEngine: Sendable {
     let imageUpdates: ImageUpdateRuntime?
     /// Where metrics, traces and log records go (a no-op unless the host process started telemetry).
     let telemetry: Telemetry
+    /// Writes down each decision (`DecisionRecorder`); nil unless asked for.
+    let decisions: DecisionRecorder?
     /// One trace per instance with a lifecycle running (`runLifecycle`), keyed by instance id.
     let jobTraces = Mutex<[String: JobTrace]>([:])
     /// Healing events already counted in `kinhin.healing.actions`.
@@ -334,6 +336,7 @@ public final class FleetEngine: Sendable {
         self.hostUsage = dependencies.hostUsageSampler
         self.imageUpdates = dependencies.imageUpdates.map(ImageUpdateRuntime.init)
         self.telemetry = dependencies.telemetry
+        self.decisions = dependencies.decisions
         self.healing = HealingAgent(
             policy: config.healing, timings: dependencies.healingTimings,
             advisor: dependencies.healingAdvisor ?? NoHealingAdvisor(),

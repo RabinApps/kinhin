@@ -25,11 +25,11 @@ Port the scaling, reconcile and lifecycle engine plus the RPC server and daemon,
 Every RPC method in [01](01-contracts.md) behaves identically. State files are shared with Swift; `FleetAdoption` lets either engine adopt the other's instances. Engine selection: `KINHIN_ENGINE=swift|rust`.
 
 ## Work breakdown
-1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay. Done in `kinhin-plan` with the ported tests, together with poll cadence, start backoff and label matching. Still to do: `SpawnPacer`, trace replay.
-2. Port reconcile and lifecycle against the fake runtime and forge. Exit: scripted scenarios equal Swift. Test: ported reconcile tests.
+1. Port `ScalePlan*` as pure functions. Exit: identical output on all Swift unit-test inputs and on recorded traces. Test: ported `ScalePlan` tests plus trace replay. Done in `kinhin-plan` with the ported tests, together with poll cadence, start backoff and label matching. Trace replay is done too ([how](rust-core.md#recording-and-replaying)). Still to do: `SpawnPacer`.
+2. Port reconcile and lifecycle against the fake runtime and forge. Exit: scripted scenarios equal Swift. Test: ported reconcile tests, and 31 configs whose first pass is compared with Swift's (`crates/kinhin-fleet/tests/engine/decisions.rs`).
 3. Port `FleetStore` and adoption. Exit: Swift-started fleet adopted by Rust and the reverse. Test: round-trip test.
 4. Implement the RPC server and daemon (socket, lock, drain, restart). Exit: contract suite green against the Rust daemon. Test: the suite from [01](01-contracts.md).
-5. **Shadow mode:** Rust computes decisions from the same inputs while Swift acts. Exit: zero diffs over 7 days of traces. Test: diff report in CI nightly.
+5. **Shadow mode:** Rust computes decisions from the same inputs while Swift acts. Exit: zero diffs over 7 days of traces. Test: diff report in CI nightly. The traces and their replay exist; a week of a live fleet is still to be recorded.
 6. **Acting mode** per runtime and account behind the flag. Exit: 7 days of a real fleet with no e2e regressions. Test: `scripts/e2e.sh`, `scripts/hostile.sh`, soak run.
 7. Setup mode and the added RPC methods the Flutter app needs ([rust-core.md](rust-core.md#what-the-flutter-app-adds)); each method lands with the slice that owns its code. Exit: a daemon with no config serves setup and then starts its fleet without a restart. Test: contract suite cases with no config, a bad config and no token.
 8. Port healing and placement; wire telemetry hooks. Exit: parity on healing journals from traces. Test: healing tests.
@@ -51,6 +51,10 @@ Steps 5 and 6 are the cutover for the engine. A diff counts as a bug in Rust unl
 - An idle runner whose labels lack one that the config gives it now is replaced, such as after `placement` was turned on. A job could wait for that label for ever while the old
   runner counts as free. Swift keeps it. A record from Swift or an older build does not name its labels, and counts as good.
 - Host mode also runs on Linux. Swift allows it on a Mac only.
+- No third macOS VM is planned, since macOS runs two. Swift plans it, and shares out the rest of `max_runners` as if it ran.
+- A job goes to the pool that has its labels, and nothing starts for one that no pool can take, also when the only pool with its label is switched off. Swift starts a runner that
+  can never take it ([more](05-runtimes-images.md#suspected-bugs-in-the-swift-runtimes)).
+- A strict Bitbucket account gets no Tart VM and no Apple container, because Rust cannot keep its runner outside of them yet.
 - An account that serves many repositories is refused on the host again when a runner registers, not only when the config loads.
 - Healing never removes Docker images, because it cannot tell kinhin's from the user's. Swift removes any unused one after a yes.
 - After a repair healing looks at the setup and the runtimes anew, and forgets the failed starts of the runtime it installed. Swift judges the repair by what it found before.

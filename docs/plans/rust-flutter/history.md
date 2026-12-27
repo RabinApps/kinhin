@@ -236,3 +236,10 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **The app's Isolation tab no longer says "not checked" for shared guests and the shared toolchain cache.** The Rust daemon now reports both, as the Swift doctor does.
 - *Learned:* the plan still listed methods as missing that had been built days before. Comparing the schema, the daemon and the app's calls showed that only these parts of one answer were open.
 - *Not tried yet:* on a real Mac or Windows PC.
+
+### 2026-12-27: both engines decide the same
+
+- **The Swift engine can write down what it decides, and Rust makes the same decisions again.** 30,000 random scaling plans and 1,860 random first passes of whole engines were
+  compared: which job runs where, with which isolation and runners, and what is refused. What still differs was known and is [listed](06-fleet-engine.md#shadow-cutover-and-rollback).
+- *Found in Rust and fixed:* on a Mac with VMs and a host route, the jobs on the Mac itself took the places of its two VMs, so a large Mac ran two runners where Swift ran five.
+- *Still open:* a trace of a real fleet. The random queues do not have what only days of use bring.

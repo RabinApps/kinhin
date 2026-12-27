@@ -14,6 +14,7 @@ mod claims;
 mod connection;
 mod connector;
 mod control;
+mod decisions;
 mod eta;
 mod failures;
 mod forge;

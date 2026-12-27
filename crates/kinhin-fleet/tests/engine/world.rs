@@ -70,6 +70,8 @@ pub struct Setup {
     pub os: HostOs,
     /// The section for Hyper-V VMs, on a line of its own.
     pub hyperv: &'static str,
+    /// The whole config, instead of all of the above. `os` says for which machine.
+    pub whole: Option<String>,
 }
 
 /// From this many samples on, measuring the machine panics.
@@ -139,7 +141,17 @@ impl Setup {
             has_trial: false,
             os: HostOs::Linux,
             hyperv: "",
+            whole: None,
         }
+    }
+
+    /// This config and nothing else, on a Mac with every runtime or on Linux.
+    pub fn whole(mut self, config: String, os: HostOs, accounts: Vec<(&'static str, &'static str)>) -> Self {
+        if os == HostOs::MacOs {
+            (self.container, self.tart) = ("see the config", "see the config");
+        }
+        self.whole = Some(config);
+        Self { accounts, os, ..self }
     }
 
     /// Idle runners count as done, after the usual time or a short one.
@@ -243,6 +255,7 @@ impl Setup {
         } else {
             (format!("{text}\n{}", self.tart), HostOs::MacOs)
         };
+        let text = self.whole.clone().unwrap_or(text);
         // Only a Mac with Apple silicon runs VMs.
         let arch = if self.tart.is_empty() {
             HostArch::X86_64
@@ -383,6 +396,11 @@ impl Setup {
 }
 
 impl World {
+    /// What the engine was built with.
+    pub fn settings(&self) -> &Settings {
+        &self.parts.settings
+    }
+
     /// The first account's forge.
     pub fn forge(&self) -> &TestForge {
         self.runtime.forges.values().next().unwrap()

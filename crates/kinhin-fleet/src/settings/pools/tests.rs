@@ -496,6 +496,9 @@ fn a_mac_has_room_for_two_macos_vms() {
     assert_eq!(caps(&format!("{both}, borrow_idle: true}}")), (Some(2), Some(1), 4));
     let docker = format!("{DOCKER}runtimes: {{default: docker, budget: {{tart: 0.5}}, borrow_idle: true}}");
     assert_eq!(caps(&docker), (Some(2), Some(2), 6));
+    // Jobs on the machine itself take none of the two places of the VMs.
+    let host = "runtimes: {default: tart, routes: [{pattern: acme/api, runtime: host, consent: true}]}";
+    assert_eq!(caps(host), (Some(2), None, 8));
 
     let full = settings("reserve: {cpu: 64, memory_gb: 1}");
     assert_eq!(
