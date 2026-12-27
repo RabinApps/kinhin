@@ -1,6 +1,6 @@
 # Parity with the Swift product
 
-> **Status:** compared on 2026-12-24, feature by feature, from the source of both.
+> **Status:** compared on 2026-12-24, feature by feature, from the source of both; what was built since is corrected up to 2026-12-27.
 > The replacement does everything the Swift app, daemon and CLI do; only the design of the app differs (Alex, 2026-12-24). This page lists what is missing and who
 > closes it. Remove a row when it is done. The methods that the app needs are in [What the RPC lacks](flutter-design.md#what-the-rpc-lacks).
 
@@ -49,7 +49,7 @@ same way ([how](flutter-architecture.md#the-daemon-on-this-machine)); the packag
 
 ## 4. Isolation and sandboxes
 
-Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Gitea and Forgejo on the machine itself. It refuses a config with a setting for anything else, such as
+Compared on 2026-12-24. The Rust daemon runs jobs in Docker, on a Mac in Tart VMs and Apple containers, on Windows GitHub's in Hyper-V VMs (never yet with a Windows in one), and for GitHub, GitLab, Gitea, Forgejo and Bitbucket on the machine itself. It refuses a config with a setting for anything else, such as
 `projects` with `toolchains` or a cache where there is no Tart, or `container` where that does not run (`Unsupported`), so nothing runs there with less isolation than the file asks for.
 
 ### By feature
@@ -60,15 +60,15 @@ Compared on 2026-12-24. The Rust daemon runs jobs in Docker, and for GitHub, Git
 |---|---|---|---|---|
 | Level of the fleet, each project and route (`isolation:`) | Shown, changed in the file | The same. The YAML editor can change it. Works | Has it, `projects` too | None |
 | Level of each account | Picker on Isolation | The same; also on Accounts and in the setup when strict refuses the account. Works | Has it | Nothing |
-| Runners per VM, and what holds it at 1 | Runtimes and Isolation | The same. Works for the setting | Keeps a strict container at one runner | Tart VMs ([05](05-runtimes-images.md)) |
+| Runners per VM, and what holds it at 1 | Runtimes and Isolation | The same. Works for the setting | Keeps a strict container at one runner. Strict runners share only a macOS VM ([how](05-runtimes-images.md#tart-in-rust)), so far with stand-ins | Try it on a Mac |
 | An account that strict cannot serve | Isolation and the alert on Fleet. The wizard and Accounts say nothing | The same, and the wizard and Accounts say it with the daemon's reason, also before the fleet runs. `shared` stands next to it and is never chosen for the user. It is not offered when a project or route asks for `strict`, or when the app does not know the code. Works | Sends the alert `isolation`, and says why in `strictRefusal` of `forge_probe` and in `doctor`. `isolation_status` names the accounts, each with a code and the reason (`accountRefusals`) | See [what strict refuses](#what-strict-refuses) |
 | Pools that strict refuses: Docker on macOS and Windows, a container pool with Docker inside or with flags that widen it | The alert on Fleet, and `doctor` | The alert, with a button to Isolation | The alert and `doctor` name `docker` and the pool | None |
-| Jobs on the machine itself: consent, badge "unisolated", what a sandbox would block | Add route, Fleet, Runtimes, Isolation, Diagnostics | The same words, and the consent is never ticked for the user. It is `consent: true` on the route in `config.yaml`. On Linux and Windows the consent and its warnings also say that a job can read kinhin's tokens, and use Docker if the user can. Works | Refuses a route without consent, and one with `shared` or `strict`. A strict fleet starts no host runner (alert `host-sandbox`). GitHub, Gitea and Forgejo have host routes, GitLab too unless it is strict. For other forges the refusal names the account, and the app shows it as it is | Nothing in the app |
-| `runner_sandbox` | Shown | Shown | Reads it. Only Linux Tart VMs use it | Tart VMs ([05](05-runtimes-images.md)) |
+| Jobs on the machine itself: consent, badge "unisolated", what a sandbox would block | Add route, Fleet, Runtimes, Isolation, Diagnostics | The same words, and the consent is never ticked for the user. It is `consent: true` on the route in `config.yaml`. On Linux and Windows the consent and its warnings also say that a job can read kinhin's tokens, and use Docker if the user can. Works | Refuses a route without consent, and one with `shared` or `strict`. A strict fleet starts no host runner (alert `host-sandbox`). GitHub, Gitea and Forgejo have host routes, GitLab too unless it is strict, and Bitbucket on macOS and Linux. For other forges the refusal names the account, and the app shows it as it is | Nothing in the app |
+| `runner_sandbox` | Shown | Shown | Uses it, in Linux Tart VMs only | Try it on a Mac |
 | gVisor for strict containers (`docker.runtime_sandbox`) | A switch that cannot be used; it says that there is no such setting, though there is one | The switch shows what the file says, and whether `runsc` is there. Works | Uses it, starts no strict container without `runsc`, and says whether it is there | Nothing |
-| Network of a strict container | `docs/isolation.md` | The same | Firewall for strict Docker, probed from inside. Linux only | Softnet for Tart ([05](05-runtimes-images.md)) |
-| Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Swift's text, for Tart VMs. Refuses `toolchain_cache` without Tart | [05](05-runtimes-images.md) |
-| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux also in the sandbox, once its programs are there. A VM is `unavailable`: a run of it fails, and nothing starts | VMs (R2); the sandbox on a Mac (X6) |
+| Network of a strict container | `docs/isolation.md` | The same | Firewall for strict Docker on Linux and for strict Apple containers, probed from inside; Softnet for strict Tart VMs | A real strict job on a Mac |
+| Toolchain cache: not mounted, a private copy, or writable | Text | The same text | Has it for Tart VMs ([05](05-runtimes-images.md#images-for-single-projects-in-rust)). Refuses `toolchain_cache` without Tart | Try it on a Mac |
+| Where a task runs: VM, Docker, Sandboxed, None with its warning and consent | New Task, the list, the open task | The same words. The badge is the daemon's `place`, and a place that the app does not know is shown by its name. Works | Runs them in Docker and on the machine itself. On Linux and a Mac also in the sandbox, once its programs are there. A VM or an Apple container is `unavailable`: a run of it fails, and nothing starts | Tasks in Tart VMs and Apple containers. No package has them yet |
 | Sandbox engine, profiles, read rules, hosts | Isolation: srt, Node.js, ripgrep | The same, on Linux with bubblewrap and socat. An older daemon: "Not checked". Works on Linux | `isolation_status`, with the command that installs what is missing. On a Mac the app runs it (`install_sandbox`); on Linux it takes root, so the app shows it | A Mac (X6) |
 | Tasks in the sandbox as your own user | Switch; an administrator agrees each time | The switch only when `ping` lists `allow_own_user_sandbox`, else whether it is on. It waits up to six minutes and says that macOS asks; "cancelled" is no error. Not on Linux, where these tasks always run as the own user. Tried with a fake only | Has it (X6, [09](09-macos-helper.md)). Linux needs no consent | Try it on a Mac |
 | Sandbox users: state, command to install or repair | Isolation, New Task, Settings | The same, else "Not checked". Tried with a fake only | `kinhin sandbox setup`, `status`, `uninstall` (X6, [09](09-macos-helper.md)) | Try it on a Mac |
@@ -105,10 +105,8 @@ the user.
 
 The app takes this from the daemon's alert and works it out from the file (`IsolationOverview.refusedServers`, `privateHost`), because the setup has no fleet yet. Tests compare both with the daemon's source.
 
-These differ between the daemons, and the Rust one has to change:
-
-- Swift serves an account on a private server when a route sends its jobs to the machine itself. The Rust daemon refuses it all the same.
-- Swift also refuses, or serves in a container only, a Gitea older than 1.24 or Forgejo older than 15. The Rust daemon does not name these.
+Both daemons serve an account on a private server when a route sends its jobs to the machine itself. Both also refuse, or serve in a container only, a Gitea older than 1.24 or Forgejo
+older than 15; the Rust daemon names it with the code `noOneJobLimit` (`crates/kinhin-fleet/src/refusals.rs`).
 
 ### Methods the app needs
 

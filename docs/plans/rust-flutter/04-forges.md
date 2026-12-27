@@ -1,6 +1,6 @@
 # 04 Forges
 
-> **Phase:** P2 · **Status:** Started: steps 1 and 4, in part · **Blocked by:** 03 · **Blocks:** 06 · **Gate:** feeds G2
+> **Phase:** P2 · **Status:** In progress: every forge is ported. GitHub, Buildkite, Azure DevOps and Bitbucket have only met a mock server · **Blocked by:** 03 · **Blocks:** 06 · **Gate:** feeds G2
 > **Primary sources:** `Sources/KinhinKit/Forges/` (11.8k), `Fleet/GitHubScaleSet/`, `Fleet/FleetForgeRetry.swift`, `docs/forges/`
 > **Destination:** `kinhin-forges`
 
@@ -26,7 +26,7 @@ Port every forge adapter and shared HTTP behavior so job demand, tokens and pipe
 2. Record HTTP fixtures from the Swift tests into a shared fixture folder. Exit: every forge test has a replay fixture. Test: fixture replay run on Swift.
 3. Port GitHub including the scale-set listener, JIT and sessions. Exit: replay fixtures pass. Test: GitHub suite. Classic runners and [scale sets](#scale-sets-in-rust) are ported in `kinhin_forges::github`, in Docker and on the machine itself, tested against a mock server only: no real GitHub was asked.
 4. Port GitLab, Gitea/Forgejo. Exit: replay fixtures pass. Test: per-forge suites. Gitea and Forgejo are ported in `kinhin_forges::gitea`, tested against a mock server and tried by hand against Gitea 1.26.4. Real jobs run with Gitea 1.26.4 and Forgejo 11 and 15 (`scripts/rust/live-test.sh`). GitLab is ported in `kinhin_forges::gitlab` with its registration in Docker, also under `isolation: strict`, and runs real jobs with GitLab CE 19.7.0 and 16.11.10 (`scripts/rust/gitlab-live-test.sh`): [what is left](#the-other-forges-in-rust).
-5. Port Bitbucket, Azure DevOps, Buildkite. Exit: replay fixtures pass. Test: per-forge suites. All three are ported in `kinhin_forges` (`buildkite`, `azure_devops`, `bitbucket`) with their registration in Docker, tested against a mock server only: [what is left](#the-other-forges-in-rust). Bitbucket under `isolation: strict` waits for `kinhin-outside`.
+5. Port Bitbucket, Azure DevOps, Buildkite. Exit: replay fixtures pass. Test: per-forge suites. All three are ported in `kinhin_forges` (`buildkite`, `azure_devops`, `bitbucket`) with their registration in Docker, tested against a mock server only: [what is left](#the-other-forges-in-rust). Bitbucket under `isolation: strict` keeps its runner outside with `kinhin-outside`, on a Mac only so far.
 6. Port caches and token health. Exit: cache hit and miss counts equal Swift on traces. Test: cache parity tests.
 7. Live smoke against the e2e forge setups (`scripts/e2e-forges-setup.sh`). Exit: demand and registration work end to end. Test: e2e forge scripts with `KINHIN_ENGINE=rust`.
 
@@ -48,11 +48,11 @@ Only a real GitHub can show: whether it offers a job again whose message was ack
 
 ## The other forges in Rust
 
-What the Rust engine does not do yet for GitLab, Buildkite, Azure DevOps and Bitbucket. It refuses such a config and names the setting.
+What the Rust engine does not do for GitLab, Buildkite, Azure DevOps and Bitbucket. It refuses these and names the setting or the account.
 
-- Bitbucket under `isolation: strict`: its runner has to run outside the container, which is `kinhin-outside`.
+- Bitbucket under `isolation: strict` on Linux and Windows. On a Mac its runner stays outside the VM or container (`kinhin-outside`), tested with stand-ins ([what is left](isolation-parity.md#what-is-left-of-package-9)).
+  On Linux only a debug build serves it, for a trial ([what is left](isolation-parity.md#what-is-left-of-package-6)).
 - Buildkite and Azure DevOps runners on the machine itself. They cannot run there in Swift either: a host route needs accounts of one repository, and theirs are always a cluster or a pool. The rule is a safeguard, so Rust keeps it and has no host code for them. The others run there ([how](05-runtimes-images.md#host-mode-in-rust)), Bitbucket not on Windows. GitLab's (`gitlab-runner run-single`) takes its token from `CI_SERVER_TOKEN`, so nothing is registered. The process that looks after it removes the runner on the server after the job (`DELETE /api/v4/runners`). The runner hands its environment on to the job, so a job can read the token until then. That is why a strict GitLab account is refused on the host; Swift lets it through.
-- Images. `kinhin-bootstrap` has the scripts that install both agents in a Linux image, and nothing runs them yet ([05](05-runtimes-images.md)). Until then `docker.image` has to be one that Swift baked.
 
 Where Rust differs from Swift:
 

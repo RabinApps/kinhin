@@ -193,12 +193,12 @@ In this order. "Tried here" means on this Linux machine. Sizes: S, M, L.
 |---|---|---|---|---|---|
 | 1 | W1, W4, W5: refusals in the plan. **Done** | S | - | `fleet` | Yes, really |
 | 2 | Task sandbox on Linux: done, and attacked | M | - | `features` | Yes, really |
-| 3 | Doctor sections and `isolation_status`: made (W3). The app client is missing | S | 2 | `app/` | Yes |
+| 3 | Doctor sections and `isolation_status`: made (W3), with the app's client. **Done** | S | 2 | `app/` | Yes |
 | 4 | Host mode for GitLab and Bitbucket. **Done**, with stand-ins only. Buildkite and Azure DevOps cannot have it | M | 1 | `bootstrap`, `runtimes`, `fleet` | Needs accounts |
 | 5 | `docker.disk_gb` and the isolation of `projects`. **Done**. Their images and cache come with Tart, package 8 | M | 1 | `runtimes`, `images`, `fleet` | Yes |
 | 6 | Outside runner on Linux: made and wired, for a trial only. [What is left](#what-is-left-of-package-6) | L | 2 | `outside`, trait in `runtimes`, `fleet`, `cli` | All but Bitbucket |
-| 7 | Mac: task sandbox, users, `kinhin sandbox`: made in Rust. Left: the helper, W2, and a Mac to try it | L | 2 | macOS helper, `features`, `cli` | With stand-ins |
-| 8 | Apple container, then Tart | L | 5 | `runtimes`, `images`, `fleet` | Pure parts |
+| 7 | Mac: task sandbox, users, `kinhin sandbox`: made, with the helper, and its tests passed in a VM with macOS (2026-12-24). Left: W2 | L | 2 | macOS helper, `features`, `cli` | With stand-ins |
+| 8 | Apple container, then Tart: made. Left: [real strict jobs](macos-windows-test-plan.md#59-apple-container-and-tart) | L | 5 | `runtimes`, `images`, `fleet` | Pure parts |
 | 9 | Outside runner on a Mac: made and wired. [What is left](#what-is-left-of-package-9) | L | 6, 8 | `outside`, macOS helper | With stand-ins |
 | 10 | Windows: tasks with `isolation: none`. **Done**, not tried on a real Windows | S | - | `features` | Windows CI |
 

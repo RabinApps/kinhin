@@ -1,6 +1,6 @@
 # 07 Features: tasks, setup, telemetry and the long tail
 
-> **Phase:** P3 · **Status:** Not started · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** feeds G5
+> **Phase:** P3 · **Status:** In progress: every area is built in Rust but `video record`; tries on real machines are [open](rust-open-work.md#5-wave-3-features-config-and-commands) · **Blocked by:** 06 · **Blocks:** 12 · **Gate:** feeds G5
 > **Primary sources:** `Sources/KinhinKit/Tasks/` (5.6k), `Setup/` (4.1k), `Benchmarks/` (3.2k), `Video/` (2.7k), `Telemetry/` (2.3k), `Mobile/` (2.3k), `Workflow/` (1.1k), `Cache/` (0.5k), `Alerting/` (0.4k), `Fleet/Healing/` advisors
 > **Destination:** `kinhin-features` (one module per area)
 

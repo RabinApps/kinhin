@@ -1,6 +1,6 @@
 # 05 Runtimes and images
 
-> **Phase:** P2 · **Status:** Started: steps 1 to 3, the Gitea scripts and host mode, in part · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
+> **Phase:** P2 · **Status:** In progress: Docker, Apple container, Tart, host mode, images and the outside runner are ported; tries on real machines and servers are open · **Blocked by:** 03, 09 · **Blocks:** 06 · **Gate:** feeds G2
 > **Primary sources:** `Sources/KinhinKit/Runtimes/` (13.1k), `Sources/KinhinKit/Images/` (12.9k), `firewall/`, `docs/runtimes.md`
 > **Destination:** `kinhin-runtimes`, `kinhin-images`, `kinhin-bootstrap`, `kinhin-outside`
 
@@ -30,8 +30,8 @@ Trait methods mirror `Runtime`: `health`, `provision`, `await_ready`, `exec_regi
 ## Work breakdown
 1. Define the `Runtime` trait and error types; port `RuntimeHealth`, `InstanceState`. Exit: trait compiles with a fake. Test: fake-provider conformance suite.
 2. Port the shared process runner and CLI wrappers with output parsing. Exit: parsing matches Swift on recorded CLI output. Test: CLI-output fixtures.
-3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. Still to do: the shared toolchain cache and the outside runner, which it refuses, the registry and build caches, and the image queries.
-4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path. The runtime is ported with its pools and `isolation: strict`, and tested with a fake `container` and, with `scripts/rust/container-test.sh`, on a Mac on 2026-12-24 ([what is refused](isolation-parity.md#6-tart-and-apple-container)). Still to do: a real job on a Mac, its images and the Docker caches.
+3. Port Docker. Exit: conformance suite plus e2e on Linux CI. Test: `scripts/e2e.sh` Docker path. The runtime is ported with its strict firewall and passes the conformance suite on a real daemon. The [images](#docker-images-in-rust) are done. Still to do: the shared toolchain cache, which it refuses, and strict Bitbucket, which only a debug build serves ([what is left](isolation-parity.md#what-is-left-of-package-6)).
+4. Port Apple container. Exit: conformance suite plus e2e on a Mac runner. Test: e2e container path. The runtime is ported with its pools and `isolation: strict`, and tested with a fake `container` and, with `scripts/rust/container-test.sh`, on a Mac on 2026-12-24 ([what is refused](isolation-parity.md#6-tart-and-apple-container)). Its images are made, and real `shared` jobs ran on a Mac on 2026-12-25 ([results](macos-windows-test-plan.md#513-results-of-tart-and-apple-container-with-the-rust-engine)). Still to do: a real `strict` job, and the Docker caches, which it refuses.
 5. Port Tart and image preparation. Jobs run in VMs, tested with stand-ins for `tart` and `ssh`; a Mac has run it since ([what is left](#tart-in-rust)) (`ImagePreparer`, baked store, scratch VMs). Exit: baked digest and image selection equal Swift. Test: image parity suite and Tart e2e.
 6. Port host runtime and the guest firewall wrapper. Exit: host runner registers per forge. Test: host e2e per forge. Host mode is ported for Gitea, Forgejo, GitHub and GitLab on macOS, Linux and Windows and for Bitbucket on macOS and Linux, tested with real processes that stand in for the runner, and on Linux with real jobs of a real Gitea (`scripts/rust/live-test.sh`). No runner of GitHub, GitLab or Bitbucket has run a job of a real server this way. `kinhin setup repair host-agent` installs the agent. Buildkite and Azure DevOps cannot run there, in Swift neither ([why](04-forges.md#the-other-forges-in-rust)). Still to do: a real job on macOS and Windows, and the firewall wrapper for the other runtimes.
 7. Port pools, routing, networks, ledger and capacity config. Exit: placement inputs equal Swift on traces. Test: trace comparison.
@@ -104,7 +104,7 @@ What it does otherwise than Swift:
   default macOS image.
 - `toolchains` in an image with macOS are installed with mise, Homebrew, npm and gem, as in Swift. A tool of npm or a gem that `brew:`
   names is installed too, a failed check ends the bake, and Flutter comes without a mounted cache.
-- `image prepare --project` is refused by name. The engine makes those images itself ([below](#images-for-single-projects-in-rust)).
+- `image prepare --project OWNER/NAME` makes the image of one project; the engine also makes those itself ([below](#images-for-single-projects-in-rust)).
 - `prepare` pulls the version of the base that the registry has at that moment and records it. When the registry does not answer it takes the tag, says
   so in the log, and records no version.
 - `image prepare --linux` needs `--from` or `--iso`. Swift also makes a VM without a system. `--from` without a name shows the same menu of images as there.
