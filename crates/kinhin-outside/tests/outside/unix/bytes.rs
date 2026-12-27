@@ -58,7 +58,7 @@ async fn both_outputs_arrive_byte_for_byte() {
             .unwrap(),
         1
     );
-    let quiet = Command::new("/bin/true", [""; 0]);
+    let quiet = Command::new("/bin/sh", ["-c", "exit 0"]);
     assert_eq!(SystemBytes.stream(&quiet, &printed, &cancel).await.unwrap(), 0);
 }
 
