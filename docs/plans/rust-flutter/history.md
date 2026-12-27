@@ -268,3 +268,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **The contract suite's first full run with the Rust daemon on a Mac waited in vain for its fleet** ([PR 356](https://github.com/RabinApps/kinhin/pull/356) had been tried on Linux only). The test setup was
   wrong, not the daemon: the stand-in Tart had no base image, no VM of the default size fits on GitHub's Macs, and the queued jobs asked for a label that no runner has.
 - *Learned:* a wait that runs out has to say what the daemon said. The suite now prints its last status and its log, which showed all three causes.
+
+### 2026-12-27: the core of Kinhin Relay
+
+- **The Rust engine can sign a machine in to Kinhin Relay and hold its connection** ([PR 357](https://github.com/RabinApps/kinhin/pull/357)): the messages, the code to approve in the browser, and a listener that
+  takes runs, renews its token and reconnects. It follows the Swift code of [PR 200](https://github.com/RabinApps/kinhin/pull/200) before that is merged, and is held to the same contract file and 13 transcripts.
+- *Learned:* a message too large for Relay would have been sent again for ever, so what a job says about itself is now cut at 2,000 characters.
+- *Not usable yet:* no account can choose Relay. [What is left](04-forges.md#kinhin-relay-in-rust) comes next; caches and the app wait for PR 200.
+- *Not tried yet:* against a real Relay.
