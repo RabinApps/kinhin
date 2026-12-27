@@ -32,6 +32,40 @@ final class RelayJobListTests: XCTestCase {
         XCTAssertTrue(jobs.hasMore)
     }
 
+    /// The machine contract's `MachineJob` names the end `completedAt` and carries the queue time and run.
+    func testTheContractsFieldsFeedTheETAHistory() throws {
+        let jobs = try XCTUnwrap(
+            list(
+                """
+                {"active":[{"id":9,"name":"build","repo":"acme/web","startedAt":1765000000000}],
+                 "jobs":[{"id":7,"name":"test","workflow":"CI","repo":"acme/api","conclusion":"success",
+                          "runId":42,"runAttempt":2,"queuedAt":1765000000000,
+                          "startedAt":1765000010000,"completedAt":1765000082500},
+                         {"id":6,"name":"e2e","repo":"acme/web","conclusion":"timed_out",
+                          "startedAt":1765000000000,"completedAt":1765000060000},
+                         {"id":5,"name":"docs","repo":"acme/web","conclusion":"failure","completedAt":1765000000000}],
+                 "next":null}
+                """))
+        let entry = jobs.entries[1]
+        XCTAssertEqual(try XCTUnwrap(entry.duration()), 72.5, accuracy: 0.01)
+        XCTAssertEqual(entry.runID, "42")
+        XCTAssertEqual(entry.runAttempt, 2)
+        XCTAssertEqual(entry.queuedAt, Date(timeIntervalSince1970: 1_765_000_000))
+
+        let since = Date(timeIntervalSince1970: 1_764_000_000)
+        let history = jobs.entries.compactMap { RelayForge.finishedJob($0, since: since) }
+        XCTAssertEqual(
+            history.map(\.correlation.jobID), ["7", "6"], "running jobs and jobs without a start are left out")
+        XCTAssertEqual(history[0].correlation.runID, "42")
+        XCTAssertEqual(history[0].correlation.workflow, "CI")
+        XCTAssertEqual(history[0].correlation.enqueuedAt, Date(timeIntervalSince1970: 1_765_000_000))
+        XCTAssertEqual(history[0].outcome.result, .success)
+        XCTAssertEqual(history[1].outcome.result, .timeout)
+        XCTAssertTrue(
+            jobs.entries.compactMap { RelayForge.finishedJob($0, since: Date(timeIntervalSince1970: 1_765_000_070)) }
+                .map(\.correlation.jobID) == ["7"], "jobs that ended before `since` are left out")
+    }
+
     func testAnEmptyWeekAndAnUnreadableReply() {
         XCTAssertEqual(list(#"{"jobs":[],"next":null}"#), RelayJobList(entries: []))
         XCTAssertNil(list("not json"))

@@ -37,7 +37,7 @@ call sends the machine token as `Authorization: Bearer`. A 401 means the token w
 | GET, PUT, DELETE | `/api/machines/me/workspaces[/{id}]` | `kinhin relay workspaces` |
 | PUT | `/api/machines/me/sharing` | `kinhin relay share` |
 | POST | `/api/machines/me/pause`, `/resume` | `kinhin pause` and `resume` |
-| GET | `/api/machines/me/jobs`, `/jobs/{id}`, `/jobs/{id}/failure` | `kinhin relay jobs` |
+| GET | `/api/machines/me/jobs`, `/jobs/{id}`, `/jobs/{id}/failure` | `kinhin relay jobs`; `/jobs?since=…` is also the finished-job history for `kinhin eta rebuild` (`RelayForge+History.swift`) |
 | POST | `/api/machines/me/feedback` | `kinhin relay feedback` |
 | GET (upgrade) | `/api/machines/connect` | The machine socket |
 

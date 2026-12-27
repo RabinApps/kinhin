@@ -19,6 +19,10 @@ public struct RelayJobList: Sendable, Equatable {
         public let url: URL?
         public let startedAt: Date?
         public let finishedAt: Date?
+        /// When GitHub queued the job, and its workflow run, when the server sent them.
+        public var queuedAt: Date? = nil
+        public var runID: String? = nil
+        public var runAttempt: Int? = nil
 
         /// How long it ran (finished jobs) or has run so far (running ones, against `now`).
         public func duration(now: Date = Date()) -> TimeInterval? {
@@ -66,7 +70,17 @@ public struct RelayJobList: Sendable, Equatable {
         return Entry(
             id: id, name: json["name"] as? String ?? "job", workflow: json["workflow"] as? String,
             repo: json["repo"] as? String ?? "", state: state, url: (json["url"] as? String).flatMap(URL.init(string:)),
-            startedAt: started, finishedAt: date(json["finishedAt"]))
+            // The machine contract names it `completedAt`; `finishedAt` is the older spelling.
+            startedAt: started, finishedAt: date(json["completedAt"]) ?? date(json["finishedAt"]),
+            queuedAt: date(json["queuedAt"]), runID: number(json["runId"]).map { String($0) },
+            runAttempt: number(json["runAttempt"]))
+    }
+
+    /// A whole number sent as a JSON number or a numeric string.
+    private static func number(_ value: Any?) -> Int? {
+        if let int = value as? Int { return int }
+        if let double = value as? Double, double.isFinite { return Int(double) }
+        return (value as? String).flatMap(Int.init)
     }
 
     /// Epoch milliseconds or an ISO 8601 string.
