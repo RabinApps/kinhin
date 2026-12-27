@@ -2,11 +2,14 @@
 #![forbid(unsafe_code)]
 
 use std::env;
+use std::ffi::OsString;
+use std::future::Future;
 use std::io::{stdin, stdout};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use kinhin_cli::Process;
-use kinhin_daemon::{HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+use kinhin_daemon::{DaemonSocket, HOST_SUPERVISOR_ARGUMENT, RELAY_ARGUMENT, relay, supervise_host_runner};
 use tokio::runtime::Runtime;
 
 fn main() -> ExitCode {
@@ -37,7 +40,27 @@ fn main() -> ExitCode {
     if let Some(command) = kinhin_cli::OutsideCommand::of(env::args_os()) {
         return ExitCode::from(command.run(Process::current()));
     }
-    run()
+    // The app starts this program again on Windows to reach the daemon.
+    if let Some(socket) = relayed_socket(env::args_os()) {
+        return run(async {
+            relay(
+                Arc::new(DaemonSocket::new(socket)),
+                tokio::io::stdin(),
+                tokio::io::stdout(),
+            )
+            .await;
+            0
+        });
+    }
+    run(kinhin_cli::run(Process::current()))
+}
+
+/// The path of the socket in `kinhin __app-relay PATH`. `None` for any other command.
+fn relayed_socket(mut arguments: impl Iterator<Item = OsString>) -> Option<OsString> {
+    arguments
+        .nth(1)
+        .filter(|argument| argument == RELAY_ARGUMENT)
+        .and_then(|_| arguments.next())
 }
 
 /// `kinhin sandbox detach PROGRAM ARGUMENTS`: becomes that program, without a connection to `launchd`. Only kinhin itself
@@ -58,11 +81,11 @@ fn detach() -> Option<ExitCode> {
     Some(ExitCode::from(NOT_RUN))
 }
 
-/// Makes the one async runtime of the process.
-fn run() -> ExitCode {
+/// Runs `command` in the one async runtime of the process, and returns its exit code.
+fn run(command: impl Future<Output = u8>) -> ExitCode {
     // Only a system that starts no thread any more has none.
     Runtime::new().map_or(ExitCode::FAILURE, |runtime| {
-        let code = runtime.block_on(kinhin_cli::run(Process::current()));
+        let code = runtime.block_on(command);
         // A thread can still wait for a line that nobody will type. The commands have waited for everything else.
         runtime.shutdown_background();
         ExitCode::from(code)

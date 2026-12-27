@@ -115,6 +115,56 @@ fn an_mcp_client_is_answered_while_it_is_there() {
     assert_eq!(server.wait().unwrap().code(), Some(0));
 }
 
+/// The app starts this program on Windows to reach the daemon, before and while there is one.
+#[test]
+fn it_is_also_what_carries_the_calls_of_the_app() {
+    use std::io::{BufRead, BufReader, Write};
+
+    let folder = tempfile::tempdir().unwrap();
+    let socket = folder.path().join("daemon.sock");
+    let mut relay = command(folder.path(), &["__app-relay", socket.to_str().unwrap()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = relay.stdin.take().unwrap();
+    let mut stdout = BufReader::new(relay.stdout.take().unwrap()).lines();
+    let mut ask = |number: u32| {
+        writeln!(stdin, r#"{number} 30000 {{"id":7,"method":"ping"}}"#).unwrap();
+        stdout.next().unwrap().unwrap()
+    };
+    assert_eq!(ask(1), "1 absent");
+
+    let mut daemon = command(folder.path(), &["daemon"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    let mut answer = ask(2);
+    while answer == "2 absent" && start.elapsed() < Duration::from_secs(30) {
+        sleep(Duration::from_millis(100));
+        answer = ask(2);
+    }
+    daemon.kill().unwrap();
+    daemon.wait().unwrap();
+    assert!(answer.starts_with(r#"2 answer {"id":7,"ok":true,"#), "{answer}");
+    assert_eq!(ask(3), "3 absent");
+
+    // The app has gone.
+    drop(stdin);
+    assert!(stdout.next().is_none());
+    assert_eq!(relay.wait().unwrap().code(), Some(0));
+}
+
+/// Without a path there is nothing to reach.
+#[test]
+fn a_relay_needs_a_socket() {
+    let folder = tempfile::tempdir().unwrap();
+    let (code, stdout, _) = kinhin(folder.path(), &["__app-relay"]);
+    assert_eq!((code, stdout.as_str()), (Some(2), ""));
+}
+
 /// Over the socket, or the named pipe on Windows. `e2e.rs` has more, on Unix.
 #[test]
 fn a_daemon_and_its_clients_talk() {

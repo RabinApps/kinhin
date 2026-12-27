@@ -17,9 +17,9 @@ use tokio::time::Instant;
 use crate::support::Daemon;
 
 /// A daemon that reads the request and then sends these parts, `pause` apart. Then it closes.
-struct Rogue {
-    parts: Vec<Vec<u8>>,
-    pause: Duration,
+pub struct Rogue {
+    pub parts: Vec<Vec<u8>>,
+    pub pause: Duration,
 }
 
 impl Rogue {
@@ -53,8 +53,8 @@ impl Connect for Rogue {
 
 /// A connection that breaks at once, for reading and, unless `sends`, for writing.
 #[derive(Clone, Copy)]
-struct Broken {
-    sends: bool,
+pub struct Broken {
+    pub sends: bool,
 }
 
 impl AsyncRead for Broken {
