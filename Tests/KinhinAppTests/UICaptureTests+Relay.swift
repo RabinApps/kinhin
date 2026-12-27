@@ -16,7 +16,7 @@ extension UICaptureTests {
         }
         let relay = backend.model()
         relay.reload()
-        await waitUntil { relay.load == .loaded }
+        await waitUntil("the Relay account loads") { relay.load == .loaded }
         let busy = RelayAccountStatus(
             account: "relay", connected: true, paused: false, pausedBy: nil, queued: 0, running: 1, waiting: 3,
             spilledLastHour: 2, error: nil, oldestWaitingSince: Date().addingTimeInterval(-240))
@@ -26,7 +26,7 @@ extension UICaptureTests {
         holding.state.withLock { $0.holdsSignIn = true }
         let waiting = holding.model()
         waiting.signInHosted()
-        await waitUntil { waiting.showsSignInSheet }
+        await waitUntil("the sign-in code shows") { waiting.showsSignInSheet }
         let selfHost = FakeRelayBackend().model()
         selfHost.startSelfHost()
         return [
