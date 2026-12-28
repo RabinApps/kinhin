@@ -134,10 +134,12 @@ fn downloads(system: &str, machine: &str) -> Guest {
     guest.write_program("bin/curl", CURL);
     let uname = format!("#!/bin/bash\n[ \"$1\" = -s ] && echo {system} || echo {machine}\n");
     guest.write_program("bin/uname", &uname);
-    for name in ["awk", "kill", "sha256sum"] {
+    // Linux has `sha256sum` and macOS `shasum`, a script that looks for its other half where it is itself.
+    for name in ["awk", "kill", "sha256sum", "shasum"] {
         let tool = ["/usr/bin", "/bin"].map(|folder| Path::new(folder).join(name));
         if let Some(tool) = tool.iter().find(|tool| tool.exists()) {
-            symlink(tool, guest.path("bin").join(name)).unwrap();
+            let program = format!("#!/bin/bash\nexec {} \"$@\"\n", tool.display());
+            guest.write_program(&format!("bin/{name}"), &program);
         }
     }
     let digest = Sha256::digest(PROGRAM);
