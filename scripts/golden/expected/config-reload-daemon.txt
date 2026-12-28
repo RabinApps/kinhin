@@ -1,4 +1,9 @@
 $ kinhin config reload
+exit: 2
+--- stderr
+kinhin: the fleet is running (0 instances, 0 with a job); add --yes to reload without a question
+
+$ kinhin config reload --yes
 exit: 0
 --- stdout
-daemon reloaded the config
+daemon reloaded the config; the fleet is still running: 0 instances, 0 with a job

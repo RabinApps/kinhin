@@ -1,0 +1,13 @@
+kinhin eta rebuild — Rebuild the ETA store's history
+
+usage: kinhin eta rebuild [--yes] [--json] [--quiet]
+
+Rebuilds the finished-job timing store from the engine's captured job traces. Use after a config
+change that enables ETA, or to grow the store beyond the engine's live traces.
+
+OPTIONS:
+    --yes        Carry it out (without it, only report what would happen)
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

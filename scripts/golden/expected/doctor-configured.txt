@@ -212,6 +212,16 @@ kinhin doctor
     }
   ],
   "tart_path": "<ROOT>/bin/tart",
+  "vm": {
+    "cpu": 1,
+    "memory_gb": 2
+  },
+  "disk_gb": 1,
+  "reserve": {
+    "cpu": 0,
+    "memory_gb": 0,
+    "disk_gb": 0
+  },
   "min_runners": 0,
   "max_runners": 1,
   "warm_pool": 0,
@@ -221,10 +231,6 @@ kinhin doctor
     "auto": "none",
     "ai": "off",
     "idle_reclaim": "off"
-  },
-  "vm": {
-    "cpu": 1,
-    "memory_gb": 2
   }
 }
 

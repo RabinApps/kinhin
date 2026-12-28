@@ -89,6 +89,34 @@ exit: 0
   "ok": true
 }
 
+$ kinhin eta clear --yes
+exit: 0
+--- stdout
+ETA store history cleared
+
+$ kinhin eta clear --yes --json
+exit: 0
+--- stdout
+{
+  "action": "clear",
+  "message": "ETA store history cleared",
+  "result": "ok"
+}
+
+$ kinhin eta rebuild --yes
+exit: 0
+--- stdout
+nothing to rebuild: ETA is off; set eta.enabled: true in config.yaml to record finished-job timings
+
+$ kinhin eta rebuild --yes --json
+exit: 0
+--- stdout
+{
+  "action": "rebuild",
+  "message": "nothing to rebuild: ETA is off; set eta.enabled: true in config.yaml to record finished-job timings",
+  "result": "nothing"
+}
+
 $ kinhin start
 exit: 0
 --- stdout

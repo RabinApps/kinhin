@@ -1,0 +1,9 @@
+kinhin eta status — Show the ETA store status and queue-clear estimate
+
+usage: kinhin eta status [--json] [--quiet]
+
+OPTIONS:
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.
