@@ -128,3 +128,38 @@ fn a_runner_of_another_server_has_no_sandbox() {
     let refused = case.build(RegistrationGuest::LinuxContainer).err();
     assert_eq!(refused, Some(BootstrapError::SandboxedRelayRunner));
 }
+
+/// `shell/relay.rs` runs it, but only where there is a shell.
+#[test]
+fn a_runner_of_another_server_is_downloaded_checked_and_started() {
+    for (forge, parts) in [
+        (
+            PushedForge::Gitea,
+            [
+                "https://gitea.com/gitea/runner/releases/download/v6.2.1/checksums.txt",
+                r#""labels":["rr-r1:host"]"#,
+                "daemon --once",
+            ],
+        ),
+        (
+            PushedForge::GitLab,
+            [
+                "https://gitlab-runner-downloads.s3.amazonaws.com/v19.7.0/release.sha256",
+                "> .token",
+                "--max-builds 1",
+            ],
+        ),
+    ] {
+        for (guest, state) in [
+            (RegistrationGuest::LinuxContainer, "/var/run/kinhin-relay/pid"),
+            (RegistrationGuest::TartVm, "\"$HOME/.kinhin-relay\"/pid"),
+        ] {
+            let script = relay_of(forge).build(guest).unwrap();
+            let script = script.expose();
+            for part in parts.into_iter().chain([state]) {
+                assert!(script.contains(part), "{part} is not in: {script}");
+            }
+            assert!(!script.contains("{{"), "{script}");
+        }
+    }
+}
