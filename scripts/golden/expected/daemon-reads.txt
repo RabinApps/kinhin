@@ -54,7 +54,7 @@ exit: 0
       ]
     },
     "host": {
-      "memoryTotalGB": 64,
+      "memoryTotalGB": "<memoryTotalGB>",
       "memoryUsedGB": "<memoryUsedGB>"
     },
     "jobCapacity": 1,
@@ -468,3 +468,19 @@ $ kinhin requeue nosuch
 exit: 2
 --- stderr
 kinhin: unknown forge 'nosuch'; available: github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket, or add one in config first
+
+$ kinhin eta status
+exit: 0
+--- stdout
+ETA: off
+
+$ kinhin eta status --json
+exit: 0
+--- stdout
+{
+  "enabled": false,
+  "lookbackDays": 30,
+  "minSamples": 20,
+  "samples": 0,
+  "storeBuilt": false
+}

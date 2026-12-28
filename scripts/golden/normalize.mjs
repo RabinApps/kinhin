@@ -5,7 +5,7 @@ import { hostname } from "node:os";
 import { repo, binary } from "./sandbox.mjs";
 
 /** JSON keys whose values the host or the clock decides, at any depth. */
-const HOST_KEYS = new Set(["logicalCores", "freeDiskGB", "bindingConstraint"]);
+const HOST_KEYS = new Set(["logicalCores", "memoryTotalGB", "freeDiskGB", "bindingConstraint"]);
 const TIME_KEY = /[a-z](At|Since|Until)$|^(date|timestamp)$/;
 
 function scrub(value, keys, key = "") {

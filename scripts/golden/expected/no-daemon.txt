@@ -189,3 +189,79 @@ $ kinhin skip gitea
 exit: 0
 --- stdout
 would skip the queued jobs of 'Gitea' (use --yes to confirm)
+
+$ kinhin eta
+exit: 1
+--- stdout
+no daemon running; kinhin eta works while a daemon is active
+
+$ kinhin eta --json
+exit: 1
+--- stdout
+{
+  "enabled": false,
+  "error": "no daemon running",
+  "storeBuilt": false
+}
+
+$ kinhin eta status
+exit: 1
+--- stdout
+no daemon running; kinhin eta works while a daemon is active
+
+$ kinhin eta status --json
+exit: 1
+--- stdout
+{
+  "enabled": false,
+  "error": "no daemon running",
+  "storeBuilt": false
+}
+
+$ kinhin eta status --quiet
+exit: 1
+
+$ kinhin eta nosuch
+exit: 2
+--- stderr
+kinhin: unknown subcommand 'nosuch' for 'eta'
+available: status, clear, rebuild
+See: kinhin eta --help
+
+$ kinhin eta clear
+exit: 0
+--- stdout
+would clear the ETA store's history (use --yes to confirm)
+
+$ kinhin eta clear --json
+exit: 0
+--- stdout
+{
+  "action": "clear",
+  "message": "use --yes to confirm",
+  "result": "would"
+}
+
+$ kinhin eta clear --yes
+exit: 4
+--- stderr
+kinhin: no daemon running; kinhin eta works while a daemon is active
+
+$ kinhin eta rebuild
+exit: 0
+--- stdout
+would rebuild the ETA store's history from finished-job timings (use --yes to confirm)
+
+$ kinhin eta rebuild --json
+exit: 0
+--- stdout
+{
+  "action": "rebuild",
+  "message": "use --yes to confirm",
+  "result": "would"
+}
+
+$ kinhin eta rebuild --yes
+exit: 4
+--- stderr
+kinhin: no daemon running; kinhin eta works while a daemon is active
