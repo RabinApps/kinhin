@@ -59,7 +59,8 @@ async fn no_runner_starts_until_the_server_holds_it_to_one_job(mode: Mode) {
         assert!(world.logged(&format!("accounts.main on host: isolation: strict refuses this: {why}")));
         assert!(world.alert("spawn-backoff").is_none());
         world.forge().queue(0);
-        world.engine.poll_now();
+        // A list from before can still start another one for the job.
+        world.passes(3).await;
         // It may have ended already, because there is nothing left to do.
         if let Some(name) = world.names().first() {
             world.forge().finish_job(name, true);

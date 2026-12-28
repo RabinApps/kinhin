@@ -186,8 +186,9 @@ async fn what_an_instance_left_behind_is_swept(mode: Mode) {
     world.engine.start().await.unwrap();
     let said = "could not clean up after the instances on appleContainer: a busy network";
     world.until_so("a warning", |_| world.logged(said)).await;
-    // Docker has nothing to do in this fleet.
-    assert!(world.runtime.leftovers.load(Ordering::SeqCst) > 0);
+    // Docker comes after it, and has nothing to do in this fleet.
+    let is_swept = || world.runtime.leftovers.load(Ordering::SeqCst) > 0;
+    world.until_so("a sweep of docker", |_| is_swept()).await;
     assert!(!world.logged("instances on docker"));
     world.stop_clean().await;
 }
