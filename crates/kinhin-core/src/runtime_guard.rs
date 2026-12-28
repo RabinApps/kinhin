@@ -46,10 +46,21 @@ fn is_guarded() -> bool {
     cfg!(debug_assertions) && is_test() && !env::args_os().any(|argument| argument == "--ignored")
 }
 
-/// Whether this is a test, which cargo puts into the folder `deps`, or a program that a test of cargo-nextest started.
+/// Whether this is a test, or a program that a test of cargo-nextest started.
 fn is_test() -> bool {
-    let is_built_as_one = |program: PathBuf| program.parent().is_some_and(|folder| folder.ends_with("deps"));
-    env::current_exe().is_ok_and(is_built_as_one) || env::var_os("NEXTEST").is_some()
+    env::current_exe().is_ok_and(|program| is_built_as_test(&program)) || env::var_os("NEXTEST").is_some()
+}
+
+/// Whether `program` is where cargo puts tests: in the folder `deps`, or with its newer layout in
+/// `build/<crate>/<hash>/out`. What it builds to be used is not run from there.
+fn is_built_as_test(program: &Path) -> bool {
+    let is_called = |level, name| {
+        program
+            .ancestors()
+            .nth(level)
+            .is_some_and(|folder| folder.ends_with(name))
+    };
+    is_called(1, "deps") || (is_called(1, "out") && is_called(4, "build"))
 }
 
 /// What runs in the end.
@@ -98,6 +109,19 @@ mod tests {
         assert_eq!(started(env, &[]), env);
         // Its arguments are not programs.
         assert_eq!(started(Path::new("/bin/ls"), &words("docker")), Path::new("/bin/ls"));
+    }
+
+    #[test]
+    fn a_test_is_known_by_its_folder() {
+        for (program, expected) in [
+            ("/w/target/debug/deps/kinhin_core-1f", true),
+            ("/w/target/debug/build/kinhin-core/1f/out/kinhin_core-1f", true),
+            ("/w/target/debug/kinhin", false),
+            ("/w/out/kinhin", false),
+            ("kinhin", false),
+        ] {
+            assert_eq!(is_built_as_test(Path::new(program)), expected, "{program}");
+        }
     }
 
     #[test]
