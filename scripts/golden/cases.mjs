@@ -122,7 +122,7 @@ export const scenarios = [
       step("config import -", { stdin: "max_runners: lots\n" }),
     ],
   },
-  { name: "config-reload-daemon", daemon: true, steps: steps("config reload") },
+  { name: "config-reload-daemon", daemon: true, steps: steps("config reload", "config reload --yes") },
 
   // MARK: auth
   {
@@ -227,7 +227,9 @@ export const scenarios = [
       "status", "status --json", "status --quiet", "pause", "pause --json", "resume", "resume --json", "stop", "stop --json",
       "stop --quiet", "jobs", "jobs --json", "queue", "queue --json", "queue next 11", "queue clear 11", "pipeline",
       "pipeline --json", "pipelines", "heal", "heal --json", "heal --quiet", "heal approve x", "heal dismiss x",
-      "telemetry", "telemetry --json", "telemetry --quiet", "requeue", "requeue gitea", "skip", "skip gitea"
+      "telemetry", "telemetry --json", "telemetry --quiet", "requeue", "requeue gitea", "skip", "skip gitea",
+      "eta", "eta --json", "eta status", "eta status --json", "eta status --quiet", "eta nosuch",
+      "eta clear", "eta clear --json", "eta clear --yes", "eta rebuild", "eta rebuild --json", "eta rebuild --yes"
     ),
   },
   { name: "start-unconfigured", steps: steps("start", "start --nope") },
@@ -248,7 +250,8 @@ export const scenarios = [
       "status", "status --json", "status --quiet", "jobs", "jobs --running", "jobs --queued", "jobs --json",
       "jobs --forge gitea --json", "jobs --forge nosuch", "queue", "queue --json", "pipeline", "pipeline --json",
       "pipeline kct-busy", "pipeline kct-busy --json", "pipeline nosuch --json", "heal", "heal --json", "heal approve nosuch",
-      "heal dismiss nosuch", "telemetry", "telemetry --json", "requeue gitea", "skip gitea", "requeue nosuch"
+      "heal dismiss nosuch", "telemetry", "telemetry --json", "requeue gitea", "skip gitea", "requeue nosuch",
+      "eta status", "eta status --json"
     ),
     // How full this Mac is, how old the last poll is, and the random ids of healing events.
     keys: ["memoryUsedGB", "queueAgeSeconds"],
@@ -262,7 +265,8 @@ export const scenarios = [
     steps: steps(
       "queue next job-nosuch", "queue next gitea/contract/repo/job-12[kinhin]", "queue next gitea/contract/repo/job-11[kinhin] --at 1",
       "queue --json", "queue clear gitea/contract/repo/job-12[kinhin]", "queue clear job-nosuch",
-      "pause", "pause --json", "resume", "resume --json", "start", "stop --json", "start", "stop", "stop --quiet"
+      "pause", "pause --json", "resume", "resume --json", "eta clear --yes", "eta clear --yes --json",
+      "eta rebuild --yes", "eta rebuild --yes --json", "start", "stop --json", "start", "stop", "stop --quiet"
     ),
   },
 
