@@ -39,6 +39,8 @@ export function makeNormalizer(box, version, { keys = [], replace = [] } = {}) {
     let out = input;
     for (const [from, to] of literals) out = out.replaceAll(from, to).replaceAll(from.replaceAll("/", "\\/"), to);
     out = out
+      // Foundation's own complaints when a Mac has no URL cache for kinhin yet, which the sandbox does not let it make.
+      .replace(/^\S+ \S+ kinhin\[\d+:\d+\] (NetworkStorageDB:|The read-connection to the DB=|DEBUG: there is no SQL cache DB |writeDBwithCachedResponse-ERROR:).*\n/gm, "")
       .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}[:-]\d{2}[:-]\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?/g, "<TIME>")
       .replace(/\b[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\b/gi, "<UUID>")
       .replace(/\b\d{4}-\d{2}-\d{2} \d{2}:\d{2}\b/g, "<TIME>")
