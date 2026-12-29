@@ -680,9 +680,8 @@ async fn a_token_that_cannot_be_stored_or_removed_is_said() {
     let mut world = with_file_store(&service);
     world.answers = format!("{TOKEN}\n");
     printed(&world, &service, &["login", "--token-stdin"]).await;
-    let files = std::fs::read_dir(world.support()).unwrap();
-    let mut files = files.map(|file| file.unwrap().path());
-    let tokens = files.find(|file| file.to_string_lossy().contains("tokens-")).unwrap();
+    // Beside it is its lock, which a folder may list first.
+    let tokens = world.support().join("tokens-com.kinhin.runner.json");
     std::fs::remove_file(&tokens).unwrap();
     std::fs::create_dir(&tokens).unwrap();
     for (arguments, why) in [
