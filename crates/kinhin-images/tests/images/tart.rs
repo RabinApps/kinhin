@@ -150,7 +150,7 @@ impl CommandRunner for FakeMac {
         let reply = self.reply(&line, &input);
         match reply {
             Some(Reply::Ends(result)) => Ok(result),
-            Some(Reply::Hangs | Reply::Missing) => {
+            Some(Reply::Hangs | Reply::Missing | Reply::Does(_)) => {
                 cancel.cancelled().await;
                 Err(CommandError::Cancelled)
             }
