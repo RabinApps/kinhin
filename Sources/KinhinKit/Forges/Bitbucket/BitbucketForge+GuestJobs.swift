@@ -10,7 +10,7 @@ extension BitbucketForge: ForgeWithGuestJobs {
     func guestJobsScript(runners: [String]) -> String {
         var logs: [String] = []
         for (index, runner) in runners.enumerated() {
-            let name = RunnerBootstrap.shellQuote(runner)
+            let name = ShellWord.singleQuoted(runner)
             logs += [
                 "\"$HOME\"/bitbucket-runners/\(name)/runner.log", "/opt/bitbucket-runners/\(name)/runner.log",
                 "/opt/bitbucket-runners/run-\(index + 1)/runner.log",

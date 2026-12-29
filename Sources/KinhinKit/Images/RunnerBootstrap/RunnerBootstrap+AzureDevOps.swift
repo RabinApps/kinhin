@@ -102,32 +102,33 @@ extension RunnerBootstrap {
         template: String, baseDir: String, copy: AgentCopy, ephemeral: Bool = true, extraEnvironment: [String] = [],
         holdBeforeJob: Bool = false
     ) -> String {
-        let exports = (extraEnvironment + capabilities).map { "export \(shellQuote($0))" }.joined(separator: "\n")
+        let exports = (extraEnvironment + capabilities).map { "export \(ShellWord.singleQuoted($0))" }.joined(
+            separator: "\n")
         let run =
             holdBeforeJob
             ? azureHeldRun : ephemeral ? "./run.sh --once < /dev/null || true" : "./run.sh < /dev/null || true"
         let hold = holdBeforeJob ? "\n\(azureHoldSetup)" : ""
         var blocks = ""
         for (index, runner) in runnerNames.enumerated() {
-            let dir = "\(baseDir)/\(shellQuote(runner))"
+            let dir = "\(baseDir)/\(ShellWord.singleQuoted(runner))"
             blocks += """
                 # Azure Pipelines agent \(index + 1) of \(runnerNames.count)
                 mkdir -p \(baseDir)
                 rm -rf \(dir)
                 \(copy.copyLine(template: template, dir: dir))
                 cd \(dir)
-                tok=\(shellQuote(token))
+                tok=\(ShellWord.singleQuoted(token))
                 rc=0
-                VSTS_AGENT_INPUT_TOKEN="$tok" ./config.sh --unattended --url \(shellQuote(organization)) --auth pat \\
-                  --pool \(shellQuote(pool)) --agent \(shellQuote(runner)) --replace --acceptTeeEula \\
+                VSTS_AGENT_INPUT_TOKEN="$tok" ./config.sh --unattended --url \(ShellWord.singleQuoted(organization)) --auth pat \\
+                  --pool \(ShellWord.singleQuoted(pool)) --agent \(ShellWord.singleQuoted(runner)) --replace --acceptTeeEula \\
                   --work "$PWD/_work" > agent.log 2>&1 < /dev/null || rc=$?
                 if [ "$rc" -ne 0 ]; then
-                  echo "error: azure pipelines agent '\(doubleQuoteSafe(runner))' failed to register (config.sh exit $rc):" >&2
+                  echo "error: azure pipelines agent '\(ShellWord.doubleQuoteSafe(runner))' failed to register (config.sh exit $rc):" >&2
                   tail -n 40 agent.log >&2
                   exit 1
                 fi
                 unset tok\(hold)
-                nohup /bin/bash -c \(shellQuote(run)) azure-agent >> agent.log 2>&1 &
+                nohup /bin/bash -c \(ShellWord.singleQuoted(run)) azure-agent >> agent.log 2>&1 &
                 echo $! > agent.pid
 
                 """
@@ -153,7 +154,7 @@ extension RunnerBootstrap {
         runnerUserSudo: Bool = false
     ) -> String {
         let names = capabilities.map { String($0.prefix { $0 != "=" }) }
-        let exports = capabilities.map { "export \(shellQuote($0))" }.joined(separator: "\n")
+        let exports = capabilities.map { "export \(ShellWord.singleQuoted($0))" }.joined(separator: "\n")
         let register =
             "./config.sh --unattended --url \"$1\" --auth pat --pool \"$2\" --agent \"$3\" --replace "
             + "--acceptTeeEula --work \"$PWD/_work\""

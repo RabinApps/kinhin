@@ -33,8 +33,8 @@ final class SandboxLiveTests: XCTestCase {
             name: "live",
             run: """
                 echo inside > made && cat made
-                echo escaped > \(SrtLauncher.quoted(outside.path))
-                cat \(SrtLauncher.quoted(sibling.path))
+                echo escaped > \(ShellWord.singleQuoted(outside.path))
+                cat \(ShellWord.singleQuoted(sibling.path))
                 sleep 30 &
                 echo "$TOKEN"
                 """,
@@ -101,11 +101,11 @@ final class SandboxLiveTests: XCTestCase {
         let task = TaskDefinition(
             name: "live",
             run: """
-                git clone -q \(SrtLauncher.quoted(source.path)) checkout && cd checkout || exit 1
+                git clone -q \(ShellWord.singleQuoted(source.path)) checkout && cd checkout || exit 1
                 git config user.name t && \(git) commit -q --allow-empty -m second || exit 1
                 git log --format=%s
                 echo hook > .git/hooks/pre-commit && echo hook-written
-                echo '[x]' >> \(SrtLauncher.quoted(sourceConfig.path)) && echo source-written
+                echo '[x]' >> \(ShellWord.singleQuoted(sourceConfig.path)) && echo source-written
                 exit 0
                 """,
             isolation: .shared, allowRead: [source.path])

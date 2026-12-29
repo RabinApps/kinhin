@@ -106,9 +106,9 @@ final class GitLabTokenRevocationTests: XCTestCase {
         try Self.hostileStage.write(to: root.appendingPathComponent("stage"), atomically: true, encoding: .utf8)
         let script = RunnerBootstrap.gitlabRegistrationScript(
             instance: "https://git.example.com/", runners: [("kinhin-1", token)],
-            binary: RunnerBootstrap.shellQuote(root.appendingPathComponent("bin/gitlab-runner").path),
-            baseDir: RunnerBootstrap.shellQuote(root.appendingPathComponent("base").path), revokeBeforeJob: true)
-        let q = RunnerBootstrap.shellQuote
+            binary: ShellWord.singleQuoted(root.appendingPathComponent("bin/gitlab-runner").path),
+            baseDir: ShellWord.singleQuoted(root.appendingPathComponent("base").path), revokeBeforeJob: true)
+        let q = ShellWord.singleQuoted
         let wrapped = """
             export KH_ROOT=\(q(root.path)) HOME=\(q(root.path))
             export PATH=\(q(root.appendingPathComponent("bin").path)):/usr/bin:/bin

@@ -114,7 +114,7 @@ final class RunnerUserIsolationTests: XCTestCase {
         XCTAssertFalse(script.contains("--token tok'en$(id)"), "token reached the script unquoted")
         for index in 1...3 {
             XCTAssertTrue(
-                script.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote(token)) > "),
+                script.contains("(umask 077; printf '%s' \(ShellWord.singleQuoted(token)) > "),
                 "token not written under umask 077 for runner \(index)")
         }
 
@@ -274,7 +274,7 @@ final class RunnerUserIsolationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: template) }
         let script = """
             set -euo pipefail
-            HOME=\(RunnerBootstrap.shellQuote(template.path))
+            HOME=\(ShellWord.singleQuoted(template.path))
             PATH=/usr/bin:/bin
             export HOME PATH
             \(RunnerBootstrap.runnerUserPrelude)
@@ -374,11 +374,11 @@ final class RunnerUserIsolationTests: XCTestCase {
         let inner =
             "ACTIONS_RUNNER_INPUT_JITCONFIG=\"$(cat \"$1\")\"; export ACTIONS_RUNNER_INPUT_JITCONFIG; rm -f \"$1\"; "
             + "exec ./run.sh > run.log 2>&1 </dev/null"
-        XCTAssertTrue(block.contains(RunnerBootstrap.shellQuote(inner)), block)
+        XCTAssertTrue(block.contains(ShellWord.singleQuoted(inner)), block)
         XCTAssertFalse(block.contains("--jitconfig"), "the JIT config must not be passed as an argument")
         XCTAssertFalse(block.contains("--jitconfig abc'def"), "config reached the script unquoted")
         XCTAssertTrue(
-            block.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote("abc'def")) > "), block)
+            block.contains("(umask 077; printf '%s' \(ShellWord.singleQuoted("abc'def")) > "), block)
         // The runner user writes the config itself from the SSH user's staging file: nothing privileged touches it.
         XCTAssertTrue(
             block.contains(
@@ -405,7 +405,7 @@ final class RunnerUserIsolationTests: XCTestCase {
         XCTAssertTrue(script.contains("'/opt/gitea-runner/run-2/joblogs'"), "job logs must be created for the streamer")
         XCTAssertTrue(script.contains("kinhin_as kinhin-r2 sh -c '\"$1\" register"), script)
         XCTAssertTrue(script.contains("daemon --config config.yaml"), script)
-        XCTAssertTrue(script.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote(token)) > "), script)
+        XCTAssertTrue(script.contains("(umask 077; printf '%s' \(ShellWord.singleQuoted(token)) > "), script)
         XCTAssertTrue(script.contains("rm -f \"$3\"; exit $rc"), "the Gitea token file must be removed after register")
         XCTAssertFalse(script.contains("--token tok'en$(id)"), "token reached the script unquoted")
     }
@@ -435,7 +435,7 @@ final class RunnerUserIsolationTests: XCTestCase {
 
     /// No secret reaches sudo or runuser: no `kinhin_as` line carries the token or the JIT config, raw or quoted.
     func testNoSecretAppearsOnAnyKinhinAsLine() {
-        let secrets = [token, "abc'def", RunnerBootstrap.shellQuote(token), RunnerBootstrap.shellQuote("abc'def")]
+        let secrets = [token, "abc'def", ShellWord.singleQuoted(token), ShellWord.singleQuoted("abc'def")]
         for script in isolatedScriptsWithSecrets() {
             let lines = kinhinAsLines(script)
             XCTAssertFalse(lines.isEmpty, "no kinhin_as lines in a generated script")

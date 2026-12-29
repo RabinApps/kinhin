@@ -87,7 +87,7 @@ struct SandboxFixture {
         node = bin.appendingPathComponent("node").path
         try Data("#!/bin/sh\nshift\nexec \"$@\"\n".utf8).write(to: URL(fileURLWithPath: node))
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: node)
-        let folder = SrtLauncher.quoted(root.path)
+        let folder = ShellWord.singleQuoted(root.path)
         let script = """
             #!/bin/sh
             cd \(folder) || exit 1

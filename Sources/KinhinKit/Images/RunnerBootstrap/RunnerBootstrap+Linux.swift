@@ -79,7 +79,7 @@ extension RunnerBootstrap {
           echo "an earlier $wanted $wanted_args is still running" >&2
           return 1
         }
-        stop_agent \(([executable] + arguments).map(shellQuote).joined(separator: " "))
+        stop_agent \(([executable] + arguments).map(ShellWord.singleQuoted).joined(separator: " "))
         """
     }
 
@@ -94,8 +94,8 @@ extension RunnerBootstrap {
         let caExport: String
         if let caBundlePath = caBundlePath {
             caExport = """
-                if [ -f \(shellQuote(caBundlePath)) ]; then
-                  cp \(shellQuote(caBundlePath)) /etc/ssl/certs/kinhin-ca.pem 2>/dev/null || true
+                if [ -f \(ShellWord.singleQuoted(caBundlePath)) ]; then
+                  cp \(ShellWord.singleQuoted(caBundlePath)) /etc/ssl/certs/kinhin-ca.pem 2>/dev/null || true
                   export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/kinhin-ca.pem
                   export GIT_SSL_CAINFO=/etc/ssl/certs/kinhin-ca.pem
                   export SSL_CERT_FILE=/etc/ssl/certs/kinhin-ca.pem
@@ -179,9 +179,9 @@ extension RunnerBootstrap {
                 if [ -f .runner ]; then
                   \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
-                \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
-                            --labels \(shellQuote(labelList)) \\
-                            --name \(shellQuote(runnerName)) \\
+                \(githubConfigCommand(token: token)) --url \(ShellWord.singleQuoted(configureURL)) \\
+                            --labels \(ShellWord.singleQuoted(labelList)) \\
+                            --name \(ShellWord.singleQuoted(runnerName)) \\
                             --unattended \\
                             --replace \\
                             \(ephemeralFlag)--work /opt/work-\(index) >/dev/null
@@ -242,10 +242,10 @@ extension RunnerBootstrap {
             let register = giteaRegisterCommand(
                 """
                 "\(agentDirectory)/gitea-runner" register --no-interactive \(ephemeralFlag)\\
-                    --instance \(shellQuote(instance)) \\
+                    --instance \(ShellWord.singleQuoted(instance)) \\
                     --token-file .kinhin-token \\
-                    --labels \(shellQuote(labelList)) \\
-                    --name \(shellQuote(runnerName))
+                    --labels \(ShellWord.singleQuoted(labelList)) \\
+                    --name \(ShellWord.singleQuoted(runnerName))
                 """, ephemeral: ephemeral, oneJobFallback: hideCredential)
             // Under `hideCredential` the daemon starts last (`giteaHiddenStartScript`).
             let start =
@@ -257,7 +257,7 @@ extension RunnerBootstrap {
                 mkdir -p "\(agentDirectory)/run-\(index)"
                 cd "\(agentDirectory)/run-\(index)"
                 \(hideCredential ? "rm -rf .runner\nkinhin_one_job_fallback=0" : "rm -f .runner")
-                (umask 077; printf '%s' \(shellQuote(token)) > .kinhin-token)
+                (umask 077; printf '%s' \(ShellWord.singleQuoted(token)) > .kinhin-token)
                 \(register)
                 rm -f .kinhin-token
                 # Keep a copy of each task's log in joblogs/ as the job runs: the Gitea API has no log, and kinhin
@@ -291,15 +291,15 @@ extension RunnerBootstrap {
     ) -> String {
         let pidSetup =
             pidFile.map {
-                "mkdir -p \(shellQuote(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(shellQuote($0))"
+                "mkdir -p \(ShellWord.singleQuoted(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(ShellWord.singleQuoted($0))"
             } ?? ""
         return """
             set -euo pipefail
             # Containers run as root, which the runner refuses ("Must not run interactively
             # with sudo") unless allowed.
             export RUNNER_ALLOW_RUNASROOT=1
-            mkdir -p \(shellQuote(agentDirectory))
-            cd \(shellQuote(agentDirectory))
+            mkdir -p \(ShellWord.singleQuoted(agentDirectory))
+            cd \(ShellWord.singleQuoted(agentDirectory))
             if [ ! -x ./config.sh ]; then
               cp -a /opt/actions-runner/. . 2>/dev/null || true
             fi

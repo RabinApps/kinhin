@@ -161,7 +161,7 @@ extension ToolchainCatalog {
                 continue
             }
             let version = stack.effectiveVersion(pinned: pinned)
-            let quoted = RunnerBootstrap.shellQuote(version)
+            let quoted = ShellWord.singleQuoted(version)
             // A stack with its own Linux recipe (flutter) swaps the macOS
             // Homebrew/fvm pieces for apt + shell steps on Linux; every other
             // stack contributes the same pieces on both platforms.

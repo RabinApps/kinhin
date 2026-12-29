@@ -104,7 +104,7 @@ final class AzureHoldScriptTests: XCTestCase {
     }
 
     private func registration(_ guest: Guest) -> String {
-        let q = RunnerBootstrap.shellQuote
+        let q = ShellWord.singleQuoted
         return RunnerBootstrap.azureRegistrationScript(
             organization: "https://dev.azure.com/acme", token: "pat", pool: "Pool", runnerNames: ["kinhin-1"],
             capabilities: [], template: q(guest.root.appendingPathComponent("template").path),

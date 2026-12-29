@@ -17,8 +17,8 @@ extension HostRuntime {
             token: token,
             tags: RunnerBootstrap.buildkiteTags(accountLabels: forge.labels, poolLabels: labels),
             runnerNames: FleetEngine.runnerNames(for: name, count: runnerCount),
-            binary: RunnerBootstrap.shellQuote(buildkiteAgentBinary.path),
-            baseDir: RunnerBootstrap.shellQuote(workDirectory(for: name).path), acquireJob: acquireJob)
+            binary: ShellWord.singleQuoted(buildkiteAgentBinary.path),
+            baseDir: ShellWord.singleQuoted(workDirectory(for: name).path), acquireJob: acquireJob)
     }
 
     /// Stops this instance's Buildkite agents that are still connected (a

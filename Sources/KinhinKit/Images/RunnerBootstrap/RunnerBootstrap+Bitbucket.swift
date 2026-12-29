@@ -160,7 +160,7 @@ extension RunnerBootstrap {
         var blocks = ""
         var checks = ""
         for (index, runner) in runners.enumerated() {
-            let dir = "\(baseDir)/\(shellQuote(runner.name))"
+            let dir = "\(baseDir)/\(ShellWord.singleQuoted(runner.name))"
             // The inner script receives the credential file, the runner
             // command and the runtime as arguments ($1..$3), so none of them
             // need quoting inside the single-quoted `bash -c` body.
@@ -168,7 +168,7 @@ extension RunnerBootstrap {
                 # Bitbucket runner \(index + 1) of \(runners.count)
                 mkdir -p \(dir)/work
                 cd \(dir)
-                (umask 077 && printf '%s' \(shellQuote(runner.bundle)) > credentials)
+                (umask 077 && printf '%s' \(ShellWord.singleQuoted(runner.bundle)) > credentials)
                 nohup /bin/bash -c '
                   IFS="|" read -r WORKSPACE_UUID REPOSITORY_UUID RUNNER_UUID OAUTH_CLIENT_ID OAUTH_CLIENT_SECRET < "$1"
                   # Read once, then gone: job steps must not find the client secret on disk.
@@ -183,14 +183,14 @@ extension RunnerBootstrap {
                     --workingDirectory "$PWD/work" --runtime "$runtime"
                   if [ -n "$REPOSITORY_UUID" ]; then set -- "$@" --repositoryUuid "$REPOSITORY_UUID"; fi
                   exec "$@"
-                ' bash \(dir)/credentials \(runnerCommand) \(shellQuote(runtime)) \\
+                ' bash \(dir)/credentials \(runnerCommand) \(ShellWord.singleQuoted(runtime)) \\
                   > runner.log 2>&1 < /dev/null &
                 echo $! > runner.pid
 
                 """
             checks += """
                 if ! kill -0 "$(cat \(dir)/runner.pid)" 2>/dev/null; then
-                  echo "bitbucket runner \(doubleQuoteSafe(runner.name)) exited during start-up:"
+                  echo "bitbucket runner \(ShellWord.doubleQuoteSafe(runner.name)) exited during start-up:"
                   tail -n 20 \(dir)/runner.log
                   failed=1
                 fi
@@ -215,7 +215,7 @@ extension RunnerBootstrap {
         guard let expectedPlatform else { return "" }
         return """
             case "$(uname -s)" in Darwin) KINHIN_GUEST=macos ;; *) KINHIN_GUEST=linux.shell ;; esac
-            if [ "$KINHIN_GUEST" != \(shellQuote(expectedPlatform)) ]; then
+            if [ "$KINHIN_GUEST" != \(ShellWord.singleQuoted(expectedPlatform)) ]; then
               echo "this guest is $KINHIN_GUEST but its Bitbucket runners were created with the \(expectedPlatform) label; add a matching label (for example linux) to the pool or image labels"
               exit 1
             fi
@@ -307,7 +307,7 @@ extension RunnerBootstrap {
         return verifiedDownloadScript(
             url: url, file: file,
             expectedDigestCommand:
-                "echo \(shellQuote(RunnerVersionResolver.pinnedBitbucketRunnerDigests[version] ?? ""))")
+                "echo \(ShellWord.singleQuoted(RunnerVersionResolver.pinnedBitbucketRunnerDigests[version] ?? ""))")
     }
 
     /// Temurin publishes a `<asset>.sha256.txt` sidecar ("<hex>  <asset>",
@@ -316,7 +316,8 @@ extension RunnerBootstrap {
     static func temurinJDKDigestCommand(asset: String, jdkVersion: String) -> String {
         let sidecar =
             "https://github.com/adoptium/temurin\(versionPrefix(jdkVersion))-binaries/releases/download/jdk-\(jdkVersion)/\(asset).sha256.txt"
-        return "curl --proto-redir '=https' --tlsv1.2 -fsSL \(shellQuote(sidecar)) | awk '{print $1}' | head -1"
+        return
+            "curl --proto-redir '=https' --tlsv1.2 -fsSL \(ShellWord.singleQuoted(sidecar)) | awk '{print $1}' | head -1"
     }
 
     /// `platform` is Temurin's arch_os segment, e.g. "aarch64_mac",

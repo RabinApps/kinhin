@@ -99,7 +99,7 @@ final class SandboxUserScriptsTests: XCTestCase {
         let directory = SandboxTaskDirectory(
             root: URL(fileURLWithPath: SandboxUserScripts.runDirectory(me), isDirectory: true))
         let secret = "s3cr3t'; echo injected; '$(id)\n`x`\\end"
-        let taskScript = "cat \(SrtLauncher.quoted(directory.secrets.path))/TOKEN; echo; echo done"
+        let taskScript = "cat \(ShellWord.singleQuoted(directory.secrets.path))/TOKEN; echo; echo done"
         let plan = SrtLauncher.Plan(
             policy: SandboxPolicy(
                 profile: .generic, unreadable: [], readable: [], writable: [], unwritable: [],
@@ -174,7 +174,7 @@ final class SandboxUserScriptsTests: XCTestCase {
             at: work.appendingPathComponent("link.txt"), withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
         let destination = root.appendingPathComponent("out", isDirectory: true)
         let copied = try await VMTaskExecution.collect(
-            matching: ["*", ".git/*"], into: destination, directory: SandboxUserScripts.quoted(work.path)
+            matching: ["*", ".git/*"], into: destination, directory: ShellWord.singleQuoted(work.path)
         ) { script, _ in try await self.bash(script).stdout }
         XCTAssertEqual(copied, ["report.txt"])
         XCTAssertEqual(

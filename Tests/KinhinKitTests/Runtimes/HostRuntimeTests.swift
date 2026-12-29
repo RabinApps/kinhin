@@ -219,7 +219,7 @@ final class HostRuntimeTests: XCTestCase {
             try? FileManager.default.removeItem(at: agentDir)
         }
         let out = agentDir.appendingPathComponent("observed")
-        let quotedOut = RunnerBootstrap.shellQuote(out.path)
+        let quotedOut = ShellWord.singleQuoted(out.path)
         let fake = """
             #!/bin/bash
             case " $* " in

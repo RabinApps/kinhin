@@ -31,15 +31,15 @@ enum ReleaseInstaller {
         // reach curl untouched. The asset is expanded by the shell.
         let base = (release.baseURL ?? "https://github.com/\(release.repository)/releases")
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let latest = RunnerBootstrap.shellQuote("\(base)/latest/download")
+        let latest = ShellWord.singleQuoted("\(base)/latest/download")
         if release.version == ResolvedRelease.latest {
             lines.append("url=\(latest)/${asset}")
         } else {
-            lines.append("url=\(RunnerBootstrap.shellQuote("\(base)/download/\(release.version)"))/${asset}")
+            lines.append("url=\(ShellWord.singleQuoted("\(base)/download/\(release.version)"))/${asset}")
             // The per-job helper substitutes the version at run time, and `latest` has a path of its own.
             if release.version == ToolchainHelperEntry.versionSentinel {
                 lines.append(
-                    "if [ \(RunnerBootstrap.shellQuote(release.version)) = latest ]; then url=\(latest)/${asset}; fi")
+                    "if [ \(ShellWord.singleQuoted(release.version)) = latest ]; then url=\(latest)/${asset}; fi")
             }
         }
         lines.append("tmp=\"$(mktemp -d)\"")

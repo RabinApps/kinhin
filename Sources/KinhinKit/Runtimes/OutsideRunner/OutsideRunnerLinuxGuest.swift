@@ -38,7 +38,7 @@ enum OutsideRunnerLinuxGuest {
           [ -x "$candidate" ] && [ "$candidate" != "$0" ] && { real=$candidate; break; }
         done
         [ -n "$real" ] || { echo "chmod: kinhin found no real chmod" >&2; exit 127; }
-        shares=\(RunnerBootstrap.shellQuote(shares))
+        shares=\(ShellWord.singleQuoted(shares))
         tops=()
         for arg in "$@"; do
           [ -d "$arg" ] || continue
@@ -86,8 +86,8 @@ enum OutsideRunnerLinuxGuest {
         done
         [ -z "$missing" ] || failed "the image lacks$missing, which Atlassian's runner uses in a step: add it to the image"
         sudo -n true 2>/dev/null || failed "the image gives the step's user no sudo without a password"
-        shares=\(RunnerBootstrap.shellQuote(shares))
-        \(mounting)printf '%s' \(RunnerBootstrap.shellQuote(chmodWrapper(shares: shares))) \\
+        shares=\(ShellWord.singleQuoted(shares))
+        \(mounting)printf '%s' \(ShellWord.singleQuoted(chmodWrapper(shares: shares))) \\
           | sudo -n tee \(chmodWrapperPath) >/dev/null && sudo -n /bin/chmod 755 \(chmodWrapperPath) && hash -r \\
           && [ "$(command -v chmod)" = \(chmodWrapperPath) ] \\
           || failed "putting kinhin's chmod for the step's folders in the guest failed"
@@ -95,7 +95,7 @@ enum OutsideRunnerLinuxGuest {
           probe="$shares/build/.kinhin-write-$$"
           { : >"$probe" && rm -f "$probe"; } 2>/dev/null || failed "the step's build folder cannot be written in the VM"
         fi
-        line=\(RunnerBootstrap.shellQuote(zshenvLine))
+        line=\(ShellWord.singleQuoted(zshenvLine))
         if [ -d /etc/zsh ] && ! grep -qsxF "$line" /etc/zsh/zshenv; then
           printf '%s\\n' "$line" | sudo -n tee -a /etc/zsh/zshenv >/dev/null \\
             || failed "pointing zsh at /etc/zshenv failed"

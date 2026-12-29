@@ -70,11 +70,11 @@ extension RunnerBootstrap {
                   fi
                   $kinhin_sudo dscl . -create /Groups/\(name)
                   $kinhin_sudo dscl . -create /Groups/\(name) PrimaryGroupID \(id)
-                  $kinhin_sudo dscl . -create /Groups/\(name) RealName \(shellQuote("kinhin runner \(user.index)"))
+                  $kinhin_sudo dscl . -create /Groups/\(name) RealName \(ShellWord.singleQuoted("kinhin runner \(user.index)"))
                 fi
                 $kinhin_sudo dscl . -create /Users/\(name)
                 $kinhin_sudo dscl . -create /Users/\(name) UserShell /bin/bash
-                $kinhin_sudo dscl . -create /Users/\(name) RealName \(shellQuote("kinhin runner \(user.index)"))
+                $kinhin_sudo dscl . -create /Users/\(name) RealName \(ShellWord.singleQuoted("kinhin runner \(user.index)"))
                 $kinhin_sudo dscl . -create /Users/\(name) UniqueID \(id)
                 $kinhin_sudo dscl . -create /Users/\(name) PrimaryGroupID \(id)
                 $kinhin_sudo dscl . -create /Users/\(name) NFSHomeDirectory /Users/\(name)
@@ -130,12 +130,12 @@ extension RunnerBootstrap {
                   && kinhin_as \(name) security list-keychains -d user -s "$kinhin_keychain" \\
                   && kinhin_as \(name) security default-keychain -d user -s "$kinhin_keychain" \\
                   && kinhin_as \(name) security default-keychain -d user >/dev/null 2>&1; }; then
-                  echo \(shellQuote(warning)) >&2
+                  echo \(ShellWord.singleQuoted(warning)) >&2
                 fi
               fi
               if $kinhin_sudo test -f "$kinhin_keychain" \\
                 && ! kinhin_as \(name) security unlock-keychain -p "" "$kinhin_keychain"; then
-                echo \(shellQuote(warning)) >&2
+                echo \(ShellWord.singleQuoted(warning)) >&2
               fi
             fi
             """
@@ -165,10 +165,10 @@ extension RunnerBootstrap {
             if [ "$(uname -s)" != Linux ]; then
               kinhin_uid="$(id -u \(name))"
               if ! $kinhin_sudo launchctl print "user/$kinhin_uid/\(label)" >/dev/null 2>&1; then
-                if ! { $kinhin_sudo sh -c 'printf "%s" "$1" > "$2"' sh \(shellQuote(definition)) \(plist) \\
+                if ! { $kinhin_sudo sh -c 'printf "%s" "$1" > "$2"' sh \(ShellWord.singleQuoted(definition)) \(plist) \\
                   && $kinhin_sudo chmod 0644 \(plist) \\
                   && $kinhin_sudo launchctl bootstrap "user/$kinhin_uid" \(plist); }; then
-                  echo \(shellQuote(warning)) >&2
+                  echo \(ShellWord.singleQuoted(warning)) >&2
                 fi
               fi
             fi
@@ -331,8 +331,8 @@ extension RunnerBootstrap {
         let write = "umask 077; rm -f \"$1\" && cat > \"$1\""
         return """
             rm -f \(stage)
-            (umask 077; printf '%s' \(shellQuote(value)) > \(stage))
-            if ! kinhin_as \(user.name) sh -c \(shellQuote(write)) sh \(path) < \(stage); then rm -f \(stage); exit 1; fi
+            (umask 077; printf '%s' \(ShellWord.singleQuoted(value)) > \(stage))
+            if ! kinhin_as \(user.name) sh -c \(ShellWord.singleQuoted(write)) sh \(path) < \(stage); then rm -f \(stage); exit 1; fi
             rm -f \(stage)
             """
     }

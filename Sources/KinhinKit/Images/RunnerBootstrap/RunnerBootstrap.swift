@@ -30,25 +30,6 @@ enum RunnerBootstrap {
         }
     }
 
-    /// POSIX single-quote escaping for values interpolated into the scripts
-    /// below (config-supplied URLs, names and labels, and the token). A value
-    /// with a quote, space or `$(…)` stays one literal argument.
-    static func shellQuote(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-
-    /// `value` for use inside a double-quoted shell string (an `echo "…"` message): `$`, a backtick, `"` and `\`
-    /// are escaped so nothing in it expands. Single quotes do not protect a value there, so `shellQuote` is not
-    /// enough inside double quotes.
-    static func doubleQuoteSafe(_ value: String) -> String {
-        var out = ""
-        for character in value {
-            if "\\\"$`".contains(character) { out.append("\\") }
-            out.append(character)
-        }
-        return out
-    }
-
     /// Start one runner using an already-generated scale-set JIT config.
     /// The config is secret material: it is shell-quoted so it never becomes executable syntax, and it reaches
     /// `run.sh` through an owner-only file and its environment (`jitSingleStartScript`), never its arguments.
@@ -116,13 +97,13 @@ enum RunnerBootstrap {
         }
         let pidSetup =
             pidFile.map {
-                "mkdir -p \(shellQuote(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(shellQuote($0))"
+                "mkdir -p \(ShellWord.singleQuoted(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(ShellWord.singleQuoted($0))"
             } ?? ""
         let caEnvExports: String
         if let caBundlePath = caBundlePath {
             caEnvExports = """
-                if [ -f \(shellQuote(caBundlePath)) ]; then
-                  cp \(shellQuote(caBundlePath)) /etc/ssl/certs/kinhin-ca.pem 2>/dev/null || true
+                if [ -f \(ShellWord.singleQuoted(caBundlePath)) ]; then
+                  cp \(ShellWord.singleQuoted(caBundlePath)) /etc/ssl/certs/kinhin-ca.pem 2>/dev/null || true
                   export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/kinhin-ca.pem
                   export GIT_SSL_CAINFO=/etc/ssl/certs/kinhin-ca.pem
                   export SSL_CERT_FILE=/etc/ssl/certs/kinhin-ca.pem
@@ -170,8 +151,8 @@ enum RunnerBootstrap {
     /// `jitConfigFileRunBody` hands it to `run.sh`. `$!` afterwards is `run.sh`'s pid (`nohup` and `sh` `exec` it).
     static func jitSingleStartScript(encodedJitConfig: String) -> String {
         """
-        (umask 077; rm -f \(jitConfigFileName) && printf '%s' \(shellQuote(encodedJitConfig)) > \(jitConfigFileName))
-        nohup sh -c \(shellQuote(jitConfigFileRunBody)) sh \(jitConfigFileName) >/dev/null 2>&1 </dev/null &
+        (umask 077; rm -f \(jitConfigFileName) && printf '%s' \(ShellWord.singleQuoted(encodedJitConfig)) > \(jitConfigFileName))
+        nohup sh -c \(ShellWord.singleQuoted(jitConfigFileRunBody)) sh \(jitConfigFileName) >/dev/null 2>&1 </dev/null &
         """
     }
 
@@ -179,7 +160,8 @@ enum RunnerBootstrap {
     /// `"$HOME"/` (a quoted `~` is never expanded, so `'~/x'` names a
     /// directory literally called `~`).
     static func guestPathWord(_ path: String) -> String {
-        path.hasPrefix("~/") ? "\"$HOME\"/" + shellQuote(String(path.dropFirst(2))) : shellQuote(path)
+        path.hasPrefix("~/")
+            ? "\"$HOME\"/" + ShellWord.singleQuoted(String(path.dropFirst(2))) : ShellWord.singleQuoted(path)
     }
 
     /// Installer for the GitHub Actions runner on macOS (called by
@@ -242,7 +224,7 @@ enum RunnerBootstrap {
     /// Decodes the xz file `from` into the executable `to` with macOS's own `compression_tool` (stock macOS has no
     /// `xz`), removing the compressed file.
     static func macOSXZDecodeScript(from: String, to: String) -> String {
-        "/usr/bin/compression_tool -decode -a lzma -i \(shellQuote(from)) -o \(shellQuote(to)) && rm -f \(shellQuote(from)) && chmod +x \(shellQuote(to))"
+        "/usr/bin/compression_tool -decode -a lzma -i \(ShellWord.singleQuoted(from)) -o \(ShellWord.singleQuoted(to)) && rm -f \(ShellWord.singleQuoted(from)) && chmod +x \(ShellWord.singleQuoted(to))"
     }
 
     /// `./config.sh` with the registration token in its environment for that one command: `config.sh` reads
@@ -251,7 +233,7 @@ enum RunnerBootstrap {
     /// scripts reach the guest on standard input, so the assignment is in no argv either. The environment of
     /// `config.sh` is still readable by its own user while it registers.
     static func githubConfigCommand(token: String) -> String {
-        "ACTIONS_RUNNER_INPUT_TOKEN=\(shellQuote(token)) ./config.sh"
+        "ACTIONS_RUNNER_INPUT_TOKEN=\(ShellWord.singleQuoted(token)) ./config.sh"
     }
 
     /// Register and start `runnerCount` runner processes in the VM. GitHub's
@@ -289,9 +271,9 @@ enum RunnerBootstrap {
                 if [ -f .runner ]; then
                   \(githubConfigCommand(token: token)) remove >/dev/null 2>&1 || true
                 fi
-                \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
-                            --labels \(shellQuote(labelList)) \\
-                            --name \(shellQuote(name)) \\
+                \(githubConfigCommand(token: token)) --url \(ShellWord.singleQuoted(configureURL)) \\
+                            --labels \(ShellWord.singleQuoted(labelList)) \\
+                            --name \(ShellWord.singleQuoted(name)) \\
                             --unattended \\
                             --replace \\
                             \(ephemeralFlag)--work _work >/dev/null
@@ -351,9 +333,9 @@ enum RunnerBootstrap {
                 \(slotRegistrationScript(
                     index: index, runnerName: runnerName,
                     register: """
-                        \(githubConfigCommand(token: token)) --url \(shellQuote(configureURL)) \\
-                                    --labels \(shellQuote(labelList)) \\
-                                    --name \(shellQuote(runnerName)) \\
+                        \(githubConfigCommand(token: token)) --url \(ShellWord.singleQuoted(configureURL)) \\
+                                    --labels \(ShellWord.singleQuoted(labelList)) \\
+                                    --name \(ShellWord.singleQuoted(runnerName)) \\
                                     --unattended \\
                                     --replace \\
                                     \(ephemeralFlag)--work _work-\(index) >/dev/null
@@ -396,5 +378,4 @@ enum RunnerBootstrap {
             instance: instance, token: token, labels: labels, name: name, runnerCount: runnerCount,
             agentDirectory: "$HOME/gitea-runner", isolatedUsers: isolatedUsers, runnerUserSudo: runnerUserSudo)
     }
-
 }

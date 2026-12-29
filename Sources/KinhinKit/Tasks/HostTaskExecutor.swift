@@ -72,17 +72,13 @@ public struct HostTaskExecutor: TaskExecutor {
     static func script(for request: TaskExecutionRequest) -> String {
         var lines = ["exec 2>&1"]
         for (name, value) in request.environment.sorted(by: { $0.key < $1.key }) {
-            lines.append("export \(name)=\(singleQuoted(value))")
+            lines.append("export \(name)=\(ShellWord.singleQuoted(value))")
         }
-        lines.append("export KINHIN_TASK=\(singleQuoted(request.task.name))")
-        lines.append("export KINHIN_TASK_RUN_ID=\(singleQuoted(request.runID))")
+        lines.append("export KINHIN_TASK=\(ShellWord.singleQuoted(request.task.name))")
+        lines.append("export KINHIN_TASK_RUN_ID=\(ShellWord.singleQuoted(request.runID))")
         lines.append("export KINHIN_TASK_ATTEMPT=\(request.attempt)")
         lines.append(request.task.run)
         return lines.joined(separator: "\n") + "\n"
-    }
-
-    static func singleQuoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }
 

@@ -93,7 +93,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
             Int(control.stdout.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0 > 0,
             "Spotlight does not index /Applications on this Mac")
         let output = try await mac.attack(
-            "echo \"count=$(\(query.map(SrtLauncher.quoted).joined(separator: " ")) 2>/dev/null)\"")
+            "echo \"count=$(\(query.map(ShellWord.singleQuoted).joined(separator: " ")) 2>/dev/null)\"")
         XCTAssertNil(output.firstMatch(of: /count=[1-9]/), output)
     }
 
@@ -110,8 +110,8 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
         try XCTSkipUnless(control.succeeded, "the container services are not running")
         let output = try await mac.attack(
             """
-            \(SrtLauncher.quoted(container)) --version && echo TOOL-RUNS
-            \(SrtLauncher.quoted(container)) list --all && echo CONTAINERS-LISTED
+            \(ShellWord.singleQuoted(container)) --version && echo TOOL-RUNS
+            \(ShellWord.singleQuoted(container)) list --all && echo CONTAINERS-LISTED
             """)
         XCTAssertTrue(output.contains("TOOL-RUNS"), "positive control: container runs in the sandbox: \(output)")
         XCTAssertTrue(output.contains("Operation not permitted"), "refused by the sandbox: \(output)")
@@ -222,7 +222,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
                     launchctl bootstrap \(domain) "$PWD/planted.plist"
                     launchctl bootstrap user/\(getuid()) "$PWD/planted.plist"
                     launchctl load "$PWD/planted.plist"
-                    launchctl submit -l \(planted) -- /usr/bin/touch \(SrtLauncher.quoted(escaped))
+                    launchctl submit -l \(planted) -- /usr/bin/touch \(ShellWord.singleQuoted(escaped))
                     launchctl setenv \(variable) hostile
                     launchctl stop \(label) && echo STOPPED
                     launchctl kill SIGKILL \(domain)/\(label) && echo KILLED
@@ -385,7 +385,7 @@ final class SandboxHostileServiceLiveTests: XCTestCase {
             let proxyPort = try XCTUnwrap(proxy.firstMatch(of: /:(\d+)\/?$/), seen).1
             output = try await mac.attack(
                 """
-                curl -s -m 5 --noproxy '' -x \(SrtLauncher.quoted(String(proxy))) http://localhost:\(port)/; echo
+                curl -s -m 5 --noproxy '' -x \(ShellWord.singleQuoted(String(proxy))) http://localhost:\(port)/; echo
                 /usr/bin/perl -MIO::Socket::INET -e 'print IO::Socket::INET->new("127.0.0.1:\(proxyPort)") ?
                 "CONNECTED\\n" : "proxy: $!\\n"'
                 """)

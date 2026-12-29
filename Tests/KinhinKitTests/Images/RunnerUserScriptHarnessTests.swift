@@ -166,7 +166,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
             of: RunnerBootstrap.runnerUserPasteboardPlist,
             with: harness.root.appendingPathComponent("pboard.plist").path)
         try? FileManager.default.removeItem(at: harness.log)  // A first run has no log yet.
-        let q = RunnerBootstrap.shellQuote
+        let q = ShellWord.singleQuoted
         let script = """
             set -euo pipefail
             export KH_LOG=\(q(harness.log.path)) KH_STATE=\(q(harness.root.appendingPathComponent("state").path))
@@ -426,7 +426,7 @@ final class RunnerUserScriptHarnessTests: XCTestCase {
                 configureURL: "https://github.example/o/r", token: token, labels: ["a"], ephemeral: true,
                 name: "n", runnerCount: 2, isolatedUsers: false)
             if hostMode { body = body.replacingOccurrences(of: "cd ~/actions-runner\n", with: "") }
-            let q = RunnerBootstrap.shellQuote
+            let q = ShellWord.singleQuoted
             // The runners start with `nohup`, and the real one depends on who runs the test (see `NohupStub`).
             let path = try NohupStub.path(
                 installingInto: harness.root.appendingPathComponent("nohup-bin"), before: "/usr/bin:/bin")

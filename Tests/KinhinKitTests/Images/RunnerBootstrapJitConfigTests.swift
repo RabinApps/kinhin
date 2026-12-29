@@ -23,7 +23,7 @@ final class RunnerBootstrapJitConfigTests: XCTestCase {
             XCTAssertTrue(script.contains("(umask 077; rm -f .kinhin-jitconfig && printf '%s' "), script)
             XCTAssertTrue(
                 script.contains(
-                    "nohup sh -c \(RunnerBootstrap.shellQuote(RunnerBootstrap.jitConfigFileRunBody)) sh .kinhin-jitconfig"
+                    "nohup sh -c \(ShellWord.singleQuoted(RunnerBootstrap.jitConfigFileRunBody)) sh .kinhin-jitconfig"
                 ),
                 script)
             try assertBashParses(script)
@@ -101,7 +101,7 @@ final class RunnerBootstrapJitConfigTests: XCTestCase {
                   printf 'argc=%s\\n' "$#"
                   printf 'env=%s\\n' "$ACTIONS_RUNNER_INPUT_JITCONFIG"
                   if [ -e .kinhin-jitconfig ]; then echo file=present; else echo file=gone; fi
-                } > \(RunnerBootstrap.shellQuote(observed.path))
+                } > \(ShellWord.singleQuoted(observed.path))
                 exec sleep 30
                 """, to: agent.appendingPathComponent("run.sh"))
             try write("#!/bin/bash\nexit 0\n", to: agent.appendingPathComponent("config.sh"))

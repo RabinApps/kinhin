@@ -16,7 +16,7 @@ extension HostRuntime {
     ) -> String {
         let count = max(1, runnerCount)
         let workDir = workDirectory(for: name)
-        let bin = RunnerBootstrap.shellQuote(giteaRunnerBinary.path)
+        let bin = ShellWord.singleQuoted(giteaRunnerBinary.path)
         let labelList = Self.hostLabels(labels).joined(separator: ",")
         // Every runner registers before any daemon starts: a started daemon runs job code as this same Mac user, which
         // could read a later runner's token file while it registers. `register` reads the token with `--token-file`
@@ -27,21 +27,21 @@ extension HostRuntime {
         for index in 1...count {
             let runnerName = count == 1 ? name : "\(name)-r\(index)"
             let dir = workDir.appendingPathComponent("gitea-\(index)", isDirectory: true)
-            let quotedDir = RunnerBootstrap.shellQuote(dir.path)
-            let quotedWork = RunnerBootstrap.shellQuote(dir.appendingPathComponent("work").path)
+            let quotedDir = ShellWord.singleQuoted(dir.path)
+            let quotedWork = ShellWord.singleQuoted(dir.appendingPathComponent("work").path)
             registrations += """
                 # Gitea runner \(index) of \(count)
                 mkdir -p \(quotedDir)
                 cd \(quotedDir)
                 printf 'host:\\n  workdir_parent: %s\\n' \(quotedWork) > config.yaml
                 rm -f .runner
-                (umask 077; rm -f .kinhin-token && printf '%s' \(RunnerBootstrap.shellQuote(token)) > .kinhin-token)
+                (umask 077; rm -f .kinhin-token && printf '%s' \(ShellWord.singleQuoted(token)) > .kinhin-token)
                 kinhin_rc=0
                 \(bin) -c config.yaml register --no-interactive \\
-                  --instance \(RunnerBootstrap.shellQuote(instance)) \\
+                  --instance \(ShellWord.singleQuoted(instance)) \\
                   --token-file .kinhin-token \\
-                  --name \(RunnerBootstrap.shellQuote(runnerName)) \\
-                  --labels \(RunnerBootstrap.shellQuote(labelList)) >/dev/null || kinhin_rc=$?
+                  --name \(ShellWord.singleQuoted(runnerName)) \\
+                  --labels \(ShellWord.singleQuoted(labelList)) >/dev/null || kinhin_rc=$?
                 rm -f .kinhin-token
                 if [ "$kinhin_rc" -ne 0 ]; then exit "$kinhin_rc"; fi
 
@@ -82,7 +82,7 @@ extension HostRuntime {
         let entries = (try? FileManager.default.contentsOfDirectory(atPath: workDir.path)) ?? []
         guard entries.contains(where: { $0.hasPrefix("gitea-") }) else { return }
         let script = """
-            for f in \(RunnerBootstrap.shellQuote(workDir.path))/gitea-*/daemon.pid; do
+            for f in \(ShellWord.singleQuoted(workDir.path))/gitea-*/daemon.pid; do
               [ -f "$f" ] || continue
               pid="$(cat "$f")"
               if ps -p "$pid" -o command= | grep -q 'gitea-runner.* daemon'; then kill "$pid" || true; fi

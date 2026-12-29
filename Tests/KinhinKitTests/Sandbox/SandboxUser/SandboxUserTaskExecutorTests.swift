@@ -163,7 +163,7 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         let first = try XCTUnwrap(pool.accounts.first)
         shell.scriptedResponses.append(
             ScriptedResponse(
-                whenContains: "\(SandboxUserScripts.quoted(first.home)) -mindepth 1 -delete",
+                whenContains: "\(ShellWord.singleQuoted(first.home)) -mindepth 1 -delete",
                 ShellResult(exitCode: 95, stdout: "", stderr: "left behind")))
         let execution = try await executor().start(request())
         _ = try await execution.wait()

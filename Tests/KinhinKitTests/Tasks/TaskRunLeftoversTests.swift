@@ -119,7 +119,7 @@ final class TaskRunLeftoversTests: XCTestCase {
             }
         }
         // The sandbox user's work directory by its path, and the guest's below its `$HOME`.
-        for directory in [SandboxUserScripts.quoted(guest.path), TaskGuest.workDirectory] {
+        for directory in [ShellWord.singleQuoted(guest.path), TaskGuest.workDirectory] {
             try FileManager.default.moveItem(at: outside, to: guest)
             let control = try await collect(directory, "control-\(UUID().uuidString)")
             XCTAssertEqual(control, ["secret.txt"], "positive control")

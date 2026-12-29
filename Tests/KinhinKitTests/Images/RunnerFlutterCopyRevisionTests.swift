@@ -21,9 +21,9 @@ final class RunnerFlutterCopyRevisionTests: XCTestCase {
             \(RunnerBootstrap.runnerUserPrelude)
             kinhin_sudo=""
             kinhin_template_home=/nonexistent-kinhin-template
-            kinhin_flutter_sdk=\(RunnerBootstrap.shellQuote(sdk))
-            kinhin_flutter_rev_dir=\(RunnerBootstrap.shellQuote(revisions))
-            kinhin_home_of() { printf '%s' \(RunnerBootstrap.shellQuote(home)); }
+            kinhin_flutter_sdk=\(ShellWord.singleQuoted(sdk))
+            kinhin_flutter_rev_dir=\(ShellWord.singleQuoted(revisions))
+            kinhin_home_of() { printf '%s' \(ShellWord.singleQuoted(home)); }
             uname() { echo Linux; }
             chown() { :; }
             \(move)
@@ -47,14 +47,14 @@ final class RunnerFlutterCopyRevisionTests: XCTestCase {
         _ = try await bash(
             """
             set -e
-            mkdir -p \(RunnerBootstrap.shellQuote(sdk + "/bin")) \(RunnerBootstrap.shellQuote(home))
-            printf '#!/bin/sh\\n' > \(RunnerBootstrap.shellQuote(sdk + "/bin/flutter"))
-            chmod +x \(RunnerBootstrap.shellQuote(sdk + "/bin/flutter"))
-            git -C \(RunnerBootstrap.shellQuote(sdk)) init -q
-            git -C \(RunnerBootstrap.shellQuote(sdk)) add -A
-            git -C \(RunnerBootstrap.shellQuote(sdk)) \(identity) commit -q -m one
+            mkdir -p \(ShellWord.singleQuoted(sdk + "/bin")) \(ShellWord.singleQuoted(home))
+            printf '#!/bin/sh\\n' > \(ShellWord.singleQuoted(sdk + "/bin/flutter"))
+            chmod +x \(ShellWord.singleQuoted(sdk + "/bin/flutter"))
+            git -C \(ShellWord.singleQuoted(sdk)) init -q
+            git -C \(ShellWord.singleQuoted(sdk)) add -A
+            git -C \(ShellWord.singleQuoted(sdk)) \(identity) commit -q -m one
             """)
-        let first = try await bash("git -C \(RunnerBootstrap.shellQuote(sdk)) rev-parse HEAD").stdout
+        let first = try await bash("git -C \(ShellWord.singleQuoted(sdk)) rev-parse HEAD").stdout
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Missing copy: made, and its revision recorded where runner users cannot write it.
@@ -72,8 +72,8 @@ final class RunnerFlutterCopyRevisionTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: sentinel), "an unchanged SDK was copied again")
 
         // The shared SDK moves to a new version: the copy is replaced and records the new revision.
-        _ = try await bash("git -C \(RunnerBootstrap.shellQuote(sdk)) \(identity) commit -q --allow-empty -m two")
-        let second = try await bash("git -C \(RunnerBootstrap.shellQuote(sdk)) rev-parse HEAD").stdout
+        _ = try await bash("git -C \(ShellWord.singleQuoted(sdk)) \(identity) commit -q --allow-empty -m two")
+        let second = try await bash("git -C \(ShellWord.singleQuoted(sdk)) rev-parse HEAD").stdout
             .trimmingCharacters(in: .whitespacesAndNewlines)
         XCTAssertNotEqual(first, second)
         let moved = try await runCopy(sdk: sdk, home: home, revisions: revisions)
@@ -96,14 +96,14 @@ final class RunnerFlutterCopyRevisionTests: XCTestCase {
         _ = try await bash(
             """
             set -e
-            mkdir -p \(RunnerBootstrap.shellQuote(sdk + "/bin")) \(RunnerBootstrap.shellQuote(home)) \(RunnerBootstrap.shellQuote(revisions))
-            printf '#!/bin/sh\\n' > \(RunnerBootstrap.shellQuote(sdk + "/bin/flutter"))
-            chmod +x \(RunnerBootstrap.shellQuote(sdk + "/bin/flutter"))
-            git -C \(RunnerBootstrap.shellQuote(sdk)) init -q
-            git -C \(RunnerBootstrap.shellQuote(sdk)) add -A
-            git -C \(RunnerBootstrap.shellQuote(sdk)) -c user.email=test@example.com -c user.name=test commit -q -m one
-            printf 'old\\n' > \(RunnerBootstrap.shellQuote(revFile))
-            mkdir \(RunnerBootstrap.shellQuote(home + "/.kinhin-flutter"))
+            mkdir -p \(ShellWord.singleQuoted(sdk + "/bin")) \(ShellWord.singleQuoted(home)) \(ShellWord.singleQuoted(revisions))
+            printf '#!/bin/sh\\n' > \(ShellWord.singleQuoted(sdk + "/bin/flutter"))
+            chmod +x \(ShellWord.singleQuoted(sdk + "/bin/flutter"))
+            git -C \(ShellWord.singleQuoted(sdk)) init -q
+            git -C \(ShellWord.singleQuoted(sdk)) add -A
+            git -C \(ShellWord.singleQuoted(sdk)) -c user.email=test@example.com -c user.name=test commit -q -m one
+            printf 'old\\n' > \(ShellWord.singleQuoted(revFile))
+            mkdir \(ShellWord.singleQuoted(home + "/.kinhin-flutter"))
             """)
         let result = try await runCopy(sdk: sdk, home: home, revisions: revisions, moveFails: true)
         XCTAssertFalse(result.succeeded, "a failed copy reported success")

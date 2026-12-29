@@ -5,8 +5,6 @@ import Foundation
 /// under `set -u`), reads nothing from the network unless a suite is
 /// explicitly network-enabled, and quotes every interpolated value.
 enum BenchmarkScripts {
-    static func quote(_ value: String) -> String { RunnerBootstrap.shellQuote(value) }
-
     /// Marker a script prints to report the bytes it moved, when the host
     /// cannot know (the CPU suite's worker count).
     static let bytesMarker = "KINHIN_BENCH_BYTES="
@@ -59,11 +57,11 @@ enum BenchmarkScripts {
 
     /// Writes generated files under the current directory; heredocs are quoted, so nothing expands.
     static func writeFiles(_ files: [(path: String, contents: String)], into directory: String) -> String {
-        var lines = ["mkdir -p \(quote(directory))"]
+        var lines = ["mkdir -p \(ShellWord.singleQuoted(directory))"]
         for file in files {
             let path = "\(directory)/\(file.path)"
-            lines.append("mkdir -p \(quote((path as NSString).deletingLastPathComponent))")
-            lines.append("cat > \(quote(path)) <<'KINHIN_BENCH_EOF'")
+            lines.append("mkdir -p \(ShellWord.singleQuoted((path as NSString).deletingLastPathComponent))")
+            lines.append("cat > \(ShellWord.singleQuoted(path)) <<'KINHIN_BENCH_EOF'")
             lines.append(file.contents.hasSuffix("\n") ? String(file.contents.dropLast()) : file.contents)
             lines.append("KINHIN_BENCH_EOF")
         }
@@ -208,7 +206,7 @@ enum BenchmarkScripts {
 
     /// A shallow clone, restricted to the three URL schemes `BenchmarkOptions.validatedGitURL` allows.
     static func gitClone(url: String) -> String {
-        "rm -rf clone && GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https:ssh:git git clone -q --depth 1 -- \(quote(url)) clone"
+        "rm -rf clone && GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https:ssh:git git clone -q --depth 1 -- \(ShellWord.singleQuoted(url)) clone"
     }
 
     // MARK: - Teardown

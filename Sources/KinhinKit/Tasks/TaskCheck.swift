@@ -62,15 +62,15 @@ public struct TaskCheck: Sendable {
         var lines = ["set +e"]
         if let install { lines.append(install) }
         for command in TaskAnalyzer.commands(in: task.run) {
-            lines.append("KINHIN_TOOL=$(command -v \(quoted(command)) 2>/dev/null)")
+            lines.append("KINHIN_TOOL=$(command -v \(ShellWord.singleQuoted(command)) 2>/dev/null)")
             lines.append("if [ -z \"$KINHIN_TOOL\" ]; then")
-            lines.append("  printf 'KINHIN_CHECK tool=%s state=missing\\n' \(quoted(command))")
-            lines.append("elif [ \"$KINHIN_TOOL\" = \(quoted(command)) ]; then")
-            lines.append("  printf 'KINHIN_CHECK tool=%s state=found\\n' \(quoted(command))")
+            lines.append("  printf 'KINHIN_CHECK tool=%s state=missing\\n' \(ShellWord.singleQuoted(command))")
+            lines.append("elif [ \"$KINHIN_TOOL\" = \(ShellWord.singleQuoted(command)) ]; then")
+            lines.append("  printf 'KINHIN_CHECK tool=%s state=found\\n' \(ShellWord.singleQuoted(command))")
             lines.append("else")
             lines.append(
-                "  printf 'KINHIN_CHECK tool=%s state=found version=%s\\n' \(quoted(command)) "
-                    + "\"$(\(quoted(command)) --version 2>&1 | head -n 1)\"")
+                "  printf 'KINHIN_CHECK tool=%s state=found version=%s\\n' \(ShellWord.singleQuoted(command)) "
+                    + "\"$(\(ShellWord.singleQuoted(command)) --version 2>&1 | head -n 1)\"")
             lines.append("fi")
         }
         lines.append("printf 'KINHIN_CHECK run=started\\n'")
@@ -119,11 +119,5 @@ public struct TaskCheck: Sendable {
             version = text.isEmpty ? nil : text
         }
         return TaskCheckReport.Tool(command: command, state: state, version: version)
-    }
-
-    // MARK: - Helpers
-
-    static func quoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

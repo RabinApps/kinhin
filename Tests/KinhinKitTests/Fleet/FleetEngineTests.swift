@@ -632,7 +632,7 @@ final class FleetEngineTests: XCTestCase {
             RunnerBootstrap.jitRegistrationScript(encodedJitConfig: "abc", name: "vm"),
             RunnerBootstrap.linuxJitRegistrationScript(encodedJitConfig: "abc", name: "vm"),
         ] {
-            XCTAssertTrue(script.contains(RunnerBootstrap.shellQuote(RunnerBootstrap.jitConfigFileRunBody)), script)
+            XCTAssertTrue(script.contains(ShellWord.singleQuoted(RunnerBootstrap.jitConfigFileRunBody)), script)
             XCTAssertFalse(script.contains("./config.sh --"), "JIT runners are already registered by the API")
             XCTAssertTrue(script.contains("exec ./run.sh > run.log 2>&1"), "the runner's output must be kept")
             XCTAssertTrue(script.contains("kill -0 \"$runner_pid\""), script)

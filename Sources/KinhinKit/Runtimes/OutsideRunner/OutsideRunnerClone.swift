@@ -16,7 +16,7 @@ enum OutsideRunnerClone {
     /// `command` as sshd would run it, between making the disk and copying from it.
     static func script(command: String) -> String {
         """
-        shared=\(RunnerBootstrap.shellQuote(folder))
+        shared=\(ShellWord.singleQuoted(folder))
         failed() { echo "kinhin: $1" >&2; exit 1; }
         disk="$(/usr/bin/mktemp -d /private/tmp/kinhin-clone.XXXXXX)" || failed "no folder for the clone in the VM"
         attach() {
@@ -28,7 +28,7 @@ enum OutsideRunnerClone {
         attach "$shared" || failed "mounting a disk for the clone in the VM failed"
         sudo -n /usr/sbin/chown "$(id -u):$(id -g)" "$shared" && chmod 777 "$shared" \\
           || failed "preparing the disk for the clone in the VM failed"
-        /bin/zsh -c \(RunnerBootstrap.shellQuote(command)) </dev/null
+        /bin/zsh -c \(ShellWord.singleQuoted(command)) </dev/null
         status=$?
         [ "$status" -eq 0 ] || exit "$status"
         # Git may still tidy up in the background.
