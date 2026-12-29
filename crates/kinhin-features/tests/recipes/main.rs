@@ -3,6 +3,8 @@
 
 mod client;
 mod document;
+mod export;
+mod history;
 mod secrets;
 mod server;
 mod sign_in;
