@@ -13,8 +13,8 @@ use kinhin_core::private_file::{create_private_directory, write_private_file};
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{CategorizedError, ErrorCategory, LinuxPlatform, Secret};
 use kinhin_features::recipes::{
-    ProServer, Recipe, RecipeDocument, RecipeDraft, RecipeError, RecipeGuest, RecipeHistory, RecipeRuntime,
-    RecipeSource, RecipeSources, check_recipe_name,
+    ImageCarrier, ImageTool, ProServer, Recipe, RecipeClient, RecipeDocument, RecipeDraft, RecipeError, RecipeGuest,
+    RecipeHistory, RecipeImageError, RecipeRuntime, RecipeSource, RecipeSources, check_recipe_name,
 };
 use kinhin_images::BakedImages;
 use kinhin_schema::rpc::ConfigEditReplyOutcome;
@@ -227,6 +227,29 @@ impl Workshop {
     /// When something is not as it was, or the disk refuses.
     pub async fn apply_recipe(&self, plan: RecipePlan) -> Result<(), RecipeTrouble> {
         self.on_recipe_disk(move |workshop| workshop.apply(&plan)).await
+    }
+
+    /// What moves the finished images of `runtime` between this machine and the service of `client`.
+    ///
+    /// # Errors
+    /// For Tart, whose images are never uploaded, and when the runtime is not installed.
+    pub async fn image_carrier(
+        &self,
+        client: RecipeClient,
+        runtime: RecipeRuntime,
+    ) -> Result<ImageCarrier, RecipeTrouble> {
+        self.on_recipe_disk(move |workshop| {
+            let failed = |error: RecipeImageError| RecipeError::from(error);
+            ImageTool::check(runtime).map_err(failed)?;
+            let tool = workshop.outside.image_tool(runtime, &workshop.config()?);
+            Ok(ImageCarrier {
+                client,
+                tool: tool.map_err(|error| failed(error.into()))?,
+                os: Arc::clone(&workshop.os),
+                state: workshop.paths.state(),
+            })
+        })
+        .await
     }
 
     /// The stored token for `server`.

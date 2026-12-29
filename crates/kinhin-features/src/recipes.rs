@@ -12,6 +12,7 @@ mod error;
 mod export;
 mod failure;
 mod history;
+mod image;
 mod names;
 mod pattern;
 mod recipe;
@@ -32,6 +33,9 @@ pub use error::RecipeError;
 pub use export::{LocalImage, RecipeDraft, RecipeSource, RecipeSources};
 pub use failure::{ServiceCode, ServiceFailure};
 pub use history::RecipeHistory;
+pub use image::{
+    ImageCarrier, ImageChange, ImagePlan, ImageStep, ImageTool, OnImageStep, PreparedImage, RecipeImageError,
+};
 pub use names::check_name as check_recipe_name;
 pub use recipe::{Recipe, RecipeBase, RecipeGuest, RecipeRuntime};
 pub use secrets::{SecretFinding, find_secrets};

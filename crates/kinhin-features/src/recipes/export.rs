@@ -170,7 +170,7 @@ impl RecipeSources<'_> {
             RecipeGuest::Linux => linux_provision_script,
         };
         let script = self.script(provision_script.or(shared))?;
-        self.draft(Parts {
+        Ok(self.draft(Parts {
             runtime: RecipeRuntime::Tart,
             guest,
             base: published,
@@ -183,7 +183,7 @@ impl RecipeSources<'_> {
             name: target,
             source,
             notes: Vec::new(),
-        })
+        }))
     }
 
     fn container(&self, name: Option<&str>) -> Result<RecipeDraft, RecipeError> {
@@ -228,39 +228,39 @@ impl RecipeSources<'_> {
         )
     }
 
-    fn linux(&self, bake: DockerBake, about: Linux) -> Result<RecipeDraft, RecipeError> {
-        let (reference, pin) = bake.base.reference.split_once('@').unzip();
-        let reference = reference.unwrap_or(&bake.base.reference);
+    fn linux(&self, made: DockerBake, about: Linux) -> Result<RecipeDraft, RecipeError> {
+        let (reference, pin) = made.base.reference.split_once('@').unzip();
+        let reference = reference.unwrap_or(&made.base.reference);
         let base = self.published(reference, pin.map(str::to_owned), &about.key)?;
         // `image:` may also name an image that was made elsewhere, which kinhin runs as it is. The config looks the same as
         // for one that kinhin makes from its usual base, so any name but one of kinhin's gets a warning.
-        let own_name = bake.target.rsplit('/').next().unwrap_or_default();
+        let own_name = made.target.rsplit('/').next().unwrap_or_default();
         let is_foreign = !about.has_base && !own_name.starts_with("kinhin-");
         let warning = is_foreign.then(|| {
             format!(
                 "the recipe starts from kinhin's default base, because the config sets no base_image. If you built {} \
                  yourself, what you put in it is not in the recipe",
-                bake.target
+                made.target
             )
         });
-        self.draft(Parts {
+        Ok(self.draft(Parts {
             runtime: about.runtime,
             guest: RecipeGuest::Linux,
             base,
             // The one that this machine has anyway is left out, so that another machine takes its own.
             platform: Some(about.platform).filter(|platform| platform.is_emulated(self.arch)),
             labels: about.labels,
-            toolchains: bake.toolchains,
+            toolchains: made.toolchains,
             docker_inside: about.docker_inside,
-            script: self.script(bake.provision_script)?,
+            script: self.script(made.provision_script)?,
             key: about.key,
-            name: bake.target,
+            name: made.target,
             source: about.source,
             notes: warning.into_iter().collect(),
-        })
+        }))
     }
 
-    fn draft(&self, parts: Parts) -> Result<RecipeDraft, RecipeError> {
+    fn draft(&self, parts: Parts) -> RecipeDraft {
         let toolchains = parts.toolchains.filter(|tools| !toolchain_entries(tools).is_empty());
         let wanted = toolchains.as_ref().map(toolchain_entries).unwrap_or_default();
         let made = self.record(&parts.key);
@@ -274,7 +274,7 @@ impl RecipeSources<'_> {
             )
         });
         let (script, text) = parts.script.unzip();
-        Ok(RecipeDraft {
+        RecipeDraft {
             recipe: Recipe {
                 runtime: parts.runtime,
                 guest: parts.guest,
@@ -292,7 +292,7 @@ impl RecipeSources<'_> {
                 source: parts.source,
                 doubt,
             },
-        })
+        }
     }
 
     /// `reference` as a base that another machine can pull: with the version it is pinned to, else with the one that the

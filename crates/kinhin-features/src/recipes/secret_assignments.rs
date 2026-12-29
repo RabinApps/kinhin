@@ -150,7 +150,7 @@ fn is_secret(value: &str) -> bool {
     length >= MIN_LENGTH
         && !value.contains(char::is_whitespace)
         // Where a secret is, not the secret: a path or an address. `url_has_credentials` looks inside addresses.
-        && !["/", "~", "./", "../", "@", "-"].iter().any(|start| is_place(&start))
+        && !["/", "~", "./", "../", "@", "-"].iter().any(is_place)
         && !value.contains("://")
         // Without a digit, a short one is a name (`--env-secret API_TOKEN=report-token`) far more often than a secret.
         && (is_mixed(value) || length >= MIN_WORD_LENGTH)

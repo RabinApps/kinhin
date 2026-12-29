@@ -2,7 +2,9 @@
 //! `RecipeText.swift`.
 
 use kinhin_domain::ReleaseSettings;
-use kinhin_features::recipes::{Recipe, RecipeGuest, RecipeRuntime, RecipeVersion, numbered_lines, visible};
+use kinhin_features::recipes::{
+    FinishedImage, Recipe, RecipeGuest, RecipeRuntime, RecipeVersion, numbered_lines, visible,
+};
 
 /// Which version of which recipe it is.
 pub(super) fn heading(version: &RecipeVersion) -> String {
@@ -88,6 +90,34 @@ pub(super) fn time(text: &str) -> String {
     let start = text.get(..FORM.len()).filter(|_| text.ends_with('Z'));
     let start = start.filter(|start| FORM.chars().zip(start.chars()).all(fits));
     start.map_or_else(|| text.to_owned(), |start| format!("{} UTC", start.replace('T', " ")))
+}
+
+/// A finished image in a few words: `1.2 GB for linux/arm64, uploaded by Sam on …`.
+pub(super) fn image(image: &FinishedImage) -> String {
+    let (size, platform) = (size(image.size), visible(&image.platform));
+    let (by, at) = (visible(&image.created_by), visible(&time(&image.created_at)));
+    format!("{size} for {platform}, uploaded by {by} on {at}")
+}
+
+/// The size of a finished image in a table.
+pub(super) fn image_size(image: Option<&FinishedImage>) -> String {
+    image.map_or_else(|| "-".to_owned(), |image| size(image.size))
+}
+
+/// `61 MB`, `1.2 GB`: in thousands, as the runtimes count.
+pub(super) fn size(bytes: u64) -> String {
+    const UNITS: [(&str, u64); 3] = [("GB", 1_000_000_000), ("MB", 1_000_000), ("KB", 1000)];
+    // The next unit starts where this one would round to 1000.
+    let unit = UNITS.into_iter().find(|(_, unit)| bytes >= unit - unit / 2000);
+    match unit {
+        _ if bytes < 1000 => format!("{bytes} B"),
+        None => format!("{bytes} B"),
+        Some((name @ "GB", unit)) if bytes < unit / 100 * 995 => {
+            let tenths = (bytes + unit / 20) / (unit / 10);
+            format!("{}.{} {name}", tenths / 10, tenths % 10)
+        }
+        Some((name, unit)) => format!("{} {name}", (bytes + unit / 2) / unit),
+    }
 }
 
 /// Columns as wide as their widest cell.

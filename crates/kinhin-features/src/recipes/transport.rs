@@ -33,6 +33,12 @@ pub(super) const SHORT: Patience = Patience {
     total: Duration::from_mins(1),
 };
 
+/// For parts of images: 32 MB each, also over a slow line.
+pub(super) const LONG: Patience = Patience {
+    idle: Duration::from_mins(5),
+    total: Duration::from_hours(1),
+};
+
 /// What is sent.
 pub(super) struct Ask {
     pub(super) method: Method,
@@ -44,6 +50,9 @@ pub(super) struct Ask {
     pub(super) limit: usize,
     /// How often it is sent again when no answer arrives.
     pub(super) retries: u32,
+    /// Whether it is also sent again when the service says that it has a bad moment. An image has many parts, and starting
+    /// over is expensive.
+    pub(super) waits_out: bool,
 }
 
 /// An answer with any status but a redirect.
@@ -111,10 +120,11 @@ impl Transport {
                 Ok(reply) if (300..400).contains(&reply.status) => {
                     return Err(RecipeError::Redirected(self.server.origin().to_owned()));
                 }
+                Ok(reply) if left > 0 && ask.waits_out && matches!(reply.status, 429 | 500..=599) => None,
                 Ok(reply) => return Ok(reply),
-                Err(lost) => lost,
+                Err(lost) => Some(lost),
             };
-            if left == 0 || matches!(lost, Lost::TooLarge) {
+            if let Some(lost) = lost.filter(|lost| left == 0 || matches!(lost, Lost::TooLarge)) {
                 return Err(unreachable_server(&self.server, lost));
             }
             left -= 1;

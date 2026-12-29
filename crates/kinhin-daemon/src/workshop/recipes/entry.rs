@@ -33,12 +33,8 @@ enum Place {
     Docker,
 }
 
-fn text(text: &str) -> Option<Setting> {
-    Some(Setting::Text(text.to_owned()))
-}
-
-fn number(number: i64) -> Option<Setting> {
-    Some(Setting::Number(number))
+fn text(text: &str) -> Setting {
+    Setting::Text(text.to_owned())
 }
 
 /// `values` with their keys in `section`.
@@ -72,7 +68,7 @@ impl Entry {
             name,
             image: format!("kinhin-{name}"),
             values: vec![
-                ("base_image".to_owned(), text(&recipe.base.pinned())),
+                ("base_image".to_owned(), Some(text(&recipe.base.pinned()))),
                 ("labels".to_owned(), labels.cloned().map(Setting::List)),
                 (
                     "toolchains".to_owned(),
@@ -80,7 +76,7 @@ impl Entry {
                 ),
                 (
                     "provision_script".to_owned(),
-                    script.and_then(|file| text(&file.to_string_lossy())),
+                    script.map(|file| text(&file.to_string_lossy())),
                 ),
             ],
         };
@@ -214,11 +210,11 @@ impl Make<'_> {
         let toolchains = self.recipe.toolchains.clone().unwrap_or_default();
         values.retain(|(key, _)| key != "toolchains");
         values.extend([
-            ("platform".to_owned(), text(platform.as_str())),
-            ("docker".to_owned(), self.docker_inside()),
+            ("platform".to_owned(), Some(text(platform.as_str()))),
+            ("docker".to_owned(), Some(self.docker_inside())),
             ("toolchains".to_owned(), Some(Setting::Toolchains(toolchains))),
         ]);
-        let first = vec![("image".to_owned(), text(&self.image))];
+        let first = vec![("image".to_owned(), Some(text(&self.image)))];
         let (edit, add) = self.in_list(EntryList::ContainerPools, there.is_some(), values, first);
         let note = (self.has_no_script() && container.section.provision_script.is_some()).then(|| {
             "The recipe has no setup script, but your own container.provision_script runs in every pool's image without \
@@ -242,9 +238,9 @@ impl Make<'_> {
 
     fn container(self, there: Option<&Container>) -> Entry {
         let mut values = self.values.clone();
-        values.extend([self.platform(), ("docker".to_owned(), self.docker_inside())]);
+        values.extend([self.platform(), ("docker".to_owned(), Some(self.docker_inside()))]);
         let size = there.map(|container| (container.section.cpus, container.section.memory_gb));
-        let image = there.map(|container| container.section.image.clone());
+        let image = there.map(|container| container.section.image.as_str());
         self.section(Place::Container, image, size, values)
     }
 
@@ -260,20 +256,20 @@ impl Make<'_> {
         values.retain(|(key, _)| key != "labels");
         values.push(self.platform());
         let size = there.map(|docker| (docker.cpus, docker.memory_gb));
-        let mut entry = self.section(Place::Docker, there.map(|docker| docker.image.clone()), size, values);
+        let mut entry = self.section(Place::Docker, there.map(|docker| docker.image.as_str()), size, values);
         entry.notes.extend(note);
         entry
     }
 
     /// A section that runs one image: `there`, if it is there. It has containers of this `size`. One that runs something
     /// else is left alone.
-    fn section(self, place: Place, there: Option<String>, size: Option<(i64, i64)>, values: Values) -> Entry {
+    fn section(self, place: Place, there: Option<&str>, size: Option<(i64, i64)>, values: Values) -> Entry {
         let (section, source) = match place {
             Place::Docker => ("docker", RecipeSource::Docker),
             _ => ("container", RecipeSource::Container { pool: None }),
         };
-        let is_ours = there.as_ref().is_none_or(|image| *image == self.image);
-        let note = match &there {
+        let is_ours = there.is_none_or(|image| image == self.image);
+        let note = match there {
             None => Some(format!(
                 "The config has no {section}: section yet; adding one starts Linux runners in it."
             )),
@@ -283,12 +279,12 @@ impl Make<'_> {
         // This makes the section when there is none.
         let start = vec![
             ("enabled".to_owned(), Some(Setting::Flag(true))),
-            ("image".to_owned(), text(&self.image)),
+            ("image".to_owned(), Some(text(&self.image))),
         ];
         let size = size.map(|(cpus, memory)| {
             [
-                ("cpus".to_owned(), number(cpus)),
-                ("memory_gb".to_owned(), number(memory)),
+                ("cpus".to_owned(), Some(Setting::Number(cpus))),
+                ("memory_gb".to_owned(), Some(Setting::Number(memory))),
             ]
         });
         let new = start
@@ -338,11 +334,11 @@ impl Make<'_> {
     /// Without one, a section has the platform of the machine.
     fn platform(&self) -> (String, Option<Setting>) {
         let platform = self.recipe.platform.map(LinuxPlatform::as_str);
-        ("platform".to_owned(), platform.and_then(text))
+        ("platform".to_owned(), platform.map(text))
     }
 
-    fn docker_inside(&self) -> Option<Setting> {
-        Some(Setting::Flag(self.recipe.docker_inside.unwrap_or_default()))
+    fn docker_inside(&self) -> Setting {
+        Setting::Flag(self.recipe.docker_inside.unwrap_or_default())
     }
 
     fn has_no_script(&self) -> bool {

@@ -1,6 +1,7 @@
 //! `recipe`: keeps what an image is made from in a Kinhin Pro workspace, and sets it up on another machine.
 //! `RecipeCommand.swift`.
 
+mod image;
 mod install;
 mod save;
 mod sign_in;
@@ -124,6 +125,7 @@ async fn carry_out(
         RecipeCommand::List { place, json } => list(workshop, person, &place, json, output).await,
         RecipeCommand::Show(asked) if asked.versions => versions(workshop, person, &asked, output).await,
         RecipeCommand::Show(asked) => show(workshop, person, &asked, output).await,
+        RecipeCommand::Delete(asked) if asked.image => image::delete(workshop, person, &asked, output).await,
         RecipeCommand::Delete(asked) => delete(workshop, person, &asked, output).await,
         RecipeCommand::Login(asked) => sign_in::log_in(workshop, person, &asked, output).await,
         RecipeCommand::Logout(site) => sign_in::log_out(workshop, person, &site, output).await,
@@ -160,11 +162,12 @@ async fn list(
                 format!("v{}", recipe.latest_version),
                 format!("{}/{}", recipe.runtime, recipe.guest),
                 recipe.base.reference.clone(),
+                text::image_size(recipe.image.as_ref()),
                 text::time(&recipe.updated_at),
                 recipe.updated_by.clone(),
             ]
         });
-        print_table(["NAME", "LATEST", "KIND", "BASE", "SAVED", "BY"], rows, output);
+        print_table(["NAME", "LATEST", "KIND", "BASE", "IMAGE", "SAVED", "BY"], rows, output);
     }
     Ok(())
 }
@@ -191,11 +194,12 @@ async fn versions(
         let rows = versions.iter().map(|version| {
             [
                 format!("v{}", version.version),
+                text::image_size(version.image.as_ref()),
                 text::time(&version.created_at),
                 version.created_by.clone(),
             ]
         });
-        print_table(["VERSION", "SAVED", "BY"], rows, output);
+        print_table(["VERSION", "IMAGE", "SAVED", "BY"], rows, output);
     }
     Ok(())
 }
@@ -230,6 +234,9 @@ async fn show(workshop: &Workshop, person: &Person, asked: &ShowRecipe, output: 
         return Ok(());
     }
     output.print(&text::heading(version));
+    if let Some(image) = &version.image {
+        output.print(&format!("image:      {}", text::image(image)));
+    }
     for line in text::full(recipe) {
         output.print(&line);
     }
@@ -244,7 +251,8 @@ async fn delete(
 ) -> Result<(), Failure> {
     let session = Session::open(workshop, person, &asked.place).await?;
     let name = &asked.name;
-    let question = format!("Delete '{name}' with every version of it, for everybody in the workspace?");
+    let question =
+        format!("Delete '{name}' with every version and finished image of it, for everybody in the workspace?");
     if !asked.yes && !person.prompt.agrees(&question, "deleted", output).await? {
         output.print("nothing was deleted");
         return Ok(());

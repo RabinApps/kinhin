@@ -503,8 +503,8 @@ async fn a_token_is_kept_for_each_server() {
     let stored = workshop.recipe_token(&server).await.unwrap().unwrap();
     assert_eq!(stored.expose(), "site-token-1234567");
     assert!(workshop.recipe_token(&other).await.unwrap().is_none());
-    let taken = workshop.take_recipe_token(&server).await.unwrap().unwrap();
-    assert_eq!(taken.expose(), "site-token-1234567");
+    let removed = workshop.take_recipe_token(&server).await.unwrap().unwrap();
+    assert_eq!(removed.expose(), "site-token-1234567");
     assert!(workshop.take_recipe_token(&server).await.unwrap().is_none());
 
     world.os.fail(Call::Rename, 1, ErrorKind::PermissionDenied);

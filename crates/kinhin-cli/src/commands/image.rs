@@ -70,7 +70,9 @@ pub(super) async fn make(
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<u8, Halt> {
-    carry_out(workshop, ImageCommand::Prepare(Box::new(order)), cancel, output).await
+    let work = carry_out(workshop, ImageCommand::Prepare(Box::new(order)), cancel, output);
+    // Making an image is a large future.
+    Box::pin(work).await
 }
 
 /// Asks what a Linux VM is to be made from. `ImageCommand.pickCuratedLinuxImage`

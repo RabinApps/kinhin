@@ -2,7 +2,7 @@
 
 use kinhin_domain::{CategorizedError, ErrorCategory};
 
-use super::{ProServer, RecipeWorkspace, SecretFinding, ServiceCode, ServiceFailure};
+use super::{ProServer, RecipeImageError, RecipeWorkspace, SecretFinding, ServiceCode, ServiceFailure};
 
 /// Why a recipe cannot be saved, downloaded or used.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -78,6 +78,9 @@ pub enum RecipeError {
     /// Something here changed between the question and the answer. Nothing was written.
     #[error("{0} changed while you were reading the recipe, so nothing was written. Run the command again")]
     Changed(String),
+    /// The finished image of a recipe cannot be moved.
+    #[error(transparent)]
+    Image(#[from] RecipeImageError),
 }
 
 fn option(server: &str) -> String {
@@ -97,6 +100,7 @@ impl CategorizedError for RecipeError {
     fn category(&self) -> ErrorCategory {
         match self {
             Self::NotSignedIn { .. } | Self::SignInFailed(_) | Self::InvalidToken(_) => ErrorCategory::Auth,
+            Self::Image(error) => error.category(),
             Self::Service(failure) if failure.code == ServiceCode::Unauthenticated => ErrorCategory::Auth,
             Self::Service(_)
             | Self::Redirected(_)

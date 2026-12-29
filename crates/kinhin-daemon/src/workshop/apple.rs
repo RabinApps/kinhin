@@ -44,7 +44,7 @@ pub(crate) fn images(container: &Container) -> Vec<&str> {
 }
 
 impl ThisMachine {
-    fn apple(&self, config: Option<&Config>) -> AppleContainerRuntime {
+    pub(super) fn apple(&self, config: Option<&Config>) -> AppleContainerRuntime {
         let root = config.and_then(|config| config.storage.container_app_root.as_ref());
         let settings = AppleSettings {
             app_root: root.map(PathBuf::from),

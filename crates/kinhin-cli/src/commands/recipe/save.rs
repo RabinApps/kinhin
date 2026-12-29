@@ -2,10 +2,12 @@
 
 use kinhin_daemon::Workshop;
 use kinhin_features::recipes::{
-    RecipeError, RecipeGuest, RecipeSource, RecipeVersion, Saved, ServiceCode, ServiceFailure, find_secrets,
+    FinishedImage, ImageTool, RecipeError, RecipeGuest, RecipeSource, RecipeVersion, Saved, ServiceCode,
+    ServiceFailure, find_secrets,
 };
 use serde::Serialize;
 
+use super::image::Upload;
 use super::{Person, Session, text};
 use crate::arguments::SaveRecipe;
 use crate::failure::{CONFIG, Failure, NEEDS_ATTENTION, RUNTIME};
@@ -18,6 +20,9 @@ struct Document<'a> {
     version: &'a RecipeVersion,
     /// False when the latest version was the same already.
     saved: bool,
+    /// The finished image that was uploaded, with `--with-image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    image: Option<&'a FinishedImage>,
     notes: &'a [String],
 }
 
@@ -40,6 +45,9 @@ pub(super) async fn run(
     });
     let draft = workshop.draft_recipe(source(&asked), guest).await?;
     let (mut recipe, mut notes) = (draft.recipe, draft.notes);
+    if asked.with_image {
+        ImageTool::check(recipe.runtime)?;
+    }
     let secrets = find_secrets(&recipe, &workshop.redactor);
     if !secrets.is_empty() {
         let count = secrets.len();
@@ -62,6 +70,12 @@ pub(super) async fn run(
     } else {
         workshop.seen_recipe(session.place(name)).await
     };
+    // An image that must stay here stops all of it, so it is checked before anything is saved.
+    let upload = if asked.with_image {
+        Some(Upload::prepare(workshop, &session, &recipe, &draft.image, &asked, output).await?)
+    } else {
+        None
+    };
     let saved = session.client.save(&recipe, name, parent, &session.workspace).await;
     let Saved { version, is_new } = saved.map_err(|error| match error {
         RecipeError::Service(failure) if failure.code == ServiceCode::VersionConflict => {
@@ -70,12 +84,17 @@ pub(super) async fn run(
         error => error.into(),
     })?;
     workshop.saw_recipe(session.place(name), version.version).await;
+    let image = match upload {
+        Some(upload) => Some(upload.send(&session, &version, asked.json, output).await?),
+        None => None,
+    };
     if asked.json {
         output.print_json(&Document {
             server: session.client.server().origin(),
             workspace: &session.workspace,
             version: &version,
             saved: is_new,
+            image: image.as_ref(),
             notes: &notes,
         });
         return Ok(());
@@ -93,7 +112,13 @@ pub(super) async fn run(
     for line in text::summary(&recipe) {
         output.print(&format!("  {line}"));
     }
-    output.print(&format!("use it on another machine with: kinhin recipe use {name}"));
+    if let Some(image) = &image {
+        output.print(&format!("  image:      {}", text::image(image)));
+    }
+    let download = if image.is_some() { " --download" } else { "" };
+    output.print(&format!(
+        "use it on another machine with: kinhin recipe use {name}{download}"
+    ));
     Ok(())
 }
 

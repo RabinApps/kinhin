@@ -114,7 +114,7 @@ fn urls_with_a_password_are_found() {
 
 #[test]
 fn references_and_ordinary_scripts_are_left_alone() {
-    let script = r##"
+    let script = r#"
         TOKEN="$GITHUB_TOKEN"
         export TOKEN=$TOKEN
         API_KEY="$(security find-generic-password -s "ci key" -w)"
@@ -145,7 +145,7 @@ fn references_and_ordinary_scripts_are_left_alone() {
         sha256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
         mise use --global node@22 java@temurin-21
         read -rsp "Password: " PASSWORD
-    "##;
+    "#;
     assert_eq!(scan(script), []);
 }
 

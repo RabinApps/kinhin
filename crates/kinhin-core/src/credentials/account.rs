@@ -59,7 +59,10 @@ impl Account {
     pub fn kinhin_pro(origin: &str) -> Self {
         // The name of a variable drops what is no letter or digit, so two servers could get the same one.
         let digest = Sha256::digest(origin);
-        let short: String = digest.iter().take(8).map(|byte| format!("{byte:02x}")).collect();
+        let short = digest
+            .iter()
+            .take(8)
+            .fold(String::new(), |text, byte| format!("{text}{byte:02x}"));
         Self {
             key: format!("pro:{origin}"),
             variable: variable_name(&format!("pro-{short}")),

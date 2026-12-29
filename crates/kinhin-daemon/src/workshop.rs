@@ -40,6 +40,7 @@ use kinhin_domain::{
     Redactor, Runtime, RuntimeError, RuntimeId, Secret, StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, ReadToken};
+use kinhin_features::recipes::{ImageTool, RecipeRuntime};
 use kinhin_fleet::{
     ConnectError, Engine, EngineError, ForgeConnector, Parts, RunStamp, Settings, Timings, TokenSource, Unsupported,
 };
@@ -241,6 +242,12 @@ pub trait Outside: Send + Sync {
     /// The images of the Apple containers that `config` describes, or of the usual ones where it says nothing. The bakes are
     /// recorded in `baked`. `None` on another system than a Mac's.
     fn apple_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<AppleImages>;
+
+    /// The command that has the images of `runtime`, which is not Tart, for the runners that `config` describes.
+    ///
+    /// # Errors
+    /// When it is not installed.
+    fn image_tool(&self, runtime: RecipeRuntime, config: &Config) -> Result<ImageTool, RuntimeError>;
 
     /// Runs jobs on the machine itself. `sandbox` says what to do about routes that ask for isolation.
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime>;

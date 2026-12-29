@@ -1,5 +1,6 @@
 //! The routes of the service. `RecipeClient.swift`.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use kinhin_core::redact::LogRedactor;
@@ -8,21 +9,30 @@ use reqwest::Method;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use super::document::{is_hash, sha256};
+use super::image::{CHUNK, Content};
 use super::names::{check_name, check_workspace};
-use super::transport::{Ask, Reply, SHORT, Transport, checked};
+use super::transport::{Ask, LONG, Reply, SHORT, Transport, checked};
 use super::{
-    ProServer, Recipe, RecipeAccount, RecipeDocument, RecipeDownload, RecipeError, RecipeEvent, RecipeSummary,
-    RecipeVersion, ServiceFailure, StorageUsage,
+    FinishedImage, ProServer, Recipe, RecipeAccount, RecipeDocument, RecipeDownload, RecipeError, RecipeEvent,
+    RecipeImageError, RecipeSummary, RecipeVersion, ServiceFailure, StorageUsage,
 };
 
 /// The most that an answer may hold. The largest honest one is a document at its limit, written as a JSON string.
 const MAX_ANSWER: usize = 2 << 20;
+/// How the path of every route starts.
+const ROUTES: &str = "api/images/v1/";
 const JSON: &str = "application/json";
+const BYTES: &str = "application/octet-stream";
+/// How often a part of an image is sent or fetched again.
+const CHUNK_RETRIES: u32 = 3;
 
 /// Asks the service with one token.
 #[derive(Clone)]
 pub struct RecipeClient {
     transport: Transport,
+    /// For parts of images.
+    patient: Transport,
     token: Secret<String>,
 }
 
@@ -49,7 +59,14 @@ impl RecipeClient {
     /// When that is no token.
     pub fn new(server: ProServer, token: &str, redactor: Arc<LogRedactor>) -> Result<Self, RecipeError> {
         let token = checked(token, &redactor)?;
-        Transport::new(server, redactor, SHORT).map(|transport| Self { transport, token })
+        let transport = Transport::new(server.clone(), redactor.clone(), SHORT);
+        let patient = Transport::new(server, redactor, LONG);
+        let transports = transport.and_then(|transport| patient.map(|patient| (transport, patient)));
+        transports.map(|(transport, patient)| Self {
+            transport,
+            patient,
+            token,
+        })
     }
 
     /// The server that it asks.
@@ -196,6 +213,116 @@ impl RecipeClient {
         self.get(&path).await
     }
 
+    /// Removes the finished image of a version. The recipe stays.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn delete_image(&self, name: &str, version: u64, workspace: &str) -> Result<(), RecipeError> {
+        let path = image_path(workspace, name, version)?;
+        self.send(Method::DELETE, &path, None).await.map(drop)
+    }
+
+    /// Which of these chunks the workspace does not have yet.
+    pub(super) async fn missing_chunks(
+        &self,
+        chunks: &BTreeSet<String>,
+        workspace: &str,
+    ) -> Result<BTreeSet<String>, RecipeError> {
+        #[derive(Serialize)]
+        struct Question<'a> {
+            chunks: &'a BTreeSet<String>,
+        }
+        #[derive(Deserialize)]
+        struct Answer {
+            missing: BTreeSet<String>,
+        }
+        let path = workspace_path(workspace, "chunks/check")?;
+        let body = json(&Question { chunks });
+        let reply = self.send(Method::POST, &path, Some((JSON, body))).await?;
+        let Answer { missing } = read(&reply)?;
+        if missing.is_subset(chunks) {
+            Ok(missing)
+        } else {
+            let why = "it asks for parts this image doesn't have";
+            Err(RecipeError::UnexpectedAnswer(why.to_owned()))
+        }
+    }
+
+    /// Stores a chunk. One that is there already changes nothing.
+    pub(super) async fn put_chunk(&self, hash: &str, bytes: Vec<u8>, workspace: &str) -> Result<(), RecipeError> {
+        let path = chunk_path(workspace, hash)?;
+        let sent = self.send_chunk(Method::PUT, &path, Some((BYTES, bytes))).await;
+        sent.map(drop)
+    }
+
+    /// Downloads a chunk and checks it. One that arrives damaged is fetched once more.
+    pub(super) async fn chunk(&self, hash: &str, workspace: &str) -> Result<Vec<u8>, RecipeError> {
+        let path = chunk_path(workspace, hash)?;
+        for _ in 0..2 {
+            let bytes = self.send_chunk(Method::GET, &path, None).await?.body;
+            if sha256(&bytes) == hash {
+                return Ok(bytes);
+            }
+        }
+        Err(RecipeImageError::Damaged("a part of the image").into())
+    }
+
+    /// Makes `document`, the list of the parts of an image and its hash, the finished image of a version. Its chunks have to
+    /// be there already. The flag is false when it was the same before.
+    pub(super) async fn put_image(
+        &self,
+        (content, sha256): &(String, String),
+        name: &str,
+        version: u64,
+        workspace: &str,
+    ) -> Result<(FinishedImage, bool), RecipeError> {
+        #[derive(Serialize)]
+        struct NewImage<'a> {
+            content: &'a str,
+            sha256: &'a str,
+        }
+        #[derive(Deserialize)]
+        struct Answer {
+            image: FinishedImage,
+        }
+        let path = image_path(workspace, name, version)?;
+        let body = json(&NewImage { content, sha256 });
+        let reply = self.send(Method::PUT, &path, Some((JSON, body))).await?;
+        let Answer { image } = read(&reply)?;
+        if image.sha256 == *sha256 {
+            Ok((image, reply.status == 201))
+        } else {
+            let why = "it confirms another image than the one that was sent";
+            Err(RecipeError::UnexpectedAnswer(why.to_owned()))
+        }
+    }
+
+    /// The finished image of a version, and what it is made of.
+    pub(super) async fn image(
+        &self,
+        name: &str,
+        version: u64,
+        workspace: &str,
+    ) -> Result<(FinishedImage, Content), RecipeError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            version: RecipeVersion,
+            image: FinishedImage,
+            content: String,
+        }
+        let path = image_path(workspace, name, version)?;
+        let answer: Answer = self.get(&path).await?;
+        check_version(&answer.version, name)?;
+        check_number(&answer.version, version)?;
+        let content = Content::read(&answer.content, &answer.image.sha256)?;
+        if content.is_for(&answer.image.platform) {
+            Ok((answer.image, content))
+        } else {
+            let why = "it names two platforms for one image";
+            Err(RecipeError::UnexpectedAnswer(why.to_owned()))
+        }
+    }
+
     async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, RecipeError> {
         let reply = self.send(Method::GET, path, None).await?;
         read(&reply)
@@ -212,12 +339,34 @@ impl RecipeClient {
         let retries = if method == Method::DELETE { 0 } else { 2 };
         let ask = Ask {
             method,
-            path: format!("api/images/v1/{path}"),
+            path: format!("{ROUTES}{path}"),
             body,
             limit: MAX_ANSWER,
             retries,
+            waits_out: false,
         };
-        let reply = self.transport.send(&ask, Some(&self.token)).await?;
+        self.accepted(self.transport.send(&ask, Some(&self.token)).await?)
+    }
+
+    /// The name of a chunk is that of its bytes, so that this can always be repeated.
+    async fn send_chunk(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<(&'static str, Vec<u8>)>,
+    ) -> Result<Reply, RecipeError> {
+        let ask = Ask {
+            method,
+            path: format!("{ROUTES}{path}"),
+            body,
+            limit: CHUNK,
+            retries: CHUNK_RETRIES,
+            waits_out: true,
+        };
+        self.accepted(self.patient.send(&ask, Some(&self.token)).await?)
+    }
+
+    fn accepted(&self, reply: Reply) -> Result<Reply, RecipeError> {
         if (200..300).contains(&reply.status) {
             Ok(reply)
         } else {
@@ -254,6 +403,19 @@ fn recipe_path(workspace: &str, name: &str) -> Result<String, RecipeError> {
 
 fn versions_path(workspace: &str, name: &str) -> Result<String, RecipeError> {
     recipe_path(workspace, name).map(|path| format!("{path}/versions"))
+}
+
+fn image_path(workspace: &str, name: &str, version: u64) -> Result<String, RecipeError> {
+    versions_path(workspace, name).map(|path| format!("{path}/{version}/image"))
+}
+
+fn chunk_path(workspace: &str, hash: &str) -> Result<String, RecipeError> {
+    if is_hash(hash) {
+        workspace_path(workspace, &format!("chunks/{hash}"))
+    } else {
+        let why = "a chunk has a malformed name";
+        Err(RecipeImageError::InvalidContent(why.to_owned()).into())
+    }
 }
 
 /// Refuses a version of another recipe than the one that was asked for: its hash would fit, and the wrong code would run.

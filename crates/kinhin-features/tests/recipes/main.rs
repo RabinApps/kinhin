@@ -2,11 +2,14 @@
 #![cfg(test)]
 
 mod client;
+mod docker;
 mod document;
 mod export;
 mod history;
+mod image;
 mod secrets;
 mod server;
+mod service;
 mod sign_in;
 
 use std::sync::Arc;

@@ -1,8 +1,9 @@
 //! A machine whose commands a test scripts: nothing is started.
 
 use std::collections::VecDeque;
+use std::fmt;
 use std::io;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
@@ -20,9 +21,26 @@ pub enum Reply {
     Missing,
     /// It runs until it is cancelled.
     Hangs,
+    /// It does something, such as writing a file, and ends as that says.
+    Does(Stand),
+}
+
+/// Stands in for a program.
+#[derive(Clone)]
+pub struct Stand(Arc<dyn Fn(&Command) -> ShellResult + Send + Sync>);
+
+impl fmt::Debug for Stand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Stand")
+    }
 }
 
 impl Reply {
+    /// It does `work`.
+    pub fn does(work: impl Fn(&Command) -> ShellResult + Send + Sync + 'static) -> Self {
+        Self::Does(Stand(Arc::new(work)))
+    }
+
     /// It succeeds, and writes `stdout`.
     pub fn says(stdout: impl Into<String>) -> Self {
         Self::Ends(ShellResult {
@@ -98,6 +116,11 @@ impl CommandRunner for FakeRunner {
         lock(&self.calls).push(line);
         match self.reply(command) {
             Reply::Ends(result) => {
+                on_stdout(&result.stdout);
+                Ok(result)
+            }
+            Reply::Does(Stand(work)) => {
+                let result = work(command);
                 on_stdout(&result.stdout);
                 Ok(result)
             }

@@ -7,7 +7,9 @@ use sha2::{Digest, Sha256};
 use crate::{NO_HASH, cases, recipe};
 
 fn hash(text: &str) -> String {
-    Sha256::digest(text).iter().map(|byte| format!("{byte:02x}")).collect()
+    Sha256::digest(text)
+        .iter()
+        .fold(String::new(), |text, byte| format!("{text}{byte:02x}"))
 }
 
 fn read(json: &str) -> Result<Recipe, RecipeError> {

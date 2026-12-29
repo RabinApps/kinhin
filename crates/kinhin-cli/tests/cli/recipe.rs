@@ -11,8 +11,10 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use crate::world::{Outcome, World};
 use service::{Service, TOKEN, WORKSPACE};
 
+#[path = "../../../kinhin-features/tests/recipes/docker.rs"]
+pub mod docker;
 #[path = "../../../kinhin-features/tests/recipes/service.rs"]
-mod service;
+pub mod service;
 
 const DIGEST: &str = "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 const START: &str = "accounts: [{name: gitea, forge: gitea, scope: acme/api, instance: 'https://git.example.com'}]\n\
@@ -49,12 +51,12 @@ fn tart(label: &str) -> String {
     )
 }
 
-fn read(world: &World, name: &str) -> String {
+pub fn read(world: &World, name: &str) -> String {
     std::fs::read_to_string(world.support().join(name)).unwrap()
 }
 
 /// Runs `kinhin recipe` with these arguments against `service`.
-async fn run(world: &World, service: &Service, arguments: &[&str]) -> Outcome {
+pub async fn run(world: &World, service: &Service, arguments: &[&str]) -> Outcome {
     let address = service.address();
     world
         .run(&[&["recipe"], arguments, &["--server", &address]].concat())
@@ -62,7 +64,7 @@ async fn run(world: &World, service: &Service, arguments: &[&str]) -> Outcome {
 }
 
 /// What it printed when it worked.
-async fn printed(world: &World, service: &Service, arguments: &[&str]) -> String {
+pub async fn printed(world: &World, service: &Service, arguments: &[&str]) -> String {
     let outcome = run(world, service, arguments).await;
     assert_eq!(outcome.code, 0, "{outcome:?}");
     outcome.stdout
@@ -238,10 +240,11 @@ async fn an_image_can_be_built_right_away() {
 
     // The section runs another image, so a person has to change it.
     let text = printed(&world, &service, &["use", "x86", "--yes", "--build"]).await;
-    let end =
-        "\n\nthen build the image with: kinhin image prepare --docker --target kinhin-x86\n";
+    let end = "\n\nthen build the image with: kinhin image prepare --docker --target kinhin-x86\n";
     assert!(
-        text.contains("  leaves    ") && text.contains("Put this there yourself") && text.contains("image: \"kinhin-x86\""),
+        text.contains("  leaves    ")
+            && text.contains("Put this there yourself")
+            && text.contains("image: \"kinhin-x86\""),
         "{text}"
     );
     assert!(text.ends_with(end), "{text}");
@@ -407,9 +410,9 @@ async fn recipes_and_their_versions_are_listed() {
     assert_eq!((&saved["saved"], &saved["notes"]), (&json!(true), &json!([])));
     assert_eq!(saved["version"]["name"], "xcode");
     let list = printed(&world, &service, &["ls"]).await;
-    let expected = "NAME   LATEST  KIND          BASE                                         SAVED                 BY\n\
-                    ci     v1      docker/linux  ubuntu:24.04                                 2026-12-27 21:00 UTC  Sam\n\
-                    xcode  v1      tart/macos    ghcr.io/cirruslabs/macos-tahoe-xcode:latest  2026-12-27 21:00 UTC  Sam\n";
+    let expected = "NAME   LATEST  KIND          BASE                                         IMAGE  SAVED                 BY\n\
+                    ci     v1      docker/linux  ubuntu:24.04                                 -      2026-12-27 21:00 UTC  Sam\n\
+                    xcode  v1      tart/macos    ghcr.io/cirruslabs/macos-tahoe-xcode:latest  -      2026-12-27 21:00 UTC  Sam\n";
     assert_eq!(list, expected);
     let list = run(&world, &service, &["list", "--json"]).await.json();
     assert_eq!(
@@ -419,8 +422,7 @@ async fn recipes_and_their_versions_are_listed() {
 
     service.put("ci", &docker(&json!({ "provisionScript": "x" })));
     let versions = printed(&world, &service, &["show", "ci", "--versions"]).await;
-    let expected =
-        "VERSION  SAVED                 BY\nv2       2026-12-27 21:00 UTC  Sam\nv1       2026-12-27 21:00 UTC  Sam\n";
+    let expected = "VERSION  IMAGE  SAVED                 BY\nv2       -      2026-12-27 21:00 UTC  Sam\nv1       -      2026-12-27 21:00 UTC  Sam\n";
     assert_eq!(versions, expected);
     let versions = run(&world, &service, &["show", "ci", "--versions", "--json"]).await;
     assert_eq!(versions.json()["versions"][0]["version"], 2);

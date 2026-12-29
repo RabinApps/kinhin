@@ -29,7 +29,7 @@ const SCRIPT: &str = "setup script";
 const IN_URL: &str = "a URL with a password in it";
 const PRIVATE_KEY: &str = "a private key";
 /// How many lines behind the first one of a private key are read to tell one from a mention.
-const KEY_LINES: usize = 3;
+pub(super) const KEY_LINES: usize = 3;
 
 impl fmt::Display for SecretFinding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -1,7 +1,7 @@
 //! The recipe service in memory: it keeps versions, never uses a number again, and refuses a save whose `parent` is not the
 //! latest. `FakeRecipeService`. The tests of other crates include this file.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
@@ -18,6 +18,10 @@ const TIME: &str = "2026-12-27T21:00:00.000Z";
 struct Version {
     number: u64,
     document: String,
+    /// The list of the parts of its finished image.
+    content: Option<String>,
+    /// How many bytes those parts take in the storage.
+    size: usize,
 }
 
 #[derive(Clone, Default)]
@@ -33,6 +37,13 @@ struct State {
     /// The methods and paths that were asked for, after the start that all have.
     asked: Vec<String>,
     workspaces: Vec<Value>,
+    chunks: BTreeMap<String, Vec<u8>>,
+    /// The bytes that a workspace may store.
+    limit: usize,
+    /// Whether all chunks are lost when the next image is put.
+    loses_chunks: bool,
+    /// The answers to give first to those who ask for chunks.
+    chunk_failures: Vec<(u16, &'static str)>,
 }
 
 #[derive(Clone)]
@@ -44,10 +55,12 @@ pub struct Service {
     state: Answers,
 }
 
+#[allow(dead_code, reason = "each crate that includes this uses some of it")]
 impl Service {
     pub async fn start() -> Self {
         let state = State {
             workspaces: vec![json!({ "id": WORKSPACE, "role": "owner", "name": "Acme" })],
+            limit: 20 << 30,
             ..State::default()
         };
         let state = Answers(Arc::new(Mutex::new(state)));
@@ -67,6 +80,44 @@ impl Service {
     /// What was asked since the last call.
     pub fn take_asked(&self) -> Vec<String> {
         std::mem::take(&mut self.state.0.lock().unwrap().asked)
+    }
+
+    /// Changes what is stored, as a server that breaks or lies could.
+    pub fn chunks<T>(&self, change: impl FnOnce(&mut BTreeMap<String, Vec<u8>>) -> T) -> T {
+        change(&mut self.state.0.lock().unwrap().chunks)
+    }
+
+    /// A workspace may store so many bytes.
+    pub fn limit(&self, bytes: usize) {
+        self.state.0.lock().unwrap().limit = bytes;
+    }
+
+    /// Every chunk there is now is gone by the time an image that names it is put.
+    pub fn lose_chunks_once(&self) {
+        self.state.0.lock().unwrap().loses_chunks = true;
+    }
+
+    /// The next requests for chunks fail like this, the last one first.
+    pub fn fail_chunks(&self, failures: Vec<(u16, &'static str)>) {
+        self.state.0.lock().unwrap().chunk_failures = failures;
+    }
+
+    /// The list of the parts of the finished image of the newest version.
+    pub fn content(&self, name: &str) -> Option<String> {
+        let state = self.state.0.lock().unwrap();
+        state.recipes[&name.to_lowercase()]
+            .versions
+            .last()
+            .unwrap()
+            .content
+            .clone()
+    }
+
+    /// Puts such a list without the checks of the real service.
+    pub fn set_content(&self, name: &str, content: &str) {
+        let mut state = self.state.0.lock().unwrap();
+        let stored = state.recipes.get_mut(&name.to_lowercase()).unwrap();
+        stored.versions.last_mut().unwrap().content = Some(content.to_owned());
     }
 
     /// Saves as somebody else would, whatever the latest version is.
@@ -109,12 +160,97 @@ impl Respond for Answers {
             ["workspaces", workspace, "recipes", rest @ ..] if state.has(workspace) => {
                 state.recipes(request.method.as_str(), rest, &request.body)
             }
+            ["workspaces", workspace, rest @ ..] if state.has(workspace) => {
+                state.storage(request.method.as_str(), rest, &request.body)
+            }
             _ => failure(404, "NOT_FOUND", None),
         }
     }
 }
 
 impl State {
+    fn storage(&mut self, method: &str, rest: &[&str], body: &[u8]) -> ResponseTemplate {
+        let used: usize = self.chunks.values().map(Vec::len).sum();
+        match rest {
+            ["usage"] => return ok(&json!({ "usedBytes": used, "limitBytes": self.limit })),
+            ["chunks", "check"] => {
+                let asked: Value = serde_json::from_slice(body).unwrap();
+                let asked: Vec<_> = asked["chunks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect();
+                let missing: Vec<_> = asked.iter().filter(|name| !self.chunks.contains_key(**name)).collect();
+                return ok(&json!({ "missing": missing }));
+            }
+            _ => {}
+        }
+        let ["chunks", name] = rest else {
+            return failure(404, "NOT_FOUND", None);
+        };
+        if let Some((status, code)) = self.chunk_failures.pop() {
+            return failure(status, code, None);
+        }
+        if method == "GET" {
+            return self.chunks.get(*name).map_or_else(
+                || failure(404, "NOT_FOUND", None),
+                |chunk| ResponseTemplate::new(200).set_body_bytes(chunk.clone()),
+            );
+        }
+        assert_eq!(hash(body), *name);
+        if used + body.len() > self.limit {
+            return failure(409, "STORAGE_FULL", None);
+        }
+        self.chunks.insert((*name).to_owned(), body.to_owned());
+        ResponseTemplate::new(204)
+    }
+
+    fn image(&mut self, method: &str, name: &str, number: u64, body: &[u8]) -> ResponseTemplate {
+        let stored = self.recipes.get_mut(&name.to_lowercase()).unwrap();
+        let version = stored
+            .versions
+            .iter_mut()
+            .find(|version| version.number == number)
+            .unwrap();
+        if method == "DELETE" {
+            version.content = None;
+            return ResponseTemplate::new(204);
+        }
+        if method == "GET" {
+            return version.content.as_ref().map_or_else(
+                || failure(404, "NOT_FOUND", None),
+                |content| {
+                    ok(&json!({
+                        "version": version.answer(name), "image": finished(content, version.size), "content": content,
+                    }))
+                },
+            );
+        }
+        if std::mem::take(&mut self.loses_chunks) {
+            self.chunks.clear();
+        }
+        let request: Value = serde_json::from_slice(body).unwrap();
+        let content = request["content"].as_str().unwrap();
+        assert_eq!(request["sha256"], hash(content.as_bytes()));
+        let missing: Vec<_> = chunks_of(content)
+            .into_iter()
+            .filter(|chunk| !self.chunks.contains_key(chunk))
+            .collect();
+        if !missing.is_empty() {
+            return failure(409, "MISSING_CHUNKS", Some(json!({ "missing": missing })));
+        }
+        let status = if version.content.as_deref() == Some(content) {
+            200
+        } else {
+            201
+        };
+        version.content = Some(content.to_owned());
+        let chunks: BTreeSet<_> = chunks_of(content).into_iter().collect();
+        version.size = chunks.iter().map(|chunk| self.chunks[chunk].len()).sum();
+        ResponseTemplate::new(status).set_body_json(json!({ "image": finished(content, version.size) }))
+    }
+
     fn has(&self, workspace: &str) -> bool {
         self.workspaces.iter().any(|known| known["id"] == workspace)
     }
@@ -128,6 +264,8 @@ impl State {
         let version = Version {
             number: stored.last,
             document: document.to_owned(),
+            content: None,
+            size: 0,
         };
         stored.versions.push(version.clone());
         version.answer(&stored.name)
@@ -157,6 +295,10 @@ impl State {
                 let versions: Vec<_> = versions.map(|version| version.answer(&stored.name)).collect();
                 ok(&json!({ "versions": versions }))
             }
+            [_, "versions", number, "image"] => {
+                let name = stored.name.clone();
+                self.image(method, &name, number.parse().unwrap(), body)
+            }
             [_, "versions", number] => {
                 let number = number.parse().unwrap_or(latest.number);
                 let found = stored.versions.iter().find(|version| version.number == number);
@@ -172,7 +314,7 @@ impl State {
     fn save(&mut self, name: &str, body: &[u8]) -> ResponseTemplate {
         let request: Value = serde_json::from_slice(body).unwrap();
         let document = request["document"].as_str().unwrap();
-        assert_eq!(request["sha256"], hash(document));
+        assert_eq!(request["sha256"], hash(document.as_bytes()));
         let stored = self.recipes.get(&name.to_lowercase());
         let latest = stored.and_then(|stored| stored.versions.last());
         if let Some(same) = latest.filter(|latest| latest.document == document) {
@@ -190,24 +332,49 @@ impl Stored {
     fn summary(&self) -> Option<Value> {
         let latest = self.versions.last()?;
         let recipe: Value = serde_json::from_str(&latest.document).unwrap();
-        Some(json!({
+        let mut summary = json!({
             "name": self.name, "runtime": recipe["runtime"], "guest": recipe["guest"], "base": recipe["base"],
-            "latestVersion": latest.number, "sha256": hash(&latest.document), "updatedAt": TIME, "updatedBy": "Sam",
-        }))
+            "latestVersion": latest.number, "sha256": hash(latest.document.as_bytes()), "updatedAt": TIME, "updatedBy": "Sam",
+        });
+        if let Some(content) = &latest.content {
+            summary["image"] = finished(content, latest.size);
+        }
+        Some(summary)
     }
 }
 
 impl Version {
     fn answer(&self, name: &str) -> Value {
-        json!({
-            "name": name, "version": self.number, "sha256": hash(&self.document), "createdAt": TIME, "createdBy": "Sam",
-        })
+        let mut answer = json!({
+            "name": name, "version": self.number, "sha256": hash(self.document.as_bytes()), "createdAt": TIME, "createdBy": "Sam",
+        });
+        if let Some(content) = &self.content {
+            answer["image"] = finished(content, self.size);
+        }
+        answer
     }
 }
 
-fn hash(text: &str) -> String {
-    let digest = Sha256::digest(text.as_bytes());
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+fn chunks_of(content: &str) -> Vec<String> {
+    let content: Value = serde_json::from_str(content).unwrap();
+    let blobs = content["blobs"].as_array().unwrap();
+    let chunks = blobs.iter().flat_map(|blob| blob["chunks"].as_array().unwrap());
+    chunks.map(|chunk| chunk.as_str().unwrap().to_owned()).collect()
+}
+
+/// What the service says about a finished image.
+fn finished(content: &str, size: usize) -> Value {
+    let platform = &serde_json::from_str::<Value>(content).unwrap()["platform"];
+    json!({
+        "platform": platform, "size": size, "sha256": hash(content.as_bytes()), "createdAt": TIME, "createdBy": "Sam",
+    })
+}
+
+pub fn hash(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest
+        .iter()
+        .fold(String::new(), |text, byte| format!("{text}{byte:02x}"))
 }
 
 fn ok(body: &Value) -> ResponseTemplate {

@@ -1,5 +1,10 @@
 //! `recipe` on the command line. `CommandCatalog+Recipe`.
 
+#![allow(
+    clippy::doc_markdown,
+    reason = "clap shows these comments as help, where a link in brackets is only noise"
+)]
+
 use clap::{ArgGroup, Args, Subcommand};
 
 /// What to do with the recipes of a Kinhin Pro workspace.
@@ -9,6 +14,9 @@ pub(crate) enum RecipeCommand {
     ///
     /// Saves the base image and its digest, the toolchains, the labels and the text of the setup script. Everybody in the
     /// workspace can read a recipe, so one that seems to hold a secret is refused.
+    ///
+    /// Without --with-image no image is uploaded. With it, every layer of the local image is searched first. One with Apple
+    /// software, such as an iOS SDK or Xcode, is always refused.
     Save(SaveRecipe),
     /// List the recipes in a workspace (experimental)
     #[command(visible_alias = "ls")]
@@ -77,6 +85,7 @@ pub(crate) struct Site {
 /// `recipe save`.
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
 #[command(group = ArgGroup::new("which"))]
+#[allow(clippy::struct_excessive_bools, reason = "each is a flag of its own")]
 pub(crate) struct SaveRecipe {
     /// What to call the recipe
     #[arg(value_name = "NAME")]
@@ -96,7 +105,10 @@ pub(crate) struct SaveRecipe {
     /// What a Tart base runs, when its name does not tell
     #[arg(long, value_name = "SYSTEM", value_parser = ["macos", "linux"], ignore_case = true, conflicts_with_all = ["container", "docker"])]
     pub(crate) guest: Option<String>,
-    /// Save even when the recipe seems to hold secrets
+    /// Also upload the finished image. Only with --container and --docker
+    #[arg(long)]
+    pub(crate) with_image: bool,
+    /// Save even when the recipe or the image seems to hold secrets
     #[arg(long)]
     pub(crate) allow_secrets: bool,
     /// Save over a newer version that somebody else saved
@@ -146,6 +158,9 @@ pub(crate) struct UseRecipe {
     /// Build the image right away
     #[arg(long)]
     pub(crate) build: bool,
+    /// Download the finished image instead of building it
+    #[arg(long, conflicts_with = "build")]
+    pub(crate) download: bool,
     #[command(flatten)]
     pub(crate) place: Place,
 }
@@ -156,6 +171,12 @@ pub(crate) struct DeleteRecipe {
     /// The recipe
     #[arg(value_name = "NAME")]
     pub(crate) name: String,
+    /// Delete only the finished image. The recipe stays
+    #[arg(long)]
+    pub(crate) image: bool,
+    /// The image of a version other than the latest
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), requires = "image")]
+    pub(crate) version: Option<u64>,
     /// Do not ask
     #[arg(long)]
     pub(crate) yes: bool,
