@@ -71,7 +71,7 @@ extension RunnerBootstrap {
     ) -> String {
         // Capabilities are not secret: they travel as `env` assignments, which survive sudo's `env_reset`.
         let environment =
-            capabilities.isEmpty ? "" : "env " + capabilities.map(shellQuote).joined(separator: " ") + " "
+            capabilities.isEmpty ? "" : "env " + capabilities.map(ShellWord.singleQuoted).joined(separator: " ") + " "
         let register = """
             IFS= read -r VSTS_AGENT_INPUT_TOKEN || true
             export VSTS_AGENT_INPUT_TOKEN
@@ -83,13 +83,13 @@ extension RunnerBootstrap {
         let starts = runnerNames.enumerated().map { index, runner in
             let user = RunnerUser(index: index + 1).name
             return """
-                if ! printf '%s' \(shellQuote(token)) | kinhin_as \(user) \(environment)bash -c \(shellQuote(register)) bash \
-                \(shellQuote(organization)) \(shellQuote(pool)) \(shellQuote(runner)); then
-                  echo "error: azure pipelines agent '\(doubleQuoteSafe(runner))' failed to register:" >&2
+                if ! printf '%s' \(ShellWord.singleQuoted(token)) | kinhin_as \(user) \(environment)bash -c \(ShellWord.singleQuoted(register)) bash \
+                \(ShellWord.singleQuoted(organization)) \(ShellWord.singleQuoted(pool)) \(ShellWord.singleQuoted(runner)); then
+                  echo "error: azure pipelines agent '\(ShellWord.doubleQuoteSafe(runner))' failed to register:" >&2
                   tail -n 40 agent.log >&2
                   exit 1
                 fi
-                kinhin_start \(user) \(environment)bash -c \(shellQuote(run)) >/dev/null 2>&1 < /dev/null &
+                kinhin_start \(user) \(environment)bash -c \(ShellWord.singleQuoted(run)) >/dev/null 2>&1 < /dev/null &
                 """
         }
         return sandboxedAgentsScript(names: runnerNames, files: .tree(template), starts: starts)
@@ -122,9 +122,9 @@ extension RunnerBootstrap {
 
     /// One runner's start line, its `secret` on stdin.
     private static func sandboxedStart(user: Int, secret: String, run: String, arguments: [String]) -> String {
-        let words = arguments.map(shellQuote).joined(separator: " ")
-        return "printf '%s' \(shellQuote(secret)) | kinhin_start \(RunnerUser(index: user).name) bash -c "
-            + "\(shellQuote(run)) bash \(words) >/dev/null 2>&1 &"
+        let words = arguments.map(ShellWord.singleQuoted).joined(separator: " ")
+        return "printf '%s' \(ShellWord.singleQuoted(secret)) | kinhin_start \(RunnerUser(index: user).name) bash -c "
+            + "\(ShellWord.singleQuoted(run)) bash \(words) >/dev/null 2>&1 &"
     }
 
     /// The common script. `starts[i]` runs in runner i's directory. With `settleSeconds`, a runner that has exited
@@ -137,7 +137,7 @@ extension RunnerBootstrap {
         var checks = ""
         for (index, name) in names.enumerated() {
             let user = RunnerUser(index: index + 1)
-            let dir = "\(sandboxedRunnersBase)/\(shellQuote(name))"
+            let dir = "\(sandboxedRunnersBase)/\(ShellWord.singleQuoted(name))"
             let copy: String
             switch files {
             case .binary(let path): copy = "$kinhin_sudo cp \(path) \(dir)/"
@@ -167,7 +167,7 @@ extension RunnerBootstrap {
                   status=0
                   wait "$pid_\(index)" || status=$?
                   if [ "$status" -ne 0 ]; then
-                    echo "runner "\(shellQuote(name))" exited immediately (status $status):"
+                    echo "runner "\(ShellWord.singleQuoted(name))" exited immediately (status $status):"
                     tail -n 20 \(dir)/\(log)
                     exit 1
                   fi

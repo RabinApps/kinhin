@@ -75,7 +75,7 @@ struct VMTaskExecution: TaskExecution {
         variables["KINHIN_TASK_ATTEMPT"] = String(request.attempt)
         var lines = ["exec 2>&1", "{", RunnerBootstrap.guestLoginPathPrelude, toolchainFunction]
         for (name, value) in variables.sorted(by: { $0.key < $1.key }) {
-            lines.append("export \(name)=\(HostTaskExecutor.singleQuoted(value))")
+            lines.append("export \(name)=\(ShellWord.singleQuoted(value))")
         }
         lines += TaskSecretFiles.guestLines(request.secrets)
         lines.append("cd \(TaskGuest.workDirectory) || exit 125")
@@ -203,7 +203,7 @@ struct VMTaskExecution: TaskExecution {
         var lines = ["[ ! -L \(directory) ] && cd \(directory) || exit 1"]
         for path in paths {
             lines.append("printf '%s' '\(marker)'")
-            lines.append("base64 < \(HostTaskExecutor.singleQuoted("./" + path)) || exit 1")
+            lines.append("base64 < \(ShellWord.singleQuoted("./" + path)) || exit 1")
         }
         lines.append("printf '%s' '\(marker)'")
         return lines.joined(separator: "\n") + "\n"

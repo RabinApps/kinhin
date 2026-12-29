@@ -131,7 +131,7 @@ final class GitLabRegistrationScriptTests: XCTestCase {
             installedBinary: "~/gitlab-runner/gitlab-runner", baseDir: root.appendingPathComponent("opt").path
         ).replacingOccurrences(
             of: "kinhin_h=\"$(eval \"printf '%s' ~$1\")\"", with: "kinhin_h=\"$KH_ROOT/homes/$1\"")
-        let q = RunnerBootstrap.shellQuote
+        let q = ShellWord.singleQuoted
         let wrapped = """
             export KH_ROOT=\(q(root.path)) HOME=\(q(root.appendingPathComponent("admin").path))
             export PATH=\(q(root.appendingPathComponent("bin").path)):/usr/bin:/bin

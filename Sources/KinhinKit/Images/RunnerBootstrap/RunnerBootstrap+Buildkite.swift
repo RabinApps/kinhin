@@ -88,9 +88,9 @@ extension RunnerBootstrap {
         for (index, runner) in runnerNames.enumerated() {
             blocks += """
                 # Buildkite agent \(index + 1) of \(runnerNames.count)
-                mkdir -p \(baseDir)/\(shellQuote(runner))
-                cd \(baseDir)/\(shellQuote(runner))
-                (umask 077 && printf '%s' \(shellQuote(token)) > token)
+                mkdir -p \(baseDir)/\(ShellWord.singleQuoted(runner))
+                cd \(baseDir)/\(ShellWord.singleQuoted(runner))
+                (umask 077 && printf '%s' \(ShellWord.singleQuoted(token)) > token)
                 nohup /bin/bash -c '
                   BUILDKITE_AGENT_TOKEN="$(cat token)"
                   rm -f token
@@ -98,7 +98,7 @@ extension RunnerBootstrap {
                   if [ -n "$3" ]; then export BUILDKITE_AGENT_ACQUIRE_JOB="$3"; fi
                   exec "$0" start --name "$1" --tags "$2"\(lifetime) \\
                     --build-path "$PWD/builds" --plugins-path "$PWD/plugins"
-                ' \(binary) \(shellQuote(runner)) \(shellQuote(tagList)) \(shellQuote(acquireJob ?? "")) \
+                ' \(binary) \(ShellWord.singleQuoted(runner)) \(ShellWord.singleQuoted(tagList)) \(ShellWord.singleQuoted(acquireJob ?? "")) \
                   > agent.log 2>&1 < /dev/null &
                 pid_\(index)=$!
                 echo "$pid_\(index)" > agent.pid
@@ -113,8 +113,8 @@ extension RunnerBootstrap {
                   status=0
                   wait "$pid_\(index)" || status=$?
                   if [ "$status" -ne 0 ]; then
-                    echo "buildkite agent '\(doubleQuoteSafe(runner))' exited immediately (status $status):"
-                    tail -n 20 \(baseDir)/\(shellQuote(runner))/agent.log
+                    echo "buildkite agent '\(ShellWord.doubleQuoteSafe(runner))' exited immediately (status $status):"
+                    tail -n 20 \(baseDir)/\(ShellWord.singleQuoted(runner))/agent.log
                     kill \(pids) 2>/dev/null || true
                     exit 1
                   fi

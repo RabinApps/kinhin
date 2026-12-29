@@ -22,7 +22,7 @@ enum ToolchainWorkloads {
     // MARK: - Helpers
 
     private static func work(_ id: String, _ name: String, _ body: String) -> ToolchainWorkload {
-        let directory = BenchmarkScripts.quote("tc-\(id)")
+        let directory = ShellWord.singleQuoted("tc-\(id)")
         return .script(name: name, body: "rm -rf \(directory) && mkdir -p \(directory) && cd \(directory)\n\(body)")
     }
 

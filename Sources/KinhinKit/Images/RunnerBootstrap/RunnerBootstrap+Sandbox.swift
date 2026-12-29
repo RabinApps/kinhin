@@ -74,7 +74,7 @@ extension RunnerBootstrap {
           echo "kinhin: runner_sandbox needs a Linux guest" >&2
           exit 1
         fi
-        kinhin_sandbox_init=\(shellQuote(sandboxInitScript))
+        kinhin_sandbox_init=\(ShellWord.singleQuoted(sandboxInitScript))
         kinhin_start() {
           local kinhin_sandboxed=1
           kinhin_as "$@"

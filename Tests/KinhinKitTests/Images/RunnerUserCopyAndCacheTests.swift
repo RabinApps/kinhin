@@ -21,7 +21,7 @@ final class RunnerUserCopyAndCacheTests: XCTestCase {
     private func prelude(home: String) -> String {
         """
         set -euo pipefail
-        HOME=\(RunnerBootstrap.shellQuote(home))
+        HOME=\(ShellWord.singleQuoted(home))
         \(RunnerBootstrap.runnerUserPrelude)
         kinhin_sudo=""
         kinhin_flutter_sdk=/nonexistent-kinhin-flutter
@@ -48,7 +48,7 @@ final class RunnerUserCopyAndCacheTests: XCTestCase {
         try fileManager.createDirectory(at: runner, withIntermediateDirectories: true)
         try fileManager.createSymbolicLink(
             atPath: template.appendingPathComponent("fvm/default").path, withDestinationPath: versions.path)
-        let quote = RunnerBootstrap.shellQuote
+        let quote = ShellWord.singleQuoted
         let ok = runner.appendingPathComponent("fvm").path
         let bad = runner.appendingPathComponent("fvm-bad").path
         let script = """
@@ -90,7 +90,7 @@ final class RunnerUserCopyAndCacheTests: XCTestCase {
             atPath: gradle.appendingPathComponent("kinhin-r8").path, withDestinationPath: dir.path)
         try fileManager.createDirectory(
             at: gradle.appendingPathComponent(NSUserName()), withIntermediateDirectories: true)
-        let quote = RunnerBootstrap.shellQuote
+        let quote = ShellWord.singleQuoted
         let script = """
             \(prelude(home: dir.path))
             KINHIN_CACHE_MOUNT=\(quote(dir.appendingPathComponent("cache").path))
@@ -130,7 +130,7 @@ final class RunnerUserCopyAndCacheTests: XCTestCase {
         try fileManager.createSymbolicLink(
             atPath: fvm.appendingPathComponent("default").path,
             withDestinationPath: fvm.appendingPathComponent("versions/3.24.0").path)
-        let quote = RunnerBootstrap.shellQuote
+        let quote = ShellWord.singleQuoted
         let script = """
             \(prelude(home: dir.path))
             KINHIN_CACHE_MOUNT=\(quote(dir.appendingPathComponent("cache").path))

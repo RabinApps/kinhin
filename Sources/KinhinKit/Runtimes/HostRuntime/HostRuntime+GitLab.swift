@@ -15,8 +15,8 @@ extension HostRuntime {
         RunnerBootstrap.gitlabRegistrationScript(
             instance: forge.registrationURL(),
             runners: try RunnerBootstrap.gitlabRunners(name: name, runnerCount: runnerCount, tokens: runnerTokens),
-            binary: RunnerBootstrap.shellQuote(gitlabRunnerBinary.path),
-            baseDir: RunnerBootstrap.shellQuote(workDirectory(for: name).path))
+            binary: ShellWord.singleQuoted(gitlabRunnerBinary.path),
+            baseDir: ShellWord.singleQuoted(workDirectory(for: name).path))
     }
 
     /// Stops this instance's GitLab runners that have not finished their job

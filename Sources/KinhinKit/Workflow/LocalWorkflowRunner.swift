@@ -269,15 +269,13 @@ public actor LocalWorkflowRunner {
 
     private func exportPreamble(_ values: [String: String]) -> String {
         values.keys.sorted().filter(isValidEnvironmentName).map {
-            "export \($0)='\(shellQuote(values[$0] ?? ""))'"
+            "export \($0)=\(ShellWord.singleQuoted(values[$0] ?? ""))"
         }.joined(separator: "\n") + "\n"
     }
 
     private func isValidEnvironmentName(_ name: String) -> Bool {
         name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*\z"#, options: .regularExpression) != nil
     }
-
-    private func shellQuote(_ value: String) -> String { value.replacingOccurrences(of: "'", with: "'\\''") }
 
     private func resolvedDirectory(_ path: String?, relativeTo root: URL) -> URL {
         guard let path, !path.isEmpty else { return root }

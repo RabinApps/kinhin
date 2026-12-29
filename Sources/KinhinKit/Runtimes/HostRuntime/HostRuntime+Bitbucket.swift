@@ -14,9 +14,9 @@ extension HostRuntime {
             runners: try RunnerBootstrap.bitbucketRunners(
                 name: name, runnerCount: runnerCount, tokens: runnerTokens),
             runtime: "macos",
-            runnerCommand: RunnerBootstrap.shellQuote(
+            runnerCommand: ShellWord.singleQuoted(
                 agentDir.appendingPathComponent("bitbucket-runner/runner.sh").path),
-            baseDir: RunnerBootstrap.shellQuote(workDirectory(for: name).path))
+            baseDir: ShellWord.singleQuoted(workDirectory(for: name).path))
     }
 
     /// Stops this instance's Bitbucket runners that have not finished their

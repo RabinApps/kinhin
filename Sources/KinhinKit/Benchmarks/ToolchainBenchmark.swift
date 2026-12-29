@@ -200,8 +200,8 @@ enum ToolchainBenchmark {
         // `a|b` (a catalog library named differently per base image) installs the first name this apt knows.
         let packages = plan.guestPackages.map { package in
             package.contains("|")
-                ? "\"$(pick \(package.split(separator: "|").map { BenchmarkScripts.quote(String($0)) }.joined(separator: " ")))\""
-                : BenchmarkScripts.quote(package)
+                ? "\"$(pick \(package.split(separator: "|").map { ShellWord.singleQuoted(String($0)) }.joined(separator: " ")))\""
+                : ShellWord.singleQuoted(package)
         }.joined(separator: " ")
         ctx.sink.set(step: "\(plan.id) › guest packages")
         let result = try await ctx.run(
@@ -209,7 +209,7 @@ enum ToolchainBenchmark {
             """
             export DEBIAN_FRONTEND=noninteractive
             pick() { for n in "$@"; do if apt-cache show "$n" >/dev/null 2>&1; then echo "$n"; return; fi; done; echo "$1"; }
-            if ! dpkg-query -W -f='${Status}' \(BenchmarkScripts.quote(first)) 2>/dev/null | grep -q 'install ok installed'; then
+            if ! dpkg-query -W -f='${Status}' \(ShellWord.singleQuoted(first)) 2>/dev/null | grep -q 'install ok installed'; then
               \(sudo)apt-get update -qq
               \(sudo)apt-get install -y --no-install-recommends \(packages)
             fi
@@ -226,7 +226,7 @@ enum ToolchainBenchmark {
         guard instance.platform == .macOS else { return }
         for tool in plan.guestMiseTools {
             ctx.sink.set(step: "\(plan.id) › \(tool) from mise")
-            let quoted = BenchmarkScripts.quote(tool)
+            let quoted = ShellWord.singleQuoted(tool)
             let result = try await ctx.run(
                 instance, "mise which \(quoted) >/dev/null 2>&1 || mise use --global \(quoted)@latest", timeout: 3600)
             guard result.succeeded else {

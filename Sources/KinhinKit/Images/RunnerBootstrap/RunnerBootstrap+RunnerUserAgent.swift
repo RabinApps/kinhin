@@ -65,8 +65,8 @@ extension RunnerBootstrap {
         return """
             \(prepare)
             if ! \(invocation); then
-              echo \(shellQuote(failure)) >&2
-              kinhin_as \(user.name) tail -n 40 \(shellQuote(log)) >&2
+              echo \(ShellWord.singleQuoted(failure)) >&2
+              kinhin_as \(user.name) tail -n 40 \(ShellWord.singleQuoted(log)) >&2
               exit 1
             fi
             """
@@ -80,9 +80,11 @@ extension RunnerBootstrap {
         secret: RunnerUserSecret? = nil, log: String, pidFile: String
     ) -> String {
         let (prepare, invocation) = runnerUserInvocation(
-            user: user, directory: directory, prologue: ["trap '' HUP", "echo $$ > \(shellQuote(pidFile))"],
+            user: user, directory: directory,
+            prologue: ["trap '' HUP", "echo $$ > \(ShellWord.singleQuoted(pidFile))"],
             command: command, arguments: arguments, secret: secret, log: log)
-        let recorded = pidFile.hasPrefix("/") ? shellQuote(pidFile) : "\"$PWD\"/" + shellQuote(pidFile)
+        let recorded =
+            pidFile.hasPrefix("/") ? ShellWord.singleQuoted(pidFile) : "\"$PWD\"/" + ShellWord.singleQuoted(pidFile)
         return """
             \(prepare)
             \(invocation) &
@@ -118,7 +120,7 @@ extension RunnerBootstrap {
             kill -9 $alive
             """
         let stops = agents.map { agent in
-            "kinhin_as \(agent.user.name) /bin/sh -c \(shellQuote(stopTree)) sh "
+            "kinhin_as \(agent.user.name) /bin/sh -c \(ShellWord.singleQuoted(stopTree)) sh "
                 + "\"$kinhin_pid_file_\(agent.user.index)\" >/dev/null 2>&1 || true"
         }.joined(separator: "\n")
         let failed = cleanExitIsSuccess ? "[ \"$kinhin_status\" -ne 0 ]" : "true"
@@ -129,9 +131,9 @@ extension RunnerBootstrap {
                   kinhin_status=0
                   wait \(pid) || kinhin_status=$?
                   if \(failed); then
-                    echo \(shellQuote("\(agent.label) exited during start-up, status "))"$kinhin_status"
+                    echo \(ShellWord.singleQuoted("\(agent.label) exited during start-up, status "))"$kinhin_status"
                     cd \(guestPathWord(agent.directory)) || true
-                    kinhin_as \(agent.user.name) tail -n 20 \(shellQuote(agent.log)) || true
+                    kinhin_as \(agent.user.name) tail -n 20 \(ShellWord.singleQuoted(agent.log)) || true
                     kinhin_stop_agents
                     exit 1
                   fi
@@ -149,7 +151,7 @@ extension RunnerBootstrap {
         secret: RunnerUserSecret?, log: String
     ) -> (prepare: String, invocation: String) {
         var prepare = ["cd \(guestPathWord(directory))"]
-        var body = prologue + ["exec >> \(shellQuote(log)) 2>&1 < /dev/null"]
+        var body = prologue + ["exec >> \(ShellWord.singleQuoted(log)) 2>&1 < /dev/null"]
         var words: [String] = []
         if let secret {
             let file = directory + "/.kinhin-secret"
@@ -163,9 +165,9 @@ extension RunnerBootstrap {
             words.append(guestPathWord(file))
         }
         body.append(command)
-        words += arguments.map(shellQuote)
+        words += arguments.map(ShellWord.singleQuoted)
         let invocation =
-            "kinhin_as \(user.name) /bin/bash -c \(shellQuote(body.joined(separator: "\n"))) bash "
+            "kinhin_as \(user.name) /bin/bash -c \(ShellWord.singleQuoted(body.joined(separator: "\n"))) bash "
             + words.map { $0 + " " }.joined() + ">/dev/null 2>&1 </dev/null"
         return (prepare.joined(separator: "\n"), invocation)
     }

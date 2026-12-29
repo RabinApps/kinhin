@@ -105,8 +105,8 @@ final class AzureRegistrationScriptTests: XCTestCase {
         ) -> String {
             RunnerBootstrap.azureRegistrationScript(
                 organization: "https://dev.azure.com/acme", token: token, pool: "Mac Fleet", runnerNames: runners,
-                capabilities: capabilities, template: RunnerBootstrap.shellQuote(template.path),
-                baseDir: RunnerBootstrap.shellQuote(base.path), copy: .archive, ephemeral: ephemeral,
+                capabilities: capabilities, template: ShellWord.singleQuoted(template.path),
+                baseDir: ShellWord.singleQuoted(base.path), copy: .archive, ephemeral: ephemeral,
                 extraEnvironment: extraEnvironment)
         }
     }
@@ -212,7 +212,7 @@ final class AzureRegistrationScriptTests: XCTestCase {
         let pipeline = try XCTUnwrap(command.range(of: "| grep").map { String(command[$0.lowerBound...]) })
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", "printf '%s' \(RunnerBootstrap.shellQuote(body)) " + pipeline]
+        process.arguments = ["-c", "printf '%s' \(ShellWord.singleQuoted(body)) " + pipeline]
         let output = Pipe()
         process.standardOutput = output
         try process.runWithClearSignalMask()
@@ -311,7 +311,7 @@ final class AzureRegistrationScriptTests: XCTestCase {
                 at: root.appendingPathComponent(dir), withIntermediateDirectories: true)
         }
         let base = root.appendingPathComponent("agents")
-        let q = RunnerBootstrap.shellQuote
+        let q = ShellWord.singleQuoted
         let body = RunnerBootstrap.isolatedAzureRegistrationScript(
             organization: "https://dev.azure.com/acme", token: "pat-secret", pool: "Mac Fleet",
             runnerNames: ["kinhin-1-r1", "kinhin-1-r2"], capabilities: ["kinhin_docker=true"],

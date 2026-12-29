@@ -85,7 +85,7 @@ struct BenchmarkContext: Sendable {
 
     static func benchDirectory(for runtime: any Runtime, name: String) -> String {
         if let host = runtime as? HostRuntime {
-            return "BENCH=\(BenchmarkScripts.quote(host.workDirectory(for: name).path))"
+            return "BENCH=\(ShellWord.singleQuoted(host.workDirectory(for: name).path))"
         }
         return #"BENCH="$HOME/kinhin-bench""#
     }

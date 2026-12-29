@@ -27,11 +27,12 @@ extension RunnerBootstrap {
     static func giteaRegisterCommand(_ command: String, ephemeral: Bool, oneJobFallback: Bool = false) -> String {
         guard ephemeral else { return command + " >/dev/null" }
         let refused =
-            oneJobFallback ? "kinhin_one_job_fallback=1" : "echo \(shellQuote(oneJobRefusedNote)) >&2; exit 1"
+            oneJobFallback
+            ? "kinhin_one_job_fallback=1" : "echo \(ShellWord.singleQuoted(oneJobRefusedNote)) >&2; exit 1"
         return """
             kinhin_register="$(\(command) 2>&1)" || { printf '%s\\n' "$kinhin_register" >&2; exit 1; }
             case "$kinhin_register" in
-              *\(shellQuote(giteaNotEphemeralLog))*) \(refused) ;;
+              *\(ShellWord.singleQuoted(giteaNotEphemeralLog))*) \(refused) ;;
             esac
             """
     }

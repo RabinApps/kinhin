@@ -27,13 +27,13 @@
             }
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folders)
             try Data("keep".utf8).write(to: kept)
-            let listed = try await bash("/bin/chmod +a 'everyone deny delete' \(SrtLauncher.quoted(outside.path))")
+            let listed = try await bash("/bin/chmod +a 'everyone deny delete' \(ShellWord.singleQuoted(outside.path))")
             XCTAssertTrue(listed.succeeded, listed.stderr)
         }
 
         override func tearDown() async throws {
             // What a failed test left is still locked. Not with the code under test.
-            let path = SrtLauncher.quoted(scratch.path)
+            let path = ShellWord.singleQuoted(scratch.path)
             _ = try await bash(
                 """
                 /usr/bin/find -P \(path) -exec /usr/bin/chflags -h nouchg {} \\; -exec /bin/chmod -h u+rwx {} \\; \\
@@ -53,8 +53,8 @@
             try """
             #!/bin/sh
             case "$1" in
-              DARWIN_USER_TEMP_DIR) printf '%s\\n' \(SrtLauncher.quoted(answer)) ;;
-              DARWIN_USER_CACHE_DIR) printf '%s\\n' \(SrtLauncher.quoted(link.path + "/ab/c_d+e/C/")) ;;
+              DARWIN_USER_TEMP_DIR) printf '%s\\n' \(ShellWord.singleQuoted(answer)) ;;
+              DARWIN_USER_CACHE_DIR) printf '%s\\n' \(ShellWord.singleQuoted(link.path + "/ab/c_d+e/C/")) ;;
             esac
             """.write(to: getconf, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: getconf.path)
@@ -65,26 +65,26 @@
         /// A file no plain delete removes: locked, in a locked folder that denies deletion and cannot be entered.
         private func plantLocked(in folder: URL) async throws {
             let locked = folder.appendingPathComponent("deep/locked")
-            let path = SrtLauncher.quoted(locked.path)
+            let path = ShellWord.singleQuoted(locked.path)
             let planted = try await bash(
                 """
                 set -e
                 /bin/mkdir -p \(path); echo DECOY > \(path)/file
-                /bin/ln -s \(SrtLauncher.quoted(outside.path)) \(path)/link
+                /bin/ln -s \(ShellWord.singleQuoted(outside.path)) \(path)/link
                 /bin/chmod +a 'everyone deny delete,delete_child' \(path)
                 /bin/chmod -h +a 'everyone deny delete' \(path)/link
                 /usr/bin/chflags uchg \(path)/file; /usr/bin/chflags -h uchg \(path)/link
                 /bin/chmod 000 \(path); /usr/bin/chflags uchg \(path)
                 """)
             XCTAssertTrue(planted.succeeded, planted.stderr)
-            let plain = try await bash("/bin/rm -rf \(SrtLauncher.quoted(folder.path))/deep")
+            let plain = try await bash("/bin/rm -rf \(ShellWord.singleQuoted(folder.path))/deep")
             XCTAssertFalse(plain.succeeded, "positive control: a plain delete must not remove it")
         }
 
         /// What the planted links lead to keeps its contents and its ACL.
         private func assertOutsideIsUntouched(file: StaticString = #filePath, line: UInt = #line) async throws {
             XCTAssertEqual(try String(contentsOf: kept, encoding: .utf8), "keep", file: file, line: line)
-            let listed = try await bash("/bin/ls -lde \(SrtLauncher.quoted(outside.path))")
+            let listed = try await bash("/bin/ls -lde \(ShellWord.singleQuoted(outside.path))")
             XCTAssertTrue(listed.stdout.contains("deny delete"), listed.stdout, file: file, line: line)
         }
 
@@ -141,7 +141,7 @@
         func testALinkInPlaceOfTheFolderIsReplacedAndNotFollowed() async throws {
             try FileManager.default.removeItem(at: temp)
             try FileManager.default.createSymbolicLink(at: temp, withDestinationURL: outside)
-            let locked = try await bash("/usr/bin/chflags -h uchg \(SrtLauncher.quoted(temp.path))")
+            let locked = try await bash("/usr/bin/chflags -h uchg \(ShellWord.singleQuoted(temp.path))")
             XCTAssertTrue(locked.succeeded, locked.stderr)
             let result = try await cleanDarwin(temp: temp.path + "/")
             XCTAssertTrue(result.succeeded, result.stderr)
@@ -151,7 +151,7 @@
         }
 
         func testALockedFileInPlaceOfTheFolderIsReplaced() async throws {
-            let path = SrtLauncher.quoted(temp.path)
+            let path = ShellWord.singleQuoted(temp.path)
             let planted = try await bash(
                 """
                 set -e
@@ -193,7 +193,7 @@
         // MARK: - The whole script
 
         func testAFolderThatCannotBeReadDoesNotCountAsEmpty() async throws {
-            let missing = SrtLauncher.quoted(scratch.path + "/missing")
+            let missing = ShellWord.singleQuoted(scratch.path + "/missing")
             let result = try await bash(SandboxUserScripts.requireEmptyLine(word: missing, name: "it"))
             XCTAssertEqual(result.exitCode, 95)
         }

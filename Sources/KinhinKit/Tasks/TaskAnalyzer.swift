@@ -119,10 +119,10 @@ public struct TaskAnalyzer: Sendable {
         let run: String
         let isolation: TaskIsolation
         if let remote {
-            run = "git clone --depth 1 \(Self.quoted(remote)) repo && cd repo && \(step.command)"
+            run = "git clone --depth 1 \(ShellWord.singleQuoted(remote)) repo && cd repo && \(step.command)"
             isolation = .strict
         } else {
-            run = "cd \(Self.quoted(source.url.path)) && \(step.command)"
+            run = "cd \(ShellWord.singleQuoted(source.url.path)) && \(step.command)"
             isolation = .none
             warnings.append(.noRemoteFolder)
         }
@@ -319,9 +319,5 @@ public struct TaskAnalyzer: Sendable {
             languages.append(language)
         }
         return languages
-    }
-
-    static func quoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

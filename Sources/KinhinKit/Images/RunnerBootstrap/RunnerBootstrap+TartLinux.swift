@@ -116,7 +116,7 @@ extension RunnerBootstrap {
             set -euo pipefail
             \(tartLinuxPrerequisitesScript(tools: [("curl", "curl"), ("tar", "tar"), ("gzip", "gzip")]))
 
-            RUNNER_VERSION=\(shellQuote(runnerVersion))
+            RUNNER_VERSION=\(ShellWord.singleQuoted(runnerVersion))
 
             \(dirs)
 

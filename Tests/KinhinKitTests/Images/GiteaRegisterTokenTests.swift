@@ -16,7 +16,7 @@ final class GiteaRegisterTokenTests: XCTestCase {
         XCTAssertFalse(script.contains("--token \"$(cat"), "the token is read into argv by the shell")
         XCTAssertFalse(script.contains("--token 'tok"), script)
         XCTAssertTrue(
-            script.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote(token)) > "),
+            script.contains("(umask 077; printf '%s' \(ShellWord.singleQuoted(token)) > "),
             "the token file must be written under umask 077 for each runner user")
         XCTAssertTrue(script.contains("rm -f \"$3\"; exit $rc"), "the token file must be removed after register")
     }
@@ -31,7 +31,7 @@ final class GiteaRegisterTokenTests: XCTestCase {
             XCTAssertTrue(script.contains("--token-file .kinhin-token"), "runner count \(count):\n\(script)")
             XCTAssertFalse(script.contains("--token '"), "runner count \(count):\n\(script)")
             XCTAssertTrue(
-                script.contains("(umask 077; printf '%s' \(RunnerBootstrap.shellQuote(token)) > .kinhin-token)"),
+                script.contains("(umask 077; printf '%s' \(ShellWord.singleQuoted(token)) > .kinhin-token)"),
                 "runner count \(count):\n\(script)")
             XCTAssertTrue(script.contains("rm -f .kinhin-token"), "runner count \(count):\n\(script)")
         }

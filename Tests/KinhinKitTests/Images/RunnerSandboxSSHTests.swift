@@ -28,12 +28,12 @@ final class RunnerSandboxSSHTests: XCTestCase {
             grep() { return \(guest.listenerRunning ? 0 : 1); }
             fake_sudo() {
               case "$1" in
-                tee) cat > \(RunnerBootstrap.shellQuote(dropIn.path)); echo "tee $2" >> \(RunnerBootstrap.shellQuote(log.path)) ;;
-                systemctl) echo "$*" >> \(RunnerBootstrap.shellQuote(log.path)); return \(guest.systemdReloads ? 0 : 1) ;;
+                tee) cat > \(ShellWord.singleQuoted(dropIn.path)); echo "tee $2" >> \(ShellWord.singleQuoted(log.path)) ;;
+                systemctl) echo "$*" >> \(ShellWord.singleQuoted(log.path)); return \(guest.systemdReloads ? 0 : 1) ;;
                 service|sh) return 1 ;;
                 fake_sshd)
                   echo "port 22"
-                  if \(guest.honoursDropIn ? "true" : "false") && [ -f \(RunnerBootstrap.shellQuote(dropIn.path)) ]; then
+                  if \(guest.honoursDropIn ? "true" : "false") && [ -f \(ShellWord.singleQuoted(dropIn.path)) ]; then
                     echo "denyusers kinhin-r*"
                   fi ;;
               esac

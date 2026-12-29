@@ -27,10 +27,10 @@ extension HostRuntime {
                 let pidFile = workDir.appendingPathComponent(runnerName).appendingPathComponent("runner.pid")
                 return """
                     set -euo pipefail
-                    mkdir -p \(RunnerBootstrap.shellQuote(runnerDirectory.path))
-                    mkdir -p \(RunnerBootstrap.shellQuote(pidFile.deletingLastPathComponent().path))
-                    if [ ! -x \(RunnerBootstrap.shellQuote(runnerDirectory.appendingPathComponent("config.sh").path)) ]; then
-                      cp -a \(RunnerBootstrap.shellQuote(agentDir.path + "/.")) \(RunnerBootstrap.shellQuote(runnerDirectory.path + "/"))
+                    mkdir -p \(ShellWord.singleQuoted(runnerDirectory.path))
+                    mkdir -p \(ShellWord.singleQuoted(pidFile.deletingLastPathComponent().path))
+                    if [ ! -x \(ShellWord.singleQuoted(runnerDirectory.appendingPathComponent("config.sh").path)) ]; then
+                      cp -a \(ShellWord.singleQuoted(agentDir.path + "/.")) \(ShellWord.singleQuoted(runnerDirectory.path + "/"))
                     fi
                     \(RunnerBootstrap.jitRegistrationScript(
                         encodedJitConfig: runnerTokens[runnerName] ?? "", name: runnerName,
@@ -56,12 +56,12 @@ extension HostRuntime {
         // classic script's `cd ~/actions-runner` is overridden up front.
         return """
             set -euo pipefail
-            cd \(RunnerBootstrap.shellQuote(agentDir.path))
-            mkdir -p \(RunnerBootstrap.shellQuote(workDir.path))
+            cd \(ShellWord.singleQuoted(agentDir.path))
+            mkdir -p \(ShellWord.singleQuoted(workDir.path))
             \(base)
             """
             .replacingOccurrences(of: "cd ~/actions-runner\n", with: "")
-            .replacingOccurrences(of: "--work _work", with: "--work \(RunnerBootstrap.shellQuote(workDir.path))")
+            .replacingOccurrences(of: "--work _work", with: "--work \(ShellWord.singleQuoted(workDir.path))")
     }
 
     /// Stops scale-set runner processes recorded in the instance work dir.
