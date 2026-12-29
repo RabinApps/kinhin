@@ -44,8 +44,10 @@ win32job.workspace = true
 async-trait.workspace = true
 aws-lc-rs.workspace = true
 base64.workspace = true
+flate2.workspace = true
 kinhin-testkit.workspace = true
 sha2.workspace = true
+tar.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "test-util"] }
 wiremock.workspace = true

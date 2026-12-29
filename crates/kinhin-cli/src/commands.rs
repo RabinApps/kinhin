@@ -22,6 +22,7 @@ mod mcp;
 mod mobile;
 mod pipeline;
 mod queue;
+mod recipe;
 mod reset;
 mod runtimes;
 mod sandbox;
@@ -100,6 +101,7 @@ pub(crate) async fn run(command: Option<Command>, machine: Machine, output: &mut
             telemetry::run(machine, format.or(own), output).await
         }
         Command::Image { command } => image::run(machine, command, output).await,
+        Command::Recipe { command } => recipe::run(machine, command, output).await,
         Command::Issue { print, json } => issue::run(machine, print, json, output).await,
         Command::Alerts { command } => alerts::run(machine, command, output).await,
         Command::Auth { set, command } => auth::run(machine, command.unwrap_or(AuthCommand::Set(set)), output).await,

@@ -62,7 +62,7 @@ pub use alerts::{AlertEventKind, AlertSeverity, Alerts, Webhook, WebhookFormat, 
 pub use caches::{TartCache, ToolchainCache};
 pub use catalog::{Category, Stack, Tool, ToolchainPlatform, catalog, find_tool, stacks};
 pub use config::{Config, Loaded, check_change, load, outline};
-pub use containers::{Container, InnerDocker, Pool};
+pub use containers::{Container, InnerDocker, Pool, is_pool_name};
 pub use cron::{CronError, CronExpression, CronField, CronFieldProblem};
 pub use detect::{Detection, Finding, MOST_FILE_BYTES, ProjectFiles, RepositoryFiles, XCODE_IMAGE, XcodeNeed, detect};
 pub use docker::{ContainerSandbox, Docker};

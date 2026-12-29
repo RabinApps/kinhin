@@ -25,6 +25,8 @@ mod mobile;
 mod outside;
 mod pipeline;
 mod projects;
+mod recipe;
+mod recipe_image;
 mod repair;
 mod reset;
 mod runtimes;

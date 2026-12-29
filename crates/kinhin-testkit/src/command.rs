@@ -1,8 +1,9 @@
 //! A machine whose commands a test scripts: nothing is started.
 
 use std::collections::VecDeque;
+use std::fmt;
 use std::io;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use kinhin_core::command::{Command, CommandError, CommandRunner, OnText};
@@ -20,9 +21,26 @@ pub enum Reply {
     Missing,
     /// It runs until it is cancelled.
     Hangs,
+    /// It does something, such as writing a file, and then what that says.
+    Does(Stand),
+}
+
+/// Stands in for a program.
+#[derive(Clone)]
+pub struct Stand(Arc<dyn Fn(&Command) -> Reply + Send + Sync>);
+
+impl fmt::Debug for Stand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Stand")
+    }
 }
 
 impl Reply {
+    /// It does `work`.
+    pub fn does(work: impl Fn(&Command) -> Reply + Send + Sync + 'static) -> Self {
+        Self::Does(Stand(Arc::new(work)))
+    }
+
     /// It succeeds, and writes `stdout`.
     pub fn says(stdout: impl Into<String>) -> Self {
         Self::Ends(ShellResult {
@@ -81,7 +99,12 @@ impl FakeRunner {
             }
             next
         });
-        reply.unwrap_or_else(|| Reply::says(""))
+        let mut reply = reply.unwrap_or_else(|| Reply::says(""));
+        drop(replies);
+        while let Reply::Does(Stand(work)) = &reply {
+            reply = work(command);
+        }
+        reply
     }
 }
 
@@ -101,7 +124,8 @@ impl CommandRunner for FakeRunner {
                 on_stdout(&result.stdout);
                 Ok(result)
             }
-            Reply::Missing => Err(CommandError::Launch {
+            // One that does something was asked already.
+            Reply::Does(_) | Reply::Missing => Err(CommandError::Launch {
                 program: command.program.clone(),
                 source: io::Error::new(io::ErrorKind::NotFound, "No such file or directory (os error 2)"),
             }),

@@ -24,6 +24,14 @@ pub fn find_script(os: &dyn Os, path: &str, home: &Path) -> Result<PathBuf, Imag
     ProvisionScript::read(os, path, home).map(|script| script.path)
 }
 
+/// Where that script is, and what it holds.
+///
+/// # Errors
+/// The same.
+pub fn read_script(os: &dyn Os, path: &str, home: &Path) -> Result<(PathBuf, Vec<u8>), ImageError> {
+    ProvisionScript::read(os, path, home).map(|script| (script.path, script.text))
+}
+
 impl ProvisionScript {
     /// The script at `path`, where `~` is `home`.
     pub(crate) fn read(os: &dyn Os, path: &str, home: &Path) -> Result<Self, ImageError> {

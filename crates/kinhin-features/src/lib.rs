@@ -9,6 +9,7 @@ pub mod bench;
 pub mod healing;
 pub mod mobile;
 mod project_files;
+pub mod recipes;
 pub mod sandbox;
 pub mod tasks;
 pub mod telemetry;
