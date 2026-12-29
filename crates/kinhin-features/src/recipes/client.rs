@@ -436,3 +436,21 @@ fn check_number(version: &RecipeVersion, asked: u64) -> Result<(), RecipeError> 
         Err(RecipeError::UnexpectedAnswer(why))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn no_name_changes_which_route_is_asked() {
+        let redactor = Arc::new(LogRedactor::new().unwrap());
+        let server = ProServer::new(ProServer::PUBLIC).unwrap();
+        let client = RecipeClient::new(server, "a-token", redactor).unwrap();
+        let bad = "../me";
+        assert!(client.missing_chunks(&BTreeSet::new(), bad).await.is_err());
+        assert!(client.put_chunk(bad, Vec::new(), bad).await.is_err());
+        assert!(client.chunk(bad, bad).await.is_err());
+        assert!(client.put_image(&Default::default(), bad, 1, bad).await.is_err());
+        assert!(client.image(bad, 1, bad).await.is_err());
+    }
+}

@@ -41,8 +41,8 @@ impl Scan {
     }
 
     /// Searches a layer, which is no longer compressed. `number` counts from 1.
-    pub(super) fn layer(&mut self, layer: impl Read, number: usize) -> io::Result<()> {
-        for entry in Archive::new(layer).entries()? {
+    pub(super) fn layer(&mut self, layer: &mut Archive<impl Read>, number: usize) -> io::Result<()> {
+        for entry in layer.entries()? {
             let mut entry = entry?;
             let path = String::from_utf8_lossy(&entry.path_bytes()).into_owned();
             let parts: Vec<_> = path.split('/').filter(|part| !["", "."].contains(part)).collect();
@@ -173,7 +173,7 @@ static APPLE: Pattern = pattern!(concat!(
 
 /// The part of `path` up to the first folder or file that is Apple's.
 fn apple_software(path: &str) -> Option<&str> {
-    let found = matches(&APPLE, path).next()?.get(1)?;
+    let found = matches(&APPLE, path).next().and_then(|found| found.get(1))?;
     path.get(..found.end())
 }
 

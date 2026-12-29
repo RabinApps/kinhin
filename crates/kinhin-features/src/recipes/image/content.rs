@@ -165,7 +165,7 @@ mod tests {
         assert!(cases.len() > 10);
         for [name, text, hash] in cases {
             let error = Content::read(&text, &hash).unwrap_err();
-            assert!(matches!(error, RecipeImageError::InvalidContent(_)), "{name}: {error}");
+            assert_eq!(error, invalid(error.to_string().split_once(": ").unwrap().1), "{name}");
         }
         for text in ["[]", &" ".repeat(MAX_BYTES + 1)] {
             assert!(Content::read(text, &sha256(text.as_bytes())).is_err());
@@ -185,6 +185,13 @@ mod tests {
             let content = Content::new(LinuxPlatform::Amd64, manifest, (0..blobs).map(blob).collect());
             content.document().map(|(text, _)| text.len())
         };
+        let odd = Blob {
+            chunks: vec!["a".repeat(64); 2],
+            digest: format!("sha256:{:064x}", 0),
+            encoding: None,
+            size: 1,
+        };
+        assert_eq!(odd.problem(), Some("a part's size doesn't fit its chunks"));
         assert!(written(500, 2).unwrap() < MAX_BYTES);
         assert_eq!(written(501, 1), Err(RecipeImageError::TooLarge));
         assert_eq!(written(1, 1001), Err(RecipeImageError::TooLarge));

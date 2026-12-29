@@ -239,12 +239,12 @@ impl Workshop {
         runtime: RecipeRuntime,
     ) -> Result<ImageCarrier, RecipeTrouble> {
         self.on_recipe_disk(move |workshop| {
-            let failed = |error: RecipeImageError| RecipeError::from(error);
-            ImageTool::check(runtime).map_err(failed)?;
-            let tool = workshop.outside.image_tool(runtime, &workshop.config()?);
+            ImageTool::check(runtime).map_err(RecipeError::from)?;
+            let config = workshop.config()?;
+            let tool = workshop.outside.image_tool(runtime, &config);
             Ok(ImageCarrier {
                 client,
-                tool: tool.map_err(|error| failed(error.into()))?,
+                tool: tool.map_err(RecipeImageError::from).map_err(RecipeError::from)?,
                 os: Arc::clone(&workshop.os),
                 state: workshop.paths.state(),
             })
@@ -305,7 +305,8 @@ impl Workshop {
         work: impl FnOnce(&Self) -> Result<T, RecipeTrouble> + Send + 'static,
     ) -> Result<T, RecipeTrouble> {
         let workshop = self.clone();
-        spawn_blocking(move || work(&workshop)).await?
+        let done = spawn_blocking(move || work(&workshop)).await;
+        done.map_err(RecipeTrouble::from).flatten()
     }
 
     fn plan_entry(&self, recipe: Recipe, local_name: String) -> Result<RecipePlan, RecipeTrouble> {
@@ -367,39 +368,46 @@ impl Workshop {
         })
     }
 
-    /// Makes the edits in memory and keeps them only when the whole config still loads, has the new entry, and says the same
-    /// about everything else. Otherwise a person has to do it.
+    /// What the entry does to the config `text`. A person has to do it where kinhin can't.
     fn entry_change(
         &self,
         entry: &Entry,
         text: &str,
         before: &kinhin_config::Config,
     ) -> Result<(EntryChange, Vec<Edit>), RecipeError> {
-        let by_hand = || (EntryChange::ByHand(entry.text()), Vec::new());
-        let Some(edits) = &entry.edits else {
-            return Ok(by_hand());
-        };
+        let change = self.own_change(entry, text, before)?;
+        Ok(change.unwrap_or_else(|| (EntryChange::ByHand(entry.text()), Vec::new())))
+    }
+
+    /// Makes the edits in memory and keeps them only when the whole config still loads, has the new entry, and says the same
+    /// about everything else.
+    fn own_change(
+        &self,
+        entry: &Entry,
+        text: &str,
+        before: &kinhin_config::Config,
+    ) -> Result<Option<(EntryChange, Vec<Edit>)>, RecipeError> {
+        let edits = entry.edits.as_ref();
         // The only errors are about how the file is written.
-        let Ok(changed) = kinhin_config::edit(text, edits) else {
-            return Ok(by_hand());
+        let changed = edits.and_then(|edits| Some((kinhin_config::edit(text, edits).ok()?, edits)));
+        let Some((changed, edits)) = changed else {
+            return Ok(None);
         };
         if changed == text {
-            return Ok((EntryChange::Keep, Vec::new()));
+            return Ok(Some((EntryChange::Keep, Vec::new())));
         }
         let after = self.load(&changed).map_err(|error: ConfigError| {
             RecipeError::NotUsable(format!(
                 "with this recipe added, the config would not be valid, so nothing was written: {error}"
             ))
         })?;
-        if !entry.is_all_that_changes(before, &after.config) {
-            return Ok(by_hand());
-        }
         let change = if entry.is_there {
             EntryChange::Replace
         } else {
             EntryChange::Add
         };
-        Ok((change, edits.clone()))
+        let is_right = entry.is_all_that_changes(before, &after.config);
+        Ok(is_right.then(|| (change, edits.clone())))
     }
 
     fn check_host(&self, recipe: &Recipe) -> Result<(), RecipeError> {
@@ -447,11 +455,7 @@ impl Workshop {
     }
 
     fn script_change(&self, script: &str, file: &Path) -> Result<ScriptChange, RecipeError> {
-        Ok(match self.old_script(file)? {
-            None => ScriptChange::Add,
-            Some(old) if old == script.as_bytes() => ScriptChange::Keep,
-            Some(_) => ScriptChange::Replace,
-        })
+        self.old_script(file).map(|old| change(old.as_deref(), script))
     }
 
     /// What `file` holds, if there is one. Anything but a plain file is refused, also a link to one.
@@ -476,11 +480,12 @@ impl Workshop {
         let text = plan.recipe.provision_script.as_deref().unwrap_or_default();
         let mut undo = None;
         if let Some((file, change)) = &plan.script {
-            if self.script_change(text, file)? != *change {
+            let old = self.old_script(file)?;
+            if *change != self::change(old.as_deref(), text) {
                 return Err(RecipeError::Changed("the setup script's file".to_owned()).into());
             }
             if *change != ScriptChange::Keep {
-                undo = Some((file, self.old_script(file)?));
+                undo = Some((file, old));
                 self.write_script(file, text.as_bytes())?;
             }
         }
@@ -518,5 +523,14 @@ impl Workshop {
 impl From<ChangeError> for RecipeTrouble {
     fn from(error: ChangeError) -> Self {
         Self::Config(error.to_string())
+    }
+}
+
+/// What writing `script` does where `old` is.
+fn change(old: Option<&[u8]>, script: &str) -> ScriptChange {
+    match old {
+        None => ScriptChange::Add,
+        Some(old) if old == script.as_bytes() => ScriptChange::Keep,
+        Some(_) => ScriptChange::Replace,
     }
 }

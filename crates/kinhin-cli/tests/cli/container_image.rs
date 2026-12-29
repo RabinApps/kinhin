@@ -29,7 +29,7 @@ fn mac(container: &str) -> World {
 }
 
 /// The same with this config.
-fn with(config: &str) -> World {
+pub fn with(config: &str) -> World {
     let mut world = crate::image::world(config);
     world.tools.facts.os = HostOs::MacOs;
     world.tools.facts.arch = HostArch::Arm64;

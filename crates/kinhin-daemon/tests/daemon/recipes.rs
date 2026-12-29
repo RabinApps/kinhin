@@ -10,7 +10,9 @@ use kinhin_daemon::{EntryChange, RecipePlace, RecipePlan, RecipeTrouble, ScriptC
 use kinhin_domain::{
     CategorizedError, ErrorCategory, HostArch, HostFacts, HostOs, LinuxPlatform, Secret, ToolchainsConfig,
 };
-use kinhin_features::recipes::{ProServer, Recipe, RecipeBase, RecipeError, RecipeGuest, RecipeRuntime, RecipeSource};
+use kinhin_features::recipes::{
+    ProServer, Recipe, RecipeBase, RecipeClient, RecipeError, RecipeGuest, RecipeRuntime, RecipeSource,
+};
 use kinhin_testkit::os::Call;
 
 use crate::world::{World, mac};
@@ -529,4 +531,92 @@ async fn the_versions_that_were_seen_are_kept() {
     assert_eq!(workshop.seen_recipe(place).await, 0);
     let error = RecipeTrouble::from(RecipeError::NoWorkspace);
     assert_eq!(error.category(), ErrorCategory::Other);
+}
+
+#[tokio::test]
+async fn an_image_moves_only_through_a_runtime_that_is_here() {
+    let world = on_mac(BASE);
+    let server = || ProServer::new(ProServer::PUBLIC).unwrap();
+    let client = || RecipeClient::new(server(), "a-token", workshop(&world).redactor).unwrap();
+    let why = async |runtime| {
+        let carrier = workshop(&world).image_carrier(client(), runtime).await;
+        carrier.map(drop).unwrap_err().to_string()
+    };
+    let tart = why(RecipeRuntime::Tart).await;
+    assert!(tart.contains("can't be uploaded"), "{tart}");
+    why(RecipeRuntime::Docker).await;
+    world.configure("image: [");
+    let broken = why(RecipeRuntime::Docker).await;
+    assert!(broken.contains("YAML"), "{broken}");
+}
+
+#[tokio::test]
+async fn a_recipe_and_a_config_have_to_be_readable() {
+    let world = on_mac(BASE);
+    let mut wrong = docker(None);
+    wrong.base.reference = "a b".to_owned();
+    problem(&world, &wrong, "ci").await;
+    std::fs::write(world.file("config.yaml"), b"image: \xff").unwrap();
+    problem(&world, &docker(None), "ci").await;
+}
+
+#[tokio::test]
+async fn a_folder_that_took_the_place_of_the_script_stays() {
+    let world = on_mac(BASE);
+    let next = plan(&world, &docker(Some("echo hi\n")), "ci").await.unwrap();
+    let file = script_file(&world, "docker/ci.sh");
+    std::fs::create_dir_all(&file).unwrap();
+    let error = workshop(&world).apply_recipe(next).await.unwrap_err();
+    assert!(error.to_string().contains("is not a plain file"), "{error}");
+    assert!(file.is_dir());
+}
+
+#[tokio::test]
+async fn a_recipe_without_a_script_has_none_to_put_back() {
+    let world = on_mac(BASE);
+    let next = plan(&world, &docker(None), "ci").await.unwrap();
+    world
+        .os
+        .fail_for(&world.file("config.yaml"), Call::Rename, 1, ErrorKind::PermissionDenied);
+    workshop(&world).apply_recipe(next).await.unwrap_err();
+    assert_eq!((text(&world).as_str(), has_scripts(&world)), (BASE, false));
+}
+
+#[tokio::test]
+async fn a_pool_that_is_shared_with_another_is_changed_by_hand() {
+    let pools = "{ci: &ci {image: kinhin-ci, base_image: 'ubuntu:22.04', labels: [a]}, other: {<<: *ci, labels: [b]}}";
+    let world = on_mac(&format!("{BASE}container:\n  pools: {pools}\n"));
+    let plan = plan(&world, &recipe(RecipeRuntime::Container, None), "ci")
+        .await
+        .unwrap();
+    let EntryChange::ByHand(text) = &plan.config else {
+        panic!("{plan:?}")
+    };
+    assert!(text.starts_with("container:\n  pools:\n    ci:"), "{text}");
+}
+
+#[tokio::test]
+async fn a_list_that_another_section_shares_stays_as_it_is() {
+    let yaml = format!(
+        "{BASE}docker: {{image: kinhin-ci, base_image: 'ubuntu:22.04', toolchains: &tools {{specs: [go]}}}}\n\
+         container: {{image: other, base_image: 'ubuntu:22.04', toolchains: *tools}}\n"
+    );
+    let plan = plan(&on_mac(&yaml), &docker(None), "ci").await.unwrap();
+    assert!(matches!(plan.config, EntryChange::ByHand(_)), "{plan:?}");
+}
+
+/// What an alias stands for is written elsewhere, and may be used there.
+#[tokio::test]
+async fn an_entry_that_is_shared_with_another_is_changed_by_hand() {
+    let shared = "&shared {image: kinhin-ci, base_image: 'ubuntu:22.04'}";
+    for yaml in [
+        format!("{BASE}container: {shared}\ndocker: *shared\n"),
+        format!("{BASE}docker: {shared}\ncontainer: *shared\n"),
+    ] {
+        let world = on_mac(&yaml);
+        for runtime in [RecipeRuntime::Docker, RecipeRuntime::Container] {
+            let plan = plan(&world, &recipe(runtime, None), "ci").await.unwrap();
+            assert!(matches!(plan.config, EntryChange::ByHand(_)), "{plan:?}");
+        }
+    }
 }

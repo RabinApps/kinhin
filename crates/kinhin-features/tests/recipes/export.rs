@@ -342,4 +342,10 @@ fn a_script_has_to_be_there_and_be_text() {
     std::fs::write(&file, b"echo \xff").unwrap();
     let expected = format!("the setup script at {} isn't text", file.display());
     assert_eq!(machine.problem(&RecipeSource::Docker, None), expected);
+    let mac = format!("image: main\nbase_image: {TAHOE}\ntart: {{macos: {{provision_script: ~/new.sh}}}}\n");
+    assert!(
+        Machine::new(MAC, &mac)
+            .problem(&RecipeSource::MainTart, None)
+            .contains("new.sh")
+    );
 }

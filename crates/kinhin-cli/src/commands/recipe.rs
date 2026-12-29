@@ -8,6 +8,7 @@ mod sign_in;
 mod text;
 
 use std::ffi::OsString;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use kinhin_core::command::CommandRunner;
@@ -91,17 +92,36 @@ fn server(address: Option<&str>) -> Result<ProServer, RecipeError> {
     ProServer::new(address.unwrap_or(ProServer::PUBLIC))
 }
 
+async fn carry_out(
+    workshop: &Workshop,
+    person: &mut Person,
+    command: RecipeCommand,
+    cancel: &CancellationToken,
+    output: &mut Output,
+) -> Result<(), Halt> {
+    // All but `use` can be dropped at any time.
+    let work: Pin<Box<dyn Future<Output = Result<(), Failure>>>> = match &command {
+        RecipeCommand::Use(asked) => {
+            return Box::pin(install::run(workshop, person, asked, cancel, output)).await;
+        }
+        RecipeCommand::Save(asked) => Box::pin(save::run(workshop, person, asked, output)),
+        RecipeCommand::List { place, json } => Box::pin(list(workshop, person, place, *json, output)),
+        RecipeCommand::Show(asked) if asked.versions => Box::pin(versions(workshop, person, asked, output)),
+        RecipeCommand::Show(asked) => Box::pin(show(workshop, person, asked, output)),
+        RecipeCommand::Delete(asked) if asked.image => Box::pin(image::delete(workshop, person, asked, output)),
+        RecipeCommand::Delete(asked) => Box::pin(delete(workshop, person, asked, output)),
+        RecipeCommand::Login(asked) => Box::pin(sign_in::log_in(workshop, person, asked, output)),
+        RecipeCommand::Logout(site) => Box::pin(sign_in::log_out(workshop, person, site, output)),
+    };
+    let done = cancel.run_until_cancelled(work).await;
+    done.ok_or(Halt::Cancelled).and_then(|done| done.map_err(Halt::Failed))
+}
+
 /// Runs `command`.
 pub(super) async fn run(mut machine: Machine, command: RecipeCommand, output: &mut Output) -> Result<u8, Failure> {
     let mut person = Person::of(&mut machine);
     let work = async |workshop: &Workshop, cancel: &CancellationToken| {
-        if let RecipeCommand::Use(asked) = command {
-            // Making an image is a large future.
-            return Box::pin(install::run(workshop, &mut person, asked, cancel, output)).await;
-        }
-        let work = carry_out(workshop, &mut person, command, output);
-        let done = cancel.run_until_cancelled(work).await;
-        done.ok_or(Halt::Cancelled)?.map_err(Halt::Failed)
+        carry_out(workshop, &mut person, command, cancel, output).await
     };
     match until_ended(machine, work).await? {
         Ok(()) => Ok(0),
@@ -110,27 +130,6 @@ pub(super) async fn run(mut machine: Machine, command: RecipeCommand, output: &m
             output.note("cancelled");
             Ok(CANCELLED)
         }
-    }
-}
-
-/// Runs a command that can be dropped at any time.
-async fn carry_out(
-    workshop: &Workshop,
-    person: &mut Person,
-    command: RecipeCommand,
-    output: &mut Output,
-) -> Result<(), Failure> {
-    match command {
-        RecipeCommand::Save(asked) => save::run(workshop, person, asked, output).await,
-        RecipeCommand::List { place, json } => list(workshop, person, &place, json, output).await,
-        RecipeCommand::Show(asked) if asked.versions => versions(workshop, person, &asked, output).await,
-        RecipeCommand::Show(asked) => show(workshop, person, &asked, output).await,
-        RecipeCommand::Delete(asked) if asked.image => image::delete(workshop, person, &asked, output).await,
-        RecipeCommand::Delete(asked) => delete(workshop, person, &asked, output).await,
-        RecipeCommand::Login(asked) => sign_in::log_in(workshop, person, &asked, output).await,
-        RecipeCommand::Logout(site) => sign_in::log_out(workshop, person, &site, output).await,
-        // `run` has it.
-        RecipeCommand::Use(_) => Ok(()),
     }
 }
 

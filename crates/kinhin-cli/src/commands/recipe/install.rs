@@ -14,14 +14,12 @@ use crate::output::Output;
 pub(super) async fn run(
     workshop: &Workshop,
     person: &mut Person,
-    asked: UseRecipe,
+    asked: &UseRecipe,
     cancel: &CancellationToken,
     output: &mut Output,
 ) -> Result<(), Halt> {
     // Until the person agrees nothing is written, so all of it can be dropped.
-    let agreed = cancel
-        .run_until_cancelled(agree(workshop, person, &asked, output))
-        .await;
+    let agreed = cancel.run_until_cancelled(agree(workshop, person, asked, output)).await;
     let Some((plan, download)) = agreed.ok_or(Halt::Cancelled)?? else {
         output.print("nothing was written");
         return Ok(());
@@ -62,7 +60,7 @@ pub(super) async fn run(
         output.print(&format!("then build the image with: {command}"));
     } else if asked.build {
         output.print(&format!("building: {command}"));
-        make(workshop, order(plan), cancel, output).await?;
+        make(workshop, order(plan.source, plan.image), cancel, output).await?;
     } else {
         output.print(&format!("build the image with: {command}"));
     }
@@ -145,20 +143,32 @@ fn effects(plan: &RecipePlan) -> Vec<String> {
 }
 
 /// [`RecipePlan::command`] without the words.
-fn order(plan: RecipePlan) -> Prepare {
+fn order(source: RecipeSource, image: Option<String>) -> Prepare {
     let mut order = Prepare::default();
-    match plan.source {
+    match source {
         RecipeSource::MainTart => {}
         RecipeSource::Tart(name) => order.image = Some(name),
         RecipeSource::Container { pool } => {
             order.apple.container = true;
-            order.target = plan.image.filter(|_| pool.is_none());
+            order.target = image.filter(|_| pool.is_none());
             order.apple.pool = pool;
         }
         RecipeSource::Docker => {
             order.docker = true;
-            order.target = plan.image;
+            order.target = image;
         }
     }
     order
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_main_image_needs_no_name() {
+        assert_eq!(order(RecipeSource::MainTart, None), Prepare::default());
+        let named = order(RecipeSource::Tart("a".to_owned()), None);
+        assert_eq!(named.image.as_deref(), Some("a"));
+    }
 }

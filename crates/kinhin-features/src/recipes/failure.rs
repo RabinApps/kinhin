@@ -132,15 +132,14 @@ impl ServiceFailure {
 
 impl fmt::Display for ServiceFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)?;
         let Some(advice) = self.code.advice() else {
-            return Ok(());
+            return f.write_str(&self.message);
         };
         let end = if self.message.ends_with(['.', '!', '?']) {
             " "
         } else {
             ". "
         };
-        write!(f, "{end}{advice}")
+        write!(f, "{}{end}{advice}", self.message)
     }
 }

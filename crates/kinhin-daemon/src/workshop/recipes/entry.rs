@@ -125,7 +125,7 @@ impl Entry {
             Place::Container => config.container.as_ref().map(|container| &container.section.base_image),
             Place::Docker => config.docker.as_ref().map(|docker| &docker.base_image),
         };
-        base?.as_deref()
+        base.and_then(Option::as_deref)
     }
 
     fn without(&self, config: &Config) -> Config {
@@ -133,11 +133,11 @@ impl Entry {
         match &self.place {
             Place::Tart(name) => rest.images.retain(|image| image.name != *name),
             Place::Pool(name) => {
-                if let Some(container) = &mut rest.container {
+                rest.container.iter_mut().for_each(|container| {
                     container.named_pools.retain(|pool| pool.name.as_ref() != Some(name));
                     // Where the section names none, it has the one of a pool.
                     container.section.image.clear();
-                }
+                });
             }
             Place::Container => rest.container = None,
             Place::Docker => rest.docker = None,

@@ -1,8 +1,9 @@
 //! An image from the runtime of one machine through the service into that of another. `RecipeImageTransferTests` and
 //! `RecipeImageScanTests`
 
+use std::collections::BTreeMap;
 use std::io::{ErrorKind, sink};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use kinhin_core::clock::SystemClock;
@@ -254,7 +255,7 @@ async fn what_the_service_has_is_not_sent_again() {
     assert_eq!(puts(&world), 3);
     assert!(!world.upload(&image).await.unwrap().1);
     assert_eq!(puts(&world), 0);
-    world.service.lose_chunks_once();
+    world.service.lose_chunks(1);
     world.upload(&image).await.unwrap();
     assert_eq!(puts(&world), 3, "what the server lost is sent again");
 }
@@ -307,6 +308,11 @@ async fn apples_software_and_what_cannot_be_searched_stay_here() {
     sparse.append_pax_extensions([("GNU.sparse.major", &b"1"[..])]).unwrap();
     crate::docker::add(&mut sparse, "a", b"b");
     let sparse = sparse.into_inner().unwrap();
+    let random: String = (0..20_000)
+        .map(|number| hash(&[u8::try_from(number % 251).unwrap()]))
+        .collect();
+    let mut cut = gzipped(&layer(&[("a", &random)]));
+    cut.truncate(cut.len() / 2);
     for (what, image) in [
         ("zstd", Parts::of(vec![zstd]).image()),
         ("in a form kinhin doesn't read (application", unknown.image()),
@@ -316,6 +322,7 @@ async fn apples_software_and_what_cannot_be_searched_stay_here() {
             Parts::of(vec![layer(&[("a", "hello")])[..514].to_vec()]).image(),
         ),
         ("sparse", Parts::of(vec![sparse]).image()),
+        ("tar archive", Parts::of(vec![cut]).image()),
     ] {
         let error = refused(image).await;
         assert!(matches!(error, RecipeImageError::UnreadableLayer(_)), "{error}");
@@ -325,13 +332,15 @@ async fn apples_software_and_what_cannot_be_searched_stay_here() {
 
 #[tokio::test]
 async fn a_secret_stays_here_unless_it_is_allowed() {
+    let netrc = ("root/.netrc", "machine a login b password c1c1c1");
     let world = World::new().await;
     let image = Parts {
         settings: json!({
             "Env": ["PATH=/usr/bin", "NPM_TOKEN=8f3b2c1d9e7a6f5b4c3d", "TOKEN_FILE=/run/secrets/token"],
             "Labels": { "note": token() }, "Cmd": ["run", "--key", token()], "Entrypoint": ["sh"],
         }),
-        layers: vec![layer(&[("root/.netrc", "machine a login b password c1c1c1")])],
+        // A file that a later step only touches is in two layers, and said once.
+        layers: [&[netrc][..], &[netrc, ("a", "b")]].map(layer).into(),
         ..Parts::default()
     };
     let image = image.image();
@@ -577,6 +586,11 @@ async fn an_archive_that_lies_about_its_parts_is_refused() {
     };
     let mut cut = good.clone();
     cut.archive.truncate(600);
+    let garbage = Image {
+        archive: vec![65; 600],
+        ..good.clone()
+    };
+    let half = json!({ "manifests": [{ "digest": "x", "size": 1, "platform": { "os": "linux" } }] }).to_string();
     let large = vec![b' '; (4 << 20) + 1];
     // An index that names itself, or nothing, or a manifest without a platform.
     let inner = b"{\"manifests\":[]}";
@@ -589,6 +603,8 @@ async fn an_archive_that_lies_about_its_parts_is_refused() {
         (changed("hello", "HELLO"), "layer 1 doesn't match its digest"),
         (changed("RUN true", "RUN TRUE"), "doesn't match its digest"),
         (cut, "its archive is damaged"),
+        (garbage, "its archive is damaged"),
+        (archive(&[("index.json", half.as_bytes())]), "no version for"),
         (archive(&[]), "without an OCI layout"),
         (archive(&[("index.json", &large)]), "too large"),
         (archive(&[("index.json", b"[]")]), "its manifest can't be read"),
@@ -650,11 +666,40 @@ async fn the_only_image_of_an_archive_needs_no_platform() {
     };
     let world = World::new().await;
     world.upload(&image(&config)).await.unwrap();
+    let error = refused(image("{}")).await.to_string();
+    assert!(error.contains("it is made for unknown/unknown"), "{error}");
     let error = refused(image(&other)).await.to_string();
     assert!(
         error.ends_with("it is made for linux/arm64, and the recipe is for linux/amd64"),
         "{error}"
     );
+}
+
+#[tokio::test]
+async fn the_usual_variant_of_a_platform_is_taken() {
+    let world = World::new().await;
+    let image = Parts::default().image();
+    let blobs = files(&image.archive);
+    let usual: Value = serde_json::from_slice(&blobs["index.json"]).unwrap();
+    let inner = usual["manifests"][0]["digest"]
+        .as_str()
+        .unwrap()
+        .replace("sha256:", "blobs/sha256/");
+    let mut index: Value = serde_json::from_slice(&blobs[&inner]).unwrap();
+    let mut old = index["manifests"][1].clone();
+    old["platform"]["variant"] = "v7".into();
+    old["digest"] = digest(b"old").into();
+    index["manifests"].as_array_mut().unwrap().insert(0, old);
+    index["manifests"][2]["platform"]["variant"] = "v8".into();
+    let index = index.to_string().into_bytes();
+    let mut parts: Vec<_> = blobs.iter().filter(|(name, _)| *name != "index.json").collect();
+    let name = "index.json".to_owned();
+    parts.push((&name, &index));
+    let parts: Vec<_> = parts
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    world.upload(&archive(&parts)).await.unwrap();
 }
 
 #[tokio::test]
@@ -791,7 +836,22 @@ async fn parts_that_the_manifest_does_not_name_are_refused_before_anybody_is_ask
     let no_parts = b"{}".to_vec();
     let name = hash(&no_parts);
     world.service.chunks(|chunks| chunks.insert(name.clone(), no_parts));
-    let changes: [(&str, Change); 6] = [
+    let manifest = real["blobs"][0]["chunks"][0].as_str().unwrap();
+    let manifest = world.service.chunks(|chunks| chunks[manifest].clone());
+    let mut manifest: Value = serde_json::from_slice(&manifest).unwrap();
+    manifest["config"]["size"] = (5 << 20).into();
+    let manifest = manifest.to_string().into_bytes();
+    let large = hash(&manifest);
+    let size = manifest.len();
+    world.service.chunks(|chunks| chunks.insert(large.clone(), manifest));
+    let changes: [(&str, Change); 7] = [
+        (
+            "its config is too large",
+            Box::new(move |content| {
+                content["manifest"] = format!("sha256:{large}").into();
+                content["blobs"][0] = json!({ "digest": format!("sha256:{large}"), "size": size, "chunks": [large] });
+            }),
+        ),
         (
             "aren't the ones",
             Box::new(|content| content["blobs"].as_array_mut().unwrap().push(extra)),
@@ -881,10 +941,261 @@ async fn files_of_a_run_that_was_killed_are_removed() {
     assert!(matches!(error, RecipeImageError::Disk(_)), "{error}");
 }
 
+/// The one folder that an image is in while it moves.
+fn transfer(state: &Path) -> PathBuf {
+    let mut folders = std::fs::read_dir(state).unwrap();
+    folders.next().unwrap().unwrap().path()
+}
+
+/// Does `work` again and again, and has another request go wrong each time, until none is left.
+async fn with_each_request_wrong(
+    world: &World,
+    work: impl AsyncFn() -> Result<(), RecipeError>,
+    does_it_work: impl Fn() -> bool,
+) {
+    let error = json!({ "error": { "code": "FORBIDDEN", "message": "No." } });
+    for (status, answer) in [(403, &error), (200, &Value::Null)] {
+        for good in 0.. {
+            world.service.twist(good, status, answer);
+            let result = work().await;
+            if world.service.untwist() {
+                assert!(good > 0);
+                result.unwrap();
+                break;
+            }
+            // A part of which nobody knows that it did not arrive is asked for once more.
+            assert!(result.is_err() || (status == 200 && does_it_work()), "{status} {good}");
+        }
+    }
+}
+
 #[tokio::test]
-async fn a_service_that_confuses_images_is_not_believed() {
+async fn whichever_request_fails_nothing_is_half_done() {
+    let world = World::new().await;
+    let image = Parts::default().image();
+    let upload = async || {
+        world.service.chunks(BTreeMap::clear);
+        world.service.set_content("ci", "{}");
+        world.upload(&image).await.map(drop)
+    };
+    with_each_request_wrong(&world, upload, || world.service.content("ci").unwrap() != "{}").await;
+    let download = async || {
+        world.there.with(|state| state.images.clear());
+        let recipe = world.client().download("ci", None, WORKSPACE).await?;
+        let plan = world.carrier(&world.there).plan(&recipe, NAME, WORKSPACE).await?;
+        world.download(&plan).await
+    };
+    with_each_request_wrong(&world, download, || world.there.image(NAME).is_some()).await;
+    world.assert_clean();
+}
+
+#[tokio::test]
+async fn whichever_command_fails_the_transfer_ends() {
+    let world = World::new().await;
+    assert_eq!(format!("{:?}", world.here.reply()), "Does(Stand)");
+    let image = Parts::default().image();
+    for works in 0..3 {
+        world.here.with(|state| {
+            state.works = Some(works);
+            state.refuses_platform = true;
+        });
+        let error = image_error(world.prepare(&image, false).await.map(drop).unwrap_err());
+        assert_eq!(error.category(), ErrorCategory::Runtime, "{error}");
+    }
+    world.here.with(|state| state.works = None);
+    world.upload(&image).await.unwrap();
+    for works in 0..2 {
+        world.there.with(|state| state.works = Some(works));
+        world.plan().await.unwrap_err();
+    }
+    world.there.with(|state| state.works = None);
+    let plan = world.plan().await.unwrap();
+    // It asks for the image, which takes two commands, loads it and asks again.
+    for works in [0, 2, 3] {
+        world.there.with(|state| {
+            state.images.clear();
+            state.works = Some(works);
+        });
+        let error = image_error(world.download(&plan).await.unwrap_err());
+        assert_eq!(error.category(), ErrorCategory::Runtime, "{error}");
+    }
+    world.assert_clean();
+}
+
+#[tokio::test]
+async fn a_list_that_is_no_list_is_refused() {
     let world = World::new().await;
     world.upload(&Parts::default().image()).await.unwrap();
+    let real = world.content();
+    world.service.set_content("ci", r#"{"platform":"linux/amd64"}"#);
+    let error = world.plan().await.map(drop).unwrap_err();
+    assert!(error.to_string().contains("Update kinhin"), "{error}");
+
+    let text = b"no manifest";
+    let name = hash(text);
+    world
+        .service
+        .chunks(|chunks| chunks.insert(name.clone(), text.to_vec()));
+    world.service.set_content("ci", &real.to_string());
+    world.change_content(|content| {
+        let digest = format!("sha256:{name}");
+        content["blobs"][0] = json!({ "digest": digest, "chunks": [name], "size": text.len() });
+        content["manifest"] = digest.into();
+    });
+    world.plan().await.map(drop).unwrap_err();
+}
+
+#[tokio::test]
+async fn a_layer_that_breaks_off_in_a_file_is_not_searched() {
+    let long: String = (0..250)
+        .flat_map(|high| (0..40).map(move |low| hash(&[high, low])))
+        .collect();
+    let packed = gzipped(&layer(&[("etc/long", &long)]));
+    let error = refused(Parts::of(vec![packed[..packed.len() / 2].to_vec()]).image()).await;
+    assert!(error.to_string().contains("layer 1"), "{error}");
+}
+
+#[tokio::test]
+async fn a_part_is_never_sent_to_another_address() {
+    let world = World::new().await;
+    world.service.fail_chunks(vec![(302, "MOVED")]);
+    let error = world.upload(&Parts::default().image()).await.unwrap_err();
+    assert!(matches!(error, RecipeError::Redirected(_)), "{error}");
+}
+
+#[tokio::test]
+async fn a_disk_that_fails_ends_it() {
+    let world = World::new().await;
+    let image = Parts::default().image();
+    world.here.put(NAME, &image);
+    let state = world.state();
+    let file = |name: &str| transfer(&state).join(name);
+    let carrier = world.carrier(&world.here);
+    let kinhin_ci = local("kinhin-ci");
+    let prepare = async |on_step: &mut (dyn FnMut(ImageStep) + Send)| {
+        let prepared = carrier.prepare(&kinhin_ci, LinuxPlatform::Amd64, false, on_step).await;
+        image_error(prepared.map(drop).unwrap_err()).to_string()
+    };
+    let mut break_it = |step| {
+        if matches!(step, ImageStep::Exporting(_)) {
+            std::fs::create_dir(file("image.tar")).unwrap();
+        }
+    };
+    assert!(prepare(&mut break_it).await.contains("its archive is damaged"));
+    let mut break_it = |step| {
+        if matches!(step, ImageStep::Checking { .. }) {
+            std::fs::remove_file(file("image.tar")).unwrap();
+        }
+    };
+    let gone = prepare(&mut break_it).await;
+    // The place of the first layer once it is compressed.
+    let mut break_it = |step| {
+        if matches!(step, ImageStep::Checking { .. }) {
+            std::fs::create_dir(file("2.gz")).unwrap();
+        }
+    };
+    let taken = prepare(&mut break_it).await;
+
+    let prepared = world.prepare(&image, false).await.unwrap();
+    let mut remove = |step| {
+        if matches!(step, ImageStep::Uploading { done: 0, .. }) {
+            std::fs::remove_file(file("image.tar")).unwrap();
+        }
+    };
+    let failed = carrier.upload(&prepared, "ci", 1, WORKSPACE, &mut remove).await;
+    let unread = image_error(failed.unwrap_err()).to_string();
+    drop(prepared);
+    for error in [gone, taken, unread] {
+        assert!(
+            error.starts_with("the image's temporary files can't be used"),
+            "{error}"
+        );
+    }
+
+    world.upload(&image).await.unwrap();
+    let plan = world.plan().await.unwrap();
+    let there = world.carrier(&world.there);
+    let last = plan.image.size;
+    for at in 0..3 {
+        let mut break_it = |step| match step {
+            ImageStep::Downloading { done: 0, .. } if at == 0 => std::fs::create_dir(file("image.tar")).unwrap(),
+            ImageStep::Downloading { done, .. }
+                if (at == 1 && done > 0 && done < last) || (at == 2 && done == last) =>
+            {
+                drop(std::fs::remove_file(file("image.tar")));
+            }
+            _ => {}
+        };
+        let error = there.download(&plan, WORKSPACE, &mut break_it).await.unwrap_err();
+        assert!(matches!(image_error(error), RecipeImageError::Disk(_)));
+    }
+    std::fs::remove_dir(&state).unwrap();
+    std::fs::write(&state, "").unwrap();
+    let error = world.download(&plan).await.unwrap_err();
+    assert!(matches!(image_error(error), RecipeImageError::Disk(_)));
+    std::fs::remove_file(&state).unwrap();
+    assert_eq!(world.there.image(NAME), None);
+    world.assert_clean();
+}
+
+#[tokio::test]
+async fn a_service_that_loses_or_confuses_images_is_not_believed() {
+    let world = World::new().await;
+    let image = Parts::default().image();
+    world.service.lose_chunks(3);
+    let error = image_error(world.upload(&image).await.unwrap_err());
+    assert_eq!(error, RecipeImageError::PartsMissing(3));
+
+    let (saved, _) = world.upload(&image).await.unwrap();
+    let foreign = json!(["f".repeat(64)]);
+    let missing =
+        json!({ "error": { "code": "MISSING_CHUNKS", "message": "Gone.", "details": { "missing": foreign } } });
+    let other = json!({ "image": {
+        "platform": "linux/amd64", "size": 1, "sha256": "f".repeat(64), "createdAt": saved.created_at, "createdBy": "Sam",
+    } });
+    for (good, status, answer, what) in [
+        (
+            0,
+            200,
+            json!({ "missing": foreign }),
+            "it asks for parts this image doesn't have",
+        ),
+        (1, 409, missing, "Gone."),
+        (1, 200, other, "it confirms another image"),
+    ] {
+        world.service.twist(good, status, &answer);
+        let error = world.upload(&image).await.unwrap_err().to_string();
+        assert!(error.contains(what), "{what}: {error}");
+    }
+
+    let recipe = world.client().download("ci", None, WORKSPACE).await.unwrap();
+    let version = json!({
+        "name": "ci", "version": 1, "sha256": "a".repeat(64), "createdAt": saved.created_at, "createdBy": "Sam",
+    });
+    let answer = json!({
+        "version": version, "content": world.service.content("ci"), "image": {
+            "platform": "linux/arm64", "size": 1, "sha256": saved.sha256, "createdAt": saved.created_at, "createdBy": "Sam",
+        },
+    });
+    let changed = |key: &str, value: Value| {
+        let mut answer = answer.clone();
+        answer["version"][key] = value;
+        answer
+    };
+    for (answer, what) in [
+        (answer.clone(), "it names two platforms"),
+        (changed("name", "cd".into()), "another"),
+        (changed("version", 2.into()), "it holds version 2, not 1"),
+    ] {
+        world.service.twist(0, 200, &answer);
+        let error = world
+            .carrier(&world.there)
+            .plan(&recipe, NAME, WORKSPACE)
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains(what), "{what}: {error}");
+    }
+
     world.client().delete_image("ci", 1, WORKSPACE).await.unwrap();
     assert_eq!(world.service.content("ci"), None);
     let error = world.plan().await.unwrap_err();

@@ -104,3 +104,14 @@ impl RecipeBase {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_guest_is_a_system() {
+        let systems = [RecipeGuest::MacOs, RecipeGuest::Linux].map(RecipeGuest::os);
+        assert_eq!(systems, [HostOs::MacOs, HostOs::Linux]);
+    }
+}

@@ -56,12 +56,19 @@ struct SignedIn {
 }
 
 impl SignIn {
-    /// Signs in at `relay`. The codes and the token go to `redactor`.
+    /// Signs in at the Relay with the address `relay`. The codes and the token go to `redactor`.
     ///
     /// # Errors
-    /// When this machine cannot send requests.
-    pub fn new(relay: ProServer, redactor: Arc<LogRedactor>) -> Result<Self, RecipeError> {
-        Transport::new(relay, redactor, SHORT).map(|transport| Self { transport })
+    /// When that is no address of a server, or this machine cannot send requests.
+    pub fn new(relay: &str, redactor: Arc<LogRedactor>) -> Result<Self, RecipeError> {
+        let transport = ProServer::new(relay).and_then(|relay| Transport::new(relay, redactor, SHORT));
+        transport.map(|transport| Self { transport })
+    }
+
+    /// The Relay that it asks.
+    #[must_use]
+    pub const fn relay(&self) -> &ProServer {
+        &self.transport.server
     }
 
     /// Asks for a code to approve.

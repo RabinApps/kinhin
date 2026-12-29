@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kinhin_core::command::Command;
 use kinhin_daemon::Workshop;
 use kinhin_domain::Secret;
-use kinhin_features::recipes::{ProServer, RecipeClient, RecipeError, SignIn, visible};
+use kinhin_features::recipes::{ProServer, RecipeClient, SignIn, visible};
 use tokio_util::sync::CancellationToken;
 
 use super::{Person, TOKEN_VARIABLE, server};
@@ -38,7 +38,8 @@ pub(super) async fn log_in(
     let client = RecipeClient::new(server.clone(), token.expose(), Arc::clone(&workshop.redactor))?;
     let account = client.account().await?;
     let words = Some(token.expose().clone());
-    person.prompt.confirmed(words, workshop, output).await?;
+    // It only fails without a token. An interrupt ends the whole command.
+    drop(person.prompt.confirmed(words, workshop, output).await);
     let place = workshop
         .store_recipe_token(&server, token)
         .await
@@ -66,7 +67,7 @@ async fn browser_token(
     server: &ProServer,
     output: &mut Output,
 ) -> Result<Secret<String>, Failure> {
-    let relay = relay(site, server)?.ok_or_else(|| {
+    let relay = relay(site, server).ok_or_else(|| {
         let text = format!(
             "kinhin doesn't know which Relay signs people in to {}. Name it with --relay URL",
             server.origin()
@@ -90,9 +91,9 @@ async fn browser_token(
 }
 
 /// The Relay that signs people in to `server`: the one that is named, or the public service's own.
-fn relay(site: &Site, server: &ProServer) -> Result<Option<ProServer>, RecipeError> {
+fn relay<'a>(site: &'a Site, server: &ProServer) -> Option<&'a str> {
     let own = server.is_public().then_some(ProServer::PUBLIC_RELAY);
-    site.relay.as_deref().or(own).map(ProServer::new).transpose()
+    site.relay.as_deref().or(own)
 }
 
 pub(super) async fn log_out(
@@ -102,7 +103,9 @@ pub(super) async fn log_out(
     output: &mut Output,
 ) -> Result<(), Failure> {
     let server = server(site.server.as_deref())?;
-    let relay = relay(site, &server)?;
+    // Before anything is removed, so that a typing mistake changes nothing.
+    let sign_in = relay(site, &server).map(|relay| SignIn::new(relay, Arc::clone(&workshop.redactor)));
+    let sign_in = sign_in.transpose()?;
     let stored = workshop.take_recipe_token(&server).await;
     let stored = stored.map_err(|error| Failure::new(format!("the token is still stored: {error}"), AUTH))?;
     let origin = server.origin();
@@ -111,7 +114,7 @@ pub(super) async fn log_out(
         Some(token) => {
             output.print(&format!("removed the token for {origin}"));
             // The copy here is gone either way. Ending the sign-in also stops any other copy.
-            end(workshop, relay, &token, output).await;
+            end(sign_in, &token, output).await;
         }
     }
     if person.token.is_some() {
@@ -123,22 +126,17 @@ pub(super) async fn log_out(
 }
 
 /// Ends the sign-in at the Relay, and says so when that did not work.
-async fn end(workshop: &Workshop, relay: Option<ProServer>, token: &Secret<String>, output: &mut Output) {
-    let Some(relay) = relay else {
+async fn end(sign_in: Option<SignIn>, token: &Secret<String>, output: &mut Output) {
+    let Some(sign_in) = sign_in else {
         output.warn("the sign-in itself stays valid until it runs out; with --relay URL, logout ends it too");
         return;
     };
-    let origin = relay.origin().to_owned();
-    let ended = async {
-        SignIn::new(relay, Arc::clone(&workshop.redactor))?
-            .sign_out(token.expose())
-            .await
-    };
-    match ended.await {
+    match sign_in.sign_out(token.expose()).await {
         Ok(true) => {}
         Ok(false) => output.warn("the Relay didn't know this token as a sign-in, so there was nothing to end there"),
         Err(error) => output.warn(&format!(
-            "the sign-in could not be ended at {origin}, so it stays valid until it runs out: {error}"
+            "the sign-in could not be ended at {}, so it stays valid until it runs out: {error}",
+            sign_in.relay().origin()
         )),
     }
 }

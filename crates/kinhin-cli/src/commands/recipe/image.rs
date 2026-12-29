@@ -80,10 +80,11 @@ impl Upload {
         );
         if matches!(&error, RecipeError::Service(failure) if failure.code == ServiceCode::StorageFull) {
             // Without an answer the message still says what to do.
-            if let Ok(usage) = session.client.usage(&session.workspace).await {
+            let usage = session.client.usage(&session.workspace).await.map(|usage| {
                 let (used, limit) = (text::size(usage.used_bytes), text::size(usage.limit_bytes));
-                text = format!("{text}\nIt uses {used} of {limit}.");
-            }
+                format!("\nIt uses {used} of {limit}.")
+            });
+            text.push_str(&usage.unwrap_or_default());
             text.push_str("\nSee which recipes have an image with: kinhin recipe list");
         }
         text.push_str("\nRun the same command again to go on; what was sent is not sent twice");

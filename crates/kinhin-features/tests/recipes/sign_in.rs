@@ -5,7 +5,7 @@ use std::net::TcpListener;
 use std::thread;
 
 use kinhin_domain::{CategorizedError, ErrorCategory};
-use kinhin_features::recipes::{ProServer, RecipeError, SignIn, SignInRequest};
+use kinhin_features::recipes::{RecipeError, SignIn, SignInRequest};
 use serde_json::{Value, json};
 use wiremock::matchers::{body_partial_json, header, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -20,7 +20,7 @@ struct Relay {
 impl Relay {
     async fn new() -> Self {
         let server = MockServer::start().await;
-        let sign_in = SignIn::new(ProServer::new(&server.uri()).unwrap(), redactor()).unwrap();
+        let sign_in = SignIn::new(&server.uri(), redactor()).unwrap();
         Self { server, sign_in }
     }
 
@@ -134,7 +134,7 @@ async fn a_lost_connection_costs_one_turn() {
         )
         .unwrap();
     });
-    let sign_in = SignIn::new(ProServer::new(&site).unwrap(), redactor()).unwrap();
+    let sign_in = SignIn::new(&site, redactor()).unwrap();
     let request = sign_in.start().await.unwrap();
     relay.join().unwrap();
     let refused = sign_in.token(&request).await.unwrap_err();

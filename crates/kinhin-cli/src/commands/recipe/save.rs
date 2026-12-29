@@ -29,7 +29,7 @@ struct Document<'a> {
 pub(super) async fn run(
     workshop: &Workshop,
     person: &Person,
-    asked: SaveRecipe,
+    asked: &SaveRecipe,
     output: &mut Output,
 ) -> Result<(), Failure> {
     if !workshop.paths.config().exists() {
@@ -43,7 +43,7 @@ pub(super) async fn run(
             RecipeGuest::Linux
         }
     });
-    let draft = workshop.draft_recipe(source(&asked), guest).await?;
+    let draft = workshop.draft_recipe(source(asked), guest).await?;
     let (mut recipe, mut notes) = (draft.recipe, draft.notes);
     if asked.with_image {
         ImageTool::check(recipe.runtime)?;
@@ -72,7 +72,7 @@ pub(super) async fn run(
     };
     // An image that must stay here stops all of it, so it is checked before anything is saved.
     let upload = if asked.with_image {
-        Some(Upload::prepare(workshop, &session, &recipe, &draft.image, &asked, output).await?)
+        Some(Upload::prepare(workshop, &session, &recipe, &draft.image, asked, output).await?)
     } else {
         None
     };

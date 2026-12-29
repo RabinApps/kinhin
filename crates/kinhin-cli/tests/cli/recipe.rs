@@ -485,7 +485,7 @@ async fn the_variable_goes_only_to_the_public_service_or_this_machine() {
 }
 
 /// A machine whose store of tokens is the file of a system without a Keychain.
-fn with_file_store(service: &Service) -> World {
+pub fn with_file_store(service: &Service) -> World {
     let mut world = mac("");
     world.platform = Platform::Linux;
     world.environment.remove(std::ffi::OsStr::new("KINHIN_TOKEN_STORE"));
@@ -618,6 +618,40 @@ async fn another_server_needs_its_own_relay() {
         .await;
     let text = "kinhin: kinhin doesn't know which Relay signs people in to https://pro.example.test. Name it with --relay URL\n";
     assert_eq!((refused.code, refused.stderr.as_str()), (2, text));
+}
+
+#[tokio::test]
+async fn it_does_not_start_when_it_could_not_be_interrupted() {
+    let service = Service::start().await;
+    let mut world = with_file_store(&service);
+    world.is_deaf = true;
+    let deaf = run(&world, &service, &["list"]).await;
+    assert!(deaf.stderr.contains("cannot listen for signals"), "{deaf:?}");
+    assert_eq!(service.take_asked(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_address_or_a_token_with_a_mistake_changes_nothing() {
+    let service = Service::start().await;
+    let mut world = with_file_store(&service);
+    let address = service.address();
+    for arguments in [
+        &["list", "--server", "ftp://a"][..],
+        &["login", "--server", "ftp://a"],
+        &["logout", "--server", "ftp://a"],
+        &["login", "--server", &address, "--relay", "ftp://a"],
+        &["logout", "--server", &address, "--relay", "ftp://a"],
+    ] {
+        let refused = world.run(&[&["recipe"], arguments].concat()).await;
+        assert_ne!(refused.code, 0, "{arguments:?}");
+    }
+    world.answers = "two words\n".to_owned();
+    let refused = run(&world, &service, &["login", "--token-stdin"]).await;
+    assert!(refused.stderr.contains("the token can't be used"), "{refused:?}");
+    assert_eq!(service.take_asked(), Vec::<String>::new());
+    let relay = MockServer::start().await;
+    let refused = run(&world, &service, &["login", "--relay", &relay.uri()]).await;
+    assert!(refused.stderr.contains("answered with status 404"), "{refused:?}");
 }
 
 #[tokio::test]

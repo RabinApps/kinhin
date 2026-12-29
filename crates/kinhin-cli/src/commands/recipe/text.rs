@@ -110,7 +110,6 @@ pub(super) fn size(bytes: u64) -> String {
     // The next unit starts where this one would round to 1000.
     let unit = UNITS.into_iter().find(|(_, unit)| bytes >= unit - unit / 2000);
     match unit {
-        _ if bytes < 1000 => format!("{bytes} B"),
         None => format!("{bytes} B"),
         Some((name @ "GB", unit)) if bytes < unit / 100 * 995 => {
             let tenths = (bytes + unit / 20) / (unit / 10);
@@ -134,4 +133,33 @@ pub(super) fn table<const N: usize>(rows: &[[String; N]]) -> Vec<String> {
         cells.join("  ").trim_end().to_owned()
     };
     rows.iter().map(line).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_are_short_and_rounded() {
+        for (bytes, text) in [
+            (0, "0 B"),
+            (999, "999 B"),
+            (1000, "1 KB"),
+            (61_000_000, "61 MB"),
+            (999_600, "1 MB"),
+            (1_240_000_000, "1.2 GB"),
+            (9_960_000_000, "10 GB"),
+            (21_474_836_480, "21 GB"),
+        ] {
+            assert_eq!(size(bytes), text);
+        }
+    }
+
+    #[test]
+    fn a_time_in_another_form_stays_as_it_is() {
+        assert_eq!(time("2026-12-27T21:00:00.000Z"), "2026-12-27 21:00 UTC");
+        for text in ["yesterday", "2026-12-27T21:00:00+01:00", "2026/12/27T21:00:00Z"] {
+            assert_eq!(time(text), text);
+        }
+    }
 }

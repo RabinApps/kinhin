@@ -40,10 +40,12 @@ struct State {
     chunks: BTreeMap<String, Vec<u8>>,
     /// The bytes that a workspace may store.
     limit: usize,
-    /// Whether all chunks are lost when the next image is put.
-    loses_chunks: bool,
+    /// How often all chunks are lost when an image is put.
+    loses_chunks: usize,
     /// The answers to give first to those who ask for chunks.
     chunk_failures: Vec<(u16, &'static str)>,
+    /// How many requests are still answered as they should be, and the answer to the one after them.
+    twist: Option<(usize, u16, Value)>,
 }
 
 #[derive(Clone)]
@@ -92,14 +94,24 @@ impl Service {
         self.state.0.lock().unwrap().limit = bytes;
     }
 
-    /// Every chunk there is now is gone by the time an image that names it is put.
-    pub fn lose_chunks_once(&self) {
-        self.state.0.lock().unwrap().loses_chunks = true;
+    /// The next `times` that an image is put, every chunk is gone by then.
+    pub fn lose_chunks(&self, times: usize) {
+        self.state.0.lock().unwrap().loses_chunks = times;
     }
 
     /// The next requests for chunks fail like this, the last one first.
     pub fn fail_chunks(&self, failures: Vec<(u16, &'static str)>) {
         self.state.0.lock().unwrap().chunk_failures = failures;
+    }
+
+    /// After `good` more requests, one gets this answer.
+    pub fn twist(&self, good: usize, status: u16, answer: &Value) {
+        self.state.0.lock().unwrap().twist = Some((good, status, answer.clone()));
+    }
+
+    /// Whether that answer was not given. It isn't any more.
+    pub fn untwist(&self) -> bool {
+        self.state.0.lock().unwrap().twist.take().is_some()
     }
 
     /// The list of the parts of the finished image of the newest version.
@@ -151,6 +163,12 @@ impl Respond for Answers {
             .map(|value| value.to_str().unwrap());
         if token != Some(&format!("Bearer {TOKEN}")) {
             return failure(401, "UNAUTHENTICATED", None);
+        }
+        if let Some((good, status, answer)) = state.twist.take() {
+            if good == 0 {
+                return ResponseTemplate::new(status).set_body_json(answer);
+            }
+            state.twist = Some((good - 1, status, answer));
         }
         let path: Vec<_> = path.split('/').collect();
         match path.as_slice() {
@@ -227,7 +245,8 @@ impl State {
                 },
             );
         }
-        if std::mem::take(&mut self.loses_chunks) {
+        if self.loses_chunks > 0 {
+            self.loses_chunks -= 1;
             self.chunks.clear();
         }
         let request: Value = serde_json::from_slice(body).unwrap();

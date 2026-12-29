@@ -17,7 +17,7 @@ use super::content::{Content, Encoding, number};
 use super::error::invalid;
 use super::manifest::{Descriptor, ImageConfig, MAX_BYTES, Manifest, Parts};
 use super::name::ImageName;
-use super::stretch::{Hashing, Stretch};
+use super::stretch::Hashing;
 use super::tool::Identity;
 use super::{CHUNK, ImageCarrier, ImageStep, OnImageStep, RecipeImageError, blocking};
 use crate::recipes::{FinishedImage, RecipeDownload, RecipeError};
@@ -77,13 +77,16 @@ impl ImageCarrier {
     ) -> Result<ImagePlan, RecipeError> {
         let name = ImageName::new(local_name)?;
         let RecipeDownload { version, recipe } = recipe;
-        let (image, content) = self.client.image(&version.name, version.version, workspace).await?;
-        let platform = content.platform()?;
+        let answer = self.client.image(&version.name, version.version, workspace).await;
+        let (image, content, platform) = answer.and_then(|(image, content)| {
+            let platform = content.platform().map_err(RecipeError::from);
+            platform.map(|platform| (image, content, platform))
+        })?;
         if recipe.platform.is_some_and(|wanted| wanted != platform) {
             return Err(invalid("it is for another platform than its recipe").into());
         }
         let manifest = self.manifest(&content, workspace).await?;
-        let parts = Manifest::read(&manifest)?.parts()?;
+        let parts = Manifest::read(&manifest).and_then(Manifest::parts)?;
         check_parts(&content, &parts, number(manifest.len()))?;
         let previous = self.tool.identity(&name.tagged).await?;
         let change = previous.as_ref().map_or(ImageChange::Add, |previous| {
@@ -164,15 +167,16 @@ impl ImageCarrier {
         workspace: &str,
         on_step: &mut OnImageStep<'_>,
     ) -> Result<(), RecipeError> {
-        let path = file.to_owned();
-        blocking(move |_| Ok(start(&path)?)).await?;
         let of = plan.image.size;
         let mut done = 0;
         on_step(ImageStep::Downloading { done, of });
+        let path = file.to_owned();
+        blocking(move |_| start(&path).map_err(RecipeImageError::from)).await?;
         for blob in &plan.content.blobs {
             let (path, name, size) = (file.to_owned(), place(&blob.digest), blob.size);
             let encoding = blob.encoding;
-            let mut unpacker = blocking(move |_| Ok(Unpacker::new(&path, &name, size, encoding)?)).await?;
+            let mut unpacker =
+                blocking(move |_| Unpacker::new(&path, &name, size, encoding).map_err(RecipeImageError::from)).await?;
             for (left, chunk) in (0..blob.chunks.len()).rev().zip(&blob.chunks) {
                 let bytes = self.client.chunk(chunk, workspace).await?;
                 if left > 0 && bytes.len() != CHUNK {
@@ -187,8 +191,8 @@ impl ImageCarrier {
         }
         let (path, plan) = (file.to_owned(), plan.clone());
         blocking(move |stop| {
-            check_config(&path, &plan, stop)?;
-            Ok(end(&path, &plan)?)
+            let checked = check_config(&path, &plan, stop);
+            checked.and_then(|()| end(&path, &plan).map_err(RecipeImageError::from))
         })
         .await
     }
@@ -200,7 +204,9 @@ fn check_parts(content: &Content, parts: &Parts, manifest: u64) -> Result<(), Re
     let mut named: BTreeMap<_, _> = named.map(|part| (&part.digest, part.size)).collect();
     named.insert(&content.manifest, manifest);
     let there: BTreeMap<_, _> = content.blobs.iter().map(|blob| (&blob.digest, blob.size)).collect();
-    if named == there {
+    if parts.config.size > MAX_BYTES {
+        Err(invalid("its config is too large"))
+    } else if named == there {
         Ok(())
     } else {
         Err(invalid("its parts aren't the ones its manifest names"))
@@ -219,10 +225,10 @@ fn start(path: &Path) -> io::Result<()> {
 /// The config was checked against its digest, but not yet for what it runs on.
 fn check_config(path: &Path, plan: &ImagePlan, stop: &CancellationToken) -> Result<(), RecipeImageError> {
     let wanted = place(&plan.parts.config.digest);
-    let found = files(path)?.remove(&wanted);
-    let config = found.filter(|found: &Stretch| found.size <= MAX_BYTES);
-    let config = config.ok_or_else(|| invalid("its config is too large"))?;
-    ImageConfig::read(&config.read(stop)?, plan.platform).map(drop)
+    let read = files(path).and_then(|files| files.get(&wanted).map(|config| config.read(stop)).transpose());
+    // One that is not there is no config.
+    let config = read?.unwrap_or_default();
+    ImageConfig::read(&config, plan.platform).map(drop)
 }
 
 /// Adds the lists that say what the image is and what it is called, and ends the archive.
@@ -267,10 +273,12 @@ fn end(path: &Path, plan: &ImagePlan) -> io::Result<()> {
     // Both have a JSON form.
     let index = serde_json::to_vec(&index).unwrap_or_default();
     let old = serde_json::to_vec(&[old]).unwrap_or_default();
-    let mut file = append(path)?;
-    let added = add_file(&mut file, "index.json", &index).and_then(|()| add_file(&mut file, "manifest.json", &old));
-    // Two empty blocks end an archive.
-    added.and_then(|()| file.write_all(&[0; 1024]))
+    append(path).and_then(|mut file| {
+        let added = add_file(&mut file, "index.json", &index);
+        let added = added.and_then(|()| add_file(&mut file, "manifest.json", &old));
+        // Two empty blocks end an archive.
+        added.and_then(|()| file.write_all(&[0; 1024]))
+    })
 }
 
 fn append(path: &Path) -> io::Result<File> {
@@ -335,7 +343,7 @@ impl Unpacker {
         if left > 0 || format!("sha256:{hash}") != digest {
             return Err(damaged());
         }
-        Ok(pad(&mut file, size)?)
+        pad(&mut file, size).map_err(RecipeImageError::from)
     }
 }
 
@@ -351,4 +359,16 @@ fn failure(error: &io::Error) -> RecipeImageError {
 
 const fn damaged() -> RecipeImageError {
     RecipeImageError::Damaged("a layer of the image")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_is_no_damage() {
+        assert_eq!(failure(&io::ErrorKind::InvalidData.into()), damaged());
+        let full = failure(&io::Error::other("it is full"));
+        assert_eq!(full, RecipeImageError::Disk("it is full".to_owned()));
+    }
 }

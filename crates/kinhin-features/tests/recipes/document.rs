@@ -104,6 +104,12 @@ fn null_is_no_missing_field() {
 }
 
 #[test]
+fn a_platform_has_one_spelling() {
+    let short = why(&minimal(UBUNTU, r#","platform":"arm64""#));
+    assert!(short.contains("platform must be linux/arm64 or linux/amd64"), "{short}");
+}
+
+#[test]
 fn only_the_top_level_refuses_unknown_fields() {
     read(&minimal(r#"{"reference":"ubuntu:24.04","later":1}"#, "")).unwrap();
     assert!(why(&minimal(UBUNTU, r#","later":1"#)).contains("'later'. Update kinhin"));

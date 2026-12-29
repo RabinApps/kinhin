@@ -9,6 +9,7 @@ use flate2::Compression;
 use flate2::read::MultiGzDecoder;
 use flate2::write::GzEncoder;
 use kinhin_domain::LinuxPlatform;
+use tar::Archive;
 use tokio_util::sync::CancellationToken;
 
 use super::archive::ImageArchive;
@@ -67,9 +68,12 @@ impl ImageCarrier {
             return Err(RecipeImageError::SecretsFound(allowed_secrets).into());
         }
         let into = folder.path.clone();
-        let (content, chunks) = blocking(move |stop| pack(&archive, platform, &into, stop)).await?;
-        // This also checks it against the limits of the service.
-        let document = content.document()?;
+        let packed = blocking(move |stop| {
+            let packed = pack(&archive, platform, &into, stop);
+            // This also checks it against the limits of the service.
+            packed.and_then(|(content, chunks)| content.document().map(|document| (document, chunks)))
+        });
+        let (document, chunks) = packed.await?;
         Ok(PreparedImage {
             allowed_secrets,
             size: chunks.iter().map(|(_, place)| place.size).sum(),
@@ -94,7 +98,7 @@ impl ImageCarrier {
                 if format!("sha256:{}", place.sha256(stop)?) != digest {
                     return Err(unusable(format!("layer {number} doesn't match its digest")));
                 }
-                let searched = unpacked(&place, stop).and_then(|layer| scan.layer(layer, number));
+                let searched = unpacked(&place, stop).and_then(|layer| scan.layer(&mut Archive::new(layer), number));
                 searched.map(|()| scan).map_err(|error| {
                     RecipeImageError::UnreadableLayer(format!(
                         "layer {number} isn't a tar archive kinhin can read: {error}"
@@ -159,7 +163,7 @@ impl ImageCarrier {
         for (name, place) in wanted {
             let place = place.clone();
             done += place.size;
-            let bytes = blocking(move |stop| Ok(place.read(stop)?)).await?;
+            let bytes = blocking(move |stop| place.read(stop).map_err(RecipeImageError::from)).await?;
             self.client.put_chunk(name, bytes, workspace).await?;
             on_step(ImageStep::Uploading { done, of });
         }
@@ -210,29 +214,50 @@ fn pack(
         if !seen.insert(&part.digest) {
             continue;
         }
-        let place = archive.blob(part)?;
-        let is_packed = is_layer && !is_gzip(&place, stop)?;
-        let stored = if is_packed {
-            compress(&place, &folder.join(format!("{number}.gz")), stop)?
-        } else {
-            place
-        };
-        let mut own = Vec::new();
-        for piece in stored.pieces(CHUNK) {
-            let name = piece.sha256(stop)?;
-            own.push(name.clone());
-            if names.insert(name.clone()) {
-                chunks.push((name, piece));
-            }
-        }
+        let file = is_layer.then(|| folder.join(format!("{number}.gz")));
+        let stored = archive
+            .blob(part)
+            .and_then(|place| store(place, file.as_deref(), stop).map_err(RecipeImageError::from));
+        let Stored { is_packed, pieces } = stored?;
         listed.push(Blob {
-            chunks: own,
+            chunks: pieces.iter().map(|(name, _)| name.clone()).collect(),
             digest: part.digest.clone(),
             encoding: is_packed.then_some(Encoding::Gzip),
             size: part.size,
         });
+        // Two parts can have the same chunk.
+        chunks.extend(pieces.into_iter().filter(|(name, _)| names.insert(name.clone())));
     }
     Ok((Content::new(platform, archive.manifest.digest.clone(), listed), chunks))
+}
+
+/// A part as the service gets it.
+struct Stored {
+    /// Whether it was compressed for that.
+    is_packed: bool,
+    /// Its chunks and their names.
+    pieces: Vec<(String, Stretch)>,
+}
+
+/// Cuts a part into chunks. A layer that is not compressed yet is, into `file`.
+fn store(place: Stretch, file: Option<&Path>, stop: &CancellationToken) -> io::Result<Stored> {
+    let packed = match file {
+        None => Ok((false, place)),
+        Some(file) => is_gzip(&place, stop).and_then(|is_gzip| {
+            if is_gzip {
+                Ok((false, place))
+            } else {
+                compress(&place, file, stop).map(|packed| (true, packed))
+            }
+        }),
+    };
+    packed.and_then(|(is_packed, place)| {
+        let pieces = place.pieces(CHUNK);
+        let named = pieces.map(|piece| piece.sha256(stop).map(|name| (name, piece)));
+        named
+            .collect::<io::Result<_>>()
+            .map(|pieces| Stored { is_packed, pieces })
+    })
 }
 
 /// The same bytes always give the same result, so that they are uploaded once.

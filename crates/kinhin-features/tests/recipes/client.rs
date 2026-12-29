@@ -154,8 +154,15 @@ async fn an_answer_that_is_not_the_recipe_asked_for_is_refused() {
         assert!(refused.to_string().contains(why), "{refused}");
     }
     let server = always(ResponseTemplate::new(200).set_body_string("<html>")).await;
-    let refused = client(&server).download("ci", Some(2), WORKSPACE).await.unwrap_err();
-    assert!(refused.to_string().contains("Update kinhin"), "{refused}");
+    let read = client(&server).download("ci", Some(2), WORKSPACE).await.map(drop);
+    let saved = client(&server)
+        .save(&recipe("docker-minimal"), "ci", 0, WORKSPACE)
+        .await
+        .map(drop);
+    for refused in [read, saved] {
+        let refused = refused.unwrap_err();
+        assert!(refused.to_string().contains("Update kinhin"), "{refused}");
+    }
 }
 
 #[tokio::test]
@@ -303,6 +310,7 @@ async fn names_and_tokens_that_could_change_a_request_are_never_sent() {
             client.recipes(name).await.unwrap_err(),
             client.activity(name).await.unwrap_err(),
             client.usage(name).await.unwrap_err(),
+            client.delete_image(name, 1, WORKSPACE).await.unwrap_err(),
             client.workspace(Some(name)).await.unwrap_err(),
         ] {
             assert!(matches!(refused, RecipeError::InvalidName(_)), "{name}: {refused}");

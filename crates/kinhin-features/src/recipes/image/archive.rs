@@ -46,8 +46,8 @@ impl ImageArchive {
             Some((format!("sha256:{hash}"), place))
         });
         let blobs = Blobs(blobs.collect());
-        let manifest = blobs.manifest(&index, platform, stop)?;
-        let parts = blobs.manifest_at(&manifest, stop)?.parts()?;
+        let (manifest, parts) = blobs.manifest(&index, platform, stop)?;
+        let parts = parts.parts()?;
         let config = ImageConfig::read(&blobs.document(&parts.config, stop)?, platform)?;
         Ok(Self {
             config,
@@ -76,7 +76,7 @@ impl Blobs {
 
     /// A small JSON blob, checked against its digest.
     fn document(&self, descriptor: &Descriptor, stop: &CancellationToken) -> Result<Vec<u8>, RecipeImageError> {
-        let bytes = small(&self.find(descriptor)?, stop)?;
+        let bytes = self.find(descriptor).and_then(|place| small(&place, stop))?;
         if format!("sha256:{}", sha256(&bytes)) == descriptor.digest {
             Ok(bytes)
         } else {
@@ -95,7 +95,7 @@ impl Blobs {
         index: &Stretch,
         platform: LinuxPlatform,
         stop: &CancellationToken,
-    ) -> Result<Descriptor, RecipeImageError> {
+    ) -> Result<(Descriptor, Manifest), RecipeImageError> {
         let mut node = small(index, stop).and_then(|bytes| Manifest::read(&bytes))?;
         for _ in 0..DEPTH {
             let Some(next) = pick(node.manifests.unwrap_or_default(), platform) else {
@@ -103,7 +103,7 @@ impl Blobs {
             };
             node = self.manifest_at(&next, stop)?;
             if node.config.is_some() {
-                return Ok(next);
+                return Ok((next, node));
             }
         }
         Err(unusable(format!("it has no version for {}", platform.as_str())))
@@ -129,19 +129,21 @@ fn small(place: &Stretch, stop: &CancellationToken) -> Result<Vec<u8>, RecipeIma
     if place.size > MAX_BYTES {
         return Err(unusable("its index, manifest or config is too large"));
     }
-    Ok(place.read(stop)?)
+    place.read(stop).map_err(RecipeImageError::from)
 }
 
 /// Where each file of the archive is.
 pub(super) fn files(path: &Path) -> io::Result<BTreeMap<String, Stretch>> {
-    let whole = Stretch::whole(path)?;
-    let file: Arc<Path> = path.into();
-    let mut archive = Archive::new(File::open(path)?);
+    let opened = File::open(path).and_then(|file| Stretch::whole(path).map(|whole| (whole, Archive::new(file))));
+    opened.and_then(|(whole, mut archive)| list(&whole, &mut archive))
+}
+
+fn list(whole: &Stretch, archive: &mut Archive<File>) -> io::Result<BTreeMap<String, Stretch>> {
     let mut files = BTreeMap::new();
     for entry in archive.entries_with_seek()? {
         let entry = entry?;
         let place = Stretch {
-            file: Arc::clone(&file),
+            file: Arc::clone(&whole.file),
             start: entry.raw_file_position(),
             size: entry.size(),
         };
@@ -154,4 +156,39 @@ pub(super) fn files(path: &Path) -> io::Result<BTreeMap<String, Stretch>> {
         }
     }
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_goes_on_behind_the_end_is_damage() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.tar");
+        let mut header = tar::Header::new_gnu();
+        header.set_size(4096);
+        header.set_cksum();
+        std::fs::write(&file, header.as_bytes()).unwrap();
+        assert_eq!(files(&file).unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
+    }
+
+    #[test]
+    fn an_archive_is_read_from_its_start() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.tar");
+        let mut tar = tar::Builder::new(File::create(&file).unwrap());
+        tar.append_dir("a", folder.path()).unwrap();
+        tar.finish().unwrap();
+        let whole = Stretch::whole(&file).unwrap();
+        let mut archive = Archive::new(File::open(&file).unwrap());
+        assert!(list(&whole, &mut archive).unwrap().is_empty());
+        assert!(list(&whole, &mut archive).is_err());
+        let redactor = kinhin_core::redact::LogRedactor::new().unwrap();
+        assert!(
+            super::super::scan::Scan::new(redactor.into())
+                .layer(&mut archive, 1)
+                .is_err()
+        );
+    }
 }

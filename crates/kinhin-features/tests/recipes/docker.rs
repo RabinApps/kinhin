@@ -13,7 +13,7 @@ use kinhin_core::command::Command;
 use kinhin_domain::ShellResult;
 use kinhin_testkit::command::Reply;
 use serde_json::{Value, json};
-use tar::{Archive, Builder, Header};
+use tar::{Archive, Builder, EntryType, Header};
 
 use super::service::hash;
 
@@ -36,6 +36,8 @@ pub struct State {
     pub refuses_platform: bool,
     /// Every command fails, as without a daemon.
     pub is_down: bool,
+    /// So many commands work, and then the runtime is gone.
+    pub works: Option<usize>,
     /// What the next `load` really gives the name to, if not to what it reads: another image, or nothing.
     pub loads: Vec<Option<Image>>,
 }
@@ -66,7 +68,15 @@ impl Docker {
     /// The reply to every command with `image`.
     pub fn reply(&self) -> Reply {
         let docker = self.clone();
-        Reply::does(move |command| docker.with(|state| state.answer(command)))
+        Reply::does(move |command| {
+            docker.with(|state| {
+                if state.works == Some(0) {
+                    return Reply::Missing;
+                }
+                state.works = state.works.map(|works| works - 1);
+                Reply::Ends(state.answer(command))
+            })
+        })
     }
 }
 
@@ -118,7 +128,8 @@ impl State {
                     format!("{last}:latest")
                 };
                 let output = words.iter().position(|word| word == "--output").unwrap();
-                std::fs::write(&words[output + 1], &self.images[&name].archive).unwrap();
+                // What cannot be written is missing afterwards.
+                drop(std::fs::write(&words[output + 1], &self.images[&name].archive));
                 says("")
             }
             "load" => {
@@ -249,6 +260,11 @@ impl Parts {
             "schemaVersion": 2, "manifests": [descriptor("application/vnd.oci.image.index.v1+json", &inner)],
         });
         let mut tar = Builder::new(Vec::new());
+        let mut folder = Header::new_gnu();
+        folder.set_entry_type(EntryType::Directory);
+        folder.set_size(0);
+        tar.append_data(&mut folder, "blobs/", &[][..]).unwrap();
+        add(&mut tar, "oci-layout", br#"{"imageLayoutVersion":"1.0.0"}"#);
         for blob in [&config, &manifest, &inner].into_iter().chain(&self.layers) {
             add(&mut tar, &format!("blobs/sha256/{}", hash(blob)), blob);
         }

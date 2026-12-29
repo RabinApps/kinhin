@@ -28,7 +28,7 @@ impl ImageCarrier {
         for name in self.os.read_dir(&self.state).unwrap_or_default() {
             let owner = name
                 .to_str()
-                .and_then(|name| name.strip_prefix(PREFIX)?.split('-').next()?.parse().ok());
+                .and_then(|name| name.strip_prefix(PREFIX)?.split_once('-')?.0.parse().ok());
             if owner.is_some_and(|owner| !has_process(owner)) {
                 remove(&*self.os, &self.state.join(name), log);
             }

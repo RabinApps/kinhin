@@ -101,10 +101,8 @@ impl Transport {
             .timeout(patience.total);
         // A proxy does not reach this machine.
         let client = if server.is_here() { client.no_proxy() } else { client };
-        let client = client
-            .build()
-            .map_err(|error| unreachable_server(&server, error.into()))?;
-        Ok(Self {
+        let client = or_unreachable(&server, client.build().map_err(Lost::from));
+        client.map(|client| Self {
             server,
             redactor,
             client,
@@ -125,7 +123,7 @@ impl Transport {
                 Err(lost) => Some(lost),
             };
             if let Some(lost) = lost.filter(|lost| left == 0 || matches!(lost, Lost::TooLarge)) {
-                return Err(unreachable_server(&self.server, lost));
+                return or_unreachable(&self.server, Err(lost));
             }
             left -= 1;
             sleep(pause).await;
@@ -157,14 +155,14 @@ impl Transport {
     }
 }
 
-fn unreachable_server(server: &ProServer, lost: Lost) -> RecipeError {
-    match lost {
+fn or_unreachable<T>(server: &ProServer, result: Result<T, Lost>) -> Result<T, RecipeError> {
+    result.map_err(|lost| match lost {
         Lost::Network(reason) => RecipeError::Unreachable {
             server: server.origin().to_owned(),
             reason,
         },
         Lost::TooLarge => RecipeError::UnexpectedAnswer("it is larger than any the service sends".to_owned()),
-    }
+    })
 }
 
 /// Checks a token, which goes into a header as it is: it must be one line of visible ASCII. The redactor learns it.
@@ -178,4 +176,39 @@ pub(super) fn checked(token: &str, redactor: &LogRedactor) -> Result<Secret<Stri
     }
     redactor.register_secret(token);
     Ok(Secret::new(token.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::thread;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn an_answer_that_breaks_off_is_none() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = ProServer::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let serving = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            // An answer without this would be cut off before it starts.
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nhello")
+                .unwrap();
+        });
+        let transport = Transport::new(server, Arc::new(LogRedactor::new().unwrap()), SHORT).unwrap();
+        let ask = Ask {
+            method: Method::GET,
+            path: "/".to_owned(),
+            body: None,
+            limit: 1000,
+            retries: 0,
+            waits_out: false,
+        };
+        let error = transport.send(&ask, None).await.unwrap_err();
+        assert!(error.to_string().contains("error"), "{error}");
+        serving.join().unwrap();
+    }
 }
