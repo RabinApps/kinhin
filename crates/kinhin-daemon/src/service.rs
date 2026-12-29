@@ -11,6 +11,7 @@ mod credentials;
 mod examine;
 mod isolation;
 mod jobs;
+mod library;
 mod migration;
 mod pin;
 mod probe;
@@ -46,6 +47,7 @@ use crate::alerting::situation;
 use crate::bench::Benchmarks;
 use crate::dispatch::date;
 use crate::handoff::Handoff;
+use crate::library::SignIns;
 use crate::machine_jobs::MachineJobs;
 use crate::tasks::{Tasks, sandbox};
 use crate::workshop::{Built, Gap};
@@ -75,6 +77,7 @@ pub(crate) struct Service {
     tasks: Tasks,
     jobs: MachineJobs,
     benchmarks: Benchmarks,
+    sign_ins: SignIns,
     /// Reaches this daemon, for work that is one of its clients.
     daemon: Client,
     /// Is cancelled when this daemon ends.
@@ -166,6 +169,7 @@ impl Service {
             tasks,
             jobs,
             benchmarks,
+            sign_ins: SignIns::new(),
             daemon,
             stop,
             version,
@@ -449,6 +453,7 @@ impl Handler for Service {
             Call::TaskAnalyze { path } => return self.analyze_task(path).await,
             Call::WorkflowRead { path } => return self.read_workflow(path).await,
             Call::Video(asked) => return self.videos(asked).await,
+            Call::Library(asked) => return self.library(asked).await,
             Call::TaskCheck(change) => return self.check_task(change).await,
             Call::TaskCheckReport { id } => return self.tasks.check_report(&id),
             Call::DeleteVm { id } => self.engine()?.delete_vm(&id).await?,

@@ -43,6 +43,10 @@ async fn changes_run_one_after_another_and_nothing_else_waits_for_them() {
                 | RpcMethod::VideoCreate
                 | RpcMethod::VideoMusicSearch
                 | RpcMethod::VideoMusicAdd
+                | RpcMethod::LibraryImage
+                | RpcMethod::LibraryDelete
+                | RpcMethod::LibrarySavePlan
+                | RpcMethod::LibraryUsePlan
                 | RpcMethod::TaskCheck
                 | RpcMethod::TaskCheckReport
                 | RpcMethod::JobStart

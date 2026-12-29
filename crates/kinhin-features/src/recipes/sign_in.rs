@@ -37,7 +37,8 @@ pub struct SignInRequest {
     /// Where to approve it.
     pub page: Url,
     device_code: Secret<String>,
-    lasts: Duration,
+    /// How long the code can be approved.
+    pub lasts: Duration,
     interval: Duration,
 }
 

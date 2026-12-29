@@ -6,6 +6,7 @@
 //! comes from [`work`].
 
 mod command;
+mod library;
 mod output;
 mod reset;
 mod sandbox;
@@ -256,6 +257,7 @@ impl Job {
             id: self.id,
             image: self.subject.image,
             kind: self.subject.kind,
+            library: self.output.library().clone(),
             lines: lines.kept,
             next_line: number(lines.next),
             problem,
@@ -281,6 +283,8 @@ pub(crate) const fn name(kind: &MachineJobKind) -> &'static str {
         MachineJobKind::Reset => "a reset",
         MachineJobKind::TestWorkflow => "testing a workflow",
         MachineJobKind::MakeVideo => "making a video",
+        MachineJobKind::UseLibraryImage => "using an image of the library",
+        MachineJobKind::SaveLibraryImage => "saving an image in the library",
         MachineJobKind::Benchmark => "a benchmark",
         MachineJobKind::Unknown(_) => "long work",
     }

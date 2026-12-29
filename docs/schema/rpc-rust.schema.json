@@ -1627,11 +1627,17 @@
         "runtime": {
           "$ref": "rpc.schema.json#/$defs/RuntimeID"
         },
+        "save": {
+          "$ref": "#/$defs/LibrarySaveRequest"
+        },
         "scope": {
           "type": "string"
         },
         "timeoutSeconds": {
           "type": "integer"
+        },
+        "use": {
+          "$ref": "#/$defs/LibraryUseRequest"
         },
         "video": {
           "type": "string"
@@ -1661,6 +1667,9 @@
         },
         "kind": {
           "$ref": "#/$defs/MachineJobKind"
+        },
+        "library": {
+          "$ref": "#/$defs/LibraryJobStatus"
         },
         "lines": {
           "type": "array",
@@ -1718,6 +1727,8 @@
         "reset",
         "test_workflow",
         "make_video",
+        "use_library_image",
+        "save_library_image",
         "benchmark"
       ],
       "type": "string"
@@ -3556,6 +3567,708 @@
       "required": [
         "runID"
       ]
+    },
+    "LibraryRequest": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        }
+      }
+    },
+    "LibraryReply": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "$ref": "#/$defs/LibraryAccount"
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryLocalImage"
+          }
+        },
+        "problem": {
+          "type": "string"
+        },
+        "recipes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryRecipe"
+          }
+        },
+        "server": {
+          "type": "string"
+        },
+        "signedIn": {
+          "type": "boolean"
+        },
+        "usage": {
+          "$ref": "#/$defs/LibraryUsage"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "images",
+        "recipes",
+        "server",
+        "signedIn"
+      ]
+    },
+    "LibraryAccount": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryWorkspace"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "workspaces"
+      ]
+    },
+    "LibraryWorkspace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "role"
+      ]
+    },
+    "LibraryUsage": {
+      "type": "object",
+      "properties": {
+        "limitBytes": {
+          "type": "integer"
+        },
+        "usedBytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "limitBytes",
+        "usedBytes"
+      ]
+    },
+    "LibraryImageSource": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        }
+      },
+      "required": [
+        "runtime"
+      ]
+    },
+    "LibraryGuest": {
+      "enum": [
+        "macos",
+        "linux"
+      ],
+      "type": "string"
+    },
+    "LibraryFinishedImage": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "savedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "savedBy": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "platform",
+        "savedBy",
+        "sizeBytes"
+      ]
+    },
+    "LibraryRecipeState": {
+      "enum": [
+        "absent",
+        "current",
+        "outdated",
+        "changed"
+      ],
+      "type": "string"
+    },
+    "LibraryRecipe": {
+      "type": "object",
+      "properties": {
+        "guest": {
+          "$ref": "#/$defs/LibraryGuest"
+        },
+        "image": {
+          "$ref": "#/$defs/LibraryFinishedImage"
+        },
+        "localVersion": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "savedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "savedBy": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/LibraryRecipeState"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "guest",
+        "name",
+        "runtime",
+        "savedBy",
+        "state",
+        "version"
+      ]
+    },
+    "LibraryLocalImage": {
+      "type": "object",
+      "properties": {
+        "guest": {
+          "$ref": "#/$defs/LibraryGuest"
+        },
+        "hasScript": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "recipe": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/LibraryImageSource"
+        },
+        "state": {
+          "$ref": "#/$defs/LibraryRecipeState"
+        },
+        "tools": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hasScript",
+        "name",
+        "source",
+        "state",
+        "tools"
+      ]
+    },
+    "LibrarySignInReply": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "page",
+        "seconds"
+      ]
+    },
+    "LibrarySignInState": {
+      "enum": [
+        "idle",
+        "waiting",
+        "signed_in",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "LibrarySignInStatusReply": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/LibrarySignInState"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "LibrarySignOutReply": {
+      "type": "object",
+      "properties": {
+        "warning": {
+          "type": "string"
+        }
+      }
+    },
+    "LibraryImageRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "workspace"
+      ]
+    },
+    "LibraryVersion": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/LibraryFinishedImage"
+        },
+        "savedAt": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "savedBy": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "savedBy",
+        "version"
+      ]
+    },
+    "LibraryEvent": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "rpc.schema.json#/$defs/ISO8601Date"
+        },
+        "by": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "action",
+        "by"
+      ]
+    },
+    "LibraryRecipeContent": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "dockerInside": {
+          "type": "boolean"
+        },
+        "guest": {
+          "$ref": "#/$defs/LibraryGuest"
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "platform": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "rpc.schema.json#/$defs/RuntimeID"
+        },
+        "script": {
+          "type": "string"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "base",
+        "dockerInside",
+        "guest",
+        "isPinned",
+        "labels",
+        "runtime",
+        "tools"
+      ]
+    },
+    "LibraryImageReply": {
+      "type": "object",
+      "properties": {
+        "activity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryEvent"
+          }
+        },
+        "content": {
+          "$ref": "#/$defs/LibraryRecipeContent"
+        },
+        "version": {
+          "$ref": "#/$defs/LibraryVersion"
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LibraryVersion"
+          }
+        }
+      },
+      "required": [
+        "content",
+        "version",
+        "versions"
+      ]
+    },
+    "LibraryDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "imageOfVersion": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "workspace"
+      ]
+    },
+    "LibrarySavePlanRequest": {
+      "type": "object",
+      "properties": {
+        "guest": {
+          "$ref": "#/$defs/LibraryGuest"
+        },
+        "source": {
+          "$ref": "#/$defs/LibraryImageSource"
+        }
+      },
+      "required": [
+        "source"
+      ]
+    },
+    "LibrarySavePlanReply": {
+      "type": "object",
+      "properties": {
+        "canUpload": {
+          "type": "boolean"
+        },
+        "content": {
+          "$ref": "#/$defs/LibraryRecipeContent"
+        },
+        "image": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "canUpload",
+        "content",
+        "image",
+        "notes",
+        "secrets"
+      ]
+    },
+    "LibraryChange": {
+      "enum": [
+        "add",
+        "replace",
+        "keep",
+        "by_hand"
+      ],
+      "type": "string"
+    },
+    "LibraryUsePlanRequest": {
+      "type": "object",
+      "properties": {
+        "download": {
+          "type": "boolean"
+        },
+        "localName": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "download",
+        "name",
+        "workspace"
+      ]
+    },
+    "LibraryUsePlanReply": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/LibraryChange"
+        },
+        "configFile": {
+          "type": "string"
+        },
+        "configText": {
+          "type": "string"
+        },
+        "confirmation": {
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/LibraryRecipeContent"
+        },
+        "entry": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "imageChange": {
+          "$ref": "#/$defs/LibraryChange"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "script": {
+          "$ref": "#/$defs/LibraryChange"
+        },
+        "scriptFile": {
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/LibraryVersion"
+        }
+      },
+      "required": [
+        "config",
+        "configFile",
+        "confirmation",
+        "content",
+        "entry",
+        "image",
+        "notes",
+        "version"
+      ]
+    },
+    "LibrarySaveRequest": {
+      "type": "object",
+      "properties": {
+        "allowSecrets": {
+          "type": "boolean"
+        },
+        "force": {
+          "type": "boolean"
+        },
+        "guest": {
+          "$ref": "#/$defs/LibraryGuest"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/LibraryImageSource"
+        },
+        "withImage": {
+          "type": "boolean"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowSecrets",
+        "force",
+        "name",
+        "source",
+        "withImage",
+        "workspace"
+      ]
+    },
+    "LibraryUseRequest": {
+      "type": "object",
+      "properties": {
+        "build": {
+          "type": "boolean"
+        },
+        "confirmation": {
+          "type": "string"
+        },
+        "download": {
+          "type": "boolean"
+        },
+        "localName": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "build",
+        "confirmation",
+        "download",
+        "name",
+        "version",
+        "workspace"
+      ]
+    },
+    "LibraryPhase": {
+      "enum": [
+        "reading",
+        "checking",
+        "uploading",
+        "downloading",
+        "loading",
+        "building"
+      ],
+      "type": "string"
+    },
+    "LibraryRefusalReason": {
+      "enum": [
+        "secrets",
+        "apple_software",
+        "conflict",
+        "storage_full",
+        "changed"
+      ],
+      "type": "string"
+    },
+    "LibraryRefusal": {
+      "type": "object",
+      "properties": {
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "latestVersion": {
+          "type": "integer"
+        },
+        "reason": {
+          "$ref": "#/$defs/LibraryRefusalReason"
+        }
+      },
+      "required": [
+        "findings",
+        "reason"
+      ]
+    },
+    "LibraryJobStatus": {
+      "type": "object",
+      "properties": {
+        "doneBytes": {
+          "type": "integer"
+        },
+        "phase": {
+          "$ref": "#/$defs/LibraryPhase"
+        },
+        "refusal": {
+          "$ref": "#/$defs/LibraryRefusal"
+        },
+        "totalBytes": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        }
+      }
     }
   },
   "$id": "https://kinhin.dev/schema/rpc-rust.schema.json",
@@ -3686,6 +4399,46 @@
       "requestOptional": true,
       "response": "JobStatusReply",
       "responseOptional": true
+    },
+    "library": {
+      "gated": false,
+      "request": "LibraryRequest",
+      "requestOptional": true,
+      "response": "LibraryReply"
+    },
+    "library_delete": {
+      "gated": false,
+      "request": "LibraryDeleteRequest"
+    },
+    "library_image": {
+      "gated": false,
+      "request": "LibraryImageRequest",
+      "response": "LibraryImageReply"
+    },
+    "library_save_plan": {
+      "gated": false,
+      "request": "LibrarySavePlanRequest",
+      "response": "LibrarySavePlanReply"
+    },
+    "library_sign_in": {
+      "gated": false,
+      "response": "LibrarySignInReply"
+    },
+    "library_sign_in_cancel": {
+      "gated": false
+    },
+    "library_sign_in_status": {
+      "gated": false,
+      "response": "LibrarySignInStatusReply"
+    },
+    "library_sign_out": {
+      "gated": false,
+      "response": "LibrarySignOutReply"
+    },
+    "library_use_plan": {
+      "gated": false,
+      "request": "LibraryUsePlanRequest",
+      "response": "LibraryUsePlanReply"
     },
     "pin_image": {
       "gated": false,

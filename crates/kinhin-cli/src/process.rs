@@ -24,8 +24,8 @@ use kinhin_core::runtime_guard::check_start;
 use kinhin_core::update::{Origin, ReleaseSource, Updater};
 use kinhin_daemon::{
     ALERT_INTERVAL, Client, EndRequests, FindProgram, HealingTimings, HostAgentSource, InstalledDaemon, Launcher,
-    Reset, RunnerFeeds, ServiceHost, SwapGate, SystemLauncher, ThisMachine, Timings, UsersUninstall, Workshop,
-    service_binary, socket_path,
+    LibraryAddress, Reset, RunnerFeeds, ServiceHost, SwapGate, SystemLauncher, ThisMachine, Timings, UsersUninstall,
+    Workshop, service_binary, socket_path,
 };
 use kinhin_domain::{BuildKind, HostFacts, InstanceNaming, StepPairings};
 #[cfg(unix)]
@@ -600,6 +600,11 @@ impl Machine {
         let supervisor = (self.executable)().unwrap_or_default();
         let path = self.variable("PATH");
         let docker = own_docker(self.variable("KINHIN_DOCKER_PATH"), BuildKind::CURRENT);
+        let library = library(
+            self.variable("KINHIN_PRO_SERVER"),
+            self.variable("KINHIN_PRO_RELAY"),
+            BuildKind::CURRENT,
+        );
         let timings = timings(self.variable("KINHIN_HEALING_TIMINGS").as_deref(), BuildKind::CURRENT);
         let environment = self.text_environment();
         let (log, writer) = Log::new(options, Arc::clone(&redactor), Arc::clone(&self.clock), self.log);
@@ -645,6 +650,7 @@ impl Machine {
             naming,
             pairings,
             credentials,
+            library,
             outside: Arc::new(machine),
             boot_id: boot_id(),
             timings,
@@ -669,6 +675,19 @@ fn searching(path: Option<OsString>) -> Arc<kinhin_daemon::outside::prerequisite
 /// daemon runs.
 fn own_docker(path: Option<OsString>, build: BuildKind) -> Option<PathBuf> {
     path.filter(|_| build == BuildKind::Debug).map(PathBuf::from)
+}
+
+/// The image library of the daemon. In a debug build a test can have one of its own.
+fn library(server: Option<OsString>, relay: Option<OsString>, build: BuildKind) -> LibraryAddress {
+    let usual = LibraryAddress::default();
+    let own = |address: Option<OsString>| {
+        let address = address.filter(|_| build == BuildKind::Debug);
+        address.and_then(|address| address.into_string().ok())
+    };
+    LibraryAddress {
+        server: own(server).unwrap_or(usual.server),
+        relay: own(relay).unwrap_or(usual.relay),
+    }
 }
 
 /// How long the engine waits for what. In a debug build a test can have healing look every few seconds.
@@ -706,6 +725,17 @@ mod tests {
         assert_eq!(own_docker(path(), BuildKind::Debug), Some(PathBuf::from("/tmp/docker")));
         assert_eq!(own_docker(path(), BuildKind::Release), None);
         assert_eq!(own_docker(None, BuildKind::Debug), None);
+    }
+
+    #[test]
+    fn only_a_debug_build_has_another_library() {
+        let here = |name: &str| Some(OsString::from(format!("http://127.0.0.1/{name}")));
+        let own = library(here("pro"), here("relay"), BuildKind::Debug);
+        assert_eq!(own.server, "http://127.0.0.1/pro");
+        assert_eq!(own.relay, "http://127.0.0.1/relay");
+        let usual = LibraryAddress::default();
+        assert_eq!(library(here("pro"), here("relay"), BuildKind::Release), usual);
+        assert_eq!(library(None, None, BuildKind::Debug), usual);
     }
 
     #[test]

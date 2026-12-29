@@ -5,6 +5,7 @@ mod calls;
 mod client;
 mod containers;
 mod doorway;
+mod library;
 mod limits;
 mod lock;
 mod relay;

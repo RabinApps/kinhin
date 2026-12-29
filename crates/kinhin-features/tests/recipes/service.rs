@@ -191,6 +191,12 @@ impl State {
         let used: usize = self.chunks.values().map(Vec::len).sum();
         match rest {
             ["usage"] => return ok(&json!({ "usedBytes": used, "limitBytes": self.limit })),
+            ["activity"] if self.workspaces[0]["role"] == "member" => return failure(403, "FORBIDDEN", None),
+            ["activity"] => {
+                let event = |stored: &Stored| json!({ "at": TIME, "action": "saved", "recipe": stored.name, "version": stored.last, "by": "Sam" });
+                let events: Vec<_> = self.recipes.values().map(event).collect();
+                return ok(&json!({ "events": events }));
+            }
             ["chunks", "check"] => {
                 let asked: Value = serde_json::from_slice(body).unwrap();
                 let asked: Vec<_> = asked["chunks"]

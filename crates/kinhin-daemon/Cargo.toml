@@ -41,8 +41,10 @@ widestring.workspace = true
 winsafe.workspace = true
 
 [dev-dependencies]
+flate2.workspace = true
 kinhin-testkit.workspace = true
 sha2.workspace = true
+tar.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 wiremock.workspace = true

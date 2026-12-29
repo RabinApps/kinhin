@@ -199,6 +199,15 @@ also work when the daemon has no engine. `config_edit`, `container_start`, `cont
 | `video_create` | `{"repository", "video"}` | `VideoProjectsReply` | Writes a first version of a video, as `kinhin video init` does, and lists the videos with it. Overwrites nothing |
 | `video_music_search` | `{"query", "allowAttribution"?}` | `VideoMusicSearchReply`: `{"tracks", "warning"?}` | Looks for free music in Openverse and in the video image. The words go to Openverse |
 | `video_music_add` | `{"repository", "video", "track", "volume"?, "allowAttribution"?}` | `VideoMusicAddReply`: `{"file"?, "lines"?, "credit"?}` | Saves a track in the project and has the video play it |
+| `library` | optional `{"workspace"?}` (absent = the first one) | `LibraryReply`: `{"server", "signedIn", "account"?, "workspace"?, "recipes", "usage"?, "images", "problem"?}` | The image library of a workspace, and the images in the config of this machine ([below](#the-image-library)) |
+| `library_sign_in` | none | `LibrarySignInReply`: `{"code", "page", "seconds"}` | Starts a sign-in to Kinhin Pro. The person opens `page` in a browser and compares `code`. One that went on before ends |
+| `library_sign_in_status` | none | `LibrarySignInStatusReply`: `{"state", "problem"?}` | How it goes: `idle`, `waiting`, `signed_in` or `failed` |
+| `library_sign_in_cancel` | none | none | Stops waiting for it |
+| `library_sign_out` | none | `LibrarySignOutReply`: `{"warning"?}` | Deletes the token of this machine and ends the sign-in at the server. `warning` says when only the first was possible |
+| `library_image` | `{"name", "workspace", "version"?}` (absent = the newest) | `LibraryImageReply`: `{"version", "content", "versions", "activity"?}` | One recipe, its versions, and what happened to it. `activity` is there for owners and admins of the workspace |
+| `library_delete` | `{"name", "workspace", "imageOfVersion"?}` | none | Deletes a recipe with all its versions, or only the finished image of one version. Nothing on this machine changes |
+| `library_save_plan` | `{"source", "guest"?}` | `LibrarySavePlanReply`: `{"image", "content", "canUpload", "secrets", "notes"}` | What saving an image of the config would send. Sends nothing |
+| `library_use_plan` | `{"name", "workspace", "version"?, "localName"?, "download"}` | `LibraryUsePlanReply` | What using a recipe would change on this machine. Changes nothing |
 | `task_check` | `{"task", "replaces"?, "secretValues"?}` | `TaskCheckReply`: `{"id"}` | Tries a task that is not saved, isolated as a run of it would be. `task_cancel` stops it |
 | `task_check_report` | `{"id"}` | `TaskCheckReportReply`: `{"report"?}` | How a check went. No `report` while it goes on. This daemon keeps the last 32 |
 | `toolchains_overview` | none | `ToolchainsOverviewReply`: `{"problem"?, "projectImages", "repos", "repoFileImages", "baseImages", "catalog"}` | What the jobs of each entry of `projects:` find installed, the images with it, and all that can be installed ([below](#toolchains)) |
@@ -330,8 +339,10 @@ A request may take 120 seconds and an image build takes up to an hour, so `job_s
 | `reset` | `scope`: `config`. `confirmation?`: the word `reset` | Deletes the config, the tokens, the logs and the state ([below](#a-reset-over-rpc)) |
 | `test_workflow` | `path`: the full path of a workflow file. `job?`: the id or name of one job, which then runs without those that it needs; absent = all | Runs the jobs of the file in Docker, as `kinhin workflow test` does ([below](#a-workflow-file)) |
 | `make_video` | `repository`: the full path of the folder of a project. `video`: a name from `video_projects`. `fast?`: `true` for a quick preview | Builds the video in a container, as `kinhin video build` does ([below](#videos-and-their-music)) |
+| `save_library_image` | `save`: `{"source", "name", "workspace", "guest"?, "withImage", "allowSecrets", "force"}` | Saves the recipe of an image in the library, and with `withImage` the image too, as `kinhin recipe save` does ([below](#the-image-library)) |
+| `use_library_image` | `use`: `{"name", "workspace", "version", "localName"?, "download", "build", "confirmation"}` | Writes the config and the setup script of a recipe. `download` fetches the finished image first, and `build` makes the image afterwards ([below](#the-image-library)) |
 
-- **What a client can choose** is in this table. It never sends an address, a command only to `run_command`, and a path only to `test_workflow` and `make_video`.
+- **What a client can choose** is in this table. It never sends an address, a command only to `run_command`, and a path only to `test_workflow` and `make_video`. An image of the library is named, and the daemon knows the server.
 - **A `kind` that this daemon does not have** is an error that names it: `this version of kinhin has no job 'dance': it does not know such work`.
 - **One at a time.** A second `job_start` is an error that names the work that goes on. So is one that cannot work here: no Homebrew, a way to install that asks for a password, an image that the
   config does not have. What goes wrong later is a job with `state: failed`.
@@ -418,6 +429,45 @@ one is an error at once:
   get more, and at most 4 processors, 6 GB and 4,096 processes. It shares the kernel, also when the fleet is `strict`.
 - **The image** is that of this version of kinhin, or `KINHIN_VIDEO_IMAGE` of the daemon. It is pulled when it is missing. A client cannot choose it.
 - **The end:** `lines` have the output of the tool, and the last one says where the video is. After `job_cancel` the container is gone before the state changes.
+
+### The image library
+The library keeps recipes for images in a workspace of Kinhin Pro, and finished images of Docker and Apple's `container` with them. The daemon talks to the service and keeps the token. A client never sees
+the token, and cannot choose the server.
+
+- **`library` answers without a sign-in too:** `signedIn` is then false, and `images` has what the config of this machine says. When the service does not answer or the sign-in ran out, `problem` says so
+  and the rest is there as far as it is known.
+- **`state`** of a recipe and of an image compares the two: `absent` (the config has no such image, or the library has no such recipe), `current`, `outdated` (the library has a newer version), or `changed`
+  (the config has something else than the newest version). `localVersion` and `version` say which version this machine has.
+- **`problem` of a recipe** says why this machine cannot use it, and that of an image why it cannot be saved.
+- **`source`** names an image of the config, as `images` had it: `runtime`, and `name` for an entry of `images:` or a pool of `container:`.
+- **`guest`** is only needed when kinhin cannot tell from the name of a Tart base whether it is `macos` or `linux`. The problem of that image says so.
+- **`content`** is what a recipe has in it: `base`, `isPinned`, `tools`, `labels`, `script?`, `platform?` and `dockerInside`. In `script`, characters that a window would hide are spelled out. **Show it before
+  the recipe is used:** it is a program that somebody else may have written, and it runs when the image is made.
+
+**Saving:** show `secrets` of the plan. A job that finds any ends `failed` unless `allowSecrets` is true. `canUpload` is false for Tart, whose images are never uploaded, and an image that has software of
+Apple in it is refused with `allowSecrets` too. `force` saves over a version that this machine has not seen.
+
+**Using:** first `library_use_plan`. In its reply `config`, `script?` and `imageChange?` say what happens to the config, the file of the script and the local image: `add`, `replace`, `keep` or `by_hand`.
+With `by_hand` the config stays as it is, and the person adds `configText`. Then `job_start` with the `version` and the `confirmation` of that plan, and the same `localName` and `download`. When the job
+would do something else by then, it changes nothing and ends with the reason `changed`. The job does not reload the config:
+send `reload_config` once it `succeeded`, so that a running fleet gets the new entry when its image is there.
+
+`library` in `JobStatusReply` tells more about the two jobs:
+
+| Member of `LibraryJobStatus` | Meaning |
+|---|---|
+| `phase?` | `reading`, `checking`, `uploading`, `downloading`, `loading` or `building`. Absent until the first of them |
+| `doneBytes?`, `totalBytes?` | How far an upload or a download is |
+| `version?` | The version that was saved. It is there also when the upload of the image failed afterwards |
+| `refusal?` | Why the job ended `failed`, for a client that offers a way on: `reason`, `findings` and `latestVersion?` |
+
+| `reason` | What a client can offer |
+|---|---|
+| `secrets` | `findings` says where they are. Take them out, or save with `allowSecrets` |
+| `apple_software` | Save without the image |
+| `conflict` | Somebody saved `latestVersion` meanwhile. Look at it, or save with `force` |
+| `storage_full` | Delete a finished image of the workspace, or save without the image |
+| `changed` | Show a new plan |
 
 ### A reset over RPC
 - **First the plan:** without `confirmation` the job changes nothing. Its `lines` are what `kinhin reset` shows before it asks, and it ends `succeeded`. Show them, and have the user type the word.

@@ -20,9 +20,9 @@ use kinhin_core::paths::{Paths, Platform, Surroundings};
 use kinhin_core::redact::LogRedactor;
 use kinhin_daemon::{
     BoundedCache, Client, CommandLineTools, Connect, ContainerFindings, Daemon, DockerFindings, Doorway, Error,
-    FindProgram, HealingTimings, ImageFound, Incoming, JobOutput, Listen, Outside, Programs, Repositories,
-    RepositoryFile, Stream, TartFindings, Terminal, ThisMachine, ToolInstaller, WantedContainers, Workshop,
-    instance_ledger,
+    FindProgram, HealingTimings, ImageFound, Incoming, JobOutput, LibraryAddress, Listen, Outside, Programs,
+    Repositories, RepositoryFile, Stream, TartFindings, Terminal, ThisMachine, ToolInstaller, WantedContainers,
+    Workshop, instance_ledger,
 };
 use kinhin_domain::{
     BuildKind, Forge, ForgeId, HostArch, HostFacts, HostOs, HostSandboxMode, InstanceNaming, OsVersion, Runtime,
@@ -226,8 +226,10 @@ impl Outside for TestOutside {
         None
     }
 
-    fn image_tool(&self, _runtime: RecipeRuntime, _config: &Config) -> Result<ImageTool, RuntimeError> {
-        Err(RuntimeError::Cancelled)
+    fn image_tool(&self, runtime: RecipeRuntime, config: &Config) -> Result<ImageTool, RuntimeError> {
+        let images = self.images.lock().unwrap();
+        let machine = images.as_ref().ok_or(RuntimeError::Cancelled)?;
+        machine.image_tool(runtime, config)
     }
 
     async fn examine_container(
@@ -540,6 +542,10 @@ pub struct World {
     pub clock: Arc<dyn Clock>,
     pub environment: Vec<(&'static str, String)>,
     pub boot_id: Option<String>,
+    /// Where the image library is.
+    pub library: LibraryAddress,
+    /// What was saved while the environment is the store. A daemon that starts again finds it.
+    pub session: credentials::SessionTokens,
     /// Where `strict` keeps a runner outside its guest.
     pub pairings: StepPairings,
     /// Whose store of tokens it uses.
@@ -612,6 +618,8 @@ impl World {
                 ("KINHIN_TOKEN_GITEA", "a-stored-token".to_owned()),
             ],
             boot_id: Some("this boot".to_owned()),
+            library: LibraryAddress::default(),
+            session: credentials::SessionTokens::default(),
             pairings: StepPairings::served(BuildKind::Release, |_| None),
             platform: Platform::CURRENT,
             machine: Mutex::new(host::facts()),
@@ -681,7 +689,7 @@ impl World {
             naming: InstanceNaming::default(),
             pairings: self.pairings.clone(),
             credentials: credentials::Settings {
-                session: credentials::SessionTokens::default(),
+                session: self.session.clone(),
                 os: self.os.clone(),
                 log,
                 redactor: self.redactor.clone(),
@@ -689,6 +697,7 @@ impl World {
                 support: self.paths().support().to_owned(),
                 environment: self.environment.iter().cloned().collect::<Environment>(),
             },
+            library: self.library.clone(),
             outside: self.outside.clone(),
             boot_id: self.boot_id.clone(),
             timings: Timings {

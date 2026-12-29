@@ -143,6 +143,18 @@ impl RecipePlan {
         self.source.command(self.image.as_deref().unwrap_or_default())
     }
 
+    /// Tells this plan from others for this machine: what is there now, and what would be written.
+    pub(crate) fn fingerprint(&self) -> String {
+        let written = (
+            &self.revision,
+            &self.edits,
+            &self.config,
+            &self.script,
+            &self.local_name,
+        );
+        revision(format!("{written:?}").as_bytes())
+    }
+
     fn script_change(&self) -> Option<ScriptChange> {
         self.script.as_ref().map(|(_, change)| *change)
     }
@@ -189,6 +201,15 @@ impl Workshop {
         source: RecipeSource,
         guest: Option<RecipeGuest>,
     ) -> Result<RecipeDraft, RecipeTrouble> {
+        self.with_recipe_sources(move |sources| sources.recipe(&source, guest))
+            .await
+    }
+
+    /// Does `work` with what recipes are made from: the config as it is now, and the records of its images.
+    pub(crate) async fn with_recipe_sources<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&RecipeSources<'_>) -> Result<T, RecipeError> + Send + 'static,
+    ) -> Result<T, RecipeTrouble> {
         let baked = BakedImages::new(
             &self.paths.state(),
             Arc::clone(&self.os),
@@ -206,7 +227,7 @@ impl Workshop {
                 naming: &workshop.naming,
                 arch: workshop.host.arch,
             };
-            Ok(sources.recipe(&source, guest)?)
+            Ok(work(&sources)?)
         })
         .await
     }
@@ -312,7 +333,8 @@ impl Workshop {
     fn plan_entry(&self, recipe: Recipe, local_name: String) -> Result<RecipePlan, RecipeTrouble> {
         // The same checks as for one that is sent.
         RecipeDocument::of(&recipe)?;
-        self.check_host(&recipe)?;
+        let problem = self.host_problem(recipe.runtime, recipe.guest);
+        problem.map_or(Ok(()), |problem| Err(RecipeError::NotUsable(problem)))?;
         self.check_local_name(&local_name, recipe.runtime)?;
         let bytes = self.config_bytes()?;
         let revision = revision(&bytes);
@@ -410,19 +432,20 @@ impl Workshop {
         Ok(is_right.then(|| (change, edits.clone())))
     }
 
-    fn check_host(&self, recipe: &Recipe) -> Result<(), RecipeError> {
-        if recipe.runtime.id().is_available(&self.host) {
-            return Ok(());
+    /// Why a recipe of this kind cannot be used on this machine, if it cannot.
+    pub(crate) fn host_problem(&self, runtime: RecipeRuntime, guest: RecipeGuest) -> Option<String> {
+        if runtime.id().is_available(&self.host) {
+            return None;
         }
-        let what = match (recipe.guest, recipe.runtime) {
+        let what = match (guest, runtime) {
             (RecipeGuest::MacOs, _) => "this recipe makes a macOS image",
             (RecipeGuest::Linux, RecipeRuntime::Tart) => "this recipe is for Tart",
             (RecipeGuest::Linux, _) => "this recipe is for Apple container",
         };
-        Err(RecipeError::NotUsable(format!(
+        Some(format!(
             "{what}, which only a Mac can build and run, and this is a {}",
             self.host.os.noun()
-        )))
+        ))
     }
 
     /// The name becomes that of a file, of an image and, for a pool, a part of a label.

@@ -45,6 +45,15 @@ const List<MethodSpec> methods = [
   MethodSpec(RpcMethod.jobCancel, gated: false, request: PayloadSpec('JobCancelRequest', optional: false)),
   MethodSpec(RpcMethod.jobStart, gated: false, request: PayloadSpec('JobStartRequest', optional: false), response: PayloadSpec('JobStartReply', optional: false)),
   MethodSpec(RpcMethod.jobStatus, gated: false, request: PayloadSpec('JobStatusRequest', optional: true), response: PayloadSpec('JobStatusReply', optional: true)),
+  MethodSpec(RpcMethod.library, gated: false, request: PayloadSpec('LibraryRequest', optional: true), response: PayloadSpec('LibraryReply', optional: false)),
+  MethodSpec(RpcMethod.libraryDelete, gated: false, request: PayloadSpec('LibraryDeleteRequest', optional: false)),
+  MethodSpec(RpcMethod.libraryImage, gated: false, request: PayloadSpec('LibraryImageRequest', optional: false), response: PayloadSpec('LibraryImageReply', optional: false)),
+  MethodSpec(RpcMethod.librarySavePlan, gated: false, request: PayloadSpec('LibrarySavePlanRequest', optional: false), response: PayloadSpec('LibrarySavePlanReply', optional: false)),
+  MethodSpec(RpcMethod.librarySignIn, gated: false, response: PayloadSpec('LibrarySignInReply', optional: false)),
+  MethodSpec(RpcMethod.librarySignInCancel, gated: false),
+  MethodSpec(RpcMethod.librarySignInStatus, gated: false, response: PayloadSpec('LibrarySignInStatusReply', optional: false)),
+  MethodSpec(RpcMethod.librarySignOut, gated: false, response: PayloadSpec('LibrarySignOutReply', optional: false)),
+  MethodSpec(RpcMethod.libraryUsePlan, gated: false, request: PayloadSpec('LibraryUsePlanRequest', optional: false), response: PayloadSpec('LibraryUsePlanReply', optional: false)),
   MethodSpec(RpcMethod.logs, gated: false, response: PayloadSpec('LogEntries', optional: false)),
   MethodSpec(RpcMethod.pause, gated: true),
   MethodSpec(RpcMethod.pinImage, gated: false, request: PayloadSpec('PinImageRequest', optional: false), response: PayloadSpec('PinImageReply', optional: false)),
@@ -5170,8 +5179,10 @@ final class JobStartRequest {
     this.path,
     this.repository,
     this.runtime,
+    this.save,
     this.scope,
     this.timeoutSeconds,
+    this.use,
     this.video,
   });
 
@@ -5191,8 +5202,10 @@ final class JobStartRequest {
       path: readOptional(object, 'path', readString),
       repository: readOptional(object, 'repository', readString),
       runtime: readOptional(object, 'runtime', RuntimeId.fromJson),
+      save: readOptional(object, 'save', LibrarySaveRequest.fromJson),
       scope: readOptional(object, 'scope', readString),
       timeoutSeconds: readOptional(object, 'timeoutSeconds', readInt),
+      use: readOptional(object, 'use', LibraryUseRequest.fromJson),
       video: readOptional(object, 'video', readString),
     );
   }
@@ -5230,11 +5243,17 @@ final class JobStartRequest {
   /// `runtime`.
   final RuntimeId? runtime;
 
+  /// `save`.
+  final LibrarySaveRequest? save;
+
   /// `scope`.
   final String? scope;
 
   /// `timeoutSeconds`.
   final int? timeoutSeconds;
+
+  /// `use`.
+  final LibraryUseRequest? use;
 
   /// `video`.
   final String? video;
@@ -5252,8 +5271,10 @@ final class JobStartRequest {
     'path': ?path,
     'repository': ?repository,
     'runtime': ?runtime,
+    'save': ?save,
     'scope': ?scope,
     'timeoutSeconds': ?timeoutSeconds,
+    'use': ?use,
     'video': ?video,
   };
 }
@@ -5268,6 +5289,7 @@ final class JobStatusReply {
     required this.id,
     this.image,
     required this.kind,
+    this.library,
     required this.lines,
     required this.nextLine,
     this.problem,
@@ -5288,6 +5310,7 @@ final class JobStatusReply {
       id: readField(object, 'id', readString),
       image: readOptional(object, 'image', readString),
       kind: readField(object, 'kind', MachineJobKind.fromJson),
+      library: readOptional(object, 'library', LibraryJobStatus.fromJson),
       lines: readField(object, 'lines', listOf(readString)),
       nextLine: readField(object, 'nextLine', readInt),
       problem: readOptional(object, 'problem', readString),
@@ -5315,6 +5338,9 @@ final class JobStatusReply {
 
   /// `kind`.
   final MachineJobKind kind;
+
+  /// `library`.
+  final LibraryJobStatus? library;
 
   /// `lines`.
   final List<String> lines;
@@ -5345,6 +5371,7 @@ final class JobStatusReply {
     'id': id,
     'image': ?image,
     'kind': kind,
+    'library': ?library,
     'lines': lines,
     'nextLine': nextLine,
     'problem': ?problem,
@@ -5383,6 +5410,1360 @@ final class JobStatusRequest {
   Map<String, Object?> toJson() => {
     'afterLine': ?afterLine,
     'id': ?id,
+  };
+}
+
+/// `LibraryAccount`.
+final class LibraryAccount {
+  /// Creates the value from its fields.
+  const LibraryAccount({
+    required this.name,
+    required this.workspaces,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryAccount.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryAccount(
+      name: readField(object, 'name', readString),
+      workspaces: readField(object, 'workspaces', listOf(LibraryWorkspace.fromJson)),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// `workspaces`.
+  final List<LibraryWorkspace> workspaces;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'workspaces': workspaces,
+  };
+}
+
+/// `LibraryChange`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const LibraryChange(String raw) {
+  /// Reads the JSON form.
+  factory LibraryChange.fromJson(Object? json) => LibraryChange(readString(json));
+
+  /// `add`.
+  static const add = LibraryChange('add');
+  /// `replace`.
+  static const replace = LibraryChange('replace');
+  /// `keep`.
+  static const keep = LibraryChange('keep');
+  /// `by_hand`.
+  static const byHand = LibraryChange('by_hand');
+
+  /// Every value this version knows.
+  static const List<LibraryChange> known = [add, replace, keep, byHand];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `LibraryDeleteRequest`.
+final class LibraryDeleteRequest {
+  /// Creates the value from its fields.
+  const LibraryDeleteRequest({
+    this.imageOfVersion,
+    required this.name,
+    required this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryDeleteRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryDeleteRequest(
+      imageOfVersion: readOptional(object, 'imageOfVersion', readInt),
+      name: readField(object, 'name', readString),
+      workspace: readField(object, 'workspace', readString),
+    );
+  }
+
+  /// `imageOfVersion`.
+  final int? imageOfVersion;
+
+  /// `name`.
+  final String name;
+
+  /// `workspace`.
+  final String workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'imageOfVersion': ?imageOfVersion,
+    'name': name,
+    'workspace': workspace,
+  };
+}
+
+/// `LibraryEvent`.
+final class LibraryEvent {
+  /// Creates the value from its fields.
+  const LibraryEvent({
+    required this.action,
+    this.at,
+    required this.by,
+    this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryEvent.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryEvent(
+      action: readField(object, 'action', readString),
+      at: readOptional(object, 'at', Iso8601Date.fromJson),
+      by: readField(object, 'by', readString),
+      version: readOptional(object, 'version', readInt),
+    );
+  }
+
+  /// `action`.
+  final String action;
+
+  /// `at`.
+  final Iso8601Date? at;
+
+  /// `by`.
+  final String by;
+
+  /// `version`.
+  final int? version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'action': action,
+    'at': ?at,
+    'by': by,
+    'version': ?version,
+  };
+}
+
+/// `LibraryFinishedImage`.
+final class LibraryFinishedImage {
+  /// Creates the value from its fields.
+  const LibraryFinishedImage({
+    required this.platform,
+    this.savedAt,
+    required this.savedBy,
+    required this.sizeBytes,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryFinishedImage.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryFinishedImage(
+      platform: readField(object, 'platform', readString),
+      savedAt: readOptional(object, 'savedAt', Iso8601Date.fromJson),
+      savedBy: readField(object, 'savedBy', readString),
+      sizeBytes: readField(object, 'sizeBytes', readInt),
+    );
+  }
+
+  /// `platform`.
+  final String platform;
+
+  /// `savedAt`.
+  final Iso8601Date? savedAt;
+
+  /// `savedBy`.
+  final String savedBy;
+
+  /// `sizeBytes`.
+  final int sizeBytes;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'platform': platform,
+    'savedAt': ?savedAt,
+    'savedBy': savedBy,
+    'sizeBytes': sizeBytes,
+  };
+}
+
+/// `LibraryGuest`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const LibraryGuest(String raw) {
+  /// Reads the JSON form.
+  factory LibraryGuest.fromJson(Object? json) => LibraryGuest(readString(json));
+
+  /// `macos`.
+  static const macos = LibraryGuest('macos');
+  /// `linux`.
+  static const linux = LibraryGuest('linux');
+
+  /// Every value this version knows.
+  static const List<LibraryGuest> known = [macos, linux];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `LibraryImageReply`.
+final class LibraryImageReply {
+  /// Creates the value from its fields.
+  const LibraryImageReply({
+    this.activity,
+    required this.content,
+    required this.version,
+    required this.versions,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryImageReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryImageReply(
+      activity: readOptional(object, 'activity', listOf(LibraryEvent.fromJson)),
+      content: readField(object, 'content', LibraryRecipeContent.fromJson),
+      version: readField(object, 'version', LibraryVersion.fromJson),
+      versions: readField(object, 'versions', listOf(LibraryVersion.fromJson)),
+    );
+  }
+
+  /// `activity`.
+  final List<LibraryEvent>? activity;
+
+  /// `content`.
+  final LibraryRecipeContent content;
+
+  /// `version`.
+  final LibraryVersion version;
+
+  /// `versions`.
+  final List<LibraryVersion> versions;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'activity': ?activity,
+    'content': content,
+    'version': version,
+    'versions': versions,
+  };
+}
+
+/// `LibraryImageRequest`.
+final class LibraryImageRequest {
+  /// Creates the value from its fields.
+  const LibraryImageRequest({
+    required this.name,
+    this.version,
+    required this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryImageRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryImageRequest(
+      name: readField(object, 'name', readString),
+      version: readOptional(object, 'version', readInt),
+      workspace: readField(object, 'workspace', readString),
+    );
+  }
+
+  /// `name`.
+  final String name;
+
+  /// `version`.
+  final int? version;
+
+  /// `workspace`.
+  final String workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'version': ?version,
+    'workspace': workspace,
+  };
+}
+
+/// `LibraryImageSource`.
+final class LibraryImageSource {
+  /// Creates the value from its fields.
+  const LibraryImageSource({
+    this.name,
+    required this.runtime,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryImageSource.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryImageSource(
+      name: readOptional(object, 'name', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+    );
+  }
+
+  /// `name`.
+  final String? name;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'name': ?name,
+    'runtime': runtime,
+  };
+}
+
+/// `LibraryJobStatus`.
+final class LibraryJobStatus {
+  /// Creates the value from its fields.
+  const LibraryJobStatus({
+    this.doneBytes,
+    this.phase,
+    this.refusal,
+    this.totalBytes,
+    this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryJobStatus.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryJobStatus(
+      doneBytes: readOptional(object, 'doneBytes', readInt),
+      phase: readOptional(object, 'phase', LibraryPhase.fromJson),
+      refusal: readOptional(object, 'refusal', LibraryRefusal.fromJson),
+      totalBytes: readOptional(object, 'totalBytes', readInt),
+      version: readOptional(object, 'version', readInt),
+    );
+  }
+
+  /// `doneBytes`.
+  final int? doneBytes;
+
+  /// `phase`.
+  final LibraryPhase? phase;
+
+  /// `refusal`.
+  final LibraryRefusal? refusal;
+
+  /// `totalBytes`.
+  final int? totalBytes;
+
+  /// `version`.
+  final int? version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'doneBytes': ?doneBytes,
+    'phase': ?phase,
+    'refusal': ?refusal,
+    'totalBytes': ?totalBytes,
+    'version': ?version,
+  };
+}
+
+/// `LibraryLocalImage`.
+final class LibraryLocalImage {
+  /// Creates the value from its fields.
+  const LibraryLocalImage({
+    this.guest,
+    required this.hasScript,
+    required this.name,
+    this.problem,
+    this.recipe,
+    required this.source,
+    required this.state,
+    required this.tools,
+    this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryLocalImage.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryLocalImage(
+      guest: readOptional(object, 'guest', LibraryGuest.fromJson),
+      hasScript: readField(object, 'hasScript', readBool),
+      name: readField(object, 'name', readString),
+      problem: readOptional(object, 'problem', readString),
+      recipe: readOptional(object, 'recipe', readString),
+      source: readField(object, 'source', LibraryImageSource.fromJson),
+      state: readField(object, 'state', LibraryRecipeState.fromJson),
+      tools: readField(object, 'tools', readInt),
+      version: readOptional(object, 'version', readInt),
+    );
+  }
+
+  /// `guest`.
+  final LibraryGuest? guest;
+
+  /// `hasScript`.
+  final bool hasScript;
+
+  /// `name`.
+  final String name;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `recipe`.
+  final String? recipe;
+
+  /// `source`.
+  final LibraryImageSource source;
+
+  /// `state`.
+  final LibraryRecipeState state;
+
+  /// `tools`.
+  final int tools;
+
+  /// `version`.
+  final int? version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'guest': ?guest,
+    'hasScript': hasScript,
+    'name': name,
+    'problem': ?problem,
+    'recipe': ?recipe,
+    'source': source,
+    'state': state,
+    'tools': tools,
+    'version': ?version,
+  };
+}
+
+/// `LibraryPhase`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const LibraryPhase(String raw) {
+  /// Reads the JSON form.
+  factory LibraryPhase.fromJson(Object? json) => LibraryPhase(readString(json));
+
+  /// `reading`.
+  static const reading = LibraryPhase('reading');
+  /// `checking`.
+  static const checking = LibraryPhase('checking');
+  /// `uploading`.
+  static const uploading = LibraryPhase('uploading');
+  /// `downloading`.
+  static const downloading = LibraryPhase('downloading');
+  /// `loading`.
+  static const loading = LibraryPhase('loading');
+  /// `building`.
+  static const building = LibraryPhase('building');
+
+  /// Every value this version knows.
+  static const List<LibraryPhase> known = [reading, checking, uploading, downloading, loading, building];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `LibraryRecipe`.
+final class LibraryRecipe {
+  /// Creates the value from its fields.
+  const LibraryRecipe({
+    required this.guest,
+    this.image,
+    this.localVersion,
+    required this.name,
+    this.problem,
+    required this.runtime,
+    this.savedAt,
+    required this.savedBy,
+    required this.state,
+    required this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryRecipe.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryRecipe(
+      guest: readField(object, 'guest', LibraryGuest.fromJson),
+      image: readOptional(object, 'image', LibraryFinishedImage.fromJson),
+      localVersion: readOptional(object, 'localVersion', readInt),
+      name: readField(object, 'name', readString),
+      problem: readOptional(object, 'problem', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+      savedAt: readOptional(object, 'savedAt', Iso8601Date.fromJson),
+      savedBy: readField(object, 'savedBy', readString),
+      state: readField(object, 'state', LibraryRecipeState.fromJson),
+      version: readField(object, 'version', readInt),
+    );
+  }
+
+  /// `guest`.
+  final LibraryGuest guest;
+
+  /// `image`.
+  final LibraryFinishedImage? image;
+
+  /// `localVersion`.
+  final int? localVersion;
+
+  /// `name`.
+  final String name;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// `savedAt`.
+  final Iso8601Date? savedAt;
+
+  /// `savedBy`.
+  final String savedBy;
+
+  /// `state`.
+  final LibraryRecipeState state;
+
+  /// `version`.
+  final int version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'guest': guest,
+    'image': ?image,
+    'localVersion': ?localVersion,
+    'name': name,
+    'problem': ?problem,
+    'runtime': runtime,
+    'savedAt': ?savedAt,
+    'savedBy': savedBy,
+    'state': state,
+    'version': version,
+  };
+}
+
+/// `LibraryRecipeContent`.
+final class LibraryRecipeContent {
+  /// Creates the value from its fields.
+  const LibraryRecipeContent({
+    required this.base,
+    required this.dockerInside,
+    required this.guest,
+    required this.isPinned,
+    required this.labels,
+    this.platform,
+    required this.runtime,
+    this.script,
+    required this.tools,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryRecipeContent.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryRecipeContent(
+      base: readField(object, 'base', readString),
+      dockerInside: readField(object, 'dockerInside', readBool),
+      guest: readField(object, 'guest', LibraryGuest.fromJson),
+      isPinned: readField(object, 'isPinned', readBool),
+      labels: readField(object, 'labels', listOf(readString)),
+      platform: readOptional(object, 'platform', readString),
+      runtime: readField(object, 'runtime', RuntimeId.fromJson),
+      script: readOptional(object, 'script', readString),
+      tools: readField(object, 'tools', listOf(readString)),
+    );
+  }
+
+  /// `base`.
+  final String base;
+
+  /// `dockerInside`.
+  final bool dockerInside;
+
+  /// `guest`.
+  final LibraryGuest guest;
+
+  /// `isPinned`.
+  final bool isPinned;
+
+  /// `labels`.
+  final List<String> labels;
+
+  /// `platform`.
+  final String? platform;
+
+  /// `runtime`.
+  final RuntimeId runtime;
+
+  /// `script`.
+  final String? script;
+
+  /// `tools`.
+  final List<String> tools;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'base': base,
+    'dockerInside': dockerInside,
+    'guest': guest,
+    'isPinned': isPinned,
+    'labels': labels,
+    'platform': ?platform,
+    'runtime': runtime,
+    'script': ?script,
+    'tools': tools,
+  };
+}
+
+/// `LibraryRecipeState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const LibraryRecipeState(String raw) {
+  /// Reads the JSON form.
+  factory LibraryRecipeState.fromJson(Object? json) => LibraryRecipeState(readString(json));
+
+  /// `absent`.
+  static const absent = LibraryRecipeState('absent');
+  /// `current`.
+  static const current = LibraryRecipeState('current');
+  /// `outdated`.
+  static const outdated = LibraryRecipeState('outdated');
+  /// `changed`.
+  static const changed = LibraryRecipeState('changed');
+
+  /// Every value this version knows.
+  static const List<LibraryRecipeState> known = [absent, current, outdated, changed];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `LibraryRefusal`.
+final class LibraryRefusal {
+  /// Creates the value from its fields.
+  const LibraryRefusal({
+    required this.findings,
+    this.latestVersion,
+    required this.reason,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryRefusal.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryRefusal(
+      findings: readField(object, 'findings', listOf(readString)),
+      latestVersion: readOptional(object, 'latestVersion', readInt),
+      reason: readField(object, 'reason', LibraryRefusalReason.fromJson),
+    );
+  }
+
+  /// `findings`.
+  final List<String> findings;
+
+  /// `latestVersion`.
+  final int? latestVersion;
+
+  /// `reason`.
+  final LibraryRefusalReason reason;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'findings': findings,
+    'latestVersion': ?latestVersion,
+    'reason': reason,
+  };
+}
+
+/// `LibraryRefusalReason`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const LibraryRefusalReason(String raw) {
+  /// Reads the JSON form.
+  factory LibraryRefusalReason.fromJson(Object? json) => LibraryRefusalReason(readString(json));
+
+  /// `secrets`.
+  static const secrets = LibraryRefusalReason('secrets');
+  /// `apple_software`.
+  static const appleSoftware = LibraryRefusalReason('apple_software');
+  /// `conflict`.
+  static const conflict = LibraryRefusalReason('conflict');
+  /// `storage_full`.
+  static const storageFull = LibraryRefusalReason('storage_full');
+  /// `changed`.
+  static const changed = LibraryRefusalReason('changed');
+
+  /// Every value this version knows.
+  static const List<LibraryRefusalReason> known = [secrets, appleSoftware, conflict, storageFull, changed];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `LibraryReply`.
+final class LibraryReply {
+  /// Creates the value from its fields.
+  const LibraryReply({
+    this.account,
+    required this.images,
+    this.problem,
+    required this.recipes,
+    required this.server,
+    required this.signedIn,
+    this.usage,
+    this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryReply(
+      account: readOptional(object, 'account', LibraryAccount.fromJson),
+      images: readField(object, 'images', listOf(LibraryLocalImage.fromJson)),
+      problem: readOptional(object, 'problem', readString),
+      recipes: readField(object, 'recipes', listOf(LibraryRecipe.fromJson)),
+      server: readField(object, 'server', readString),
+      signedIn: readField(object, 'signedIn', readBool),
+      usage: readOptional(object, 'usage', LibraryUsage.fromJson),
+      workspace: readOptional(object, 'workspace', readString),
+    );
+  }
+
+  /// `account`.
+  final LibraryAccount? account;
+
+  /// `images`.
+  final List<LibraryLocalImage> images;
+
+  /// `problem`.
+  final String? problem;
+
+  /// `recipes`.
+  final List<LibraryRecipe> recipes;
+
+  /// `server`.
+  final String server;
+
+  /// `signedIn`.
+  final bool signedIn;
+
+  /// `usage`.
+  final LibraryUsage? usage;
+
+  /// `workspace`.
+  final String? workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'account': ?account,
+    'images': images,
+    'problem': ?problem,
+    'recipes': recipes,
+    'server': server,
+    'signedIn': signedIn,
+    'usage': ?usage,
+    'workspace': ?workspace,
+  };
+}
+
+/// `LibraryRequest`.
+final class LibraryRequest {
+  /// Creates the value from its fields.
+  const LibraryRequest({
+    this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryRequest(
+      workspace: readOptional(object, 'workspace', readString),
+    );
+  }
+
+  /// `workspace`.
+  final String? workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'workspace': ?workspace,
+  };
+}
+
+/// `LibrarySavePlanReply`.
+final class LibrarySavePlanReply {
+  /// Creates the value from its fields.
+  const LibrarySavePlanReply({
+    required this.canUpload,
+    required this.content,
+    required this.image,
+    required this.notes,
+    required this.secrets,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibrarySavePlanReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibrarySavePlanReply(
+      canUpload: readField(object, 'canUpload', readBool),
+      content: readField(object, 'content', LibraryRecipeContent.fromJson),
+      image: readField(object, 'image', readString),
+      notes: readField(object, 'notes', listOf(readString)),
+      secrets: readField(object, 'secrets', listOf(readString)),
+    );
+  }
+
+  /// `canUpload`.
+  final bool canUpload;
+
+  /// `content`.
+  final LibraryRecipeContent content;
+
+  /// `image`.
+  final String image;
+
+  /// `notes`.
+  final List<String> notes;
+
+  /// `secrets`.
+  final List<String> secrets;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'canUpload': canUpload,
+    'content': content,
+    'image': image,
+    'notes': notes,
+    'secrets': secrets,
+  };
+}
+
+/// `LibrarySavePlanRequest`.
+final class LibrarySavePlanRequest {
+  /// Creates the value from its fields.
+  const LibrarySavePlanRequest({
+    this.guest,
+    required this.source,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibrarySavePlanRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibrarySavePlanRequest(
+      guest: readOptional(object, 'guest', LibraryGuest.fromJson),
+      source: readField(object, 'source', LibraryImageSource.fromJson),
+    );
+  }
+
+  /// `guest`.
+  final LibraryGuest? guest;
+
+  /// `source`.
+  final LibraryImageSource source;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'guest': ?guest,
+    'source': source,
+  };
+}
+
+/// `LibrarySaveRequest`.
+final class LibrarySaveRequest {
+  /// Creates the value from its fields.
+  const LibrarySaveRequest({
+    required this.allowSecrets,
+    required this.force,
+    this.guest,
+    required this.name,
+    required this.source,
+    required this.withImage,
+    required this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibrarySaveRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibrarySaveRequest(
+      allowSecrets: readField(object, 'allowSecrets', readBool),
+      force: readField(object, 'force', readBool),
+      guest: readOptional(object, 'guest', LibraryGuest.fromJson),
+      name: readField(object, 'name', readString),
+      source: readField(object, 'source', LibraryImageSource.fromJson),
+      withImage: readField(object, 'withImage', readBool),
+      workspace: readField(object, 'workspace', readString),
+    );
+  }
+
+  /// `allowSecrets`.
+  final bool allowSecrets;
+
+  /// `force`.
+  final bool force;
+
+  /// `guest`.
+  final LibraryGuest? guest;
+
+  /// `name`.
+  final String name;
+
+  /// `source`.
+  final LibraryImageSource source;
+
+  /// `withImage`.
+  final bool withImage;
+
+  /// `workspace`.
+  final String workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'allowSecrets': allowSecrets,
+    'force': force,
+    'guest': ?guest,
+    'name': name,
+    'source': source,
+    'withImage': withImage,
+    'workspace': workspace,
+  };
+}
+
+/// `LibrarySignInReply`.
+final class LibrarySignInReply {
+  /// Creates the value from its fields.
+  const LibrarySignInReply({
+    required this.code,
+    required this.page,
+    required this.seconds,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibrarySignInReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibrarySignInReply(
+      code: readField(object, 'code', readString),
+      page: readField(object, 'page', readString),
+      seconds: readField(object, 'seconds', readInt),
+    );
+  }
+
+  /// `code`.
+  final String code;
+
+  /// `page`.
+  final String page;
+
+  /// `seconds`.
+  final int seconds;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'code': code,
+    'page': page,
+    'seconds': seconds,
+  };
+}
+
+/// `LibrarySignInState`.
+///
+/// An open set: a value this version does not know is kept as it was read, and [isKnown] is false.
+extension type const LibrarySignInState(String raw) {
+  /// Reads the JSON form.
+  factory LibrarySignInState.fromJson(Object? json) => LibrarySignInState(readString(json));
+
+  /// `idle`.
+  static const idle = LibrarySignInState('idle');
+  /// `waiting`.
+  static const waiting = LibrarySignInState('waiting');
+  /// `signed_in`.
+  static const signedIn = LibrarySignInState('signed_in');
+  /// `failed`.
+  static const failed = LibrarySignInState('failed');
+
+  /// Every value this version knows.
+  static const List<LibrarySignInState> known = [idle, waiting, signedIn, failed];
+
+  /// Whether this version knows the value.
+  bool get isKnown => known.contains(this);
+}
+
+/// `LibrarySignInStatusReply`.
+final class LibrarySignInStatusReply {
+  /// Creates the value from its fields.
+  const LibrarySignInStatusReply({
+    this.problem,
+    required this.state,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibrarySignInStatusReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibrarySignInStatusReply(
+      problem: readOptional(object, 'problem', readString),
+      state: readField(object, 'state', LibrarySignInState.fromJson),
+    );
+  }
+
+  /// `problem`.
+  final String? problem;
+
+  /// `state`.
+  final LibrarySignInState state;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'problem': ?problem,
+    'state': state,
+  };
+}
+
+/// `LibrarySignOutReply`.
+final class LibrarySignOutReply {
+  /// Creates the value from its fields.
+  const LibrarySignOutReply({
+    this.warning,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibrarySignOutReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibrarySignOutReply(
+      warning: readOptional(object, 'warning', readString),
+    );
+  }
+
+  /// `warning`.
+  final String? warning;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'warning': ?warning,
+  };
+}
+
+/// `LibraryUsage`.
+final class LibraryUsage {
+  /// Creates the value from its fields.
+  const LibraryUsage({
+    required this.limitBytes,
+    required this.usedBytes,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryUsage.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryUsage(
+      limitBytes: readField(object, 'limitBytes', readInt),
+      usedBytes: readField(object, 'usedBytes', readInt),
+    );
+  }
+
+  /// `limitBytes`.
+  final int limitBytes;
+
+  /// `usedBytes`.
+  final int usedBytes;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'limitBytes': limitBytes,
+    'usedBytes': usedBytes,
+  };
+}
+
+/// `LibraryUsePlanReply`.
+final class LibraryUsePlanReply {
+  /// Creates the value from its fields.
+  const LibraryUsePlanReply({
+    required this.config,
+    required this.configFile,
+    this.configText,
+    required this.confirmation,
+    required this.content,
+    required this.entry,
+    required this.image,
+    this.imageChange,
+    required this.notes,
+    this.script,
+    this.scriptFile,
+    required this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryUsePlanReply.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryUsePlanReply(
+      config: readField(object, 'config', LibraryChange.fromJson),
+      configFile: readField(object, 'configFile', readString),
+      configText: readOptional(object, 'configText', readString),
+      confirmation: readField(object, 'confirmation', readString),
+      content: readField(object, 'content', LibraryRecipeContent.fromJson),
+      entry: readField(object, 'entry', readString),
+      image: readField(object, 'image', readString),
+      imageChange: readOptional(object, 'imageChange', LibraryChange.fromJson),
+      notes: readField(object, 'notes', listOf(readString)),
+      script: readOptional(object, 'script', LibraryChange.fromJson),
+      scriptFile: readOptional(object, 'scriptFile', readString),
+      version: readField(object, 'version', LibraryVersion.fromJson),
+    );
+  }
+
+  /// `config`.
+  final LibraryChange config;
+
+  /// `configFile`.
+  final String configFile;
+
+  /// `configText`.
+  final String? configText;
+
+  /// `confirmation`.
+  final String confirmation;
+
+  /// `content`.
+  final LibraryRecipeContent content;
+
+  /// `entry`.
+  final String entry;
+
+  /// `image`.
+  final String image;
+
+  /// `imageChange`.
+  final LibraryChange? imageChange;
+
+  /// `notes`.
+  final List<String> notes;
+
+  /// `script`.
+  final LibraryChange? script;
+
+  /// `scriptFile`.
+  final String? scriptFile;
+
+  /// `version`.
+  final LibraryVersion version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'config': config,
+    'configFile': configFile,
+    'configText': ?configText,
+    'confirmation': confirmation,
+    'content': content,
+    'entry': entry,
+    'image': image,
+    'imageChange': ?imageChange,
+    'notes': notes,
+    'script': ?script,
+    'scriptFile': ?scriptFile,
+    'version': version,
+  };
+}
+
+/// `LibraryUsePlanRequest`.
+final class LibraryUsePlanRequest {
+  /// Creates the value from its fields.
+  const LibraryUsePlanRequest({
+    required this.download,
+    this.localName,
+    required this.name,
+    this.version,
+    required this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryUsePlanRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryUsePlanRequest(
+      download: readField(object, 'download', readBool),
+      localName: readOptional(object, 'localName', readString),
+      name: readField(object, 'name', readString),
+      version: readOptional(object, 'version', readInt),
+      workspace: readField(object, 'workspace', readString),
+    );
+  }
+
+  /// `download`.
+  final bool download;
+
+  /// `localName`.
+  final String? localName;
+
+  /// `name`.
+  final String name;
+
+  /// `version`.
+  final int? version;
+
+  /// `workspace`.
+  final String workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'download': download,
+    'localName': ?localName,
+    'name': name,
+    'version': ?version,
+    'workspace': workspace,
+  };
+}
+
+/// `LibraryUseRequest`.
+final class LibraryUseRequest {
+  /// Creates the value from its fields.
+  const LibraryUseRequest({
+    required this.build,
+    required this.confirmation,
+    required this.download,
+    this.localName,
+    required this.name,
+    required this.version,
+    required this.workspace,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryUseRequest.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryUseRequest(
+      build: readField(object, 'build', readBool),
+      confirmation: readField(object, 'confirmation', readString),
+      download: readField(object, 'download', readBool),
+      localName: readOptional(object, 'localName', readString),
+      name: readField(object, 'name', readString),
+      version: readField(object, 'version', readInt),
+      workspace: readField(object, 'workspace', readString),
+    );
+  }
+
+  /// `build`.
+  final bool build;
+
+  /// `confirmation`.
+  final String confirmation;
+
+  /// `download`.
+  final bool download;
+
+  /// `localName`.
+  final String? localName;
+
+  /// `name`.
+  final String name;
+
+  /// `version`.
+  final int version;
+
+  /// `workspace`.
+  final String workspace;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'build': build,
+    'confirmation': confirmation,
+    'download': download,
+    'localName': ?localName,
+    'name': name,
+    'version': version,
+    'workspace': workspace,
+  };
+}
+
+/// `LibraryVersion`.
+final class LibraryVersion {
+  /// Creates the value from its fields.
+  const LibraryVersion({
+    this.image,
+    this.savedAt,
+    required this.savedBy,
+    required this.version,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryVersion.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryVersion(
+      image: readOptional(object, 'image', LibraryFinishedImage.fromJson),
+      savedAt: readOptional(object, 'savedAt', Iso8601Date.fromJson),
+      savedBy: readField(object, 'savedBy', readString),
+      version: readField(object, 'version', readInt),
+    );
+  }
+
+  /// `image`.
+  final LibraryFinishedImage? image;
+
+  /// `savedAt`.
+  final Iso8601Date? savedAt;
+
+  /// `savedBy`.
+  final String savedBy;
+
+  /// `version`.
+  final int version;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'image': ?image,
+    'savedAt': ?savedAt,
+    'savedBy': savedBy,
+    'version': version,
+  };
+}
+
+/// `LibraryWorkspace`.
+final class LibraryWorkspace {
+  /// Creates the value from its fields.
+  const LibraryWorkspace({
+    required this.id,
+    this.name,
+    required this.role,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory LibraryWorkspace.fromJson(Object? json) {
+    final object = readObject(json);
+    return LibraryWorkspace(
+      id: readField(object, 'id', readString),
+      name: readOptional(object, 'name', readString),
+      role: readField(object, 'role', readString),
+    );
+  }
+
+  /// `id`.
+  final String id;
+
+  /// `name`.
+  final String? name;
+
+  /// `role`.
+  final String role;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': ?name,
+    'role': role,
   };
 }
 
@@ -5461,11 +6842,15 @@ extension type const MachineJobKind(String raw) {
   static const testWorkflow = MachineJobKind('test_workflow');
   /// `make_video`.
   static const makeVideo = MachineJobKind('make_video');
+  /// `use_library_image`.
+  static const useLibraryImage = MachineJobKind('use_library_image');
+  /// `save_library_image`.
+  static const saveLibraryImage = MachineJobKind('save_library_image');
   /// `benchmark`.
   static const benchmark = MachineJobKind('benchmark');
 
   /// Every value this version knows.
-  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow, makeVideo, benchmark];
+  static const List<MachineJobKind> known = [install, startContainerService, prepareImage, installSandbox, runCommand, reset, testWorkflow, makeVideo, useLibraryImage, saveLibraryImage, benchmark];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
@@ -6209,6 +7594,24 @@ extension type const RpcMethod(String raw) {
   static const jobStart = RpcMethod('job_start');
   /// `job_status`.
   static const jobStatus = RpcMethod('job_status');
+  /// `library`.
+  static const library = RpcMethod('library');
+  /// `library_delete`.
+  static const libraryDelete = RpcMethod('library_delete');
+  /// `library_image`.
+  static const libraryImage = RpcMethod('library_image');
+  /// `library_save_plan`.
+  static const librarySavePlan = RpcMethod('library_save_plan');
+  /// `library_sign_in`.
+  static const librarySignIn = RpcMethod('library_sign_in');
+  /// `library_sign_in_cancel`.
+  static const librarySignInCancel = RpcMethod('library_sign_in_cancel');
+  /// `library_sign_in_status`.
+  static const librarySignInStatus = RpcMethod('library_sign_in_status');
+  /// `library_sign_out`.
+  static const librarySignOut = RpcMethod('library_sign_out');
+  /// `library_use_plan`.
+  static const libraryUsePlan = RpcMethod('library_use_plan');
   /// `pin_image`.
   static const pinImage = RpcMethod('pin_image');
   /// `runtimes_status`.
@@ -6257,7 +7660,7 @@ extension type const RpcMethod(String raw) {
   static const workflowRead = RpcMethod('workflow_read');
 
   /// Every value this version knows.
-  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, etaStatus, etaClear, etaRebuild, alertsTest, allowOwnUserSandbox, benchReport, benchReports, configEdit, configGet, configValidate, containerDelete, containerRestart, containerStart, containerStop, containersList, credentialDelete, credentialRepair, credentialSet, credentialStatus, doctor, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, pinImage, runtimesStatus, setupStatus, shutdown, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, volumeDelete, workflowRead];
+  static const List<RpcMethod> known = [status, start, stop, pause, resume, drain, undrain, cancelTasks, deleteVm, pipelineDetail, pipelineLog, requeueQueuedJobs, skipQueuedJobs, pinQueuedJob, unpinQueuedJob, replaceToken, replaceGiteaToken, replaceForgejoToken, replaceAccountToken, reloadConfig, logs, ping, benchStart, benchStatus, benchCancel, healingStatus, healingApprove, healingDismiss, telemetryStatus, etaStatus, etaClear, etaRebuild, alertsTest, allowOwnUserSandbox, benchReport, benchReports, configEdit, configGet, configValidate, containerDelete, containerRestart, containerStart, containerStop, containersList, credentialDelete, credentialRepair, credentialSet, credentialStatus, doctor, forgeProbe, hostInfo, isolationStatus, jobCancel, jobStart, jobStatus, library, libraryDelete, libraryImage, librarySavePlan, librarySignIn, librarySignInCancel, librarySignInStatus, librarySignOut, libraryUsePlan, pinImage, runtimesStatus, setupStatus, shutdown, taskAnalyze, taskCancel, taskCheck, taskCheckReport, taskDetail, taskList, taskLog, taskPreview, taskRun, taskSave, taskSetEnabled, toolchainsInspect, toolchainsOverview, videoCreate, videoMusicAdd, videoMusicSearch, videoProjects, volumeDelete, workflowRead];
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);

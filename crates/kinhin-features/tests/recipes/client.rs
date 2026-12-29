@@ -320,7 +320,9 @@ async fn names_and_tokens_that_could_change_a_request_are_never_sent() {
     let long = "a".repeat(4097);
     for token in ["", "a b", "a\r\nHost: evil", "tøken", &long] {
         let server = ProServer::new(ProServer::PUBLIC).unwrap();
-        let refused = RecipeClient::new(server, token, redactor()).err().unwrap();
+        let refused = RecipeClient::new(server.clone(), token, redactor()).err().unwrap();
+        let checked = RecipeClient::check_token(server, token, redactor()).await;
+        assert_eq!(checked.unwrap_err().to_string(), refused.to_string());
         assert_eq!(refused.category(), ErrorCategory::Auth);
         assert!(
             refused.to_string().starts_with("the token can't be used: "),

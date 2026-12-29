@@ -27,7 +27,7 @@ use crate::support::{Daemon, Engine, Setup, done, lines, log_with, refused, show
 const NEEDS_ID: &str = r#"expected {"id": "..."}"#;
 const NEEDS_TRACK: &str =
     r#"expected {"repository": "...", "video": "...", "track": "...", "volume"?: 0.35, "allowAttribution"?: false}"#;
-const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."}, {"kind": "test_workflow", "path": "...", "job"?: "..."} or {"kind": "make_video", "repository": "...", "video": "...", "fast"?: false}"#;
+const NEEDS_WORK: &str = r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."}, {"kind": "test_workflow", "path": "...", "job"?: "..."}, {"kind": "make_video", "repository": "...", "video": "...", "fast"?: false}, {"kind": "save_library_image", "save": {...}} or {"kind": "use_library_image", "use": {...}}"#;
 
 fn id(text: &str) -> String {
     text.to_owned()
@@ -580,6 +580,7 @@ async fn every_method_reaches_the_engine_with_its_parameters() {
     cases.extend(calls_about_toolchains());
     cases.extend(calls_about_tasks());
     cases.extend(crate::containers::calls());
+    cases.extend(crate::library::calls());
     let bare = calls_without_parameters().into_iter();
     cases.extend(bare.map(|(method, call)| (method, None, call)));
     for method in RpcMethod::KNOWN {
