@@ -157,7 +157,8 @@ impl DockerImages {
 }
 
 /// Every toolchain, as the config names it.
-pub(crate) fn entries(toolchains: &ToolchainsConfig) -> Vec<String> {
+#[must_use]
+pub fn entries(toolchains: &ToolchainsConfig) -> Vec<String> {
     let named = |list: &Option<Vec<String>>, prefix: &str| {
         let names = list.iter().flatten();
         names.map(|name| format!("{prefix}{name}")).collect::<Vec<_>>()

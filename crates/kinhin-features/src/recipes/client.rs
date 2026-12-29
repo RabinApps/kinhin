@@ -1,0 +1,276 @@
+//! The routes of the service. `RecipeClient.swift`.
+
+use std::sync::Arc;
+
+use kinhin_core::redact::LogRedactor;
+use kinhin_domain::Secret;
+use reqwest::Method;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use super::names::{check_name, check_workspace};
+use super::transport::{Ask, Reply, SHORT, Transport, checked};
+use super::{
+    ProServer, Recipe, RecipeAccount, RecipeDocument, RecipeDownload, RecipeError, RecipeEvent, RecipeSummary,
+    RecipeVersion, ServiceFailure, StorageUsage,
+};
+
+/// The most that an answer may hold. The largest honest one is a document at its limit, written as a JSON string.
+const MAX_ANSWER: usize = 2 << 20;
+const JSON: &str = "application/json";
+
+/// Asks the service with one token.
+#[derive(Clone)]
+pub struct RecipeClient {
+    transport: Transport,
+    token: Secret<String>,
+}
+
+/// What saving a recipe did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Saved {
+    /// The version that has it.
+    pub version: RecipeVersion,
+    /// False when the newest version was the same already.
+    pub is_new: bool,
+}
+
+#[derive(Serialize)]
+struct NewVersion<'a> {
+    document: &'a str,
+    parent: u64,
+    sha256: &'a str,
+}
+
+impl RecipeClient {
+    /// A client for `server` with `token`, which `redactor` learns.
+    ///
+    /// # Errors
+    /// When that is no token.
+    pub fn new(server: ProServer, token: &str, redactor: Arc<LogRedactor>) -> Result<Self, RecipeError> {
+        let token = checked(token, &redactor)?;
+        Transport::new(server, redactor, SHORT).map(|transport| Self { transport, token })
+    }
+
+    /// The server that it asks.
+    #[must_use]
+    pub const fn server(&self) -> &ProServer {
+        &self.transport.server
+    }
+
+    /// Whom the token belongs to, and their workspaces.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses, as for all of these.
+    pub async fn account(&self) -> Result<RecipeAccount, RecipeError> {
+        self.get("me").await
+    }
+
+    /// The workspace to use: the one that is `named`, else the only one there is.
+    ///
+    /// # Errors
+    /// When there is none, or more than one.
+    pub async fn workspace(&self, named: Option<&str>) -> Result<String, RecipeError> {
+        if let Some(id) = named {
+            return check_workspace(id).map(|()| id.to_owned());
+        }
+        let workspaces = self.account().await?.workspaces;
+        match workspaces.as_slice() {
+            [] => Err(RecipeError::NoWorkspace),
+            [only] => Ok(only.id.clone()),
+            _ => Err(RecipeError::WorkspaceRequired(workspaces)),
+        }
+    }
+
+    /// The recipes of a workspace, by name.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn recipes(&self, workspace: &str) -> Result<Vec<RecipeSummary>, RecipeError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            recipes: Vec<RecipeSummary>,
+        }
+        let path = recipes_path(workspace)?;
+        self.get(&path).await.map(|Answer { recipes }| recipes)
+    }
+
+    /// Saves `recipe` as the version after `parent`, which is 0 for a new one.
+    ///
+    /// # Errors
+    /// When someone saved another version after `parent`, and when the service does not answer or refuses.
+    pub async fn save(&self, recipe: &Recipe, name: &str, parent: u64, workspace: &str) -> Result<Saved, RecipeError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            version: RecipeVersion,
+        }
+        let path = versions_path(workspace, name)?;
+        let RecipeDocument { text, sha256 } = RecipeDocument::of(recipe)?;
+        let request = NewVersion {
+            document: &text,
+            parent,
+            sha256: &sha256,
+        };
+        // At most twice as long as the document, which the service takes.
+        let reply = self.send(Method::POST, &path, Some((JSON, json(&request)))).await?;
+        let Answer { version } = read(&reply)?;
+        check_version(&version, name)?;
+        if version.sha256 != sha256 {
+            let why = "it confirms another recipe than the one that was sent";
+            return Err(RecipeError::UnexpectedAnswer(why.to_owned()));
+        }
+        Ok(Saved {
+            version,
+            is_new: reply.status == 201,
+        })
+    }
+
+    /// The versions that the service keeps, the newest first.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn versions(&self, name: &str, workspace: &str) -> Result<Vec<RecipeVersion>, RecipeError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            versions: Vec<RecipeVersion>,
+        }
+        let path = versions_path(workspace, name)?;
+        self.get(&path).await.map(|Answer { versions }| versions)
+    }
+
+    /// Downloads one version, or the newest, checks it against its hash and reads it.
+    ///
+    /// # Errors
+    /// When it is not what the service says it is, and when the service does not answer or refuses.
+    pub async fn download(
+        &self,
+        name: &str,
+        version: Option<u64>,
+        workspace: &str,
+    ) -> Result<RecipeDownload, RecipeError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            version: RecipeVersion,
+            document: String,
+        }
+        let which = version.map_or_else(|| "latest".to_owned(), |version| version.to_string());
+        let path = format!("{}/{which}", versions_path(workspace, name)?);
+        let answer: Answer = self.get(&path).await?;
+        check_version(&answer.version, name)?;
+        check_number(&answer.version, version.unwrap_or(answer.version.version))?;
+        let recipe = RecipeDocument::read(&answer.document, &answer.version.sha256)?;
+        Ok(RecipeDownload {
+            version: answer.version,
+            recipe,
+        })
+    }
+
+    /// Deletes a recipe with every version of it.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn delete(&self, name: &str, workspace: &str) -> Result<(), RecipeError> {
+        let path = recipe_path(workspace, name)?;
+        self.send(Method::DELETE, &path, None).await.map(drop)
+    }
+
+    /// What happened last to the recipes of the workspace, the newest first.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn activity(&self, workspace: &str) -> Result<Vec<RecipeEvent>, RecipeError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            events: Vec<RecipeEvent>,
+        }
+        let path = workspace_path(workspace, "activity")?;
+        self.get(&path).await.map(|Answer { events }| events)
+    }
+
+    /// How much of its storage the workspace uses.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn usage(&self, workspace: &str) -> Result<StorageUsage, RecipeError> {
+        let path = workspace_path(workspace, "usage")?;
+        self.get(&path).await
+    }
+
+    async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, RecipeError> {
+        let reply = self.send(Method::GET, path, None).await?;
+        read(&reply)
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<(&'static str, Vec<u8>)>,
+    ) -> Result<Reply, RecipeError> {
+        // Every request can be repeated, also one that saves: the same document again is the same version. But a delete
+        // would take a recipe that someone saved in between.
+        let retries = if method == Method::DELETE { 0 } else { 2 };
+        let ask = Ask {
+            method,
+            path: format!("api/images/v1/{path}"),
+            body,
+            limit: MAX_ANSWER,
+            retries,
+        };
+        let reply = self.transport.send(&ask, Some(&self.token)).await?;
+        if (200..300).contains(&reply.status) {
+            Ok(reply)
+        } else {
+            let failure = ServiceFailure::read(reply.status, &reply.body, &self.transport.redactor);
+            Err(RecipeError::Service(failure))
+        }
+    }
+}
+
+/// `value` as JSON. Everything that is sent has such a form.
+fn json(value: &impl Serialize) -> Vec<u8> {
+    serde_json::to_vec(value).unwrap_or_default()
+}
+
+fn read<T: DeserializeOwned>(reply: &Reply) -> Result<T, RecipeError> {
+    serde_json::from_slice(&reply.body).map_err(|_| {
+        let why = "it isn't what this version of kinhin expects. Update kinhin";
+        RecipeError::UnexpectedAnswer(why.to_owned())
+    })
+}
+
+/// Every part of a path is checked, so that none can change which route is asked.
+fn workspace_path(workspace: &str, rest: &str) -> Result<String, RecipeError> {
+    check_workspace(workspace).map(|()| format!("workspaces/{workspace}/{rest}"))
+}
+
+fn recipes_path(workspace: &str) -> Result<String, RecipeError> {
+    workspace_path(workspace, "recipes")
+}
+
+fn recipe_path(workspace: &str, name: &str) -> Result<String, RecipeError> {
+    check_name(name).and_then(|()| workspace_path(workspace, &format!("recipes/{name}")))
+}
+
+fn versions_path(workspace: &str, name: &str) -> Result<String, RecipeError> {
+    recipe_path(workspace, name).map(|path| format!("{path}/versions"))
+}
+
+/// Refuses a version of another recipe than the one that was asked for: its hash would fit, and the wrong code would run.
+fn check_version(version: &RecipeVersion, name: &str) -> Result<(), RecipeError> {
+    if version.name.eq_ignore_ascii_case(name) && version.version > 0 {
+        Ok(())
+    } else {
+        let why = format!("it is about another recipe than '{name}'");
+        Err(RecipeError::UnexpectedAnswer(why))
+    }
+}
+
+fn check_number(version: &RecipeVersion, asked: u64) -> Result<(), RecipeError> {
+    if version.version == asked {
+        Ok(())
+    } else {
+        let why = format!("it holds version {}, not {asked}", version.version);
+        Err(RecipeError::UnexpectedAnswer(why))
+    }
+}

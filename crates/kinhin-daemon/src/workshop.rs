@@ -12,6 +12,7 @@ mod machine;
 mod no_outside;
 #[cfg(unix)]
 mod outside;
+mod recipes;
 mod repositories;
 mod secrets;
 mod tart;
@@ -58,6 +59,7 @@ pub use downloads::megabytes;
 pub use hyperv::DiskError;
 pub use images::{FollowedImage, Images, NoRollback, Rollback};
 pub use machine::ThisMachine;
+pub use recipes::{EntryChange, RecipePlan, RecipeTrouble, ScriptChange};
 pub use repositories::{Repositories, RepositoryFile};
 pub use tart::{TartFindings, TartImage};
 

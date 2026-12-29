@@ -1,5 +1,7 @@
 //! The keys that can be edited, and what each one takes.
 
+use kinhin_domain::{ReleaseSettings, ToolchainsConfig};
+
 use super::value::Value;
 use super::{EditError, EntryList, Setting};
 use crate::text::trim_spaces;
@@ -25,11 +27,14 @@ pub(super) enum Kind {
     Labels,
     /// `runtimes.budget`.
     Shares,
+    /// All of `toolchains`.
+    Toolchains,
     /// A whole section, which can only be removed.
     Section,
 }
 
-const TOOLCHAINS: [(&str, Kind); 3] = [
+const TOOLCHAINS: [(&str, Kind); 4] = [
+    ("toolchains", Kind::Toolchains),
     ("toolchains.specs", Kind::Texts),
     ("toolchains.brew", Kind::Texts),
     ("toolchains.stacks", Kind::Texts),
@@ -65,6 +70,9 @@ const SETTINGS: &[(&str, Kind)] = &[
     ("container.memory_gb", Kind::Number),
     ("container.min_idle", Kind::Number),
     ("container.labels", Kind::Labels),
+    ("container.docker", Kind::Flag),
+    ("container.provision_script", Kind::Text),
+    ("container.toolchains", Kind::Toolchains),
     ("container.toolchains.specs", Kind::Texts),
     ("container.toolchains.brew", Kind::Texts),
     ("container.toolchains.stacks", Kind::Texts),
@@ -77,6 +85,8 @@ const SETTINGS: &[(&str, Kind)] = &[
     ("docker.memory_gb", Kind::Number),
     ("docker.min_idle", Kind::Number),
     ("docker.max_slots", Kind::Number),
+    ("docker.provision_script", Kind::Text),
+    ("docker.toolchains", Kind::Toolchains),
     ("docker.toolchains.specs", Kind::Texts),
     ("docker.toolchains.brew", Kind::Texts),
     ("docker.toolchains.stacks", Kind::Texts),
@@ -202,6 +212,7 @@ impl Kind {
                     .collect();
                 return Ok((!shares.is_empty()).then_some(Value::Map(shares)));
             }
+            (Self::Toolchains, Setting::Toolchains(tools)) => toolchains(tools),
             _ => return Err(EditError::Validation(format!("{key} must be {}", self.expected()))),
         };
         Ok(Some(value))
@@ -215,9 +226,36 @@ impl Kind {
             Self::Address => "a port or host:port, or removed",
             Self::Texts | Self::Words | Self::Labels => "a list",
             Self::Shares => "shares",
+            Self::Toolchains => "toolchains",
             Self::Section => "removed or changed key by key",
         }
     }
+}
+
+/// `tools` as `toolchains:` has them. What the config does not say is left out.
+fn toolchains(tools: &ToolchainsConfig) -> Value {
+    let named = |(key, value): (&str, Option<Value>)| value.map(|value| (key.to_owned(), value));
+    let release = |(name, release): (&String, &ReleaseSettings)| {
+        let text = |text: &Option<String>| text.clone().map(Value::Text);
+        let keys = [
+            ("repository", text(&release.repository)),
+            ("base_url", text(&release.base_url)),
+            ("checksum", text(&release.checksum)),
+        ];
+        (name.clone(), Value::Map(keys.into_iter().filter_map(named).collect()))
+    };
+    let texts = |texts: &Option<Vec<String>>| texts.as_deref().map(Value::texts);
+    let releases = tools.releases.as_ref();
+    let keys = [
+        ("specs", texts(&tools.specs)),
+        ("brew", texts(&tools.brew)),
+        ("stacks", texts(&tools.stacks)),
+        (
+            "releases",
+            releases.map(|releases| Value::Map(releases.iter().map(release).collect())),
+        ),
+    ];
+    Value::Map(keys.into_iter().filter_map(named).collect())
 }
 
 fn check_labels(key: &str, labels: &[String]) -> Result<(), EditError> {
