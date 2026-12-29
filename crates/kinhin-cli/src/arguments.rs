@@ -8,6 +8,7 @@ mod image;
 mod mobile;
 #[cfg(test)]
 mod parity;
+mod recipe;
 mod relay;
 mod runtimes;
 mod sandbox;
@@ -31,6 +32,7 @@ pub(crate) use cleanup::{CleanupArguments, CleanupParts};
 pub(crate) use fleet::{ForgeJobs, Jobs, Pipeline, QueueCommand, Shown};
 pub(crate) use image::{ImageCommand, Prepare};
 pub(crate) use mobile::{ChosenFramework, MobileCommand, StartMobile};
+pub(crate) use recipe::{DeleteRecipe, LogIn, Place, RecipeCommand, SaveRecipe, ShowRecipe, Site, UseRecipe};
 pub(crate) use relay::{Relay, RelayCommand, RelayJobs, SignInToRelay, WorkspaceChange};
 pub(crate) use runtimes::{RouteCommand, Runtimes, RuntimesCommand, Size};
 pub(crate) use sandbox::SandboxCommand;
@@ -233,6 +235,14 @@ pub(crate) enum Command {
     Image {
         #[command(subcommand)]
         command: ImageCommand,
+    },
+    /// Share image recipes between your machines (experimental)
+    ///
+    /// The service is not open yet, and these commands may change.
+    #[command(hide = true)]
+    Recipe {
+        #[command(subcommand)]
+        command: RecipeCommand,
     },
     /// Look at the sandbox that keeps tasks from this machine
     Sandbox {
@@ -570,6 +580,7 @@ impl Command {
             Self::Bench(asked) => asked.json,
             Self::Issue { json, .. } => *json,
             Self::Image { command } => command.is_json(),
+            Self::Recipe { command } => command.is_json(),
             Self::Sandbox { command } => command.is_json(),
             Self::Task { command } => command.is_json(),
             Self::Video { command } => command.as_ref().is_some_and(VideoCommand::is_json),

@@ -29,6 +29,7 @@ use kinhin_domain::{
     RuntimeError, RuntimeHealth, RuntimeId, Secret, StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, Event, ReadToken};
+use kinhin_features::recipes::{ImageTool, RecipeRuntime};
 use kinhin_fleet::{AccountSettings, ConnectError, ForgeConnector, Settings, Timings, TokenSource};
 use kinhin_images::{AppleImages, BakedImages, DockerImages, TartImages};
 use kinhin_runtimes::{ContainerTool, GuestPassword, HostAgent, NewDisk};
@@ -223,6 +224,10 @@ impl Outside for TestOutside {
 
     fn apple_runtime(&self, _config: &Config) -> Option<Arc<dyn Runtime>> {
         None
+    }
+
+    fn image_tool(&self, _runtime: RecipeRuntime, _config: &Config) -> Result<ImageTool, RuntimeError> {
+        Err(RuntimeError::Cancelled)
     }
 
     async fn examine_container(

@@ -119,6 +119,10 @@ pub(super) fn set(document: &mut Document, values: &Values) -> Result<(), EditEr
                 _ => {}
             }
         }
+        // Its options are only there when it is on.
+        if key == "container.docker" && is_on && has_options(document, &keys) {
+            continue;
+        }
         write(document, &[], kind, key, setting.as_ref())?;
     }
     Ok(())
@@ -278,10 +282,8 @@ fn write_all(
         let kind = kind(Some(list), key)?;
         let is_on = *setting == Some(Setting::Flag(true));
         if list == EntryList::ContainerPools && is_on {
-            let options = document.get(&["container", "pools", name, "docker"]);
             match key.as_str() {
-                // Its options are only there when it is on.
-                "docker" if options.is_some_and(|options| !options.pairs().is_empty()) => continue,
+                "docker" if has_options(document, &["container", "pools", name, "docker"]) => continue,
                 "default" => {
                     // There is one default pool: this one takes the mark from the other.
                     for other in pools(document).iter().filter(|other| *other != name) {
@@ -347,6 +349,11 @@ pub(super) fn pools(document: &Document) -> Vec<String> {
         .iter()
         .filter_map(|(name, _)| name.text().map(str::to_owned))
         .collect()
+}
+
+/// Whether there are keys below `keys`.
+fn has_options(document: &Document, keys: &[&str]) -> bool {
+    document.get(keys).is_some_and(|options| !options.pairs().is_empty())
 }
 
 fn is_missing(document: &Document, keys: &[&str]) -> bool {

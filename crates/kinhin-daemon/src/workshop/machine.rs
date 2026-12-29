@@ -21,6 +21,7 @@ use kinhin_domain::{
     StepPairings, Timestamp, VmPhases,
 };
 use kinhin_features::alerts::{self, Delivery, HttpDelivery, ReadToken};
+use kinhin_features::recipes::{ImageTool, RecipeRuntime};
 use kinhin_fleet::{ConnectError, ForgeConnector, HttpConnector, TokenSource};
 use kinhin_forges::SystemPacer;
 use kinhin_images::{AppleImages, BakedImages, DockerImages, RunnerFeeds, TartImages, Workbench};
@@ -34,6 +35,7 @@ use tokio_util::sync::CancellationToken;
 use super::{ContainerFindings, DockerFindings, Outside, Repositories, TartFindings, WantedContainers, repositories};
 use crate::doctor::{InstallPlace, install};
 use crate::installed::{ServicePlace, TaskPlace, service_program, stable_path, task_check};
+use crate::tasks::usual_docker;
 use crate::{BoundedCache, CommandLineTools, JobOutput, Programs, ToolInstaller};
 
 /// How long a message to a webhook that did not arrive waits before it is sent again.
@@ -232,6 +234,15 @@ impl Outside for ThisMachine {
 
     fn apple_images(&self, config: Option<&Config>, baked: BakedImages) -> Option<AppleImages> {
         self.container_images(config, baked)
+    }
+
+    fn image_tool(&self, runtime: RecipeRuntime, config: &Config) -> Result<ImageTool, RuntimeError> {
+        if runtime == RecipeRuntime::Docker {
+            let docker = config.docker.clone().unwrap_or_else(usual_docker);
+            self.docker_runtime(&docker).tool().map(ImageTool::docker)
+        } else {
+            self.apple(Some(config)).tool().map(ImageTool::container)
+        }
     }
 
     fn host_runtime(&self, sandbox: HostSandboxMode) -> Arc<dyn Runtime> {

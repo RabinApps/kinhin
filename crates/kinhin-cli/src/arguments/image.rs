@@ -77,7 +77,7 @@ impl ImageCommand {
 }
 
 /// How to make an image. A flag wins over the config.
-#[derive(Args, Clone, Debug, PartialEq, Eq)]
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Prepare {
     /// Make a Docker image
     #[arg(long, group = "for_containers", conflicts_with_all = ["image", "all", "source", "linux"])]
@@ -117,7 +117,7 @@ pub(crate) struct Prepare {
 }
 
 /// Making an image for Apple containers.
-#[derive(Args, Clone, Debug, PartialEq, Eq)]
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct AppleImage {
     /// Make an image for Apple containers, which takes a Mac
     #[arg(long, group = "for_containers", conflicts_with_all = ["image", "source", "linux"])]
@@ -134,7 +134,7 @@ pub(crate) struct AppleImage {
 }
 
 /// Making the base disk of Hyper-V VMs.
-#[derive(Args, Clone, Debug, PartialEq, Eq)]
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct BaseDisk {
     /// Make the base disk of Hyper-V VMs, on Windows and in an elevated terminal. --target is the path of the new .vhdx file
     #[arg(
@@ -155,7 +155,7 @@ pub(crate) struct BaseDisk {
 }
 
 /// Making a VM and no image.
-#[derive(Args, Clone, Debug, PartialEq, Eq)]
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LinuxVm {
     /// Only make a Linux VM with the name --target, for a later --source
     #[arg(
@@ -173,7 +173,7 @@ pub(crate) struct LinuxVm {
 }
 
 /// Making the image that the jobs of one repository get.
-#[derive(Args, Clone, Debug, PartialEq, Eq)]
+#[derive(Args, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ProjectImage {
     /// Make the Tart image with the toolchains of this repository, before its first job needs it
     #[arg(

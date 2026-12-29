@@ -1,6 +1,7 @@
 //! Whose token it is.
 
 use kinhin_domain::{AccountName, ForgeId};
+use sha2::{Digest, Sha256};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Names one stored token.
@@ -53,6 +54,22 @@ impl Account {
         Self::of_kind("hyperv", "guest")
     }
 
+    /// The token of the Kinhin Pro service at `origin`, such as `https://pro.example.com`. It is only found for that server.
+    #[must_use]
+    pub fn kinhin_pro(origin: &str) -> Self {
+        // The name of a variable drops what is no letter or digit, so two servers could get the same one.
+        let digest = Sha256::digest(origin);
+        let short = digest
+            .iter()
+            .take(8)
+            .fold(String::new(), |text, byte| format!("{text}{byte:02x}"));
+        Self {
+            key: format!("pro:{origin}"),
+            variable: variable_name(&format!("pro-{short}")),
+            is_forge: false,
+        }
+    }
+
     fn of_kind(kind: &str, name: &str) -> Self {
         Self {
             key: format!("{kind}:{name}"),
@@ -95,6 +112,15 @@ fn variable_name(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kinhin_pro_token_belongs_to_one_server() {
+        let account = Account::kinhin_pro("https://pro.kinhin.dev");
+        assert_eq!(account.key(), "pro:https://pro.kinhin.dev");
+        assert_eq!(account.variable(), "KINHIN_TOKEN_PRO_678F191FCBF7CAC9");
+        let other = Account::kinhin_pro("https://pro-kinhin.dev");
+        assert_ne!(other.variable(), account.variable());
+    }
 
     // TokenStoreEnvTests.testVariableNamesFollowTheAccountName
     #[test]

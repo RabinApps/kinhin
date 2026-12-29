@@ -17,6 +17,8 @@ pub use entries::{LINUX_IMAGE, WINDOWS_IMAGE};
 pub use migrate::{Migration, migrate};
 use std::collections::BTreeMap;
 
+use kinhin_domain::ToolchainsConfig;
+
 use crate::tasks::Task;
 use crate::yaml::SyntaxError;
 
@@ -107,6 +109,8 @@ pub enum Setting {
     List(Vec<String>),
     /// `runtimes.budget`: how much of the machine each runtime gets. A share of 0 is left out.
     Shares(BTreeMap<String, f64>),
+    /// All of `toolchains`. Without any, a pool has none, whatever its section has.
+    Toolchains(ToolchainsConfig),
 }
 
 /// The lists whose entries have names.

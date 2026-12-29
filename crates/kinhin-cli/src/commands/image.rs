@@ -11,13 +11,13 @@ use kinhin_domain::HostOs;
 use tokio::task::spawn_blocking;
 use tokio_util::sync::CancellationToken;
 
-use crate::arguments::ImageCommand;
+use crate::arguments::{ImageCommand, Prepare};
 use crate::failure::{CANCELLED, Failure, RUNTIME, USAGE};
 use crate::output::Output;
 use crate::process::{Input, Machine};
 
 /// How a command about images ended early.
-enum Halt {
+pub(super) enum Halt {
     Failed(Failure),
     /// The user asked for it. Nothing is left behind.
     Cancelled,
@@ -61,6 +61,18 @@ pub(super) async fn run(mut machine: Machine, mut command: ImageCommand, output:
             Ok(CANCELLED)
         }
     }
+}
+
+/// Makes the image that `order` asks for.
+pub(super) async fn make(
+    workshop: &Workshop,
+    order: Prepare,
+    cancel: &CancellationToken,
+    output: &mut Output,
+) -> Result<u8, Halt> {
+    let work = carry_out(workshop, ImageCommand::Prepare(Box::new(order)), cancel, output);
+    // Making an image is a large future.
+    Box::pin(work).await
 }
 
 /// Asks what a Linux VM is to be made from. `ImageCommand.pickCuratedLinuxImage`

@@ -10,7 +10,7 @@ use kinhin_core::host;
 use kinhin_core::os::FileKind;
 use kinhin_core::private_file::{PRIVATE_FILE_MODE, create_private_directory, write_private_file};
 use kinhin_core::redact::MASK;
-use kinhin_domain::HostOs;
+use kinhin_domain::{HostOs, ToolchainsConfig};
 use kinhin_fleet::{Unsupported, docker_labels};
 use kinhin_schema::rpc::{ConfigEditReplyOutcome, ConfigReply, ConfigValidation, ConfigValidationAccount};
 
@@ -309,10 +309,22 @@ impl Workshop {
 /// Whether something in `edit` came from an answer that had secrets cut out.
 fn has_mask(edit: &Edit) -> bool {
     let is_masked = |text: &String| text.contains(MASK);
+    let in_toolchains = |tools: &ToolchainsConfig| {
+        let names = [&tools.specs, &tools.brew, &tools.stacks]
+            .into_iter()
+            .flatten()
+            .flatten();
+        let releases = tools.releases.iter().flatten().flat_map(|(name, release)| {
+            let texts = [&release.repository, &release.base_url, &release.checksum];
+            texts.into_iter().flatten().chain([name])
+        });
+        names.chain(releases).any(is_masked)
+    };
     let in_values = |values: &Values| {
         values.iter().any(|(_, setting)| match setting {
             Some(Setting::Text(text)) => is_masked(text),
             Some(Setting::List(texts)) => texts.iter().any(is_masked),
+            Some(Setting::Toolchains(tools)) => in_toolchains(tools),
             Some(Setting::Flag(_) | Setting::Number(_) | Setting::Shares(_)) | None => false,
         })
     };
@@ -341,7 +353,7 @@ pub(crate) fn labels(os: HostOs, config: &Config) -> Vec<String> {
 const NO_REVISION: &str = "none";
 
 /// Changes with every change of the file.
-fn revision(bytes: &[u8]) -> String {
+pub(super) fn revision(bytes: &[u8]) -> String {
     let mut hasher = DefaultHasher::new();
     bytes.hash(&mut hasher);
     format!("{:016x}", hasher.finish())

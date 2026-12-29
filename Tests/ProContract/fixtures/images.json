@@ -1,0 +1,76 @@
+{
+  "valid": [
+    {
+      "name": "gzip-layer",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "945e3d711c2d4c2446425db13014f06b767035973e64e513b3ff6a7ea2d52a03"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown-schema",
+      "content": "{\"schema\":2,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "0785c9e4f6f6a177e500ee842ec7721621da66e070274f681fcb8246a31505c5"
+    },
+    {
+      "name": "unknown-platform",
+      "content": "{\"schema\":1,\"platform\":\"darwin/arm64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "cce09354f8984ec4c8eb0f327b1b6c4d483960fa388ed3318a91ac7cd063ca1e"
+    },
+    {
+      "name": "unknown-field",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}],\"extra\":1}",
+      "sha256": "1633c7f21e01b41bd5d99ea41ae5cd45bac819ca88135d2ae273e12c40dec143"
+    },
+    {
+      "name": "unknown-blob-field",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"],\"extra\":1},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "a9005f24362b84015c1e4e9fa982aee2640c6d9c1afb1dca9425d3b786b0cb8c"
+    },
+    {
+      "name": "manifest-not-a-blob",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "d01b7ccb08dde38024e4170dff596255d5f170e5f2dc98e81c5aaa50366ceda2"
+    },
+    {
+      "name": "blob-twice",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]}]}",
+      "sha256": "e059d90fab47109b4ac80950ff8fcdc4c08c52e2af091fdaf25fafb644ddef78"
+    },
+    {
+      "name": "blob-without-chunks",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "77ccc923f442258cd82dda37b03fac45fcafcd973842632c7808b0268aa40d21"
+    },
+    {
+      "name": "bad-chunk-name",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "7c8eeb00e5cb9c0f5db005651acae13fe0ee2d9a6265ca2e858c540db25110a2"
+    },
+    {
+      "name": "bad-digest",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "3bc5c9383bbdf8fc53e89dfd1c2c88c0ddc21367b18013d5fe7f63f51d9e5a6c"
+    },
+    {
+      "name": "zero-size",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":0,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "c3bb9ffec2923e2dfa0f816961162cf69267ff4d061219c805aa5fae0ed1bc92"
+    },
+    {
+      "name": "unknown-encoding",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"]},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"zstd\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "ee8d43b4060693736923614fc7c0476b6a750d2a24b853d7375e1b99c3842a28"
+    },
+    {
+      "name": "null-encoding",
+      "content": "{\"schema\":1,\"platform\":\"linux/amd64\",\"manifest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"blobs\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":525,\"chunks\":[\"1111111111111111111111111111111111111111111111111111111111111111\"]},{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":1204,\"chunks\":[\"2222222222222222222222222222222222222222222222222222222222222222\"],\"encoding\":null},{\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":90000000,\"encoding\":\"gzip\",\"chunks\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"]}]}",
+      "sha256": "67f2b67a8723e189e16c3c4c80a0338e058adb3a21b820686b01812ca28c75d6"
+    },
+    {
+      "name": "not-json",
+      "content": "{",
+      "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96"
+    }
+  ]
+}
