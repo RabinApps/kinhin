@@ -432,10 +432,10 @@ async fn on_windows_the_daemon_ends_before_its_program_is_replaced() {
 }
 
 /// A terminal where Ctrl-C is pressed in the place of an answer.
-struct Interrupted {
-    interrupt: UnboundedSender<()>,
+pub struct Interrupted {
+    pub interrupt: UnboundedSender<()>,
     /// Ends when the test does.
-    is_open: Receiver<()>,
+    pub is_open: Receiver<()>,
 }
 
 impl Read for Interrupted {

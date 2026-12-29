@@ -1,5 +1,7 @@
 //! `recipe` from the command line down to the requests, against a service of its own. `RecipeCommandTests`
 
+use std::io::{BufReader, Cursor, Read as _};
+
 use kinhin_core::paths::Platform;
 use kinhin_domain::{HostArch, HostFacts, HostOs, OsVersion};
 use kinhin_testkit::command::Reply;
@@ -8,6 +10,7 @@ use tokio::sync::mpsc::unbounded_channel;
 use wiremock::matchers::{header, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+use crate::update::Interrupted;
 use crate::world::{Outcome, World};
 use service::{Service, TOKEN, WORKSPACE};
 
@@ -628,6 +631,23 @@ async fn it_does_not_start_when_it_could_not_be_interrupted() {
     let deaf = run(&world, &service, &["list"]).await;
     assert!(deaf.stderr.contains("cannot listen for signals"), "{deaf:?}");
     assert_eq!(service.take_asked(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_interrupt_at_the_question_about_encryption_stores_nothing() {
+    let service = Service::start().await;
+    let mut world = with_file_store(&service);
+    world.is_interactive = true;
+    let (interrupt, interrupts) = unbounded_channel();
+    let (_open, is_open) = std::sync::mpsc::channel();
+    *world.interrupts.lock().unwrap() = Some(interrupts);
+    let typed = Cursor::new(format!("{TOKEN}\n")).chain(Interrupted { interrupt, is_open });
+    *world.stdin.lock().unwrap() = Some(Box::new(BufReader::new(typed)));
+    let ended = run(&world, &service, &["login", "--token-stdin"]).await;
+    assert_eq!(ended.code, 130, "{ended:?}");
+    assert!(ended.stdout.contains("Encrypt it?"), "{ended:?}");
+    let listed = run(&world, &service, &["list"]).await;
+    assert_eq!(listed.code, 5, "{listed:?}");
 }
 
 #[tokio::test]

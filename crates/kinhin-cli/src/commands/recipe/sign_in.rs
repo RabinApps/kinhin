@@ -38,7 +38,8 @@ pub(super) async fn log_in(
     let client = RecipeClient::new(server.clone(), token.expose(), Arc::clone(&workshop.redactor))?;
     let account = client.account().await?;
     let words = Some(token.expose().clone());
-    // It only fails without a token. An interrupt ends the whole command.
+    // Its answer is always the token: that is not empty, and an interrupt drops this whole future instead, before anything
+    // is stored.
     drop(person.prompt.confirmed(words, workshop, output).await);
     let place = workshop
         .store_recipe_token(&server, token)
