@@ -1,0 +1,13 @@
+kinhin eta clear — Clear the ETA store's history
+
+usage: kinhin eta clear [--yes] [--json] [--quiet]
+
+Clears the finished-job timing store under Application Support/kinhin/eta.sqlite. Rebuild it with
+`kinhin eta rebuild`.
+
+OPTIONS:
+    --yes        Carry it out (without it, only report what would happen)
+    --json       Machine-readable output on stdout
+    --quiet, -q  Print nothing; the exit code is the answer
+
+Run `kinhin help` for every command.

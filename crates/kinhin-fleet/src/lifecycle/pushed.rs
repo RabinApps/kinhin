@@ -69,7 +69,6 @@ impl Worker {
         let end = started + timings.lifetime.max(self.fleet.parts.settings.boot_timeout);
         let mut liveness = Liveness::new(started);
         while Instant::now() < end {
-            self.check()?;
             // After a new token that is another one.
             let forge = self.forge();
             if let Some(runs) = forge.pushed_runs()
@@ -80,6 +79,7 @@ impl Worker {
             if let Some(reason) = self.check_liveness(&mut liveness).await {
                 return Ok(reason);
             }
+            // A stop ends it here.
             self.wait_until(Instant::now() + timings.runner_list).await?;
         }
         self.warn("watched for too long");

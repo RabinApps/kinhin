@@ -6,6 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, realpathSync, symlinkSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startForge } from "../../Tests/Contract/fake-forge.mjs";
 import { daemonBinary, makeSandbox } from "../../Tests/Contract/harness.mjs";
 
 export const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -77,13 +78,14 @@ function profile(root) {
 const REFUSING = ["docker", "launchctl", "security", "gh", "pbcopy", "open", "brew", "container"];
 
 export async function makeGoldenSandbox() {
-  const box = await makeSandbox();
+  // Its own forge, so that the jobs keep the label the goldens were recorded with.
+  const box = await makeSandbox({ forge: await startForge() });
   box.real = realpathSync(box.root);
   box.cwd = join(box.real, "work");
   const bin = join(box.real, "bin");
   mkdirSync(bin);
   mkdirSync(box.cwd);
-  symlinkSync(join(box.real, "tart-bin"), join(bin, "tart"));
+  symlinkSync(realpathSync(box.settings.tart_path), join(bin, "tart"));
   for (const name of REFUSING) {
     writeFileSync(join(bin, name), `#!/bin/sh\necho "golden fake: ${name} is not available" >&2\nexit 1\n`);
     chmodSync(join(bin, name), 0o755);
