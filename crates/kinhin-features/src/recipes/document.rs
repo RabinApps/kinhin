@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use kinhin_domain::{LinuxPlatform, ReleaseSettings, ToolchainsConfig};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -94,7 +94,7 @@ impl RecipeDocument {
     pub fn of(recipe: &Recipe) -> Result<Self, RecipeError> {
         check(recipe)?;
         // Everything in it has a JSON form.
-        let text = serde_json::to_string(&Written::from(recipe)).unwrap_or_default();
+        let text = serde_json::to_string(recipe).unwrap_or_default();
         if text.len() > Self::MAX_BYTES {
             return Err(RecipeError::TooLarge(Self::MAX_BYTES));
         }
@@ -137,6 +137,13 @@ impl RecipeDocument {
         })?;
         let recipe = Recipe::try_from(written)?;
         check(&recipe).map(|()| recipe)
+    }
+}
+
+/// The fields of its document.
+impl Serialize for Recipe {
+    fn serialize<S: Serializer>(&self, into: S) -> Result<S::Ok, S::Error> {
+        Written::from(self).serialize(into)
     }
 }
 

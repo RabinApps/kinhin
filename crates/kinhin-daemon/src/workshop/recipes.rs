@@ -63,6 +63,17 @@ impl CategorizedError for RecipeTrouble {
     }
 }
 
+/// Which recipe on which server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecipePlace {
+    /// The server that keeps it.
+    pub server: ProServer,
+    /// The workspace it is in.
+    pub workspace: String,
+    /// Its name.
+    pub name: String,
+}
+
 /// What using a recipe on this machine would do. It is worked out before anything is written, so that somebody can read it
 /// and say no.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,8 +92,8 @@ pub struct RecipePlan {
     pub script: Option<(PathBuf, ScriptChange)>,
     /// What the person who decides should know.
     pub notes: Vec<String>,
-    /// The arguments of the `kinhin` command that makes the image.
-    pub prepare: Vec<String>,
+    /// What makes the image.
+    pub source: RecipeSource,
     /// The name of the container image that the config runs. `None` for an image of Tart.
     pub image: Option<String>,
     revision: String,
@@ -132,15 +143,35 @@ impl RecipePlan {
 }
 
 impl Workshop {
-    /// The versions of recipes that this machine has seen.
-    #[must_use]
-    pub fn recipe_history(&self) -> RecipeHistory {
-        RecipeHistory::new(
+    /// The newest version of the recipe that this machine has saved, shown or used, or 0.
+    pub async fn seen_recipe(&self, place: RecipePlace) -> u64 {
+        self.with_recipe_history(move |history| history.last_seen(&place.name, &place.workspace, &place.server))
+            .await
+    }
+
+    /// Remembers that this machine has seen `version` of the recipe.
+    pub async fn saw_recipe(&self, place: RecipePlace, version: u64) {
+        self.with_recipe_history(move |history| history.record(version, &place.name, &place.workspace, &place.server))
+            .await;
+    }
+
+    /// Forgets a recipe that is gone.
+    pub async fn forget_recipe(&self, place: RecipePlace) {
+        self.with_recipe_history(move |history| history.forget(&place.name, &place.workspace, &place.server))
+            .await;
+    }
+
+    async fn with_recipe_history<T: Default + Send + 'static>(
+        &self,
+        work: impl FnOnce(&RecipeHistory) -> T + Send + 'static,
+    ) -> T {
+        let history = RecipeHistory::new(
             &self.paths.state(),
             Arc::clone(&self.os),
             Arc::clone(&self.clock),
             self.log.clone(),
-        )
+        );
+        spawn_blocking(move || work(&history)).await.unwrap_or_default()
     }
 
     /// The recipe of one image in the config. `guest` says what a Tart base runs whose name does not tell.
@@ -295,7 +326,7 @@ impl Workshop {
             config,
             script,
             notes,
-            prepare: entry.prepare,
+            source: entry.source,
             image: entry.image,
             revision,
             edits,

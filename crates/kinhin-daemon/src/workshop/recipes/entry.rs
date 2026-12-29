@@ -4,7 +4,7 @@ use std::path::Path;
 
 use kinhin_config::{Config, Container, Docker, Edit, EntryList, Setting, Values, edit};
 use kinhin_domain::{HostFacts, LinuxPlatform};
-use kinhin_features::recipes::{Recipe, RecipeError, RecipeGuest, RecipeRuntime};
+use kinhin_features::recipes::{Recipe, RecipeError, RecipeGuest, RecipeRuntime, RecipeSource};
 
 /// What the config of this machine needs for a recipe.
 pub(super) struct Entry {
@@ -15,8 +15,8 @@ pub(super) struct Entry {
     /// Whether it is there and changes.
     pub(super) is_there: bool,
     pub(super) notes: Vec<String>,
-    /// The arguments of the command that makes the image.
-    pub(super) prepare: Vec<String>,
+    /// What makes the image.
+    pub(super) source: RecipeSource,
     /// The container image that it runs.
     pub(super) image: Option<String>,
     place: Place,
@@ -39,10 +39,6 @@ fn text(text: &str) -> Option<Setting> {
 
 fn number(number: i64) -> Option<Setting> {
     Some(Setting::Number(number))
-}
-
-fn texts(words: &[&str]) -> Vec<String> {
-    words.iter().map(|word| (*word).to_owned()).collect()
 }
 
 /// `values` with their keys in `section`.
@@ -198,7 +194,7 @@ impl Make<'_> {
             edits: Some(vec![edit]),
             is_there: there.is_some(),
             notes: note.into_iter().collect(),
-            prepare: texts(&["image", "prepare", "--image", name]),
+            source: RecipeSource::Tart(name.to_owned()),
             image: None,
             place: Place::Tart(name.to_owned()),
             base: self.recipe.base.pinned(),
@@ -234,7 +230,9 @@ impl Make<'_> {
             edits: Some(vec![edit]),
             is_there: there.is_some(),
             notes: note.into_iter().collect(),
-            prepare: texts(&["image", "prepare", "--container", "--pool", name]),
+            source: RecipeSource::Container {
+                pool: Some(name.to_owned()),
+            },
             image: Some(there.map_or(self.image, |pool| pool.image.clone())),
             place: Place::Pool(name.to_owned()),
             base: self.recipe.base.pinned(),
@@ -270,9 +268,9 @@ impl Make<'_> {
     /// A section that runs one image: `there`, if it is there. It has containers of this `size`. One that runs something
     /// else is left alone.
     fn section(self, place: Place, there: Option<String>, size: Option<(i64, i64)>, values: Values) -> Entry {
-        let (section, option) = match place {
-            Place::Docker => ("docker", "--docker"),
-            _ => ("container", "--container"),
+        let (section, source) = match place {
+            Place::Docker => ("docker", RecipeSource::Docker),
+            _ => ("container", RecipeSource::Container { pool: None }),
         };
         let is_ours = there.as_ref().is_none_or(|image| *image == self.image);
         let note = match &there {
@@ -308,7 +306,7 @@ impl Make<'_> {
             edits: is_ours.then_some(edits),
             is_there: there.is_some(),
             notes: note.into_iter().collect(),
-            prepare: texts(&["image", "prepare", option, "--target", &self.image]),
+            source,
             image: Some(self.image),
             place,
             base: self.recipe.base.pinned(),

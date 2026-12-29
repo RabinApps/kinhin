@@ -1,6 +1,6 @@
 //! Asks for a secret at the terminal, or takes it from what a script pipes in. `SecretInput.swift`.
 
-use std::future::Future;
+use std::future::{Future, pending};
 use std::sync::Arc;
 
 use kinhin_daemon::{Refusal, TokenKey, Workshop};
@@ -36,6 +36,28 @@ impl Prompt {
             is_interactive: machine.is_interactive,
             hide_input: Arc::clone(&machine.hide_input),
         })
+    }
+
+    /// As [`Prompt::new`], for a command that drops its questions when the user asks it to end.
+    pub(super) fn dropped(machine: &mut Machine) -> Self {
+        Self {
+            asked: Box::pin(pending()),
+            input: machine.input(),
+            is_interactive: machine.is_interactive,
+            hide_input: Arc::clone(&machine.hide_input),
+        }
+    }
+
+    /// Whether the user says yes to `question`. The end of the input is a no. Without a terminal there is nobody to ask, so
+    /// nothing was `done`.
+    pub(super) async fn agrees(&mut self, question: &str, done: &str, output: &mut Output) -> Result<bool, Failure> {
+        if !self.is_interactive {
+            let text = format!("there is no terminal to ask at, so nothing was {done}. Add --yes to go ahead");
+            return Err(Failure::new(text, USAGE));
+        }
+        output.ask(&format!("{question} [y/N] "));
+        let answer = self.input.line().await.unwrap_or_default().to_lowercase();
+        Ok(["y", "yes"].contains(&answer.as_str()))
     }
 
     /// What a script pipes in. `None` when the user asked to end instead.
@@ -131,7 +153,7 @@ impl Prompt {
 
 #[cfg(test)]
 mod tests {
-    use std::future::{pending, ready};
+    use std::future::ready;
     use std::io::{self, Cursor, Write};
     use std::sync::Mutex;
 

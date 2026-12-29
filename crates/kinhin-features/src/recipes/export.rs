@@ -31,6 +31,21 @@ pub enum RecipeSource {
     Docker,
 }
 
+impl RecipeSource {
+    /// The command that makes the image, for a message.
+    #[must_use]
+    pub fn command(&self) -> String {
+        let command = "kinhin image prepare";
+        match self {
+            Self::MainTart => command.to_owned(),
+            Self::Tart(name) => format!("{command} --image {name}"),
+            Self::Container { pool: None } => format!("{command} --container"),
+            Self::Container { pool: Some(name) } => format!("{command} --container --pool {name}"),
+            Self::Docker => format!("{command} --docker"),
+        }
+    }
+}
+
 /// Where the parts of a recipe come from.
 #[derive(Clone, Copy)]
 pub struct RecipeSources<'a> {
@@ -66,8 +81,8 @@ pub struct RecipeDraft {
 pub struct LocalImage {
     /// Its name.
     pub name: String,
-    /// The arguments of the `kinhin` command that makes it.
-    pub prepare: Vec<String>,
+    /// What makes it.
+    pub source: RecipeSource,
     /// Why it may not be what the recipe describes.
     pub doubt: Option<String>,
 }
@@ -79,7 +94,9 @@ impl RecipeSources<'_> {
     /// When there is no such image in the config, or another machine could not make it.
     pub fn recipe(&self, source: &RecipeSource, guest: Option<RecipeGuest>) -> Result<RecipeDraft, RecipeError> {
         let mut draft = match source {
-            RecipeSource::MainTart if self.config.tart_enabled => self.tart(&self.config.image, guest, None)?,
+            RecipeSource::MainTart if self.config.tart_enabled => {
+                self.tart(&self.config.image, guest, RecipeSource::MainTart)?
+            }
             RecipeSource::MainTart => {
                 let text = "the config has no Tart image. Name what to save with --container or --docker";
                 return Err(not_buildable(text));
@@ -107,10 +124,10 @@ impl RecipeSources<'_> {
     fn named_tart(&self, name: &str, guest: Option<RecipeGuest>) -> Result<RecipeDraft, RecipeError> {
         let main = self.config.tart_enabled.then_some(&self.config.image);
         if let Some(main) = main.filter(|main| main.name == name) {
-            return self.tart(main, guest, None);
+            return self.tart(main, guest, RecipeSource::MainTart);
         }
         if let Some(image) = self.config.images.iter().find(|image| image.name == name) {
-            return self.tart(image, guest, Some(name));
+            return self.tart(image, guest, RecipeSource::Tart(name.to_owned()));
         }
         let names: Vec<_> = main
             .into_iter()
@@ -131,7 +148,7 @@ impl RecipeSources<'_> {
         &self,
         image: &Image,
         stated: Option<RecipeGuest>,
-        entry: Option<&str>,
+        source: RecipeSource,
     ) -> Result<RecipeDraft, RecipeError> {
         let TartBake {
             base,
@@ -153,7 +170,6 @@ impl RecipeSources<'_> {
             RecipeGuest::Linux => linux_provision_script,
         };
         let script = self.script(provision_script.or(shared))?;
-        let option = entry.map(|name| ["--image", name]);
         self.draft(Parts {
             runtime: RecipeRuntime::Tart,
             guest,
@@ -165,7 +181,7 @@ impl RecipeSources<'_> {
             script,
             key: target.clone(),
             name: target,
-            options: option.as_ref().map(<[&str; 2]>::as_slice).unwrap_or_default(),
+            source,
             notes: Vec::new(),
         })
     }
@@ -175,8 +191,6 @@ impl RecipeSources<'_> {
         let container = container.ok_or_else(|| not_buildable("the config has no container: section"))?;
         let pool = pool_of(container, name)?;
         let AppleBake { linux, with_docker } = AppleBake::new(container, &pool.image, None);
-        let mut options = vec!["--container"];
-        options.extend(name.iter().flat_map(|name| ["--pool", name]));
         self.linux(
             linux,
             Linux {
@@ -186,7 +200,9 @@ impl RecipeSources<'_> {
                 docker_inside: with_docker,
                 has_base: pool.base_image.is_some(),
                 key: container_image_key(&pool.image),
-                options: &options,
+                source: RecipeSource::Container {
+                    pool: name.map(str::to_owned),
+                },
             },
         )
     }
@@ -207,7 +223,7 @@ impl RecipeSources<'_> {
                 docker_inside: false,
                 has_base: docker.base_image.is_some(),
                 key: docker_image_key(&docker.image),
-                options: &["--docker"],
+                source: RecipeSource::Docker,
             },
         )
     }
@@ -239,7 +255,7 @@ impl RecipeSources<'_> {
             script: self.script(bake.provision_script)?,
             key: about.key,
             name: bake.target,
-            options: about.options,
+            source: about.source,
             notes: warning.into_iter().collect(),
         })
     }
@@ -247,15 +263,14 @@ impl RecipeSources<'_> {
     fn draft(&self, parts: Parts) -> Result<RecipeDraft, RecipeError> {
         let toolchains = parts.toolchains.filter(|tools| !toolchain_entries(tools).is_empty());
         let wanted = toolchains.as_ref().map(toolchain_entries).unwrap_or_default();
-        let prepare = [&["image", "prepare"], parts.options].concat();
         let made = self.record(&parts.key);
         let is_other = made.is_some_and(|made| made.toolchains.as_deref().unwrap_or_default() != wanted);
         let doubt = is_other.then(|| {
             format!(
                 "{} was built with other toolchains than the config lists now, so it isn't what the recipe describes. \
-                 Build it again with: kinhin {}",
+                 Build it again with: {}",
                 parts.name,
-                prepare.join(" ")
+                parts.source.command()
             )
         });
         let (script, text) = parts.script.unzip();
@@ -274,7 +289,7 @@ impl RecipeSources<'_> {
             script,
             image: LocalImage {
                 name: parts.name,
-                prepare: prepare.into_iter().map(str::to_owned).collect(),
+                source: parts.source,
                 doubt,
             },
         })
@@ -324,7 +339,7 @@ struct Linux<'a> {
     /// Whether the config names a base.
     has_base: bool,
     key: String,
-    options: &'a [&'a str],
+    source: RecipeSource,
 }
 
 /// All that a recipe and its image are put together from.
@@ -340,8 +355,7 @@ struct Parts<'a> {
     /// The key of the image in the records.
     key: String,
     name: String,
-    /// What follows `image prepare`.
-    options: &'a [&'a str],
+    source: RecipeSource,
     notes: Vec<String>,
 }
 
