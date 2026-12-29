@@ -170,7 +170,10 @@ fn an_entry_has_its_own_script_or_the_shared_one() {
     // An entry does not take the toolchains of the main image, and a short name stands for a whole one.
     assert_eq!(plain.recipe.toolchains, None);
     assert_eq!(plain.recipe.base.reference, TAHOE);
-    assert_eq!(plain.image.source.command(), "kinhin image prepare --image plain");
+    assert_eq!(
+        plain.image.source.command("plain"),
+        "kinhin image prepare --image plain"
+    );
     let expected = "the config has no Tart image named 'nope'. It has: main, own, plain";
     assert_eq!(machine.problem(&tart("nope"), None), expected);
 }
@@ -245,7 +248,10 @@ fn the_container_section_and_its_pools() {
     assert_eq!(made.recipe.labels, ["big"]);
     assert_eq!(made.recipe.base.digest.as_deref(), Some(DIGEST));
     assert_eq!((script(&made), &made.image.doubt), ("echo own\n", &None));
-    assert_eq!(made.image.source.command(), "kinhin image prepare --container");
+    assert_eq!(
+        made.image.source.command("i"),
+        "kinhin image prepare --container --target i"
+    );
     let why = one.problem(&container(Some("x")), None);
     assert_eq!(why, "the config has no container pools, so leave --pool out");
 
@@ -261,7 +267,7 @@ fn the_container_section_and_its_pools() {
     );
     assert_eq!((own.recipe.docker_inside, own.recipe.platform), (None, None));
     assert_eq!(
-        own.image.source.command(),
+        own.image.source.command("i"),
         "kinhin image prepare --container --pool own"
     );
     assert_eq!(script(&pools.made(&container(Some("plain")))), "echo shared\n");
@@ -283,7 +289,10 @@ fn the_docker_section() {
     assert_eq!(made.recipe.base, RecipeBase { digest, reference });
     // This machine has that platform anyway.
     assert_eq!((made.recipe.platform, script(&made)), (None, "echo own\n"));
-    assert_eq!(made.image.source.command(), "kinhin image prepare --docker");
+    assert_eq!(
+        made.image.source.command("i"),
+        "kinhin image prepare --docker --target i"
+    );
     assert!(RecipeDocument::of(&made.recipe).is_ok());
 
     let pin = format!("docker: {{image: kinhin-ci, base_image: 'ubuntu:24.04@{DIGEST}'}}\n");

@@ -32,16 +32,16 @@ pub enum RecipeSource {
 }
 
 impl RecipeSource {
-    /// The command that makes the image, for a message.
+    /// The command that makes its `image`, for a message.
     #[must_use]
-    pub fn command(&self) -> String {
+    pub fn command(&self, image: &str) -> String {
         let command = "kinhin image prepare";
         match self {
             Self::MainTart => command.to_owned(),
             Self::Tart(name) => format!("{command} --image {name}"),
-            Self::Container { pool: None } => format!("{command} --container"),
+            Self::Container { pool: None } => format!("{command} --container --target {image}"),
             Self::Container { pool: Some(name) } => format!("{command} --container --pool {name}"),
-            Self::Docker => format!("{command} --docker"),
+            Self::Docker => format!("{command} --docker --target {image}"),
         }
     }
 }
@@ -270,7 +270,7 @@ impl RecipeSources<'_> {
                 "{} was built with other toolchains than the config lists now, so it isn't what the recipe describes. \
                  Build it again with: {}",
                 parts.name,
-                parts.source.command()
+                parts.source.command(&parts.name)
             )
         });
         let (script, text) = parts.script.unzip();

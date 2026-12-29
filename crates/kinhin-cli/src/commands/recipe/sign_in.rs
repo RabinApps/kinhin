@@ -103,9 +103,8 @@ pub(super) async fn log_out(
 ) -> Result<(), Failure> {
     let server = server(site.server.as_deref())?;
     let relay = relay(site, &server)?;
-    let still = |error| Failure::new(format!("the token is still stored: {error}"), AUTH);
-    let stored = workshop.recipe_token(&server).await.map_err(still)?;
-    workshop.remove_recipe_token(&server).await.map_err(still)?;
+    let stored = workshop.take_recipe_token(&server).await;
+    let stored = stored.map_err(|error| Failure::new(format!("the token is still stored: {error}"), AUTH))?;
     let origin = server.origin();
     match stored {
         None => output.print(&format!("no token was stored for {origin}")),

@@ -30,7 +30,7 @@ pub(super) async fn run(
     if writes {
         output.print("done");
     }
-    let command = plan.source.command();
+    let command = plan.command();
     if let EntryChange::ByHand(text) = &plan.config {
         output.print(&format!(
             "kinhin can't add this image to {} without changing something else in it.",
@@ -46,7 +46,7 @@ pub(super) async fn run(
         output.print(&format!("then build the image with: {command}"));
     } else if asked.build {
         output.print(&format!("building: {command}"));
-        make(workshop, order(&plan.source), cancel, output).await?;
+        make(workshop, order(plan), cancel, output).await?;
     } else {
         output.print(&format!("build the image with: {command}"));
     }
@@ -112,17 +112,21 @@ fn effects(plan: &RecipePlan) -> Vec<String> {
     lines
 }
 
-/// What `kinhin image prepare` is asked for to make the image of `source`.
-fn order(source: &RecipeSource) -> Prepare {
+/// [`RecipePlan::command`] without the words.
+fn order(plan: RecipePlan) -> Prepare {
     let mut order = Prepare::default();
-    match source {
+    match plan.source {
         RecipeSource::MainTart => {}
-        RecipeSource::Tart(name) => order.image = Some(name.clone()),
+        RecipeSource::Tart(name) => order.image = Some(name),
         RecipeSource::Container { pool } => {
             order.apple.container = true;
-            order.apple.pool.clone_from(pool);
+            order.target = plan.image.filter(|_| pool.is_none());
+            order.apple.pool = pool;
         }
-        RecipeSource::Docker => order.docker = true,
+        RecipeSource::Docker => {
+            order.docker = true;
+            order.target = plan.image;
+        }
     }
     order
 }

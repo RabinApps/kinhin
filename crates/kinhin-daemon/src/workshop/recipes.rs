@@ -137,6 +137,12 @@ impl RecipePlan {
         !self.edits.is_empty() || self.script_change().is_some_and(|change| change != ScriptChange::Keep)
     }
 
+    /// The command that makes the image once the config has it, for a message.
+    #[must_use]
+    pub fn command(&self) -> String {
+        self.source.command(self.image.as_deref().unwrap_or_default())
+    }
+
     fn script_change(&self) -> Option<ScriptChange> {
         self.script.as_ref().map(|(_, change)| *change)
     }
@@ -246,13 +252,16 @@ impl Workshop {
         .await
     }
 
-    /// Removes the token for `server`.
+    /// Removes the token for `server` and returns it, if there was one.
     ///
     /// # Errors
     /// When it may still be there.
-    pub async fn remove_recipe_token(&self, server: &ProServer) -> Result<(), RecipeTrouble> {
-        self.with_pro_account(server, |store, account| store.delete(account))
-            .await
+    pub async fn take_recipe_token(&self, server: &ProServer) -> Result<Option<Secret<String>>, RecipeTrouble> {
+        self.with_pro_account(server, |store, account| {
+            let token = store.get(account)?;
+            store.delete(account).map(|()| token)
+        })
+        .await
     }
 
     async fn with_pro_account<T: Send + 'static>(

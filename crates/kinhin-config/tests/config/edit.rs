@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use kinhin_config::{AlertEventKind, Config, Edit, EntryList, NewSize, Setting, Values, edit, resize};
-use kinhin_domain::RuntimeId;
+use kinhin_domain::{ReleaseSettings, RuntimeId, ToolchainsConfig};
 
 use given::{flag, list, number, shares, text};
 
@@ -909,4 +909,56 @@ fn an_edit_that_would_change_something_else_is_refused() {
                         directly";
         assert_eq!(error(&file, change), format!("{place}{expected}"), "{file}");
     }
+}
+
+#[test]
+fn toolchains_are_written_whole() {
+    let release = |checksum: Option<&str>| ReleaseSettings {
+        checksum: checksum.map(str::to_owned),
+        repository: Some("acme/trimtest".to_owned()),
+        base_url: None,
+    };
+    let checksum = format!("sha256:{}", "a".repeat(64));
+    let tools = ToolchainsConfig {
+        specs: Some(texts(&["node@22", "trimtest@v1.2.3"])),
+        brew: Some(texts(&["swiftlint"])),
+        stacks: None,
+        releases: Some(BTreeMap::from([("trimtest".to_owned(), release(Some(&checksum)))])),
+    };
+    let whole = |tools: &ToolchainsConfig| Some(Setting::Toolchains(tools.clone()));
+    let result = edited(
+        MINIMAL,
+        &[Edit::Set(values(&[
+            ("toolchains", whole(&tools)),
+            ("docker.enabled", flag(true)),
+            ("docker.image", text("i")),
+            ("docker.toolchains", whole(&tools)),
+            ("docker.provision_script", text("/s.sh")),
+        ]))],
+    );
+    let read = config(&result);
+    let docker = read.docker.unwrap();
+    assert_eq!(docker.toolchains.as_ref(), Some(&tools));
+    assert_eq!(docker.provision_script.as_deref(), Some("/s.sh"));
+    // A pool without any does not take those of its section.
+    let none = update(
+        EntryList::ContainerPools,
+        "gpu",
+        &[("toolchains", whole(&ToolchainsConfig::default()))],
+    );
+    let result = edited(POOLS, &[none]);
+    let pools = config(&result).container.unwrap().named_pools;
+    let gpu = pools.iter().find(|pool| pool.name.as_deref() == Some("gpu")).unwrap();
+    assert_eq!(gpu.toolchains, Some(ToolchainsConfig::default()));
+    let wrong = set("toolchains", text("node"));
+    assert_eq!(error(MINIMAL, wrong), "toolchains must be toolchains");
+}
+
+#[test]
+fn docker_in_the_section_keeps_its_options() {
+    let section = "container:\n  image: i\n  docker: {cache: false} # mine\n";
+    let config = format!("{MINIMAL}{section}");
+    assert_eq!(edited(&config, &[set("container.docker", flag(true))]), config);
+    let off = edited(&config, &[set("container.docker", flag(false))]);
+    assert!(off.contains("  docker: false # mine\n"), "{off}");
 }

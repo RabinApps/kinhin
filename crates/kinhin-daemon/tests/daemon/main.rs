@@ -20,6 +20,7 @@ mod isolation;
 mod jobs;
 mod machine;
 mod pulled;
+mod recipes;
 mod reload;
 mod reset;
 mod runtimes;
