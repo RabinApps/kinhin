@@ -21,7 +21,8 @@ enum IssueCommand {
         }
     }
 
-    private static func open(_ url: URL) -> Bool {
+    /// Shows `url` in the default browser; false when there is none to hand it to.
+    static func open(_ url: URL) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         process.arguments = [url.absoluteString]

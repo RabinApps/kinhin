@@ -1321,6 +1321,7 @@ enum CommandCatalog {
                 command: .version,
                 group: .other,
                 summary: "Print the version"),
+            recipe,
             CommandSpec(
                 name: "keychain-verify",
                 aliases: ["--keychain-verify"],
