@@ -473,6 +473,16 @@ async fn the_config_can_change_after_the_script_was_written() {
     assert_eq!((text(&world), script.exists()), (text_after, false));
 }
 
+#[tokio::test]
+async fn a_folder_in_the_place_of_the_script_stays() {
+    let world = on_mac(BASE);
+    let file = script_file(&world, "docker/ci.sh");
+    std::fs::create_dir_all(&file).unwrap();
+    let why = problem(&world, &docker(Some("echo hi\n")), "ci").await;
+    assert!(why.contains("is not a plain file"), "{why}");
+    assert!(file.is_dir());
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_link_in_the_place_of_the_script_is_not_followed() {
