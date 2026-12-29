@@ -102,7 +102,8 @@ impl State {
         if self.is_down {
             return fails("Cannot connect to the daemon");
         }
-        let is_docker = command.program.ends_with("docker");
+        // On Windows it is `docker.exe`.
+        let is_docker = command.program.file_stem().is_some_and(|name| name == "docker");
         let last = words.last().unwrap();
         match words[0].as_str() {
             "ls" => says(""),

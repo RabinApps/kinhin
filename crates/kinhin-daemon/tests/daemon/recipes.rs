@@ -5,11 +5,8 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use kinhin_config::Config;
-use kinhin_core::paths::Platform;
 use kinhin_daemon::{EntryChange, RecipePlace, RecipePlan, RecipeTrouble, ScriptChange, Workshop};
-use kinhin_domain::{
-    CategorizedError, ErrorCategory, HostArch, HostFacts, HostOs, LinuxPlatform, Secret, ToolchainsConfig,
-};
+use kinhin_domain::{CategorizedError, ErrorCategory, HostArch, HostFacts, HostOs, LinuxPlatform, ToolchainsConfig};
 use kinhin_features::recipes::{
     ProServer, Recipe, RecipeBase, RecipeClient, RecipeError, RecipeGuest, RecipeRuntime, RecipeSource,
 };
@@ -490,8 +487,13 @@ async fn a_link_in_the_place_of_the_script_is_not_followed() {
     assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
 }
 
+/// In the token file of Linux.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_token_is_kept_for_each_server() {
+    use kinhin_core::paths::Platform;
+    use kinhin_domain::Secret;
+
     let mut world = World::empty();
     world.environment.clear();
     world.platform = Platform::Linux;
