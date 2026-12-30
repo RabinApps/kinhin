@@ -56,12 +56,16 @@ impl Workshop {
             Err(RecipeTrouble::Setup(SetupError::NoConfig(_))) => (Vec::new(), None),
             Err(error) => (Vec::new(), Some(error)),
         };
+        let drafts = locals.iter().filter_map(|local| local.draft.as_ref().ok());
+        let here: Vec<_> = drafts
+            .map(|(draft, hash)| (draft.recipe.runtime.as_str(), hash.clone()))
+            .collect();
         let mut images = Vec::new();
         for local in locals {
             let link = self.link(&local, &known).await;
             images.push(on_the_wire(local, link));
         }
-        let recipes = known.recipes.iter().map(|recipe| self.shelved(recipe, &images));
+        let recipes = known.recipes.iter().map(|recipe| self.shelved(recipe, &images, &here));
         let recipes = recipes.collect();
         let is_out = |error: &RecipeTrouble| is_signed_out(error.category());
         Ok(LibraryReply {
@@ -119,13 +123,22 @@ impl Workshop {
         .await
     }
 
-    /// The recipe that says the same as `local`, else the one with its name.
+    /// The recipe that says the same as `local`, else the one with its name. When more than one says the same, it is the one
+    /// that this machine saved or used.
     async fn link(&self, local: &Local, known: &Known) -> Option<Link> {
         let (draft, hash) = local.draft.as_ref().ok()?;
         let (client, workspace) = (known.client.as_ref()?, known.workspace.as_deref()?);
         let runtime = draft.recipe.runtime.as_str();
         let mut alike = known.recipes.iter().filter(|recipe| recipe.runtime == runtime);
-        if let Some(same) = alike.clone().find(|recipe| recipe.sha256 == *hash) {
+        let same: Vec<_> = alike.clone().filter(|recipe| recipe.sha256 == *hash).collect();
+        let mut chosen = same.first();
+        for recipe in &same {
+            if self.seen_recipe(place(client, workspace, &recipe.name)).await > 0 {
+                chosen = Some(recipe);
+                break;
+            }
+        }
+        if let Some(same) = chosen {
             return Some(Link {
                 recipe: same.name.clone(),
                 state: LibraryRecipeState::Current,
@@ -150,10 +163,23 @@ impl Workshop {
         })
     }
 
-    fn shelved(&self, recipe: &RecipeSummary, images: &[LibraryLocalImage]) -> LibraryRecipe {
+    /// `here` has the runtime and the hash of every image on this machine: more than one recipe can say what an image says,
+    /// and the image names only one of them.
+    fn shelved(&self, recipe: &RecipeSummary, images: &[LibraryLocalImage], here: &[(&str, String)]) -> LibraryRecipe {
+        let version = number(recipe.latest_version);
+        let is_here = here
+            .iter()
+            .any(|(runtime, hash)| *runtime == recipe.runtime && *hash == recipe.sha256);
         let local = images
             .iter()
             .find(|image| image.recipe.as_deref() == Some(recipe.name.as_str()));
+        let (state, local_version) = if is_here {
+            (LibraryRecipeState::Current, Some(version))
+        } else {
+            local.map_or((LibraryRecipeState::Absent, None), |local| {
+                (local.state.clone(), local.version)
+            })
+        };
         let runtime = serde_json::from_value::<RecipeRuntime>(recipe.runtime.clone().into()).ok();
         let guest = LibraryGuest::from(recipe.guest.clone());
         let kind = runtime.zip(match guest {
@@ -168,14 +194,14 @@ impl Workshop {
         LibraryRecipe {
             guest,
             image: recipe.image.clone().map(content::image),
-            local_version: local.and_then(|local| local.version),
+            local_version,
             name: recipe.name.clone(),
             problem,
             runtime: runtime.map_or_else(|| RuntimeId::from(visible(&recipe.runtime)), content::runtime),
             saved_at: content::date(recipe.updated_at.clone()),
             saved_by: visible(&recipe.updated_by),
-            state: local.map_or(LibraryRecipeState::Absent, |local| local.state.clone()),
-            version: number(recipe.latest_version),
+            state,
+            version,
         }
     }
 }

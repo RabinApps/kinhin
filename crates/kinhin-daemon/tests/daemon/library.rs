@@ -278,6 +278,33 @@ async fn an_image_is_compared_with_the_library() {
 }
 
 #[tokio::test]
+async fn two_recipes_that_say_the_same_are_both_here() {
+    let service = Service::start().await;
+    let world = linux(&service, &docker_config("")).await;
+    let daemon = world.start().await;
+    let client = &daemon.client;
+    assert_eq!(done(client, save(&json!({}))).await.state, MachineJobState::Succeeded);
+    // Somebody else has the same recipe, under a name that is listed first.
+    service.put("a-copy", &service.document("ci"));
+
+    let found = library(client).await;
+    let recipes = found.recipes.iter();
+    let recipes: Vec<_> = recipes
+        .map(|recipe| (recipe.name.as_str(), &recipe.state, recipe.local_version))
+        .collect();
+    let current = &LibraryRecipeState::Current;
+    assert_eq!(recipes, [("a-copy", current, Some(1)), ("ci", current, Some(1))]);
+    // The image is the one that this machine saved.
+    assert_eq!(found.images[0].recipe.as_deref(), Some("ci"));
+
+    let gone = json!({"name": "ci", "workspace": WORKSPACE});
+    client.command_with(RpcMethod::LibraryDelete, &gone).await.unwrap();
+    let image = &library(client).await.images[0];
+    assert_eq!((image.recipe.as_deref(), &image.state), (Some("a-copy"), current));
+    daemon.end().await.unwrap();
+}
+
+#[tokio::test]
 async fn the_library_says_who_and_what_is_in_it() {
     let service = Service::start().await;
     let other = "11111111-8a55-4c6e-9d0a-0d8f5b1f2a11";
