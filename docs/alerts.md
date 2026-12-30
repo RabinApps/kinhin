@@ -51,7 +51,7 @@ dead endpoint never holds back another.
 | Event type      | Raised when                                                                  | Severity |
 | --------------- | ---------------------------------------------------------------------------- | -------- |
 | `disk`          | free disk is too low for the next instance plus the reserve                  | critical |
-| `credentials`   | a forge token is rejected or expired                                         | critical |
+| `credentials`   | a forge token is missing or cannot be read (one alert per account)           | critical |
 | `queue`         | a forge's queue cannot be read (one alert per account)                        | critical |
 | `spawn-backoff` | spawning keeps failing and the engine is backing off                          | warning  |
 | `orphans`       | leftover VMs or containers of this fleet were found and are being swept      | warning  |

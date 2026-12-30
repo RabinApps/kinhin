@@ -20,17 +20,17 @@ extension FleetEngine {
     /// Reads a token from the Keychain. When there is none, the reason goes to
     /// the log and `lastError`: `missing` for a token that was never stored, the
     /// Keychain's own error when it could not be read (a locked keychain must
-    /// not read as "run kinhin auth set").
-    func storedToken(missing: String, load: () throws -> String?) async -> String? {
+    /// not read as "run kinhin auth set"). `attach` clears it: the account has a token then.
+    func storedToken(account: String, missing: String, load: () throws -> String?) async -> String? {
         let message: String
         do {
             if let token = try load() { return token }
             message = missing
         } catch {
-            message = error.localizedDescription
+            message = "account '\(account)': \(error.localizedDescription)"
         }
         Log.error("engine", message)
-        await statusBox.modify { $0.setAlert("credentials", message) }
+        await statusBox.modify { $0.setAlert("credentials:\(account)", message) }
         return nil
     }
 

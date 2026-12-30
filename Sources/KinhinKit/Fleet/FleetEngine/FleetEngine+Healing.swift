@@ -80,7 +80,10 @@ extension FleetEngine: HealingActions {
         let source = alert.source
         let message = alert.message
         if source == "disk" { return HealingSignal(kind: .diskPressure, detail: message) }
-        if source == "credentials" { return HealingSignal(kind: .credentials, detail: message) }
+        if source.hasPrefix("credentials:") {
+            return HealingSignal(
+                kind: .credentials, subject: String(source.dropFirst("credentials:".count)), detail: message)
+        }
         if source == "reconcile" { return HealingSignal(kind: .reconcileFailing, detail: message) }
         if source.hasPrefix("account:") {
             let account = String(source.dropFirst("account:".count))
