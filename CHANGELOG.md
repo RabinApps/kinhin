@@ -131,6 +131,7 @@
 
 **Fixed**
 
+- Cleaning a sandbox user after a task no longer runs out of time when the task left very many folders. The clean-up unlocked every folder on its own before it deleted anything, so it hit its five-minute limit each time and the user stayed out of use. It now deletes first and unlocks only what is left.
 - A slow or broken Tart is no longer reported as killed by Gatekeeper. When `tart --version` failed for any reason, kinhin searched the macOS log for signs of a kill and found its own search there, so `kinhin doctor`, the setup checklist and the Runtimes page told people to reinstall a healthy Tart. A launch that runs out of time is now its own state (`timedOut` in `kinhin doctor --json`), with no reinstall advice.
 - A starting daemon no longer takes over, and then deletes, a container or VM that kinhin did not create but whose name starts with `kinhin-`, such as a Gitea server in a container called `kinhin-gitea`. Without a record of an instance, it now takes over only names of the form kinhin generates (`kinhin-<time>-<hex>`).
 - The Stop Fleet action in Shortcuts now says that it cancels running jobs. Its description said that they finish first.

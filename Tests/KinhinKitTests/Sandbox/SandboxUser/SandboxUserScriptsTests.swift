@@ -90,6 +90,26 @@ final class SandboxUserScriptsTests: XCTestCase {
             let mode = try manager.attributesOfItem(atPath: kept.path)[.posixPermissions] as? Int
             XCTAssertEqual(mode, 0o400, "the link's target keeps its mode")
         }
+
+        /// Unlocking takes three processes per folder, so a home with very many folders was never emptied in time.
+        /// The time limit here is far below what that takes, and far above what deleting does.
+        func testManyFoldersAreRemovedWithoutUnlockingEachOne() async throws {
+            let home = root.appendingPathComponent("many", isDirectory: true)
+            // Half of them read-only, as Go's module cache leaves its folders.
+            let made = try await bash(
+                """
+                set -e
+                for i in $(/usr/bin/jot 100); do /bin/mkdir -p '\(home.path)'/$i/{1..100}; done
+                /usr/bin/touch '\(home.path)'/{1..50}/{1..100}/file
+                /bin/chmod 555 '\(home.path)'/{1..50}/{1..100}
+                """)
+            XCTAssertTrue(made.succeeded, made.stderr)
+            let start = ContinuousClock.now
+            let result = try await bash(SandboxUserScripts.emptyLines(home.path).joined(separator: "\n"))
+            XCTAssertTrue(result.succeeded, result.stderr)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: home.path), [])
+            XCTAssertLessThan(ContinuousClock.now - start, .seconds(20))
+        }
     #endif
 
     /// The run script, as the current user with a scratch home: it must write every value byte for byte and start
