@@ -67,6 +67,8 @@ extension FleetEngine {
     /// config rebuild must never do.
     public func detachKeepingInstances() async {
         runState.withLock { $0.running = false }
+        // An attempt to start may be under way; it launches nothing once `running` is false.
+        await drain([cancelStartRetry()].compactMap { $0 }, timeout: lifecycleDrainTimeout)
         healing.stopLoop()
         stopAlerting()
         cachePruneTask?.cancel()
@@ -128,7 +130,7 @@ extension FleetEngine {
     ///   2. detach and drain this engine,
     ///   3. only then let the replacement recover and start reconciling.
     /// A new config that would end an instance is refused, before this engine is detached whenever that shows by then.
-    /// A stopped fleet stays stopped, and a paused one stays paused.
+    /// A stopped fleet stays stopped, a paused one stays paused, and one still trying to start goes on trying.
     /// Callers must serialize hand-overs (the daemon's `EngineRef` gate).
     public func handOver(to replacement: FleetEngine) async -> HandOverResult {
         if let reason = reloadRefusal(for: replacement.config) { return .refused(reason) }
@@ -150,6 +152,7 @@ extension FleetEngine {
                 return .refused(reason)
             }
         }
+        let startIsDue = startRetry.withLock { $0 != nil }
         await detachKeepingInstances()
         // A pass that was still spawning while this engine detached can have added one more.
         if wasRunning, let reason = reloadRefusal(for: replacement.config) {
@@ -164,6 +167,8 @@ extension FleetEngine {
             if wasPaused { await replacement.setPaused(true) }
         } else {
             replacement.runState.withLock { $0.stopped = stopped }
+            // This fleet was still trying to start. The new config may be what it needed, so try at once.
+            if startIsDue, !stopped { replacement.scheduleStartRetry(after: .zero) }
         }
         return .handedOver(wasRunning: wasRunning, wasPaused: wasPaused)
     }
