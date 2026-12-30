@@ -135,7 +135,9 @@ public struct DefaultTaskExecutor: TaskExecutor {
     public func sweepLeftovers() async {
         if let workRoot { TaskSecretFiles.sweep(workRoot) }
         await (virtualMachine as? VMTaskExecutor)?.sweepLeftovers()
-        await (sandboxUser as? SandboxUserTaskExecutor)?.sweepLeftovers()
+        // The pool may hold what an earlier version's run left, also when runs now get a user of their own.
+        let pool = (sandboxUser as? EphemeralUserTaskExecutor)?.pool ?? sandboxUser as? SandboxUserTaskExecutor
+        await pool?.sweepLeftovers()
     }
 
     public func start(_ request: TaskExecutionRequest) async throws -> any TaskExecution {

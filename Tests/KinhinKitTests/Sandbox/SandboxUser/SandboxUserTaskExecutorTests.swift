@@ -184,6 +184,22 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         XCTAssertFalse(SandboxUserSlot.isDirty(accounts[1]))
     }
 
+    /// What the daemon runs. Its runs get a user of their own now, but the pool can still hold what a run of an earlier
+    /// version left.
+    func testTheDaemonsSweepCleansThePoolWhicheverUsersItsRunsGet() async throws {
+        try pool.install(users: 1)
+        let account = try XCTUnwrap(pool.accounts.first)
+        let ephemeral = EphemeralUserTaskExecutor(
+            pool: executor(), provisioner: EphemeralUserProvisioner(shell: shell))
+        for sandboxUser: any TaskExecutor in [executor(), ephemeral] {
+            try Data(SandboxUserSlot.dirtyMarker.utf8).write(to: URL(fileURLWithPath: account.lockFile))
+            let other = HostTaskExecutor(shell: shell)
+            await DefaultTaskExecutor(host: other, sandbox: other, sandboxUser: sandboxUser, virtualMachine: other)
+                .sweepLeftovers()
+            XCTAssertFalse(SandboxUserSlot.isDirty(account), "\(type(of: sandboxUser))")
+        }
+    }
+
     func testASweepLeavesAUserARunHolds() async throws {
         try pool.install(users: 1)
         let execution = try await executor().start(request())
