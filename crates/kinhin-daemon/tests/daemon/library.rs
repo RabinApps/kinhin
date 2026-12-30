@@ -807,13 +807,14 @@ async fn a_recipe_for_tart_adds_an_image() {
     let service = Service::start().await;
     service.put("ci", &recipe("tart", "macos", &json!({"labels": ["xcode"]})));
     let world = machine(HostOs::MacOs, &service, "runtimes: {default: tart}\n");
-    with_docker(&world);
+    // Its images are made by a machine that is no Mac, also when this test runs on one.
+    docker(&world, None);
     sign_in(&world).await;
     let daemon = world.start().await;
     let client = &daemon.client;
     let now = plan(client, &json!({})).await;
     assert_eq!((&now.config, now.image.as_str()), (&LibraryChange::Add, "ci"));
-    // It is set up, and this Mac has no Tart to make the image with.
+    // It is set up, and there is no Tart to make the image with.
     let ended = done(client, using(&now, &json!({"build": true}))).await;
     assert_eq!(ended.library.unwrap().phase, Some(LibraryPhase::Building));
     let why = ended.problem.unwrap();
