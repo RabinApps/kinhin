@@ -71,7 +71,7 @@ void _check(KeyKind kind, String key, Object value) {
     KeyKind.address => value is String && value.trim().isNotEmpty,
     KeyKind.texts || KeyKind.words || KeyKind.labels => value is List<String>,
     KeyKind.shares => value is Map<String, double>,
-    KeyKind.section => false,
+    KeyKind.toolchains || KeyKind.section => false,
   };
   if (!fits) throw DaemonRefused('$key must be ${kind.expected}');
   if (value case final List<String> labels when kind == KeyKind.labels && labels.isEmpty) {

@@ -29,6 +29,9 @@ enum KeyKind {
   /// Shares by name.
   shares('shares'),
 
+  /// All tools of a runtime or an image. A recipe of the library sets them; an edit that the app sends cannot.
+  toolchains('toolchains'),
+
   /// A whole section, which can only be removed.
   section('removed or changed key by key');
 
@@ -39,6 +42,7 @@ enum KeyKind {
 }
 
 const _toolchains = {
+  'toolchains': KeyKind.toolchains,
   'toolchains.specs': KeyKind.texts,
   'toolchains.brew': KeyKind.texts,
   'toolchains.stacks': KeyKind.texts,
@@ -77,6 +81,9 @@ const Map<ConfigList?, Map<String, KeyKind>> editableKeys = {
     'container.memory_gb': KeyKind.number,
     'container.min_idle': KeyKind.number,
     'container.labels': KeyKind.labels,
+    'container.docker': KeyKind.flag,
+    'container.provision_script': KeyKind.text,
+    'container.toolchains': KeyKind.toolchains,
     'container.toolchains.specs': KeyKind.texts,
     'container.toolchains.brew': KeyKind.texts,
     'container.toolchains.stacks': KeyKind.texts,
@@ -89,6 +96,8 @@ const Map<ConfigList?, Map<String, KeyKind>> editableKeys = {
     'docker.memory_gb': KeyKind.number,
     'docker.min_idle': KeyKind.number,
     'docker.max_slots': KeyKind.number,
+    'docker.provision_script': KeyKind.text,
+    'docker.toolchains': KeyKind.toolchains,
     'docker.toolchains.specs': KeyKind.texts,
     'docker.toolchains.brew': KeyKind.texts,
     'docker.toolchains.stacks': KeyKind.texts,

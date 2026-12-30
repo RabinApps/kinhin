@@ -1,6 +1,6 @@
 //! `recipe` from the command line down to the requests, against a service of its own. `RecipeCommandTests`
 
-use std::io::{BufReader, Cursor, Read as _};
+use std::path::PathBuf;
 
 use kinhin_core::paths::Platform;
 use kinhin_domain::{HostArch, HostFacts, HostOs, OsVersion};
@@ -10,7 +10,6 @@ use tokio::sync::mpsc::unbounded_channel;
 use wiremock::matchers::{header, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use crate::update::Interrupted;
 use crate::world::{Outcome, World};
 use service::{Service, TOKEN, WORKSPACE};
 
@@ -114,7 +113,8 @@ async fn a_recipe_saved_on_one_machine_is_set_up_on_another() {
     second.is_interactive = true;
     second.answers = "y\n".to_owned();
     let used = printed(&second, &service, &["use", "xcode", "--as", "mac"]).await;
-    let script = second.support().join("state/recipes/tart/mac.sh");
+    let script = ["state", "recipes", "tart", "mac.sh"];
+    let script = second.support().join(PathBuf::from_iter(script));
     let expected = format!(
         "xcode, version 1, saved by Sam on 2026-12-27 21:00 UTC\nmakes:      a macOS image for Tart\nbase:       \
          ghcr.io/cirruslabs/macos-tahoe-xcode:latest\ndigest:     {DIGEST}\nlabels:     xcode\nscript:     2 line(s), run \
@@ -487,11 +487,9 @@ async fn the_variable_goes_only_to_the_public_service_or_this_machine() {
     assert_eq!(run(&world, &service, &["list"]).await.code, 5);
 }
 
-/// A machine whose store of tokens is the file of a system without a Keychain.
-pub fn with_file_store(service: &Service) -> World {
+/// A machine that nobody signed in on. Its store of tokens is the environment, which every system has.
+pub fn signed_out(service: &Service) -> World {
     let mut world = mac("");
-    world.platform = Platform::Linux;
-    world.environment.remove(std::ffi::OsStr::new("KINHIN_TOKEN_STORE"));
     world.environment.remove(std::ffi::OsStr::new("KINHIN_PRO_TOKEN"));
     service.take_asked();
     world
@@ -521,7 +519,7 @@ async fn a_browser_signs_in_and_out() {
     answers(&relay, "device/code", &[(200, code(&page))]).await;
     let token = json!({ "access_token": TOKEN, "token_type": "Bearer", "expires_in": 604_800 });
     answers(&relay, "device/token", &[(200, token)]).await;
-    let world = with_file_store(&service);
+    let world = signed_out(&service);
     let relay_address = relay.uri();
     let signed_in = printed(&world, &service, &["login", "--relay", &relay_address]).await;
     let expected = format!(
@@ -573,7 +571,7 @@ async fn a_mac_opens_the_page_for_the_person_in_front_of_it() {
 #[tokio::test]
 async fn a_token_is_piped_in_and_checked_first() {
     let service = Service::start().await;
-    let mut world = with_file_store(&service);
+    let mut world = signed_out(&service);
     world.answers = format!("{TOKEN}\n");
     service.set_workspaces(Vec::new());
     let signed_in = printed(&world, &service, &["login", "--token-stdin"]).await;
@@ -626,17 +624,25 @@ async fn another_server_needs_its_own_relay() {
 #[tokio::test]
 async fn it_does_not_start_when_it_could_not_be_interrupted() {
     let service = Service::start().await;
-    let mut world = with_file_store(&service);
+    let mut world = signed_out(&service);
     world.is_deaf = true;
     let deaf = run(&world, &service, &["list"]).await;
     assert!(deaf.stderr.contains("cannot listen for signals"), "{deaf:?}");
     assert_eq!(service.take_asked(), Vec::<String>::new());
 }
 
+/// Only the token file of Linux can be encrypted.
+#[cfg(unix)]
 #[tokio::test]
 async fn an_interrupt_at_the_question_about_encryption_stores_nothing() {
+    use std::io::{BufReader, Cursor, Read as _};
+
+    use crate::update::Interrupted;
+
     let service = Service::start().await;
-    let mut world = with_file_store(&service);
+    let mut world = signed_out(&service);
+    world.platform = Platform::Linux;
+    world.environment.remove(std::ffi::OsStr::new("KINHIN_TOKEN_STORE"));
     world.is_interactive = true;
     let (interrupt, interrupts) = unbounded_channel();
     let (_open, is_open) = std::sync::mpsc::channel();
@@ -653,7 +659,7 @@ async fn an_interrupt_at_the_question_about_encryption_stores_nothing() {
 #[tokio::test]
 async fn an_address_or_a_token_with_a_mistake_changes_nothing() {
     let service = Service::start().await;
-    let mut world = with_file_store(&service);
+    let mut world = signed_out(&service);
     let address = service.address();
     for arguments in [
         &["list", "--server", "ftp://a"][..],
@@ -677,23 +683,22 @@ async fn an_address_or_a_token_with_a_mistake_changes_nothing() {
 #[tokio::test]
 async fn a_token_that_cannot_be_stored_or_removed_is_said() {
     let service = Service::start().await;
-    let mut world = with_file_store(&service);
+    let mut world = signed_out(&service);
     world.answers = format!("{TOKEN}\n");
-    printed(&world, &service, &["login", "--token-stdin"]).await;
-    // Beside it is its lock, which a folder may list first.
-    let tokens = world.support().join("tokens-com.kinhin.runner.json");
-    std::fs::remove_file(&tokens).unwrap();
-    std::fs::create_dir(&tokens).unwrap();
-    for (arguments, why) in [
+    // A debug build opens no Keychain, and no other system has one.
+    world.platform = Platform::MacOs;
+    world.environment.remove(std::ffi::OsStr::new("KINHIN_TOKEN_STORE"));
+    for (arguments, code, why) in [
         (
             &["login", "--token-stdin"][..],
+            5,
             "the sign-in works but could not be stored: ",
         ),
-        (&["logout"], "the token is still stored: "),
-        (&["list"], "couldn't read the "),
+        (&["logout"], 5, "the token is still stored: "),
+        (&["list"], 1, "cannot keep tokens"),
     ] {
         let failed = run(&world, &service, arguments).await;
-        assert_eq!(failed.code, 5, "{failed:?}");
+        assert_eq!(failed.code, code, "{failed:?}");
         assert!(failed.stderr.contains(why), "{failed:?}");
     }
 }
@@ -703,7 +708,7 @@ async fn signing_out_forgets_the_token_whatever_the_relay_says() {
     let service = Service::start().await;
     let relay = MockServer::start().await;
     answers(&relay, "site/sign-out", &[(401, json!({})), (500, json!({}))]).await;
-    let mut world = with_file_store(&service);
+    let mut world = signed_out(&service);
     world.answers = format!("{TOKEN}\n");
     let relay_address = relay.uri();
     for why in ["didn't know this token as a sign-in", "stays valid until it runs out: "] {

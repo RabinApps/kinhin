@@ -34,7 +34,7 @@ void main() {
   test('the keys and their kinds are those of the daemon', () {
     final source = File('../crates/kinhin-config/src/edit/keys.rs').readAsStringSync();
     final toolchains = _keysOf(source, 'TOOLCHAINS');
-    expect(toolchains, hasLength(3));
+    expect(toolchains, hasLength(4));
     const names = {
       null: 'SETTINGS',
       ConfigList.accounts: 'ACCOUNT',

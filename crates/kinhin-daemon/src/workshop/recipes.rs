@@ -281,8 +281,8 @@ impl Workshop {
     /// When it may still be there.
     pub async fn take_recipe_token(&self, server: &ProServer) -> Result<Option<Secret<String>>, RecipeTrouble> {
         self.with_pro_account(server, |store, account| {
-            let token = store.get(account)?;
-            store.delete(account).map(|()| token)
+            let token = store.get(account);
+            token.and_then(|token| store.delete(account).map(|()| token))
         })
         .await
     }
