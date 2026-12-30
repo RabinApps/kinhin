@@ -12,6 +12,7 @@ use std::task::Poll;
 use async_trait::async_trait;
 use kinhin_cli::{EndRequest, Executable, Process, ToolHost};
 use kinhin_core::clock::{Clock, SystemClock};
+use kinhin_core::credentials::SessionTokens;
 use kinhin_core::paths::Platform;
 use kinhin_core::redact::LogRedactor;
 use kinhin_core::update::ReleaseSource;
@@ -178,6 +179,8 @@ pub struct World {
     pub interrupts: Arc<Mutex<Option<UnboundedReceiver<()>>>>,
     pub is_deaf: bool,
     pub platform: Platform,
+    /// What the commands save while the environment is the store. The next one finds it.
+    pub session: SessionTokens,
     pub build: BuildKind,
     pub executable: Executable,
     pub runner: Arc<FakeRunner>,
@@ -215,6 +218,7 @@ impl World {
             interrupts: Arc::default(),
             is_deaf: false,
             platform: Platform::CURRENT,
+            session: SessionTokens::default(),
             build: BuildKind::CURRENT,
             executable: Arc::new(|| Ok("/usr/local/bin/kinhin".into())),
             runner: Arc::new(FakeRunner::new()),
@@ -332,6 +336,7 @@ impl World {
                 })
             },
             platform: self.platform,
+            session: self.session.clone(),
             build: self.build,
             executable: self.executable.clone(),
             runner: self.runner.clone(),

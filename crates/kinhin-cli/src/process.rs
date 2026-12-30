@@ -122,6 +122,8 @@ pub struct Process {
     pub hide_input: Box<dyn Fn() -> Option<Hidden> + Send + Sync>,
     /// The system.
     pub platform: Platform,
+    /// The tokens that are saved while the environment is the store.
+    pub session: credentials::SessionTokens,
     /// How this program was built.
     pub build: BuildKind,
     /// The path of this program, without symbolic links.
@@ -171,6 +173,7 @@ impl Process {
             listen_in_terminal: Box::new(listen_in_terminal),
             hide_input: Box::new(hide_input),
             platform: Platform::CURRENT,
+            session: credentials::SessionTokens::default(),
             build: BuildKind::CURRENT,
             executable: Arc::new(executable),
             runner: Arc::new(SystemRunner::new(Reach::Process)),
@@ -207,6 +210,7 @@ impl Process {
             listen_in_terminal: self.listen_in_terminal,
             hide_input: Arc::from(self.hide_input),
             platform: self.platform,
+            session: self.session,
             build: self.build,
             executable: self.executable,
             runner: self.runner,
@@ -338,6 +342,7 @@ pub(crate) struct Machine {
     listen_in_terminal: Box<dyn Fn() -> io::Result<EndRequest> + Send + Sync>,
     pub(crate) hide_input: Arc<dyn Fn() -> Option<Hidden> + Send + Sync>,
     pub(crate) platform: Platform,
+    session: credentials::SessionTokens,
     pub(crate) build: BuildKind,
     pub(crate) executable: Executable,
     pub(crate) runner: Arc<dyn CommandRunner>,
@@ -626,11 +631,11 @@ impl Machine {
             swaps: SwapGate::default(),
         };
         let credentials = credentials::Settings {
-            session: credentials::SessionTokens::default(),
+            session: self.session,
             os: Arc::clone(&os),
             log: log.clone(),
             redactor: Arc::clone(&redactor),
-            platform: Platform::CURRENT,
+            platform: self.platform,
             support: paths.support().to_owned(),
             environment: self.environment.into_iter().collect(),
         };
