@@ -125,6 +125,8 @@ stamps the version and public key from the tag, requires the signing secrets, re
 It then uploads the files to a GitHub Release, with the notes from `scripts/release-notes.sh`, and deletes the
 workflow artifacts that carried the Linux archives between its jobs (the release has them now). The workflow
 runs in the protected `release` environment, so secrets are only reachable after a reviewer approves.
+Its `review` job wakes a Claude task that reviews the release and approves it when the review passes. It needs the
+repository secret `CLAUDE_RELEASE_REVIEW_TOKEN`; without it, or if the call fails, approve the run by hand as before.
 It needs a runner labelled `kinhin-xcode` (a Tart pool on a kinhin fleet).
 
 **Local publish** — when no `kinhin-xcode` runner is available, publish the verified local `dist/`

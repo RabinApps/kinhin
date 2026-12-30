@@ -36,6 +36,34 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # Wakes the agent that reviews a release and then approves the `release` environment, before `linux` waits for that
+  # approval. Outside the environment, because it has to run before anyone approves it. Does nothing without the
+  # repository secret CLAUDE_RELEASE_REVIEW_TOKEN, and a failure only warns: a reviewer can always approve by hand.
+  review:
+    needs: existing
+    if: startsWith(github.ref, 'refs/tags/v') && needs.existing.outputs.published != 'true'
+    runs-on: kinhin
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Ask for the release review
+        env:
+          TOKEN: ${{ secrets.CLAUDE_RELEASE_REVIEW_TOKEN }}
+          # The task's address, not a secret: the token above is what lets a call through.
+          FIRE_URL: https://api.anthropic.com/v1/claude_code/routines/trig_01THfJ2ymcLHKCHsFWV1M5AS/fire
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::CLAUDE_RELEASE_REVIEW_TOKEN is not set; approve this release by hand"
+            exit 0
+          fi
+          # Not retried: each accepted call starts another review. Only the run ID is sent, which is a number; the agent
+          # reads the tag from GitHub.
+          if ! curl -fsS --max-time 60 -o /dev/null -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $TOKEN" -H "anthropic-version: 2026-10-21" -H "Content-Type: application/json" \
+            -d "{\"text\": \"RabinApps/kinhin release run $GITHUB_RUN_ID is waiting for approval\"}"; then
+            echo "::warning::could not start the release review; approve this release by hand"
+          fi
+
   # The Linux CLI archives, one per architecture, which the release job checksums and signs with the rest.
   linux:
     needs: existing
