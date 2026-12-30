@@ -10,11 +10,21 @@ extension GitHubClient {
     /// The scope's runs with the given status, capped per poll like the jobs
     /// fan-out (`maxRunsPerPoll`).
     func runs(status: String) async throws -> [RunRef] {
-        var all = try await fetchRuns(status: status)
-        if all.count > maxRunsPerPoll {
-            all = Array(all.prefix(maxRunsPerPoll))
+        Self.sharedRuns(try await fetchRuns(status: status), limit: maxRunsPerPoll)
+    }
+
+    /// At most `limit` of `runs`, shared between their repositories: one run of each in turn, so a repository with a
+    /// long backlog cannot hide the others. What a repository does not use goes to the rest. Keeps the order.
+    static func sharedRuns(_ runs: [RunRef], limit: Int) -> [RunRef] {
+        guard runs.count > limit else { return runs }
+        var taken: [String?: Int] = [:]
+        // The place of each run within its own repository: all the first ones go before any second one.
+        let turns = runs.enumerated().map { index, run in
+            let turn = taken[run.scopedRepository, default: 0]
+            taken[run.scopedRepository] = turn + 1
+            return (turn: turn, index: index)
         }
-        return all
+        return turns.sorted { $0 < $1 }.prefix(limit).map(\.index).sorted().map { runs[$0] }
     }
 
     /// The runs that can hold an executing job: `in_progress` ones plus `queued` ones, because GitHub can report a
