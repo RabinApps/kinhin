@@ -138,6 +138,8 @@ public final class FleetEngine: Sendable {
         get { _reconcileTask.withLock { $0 } }
         set { _reconcileTask.withLock { $0 = newValue } }
     }
+    /// Tries again to start a fleet whose forges could not be reached (`FleetStartRetry.swift`); nil when none is due.
+    let startRetry = Mutex<Task<Void, Never>?>(nil)
     /// One lifecycle task per VM id (removed by the task itself on finish).
     let lifecycleTasks = Mutex<[String: Task<Void, Never>]>([:])
     /// Deletes in progress: which instances a `deleteVMRecord` is tearing down (so the retry

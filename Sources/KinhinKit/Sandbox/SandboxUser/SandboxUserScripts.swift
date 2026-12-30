@@ -29,13 +29,20 @@ enum SandboxUserScripts {
     }
 
     /// Removes what is in `directory`, leaving it. Links are removed, never followed: `-P` throughout, and `find`
-    /// without `-L`. A run may have set flags, ACLs and modes to keep a file, so those are taken off first, the
-    /// folders' before `find` goes into them.
+    /// without `-L`. What a plain delete removes goes first: a run can leave a great many folders, and unlocking them
+    /// one at a time takes longer than the whole clean-up may. A run may have set flags, ACLs and modes to keep a file,
+    /// so those are then taken off what is left: flags and modes of the whole tree at once, and last each folder's
+    /// before `find` goes into it.
     static func emptyLines(_ directory: String) -> [String] { emptyLines(word: ShellWord.singleQuoted(directory)) }
 
     /// `path` is a shell word, already quoted.
     private static func emptyLines(word path: String) -> [String] {
-        [
+        let delete = "/usr/bin/find -P \(path) -mindepth 1 -delete"
+        return [
+            "\(delete) 2>/dev/null",
+            "/usr/bin/chflags -R -P nouchg,nouappnd \(path) 2>/dev/null",
+            "/bin/chmod -R -P u+rwX \(path) 2>/dev/null",
+            "\(delete) 2>/dev/null",
             "/usr/bin/find -P \(path) -type d -exec /usr/bin/chflags nouchg,nouappnd {} \\; "
                 + "-exec /bin/chmod -N {} \\; -exec /bin/chmod u+rwx {} \\;",
             "/usr/bin/chflags -R -P nouchg,nouappnd \(path) 2>/dev/null",
@@ -43,7 +50,7 @@ enum SandboxUserScripts {
             "/usr/bin/find -P \(path) -type l -exec /bin/chmod -h u+rwx {} + -exec /bin/chmod -h -N {} + 2>/dev/null",
             "/usr/bin/find -P \(path) ! -type l -exec /bin/chmod -N {} + 2>/dev/null",
             "/bin/chmod -R -P u+rwX \(path) 2>/dev/null",
-            "/usr/bin/find -P \(path) -mindepth 1 -delete",
+            delete,
         ]
     }
 
