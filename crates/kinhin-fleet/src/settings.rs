@@ -246,9 +246,15 @@ impl Settings {
         }
     }
 
+    /// Whether each runner of an account with `isolation` gets a sandbox. A strict instance has one runner, and nothing to
+    /// keep it from.
+    pub(crate) fn is_sandboxed(&self, isolation: IsolationMode) -> bool {
+        self.guests.sandbox && isolation != IsolationMode::Strict
+    }
+
     /// The same for a new instance from `pool`.
     pub(crate) fn route(&self, isolation: IsolationPolicy, pool: &Pool) -> RepoRoute {
-        let sandbox = self.guests.sandbox && isolation.mode != IsolationMode::Strict;
+        let sandbox = self.is_sandboxed(isolation.mode);
         RepoRoute {
             runner_user_sudo: self.guests.runner_user_sudo && isolation.runner_user_sudo && !sandbox,
             runner_sandbox: sandbox,

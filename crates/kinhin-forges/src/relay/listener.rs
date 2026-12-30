@@ -429,6 +429,10 @@ impl Work {
     async fn handle(&self, item: Item, complaints: &mut Complaints) {
         match item {
             Item::Run(run) => self.accept(run),
+            Item::Refused { route_id, why } => {
+                self.warn(&format!("turned down job {route_id}: {why}"));
+                self.state().runs.refuse(route_id, why);
+            }
             Item::Paused { paused, by, message } => {
                 let usual = if paused { "paused: no new jobs" } else { "resumed" };
                 self.info(if message.is_empty() { usual } else { &message });
@@ -456,6 +460,9 @@ impl Work {
     fn accept(&self, run: Run) {
         let services = self.client.http.services();
         services.redactor.register_registration_secret(run.jit_config.expose());
+        if let Some(token) = &run.token {
+            services.redactor.register_registration_secret(token.expose());
+        }
         let facts = self.facts();
         let text = format!("job {} came for {}", run.route_id, run.pool_id);
         let is_queued = self.state().runs.accept(run, &facts, services.clock.elapsed());

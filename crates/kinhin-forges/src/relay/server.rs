@@ -1,5 +1,7 @@
 //! The Relay server of an account, and who this machine is there. `RelayCredentials` in `RelayModels.swift`.
 
+use std::net::IpAddr;
+
 use kinhin_domain::{RedactedText, Redactor, Secret};
 use reqwest::Url;
 
@@ -50,6 +52,34 @@ impl RelayServer {
         let mut url = self.0.clone();
         url.set_path(path);
         url
+    }
+}
+
+/// Whether the token of a runner may go to `address`, a Gitea or GitLab server: over https, or over plain http to this
+/// machine or a private network, where a server of one's own often has no certificate.
+pub(super) fn is_forge_server(address: &str) -> bool {
+    let Ok(url) = Url::parse(address) else {
+        return false;
+    };
+    let is_plain = url.username().is_empty() && url.password().is_none() && url.query().is_none();
+    let host = url.host_str().unwrap_or_default();
+    let is_safe = match url.scheme() {
+        "https" => true,
+        "http" => is_private(host),
+        _ => false,
+    };
+    is_safe && is_plain && url.fragment().is_none()
+}
+
+fn is_private(host: &str) -> bool {
+    match host.trim_matches(['[', ']']).parse() {
+        Ok(IpAddr::V4(address)) => address.is_loopback() || address.is_private(),
+        Ok(IpAddr::V6(address)) => address.is_loopback() || address.is_unique_local(),
+        Err(_) => {
+            let name = host.trim_end_matches('.');
+            let private = [".localhost", ".local", ".internal", ".home.arpa", ".lan"];
+            !name.contains('.') || private.iter().any(|end| name.ends_with(end))
+        }
     }
 }
 
@@ -134,6 +164,34 @@ mod tests {
             error.to_string().starts_with("'https://[REDACTED]@h' is not"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn the_token_of_a_runner_stays_off_public_networks() {
+        for good in [
+            "https://git.example.com/sub",
+            "http://127.0.0.1:8929",
+            "http://10.0.0.5",
+            "http://[::1]:3000",
+            "http://[fd00::5]",
+            "http://gitlab",
+            "http://git.lan.",
+        ] {
+            assert!(is_forge_server(good), "{good}");
+        }
+        for bad in [
+            "git.example.com",
+            "ftp://10.0.0.5",
+            "http://git.example.com",
+            "http://8.8.8.8",
+            "http://[2001:db8::1]",
+            "https://me@git.example.com",
+            "https://:secret@git.example.com",
+            "https://git.example.com?a=b",
+            "https://git.example.com#a",
+        ] {
+            assert!(!is_forge_server(bad), "{bad}");
+        }
     }
 
     #[test]

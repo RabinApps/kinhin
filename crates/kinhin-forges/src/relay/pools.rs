@@ -10,7 +10,7 @@ use kinhin_bootstrap::RunnerVersion;
 use kinhin_domain::{HostArch, HostFacts, HostOs, RuntimeId};
 use serde::Serialize;
 
-use super::frames::{CAPABILITIES, CLIENT, PROTOCOL};
+use super::frames::{CAPABILITIES, CLIENT, OTHER_FORGES, PROTOCOL};
 
 /// The pools in the order Relay gets them.
 const ORDER: [RuntimeId; 5] = [
@@ -53,6 +53,8 @@ pub struct FleetFacts {
     pub pools: BTreeMap<RuntimeId, PoolFacts>,
     /// The version of GitHub's runner that jobs get.
     pub runner_version: String,
+    /// Whether its jobs may also come from a Gitea or GitLab server.
+    pub takes_other_forges: bool,
     /// The disk, when it can be read.
     pub disk: Option<Disk>,
 }
@@ -73,7 +75,7 @@ pub(super) struct Connect {
     runner_version: String,
     device: Device,
     pools: Vec<Pool>,
-    capabilities: [&'static str; 3],
+    capabilities: Vec<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -160,6 +162,11 @@ impl FleetFacts {
             })
         });
         let pools: Vec<_> = offered.collect();
+        let others = if self.takes_other_forges {
+            &OTHER_FORGES[..]
+        } else {
+            &[]
+        };
         (!pools.is_empty()).then(|| Connect {
             protocol: PROTOCOL,
             machine_id: machine_id.to_owned(),
@@ -175,7 +182,7 @@ impl FleetFacts {
                 os_version: self.host.os_version.to_string(),
             },
             pools,
-            capabilities: CAPABILITIES,
+            capabilities: CAPABILITIES.into_iter().chain(others.iter().copied()).collect(),
         })
     }
 }
@@ -235,6 +242,7 @@ mod tests {
             },
             pools: runtimes.iter().map(|runtime| (*runtime, pool)).collect(),
             runner_version: "2.330.0".to_owned(),
+            takes_other_forges: true,
             disk: None,
         }
     }
@@ -284,6 +292,14 @@ mod tests {
         assert_eq!(sent["pools"], json!([expected]));
         assert_eq!(sent["device"]["memoryMb"], 16384);
         assert_eq!(sent["device"]["osVersion"], "26.1");
+        let capabilities = json!([
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished",
+            "forge:gitea",
+            "forge:gitlab"
+        ]);
+        assert_eq!(sent["capabilities"], capabilities);
         assert_eq!(facts.pool("docker"), Some((RuntimeId::Docker, 0)));
         assert_eq!(facts.pool("tart"), None);
     }

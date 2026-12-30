@@ -84,8 +84,20 @@ The rest of the pull request that needs no app followed the same day:
   that runner. A small script in the instance writes down how it ended, and the engine asks for that. `pause` and `resume` also reach Relay.
 - **The commands** `auth relay`, `relay workspaces`, `share`, `settings`, `jobs` and `feedback`, and `start --relay URL` or `KINHIN_RELAY_URL` ([what differs](08-cli.md#what-exists)).
 
+**Jobs of Gitea and GitLab servers.** Relay has these besides GitHub's ([pull request 8](https://github.com/RabinApps/kinhin-relay/pull/8) there), and the Rust engine takes them. The Swift app does not.
+
+- Relay registers a runner with the server for the one job and sends its credentials (`run_forge`). `kinhin_bootstrap::PushedRunner` checks them: the label must be the job's own, and the token goes over plain http
+  only to a private address. What cannot start is declined with the reason, so that Relay sends the job elsewhere.
+- The instance downloads the server's own runner program, checks its SHA-256 against the release's list, and runs it for that job: gitea-runner 6.2.1 or gitlab-runner 19.7.0, the versions that Relay's command line for Linux has.
+  The steps run in the instance itself, as GitHub's do. A runner that gets no job for five minutes ends.
+- kinhin tells Relay that it takes them (`forge:gitea`, `forge:gitlab`) unless the account's jobs run in a runner sandbox, which these runners do not have. Forgejo's are not taken, because its runner is untested here.
+- `strict` cuts jobs off from the local network, so a server that is only there is out of their reach.
+
+**Tried on Linux:** a real Relay (run locally) and GitLab CE 19.7.0, from `kinhin auth relay` to jobs that passed, failed and took less than two seconds in Docker, and the script for VMs in a container. **Not tried:** Gitea's runner,
+except with a stand-in, a job of GitHub's from a real Relay, and any of it on a Mac.
+
 **Still to do:** the caches with `kinhin relay cache`, the `local-network` setting with softnet, the connection in `status` and the history of its jobs, whose documents are Swift's to define, and the app. They wait until
-the pull request has merged. **Not tried:** a real Relay, in Swift or in Rust, and Relay's jobs in VMs or Apple containers on a Mac.
+the pull request has merged. **Not tried:** GitHub's jobs from a real Relay, in Swift or in Rust, and Relay's jobs in VMs or Apple containers on a Mac.
 
 What differs from Swift:
 

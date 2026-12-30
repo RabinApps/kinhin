@@ -333,6 +333,7 @@ pub(crate) fn mac(pools: &[(RuntimeId, usize)]) -> FleetFacts {
             .map(|(runtime, slots)| (*runtime, pool(*slots)))
             .collect::<BTreeMap<_, _>>(),
         runner_version: "2.330.0".to_owned(),
+        takes_other_forges: false,
         disk: None,
     }
 }

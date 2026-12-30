@@ -285,3 +285,10 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - *Changed from Swift:* a machine without a config file is told so before somebody approves it in the browser, not after.
 - *Left out:* caches, the setting for the local network, the connection in `status`, and the app. They wait for [PR 200](https://github.com/RabinApps/kinhin/pull/200).
 - *Not tried yet:* against a real Relay, or on a Mac.
+
+### 2026-12-27: Kinhin Relay sends jobs of Gitea and GitLab
+
+- **The Rust engine takes the jobs of Gitea and GitLab servers that Kinhin Relay sends** ([how](04-forges.md#kinhin-relay-in-rust)). Relay registers the runner, and the instance downloads and checks the server's own program.
+- It was the first try with a real Relay: sign-in, connection and GitLab jobs in Docker on Linux.
+- *Learned:* a job that takes less than two seconds is over before the script looks whether its runner started, which counted as a failed start. No stand-in had shown it; a real GitLab did at once.
+- *Not tried yet:* Gitea's runner program, whose download was blocked, and anything on a Mac.

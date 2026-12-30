@@ -77,7 +77,8 @@ pub(crate) enum WorkspaceChange {
 /// `relay jobs`.
 #[derive(Args, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RelayJobs {
-    /// The number of one job, which is shown as JSON
+    /// The number of one job, which is shown as JSON. Those of Gitea and GitLab are below zero
+    #[arg(allow_negative_numbers = true)]
     pub(crate) id: Option<i64>,
     /// How many at most
     #[arg(long, value_name = "N")]
