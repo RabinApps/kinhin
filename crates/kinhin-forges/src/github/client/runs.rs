@@ -3,7 +3,7 @@
 //! GitHub has no list of an organization's runs, so they are read from each of its repositories, within bounds.
 
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use futures_util::future::try_join;
 use futures_util::stream::{self, StreamExt as _, TryStreamExt as _};
@@ -261,35 +261,58 @@ fn forge_job(run: &Run, job: &Job) -> ForgeJob {
 }
 
 /// Up to `limit` runs, each once, the queued ones first. Half the places are for each kind, and one kind can have what
-/// the other leaves: many queued runs of others must not hide the running ones, nor the other way round.
-fn select(mut queued: Vec<Run>, mut active: Vec<Run>, limit: usize) -> Vec<Run> {
+/// the other leaves: many queued runs of others must not hide the running ones, nor the other way round. The
+/// repositories share the places of each kind.
+fn select(queued: Vec<Run>, mut active: Vec<Run>, limit: usize) -> Vec<Run> {
     let known: BTreeSet<_> = queued.iter().map(|run| run.id).collect();
     active.retain(|run| !known.contains(&run.id));
-    queued.truncate((limit / 2).max(limit.saturating_sub(active.len())));
-    active.truncate(limit.saturating_sub(queued.len()));
-    queued.append(&mut active);
-    queued
+    let mut selected = share(queued, (limit / 2).max(limit.saturating_sub(active.len())));
+    let left = limit.saturating_sub(selected.len());
+    selected.append(&mut share(active, left));
+    selected
+}
+
+/// At most `limit` of `runs`, in their order. The repositories take turns, so that one with many runs does not hide the
+/// others, and what one does not need goes to the rest.
+fn share(runs: Vec<Run>, limit: usize) -> Vec<Run> {
+    let mut taken: BTreeMap<&str, usize> = BTreeMap::new();
+    // Each run by its place within its own repository: all the first ones go before any second one.
+    let mut turns = Vec::new();
+    for (index, run) in runs.iter().enumerate() {
+        let turn = taken.entry(&run.read_from).or_default();
+        turns.push((*turn, index));
+        *turn += 1;
+    }
+    turns.sort_unstable();
+    let kept: BTreeSet<_> = turns.into_iter().take(limit).map(|(_, index)| index).collect();
+    let runs = runs.into_iter().enumerate().filter(|(index, _)| kept.contains(index));
+    runs.map(|(_, run)| run).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn runs(read_from: &str, ids: std::ops::Range<i64>) -> Vec<Run> {
+        let run = |id| Run {
+            id,
+            read_from: read_from.to_owned(),
+            repository: String::new(),
+            git_ref: None,
+            sha: None,
+            is_fork: None,
+            updated_at: None,
+        };
+        ids.map(run).collect()
+    }
+
+    fn selected(queued: Vec<Run>, active: Vec<Run>, limit: usize) -> Vec<i64> {
+        select(queued, active, limit).iter().map(|run| run.id).collect()
+    }
+
     // GitHubClientTests, selectRuns
     #[test]
     fn neither_kind_of_run_hides_the_other() {
-        let runs = |ids: std::ops::Range<i64>| -> Vec<_> {
-            let run = |id| Run {
-                id,
-                read_from: String::new(),
-                repository: String::new(),
-                git_ref: None,
-                sha: None,
-                is_fork: None,
-                updated_at: None,
-            };
-            ids.map(run).collect()
-        };
         for (queued, active, expected) in [
             (0..9, 10..19, vec![0, 1, 10, 11]),
             (0..1, 10..19, vec![0, 10, 11, 12]),
@@ -297,9 +320,14 @@ mod tests {
             (0..2, 1..3, vec![0, 1, 2]),
             (0..0, 0..0, vec![]),
         ] {
-            let selected = select(runs(queued), runs(active), 4);
-            let ids: Vec<_> = selected.iter().map(|run| run.id).collect();
-            assert_eq!(ids, expected);
+            assert_eq!(selected(runs("a", queued), runs("a", active), 4), expected);
         }
+    }
+
+    #[test]
+    fn repositories_take_turns_for_the_places() {
+        let queued = runs("a", 1..6).into_iter().chain(runs("b", 6..7)).collect();
+        let active = runs("c", 11..16).into_iter().chain(runs("d", 16..17)).collect();
+        assert_eq!(selected(queued, active, 8), [1, 2, 3, 6, 11, 12, 13, 16]);
     }
 }

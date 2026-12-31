@@ -216,6 +216,36 @@ async fn the_twenty_repositories_with_the_latest_changes_are_read() {
     );
 }
 
+// GitHubRunSharingTests: `busy`, the last changed, has more queued runs than one poll reads
+#[tokio::test]
+async fn a_busy_repository_leaves_room_for_the_others() {
+    let connected = Connected::new("acme", |request| {
+        let queued = |ids: std::ops::RangeInclusive<u32>, name: &str| {
+            let runs: Vec<_> = ids.map(|id| run(id, name, name)).collect();
+            run_list(&runs)
+        };
+        let body = match request {
+            _ if request.contains("/repos?") => listed(&["acme/busy", "acme/small", "acme/other"]),
+            _ if request.contains("status=in_progress") => run_list(&[]),
+            _ if request.contains("/acme/busy/actions/runs?") => queued(1..=65, "acme/busy"),
+            _ if request.contains("/acme/small/actions/runs?") => queued(101..=102, "acme/small"),
+            _ if request.contains("/acme/other/actions/runs?") => queued(201..=201, "acme/other"),
+            _ => {
+                let id = request.split('/').rev().nth(1).unwrap().parse().unwrap();
+                job_list(&[job(id, "queued", MINE, "null")])
+            }
+        };
+        (200, body)
+    })
+    .await;
+    let queued = connected.forge.queued_jobs().await.unwrap();
+    let names: Vec<_> = queued.iter().map(|job| job.name.clone()).collect();
+    let expected: Vec<_> = (1..=47).chain([101, 102, 201]).map(|id| format!("job-{id}")).collect();
+    assert_eq!(names, expected);
+    let requests = connected.requests().await;
+    assert_eq!(requests.iter().filter(|request| request.contains("/jobs?")).count(), 50);
+}
+
 // GitHubClientTests, runnersFinished
 #[tokio::test]
 async fn a_runner_that_came_and_went_is_found_in_the_finished_jobs() {
