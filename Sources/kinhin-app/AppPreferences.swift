@@ -60,6 +60,12 @@ enum AppPreferences {
     static let launchModeKey = "kinhin.launchMode"
     static let launchAtLoginKey = "kinhin.launchAtLogin"
     static let autoStartFleetKey = "kinhin.autoStartFleet"
+    /// Post a notification when a Kinhin Relay job that ran here fails. On unless turned off in Settings.
+    static let notifyRelayFailuresKey = "kinhin.notifyRelayFailures"
+
+    static func notifyRelayFailures(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: notifyRelayFailuresKey) as? Bool ?? true
+    }
 
     /// The effective default: a normal app. Existing installs upgrading see
     /// the same behavior plus the new window, since the mode also controls

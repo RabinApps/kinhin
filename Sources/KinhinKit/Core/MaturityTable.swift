@@ -25,8 +25,8 @@ public enum MaturityTable {
     /// Forges run against the real service, though not all on every runtime (docs/forges.md, What has been tested).
     // swift-format-ignore
     public static let liveTestedForges: [ForgeID] = [.github, .gitea, .forgejo, .gitlab, .azuredevops, .buildkite, .bitbucket]
-    /// Forges that are implemented but not yet run against the real service. None today.
-    public static let experimentalForges: [ForgeID] = []
+    /// Forges that are implemented but not yet run against the real service.
+    public static let experimentalForges: [ForgeID] = [.kinhinRelay]
     /// Runtimes run for real. `tart` here means macOS VMs; Tart serving Linux VMs is `tartLinux`.
     public static let liveTestedRuntimes: [RuntimeID] = [.tart, .appleContainer, .docker, .host]
     /// Tart serving Linux VMs (a Linux base image), run for real by the end-to-end suite.

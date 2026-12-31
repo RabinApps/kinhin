@@ -29,6 +29,8 @@ public enum TartError: LocalizedError {
     case missingBinary(path: String)
     case commandFailed(what: String, stderr: String)
     case ipNotFound(vm: String)
+    /// A VM must boot with `--net-softnet` (`isolation: strict`, or a Relay run with the local network off) and `softnet` isn't installed.
+    case softnetMissing
     /// The VM's SSH host key was never verified, and this connection is only made to a verified one.
     case hostKeyNotPinned(vm: String)
     /// An instance whose runner stays on this Mac (`OutsideRunner`) cannot start, or was asked what only a guest can do.
@@ -45,6 +47,9 @@ public enum TartError: LocalizedError {
             return "tart \(what) failed: \(LogRedactor.head(stderr, limit: 400))"
         case .ipNotFound(let vm):
             return "could not resolve IP address for VM '\(vm)'"
+        case .softnetMissing:
+            return
+                "softnet isn't installed, and this VM must not reach the local network (isolation: strict, or a Kinhin Relay job). Run `kinhin setup repair softnet`. For a Relay job you can instead allow the local network in the relay's settings."
         case .hostKeyNotPinned(let vm):
             return "no pinned SSH host key for VM '\(vm)'; not connecting to a VM that cannot be verified"
         case .outsideRunnerUnavailable(let vm, let reason):
@@ -262,7 +267,7 @@ public struct TartController: TartControlling {
         let requireSoftnet = network != .configured
         let softnet = self.softnet || requireSoftnet
         if softnet, requireSoftnet, !self.softnet, Paths.findExecutable(named: "softnet", override: nil) == nil {
-            throw TartError.missingBinary(path: "softnet (isolation: strict; run `kinhin setup repair tart`)")
+            throw TartError.softnetMissing
         }
         try StoragePreflight.live.requireReady(.tartHome)
         let hostDevices = try await hostDeviceRefusals(required: network == .sealed)

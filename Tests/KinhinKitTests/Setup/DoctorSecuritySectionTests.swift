@@ -70,7 +70,7 @@ final class DoctorSecuritySectionTests: XCTestCase {
         XCTAssertTrue(section.softnetEnabled)
         XCTAssertEqual(section.softnetRequired, true)
         XCTAssertFalse(section.ok)
-        XCTAssertTrue(try XCTUnwrap(section.fix).contains("kinhin setup repair tart"))
+        XCTAssertEqual(section.fix, "kinhin setup repair softnet")
         XCTAssertTrue(section.warnings.isEmpty, "\(section.warnings)")
 
         let missing = await report(config(), softnetInstalled: false)
@@ -151,7 +151,7 @@ final class DoctorSecuritySectionTests: XCTestCase {
         let section = try XCTUnwrap(
             DoctorReportBuilder.securitySection(config: config(softnet: true), softnetInstalled: false))
         XCTAssertFalse(section.ok)
-        XCTAssertTrue(try XCTUnwrap(section.fix).contains("kinhin setup repair tart"))
+        XCTAssertEqual(section.fix, "kinhin setup repair softnet")
     }
 
     func testInsecureHTTPAccountsAndSharedCacheAreListed() throws {

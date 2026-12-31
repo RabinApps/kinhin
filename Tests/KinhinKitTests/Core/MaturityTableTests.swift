@@ -3,15 +3,15 @@ import XCTest
 @testable import KinhinKit
 
 final class MaturityTableTests: XCTestCase {
-    /// Every forge ran real jobs (docs/forges.md, What has been tested).
-    func testEveryForgeIsLiveTested() {
-        for forge in ForgeID.allCases {
+    /// Every forge but Kinhin Relay ran real jobs (docs/forges.md, What has been tested).
+    func testEveryForgeButRelayIsLiveTested() {
+        for forge in ForgeID.allCases where forge != .kinhinRelay {
             XCTAssertEqual(MaturityTable.maturity(of: forge), .liveTested, forge.rawValue)
         }
     }
 
     func testExperimentalForgesAreNotAlsoLiveTested() {
-        XCTAssertEqual(MaturityTable.experimentalForges, [])
+        XCTAssertEqual(MaturityTable.experimentalForges, [.kinhinRelay])
         XCTAssertTrue(Set(MaturityTable.experimentalForges).isDisjoint(with: MaturityTable.liveTestedForges))
     }
 

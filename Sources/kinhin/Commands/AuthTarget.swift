@@ -24,6 +24,9 @@ extension AuthCommand {
             return TokenRequirements.azureDevOps(scope: account?.scope ?? "", instance: account?.instance)
         case .bitbucket:
             return TokenRequirements.bitbucket(scope: config?.accounts.first { $0.forge == .bitbucket }?.scope ?? "")
+        case .kinhinRelay:
+            return TokenRequirements.kinhinRelay(
+                scope: config?.accounts.first { $0.forge == .kinhinRelay }?.scope ?? "")
         }
     }
 
@@ -67,6 +70,7 @@ extension AuthCommand {
             case .buildkite: kind = "Buildkite API access token"
             case .azuredevops: kind = "Azure DevOps personal access token"
             case .bitbucket: kind = "Bitbucket access token"
+            case .kinhinRelay: kind = "Kinhin Relay machine token"
             }
             return named.map { "\(kind) for account '\($0.name)'" } ?? kind
         }

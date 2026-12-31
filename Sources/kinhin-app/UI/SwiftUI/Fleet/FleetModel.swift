@@ -17,6 +17,8 @@ final class FleetModel {
     @ObservationIgnored var onShowVideos: () -> Void = {}
     /// Opens Advanced → Benchmarks (the Fleet tab's benchmark card).
     @ObservationIgnored var onShowBenchmarks: () -> Void = {}
+    /// Opens Runtimes, from the Relay card's Raise capacity… when jobs wait for a slot here.
+    @ObservationIgnored var onRaiseCapacity: () -> Void = {}
     /// One line about the last benchmark ("Last run 2 hours ago: …"); nil until a report exists.
     var benchmarkSummary: String?
 

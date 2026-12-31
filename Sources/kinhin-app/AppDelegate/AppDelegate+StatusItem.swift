@@ -127,12 +127,46 @@ extension AppDelegate {
         supportItem.identifier = NSUserInterfaceItemIdentifier("supportKinhin")
 
         m.addItem(.separator())
-        m.addItem(
+        // Quit When It's Done: shown only while waiting for a Relay job to end.
+        let waiting = m.addItem(
+            withTitle: String(
+                localized: "Quitting when the relay job is done", bundle: .l10n,
+                comment: "Status-bar menu line while Quit When It's Done waits"),
+            action: nil, keyEquivalent: "")
+        waiting.isEnabled = false
+        waiting.identifier = NSUserInterfaceItemIdentifier("relayQuitWaiting")
+        let stopWaiting = m.addItem(
+            withTitle: String(
+                localized: "Don't Quit When It's Done", bundle: .l10n,
+                comment: "Status-bar menu item that stops waiting to quit and takes relay jobs again"),
+            action: #selector(cancelQuitWhenDone), keyEquivalent: "")
+        stopWaiting.target = self
+        stopWaiting.identifier = NSUserInterfaceItemIdentifier("relayQuitCancel")
+        let quitItem = m.addItem(
             withTitle: String(localized: "Quit", bundle: .l10n, comment: "Status-bar menu item that quits the app"),
-            action: #selector(quit), keyEquivalent: "q"
-        ).target = self
+            action: #selector(quit), keyEquivalent: "q")
+        quitItem.target = self
+        quitItem.identifier = NSUserInterfaceItemIdentifier("quit")
+        applyQuitWhenDoneItems(to: m)
 
         return m
+    }
+
+    /// Shows the Quit When It's Done lines while it waits, and turns Quit into Quit Now.
+    func applyQuitWhenDoneItems(to menu: NSMenu?) {
+        guard let menu else { return }
+        let waiting = quitWhenDone.isWaiting
+        for item in menu.items {
+            switch item.identifier?.rawValue {
+            case "relayQuitWaiting", "relayQuitCancel": item.isHidden = !waiting
+            case "quit":
+                item.title =
+                    waiting
+                    ? String(localized: "Quit Now", bundle: .l10n, comment: "Status-bar menu Quit while waiting")
+                    : String(localized: "Quit", bundle: .l10n, comment: "Status-bar menu item that quits the app")
+            default: break
+            }
+        }
     }
 
     private var statusLineItem: NSMenuItem? {

@@ -14,7 +14,9 @@ from fontTools.varLib.instancer import instantiateVariableFont
 SRC = "/System/Library/Fonts/SFNS.ttf"
 root = Path(subprocess.check_output(["npm", "root", "-g"], text=True).strip())
 core = next(p for p in (root / "@open-pencil/cli/node_modules/@open-pencil/core", root / "@open-pencil/core") if p.is_dir())
-assets, fonts_js = core / "assets", core / "dist/text/fonts.js"
+assets = core / "assets"
+# The table moved from dist/text/fonts.js to dist/text/font/bundled.js in @open-pencil/cli 0.18.
+fonts_js = next(p for p in (core / "dist/text/font/bundled.js", core / "dist/text/fonts.js") if p.exists())
 FACES = {"Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700}
 FAMILIES = {"SF Pro Text": 17, "SF Pro Display": 28}  # optical size axis
 entries = []

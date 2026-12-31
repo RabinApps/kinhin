@@ -458,6 +458,7 @@ final class UICaptureTests: MainWindowTestCase {
         }
         models.alertsModel.beginAdd()
         sheets.append(("webhook", AnyView(AlertWebhookSheet(model: models.alertsModel))))
+        sheets += await relaySheets()
         // Its own model, so the sheet above keeps "All event types" on.
         let pickedEvents = AlertsModel()
         pickedEvents.beginAdd()

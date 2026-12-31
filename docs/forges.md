@@ -20,6 +20,7 @@ its job finishes.
 | Azure Pipelines     | ✅ supported | azure agent    | agent pool name, `instance` is the organization URL; scaling from zero needs a [placeholder agent](forges/azuredevops.md#empty-pools) |
 | Buildkite           | ✅ supported | buildkite-agent | `org/cluster`                                         |
 | Bitbucket Pipelines | ✅ supported | bitbucket runner | workspace or `workspace/repo`; needs [`min_runners: 1`](forges/bitbucket.md#keep-a-runner-online), and `isolation: shared` except for macOS VMs |
+| Kinhin Relay        | 🧪 experimental, opt-in | actions-runner | machine id; set up with `kinhin auth relay` ([guide](relay.md)) |
 
 ## What has been tested
 
@@ -218,6 +219,11 @@ needs a `linux` label ([how runners register](forges/bitbucket.md#registration-f
 - **Not tested:** Tart (macOS and Linux VMs) under `isolation: shared`, the host runtime, and a workspace-wide account.
 - **Tested under `isolation: strict`** (2026-12-21, Linux Tart VMs and Apple containers, one repository): two steps in a row each ran in a fresh VM or container, a failing step was reported failed and the next one still ran, and a hostile step reached nothing of the Mac or the next step.
 - **Not available:** `isolation: strict` on Docker and the host, and Bitbucket Data Center.
+
+### Kinhin Relay
+
+**Kinhin Relay** is opt-in and experimental. It routes GitHub Actions jobs from Relay's GitHub App to this Mac, so
+the Mac needs no GitHub token for them. Sign in with `kinhin auth relay`; see [Kinhin Relay](relay.md).
 
 Want another forge? Open a [feature request](https://github.com/RabinApps/kinhin/issues/new/choose).
 
