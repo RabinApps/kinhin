@@ -296,10 +296,12 @@ import XCTest
                 unlink(other)
             }
             XCTAssertEqual(listen(listener, 4), 0)
+            // Not the shared secret: this one is on a command line, and OutsideRunnerControlTests looks for that one in
+            // every process of the Mac.
+            let bundle = OutsideRunnerScratch.bundle(secret: "FAKE-visible-secret")
             func kinhin(_ arguments: [String]) async throws -> ShellResult {
                 let quoted = arguments.map { "'\($0)'" }.joined(separator: " ")
-                return try await run(
-                    "printf 'r1\\n%s\\n' \"$2\" | \"$1\" \(quoted)", relay, OutsideRunnerScratch.bundle)
+                return try await run("printf 'r1\\n%s\\n' \"$2\" | \"$1\" \(quoted)", relay, bundle)
             }
             // Commands that need what the sandbox keeps from them: the Keychain, the helper's files, another socket.
             for arguments in [
