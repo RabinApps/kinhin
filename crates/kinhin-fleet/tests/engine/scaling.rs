@@ -67,6 +67,9 @@ async fn every_job_gets_an_instance_and_leaves_none(mode: Mode) {
         .await;
     let last = world.names().into_iter().find(|name| !names.contains(name)).unwrap();
     world.forge().take_job(&last);
+    // A pass that read the queue before that would start an instance for this job too, if the job were over by the time it
+    // plans. While both instances are busy there is no room for one.
+    world.passes(1).await;
     for name in [&names[1], &last] {
         world.forge().finish_job(name, true);
     }

@@ -609,8 +609,12 @@ async fn a_machine_says_what_it_lacks_for_a_runner_outside() {
         ],
         HostOs::Windows => [None; 3],
     };
-    // Its config says where Tart is. Nothing else is on the `PATH` of this machine.
+    // Its config says where Tart is. Nothing else is on the `PATH` of this machine or in the folders searched before it,
+    // whatever the real one has there.
     machine.path = Some(world.folder.path().join("empty").into());
+    let os = FaultyOs::new();
+    os.serve_below(world.folder.path());
+    machine.os = Arc::new(os);
     let lacks = [
         machine.outside_lacks(&[RuntimeId::Docker].into(), None).await,
         machine.outside_lacks(&[RuntimeId::Tart].into(), Some(&nowhere)).await,
