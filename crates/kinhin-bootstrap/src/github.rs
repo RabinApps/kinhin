@@ -7,6 +7,7 @@ mod release;
 
 pub(crate) use host::host_registration;
 pub use install::github_runner_install_script;
+pub use jit::{runner_process_from_output, runner_process_script};
 pub use release::{GITHUB_API, GITHUB_RELEASES, github_runner_asset, github_runner_digest, github_runner_platform};
 
 use kinhin_domain::RegistrationRequest;

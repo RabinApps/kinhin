@@ -1,0 +1,246 @@
+{
+  "about": "A run is queued, claimed, started and finished; usage rides on finished; GitHub's conclusion arrives as job_finished.",
+  "setup": {
+    "pools": {
+      "tart": {
+        "slots": 2,
+        "cpus": 4,
+        "memoryMB": 8192
+      }
+    }
+  },
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": [
+            {
+              "id": "tart",
+              "os": "macos",
+              "labels": "*",
+              "slots": 2,
+              "vm": {
+                "cpus": 4,
+                "memoryGb": 8
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 0
+            }
+          ],
+          "runnerVersion": "<absent>"
+        }
+      }
+    },
+    {
+      "expect": {
+        "connected": true,
+        "connections": 1
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "run",
+            "routeId": "r1",
+            "poolId": "tart",
+            "jitConfig": "jit-r1",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null,
+              "savesCache": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "expect": {
+        "queued": 1
+      }
+    },
+    {
+      "engine": "claim",
+      "runner": "vm-1",
+      "pool": "appleContainer",
+      "expect": null
+    },
+    {
+      "engine": "claim",
+      "runner": "vm-1",
+      "pool": "tart",
+      "expect": "jit-r1",
+      "savesCache": true
+    },
+    {
+      "engine": "started",
+      "runner": "vm-1",
+      "cpus": 4,
+      "memoryMB": 8192
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "2",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r1",
+          "state": "started",
+          "usage": "<absent>"
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "3",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Exit",
+        "requestId": "2",
+        "exit": {
+          "_tag": "Success"
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Exit",
+        "requestId": "3",
+        "exit": {
+          "_tag": "Success"
+        }
+      }
+    },
+    {
+      "engine": "usage",
+      "runner": "vm-1",
+      "cpuPercent": 50.0,
+      "memoryMB": 2000
+    },
+    {
+      "engine": "ended",
+      "runner": "vm-1",
+      "succeeded": true
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "4",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r1",
+          "state": "finished",
+          "usage": {
+            "cpuPeak": 0.5,
+            "cpuP95": 0.5,
+            "memoryPeakMb": 2000,
+            "cpus": 4,
+            "memoryMb": 8192,
+            "samples": 1
+          }
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "5",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "job_finished",
+            "routeId": "r1",
+            "jobId": 42,
+            "conclusion": "success",
+            "message": "build succeeded."
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "expect": {
+        "running": 0,
+        "queued": 0,
+        "finished": [
+          {
+            "routeId": "r1",
+            "conclusion": "success"
+          }
+        ]
+      }
+    }
+  ]
+}

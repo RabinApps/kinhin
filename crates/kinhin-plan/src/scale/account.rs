@@ -56,23 +56,13 @@ impl Input {
     }
 
     fn account_for_member(&self, member: Member<'_>, demand: &BTreeMap<&str, i64>, instances: &[Instance<'_>]) -> &str {
-        let queued: Vec<(&str, i64)> = self
-            .attached
-            .iter()
-            .filter_map(|account| demand.get(account.as_str()).map(|jobs| (account.as_str(), *jobs)))
-            .collect();
-        if queued.is_empty() {
-            // A top-up: the jobs of other members do not steer it, the account with the fewest instances gets it.
-            let able = self.accounts_served_by(member.runtime, member.name);
-            return assign(able.into_iter().map(|account| Candidate {
-                account,
-                unmet: -count(of_account(account, instances)),
-                oldest: None,
-            }));
-        }
         let jobs_per_instance = self.jobs_per_instance(member.runtime, member.name);
         let key = member.to_key();
-        assign(queued.into_iter().map(|(account, jobs)| {
+        let queued = self
+            .attached
+            .iter()
+            .filter_map(|account| demand.get(account.as_str()).map(|jobs| (account.as_str(), *jobs)));
+        let queued = queued.map(|(account, jobs)| {
             let free = of_account(account, instances).filter(|instance| self.is_free_for(member, instance));
             let covered = count(free) * jobs_per_instance;
             let dates = self.per_account.dates.get(account).and_then(|dates| dates.get(&key));
@@ -81,19 +71,42 @@ impl Input {
                 unmet: jobs - covered,
                 oldest: next_date(dates, covered),
             }
-        }))
+        });
+        let mut queued = queued.filter(|candidate| self.may_wait(candidate)).peekable();
+        if queued.peek().is_some() {
+            return assign(queued);
+        }
+        // A top-up: the jobs of other members do not steer it, the account with the fewest instances gets it.
+        let able = self.accounts_served_by(member.runtime, member.name);
+        let able = able.into_iter().map(|account| Candidate {
+            account,
+            unmet: -count(of_account(account, instances)),
+            oldest: None,
+        });
+        assign(able.filter(|candidate| self.may_wait(candidate)))
+    }
+
+    /// Whether an instance of the candidate may start: where none waits for a job, only for one that nothing covers.
+    fn may_wait(&self, candidate: &Candidate<'_>) -> bool {
+        candidate.unmet > 0 || !self.on_demand.contains(candidate.account)
     }
 
     fn account_for_runtime(&self, member: Member<'_>, instances: &[Instance<'_>]) -> &str {
         let runtime = member.runtime;
-        let able = self.accounts_served_by(runtime, member.name);
+        let mut able = self.accounts_served_by(runtime, member.name);
+        let covering = |account: &str| {
+            let here = of_account(account, instances)
+                .filter(|instance| instance.member.runtime == runtime && self.covers(instance));
+            count(here)
+        };
+        able.retain(|account| {
+            !self.on_demand.contains(*account) || self.account_jobs_on(account, runtime) > covering(account)
+        });
         let is_queued = |account: &str| self.account_jobs_on(account, runtime) > 0;
         let any_queued = able.iter().any(|account| is_queued(account));
         let candidates = able.into_iter().filter(|account| !any_queued || is_queued(account));
         assign(candidates.map(|account| {
-            let here = of_account(account, instances)
-                .filter(|instance| instance.member.runtime == runtime && self.covers(instance));
-            let covering = count(here);
+            let covering = covering(account);
             // Demand is in jobs and `covering` in instances, also where an instance takes several jobs: as in Swift.
             let unmet = if any_queued {
                 self.account_jobs_on(account, runtime) - covering

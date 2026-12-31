@@ -158,6 +158,19 @@ async fn an_import_replaces_a_config_only_when_told_to() {
     );
 }
 
+/// The machine of the other config is not this one, so this one has to sign in itself.
+#[tokio::test]
+async fn an_imported_relay_account_has_to_sign_in() {
+    let mut world = World::new();
+    world.answers = CONFIG.replace(
+        "accounts: [",
+        "accounts: [{name: relay, forge: kinhin-relay, scope: m-1}, ",
+    );
+    let done = world.run(&["config", "import", "-"]).await;
+    let hint = "\n  kinhin auth relay --account relay   (kinhin-relay)\n";
+    assert!(done.stdout.contains(hint), "{done:?}");
+}
+
 #[tokio::test]
 async fn an_import_needs_no_yes_where_there_is_no_config() {
     let mut world = World::new();

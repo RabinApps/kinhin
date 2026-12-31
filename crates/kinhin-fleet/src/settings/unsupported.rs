@@ -118,7 +118,7 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
             Some("forge: bitbucket, with a route to runtime: host on Windows".to_owned())
         }
         // Their accounts always have many repositories, so no config with both gets here.
-        forge @ (ForgeId::Buildkite | ForgeId::AzureDevOps) if uses_host => {
+        forge @ (ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::KinhinRelay) if uses_host => {
             Some(format!("forge: {}, with a route to runtime: host", forge.as_str()))
         }
         _ => None,
@@ -131,7 +131,8 @@ fn forges(os: HostOs, config: &Config) -> Vec<String> {
         .collect()
 }
 
-/// What Windows containers cannot do. Nobody vouches for the runner that Bitbucket has for Windows.
+/// What Windows containers cannot do. Nobody vouches for the runner that Bitbucket has for Windows,
+/// and Kinhin Relay would send them jobs for Linux.
 fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<String> {
     if !docker.platform.is_windows() {
         return Vec::new();
@@ -140,7 +141,9 @@ fn windows_containers(os: HostOs, config: &Config, docker: &Docker) -> Vec<Strin
     let foreign = (os != HostOs::Windows).then(|| format!("{platform}, which only runs on Windows"));
     foreign
         .into_iter()
-        .chain(windows_guests(config, platform, |forge| forge != ForgeId::Bitbucket))
+        .chain(windows_guests(config, platform, |forge| {
+            !matches!(forge, ForgeId::Bitbucket | ForgeId::KinhinRelay)
+        }))
         .collect()
 }
 

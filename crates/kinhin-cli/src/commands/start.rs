@@ -5,24 +5,42 @@ use std::path::Path;
 use kinhin_daemon::{Client, SetupError, Terminal, TerminalError};
 use kinhin_schema::rpc::{FleetStatus, RpcMethod};
 
+use super::browser::Browser;
 use super::control::refused;
+use super::relay::sign_in::SignIn;
 use crate::failure::{AUTH, CONFIG, Failure, RUNTIME};
 use crate::output::Output;
 use crate::process::Machine;
 
 const PAUSED: &str = ", but paused; `kinhin resume` lets it scale";
 
-/// Starts the fleet of the daemon that runs, or a fleet that lasts until the process is asked to end.
-pub(super) async fn run(machine: Machine, output: &mut Output) -> Result<u8, Failure> {
-    let client = machine.client();
-    if client.is_alive().await {
-        let done = start(&client).await?;
-        output.print(&done);
-        return Ok(0);
+/// Starts the fleet of the daemon that runs, or a fleet that lasts until the process is asked to end. With `relay` this
+/// machine is signed in there first.
+pub(super) async fn run(machine: Machine, relay: Option<String>, output: &mut Output) -> Result<u8, Failure> {
+    let relay = relay.or_else(|| Some(machine.variable("KINHIN_RELAY_URL")?.to_string_lossy().into_owned()));
+    let relay = relay.filter(|address| !address.is_empty());
+    let (client, browser) = (machine.client(), Browser::new(&machine));
+    if relay.is_none() && client.is_alive().await {
+        return start(&client, output).await;
     }
-    let ended = machine.listen()?;
-    let config = machine.paths().config();
-    let (workshop, writer) = machine.workshop()?;
+    let (config, listen) = (machine.paths().config(), machine.listener());
+    // Ctrl-C ends a sign-in like any other command, so that comes before anyone listens for it.
+    let (workshop, writer) = if let Some(address) = relay {
+        let (workshop, writer) = machine.workshop()?;
+        let sign_in = SignIn {
+            workshop: &workshop,
+            client: &client,
+            browser: Some(browser),
+        };
+        sign_in.ensure(&address, output).await?;
+        if client.is_alive().await {
+            return start(&client, output).await;
+        }
+        (workshop, writer)
+    } else {
+        machine.workshop()?
+    };
+    let ended = listen()?;
     let terminal = Terminal {
         workshop,
         writer,
@@ -54,17 +72,20 @@ fn not_started(error: TerminalError, config: &Path) -> Failure {
 }
 
 /// Starts the daemon's fleet. It answers yes to a start that its engine then refused: only the status tells.
-async fn start(client: &Client) -> Result<String, Failure> {
+async fn start(client: &Client, output: &mut Output) -> Result<u8, Failure> {
     let paused = |status: &FleetStatus, otherwise: &'static str| if status.paused { PAUSED } else { otherwise };
     let before = client.status(false).await.map_err(refused)?;
     if before.running {
-        return Ok(format!("the daemon's fleet is already running{}", paused(&before, "")));
+        let how = paused(&before, "");
+        output.print(&format!("the daemon's fleet is already running{how}"));
+        return Ok(0);
     }
     client.command(RpcMethod::Start, None).await.map_err(refused)?;
     let after = client.status(false).await.map_err(refused)?;
     if after.running {
         let how = paused(&after, " (`kinhin stop` stops it)");
-        return Ok(format!("daemon fleet started{how}"));
+        output.print(&format!("daemon fleet started{how}"));
+        return Ok(0);
     }
     let alerts = after.alerts.unwrap_or_default();
     let why = alerts.iter().find(|alert| alert.source == "startup").map_or_else(

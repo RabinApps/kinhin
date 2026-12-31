@@ -112,7 +112,8 @@ struct Agent {
 #[must_use]
 pub fn agent_script(forge: ForgeId, version: &RunnerVersion, system: VmSystem) -> String {
     let agent = match forge {
-        ForgeId::GitHub => github_agent(version, system),
+        // The jobs of Relay are GitHub's, and so is their runner.
+        ForgeId::GitHub | ForgeId::KinhinRelay => github_agent(version, system),
         ForgeId::Gitea | ForgeId::Forgejo => gitea_agent(version, system),
         ForgeId::GitLab => gitlab_agent(version, system),
         ForgeId::Buildkite => buildkite_agent(version, system),

@@ -42,7 +42,8 @@ pub use error::{AccessProblem, CategorizedError, ErrorCategory, ForgeError, Prov
 pub use forge::{
     FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeExitSemantics, ForgeId, ForgeJob, ForgeListener,
     ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobs, GuestJobsForge, HeldJobState, HeldJobsForge, JitForge,
-    JobAcquisition, JobAcquisitionForge, ListenerForge, QueueActionsForge, RegistrationToken,
+    JobAcquisition, JobAcquisitionForge, ListenerForge, PushedRunsForge, QueueActionsForge, RegistrationToken,
+    RunnerProcess,
 };
 pub use host::{HostArch, HostFacts, HostOs, OsVersion};
 pub use host_sandbox::HostSandboxMode;

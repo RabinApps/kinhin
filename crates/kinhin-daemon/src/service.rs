@@ -11,6 +11,7 @@ mod credentials;
 mod examine;
 mod isolation;
 mod jobs;
+mod kinhin_relay;
 mod migration;
 mod pin;
 mod probe;

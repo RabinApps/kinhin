@@ -121,12 +121,14 @@ const GITHUB: &str = "{name: hub, forge: github, scope: acme/api}";
 fn what_windows_containers_cannot_do_is_named() {
     let cloud = "{name: cloud, forge: bitbucket, scope: acme/api}";
     let more = "runners_per_vm: 2\nrunner_sandbox: true\nisolation: shared";
-    let Unsupported(found) = windows(HostOs::Linux, &format!("{GITHUB}, {cloud}"), more).unwrap_err();
+    let relay = "{name: relay, forge: kinhin-relay, scope: m-1}";
+    let Unsupported(found) = windows(HostOs::Linux, &format!("{GITHUB}, {cloud}, {relay}"), more).unwrap_err();
     assert_eq!(
         found,
         [
             "docker.platform: windows/amd64, which only runs on Windows",
             "account 'cloud' (forge: bitbucket, with docker.platform: windows/amd64)",
+            "account 'relay' (forge: kinhin-relay, with docker.platform: windows/amd64)",
             "runners_per_vm above 1 with docker.platform: windows/amd64",
             "runner_sandbox with docker.platform: windows/amd64",
         ]

@@ -74,7 +74,10 @@ impl Fleet {
             &systems,
         );
         let accounts = settings.accounts().iter();
-        let strangers = accounts.filter(|account| !settings.is_as_new(&sample, account, &systems));
+        // One of Kinhin Relay has its network cut off before it starts, which a warm VM has not.
+        let is_stranger =
+            |account: &&AccountSettings| account.is_relay() || !settings.is_as_new(&sample, account, &systems);
+        let strangers = accounts.filter(is_stranger);
         input.warm = WarmPool {
             targets: wanted
                 .map(|pool| (pool.vm_name().unwrap_or_default().to_owned(), pool.warm))

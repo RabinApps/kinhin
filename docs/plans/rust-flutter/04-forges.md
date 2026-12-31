@@ -67,6 +67,40 @@ Where Rust differs from Swift:
 
 GitLab CE has shown that its runner works under `strict` without its token in the job, and that nothing is left of it afterwards. Only a real server can show: which scopes a fine-grained GitLab token reports, that a Buildkite agent leaves the list after its job, and that the Stacks API answers as its documentation says. For Azure DevOps: that a job waits in its hold until the agent is disabled, and that the server refuses to delete an agent with a reserved job. For Bitbucket: that its runner works with `linux-shell` or `macos` as its runtime and takes its secret from its standard input (tried only with a stand-in and with Java alone), the wording of the runner's log and how many requests its limit really allows.
 
+## Kinhin Relay in Rust
+
+Pull request [200](https://github.com/RabinApps/kinhin/pull/200) (Swift, open) lets a machine take jobs from Kinhin Relay. Alex asked on 2026-12-27 to bring it to Rust before it merges, beginning
+with what is least likely to change. That part is in `kinhin_forges::relay`, ported from the pull request at `11f19748`:
+
+- the messages of machine protocol 2, checked against Relay's contract (`Tests/RelayContract`, a copy from the pull request),
+- the sign-in with a code (`DeviceSignIn`), which gives the machine its id and token,
+- the connection (`RelayListener`): runs, declines, token rotation, status, reconnects, and the ends that are for good. All 13 transcripts of the pull request replay over a real WebSocket on the machine.
+
+The rest of the pull request that needs no app followed the same day:
+
+- **The account.** `forge: kinhin-relay` has the machine id as its `scope` and, for a Relay of your own, its address as `instance`. The token is stored like every other. `kinhin auth relay` writes both, and
+  Relay's new tokens replace the old one in the store.
+- **The engine's part** (`PushedRunsForge`, `kinhin_fleet::lifecycle::pushed`). Relay sends each job with the config of its runner, so nothing starts ahead of a job, and each instance gets one. No forge lists
+  that runner. A small script in the instance writes down how it ended, and the engine asks for that. `pause` and `resume` also reach Relay.
+- **The commands** `auth relay`, `relay workspaces`, `share`, `settings`, `jobs` and `feedback`, and `start --relay URL` or `KINHIN_RELAY_URL` ([what differs](08-cli.md#what-exists)).
+
+**Still to do:** the caches with `kinhin relay cache`, the `local-network` setting with softnet, the connection in `status` and the history of its jobs, whose documents are Swift's to define, and the app. They wait until
+the pull request has merged. **Not tried:** a real Relay, in Swift or in Rust, and Relay's jobs in VMs or Apple containers on a Mac.
+
+What differs from Swift:
+
+- It also runs on Linux and Windows. The sign-in and the pools name the real system, and texts say "this machine". Docker counts as Linux: a pool of Windows containers is not told apart yet.
+- A connection on which the server says nothing for three beats is given up. Swift waits until the system notices.
+- A listener that gave up forgets the runs that wait, because nobody would hear how they end.
+- A listener that stops first sends what is left, such as the runs it hands back.
+- A message about a run is masked, and cut at 2,000 characters. The device has no model id.
+- A server address with a path is refused, as for the other forges.
+- Relay's jobs run in Docker, in Apple containers and in Tart VMs. The machine itself, Windows containers and Hyper-V VMs are refused for them when the config loads.
+- After a restart the engine still watches the instances that it finds, but no longer reports their end, because the connection is new and does not know their runs. Swift does the same.
+
+As in Swift, an update that was handed to a connection which broke at that moment is lost. Whether Relay accepts one twice, so that kinhin could send it again, is a question for Relay. The version in
+`Cargo.toml` is `0.0.0`, which a Relay with a higher minimum would refuse; the release has to set it before anyone can use this.
+
 ## Suspected bugs in the Swift forges
 
 The Rust code behaves the same until Alex decides, unless the row says otherwise.

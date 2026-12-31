@@ -23,6 +23,21 @@ fn github(name: &str) -> Account {
 }
 
 #[tokio::test]
+async fn a_machine_of_kinhin_relay_needs_its_token() {
+    let account = Account {
+        forge: ForgeId::KinhinRelay,
+        scope: "m-1".to_owned(),
+        ..github("relay")
+    };
+    let mut world = World::empty();
+    let refused = world.workshop().0.relay_machine(&account).await.err().unwrap();
+    assert_eq!(refused.reason(), "no token is stored for the account 'relay'");
+    let token = "a-token-of-this-machine".to_owned();
+    world.environment.push(("KINHIN_TOKEN_RELAY", token));
+    assert!(world.workshop().0.relay_machine(&account).await.is_ok());
+}
+
+#[tokio::test]
 async fn an_account_is_added_and_removed_or_nothing_is_changed() {
     let world = World::new();
     let (workshop, _) = world.workshop();

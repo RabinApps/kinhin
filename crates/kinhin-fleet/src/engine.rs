@@ -100,12 +100,14 @@ impl Engine {
     pub fn pause(&self) {
         self.fleet.board.change(|status| status.paused = true);
         self.fleet.offer_room();
+        self.fleet.share_pause();
         self.fleet.info("engine", "paused (no new instances will be started)");
     }
 
     /// Ends a pause and what [`drain`](Self::drain) began, and looks at the queue at once.
     pub fn resume(&self) {
         self.fleet.board.change(|status| status.paused = false);
+        self.fleet.share_pause();
         self.fleet.info("engine", "resumed");
         self.undrain();
     }

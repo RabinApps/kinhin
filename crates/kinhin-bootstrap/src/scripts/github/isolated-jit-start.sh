@@ -1,7 +1,7 @@
 cd '/opt/actions-runner-{{index}}'
 {{write_config}}
 # JIT runners are already registered by the scale-set API; config.sh does not take a JIT config.
-{{start}} {{user}} sh -c {{run}} sh '/opt/actions-runner-{{index}}/.kinhin-jitconfig' >/dev/null 2>&1 </dev/null &
+{{before}}{{start}} {{user}} sh -c {{run}} sh '/opt/actions-runner-{{index}}/.kinhin-jitconfig' >/dev/null 2>&1 </dev/null{{after}} &
 runner_pid=$!
 
 sleep 2

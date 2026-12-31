@@ -10,6 +10,7 @@ mod network;
 mod no_room;
 mod places;
 mod pools;
+mod relay;
 mod scale_sets;
 mod unsupported;
 
@@ -18,8 +19,8 @@ use std::time::Duration;
 use kinhin_config::{Account, Config, DEFAULT_IMAGE, Eta, Healing, ImageUpdateMode, ImageUpdates, Project, Route};
 use kinhin_core::host::{HostResources, OS};
 use kinhin_domain::{
-    BuildKind, HostArch, HostOs, IsolationMode, IsolationPolicy, LinuxPlatform, RepoRoute, RuntimeId, StepFrontEnd,
-    StepPairings, VmRecord,
+    BuildKind, ForgeId, HostArch, HostOs, IsolationMode, IsolationPolicy, LinuxPlatform, RepoRoute, RuntimeId,
+    StepFrontEnd, StepPairings, VmRecord,
 };
 use kinhin_images::{AppleBake, Candidate, ProjectImageLimits};
 use kinhin_plan::scale::Bounds;
@@ -291,7 +292,10 @@ impl AccountSettings {
         Self {
             account: account.clone(),
             isolation: config.required_isolation(account),
-            private_server: account.instance.as_deref().and_then(network::private_host),
+            // A runner of Kinhin Relay only talks to GitHub.
+            private_server: (account.forge != ForgeId::KinhinRelay)
+                .then(|| account.instance.as_deref().and_then(network::private_host))
+                .flatten(),
             has_host_route: routes.any(|route| host::sends_to_host(route, &account.scope)),
         }
     }
@@ -304,6 +308,11 @@ impl AccountSettings {
     /// Whether there is a way to keep its runners outside their guests.
     pub(crate) fn has_outside_front_end(&self) -> bool {
         StepFrontEnd::of(self.account.forge).is_some()
+    }
+
+    /// Whether Kinhin Relay sends its jobs.
+    pub(crate) fn is_relay(&self) -> bool {
+        self.account.forge == ForgeId::KinhinRelay
     }
 
     /// Its name.

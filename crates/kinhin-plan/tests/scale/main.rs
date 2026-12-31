@@ -8,6 +8,7 @@ mod fleets;
 mod macos_vms;
 mod members;
 mod min_idle;
+mod on_demand;
 mod pins;
 mod properties;
 mod queue;

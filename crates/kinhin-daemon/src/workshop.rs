@@ -28,7 +28,7 @@ use kinhin_config::{
 };
 use kinhin_core::clock::Clock;
 use kinhin_core::command::CommandRunner;
-use kinhin_core::credentials::{self, CredentialError};
+use kinhin_core::credentials::{self, CredentialError, CredentialStore};
 use kinhin_core::host::{HostResources, UsageProbe};
 use kinhin_core::log::Log;
 use kinhin_core::os::Os;
@@ -519,11 +519,8 @@ impl Workshop {
 
     /// The stored tokens of the accounts in `config`.
     pub(crate) fn tokens(&self, config: &Config) -> Result<Tokens, CredentialError> {
-        let store = credentials::open(self.credentials.clone())?;
-        Ok(Tokens {
-            read: Box::new(move |account| store.get(account)),
-            accounts: config.accounts.clone(),
-        })
+        let store = credentials::open(self.credentials.clone());
+        store.map(|store| Tokens::of_store(store, config.accounts.clone()))
     }
 
     /// Reads the token of a webhook, from the store as it is then.
@@ -566,13 +563,25 @@ pub(crate) fn stored(
 
 type ReadAccountToken = dyn Fn(&credentials::Account) -> Result<Option<Secret<String>>, CredentialError> + Send + Sync;
 
+type WriteAccountToken = dyn Fn(&credentials::Account, &Secret<String>) -> Result<(), CredentialError> + Send + Sync;
+
 /// The stored tokens, by account.
 pub(crate) struct Tokens {
     read: Box<ReadAccountToken>,
+    write: Box<WriteAccountToken>,
     accounts: Vec<Account>,
 }
 
 impl Tokens {
+    fn of_store(store: Arc<dyn CredentialStore>, accounts: Vec<Account>) -> Self {
+        let written = Arc::clone(&store);
+        Self {
+            read: Box::new(move |account| store.get(account)),
+            write: Box::new(move |account, token| written.set(account, token)),
+            accounts,
+        }
+    }
+
     fn of(&self, account: &Account) -> Result<Option<Secret<String>>, CredentialError> {
         self.token(account.forge, &account.name)
     }
@@ -594,6 +603,10 @@ impl Tokens {
 impl TokenSource for Tokens {
     fn token(&self, forge: ForgeId, name: &AccountName) -> Result<Option<Secret<String>>, CredentialError> {
         (self.read)(&credentials::Account::forge(forge, name))
+    }
+
+    fn replace(&self, forge: ForgeId, name: &AccountName, token: &Secret<String>) -> Result<(), CredentialError> {
+        (self.write)(&credentials::Account::forge(forge, name), token)
     }
 }
 
@@ -621,6 +634,12 @@ mod tests {
         }
     }
 
+    /// A store that keeps nothing.
+    fn unwritable(_: &credentials::Account, _: &Secret<String>) -> Result<(), CredentialError> {
+        let platform = Platform::MacOs;
+        Err(StoreError::Unavailable { platform }.into())
+    }
+
     /// `stored` has a token, `empty` none, and that of `locked` cannot be read.
     fn tokens(accounts: &[&str]) -> Tokens {
         let named = |name| credentials::Account::forge(ForgeId::Gitea, &account(name).name);
@@ -633,6 +652,7 @@ mod tests {
                 }
                 Ok((*asked == stored).then(|| Secret::new("a-token".to_owned())))
             }),
+            write: Box::new(unwritable),
             accounts: accounts.iter().copied().map(account).collect(),
         }
     }
@@ -655,7 +675,16 @@ mod tests {
         let why = alert_token(settings.clone(), "ops").unwrap_err();
         assert!(why.contains("cannot keep tokens"), "{why}");
         settings.environment = Environment::from_iter([("KINHIN_TOKEN_STORE", "env")]);
-        assert_eq!(alert_token(settings, "ops"), Ok(None));
+        assert_eq!(alert_token(settings.clone(), "ops"), Ok(None));
+
+        // What an account gets in place of its token is there at once.
+        let tokens = Tokens::of_store(credentials::open(settings).unwrap(), Vec::new());
+        let (forge, name) = (ForgeId::KinhinRelay, account("relay").name);
+        assert!(tokens.token(forge, &name).unwrap().is_none());
+        tokens
+            .replace(forge, &name, &Secret::new("another".to_owned()))
+            .unwrap();
+        assert_eq!(tokens.token(forge, &name).unwrap().unwrap().expose(), "another");
     }
 
     #[test]
@@ -724,6 +753,7 @@ mod tests {
         let platform = Platform::MacOs;
         let locked = Tokens {
             read: Box::new(move |_| Err(StoreError::Unavailable { platform }.into())),
+            write: Box::new(unwritable),
             accounts: Vec::new(),
         };
         let hyperv = "hyperv: {image: 'C:\\base.vhdx'}";
@@ -748,6 +778,12 @@ mod tests {
             self::tokens(&["stored", "empty"]).forges().unwrap(),
             [ForgeId::Gitea].into()
         );
+        let replaced = tokens.replace(
+            ForgeId::Gitea,
+            &account("stored").name,
+            &Secret::new("another".to_owned()),
+        );
+        assert!(replaced.unwrap_err().to_string().contains("cannot keep tokens"));
         assert!(token("locked").unwrap_err().to_string().contains("cannot keep tokens"));
     }
 }

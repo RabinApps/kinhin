@@ -3,7 +3,7 @@
 use clap::{Args, Subcommand};
 use kinhin_domain::ForgeId;
 
-use super::Format;
+use super::{Format, SignInToRelay};
 
 /// What to do with the accounts and their tokens. `auth` alone is `auth set`.
 #[derive(Clone, Debug, PartialEq, Eq, Subcommand)]
@@ -38,6 +38,10 @@ pub(crate) enum AuthCommand {
     /// With --json: what is stored for every forge, or for the one account, without asking a forge. Exits 0 when every
     /// account that is shown has a token, 1 until then.
     Status(TokenStatus),
+    /// Sign this machine in to Kinhin Relay, which then sends it GitHub Actions jobs
+    ///
+    /// It shows a code to approve in the browser, adds the account to the config and stores the token of the machine.
+    Relay(SignInToRelay),
     /// Remove a stored token
     Clear(TokenTarget),
 }
@@ -118,6 +122,9 @@ pub(crate) struct ForgeFlag {
     /// Bitbucket
     #[arg(long)]
     bitbucket: bool,
+    /// Kinhin Relay (`kinhin auth relay` signs in and adds the account)
+    #[arg(long)]
+    kinhin_relay: bool,
 }
 
 impl ForgeFlag {
@@ -131,6 +138,7 @@ impl ForgeFlag {
             (self.buildkite, ForgeId::Buildkite),
             (self.azuredevops, ForgeId::AzureDevOps),
             (self.bitbucket, ForgeId::Bitbucket),
+            (self.kinhin_relay, ForgeId::KinhinRelay),
         ];
         flags.into_iter().find_map(|(is_set, forge)| is_set.then_some(forge))
     }
@@ -141,7 +149,7 @@ impl AuthCommand {
         match self {
             Self::List { json } => *json,
             Self::Status(status) => status.format.json,
-            Self::Set(_) | Self::Add(_) | Self::Remove { .. } | Self::Repair | Self::Clear(_) => false,
+            Self::Set(_) | Self::Add(_) | Self::Remove { .. } | Self::Repair | Self::Relay(_) | Self::Clear(_) => false,
         }
     }
 }

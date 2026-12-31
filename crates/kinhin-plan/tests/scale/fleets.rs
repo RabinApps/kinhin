@@ -196,9 +196,10 @@ fn limits() -> impl Strategy<Value = Limits> {
 /// Any input. Most of its parts are often absent, so that the plain cases are common too.
 pub fn input() -> impl Strategy<Value = Input> {
     let accounts = || btree_set(name(&ACCOUNTS), 0..3);
+    let on_demand = prop_oneof![3 => Just(BTreeSet::new()), 1 => accounts()];
     let queue = (
         by_account(btree_map(runtime(), 0_i64..6, 0..4)),
-        accounts(),
+        (accounts(), on_demand),
         btree_set(name(&ACCOUNTS), 0..=3),
         prop_oneof![3 => Just(BTreeSet::new()), 1 => accounts()],
         by_account(btree_map(runtime(), dates(), 0..4)),
@@ -216,7 +217,16 @@ pub fn input() -> impl Strategy<Value = Input> {
         (outside(), btree_set((name(&ACCOUNTS), runtime()), 0..2)),
     );
     (records(), queue, limits(), members, runtime()).prop_map(|(records, queue, limits, members, default_runtime)| {
-        let (demand, includes_running, attached, failed_accounts, queue_dates, per_account, image_demand, pins) = queue;
+        let (
+            demand,
+            (includes_running, on_demand),
+            attached,
+            failed_accounts,
+            queue_dates,
+            per_account,
+            image_demand,
+            pins,
+        ) = queue;
         let (macos_vms, bounds, runtimes, runtime_caps, held_runtimes, shapes) = limits;
         let (runners_per_vm, single_runner, min_idle, warm, containers, borrow, (outside, refused)) = members;
         Input {
@@ -224,6 +234,7 @@ pub fn input() -> impl Strategy<Value = Input> {
             records,
             demand,
             includes_running,
+            on_demand,
             attached,
             failed_accounts,
             queue_dates,

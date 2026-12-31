@@ -27,6 +27,7 @@ pub(crate) fn requirements(forge: ForgeId, scope: &str, instance: Option<&str>) 
         ForgeId::Buildkite => buildkite(scope),
         ForgeId::AzureDevOps => azure_devops(scope, or(base, "https://dev.azure.com/<org>")),
         ForgeId::Bitbucket => bitbucket(scope),
+        ForgeId::KinhinRelay => kinhin_relay(or(base, "https://relay.kinhin.dev")),
     };
     let mut lines = vec![format!("{} token permissions{title}:", forge.display_name())];
     for way in ways {
@@ -57,6 +58,17 @@ fn for_scope(scope: &str) -> String {
         (false, true) => format!(" for repository '{scope}'"),
         (false, false) => format!(" for organization '{scope}'"),
     }
+}
+
+/// Nobody makes this token by hand.
+fn kinhin_relay(web: &str) -> Needs {
+    let way = Way {
+        kind: "Machine token (from signing in)".to_owned(),
+        url: web.to_owned(),
+        permissions: texts(&["Run: kinhin auth relay  (signs this machine in and saves its machine token)"]),
+    };
+    let note = "Kinhin Relay issues the token when this machine is approved, and replaces it now and then.";
+    (String::new(), vec![way], note.to_owned())
 }
 
 fn github(scope: &str, web: &str) -> Needs {

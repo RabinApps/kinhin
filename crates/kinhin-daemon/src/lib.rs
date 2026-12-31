@@ -152,6 +152,8 @@ pub use kinhin_images::{
 };
 // For the program of the daemon, which also has to be the process that looks after a runner.
 pub use kinhin_runtimes::{CachePrune, HOST_SUPERVISOR_ARGUMENT, supervise_host_runner};
+// For `kinhin auth relay` and `kinhin relay`, which need no daemon.
+pub use kinhin_forges::relay as kinhin_relay;
 // For the same program, which on Linux and on a Mac also looks after a runner that stays outside its guests.
 #[cfg(unix)]
 pub use kinhin_outside as outside;

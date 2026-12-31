@@ -1,0 +1,190 @@
+{
+  "about": "Runs for a pool this Mac lacks, or over a pool's slots, are declined at once; a duplicate is ignored; a run nobody claims in time is declined.",
+  "setup": {
+    "pools": {
+      "tart": {
+        "slots": 1
+      }
+    },
+    "claimTimeoutMs": 1
+  },
+  "steps": [
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "0",
+        "tag": "Connect",
+        "headers": [],
+        "payload": {
+          "protocol": 2,
+          "machineId": "m-1",
+          "client": {
+            "name": "kinhin",
+            "version": "0.2.0"
+          },
+          "runnerVersion": "2.330.0",
+          "capabilities": [
+            "rotatesToken",
+            "hearsWaiting",
+            "jobFinished"
+          ],
+          "pools": [
+            {
+              "id": "tart",
+              "slots": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "1",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "server": {
+        "_tag": "Chunk",
+        "requestId": "0",
+        "values": [
+          {
+            "type": "run",
+            "routeId": "lin",
+            "poolId": "docker",
+            "jitConfig": "jit-lin",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null
+            }
+          },
+          {
+            "type": "run",
+            "routeId": "r1",
+            "poolId": "tart",
+            "jitConfig": "jit-r1",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null
+            }
+          },
+          {
+            "type": "run",
+            "routeId": "r2",
+            "poolId": "tart",
+            "jitConfig": "jit-r2",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null
+            }
+          },
+          {
+            "type": "run",
+            "routeId": "r1",
+            "poolId": "tart",
+            "jitConfig": "jit-r1",
+            "job": {
+              "name": "build",
+              "workflow": "CI",
+              "repo": "o/r",
+              "url": "https://github.com/o/r/actions/runs/1/job/42",
+              "runAttempt": 1,
+              "typicalMs": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "2",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "lin",
+          "state": "declined",
+          "message": "This Mac has no pool 'docker'."
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "3",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r2",
+          "state": "declined",
+          "message": "The pool is already running a job."
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Ack",
+        "requestId": "0"
+      }
+    },
+    {
+      "expect": {
+        "queued": 1
+      }
+    },
+    {
+      "engine": "tick"
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "4",
+        "tag": "JobUpdate",
+        "payload": {
+          "routeId": "r1",
+          "state": "declined",
+          "message": "No instance could start for it in time."
+        }
+      }
+    },
+    {
+      "client": {
+        "_tag": "Request",
+        "id": "5",
+        "tag": "Status",
+        "payload": {
+          "pools": [
+            {
+              "id": "tart",
+              "running": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "expect": {
+        "queued": 0
+      }
+    }
+  ]
+}

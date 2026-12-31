@@ -239,7 +239,7 @@ impl Error {
 }
 
 /// An error and all its causes. `reqwest` says only that sending failed; the reason is further down.
-fn causes(error: &(dyn StdError + 'static)) -> String {
+pub(crate) fn causes(error: &(dyn StdError + 'static)) -> String {
     let chain = std::iter::successors(Some(error), |error: &&dyn std::error::Error| (*error).source());
     let texts: Vec<_> = chain.map(ToString::to_string).collect();
     texts.join(": ")

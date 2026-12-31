@@ -31,10 +31,12 @@ pub enum HostAgent {
 }
 
 impl HostAgent {
-    /// The one for the runners of `forge`; `None` for Buildkite and Azure DevOps, which have none on the machine itself.
+    /// The one for the runners of `forge`; `None` for Buildkite, Azure DevOps and Kinhin Relay, which have none on the machine
+    /// itself.
     ///
-    /// Host mode needs an account of one repository. A cluster and an agent pool always serve many, so the config refuses
-    /// them together with a route to the machine itself. Swift has scripts for both that this rule never lets run.
+    /// Host mode needs an account of one repository. A cluster, an agent pool and a machine of Relay always serve many, so
+    /// the config refuses them together with a route to the machine itself. Swift has scripts for the first two that this
+    /// rule never lets run.
     #[must_use]
     pub const fn of(forge: ForgeId) -> Option<Self> {
         match forge {
@@ -42,7 +44,7 @@ impl HostAgent {
             ForgeId::GitHub => Some(Self::GitHub),
             ForgeId::GitLab => Some(Self::GitLab),
             ForgeId::Bitbucket => Some(Self::Bitbucket),
-            ForgeId::Buildkite | ForgeId::AzureDevOps => None,
+            ForgeId::Buildkite | ForgeId::AzureDevOps | ForgeId::KinhinRelay => None,
         }
     }
 

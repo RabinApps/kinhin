@@ -45,6 +45,7 @@ impl Fleet {
             change(record);
             record.phase = VmPhase::Deleting;
         });
+        self.run_lost(id, &format!("The instance was removed ({reason})."));
         // Unless its lifecycle said that its work is done.
         self.jobs_over(id, false);
         let ended = self.end_lifecycle(id);

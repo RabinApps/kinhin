@@ -130,7 +130,7 @@ impl Guest {
 
     fn run(&self, script: &str, forge: ForgeId, before: &str) -> Output {
         let folder = match forge {
-            ForgeId::GitHub => r"C:\actions-runner",
+            ForgeId::GitHub | ForgeId::KinhinRelay => r"C:\actions-runner",
             ForgeId::Gitea | ForgeId::Forgejo => r"C:\gitea-runner",
             ForgeId::GitLab => r"C:\gitlab-runner",
             ForgeId::Buildkite => r"C:\buildkite-agent",

@@ -52,6 +52,8 @@ impl Worker {
             // The script reads there which job the token is for.
             let jobs = names.iter().map(|name| (name.clone(), Secret::new(job.job_id.clone())));
             (job.token, jobs.collect())
+        } else if let Some(runs) = forge.pushed_runs() {
+            (Secret::new(String::new()), self.run_config(runs)?)
         } else if let Some(jit) = forge.jit() {
             // The forge makes each runner now, as below. All it starts with is in its config.
             let configs = jit.jit_configs(names, labels).await?;
@@ -76,7 +78,7 @@ impl Worker {
             // Its job can read the credential, so the runner registers for that job alone.
             route.isolation = IsolationPolicy::new(IsolationMode::Strict, false, JobOrigin::Unknown);
         }
-        // GitHub gives a runner that it made for a scale set one job.
+        // GitHub gives a runner that it made for a scale set or for Kinhin Relay one job.
         let reused = !route.ephemeral && forge.registration() != ForgeRegistration::JitConfig;
         self.fleet.update(&self.id, |record| {
             record.reused = Some(reused);
@@ -108,7 +110,7 @@ impl Worker {
     }
 
     /// Keeps `token` out of the log and of errors: what a failed script prints can hold it, and no pattern recognises it.
-    fn conceal(&self, token: &Secret<String>) {
+    pub(super) fn conceal(&self, token: &Secret<String>) {
         self.fleet.parts.redactor.register_registration_secret(token.expose());
     }
 

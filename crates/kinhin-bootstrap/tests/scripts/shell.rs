@@ -18,6 +18,7 @@ mod azure;
 mod bitbucket;
 mod buildkite;
 mod gitlab;
+mod relay;
 mod strict;
 mod tart;
 mod toolchains;

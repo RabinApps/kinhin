@@ -10,13 +10,16 @@ use kinhin_domain::{
     AccountName, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId, ForgeJob,
     ForgeRateLimit, ForgeRegistration, ForgeRunner, GuestJobsForge, HeldJobsForge, InstanceId, JitForge,
     JobAcquisitionForge, JobCorrelation, JobOutcome, ListenerForge, PipelineDetail, PipelineJob, PipelineLog,
-    PipelineStep, QueueActionsForge, Secret,
+    PipelineStep, PushedRunsForge, QueueActionsForge, ResourceUsage, RunnerProcess, RuntimeId, Secret,
 };
 use kinhin_testkit::control::{Control, FakeError};
 use kinhin_testkit::forge::{FakeForge, ForgeOperation};
 
 use crate::capabilities::Capabilities;
 use crate::connection::ScaleSet;
+
+/// The script that asks an instance for its runner.
+pub const ASK: &str = "how is the runner";
 
 #[derive(Default)]
 struct State {
@@ -31,6 +34,10 @@ struct State {
     hides_activity: bool,
     /// What was done with the waiting jobs.
     actions: Vec<&'static str>,
+    /// How the runners are, as each instance says; `None` for no answer.
+    process: Option<RunnerProcess>,
+    /// What the fleet said about its runs.
+    told: Vec<String>,
 }
 
 impl State {
@@ -72,6 +79,12 @@ pub struct TestForge {
     /// It hands out its jobs, as GitHub does with scale sets.
     pub is_scale_set: AtomicBool,
     pub scale_set: ScaleSet,
+    /// Each job comes with the config of its runner, as from Kinhin Relay.
+    pub pushes_runs: AtomicBool,
+    /// Its jobs went back when the fleet asks for one.
+    pub refuses_claims: AtomicBool,
+    /// It cannot be told about a pause.
+    pub refuses_pause: AtomicBool,
 }
 
 impl TestForge {
@@ -79,7 +92,10 @@ impl TestForge {
         Self {
             account: AccountName::new(account).unwrap(),
             fake: FakeForge::gitea().with_scope(scope),
-            state: Mutex::default(),
+            state: Mutex::new(State {
+                process: Some(RunnerProcess::Running),
+                ..State::default()
+            }),
             has_queue_actions: AtomicBool::new(false),
             has_history: AtomicBool::new(true),
             deregisters: AtomicBool::new(false),
@@ -91,6 +107,9 @@ impl TestForge {
             can: Capabilities::default(),
             is_scale_set: AtomicBool::new(false),
             scale_set: ScaleSet::new(account),
+            pushes_runs: AtomicBool::new(false),
+            refuses_claims: AtomicBool::new(false),
+            refuses_pause: AtomicBool::new(false),
         }
     }
 
@@ -166,6 +185,31 @@ impl TestForge {
         self.queue(count);
         self.change(|state| state.queue.iter_mut().for_each(|job| job.is_assigned = true));
         self.scale_set.wake();
+    }
+
+    /// The server sends these runs.
+    pub fn push(&self, routes: &[&str]) {
+        self.queue_named(routes);
+        self.scale_set.wake();
+    }
+
+    /// Each instance says this about its runner from now on; `None` for nothing that can be understood.
+    pub fn set_process(&self, process: Option<RunnerProcess>) {
+        self.change(|state| state.process = process);
+    }
+
+    /// What the fleet said about its runs and about a pause. What an instance uses is there once.
+    pub fn told(&self) -> Vec<String> {
+        self.change(|state| state.told.clone())
+    }
+
+    /// The run of `runner`. A forge that got it from nobody has none.
+    fn route_of(&self, runner: &str) -> Option<String> {
+        self.change(|state| {
+            let mut jobs = state.queue.iter();
+            let job = jobs.find(|job| job.runner_name.as_deref() == Some(runner));
+            job.map(|job| job.name.clone())
+        })
     }
 
     /// The first waiting job has this id.
@@ -274,7 +318,7 @@ impl Forge for TestForge {
     }
 
     fn registration(&self) -> ForgeRegistration {
-        if self.jit().is_some() {
+        if self.jit().is_some() || self.pushed_runs().is_some() {
             ForgeRegistration::JitConfig
         } else if self.makes_runners.load(Ordering::SeqCst) {
             ForgeRegistration::PerRunner
@@ -450,7 +494,12 @@ impl Forge for TestForge {
     }
 
     fn listener(&self) -> Option<&dyn ListenerForge> {
-        self.is_scale_set.load(Ordering::SeqCst).then_some(&self.scale_set)
+        let listens = self.is_scale_set.load(Ordering::SeqCst) || self.pushes_runs.load(Ordering::SeqCst);
+        listens.then_some(&self.scale_set)
+    }
+
+    fn pushed_runs(&self) -> Option<&dyn PushedRunsForge> {
+        self.pushes_runs.load(Ordering::SeqCst).then_some(self)
     }
 
     fn guest_jobs(&self) -> Option<&dyn GuestJobsForge> {
@@ -461,6 +510,72 @@ impl Forge for TestForge {
     fn held_jobs(&self) -> Option<&dyn HeldJobsForge> {
         let is_on = self.can.hold_jobs.load(Ordering::SeqCst);
         is_on.then_some(&self.can)
+    }
+}
+
+#[async_trait]
+impl PushedRunsForge for TestForge {
+    fn claim_run(&self, runner: &str, _runtime: RuntimeId) -> Option<Secret<String>> {
+        if self.refuses_claims.load(Ordering::SeqCst) {
+            return None;
+        }
+        let route = self.route_of(runner).or_else(|| {
+            self.change(|state| {
+                let job = state.queue.iter_mut().find(|job| job.runner_name.is_none())?;
+                job.runner_name = Some(runner.to_owned());
+                job.is_assigned = true;
+                Some(job.name.clone())
+            })
+        });
+        route.map(|route| Secret::new(format!("config-of-{route}-0123456789")))
+    }
+
+    fn run_started(&self, runner: &str, cpus: u32, memory_mb: u32) {
+        if let Some(route) = self.route_of(runner) {
+            self.change(|state| state.told.push(format!("started {route} {cpus}/{memory_mb}")));
+        }
+    }
+
+    fn run_uses(&self, runner: &str, _usage: &ResourceUsage) {
+        if let Some(route) = self.route_of(runner) {
+            let text = format!("used {route}");
+            self.change(|state| {
+                if !state.told.contains(&text) {
+                    state.told.push(text);
+                }
+            });
+        }
+    }
+
+    fn run_ended(&self, runner: &str, succeeded: bool, message: Option<String>) {
+        if let Some(route) = self.route_of(runner) {
+            let text = if succeeded {
+                format!("ended {route}")
+            } else {
+                format!("failed {route}: {}", message.unwrap_or_default())
+            };
+            self.change(|state| {
+                state.told.push(text);
+                state.queue.retain(|job| job.runner_name.as_deref() != Some(runner));
+            });
+        }
+    }
+
+    fn runner_process_script(&self) -> String {
+        ASK.to_owned()
+    }
+
+    fn runner_process_from_output(&self, _output: &str) -> Option<RunnerProcess> {
+        self.change(|state| state.process)
+    }
+
+    async fn set_paused(&self, is_paused: bool) -> Result<(), ForgeError> {
+        if self.refuses_pause.load(Ordering::SeqCst) {
+            return Err(FakeError::new("no pause").into());
+        }
+        let text = if is_paused { "paused" } else { "resumed" };
+        self.change(|state| state.told.push(text.to_owned()));
+        Ok(())
     }
 }
 

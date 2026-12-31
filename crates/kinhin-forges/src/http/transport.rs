@@ -256,7 +256,7 @@ fn is_sign_in(answer: &Answer) -> bool {
 }
 
 /// The answer to `request`; `None` when its body has more than `limit` bytes.
-async fn answer(request: RequestBuilder, limit: usize) -> Result<Option<Answer>, reqwest::Error> {
+pub(crate) async fn answer(request: RequestBuilder, limit: usize) -> Result<Option<Answer>, reqwest::Error> {
     let mut response = request.send().await?;
     let status = response.status();
     let headers = std::mem::take(response.headers_mut());

@@ -39,9 +39,9 @@ const HAS_FAILED: &str = "$runner.HasExited -and $runner.ExitCode -ne 0";
 /// The script that registers and starts the runner of `request` in `guest`.
 ///
 /// # Errors
-/// [`BootstrapError::NotPorted`] for Bitbucket and for `isolation: strict` in a container, and for every forge but GitHub in a
-/// VM, [`BootstrapError::WindowsGuestShares`] for several runners or a sandbox, and the errors of a runner without the token
-/// that its forge makes for it.
+/// [`BootstrapError::NotPorted`] for Bitbucket, Kinhin Relay and `isolation: strict` in a container, and for every forge
+/// but GitHub in a VM, [`BootstrapError::WindowsGuestShares`] for several runners or a sandbox, and the errors of a runner
+/// without the token that its forge makes for it.
 pub(crate) fn registration_script(
     request: &RegistrationRequest<'_>,
     guest: RegistrationGuest,
@@ -63,7 +63,7 @@ pub(crate) fn registration_script(
         ForgeId::GitLab => gitlab(request),
         ForgeId::Buildkite => Ok(buildkite(request)),
         ForgeId::AzureDevOps => Ok(azure(request)),
-        ForgeId::Bitbucket => Err(not_ported),
+        ForgeId::Bitbucket | ForgeId::KinhinRelay => Err(not_ported),
     }
 }
 

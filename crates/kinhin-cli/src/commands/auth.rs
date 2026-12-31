@@ -13,6 +13,7 @@ use kinhin_schema::rpc::{CredentialState, DoctorReplyAuth};
 use serde::Serialize;
 
 use super::keychain::FreshCheck;
+use super::relay::sign_in;
 use super::secret::{Prompt, cancelled};
 use crate::arguments::{AddAccount, AuthCommand, SetToken, TokenStatus, TokenTarget};
 use crate::failure::{AUTH, Failure, NEEDS_ATTENTION, USAGE};
@@ -32,6 +33,7 @@ pub(super) async fn run(machine: Machine, command: AuthCommand, output: &mut Out
         AuthCommand::Remove { name } => remove(machine, &name, output).await,
         AuthCommand::Repair => repair(machine, output).await,
         AuthCommand::Status(asked) => status(machine, asked, output).await,
+        AuthCommand::Relay(asked) => sign_in::run(machine, asked, output).await,
         AuthCommand::Clear(target) => clear(machine, &target, output).await,
     }
 }
@@ -76,6 +78,7 @@ impl Target {
             ForgeId::Buildkite => "Buildkite API access token",
             ForgeId::AzureDevOps => "Azure DevOps personal access token",
             ForgeId::Bitbucket => "Bitbucket access token",
+            ForgeId::KinhinRelay => "Kinhin Relay machine token",
         };
         if self.is_primary() {
             kind.to_owned()
@@ -113,11 +116,12 @@ fn resolve(asked: &TokenTarget, config: Option<&Config>) -> Result<Target, Failu
         let found = primary.or_else(|| of_forge().next()).map(Target::of);
         let found = found.or_else(|| PRIMARY.contains(&forge).then(|| waiting(forge)));
         return found.ok_or_else(|| {
-            let text = format!(
-                "no {} account in config — add one first: kinhin auth add NAME --{} --scope SCOPE",
-                forge.display_name(),
-                forge.as_str()
-            );
+            let way_out = if forge == ForgeId::KinhinRelay {
+                "sign this machine in first: kinhin auth relay".to_owned()
+            } else {
+                format!("add one first: kinhin auth add NAME --{} --scope SCOPE", forge.as_str())
+            };
+            let text = format!("no {} account in config — {way_out}", forge.display_name());
             Failure::new(text, AUTH)
         });
     };
@@ -152,7 +156,7 @@ fn forge_flags(between: &str) -> String {
 }
 
 /// What there is to know from the config. One that does not load is no reason to stop: a token does not depend on it.
-async fn config(workshop: &Workshop, output: &mut Output) -> Option<Config> {
+pub(super) async fn config(workshop: &Workshop, output: &mut Output) -> Option<Config> {
     let (config, problem) = workshop.outlined().await;
     if let Some(problem) = problem {
         output.warn(&format!("the config does not load: {problem}"));
@@ -230,7 +234,7 @@ async fn set_guest_password(mut machine: Machine, is_piped: bool, output: &mut O
 }
 
 /// A token that was saved.
-struct Stored {
+pub(super) struct Stored {
     /// Where, as messages call the place.
     place: &'static str,
     /// Why the daemon that runs does not use it.
@@ -238,7 +242,12 @@ struct Stored {
 }
 
 /// Lets the daemon store `token` if one runs that can, and else stores it here. One that is too old hears of it.
-async fn store(client: &Client, workshop: &Workshop, owner: &TokenOwner, token: String) -> Result<Stored, Failure> {
+pub(super) async fn store(
+    client: &Client,
+    workshop: &Workshop,
+    owner: &TokenOwner,
+    token: String,
+) -> Result<Stored, Failure> {
     let token = SecretText::new(token);
     let is_alive = client.is_alive().await;
     if is_alive && let Some(reply) = client.credential_set(owner, token.clone()).await.map_err(refused)? {
@@ -266,7 +275,7 @@ async fn forget(client: &Client, workshop: &Workshop, owner: &TokenOwner) -> Res
 }
 
 /// Tells the daemon that runs about the new config file.
-async fn reload(client: &Client, output: &mut Output) {
+pub(super) async fn reload(client: &Client, output: &mut Output) {
     if !client.is_alive().await {
         return;
     }
@@ -335,6 +344,7 @@ const fn scope_hint(forge: ForgeId) -> &'static str {
         ForgeId::Buildkite => "org-slug/cluster, the cluster's name or id",
         ForgeId::AzureDevOps => "the agent pool's name, with --instance https://dev.azure.com/ORG",
         ForgeId::Bitbucket => "a workspace slug, or workspace/repo-slug for one repository",
+        ForgeId::KinhinRelay => "the machine id; easier: kinhin auth relay signs in and adds the account",
         ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => "an org name, or owner/name for one repository",
     }
 }

@@ -3,7 +3,7 @@ agent_dir="$HOME"/'actions-runner'
 
 cd "$agent_dir"
 (umask 077; rm -f .kinhin-jitconfig && printf '%s' {{config}} > .kinhin-jitconfig)
-nohup sh -c {{run}} sh .kinhin-jitconfig >/dev/null 2>&1 </dev/null &
+{{before}}nohup sh -c {{run}} sh .kinhin-jitconfig >/dev/null 2>&1 </dev/null{{after}} &
 runner_pid=$!
 
 # A runner that dies at once (bad config, job already cancelled) must fail

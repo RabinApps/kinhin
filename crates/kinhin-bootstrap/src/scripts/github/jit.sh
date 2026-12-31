@@ -8,7 +8,7 @@ if [ ! -x ./config.sh ]; then
   cp -a /opt/actions-runner/. . 2>/dev/null || true
 fi
 (umask 077; rm -f .kinhin-jitconfig && printf '%s' {{config}} > .kinhin-jitconfig)
-nohup sh -c {{run}} sh .kinhin-jitconfig >/dev/null 2>&1 </dev/null &
+{{before}}nohup sh -c {{run}} sh .kinhin-jitconfig >/dev/null 2>&1 </dev/null{{after}} &
 runner_pid=$!
 mkdir -p '/var/run'; echo $! > {{pid_file}}
 # A runner that dies at once (bad config, job already cancelled) must fail

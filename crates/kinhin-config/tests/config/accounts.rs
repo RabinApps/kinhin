@@ -1,7 +1,7 @@
 //! `accounts:`: the forges and what kinhin serves on them.
 
 use kinhin_config::{Account, ScaleSet};
-use kinhin_domain::ForgeId::{AzureDevOps, Bitbucket, Buildkite, Forgejo, GitHub, GitLab, Gitea};
+use kinhin_domain::ForgeId::{AzureDevOps, Bitbucket, Buildkite, Forgejo, GitHub, GitLab, Gitea, KinhinRelay};
 use kinhin_domain::{AccountName, ForgeId, IsolationMode};
 
 use crate::support::{assert_loads, assert_refused, config, read, texts};
@@ -98,6 +98,17 @@ fn each_forge_reads_its_own_kind_of_account() {
                 ..bare("bb", Bitbucket, "acme/my.repo_1")
             },
         ),
+        (
+            "{name: relay, forge: kinhin-relay, scope: m_1.a-B}",
+            bare("relay", KinhinRelay, "m_1.a-B"),
+        ),
+        (
+            "{name: relay, forge: kinhin-relay, scope: m1, instance: 'https://relay.example.com/'}",
+            Account {
+                instance: instance("https://relay.example.com/"),
+                ..bare("relay", KinhinRelay, "m1")
+            },
+        ),
     ] {
         assert_eq!(account(entry), expected, "{entry}");
     }
@@ -133,11 +144,13 @@ fn bad_accounts_are_refused() {
         ),
         (
             "accounts: [{name: a, forge: sourcehut, scope: x}]",
-            "account 'a': forge must be one of github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket",
+            "account 'a': forge must be one of github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket, \
+             kinhin-relay",
         ),
         (
             "accounts: [{name: a, scope: x}]",
-            "account 'a': forge must be one of github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket",
+            "account 'a': forge must be one of github, gitlab, gitea, forgejo, buildkite, azuredevops, bitbucket, \
+             kinhin-relay",
         ),
         (
             "accounts: [{name: a, forge: github}]",
@@ -215,6 +228,21 @@ fn a_scope_has_the_form_its_forge_gives_it() {
             "accounts: [{name: a, forge: bitbucket, scope: acme/x/y}]",
             "account 'a': scope must be a workspace slug, or 'workspace/repo-slug' for one repository",
         ),
+        (
+            "accounts: [{name: a, forge: kinhin-relay, scope: acme/web}]",
+            "account 'a': scope must be the machine id that `kinhin auth relay` saved",
+        ),
+        (
+            "accounts: [{name: a, forge: kinhin-relay, scope: 'm 1'}]",
+            "account 'a': scope must be the machine id that `kinhin auth relay` saved",
+        ),
+        (
+            &format!(
+                "accounts: [{{name: a, forge: kinhin-relay, scope: {}}}]",
+                "m".repeat(129)
+            ),
+            "account 'a': scope must be the machine id that `kinhin auth relay` saved",
+        ),
     ]);
 }
 
@@ -291,6 +319,10 @@ fn an_instance_is_the_address_other_paths_are_added_to() {
             "accounts: [{name: a, forge: bitbucket, scope: a, instance: 'https://bitbucket.example.com'}]",
             "account 'a': Bitbucket is hosted only; remove instance",
         ),
+        (
+            "accounts: [{name: a, forge: kinhin-relay, scope: m, instance: 'https://relay.example.com/api'}]",
+            "account 'a': instance must be a Kinhin Relay server URL like https://relay.kinhin.dev (no path)",
+        ),
     ]);
 }
 
@@ -338,6 +370,10 @@ fn labels_have_the_form_the_forge_gives_them() {
             "accounts: [{name: a, forge: bitbucket, scope: a, labels: []}]",
             "account 'a': labels must be non-empty when present",
         ),
+        (
+            "accounts: [{name: a, forge: kinhin-relay, scope: m, labels: [ios]}]",
+            "account 'a': labels do not apply to Kinhin Relay; remove labels",
+        ),
     ]);
 }
 
@@ -379,18 +415,18 @@ fn plain_http_has_to_be_asked_for() {
         ),
         (
             "accounts: [{name: a, forge: github, scope: a, allow_insecure_http: true}]",
-            "account 'a': allow_insecure_http applies to self-hosted forges (gitlab, gitea, forgejo, azuredevops) \
-             only",
+            "account 'a': allow_insecure_http applies to self-hosted forges (gitlab, gitea, forgejo, azuredevops, \
+             kinhin-relay) only",
         ),
         (
             "accounts: [{name: a, forge: buildkite, scope: a/b, allow_insecure_http: false}]",
-            "account 'a': allow_insecure_http applies to self-hosted forges (gitlab, gitea, forgejo, azuredevops) \
-             only",
+            "account 'a': allow_insecure_http applies to self-hosted forges (gitlab, gitea, forgejo, azuredevops, \
+             kinhin-relay) only",
         ),
         (
             "accounts: [{name: a, forge: bitbucket, scope: a, allow_insecure_http: true}]",
-            "account 'a': allow_insecure_http applies to self-hosted forges (gitlab, gitea, forgejo, azuredevops) \
-             only",
+            "account 'a': allow_insecure_http applies to self-hosted forges (gitlab, gitea, forgejo, azuredevops, \
+             kinhin-relay) only",
         ),
     ]);
 }
@@ -464,6 +500,13 @@ fn a_route_to_the_host_needs_accounts_of_one_repository() {
         assert!(config.uses_host(), "{scope}");
     }
     assert_refused(&[
+        (
+            "accounts: [{name: main, forge: kinhin-relay, scope: m-1}]\nruntimes: {routes: [{pattern: acme/scripts, \
+             runtime: host, consent: true}]}",
+            "account 'main' (scope 'm-1') would expose host mode to everything in that scope: the host runner \
+             registers at the account's scope, so any workflow there could run unisolated on your Mac. With a \
+             runtime 'host' route, give every account a single-repository scope (owner/name)",
+        ),
         (
             "accounts: [{name: main, forge: github, scope: acme}]\nruntimes: {routes: [{pattern: acme/scripts, \
              runtime: host, consent: true}]}",

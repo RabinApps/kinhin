@@ -5,6 +5,12 @@ use kinhin_domain::{ForgeId, Timestamp};
 /// The whole message for a refused token.
 pub(super) fn unauthorized(forge: ForgeId) -> String {
     let problem = match forge {
+        // Nobody can type its token.
+        ForgeId::KinhinRelay => {
+            return "Kinhin Relay rejected the machine's token (401): the machine was removed or its token revoked. \
+                    Sign this machine in again: kinhin auth relay"
+                .to_owned();
+        }
         ForgeId::GitHub => {
             "the token (401). Check it with `kinhin auth status` — it may be expired or lack the required scopes"
         }
@@ -41,6 +47,7 @@ pub(super) const fn forbidden(forge: ForgeId) -> &'static str {
         ForgeId::Buildkite => ". The token must belong to a member of the organization",
         ForgeId::AzureDevOps => ". The token needs the Agent Pools (Read & manage) scope",
         ForgeId::Bitbucket => ". The token must belong to the workspace the scope names",
+        ForgeId::KinhinRelay => ". Only the machine's owner can change it",
         ForgeId::GitHub | ForgeId::Gitea | ForgeId::Forgejo => "",
     }
 }
@@ -59,6 +66,7 @@ pub(super) fn not_found(forge: ForgeId, path: &str) -> &'static str {
         ForgeId::Buildkite => ": check the organization slug and that the token can see it",
         ForgeId::AzureDevOps => ": check the organization URL",
         ForgeId::Bitbucket => ": check the workspace and repository slugs",
+        ForgeId::KinhinRelay => ": the server may be older than this kinhin",
     }
 }
 
@@ -139,6 +147,11 @@ mod tests {
             assert_eq!(forbidden(forge), hint, "{forge:?}");
             assert_eq!(not_found(forge, "/x"), missing, "{forge:?}");
         }
+        // Nobody can type a token of Relay.
+        let relay = ForgeId::KinhinRelay;
+        assert!(unauthorized(relay).ends_with("Sign this machine in again: kinhin auth relay"));
+        assert_eq!(forbidden(relay), ". Only the machine's owner can change it");
+        assert_eq!(not_found(relay, "/x"), ": the server may be older than this kinhin");
         // GitHubClientTests.testOrgRunsFallbackFailsWhenNoRepositoryIsReadable, the message
         let runs = not_found(ForgeId::GitHub, "/repos/acme/*/actions/runs");
         assert!(runs.contains("Actions: Read-only"), "{runs}");
