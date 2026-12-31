@@ -10,8 +10,11 @@ extension BuildkiteForge: ForgeWithJobAcquisition {
     func acquireJob(runnerName: String, labels poolLabels: [String]?) async throws -> JobAcquisition? {
         let tags = RunnerBootstrap.buildkiteTags(accountLabels: labels, poolLabels: poolLabels)
         let queue = Self.queueKey(labels: tags, default: defaultQueue)
-        return try await jobClaims.acquire(runnerName: runnerName, queue: queue) { [defaultQueue] in
-            Self.tags(tags, satisfy: $0, defaultQueue: defaultQueue)
+        // An instance made for one job's size is left to a job that asks for it.
+        let sized = tags.contains(where: JobResources.isSizeLabel)
+        return try await jobClaims.acquire(runnerName: runnerName, queue: queue) { [defaultQueue] rules in
+            Self.tags(tags, satisfy: rules, defaultQueue: defaultQueue)
+                && (!sized || rules.contains(where: JobResources.isSizeLabel))
         }
     }
 

@@ -21,7 +21,7 @@ struct PlacementRoom {
         records = input.records.filter { record in
             record.phase.isActive && !(record.phase == .warm && ScalePlan.isStale(warm: record, input: input))
         }
-        for record in records where record.phase != .busy {
+        for record in records where record.phase != .busy && record.requested == nil {
             let key = self.key(of: record)
             free[key, default: 0] += input.jobsPerInstance(key.runtime, image: key.image)
         }
@@ -34,9 +34,9 @@ struct PlacementRoom {
             runtime: runtime, image: runtime == .tart ? record.image : nil, pool: pool.isEmpty ? nil : pool)
     }
 
-    /// Takes one job slot of `key`; false when there is none.
-    mutating func claim(_ key: Key) -> Bool {
-        if let count = free[key], count > 0 {
+    /// Takes one job slot of `key`; false when there is none. A job with a size of its own shares no instance.
+    mutating func claim(_ key: Key, size: JobResources? = nil) -> Bool {
+        if size == nil, let count = free[key], count > 0 {
             free[key] = count - 1
             return true
         }
@@ -52,7 +52,11 @@ struct PlacementRoom {
         record.runtime = key.runtime.rawValue
         record.image = key.image
         record.pool = key.pool
+        record.requested = size
+        record.cpus = size?.cpus
+        record.memoryGB = size?.memoryGB
         records.append(record)
+        guard size == nil else { return true }
         free[key, default: 0] += input.jobsPerInstance(key.runtime, image: key.image) - 1
         return true
     }

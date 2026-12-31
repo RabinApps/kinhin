@@ -39,7 +39,7 @@ docs/forges/buildkite.mdBuildkiteClient.swift50/// The organization's cluster
 docs/forges/buildkite.mdBuildkiteClient.swift72/// A cluster's queues (agents must join one that exists).
 docs/forges/buildkite.mdBuildkiteClient.swift79public func listScopes() async throws -> [RepoRef] {
 docs/forges/buildkite.mdBuildkiteClient.swift96/// The cluster's agent tokens (values are not included).
-docs/forges/buildkite.mdBuildkiteForge.swift259id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
+docs/forges/buildkite.mdBuildkiteForge.swift263id: job.id, name: job.name ?? job.id, state: Self.state(job.state),
 docs/forges/buildkite.mdBuildkiteForge.swift35let registration: ForgeRegistration = .sharedLongLived
 docs/forges/buildkite.mdBuildkiteForge.swift36let exitSemantics: ForgeExitSemantics = .deregisters
 docs/forges/buildkite.mdBuildkiteModels.swift41static let requiredScopes = ["read_agents", "write_agents", "read_builds", "read_clusters", "write_clusters"]

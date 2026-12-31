@@ -60,7 +60,7 @@ enum Placement {
             lowered.contains("\(baseName)-\(OS.linux.rawValue)") || lowered.contains("\(baseName)-\(OS.macOS.rawValue)")
         else { return [] }
         let markers = ["container", "docker", "host"]
-        return lowered.filter { label in
+        return lowered.filter { !JobResources.isSizeLabel($0) }.filter { label in
             label == baseName
                 || label.hasPrefix("\(baseName)-")
                     && !markers.contains {
@@ -102,7 +102,7 @@ enum Placement {
     /// so it never starts a runner that could not take it.
     static func resolve(
         _ jobs: [ForgeJob], targets: [Target], sizes: [String: KinhinConfig.PlacementConfig.Size],
-        claim: (Target, ForgeJob) -> Bool
+        canServe: (Target, ForgeJob) -> Bool = { _, _ in true }, claim: (Target, ForgeJob) -> Bool
     ) -> (jobs: [ForgeJob], unplaceable: [ForgeJob]) {
         let general = allNames(sizes: sizes)
         let ordered = preferred(targets)
@@ -116,10 +116,13 @@ enum Placement {
             }
             // The job's other labels (`self-hosted`, an architecture, a tool) must all be on the target's runners.
             let others = Set((job.labels ?? []).map { $0.lowercased() }).subtracting(general)
-            let eligible = ordered.filter {
+            let named = ordered.filter {
                 asked.isSubset(of: Set($0.names(sizes: sizes)))
                     && others.isSubset(of: Set($0.routingLabels.map { $0.lowercased() }))
             }
+            // With no target for its size it still goes to one, where the queue says why it cannot run.
+            let able = named.filter { canServe($0, job) }
+            let eligible = able.isEmpty ? named : able
             guard let first = eligible.first else {
                 unplaceable.append(job)
                 continue
@@ -133,9 +136,6 @@ enum Placement {
 
 extension ForgeJob {
     func placed(runtime: RuntimeID, labels: [String]) -> ForgeJob {
-        ForgeJob(
-            name: name, runnerName: runnerName, repository: repository, labels: labels, ref: ref, sha: sha,
-            isFork: isFork, forkKnown: forkKnown, runtimeHint: runtime, correlation: correlation,
-            isAssigned: isAssigned)
+        replacing(labels: labels, runtimeHint: runtime)
     }
 }

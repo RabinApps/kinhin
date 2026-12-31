@@ -122,12 +122,14 @@ public struct ConfigLoader {
         if let imageUpdates = partial.imageUpdates { cfg.imageUpdates = try parseImageUpdates(imageUpdates) }
         if let tasks = partial.tasks { cfg.tasks = try parseTasks(tasks) }
         if let placement = partial.placement { cfg.placement = try parsePlacement(placement) }
+        if let jobResources = partial.jobResources { cfg.jobResources = try parseJobResources(jobResources) }
         if let eta = partial.eta { cfg.eta = try parseEta(eta) }
         cfg.storage = try parseStorage(partial)
         try validateHostScopes(cfg)
         try validateEphemeralForges(cfg)
         try validateSharedGuests(cfg)
         try validateMinIdle(cfg)
+        try validateJobResources(cfg)
         return cfg
     }
 

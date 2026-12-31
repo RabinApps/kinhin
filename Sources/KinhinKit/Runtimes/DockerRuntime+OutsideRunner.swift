@@ -35,9 +35,10 @@ extension DockerRuntime: OutsideRunnerHost {
                 vm: id, reason: "there is no Docker image '\(image)': kinhin image prepare --docker")
         }
         try Task.checkCancellation()
+        let shape = cli.sized(for: route)
         try outside.prepare(
             OutsideRunner.Spec(
-                id: id, image: image, cpu: cpus, memoryMB: Int(memoryBytes / 1_048_576), diskGB: diskGB,
+                id: id, image: image, cpu: shape.cpus, memoryMB: Int(shape.memoryBytes / 1_048_576), diskGB: diskGB,
                 reserveDiskGB: reserveDiskGB, tartPath: nil, bootTimeout: route.bootTimeout,
                 program: LiveOutsideRunners.program().path, environment: .docker, containerPath: bin,
                 platform: platform.rawValue))

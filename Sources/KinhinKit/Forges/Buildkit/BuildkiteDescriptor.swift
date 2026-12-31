@@ -62,11 +62,13 @@ struct BuildkiteDescriptor: ForgeDescriptor {
 
     func makeForge(_ build: ForgeBuild) async throws -> any Forge {
         let account = build.account
-        return try await BuildkiteForge.make(
+        var forge = try await BuildkiteForge.make(
             credentials: BuildkiteCredentials(token: build.token, scope: account.scope),
             labels: account.labels ?? BuildkiteForge.defaultLabels,
             account: account.name
         )
+        forge.servesSizes = JobResources.areServed(in: build.poolLabels)
+        return forge
     }
 
     func makeAdmin(account: AccountConfig, token: String) -> any ForgeAdmin {

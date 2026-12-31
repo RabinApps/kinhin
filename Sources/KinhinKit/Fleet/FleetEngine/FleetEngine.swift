@@ -109,6 +109,8 @@ public final class FleetEngine: Sendable {
     let knownMacOSGuest: @Sendable (String) async -> Bool?
     /// The last answers of `knownMacOSGuest`, by Tart image ("" = the base image). See `refreshGuestKinds`.
     let guestKinds = Mutex<[String: Bool]>([:])
+    /// The `job_resources:` refusals already logged, so each waiting job is named once.
+    let loggedSizeRefusals = Mutex<Set<String>>([])
     /// The daemon process's own CPU and memory.
     let processUsage = ProcessUsage()
     /// The shared ETA datastore.
