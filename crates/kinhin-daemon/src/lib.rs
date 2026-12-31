@@ -59,6 +59,7 @@
 //! | `cleanup` | Removes what the fleet and the images left behind |
 //! | `reset` | Removes what kinhin keeps on this machine |
 //! | `tasks` | Gives the scheduler of `tasks:` the config, the secrets and Docker |
+//! | `library` | Shows and changes the image library of Kinhin Pro, and signs in to it |
 //! | `run` | The daemon from its start to its end |
 //! | `without_commands` | Leaves what to type out of messages, for a client that has buttons |
 //! | `toolchains` | Says which toolchains and images each repository of `projects:` has, and what its files need |
@@ -83,6 +84,7 @@ mod handler;
 mod handoff;
 mod healing;
 mod installed;
+mod library;
 mod lock;
 mod machine_jobs;
 mod relay;
@@ -108,8 +110,8 @@ pub use alerting::{AlertTestError, Tested};
 pub use bench::fleet_load;
 pub use cache_sweep::BoundedCache;
 pub use call::{
-    Call, ConfigChange, ContainerAction, ContainerCall, DRAIN_LEASE, MachineJob, ProbeTarget, TaskChange, TokenOwner,
-    VideoCall,
+    Call, ConfigChange, ContainerAction, ContainerCall, DRAIN_LEASE, LibraryCall, MachineJob, ProbeTarget, TaskChange,
+    TokenOwner, VideoCall,
 };
 pub use cleanup::{Cleanup, CleanupPlan, CleanupTargets, LeftInstance, Orphans};
 pub use client::{Client, document};
@@ -121,6 +123,7 @@ pub use installed::{
     HandoffError, InstalledDaemon, Patience, ProgramInUse, ServiceError, ServiceHost, ServiceVariables, TartHome,
     service_binary, service_variables,
 };
+pub use library::{LibraryAddress, SaveAsked, UseAsked};
 pub use lock::DaemonLock;
 pub use machine_jobs::{JobOutput, SandboxPart};
 pub use relay::{RELAY_ARGUMENT, relay};

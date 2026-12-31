@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kinhin_core::redact::{ChunkedOutput, LogRedactor};
 use kinhin_core::terminal::{Keep, TerminalSanitizer};
-use kinhin_schema::rpc::WorkflowTestStatus;
+use kinhin_schema::rpc::{LibraryJobStatus, WorkflowTestStatus};
 
 /// How much of the newest output is kept.
 const MOST_LINES: usize = 2_000;
@@ -16,11 +16,13 @@ const LINE: usize = 4 * 1024;
 
 /// The newest lines of a job, masked and safe for a terminal. Older ones are dropped, and still count.
 pub struct JobOutput {
-    redactor: Arc<LogRedactor>,
+    pub(super) redactor: Arc<LogRedactor>,
     /// A leaf lock, held only to add lines or to copy them.
     lines: Mutex<Lines>,
     /// How the test of a workflow goes, when it is one. A leaf lock too, held only to replace or to copy it.
     workflow: Mutex<Option<WorkflowTestStatus>>,
+    /// How work with the image library goes, when it is that. The same kind of lock.
+    library: Mutex<Option<LibraryJobStatus>>,
 }
 
 #[derive(Default)]
@@ -49,6 +51,7 @@ impl JobOutput {
             redactor,
             lines: Mutex::default(),
             workflow: Mutex::default(),
+            library: Mutex::default(),
         }
     }
 
@@ -67,6 +70,16 @@ impl JobOutput {
     /// How the test of a workflow goes, when this is one.
     pub(super) fn workflow(&self) -> MutexGuard<'_, Option<WorkflowTestStatus>> {
         self.workflow.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Changes what is told about work with the image library.
+    pub(super) fn show_library<T>(&self, change: impl FnOnce(&mut LibraryJobStatus) -> T) -> T {
+        change(self.library().get_or_insert_default())
+    }
+
+    /// How work with the image library goes, when it is that.
+    pub(super) fn library(&self) -> MutexGuard<'_, Option<LibraryJobStatus>> {
+        self.library.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The lines after the first `seen`.

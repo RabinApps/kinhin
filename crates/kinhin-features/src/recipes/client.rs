@@ -15,7 +15,7 @@ use super::names::{check_name, check_workspace};
 use super::transport::{Ask, LONG, Reply, SHORT, Transport, checked};
 use super::{
     FinishedImage, ProServer, Recipe, RecipeAccount, RecipeDocument, RecipeDownload, RecipeError, RecipeEvent,
-    RecipeImageError, RecipeSummary, RecipeVersion, ServiceFailure, StorageUsage,
+    RecipeImageError, RecipeSummary, RecipeVersion, ServiceCode, ServiceFailure, StorageUsage,
 };
 
 /// The most that an answer may hold. The largest honest one is a document at its limit, written as a JSON string.
@@ -67,6 +67,15 @@ impl RecipeClient {
             patient,
             token,
         })
+    }
+
+    /// Asks `server` whether it knows whom `token` belongs to.
+    ///
+    /// # Errors
+    /// When it does not, or cannot be asked.
+    pub async fn check_token(server: ProServer, token: &str, redactor: Arc<LogRedactor>) -> Result<(), RecipeError> {
+        let client = Self::new(server, token, redactor)?;
+        client.account().await.map(drop)
     }
 
     /// The server that it asks.
@@ -153,6 +162,19 @@ impl RecipeClient {
         }
         let path = versions_path(workspace, name)?;
         self.get(&path).await.map(|Answer { versions }| versions)
+    }
+
+    /// The number of the newest version, or 0 when there is no such recipe. It comes from the list of versions: downloading
+    /// the recipe would show up in the workspace's activity as somebody reading it.
+    ///
+    /// # Errors
+    /// When the service does not answer or refuses.
+    pub async fn newest_version(&self, name: &str, workspace: &str) -> Result<u64, RecipeError> {
+        match self.versions(name, workspace).await {
+            Ok(versions) => Ok(versions.iter().map(|version| version.version).max().unwrap_or(0)),
+            Err(RecipeError::Service(failure)) if failure.code == ServiceCode::NotFound => Ok(0),
+            Err(error) => Err(error),
+        }
     }
 
     /// Downloads one version, or the newest, checks it against its hash and reads it.

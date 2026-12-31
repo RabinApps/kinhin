@@ -18,6 +18,7 @@ use super::reset::Erasure;
 use super::video::VideoBuild;
 use super::workflow::WorkflowTest;
 use super::{Halt, JobOutput, SandboxPart, Subject, command, sandbox};
+use crate::library::{SaveOrder, UseOrder};
 use crate::tools::{ContainerSurvey, Installation};
 use crate::workshop::{WantedContainers, container_of, usual_container};
 use crate::{
@@ -42,6 +43,8 @@ enum Task {
     Reset(Box<Erasure>),
     Workflow(Box<WorkflowTest>),
     Video(Box<VideoBuild>),
+    Save(Box<SaveOrder>),
+    Use(Box<UseOrder>, bool),
 }
 
 /// The start of the service of Apple's `container`.
@@ -87,6 +90,34 @@ impl Workshop {
             MachineJob::MakeVideo { repository, options } => {
                 let task = Task::Video(Box::new(VideoBuild::plan(self, repository, *options).await?));
                 Ok(Work::of(MachineJobKind::MakeVideo, output, task))
+            }
+            MachineJob::SaveLibraryImage(asked) => {
+                let client = self.signed_in().await?;
+                let workshop = self.clone();
+                let order = SaveOrder {
+                    workshop,
+                    client,
+                    asked: *asked,
+                };
+                Ok(Work::of(
+                    MachineJobKind::SaveLibraryImage,
+                    output,
+                    Task::Save(Box::new(order)),
+                ))
+            }
+            MachineJob::UseLibraryImage {
+                asked,
+                build,
+                confirmation,
+            } => {
+                self.signed_in().await?;
+                let order = UseOrder {
+                    workshop: self.clone(),
+                    asked: *asked,
+                    confirmation,
+                };
+                let task = Task::Use(Box::new(order), build);
+                Ok(Work::of(MachineJobKind::UseLibraryImage, output, task))
             }
             MachineJob::Unknown(kind) => Err(Refusal::new(not_there(&kind))),
         }
@@ -151,7 +182,7 @@ impl Workshop {
         })
     }
 
-    async fn make_image(
+    pub(super) async fn make_image(
         &self,
         output: Arc<JobOutput>,
         runtime: RuntimeId,
@@ -265,6 +296,8 @@ impl Work {
             }
             Task::Reset(erasure) => Box::pin(erasure.carry_out(&output, &cancel)).await,
             Task::Workflow(test) => Box::pin(test.carry_out(&output, &cancel)).await,
+            Task::Save(order) => Box::pin(order.run(&output, &cancel)).await,
+            Task::Use(order, build) => Box::pin(order.run(build, &output, &cancel)).await,
             Task::Video(build) => Box::pin(build.carry_out(&output, &cancel)).await,
         }
     }

@@ -18,6 +18,7 @@ mod hyperv;
 mod images;
 mod isolation;
 mod jobs;
+mod library;
 mod machine;
 mod pulled;
 mod recipes;

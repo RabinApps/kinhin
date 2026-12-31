@@ -9857,8 +9857,29 @@
       "path": "text / \"quoted\" 🦀",
       "repository": "text / \"quoted\" 🦀",
       "runtime": "tart",
+      "save": {
+        "allowSecrets": true,
+        "force": true,
+        "guest": "macos",
+        "name": "text / \"quoted\" 🦀",
+        "source": {
+          "name": "text / \"quoted\" 🦀",
+          "runtime": "tart"
+        },
+        "withImage": true,
+        "workspace": "text / \"quoted\" 🦀"
+      },
       "scope": "text / \"quoted\" 🦀",
       "timeoutSeconds": -3,
+      "use": {
+        "build": true,
+        "confirmation": "text / \"quoted\" 🦀",
+        "download": true,
+        "localName": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "version": -3,
+        "workspace": "text / \"quoted\" 🦀"
+      },
       "video": "text / \"quoted\" 🦀"
     },
     "future": {
@@ -9881,8 +9902,47 @@
       "path": "text / \"quoted\" 🦀",
       "repository": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
+      "save": {
+        "allowSecrets": true,
+        "force": true,
+        "guest": "value-from-the-future",
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "source": {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future"
+        },
+        "withImage": true,
+        "workspace": "text / \"quoted\" 🦀"
+      },
       "scope": "text / \"quoted\" 🦀",
       "timeoutSeconds": -3,
+      "use": {
+        "build": true,
+        "confirmation": "text / \"quoted\" 🦀",
+        "download": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "localName": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "version": -3,
+        "workspace": "text / \"quoted\" 🦀"
+      },
       "video": "text / \"quoted\" 🦀"
     },
     "futureRead": {
@@ -9899,8 +9959,29 @@
       "path": "text / \"quoted\" 🦀",
       "repository": "text / \"quoted\" 🦀",
       "runtime": "value-from-the-future",
+      "save": {
+        "allowSecrets": true,
+        "force": true,
+        "guest": "value-from-the-future",
+        "name": "text / \"quoted\" 🦀",
+        "source": {
+          "name": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future"
+        },
+        "withImage": true,
+        "workspace": "text / \"quoted\" 🦀"
+      },
       "scope": "text / \"quoted\" 🦀",
       "timeoutSeconds": -3,
+      "use": {
+        "build": true,
+        "confirmation": "text / \"quoted\" 🦀",
+        "download": true,
+        "localName": "text / \"quoted\" 🦀",
+        "name": "text / \"quoted\" 🦀",
+        "version": -3,
+        "workspace": "text / \"quoted\" 🦀"
+      },
       "video": "text / \"quoted\" 🦀"
     },
     "minimal": {
@@ -9915,6 +9996,19 @@
       "id": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
       "kind": "install",
+      "library": {
+        "doneBytes": -3,
+        "phase": "reading",
+        "refusal": {
+          "findings": [
+            "text / \"quoted\" 🦀"
+          ],
+          "latestVersion": -3,
+          "reason": "secrets"
+        },
+        "totalBytes": -3,
+        "version": -3
+      },
       "lines": [
         "text / \"quoted\" 🦀"
       ],
@@ -9955,6 +10049,31 @@
         ]
       },
       "kind": "value-from-the-future",
+      "library": {
+        "doneBytes": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "phase": "value-from-the-future",
+        "refusal": {
+          "findings": [
+            "text / \"quoted\" 🦀"
+          ],
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "latestVersion": -3,
+          "reason": "value-from-the-future"
+        },
+        "totalBytes": -3,
+        "version": -3
+      },
       "lines": [
         "text / \"quoted\" 🦀"
       ],
@@ -10001,6 +10120,19 @@
       "id": "text / \"quoted\" 🦀",
       "image": "text / \"quoted\" 🦀",
       "kind": "value-from-the-future",
+      "library": {
+        "doneBytes": -3,
+        "phase": "value-from-the-future",
+        "refusal": {
+          "findings": [
+            "text / \"quoted\" 🦀"
+          ],
+          "latestVersion": -3,
+          "reason": "value-from-the-future"
+        },
+        "totalBytes": -3,
+        "version": -3
+      },
       "lines": [
         "text / \"quoted\" 🦀"
       ],
@@ -10058,6 +10190,1580 @@
       "id": "text / \"quoted\" 🦀"
     },
     "minimal": {}
+  },
+  "LibraryAccount": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "workspaces": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "role": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "workspaces": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "role": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "workspaces": [
+        {
+          "id": "text / \"quoted\" 🦀",
+          "name": "text / \"quoted\" 🦀",
+          "role": "text / \"quoted\" 🦀"
+        }
+      ]
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "workspaces": []
+    }
+  },
+  "LibraryChange": {
+    "filled": "add",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "add"
+  },
+  "LibraryDeleteRequest": {
+    "filled": {
+      "imageOfVersion": -3,
+      "name": "text / \"quoted\" 🦀",
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "imageOfVersion": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "imageOfVersion": -3,
+      "name": "text / \"quoted\" 🦀",
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "workspace": "text / \"quoted\" 🦀"
+    }
+  },
+  "LibraryEvent": {
+    "filled": {
+      "action": "text / \"quoted\" 🦀",
+      "at": "2026-12-20T16:41:32Z",
+      "by": "text / \"quoted\" 🦀",
+      "version": -3
+    },
+    "future": {
+      "action": "text / \"quoted\" 🦀",
+      "at": "2026-12-20T16:41:32Z",
+      "by": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "version": -3
+    },
+    "futureRead": {
+      "action": "text / \"quoted\" 🦀",
+      "at": "2026-12-20T16:41:32Z",
+      "by": "text / \"quoted\" 🦀",
+      "version": -3
+    },
+    "minimal": {
+      "action": "text / \"quoted\" 🦀",
+      "by": "text / \"quoted\" 🦀"
+    }
+  },
+  "LibraryFinishedImage": {
+    "filled": {
+      "platform": "text / \"quoted\" 🦀",
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "sizeBytes": -3
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "platform": "text / \"quoted\" 🦀",
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "sizeBytes": -3
+    },
+    "futureRead": {
+      "platform": "text / \"quoted\" 🦀",
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "sizeBytes": -3
+    },
+    "minimal": {
+      "platform": "text / \"quoted\" 🦀",
+      "savedBy": "text / \"quoted\" 🦀",
+      "sizeBytes": -3
+    }
+  },
+  "LibraryGuest": {
+    "filled": "macos",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "macos"
+  },
+  "LibraryImageReply": {
+    "filled": {
+      "activity": [
+        {
+          "action": "text / \"quoted\" 🦀",
+          "at": "2026-12-20T16:41:32Z",
+          "by": "text / \"quoted\" 🦀",
+          "version": -3
+        }
+      ],
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "macos",
+        "isPinned": true,
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "tart",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "version": {
+        "image": {
+          "platform": "text / \"quoted\" 🦀",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "sizeBytes": -3
+        },
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      },
+      "versions": [
+        {
+          "image": {
+            "platform": "text / \"quoted\" 🦀",
+            "savedAt": "2026-12-20T16:41:32Z",
+            "savedBy": "text / \"quoted\" 🦀",
+            "sizeBytes": -3
+          },
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "version": -3
+        }
+      ]
+    },
+    "future": {
+      "activity": [
+        {
+          "action": "text / \"quoted\" 🦀",
+          "at": "2026-12-20T16:41:32Z",
+          "by": "text / \"quoted\" 🦀",
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "version": -3
+        }
+      ],
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "value-from-the-future",
+        "isPinned": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "version": {
+        "image": {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "platform": "text / \"quoted\" 🦀",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "sizeBytes": -3
+        },
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      },
+      "versions": [
+        {
+          "image": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "platform": "text / \"quoted\" 🦀",
+            "savedAt": "2026-12-20T16:41:32Z",
+            "savedBy": "text / \"quoted\" 🦀",
+            "sizeBytes": -3
+          },
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "version": -3
+        }
+      ]
+    },
+    "futureRead": {
+      "activity": [
+        {
+          "action": "text / \"quoted\" 🦀",
+          "at": "2026-12-20T16:41:32Z",
+          "by": "text / \"quoted\" 🦀",
+          "version": -3
+        }
+      ],
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "value-from-the-future",
+        "isPinned": true,
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "version": {
+        "image": {
+          "platform": "text / \"quoted\" 🦀",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "sizeBytes": -3
+        },
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      },
+      "versions": [
+        {
+          "image": {
+            "platform": "text / \"quoted\" 🦀",
+            "savedAt": "2026-12-20T16:41:32Z",
+            "savedBy": "text / \"quoted\" 🦀",
+            "sizeBytes": -3
+          },
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "version": -3
+        }
+      ]
+    },
+    "minimal": {
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "macos",
+        "isPinned": true,
+        "labels": [],
+        "runtime": "tart",
+        "tools": []
+      },
+      "version": {
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      },
+      "versions": []
+    }
+  },
+  "LibraryImageRequest": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "name": "text / \"quoted\" 🦀",
+      "workspace": "text / \"quoted\" 🦀"
+    }
+  },
+  "LibraryImageSource": {
+    "filled": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "tart"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "futureRead": {
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future"
+    },
+    "minimal": {
+      "runtime": "tart"
+    }
+  },
+  "LibraryJobStatus": {
+    "filled": {
+      "doneBytes": -3,
+      "phase": "reading",
+      "refusal": {
+        "findings": [
+          "text / \"quoted\" 🦀"
+        ],
+        "latestVersion": -3,
+        "reason": "secrets"
+      },
+      "totalBytes": -3,
+      "version": -3
+    },
+    "future": {
+      "doneBytes": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "phase": "value-from-the-future",
+      "refusal": {
+        "findings": [
+          "text / \"quoted\" 🦀"
+        ],
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "latestVersion": -3,
+        "reason": "value-from-the-future"
+      },
+      "totalBytes": -3,
+      "version": -3
+    },
+    "futureRead": {
+      "doneBytes": -3,
+      "phase": "value-from-the-future",
+      "refusal": {
+        "findings": [
+          "text / \"quoted\" 🦀"
+        ],
+        "latestVersion": -3,
+        "reason": "value-from-the-future"
+      },
+      "totalBytes": -3,
+      "version": -3
+    },
+    "minimal": {}
+  },
+  "LibraryLocalImage": {
+    "filled": {
+      "guest": "macos",
+      "hasScript": true,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "recipe": "text / \"quoted\" 🦀",
+      "source": {
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "tart"
+      },
+      "state": "absent",
+      "tools": -3,
+      "version": -3
+    },
+    "future": {
+      "guest": "value-from-the-future",
+      "hasScript": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "recipe": "text / \"quoted\" 🦀",
+      "source": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future"
+      },
+      "state": "value-from-the-future",
+      "tools": -3,
+      "version": -3
+    },
+    "futureRead": {
+      "guest": "value-from-the-future",
+      "hasScript": true,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "recipe": "text / \"quoted\" 🦀",
+      "source": {
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future"
+      },
+      "state": "value-from-the-future",
+      "tools": -3,
+      "version": -3
+    },
+    "minimal": {
+      "hasScript": true,
+      "name": "text / \"quoted\" 🦀",
+      "source": {
+        "runtime": "tart"
+      },
+      "state": "absent",
+      "tools": -3
+    }
+  },
+  "LibraryPhase": {
+    "filled": "reading",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "reading"
+  },
+  "LibraryRecipe": {
+    "filled": {
+      "guest": "macos",
+      "image": {
+        "platform": "text / \"quoted\" 🦀",
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "sizeBytes": -3
+      },
+      "localVersion": -3,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "tart",
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "state": "absent",
+      "version": -3
+    },
+    "future": {
+      "guest": "value-from-the-future",
+      "image": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "platform": "text / \"quoted\" 🦀",
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "sizeBytes": -3
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "localVersion": -3,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "version": -3
+    },
+    "futureRead": {
+      "guest": "value-from-the-future",
+      "image": {
+        "platform": "text / \"quoted\" 🦀",
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "sizeBytes": -3
+      },
+      "localVersion": -3,
+      "name": "text / \"quoted\" 🦀",
+      "problem": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future",
+      "version": -3
+    },
+    "minimal": {
+      "guest": "macos",
+      "name": "text / \"quoted\" 🦀",
+      "runtime": "tart",
+      "savedBy": "text / \"quoted\" 🦀",
+      "state": "absent",
+      "version": -3
+    }
+  },
+  "LibraryRecipeContent": {
+    "filled": {
+      "base": "text / \"quoted\" 🦀",
+      "dockerInside": true,
+      "guest": "macos",
+      "isPinned": true,
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "tart",
+      "script": "text / \"quoted\" 🦀",
+      "tools": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "base": "text / \"quoted\" 🦀",
+      "dockerInside": true,
+      "guest": "value-from-the-future",
+      "isPinned": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "script": "text / \"quoted\" 🦀",
+      "tools": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "base": "text / \"quoted\" 🦀",
+      "dockerInside": true,
+      "guest": "value-from-the-future",
+      "isPinned": true,
+      "labels": [
+        "text / \"quoted\" 🦀"
+      ],
+      "platform": "text / \"quoted\" 🦀",
+      "runtime": "value-from-the-future",
+      "script": "text / \"quoted\" 🦀",
+      "tools": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "base": "text / \"quoted\" 🦀",
+      "dockerInside": true,
+      "guest": "macos",
+      "isPinned": true,
+      "labels": [],
+      "runtime": "tart",
+      "tools": []
+    }
+  },
+  "LibraryRecipeState": {
+    "filled": "absent",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "absent"
+  },
+  "LibraryRefusal": {
+    "filled": {
+      "findings": [
+        "text / \"quoted\" 🦀"
+      ],
+      "latestVersion": -3,
+      "reason": "secrets"
+    },
+    "future": {
+      "findings": [
+        "text / \"quoted\" 🦀"
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "latestVersion": -3,
+      "reason": "value-from-the-future"
+    },
+    "futureRead": {
+      "findings": [
+        "text / \"quoted\" 🦀"
+      ],
+      "latestVersion": -3,
+      "reason": "value-from-the-future"
+    },
+    "minimal": {
+      "findings": [],
+      "reason": "secrets"
+    }
+  },
+  "LibraryRefusalReason": {
+    "filled": "secrets",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "secrets"
+  },
+  "LibraryReply": {
+    "filled": {
+      "account": {
+        "name": "text / \"quoted\" 🦀",
+        "workspaces": [
+          {
+            "id": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "role": "text / \"quoted\" 🦀"
+          }
+        ]
+      },
+      "images": [
+        {
+          "guest": "macos",
+          "hasScript": true,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "recipe": "text / \"quoted\" 🦀",
+          "source": {
+            "name": "text / \"quoted\" 🦀",
+            "runtime": "tart"
+          },
+          "state": "absent",
+          "tools": -3,
+          "version": -3
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "recipes": [
+        {
+          "guest": "macos",
+          "image": {
+            "platform": "text / \"quoted\" 🦀",
+            "savedAt": "2026-12-20T16:41:32Z",
+            "savedBy": "text / \"quoted\" 🦀",
+            "sizeBytes": -3
+          },
+          "localVersion": -3,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "tart",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "state": "absent",
+          "version": -3
+        }
+      ],
+      "server": "text / \"quoted\" 🦀",
+      "signedIn": true,
+      "usage": {
+        "limitBytes": -3,
+        "usedBytes": -3
+      },
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "account": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "workspaces": [
+          {
+            "id": "text / \"quoted\" 🦀",
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "role": "text / \"quoted\" 🦀"
+          }
+        ]
+      },
+      "images": [
+        {
+          "guest": "value-from-the-future",
+          "hasScript": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "recipe": "text / \"quoted\" 🦀",
+          "source": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "name": "text / \"quoted\" 🦀",
+            "runtime": "value-from-the-future"
+          },
+          "state": "value-from-the-future",
+          "tools": -3,
+          "version": -3
+        }
+      ],
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "problem": "text / \"quoted\" 🦀",
+      "recipes": [
+        {
+          "guest": "value-from-the-future",
+          "image": {
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "platform": "text / \"quoted\" 🦀",
+            "savedAt": "2026-12-20T16:41:32Z",
+            "savedBy": "text / \"quoted\" 🦀",
+            "sizeBytes": -3
+          },
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "localVersion": -3,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future",
+          "version": -3
+        }
+      ],
+      "server": "text / \"quoted\" 🦀",
+      "signedIn": true,
+      "usage": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "limitBytes": -3,
+        "usedBytes": -3
+      },
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "account": {
+        "name": "text / \"quoted\" 🦀",
+        "workspaces": [
+          {
+            "id": "text / \"quoted\" 🦀",
+            "name": "text / \"quoted\" 🦀",
+            "role": "text / \"quoted\" 🦀"
+          }
+        ]
+      },
+      "images": [
+        {
+          "guest": "value-from-the-future",
+          "hasScript": true,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "recipe": "text / \"quoted\" 🦀",
+          "source": {
+            "name": "text / \"quoted\" 🦀",
+            "runtime": "value-from-the-future"
+          },
+          "state": "value-from-the-future",
+          "tools": -3,
+          "version": -3
+        }
+      ],
+      "problem": "text / \"quoted\" 🦀",
+      "recipes": [
+        {
+          "guest": "value-from-the-future",
+          "image": {
+            "platform": "text / \"quoted\" 🦀",
+            "savedAt": "2026-12-20T16:41:32Z",
+            "savedBy": "text / \"quoted\" 🦀",
+            "sizeBytes": -3
+          },
+          "localVersion": -3,
+          "name": "text / \"quoted\" 🦀",
+          "problem": "text / \"quoted\" 🦀",
+          "runtime": "value-from-the-future",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "state": "value-from-the-future",
+          "version": -3
+        }
+      ],
+      "server": "text / \"quoted\" 🦀",
+      "signedIn": true,
+      "usage": {
+        "limitBytes": -3,
+        "usedBytes": -3
+      },
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "images": [],
+      "recipes": [],
+      "server": "text / \"quoted\" 🦀",
+      "signedIn": true
+    }
+  },
+  "LibraryRequest": {
+    "filled": {
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "LibrarySavePlanReply": {
+    "filled": {
+      "canUpload": true,
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "macos",
+        "isPinned": true,
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "tart",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "image": "text / \"quoted\" 🦀",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "secrets": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "future": {
+      "canUpload": true,
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "value-from-the-future",
+        "isPinned": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "image": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "secrets": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "futureRead": {
+      "canUpload": true,
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "value-from-the-future",
+        "isPinned": true,
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "image": "text / \"quoted\" 🦀",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "secrets": [
+        "text / \"quoted\" 🦀"
+      ]
+    },
+    "minimal": {
+      "canUpload": true,
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "macos",
+        "isPinned": true,
+        "labels": [],
+        "runtime": "tart",
+        "tools": []
+      },
+      "image": "text / \"quoted\" 🦀",
+      "notes": [],
+      "secrets": []
+    }
+  },
+  "LibrarySavePlanRequest": {
+    "filled": {
+      "guest": "macos",
+      "source": {
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "tart"
+      }
+    },
+    "future": {
+      "guest": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "source": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future"
+      }
+    },
+    "futureRead": {
+      "guest": "value-from-the-future",
+      "source": {
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future"
+      }
+    },
+    "minimal": {
+      "source": {
+        "runtime": "tart"
+      }
+    }
+  },
+  "LibrarySaveRequest": {
+    "filled": {
+      "allowSecrets": true,
+      "force": true,
+      "guest": "macos",
+      "name": "text / \"quoted\" 🦀",
+      "source": {
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "tart"
+      },
+      "withImage": true,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "allowSecrets": true,
+      "force": true,
+      "guest": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "source": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future"
+      },
+      "withImage": true,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "allowSecrets": true,
+      "force": true,
+      "guest": "value-from-the-future",
+      "name": "text / \"quoted\" 🦀",
+      "source": {
+        "name": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future"
+      },
+      "withImage": true,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "allowSecrets": true,
+      "force": true,
+      "name": "text / \"quoted\" 🦀",
+      "source": {
+        "runtime": "tart"
+      },
+      "withImage": true,
+      "workspace": "text / \"quoted\" 🦀"
+    }
+  },
+  "LibrarySignInReply": {
+    "filled": {
+      "code": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "seconds": -3
+    },
+    "future": {
+      "code": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "page": "text / \"quoted\" 🦀",
+      "seconds": -3
+    },
+    "futureRead": {
+      "code": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "seconds": -3
+    },
+    "minimal": {
+      "code": "text / \"quoted\" 🦀",
+      "page": "text / \"quoted\" 🦀",
+      "seconds": -3
+    }
+  },
+  "LibrarySignInState": {
+    "filled": "idle",
+    "future": "value-from-the-future",
+    "futureRead": "value-from-the-future",
+    "minimal": "idle"
+  },
+  "LibrarySignInStatusReply": {
+    "filled": {
+      "problem": "text / \"quoted\" 🦀",
+      "state": "idle"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future"
+    },
+    "futureRead": {
+      "problem": "text / \"quoted\" 🦀",
+      "state": "value-from-the-future"
+    },
+    "minimal": {
+      "state": "idle"
+    }
+  },
+  "LibrarySignOutReply": {
+    "filled": {
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "warning": "text / \"quoted\" 🦀"
+    },
+    "minimal": {}
+  },
+  "LibraryUsage": {
+    "filled": {
+      "limitBytes": -3,
+      "usedBytes": -3
+    },
+    "future": {
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "limitBytes": -3,
+      "usedBytes": -3
+    },
+    "futureRead": {
+      "limitBytes": -3,
+      "usedBytes": -3
+    },
+    "minimal": {
+      "limitBytes": -3,
+      "usedBytes": -3
+    }
+  },
+  "LibraryUsePlanReply": {
+    "filled": {
+      "config": "add",
+      "configFile": "text / \"quoted\" 🦀",
+      "configText": "text / \"quoted\" 🦀",
+      "confirmation": "text / \"quoted\" 🦀",
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "macos",
+        "isPinned": true,
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "tart",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "entry": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageChange": "add",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "script": "add",
+      "scriptFile": "text / \"quoted\" 🦀",
+      "version": {
+        "image": {
+          "platform": "text / \"quoted\" 🦀",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "sizeBytes": -3
+        },
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      }
+    },
+    "future": {
+      "config": "value-from-the-future",
+      "configFile": "text / \"quoted\" 🦀",
+      "configText": "text / \"quoted\" 🦀",
+      "confirmation": "text / \"quoted\" 🦀",
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "value-from-the-future",
+        "isPinned": true,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "entry": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageChange": "value-from-the-future",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "script": "value-from-the-future",
+      "scriptFile": "text / \"quoted\" 🦀",
+      "version": {
+        "image": {
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "platform": "text / \"quoted\" 🦀",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "sizeBytes": -3
+        },
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      }
+    },
+    "futureRead": {
+      "config": "value-from-the-future",
+      "configFile": "text / \"quoted\" 🦀",
+      "configText": "text / \"quoted\" 🦀",
+      "confirmation": "text / \"quoted\" 🦀",
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "value-from-the-future",
+        "isPinned": true,
+        "labels": [
+          "text / \"quoted\" 🦀"
+        ],
+        "platform": "text / \"quoted\" 🦀",
+        "runtime": "value-from-the-future",
+        "script": "text / \"quoted\" 🦀",
+        "tools": [
+          "text / \"quoted\" 🦀"
+        ]
+      },
+      "entry": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "imageChange": "value-from-the-future",
+      "notes": [
+        "text / \"quoted\" 🦀"
+      ],
+      "script": "value-from-the-future",
+      "scriptFile": "text / \"quoted\" 🦀",
+      "version": {
+        "image": {
+          "platform": "text / \"quoted\" 🦀",
+          "savedAt": "2026-12-20T16:41:32Z",
+          "savedBy": "text / \"quoted\" 🦀",
+          "sizeBytes": -3
+        },
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      }
+    },
+    "minimal": {
+      "config": "add",
+      "configFile": "text / \"quoted\" 🦀",
+      "confirmation": "text / \"quoted\" 🦀",
+      "content": {
+        "base": "text / \"quoted\" 🦀",
+        "dockerInside": true,
+        "guest": "macos",
+        "isPinned": true,
+        "labels": [],
+        "runtime": "tart",
+        "tools": []
+      },
+      "entry": "text / \"quoted\" 🦀",
+      "image": "text / \"quoted\" 🦀",
+      "notes": [],
+      "version": {
+        "savedBy": "text / \"quoted\" 🦀",
+        "version": -3
+      }
+    }
+  },
+  "LibraryUsePlanRequest": {
+    "filled": {
+      "download": true,
+      "localName": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "download": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "localName": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "download": true,
+      "localName": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "download": true,
+      "name": "text / \"quoted\" 🦀",
+      "workspace": "text / \"quoted\" 🦀"
+    }
+  },
+  "LibraryUseRequest": {
+    "filled": {
+      "build": true,
+      "confirmation": "text / \"quoted\" 🦀",
+      "download": true,
+      "localName": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "build": true,
+      "confirmation": "text / \"quoted\" 🦀",
+      "download": true,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "localName": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "build": true,
+      "confirmation": "text / \"quoted\" 🦀",
+      "download": true,
+      "localName": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "build": true,
+      "confirmation": "text / \"quoted\" 🦀",
+      "download": true,
+      "name": "text / \"quoted\" 🦀",
+      "version": -3,
+      "workspace": "text / \"quoted\" 🦀"
+    }
+  },
+  "LibraryVersion": {
+    "filled": {
+      "image": {
+        "platform": "text / \"quoted\" 🦀",
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "sizeBytes": -3
+      },
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "version": -3
+    },
+    "future": {
+      "image": {
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "platform": "text / \"quoted\" 🦀",
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "sizeBytes": -3
+      },
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "version": -3
+    },
+    "futureRead": {
+      "image": {
+        "platform": "text / \"quoted\" 🦀",
+        "savedAt": "2026-12-20T16:41:32Z",
+        "savedBy": "text / \"quoted\" 🦀",
+        "sizeBytes": -3
+      },
+      "savedAt": "2026-12-20T16:41:32Z",
+      "savedBy": "text / \"quoted\" 🦀",
+      "version": -3
+    },
+    "minimal": {
+      "savedBy": "text / \"quoted\" 🦀",
+      "version": -3
+    }
+  },
+  "LibraryWorkspace": {
+    "filled": {
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "role": "text / \"quoted\" 🦀"
+    },
+    "future": {
+      "id": "text / \"quoted\" 🦀",
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "name": "text / \"quoted\" 🦀",
+      "role": "text / \"quoted\" 🦀"
+    },
+    "futureRead": {
+      "id": "text / \"quoted\" 🦀",
+      "name": "text / \"quoted\" 🦀",
+      "role": "text / \"quoted\" 🦀"
+    },
+    "minimal": {
+      "id": "text / \"quoted\" 🦀",
+      "role": "text / \"quoted\" 🦀"
+    }
   },
   "LogEntries": {
     "filled": [

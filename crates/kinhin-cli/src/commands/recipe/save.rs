@@ -66,7 +66,7 @@ pub(super) async fn run(
     let session = Session::open(workshop, person, &asked.place).await?;
     let name = asked.name.as_str();
     let parent = if asked.force {
-        newest(&session, name).await?
+        session.client.newest_version(name, &session.workspace).await?
     } else {
         workshop.seen_recipe(session.place(name)).await
     };
@@ -133,16 +133,6 @@ fn source(asked: &SaveRecipe) -> RecipeSource {
         return RecipeSource::Docker;
     }
     asked.image.clone().map_or(RecipeSource::MainTart, RecipeSource::Tart)
-}
-
-/// The newest version there is, from the list of versions: downloading the document would show up in the workspace's activity
-/// as somebody reading the recipe.
-async fn newest(session: &Session, name: &str) -> Result<u64, RecipeError> {
-    match session.client.versions(name, &session.workspace).await {
-        Ok(versions) => Ok(versions.iter().map(|version| version.version).max().unwrap_or(0)),
-        Err(RecipeError::Service(failure)) if failure.code == ServiceCode::NotFound => Ok(0),
-        Err(error) => Err(error),
-    }
 }
 
 fn conflict(failure: &ServiceFailure, name: &str, parent: u64) -> Failure {

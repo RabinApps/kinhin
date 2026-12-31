@@ -50,7 +50,7 @@ use kinhin_schema::rpc::{DoctorReplyCheck, DoctorReplyInstall, SetupProblem};
 use tokio::task::{JoinError, spawn_blocking};
 use tokio_util::sync::CancellationToken;
 
-use crate::{BoundedCache, CommandLineTools, JobOutput, Programs, ToolInstaller};
+use crate::{BoundedCache, CommandLineTools, JobOutput, LibraryAddress, Programs, ToolInstaller};
 
 pub use apple::{ContainerFindings, WantedContainers};
 pub(crate) use apple::{images as container_images, of as container_of, usual as usual_container};
@@ -356,6 +356,8 @@ pub struct Workshop {
     pub pairings: StepPairings,
     /// Where the tokens are. Opened anew for each engine, so that a store that did not work once is tried again.
     pub credentials: credentials::Settings,
+    /// Where the image library is.
+    pub library: LibraryAddress,
     /// Docker and the forges.
     pub outside: Arc<dyn Outside>,
     /// This boot ([`boot_id`](kinhin_core::host::boot_id)).

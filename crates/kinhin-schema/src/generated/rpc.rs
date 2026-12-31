@@ -2724,12 +2724,18 @@ pub struct JobStartRequest {
     /// `runtime`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeId>,
+    /// `save`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub save: Option<LibrarySaveRequest>,
     /// `scope`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
     /// `timeoutSeconds`.
     #[serde(rename = "timeoutSeconds", skip_serializing_if = "Option::is_none")]
     pub timeout_seconds: Option<i64>,
+    /// `use`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#use: Option<LibraryUseRequest>,
     /// `video`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
@@ -2754,6 +2760,9 @@ pub struct JobStatusReply {
     pub image: Option<String>,
     /// `kind`.
     pub kind: MachineJobKind,
+    /// `library`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library: Option<LibraryJobStatus>,
     /// `lines`.
     pub lines: Vec<String>,
     /// `nextLine`.
@@ -2784,6 +2793,755 @@ pub struct JobStatusRequest {
     /// `id`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+}
+
+/// `LibraryAccount`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryAccount {
+    /// `name`.
+    pub name: String,
+    /// `workspaces`.
+    pub workspaces: Vec<LibraryWorkspace>,
+}
+
+/// `LibraryChange`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum LibraryChange {
+    /// `add`.
+    Add,
+    /// `replace`.
+    Replace,
+    /// `keep`.
+    Keep,
+    /// `by_hand`.
+    ByHand,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl LibraryChange {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Add, Self::Replace, Self::Keep, Self::ByHand];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Add => "add",
+            Self::Replace => "replace",
+            Self::Keep => "keep",
+            Self::ByHand => "by_hand",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for LibraryChange {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "add" => Self::Add,
+            "replace" => Self::Replace,
+            "keep" => Self::Keep,
+            "by_hand" => Self::ByHand,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<LibraryChange> for String {
+    fn from(value: LibraryChange) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `LibraryDeleteRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryDeleteRequest {
+    /// `imageOfVersion`.
+    #[serde(rename = "imageOfVersion", skip_serializing_if = "Option::is_none")]
+    pub image_of_version: Option<i64>,
+    /// `name`.
+    pub name: String,
+    /// `workspace`.
+    pub workspace: String,
+}
+
+/// `LibraryEvent`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryEvent {
+    /// `action`.
+    pub action: String,
+    /// `at`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<Iso8601Date>,
+    /// `by`.
+    pub by: String,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+}
+
+/// `LibraryFinishedImage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryFinishedImage {
+    /// `platform`.
+    pub platform: String,
+    /// `savedAt`.
+    #[serde(rename = "savedAt", skip_serializing_if = "Option::is_none")]
+    pub saved_at: Option<Iso8601Date>,
+    /// `savedBy`.
+    #[serde(rename = "savedBy")]
+    pub saved_by: String,
+    /// `sizeBytes`.
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: i64,
+}
+
+/// `LibraryGuest`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum LibraryGuest {
+    /// `macos`.
+    Macos,
+    /// `linux`.
+    Linux,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl LibraryGuest {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Macos, Self::Linux];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Macos => "macos",
+            Self::Linux => "linux",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for LibraryGuest {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "macos" => Self::Macos,
+            "linux" => Self::Linux,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<LibraryGuest> for String {
+    fn from(value: LibraryGuest) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `LibraryImageReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryImageReply {
+    /// `activity`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activity: Option<Vec<LibraryEvent>>,
+    /// `content`.
+    pub content: LibraryRecipeContent,
+    /// `version`.
+    pub version: LibraryVersion,
+    /// `versions`.
+    pub versions: Vec<LibraryVersion>,
+}
+
+/// `LibraryImageRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryImageRequest {
+    /// `name`.
+    pub name: String,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+    /// `workspace`.
+    pub workspace: String,
+}
+
+/// `LibraryImageSource`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryImageSource {
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+}
+
+/// `LibraryJobStatus`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct LibraryJobStatus {
+    /// `doneBytes`.
+    #[serde(rename = "doneBytes", skip_serializing_if = "Option::is_none")]
+    pub done_bytes: Option<i64>,
+    /// `phase`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phase: Option<LibraryPhase>,
+    /// `refusal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<LibraryRefusal>,
+    /// `totalBytes`.
+    #[serde(rename = "totalBytes", skip_serializing_if = "Option::is_none")]
+    pub total_bytes: Option<i64>,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+}
+
+/// `LibraryLocalImage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryLocalImage {
+    /// `guest`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guest: Option<LibraryGuest>,
+    /// `hasScript`.
+    #[serde(rename = "hasScript")]
+    pub has_script: bool,
+    /// `name`.
+    pub name: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `recipe`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<String>,
+    /// `source`.
+    pub source: LibraryImageSource,
+    /// `state`.
+    pub state: LibraryRecipeState,
+    /// `tools`.
+    pub tools: i64,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+}
+
+/// `LibraryPhase`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum LibraryPhase {
+    /// `reading`.
+    Reading,
+    /// `checking`.
+    Checking,
+    /// `uploading`.
+    Uploading,
+    /// `downloading`.
+    Downloading,
+    /// `loading`.
+    Loading,
+    /// `building`.
+    Building,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl LibraryPhase {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Reading,
+        Self::Checking,
+        Self::Uploading,
+        Self::Downloading,
+        Self::Loading,
+        Self::Building,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Reading => "reading",
+            Self::Checking => "checking",
+            Self::Uploading => "uploading",
+            Self::Downloading => "downloading",
+            Self::Loading => "loading",
+            Self::Building => "building",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for LibraryPhase {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "reading" => Self::Reading,
+            "checking" => Self::Checking,
+            "uploading" => Self::Uploading,
+            "downloading" => Self::Downloading,
+            "loading" => Self::Loading,
+            "building" => Self::Building,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<LibraryPhase> for String {
+    fn from(value: LibraryPhase) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `LibraryRecipe`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryRecipe {
+    /// `guest`.
+    pub guest: LibraryGuest,
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<LibraryFinishedImage>,
+    /// `localVersion`.
+    #[serde(rename = "localVersion", skip_serializing_if = "Option::is_none")]
+    pub local_version: Option<i64>,
+    /// `name`.
+    pub name: String,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `savedAt`.
+    #[serde(rename = "savedAt", skip_serializing_if = "Option::is_none")]
+    pub saved_at: Option<Iso8601Date>,
+    /// `savedBy`.
+    #[serde(rename = "savedBy")]
+    pub saved_by: String,
+    /// `state`.
+    pub state: LibraryRecipeState,
+    /// `version`.
+    pub version: i64,
+}
+
+/// `LibraryRecipeContent`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryRecipeContent {
+    /// `base`.
+    pub base: String,
+    /// `dockerInside`.
+    #[serde(rename = "dockerInside")]
+    pub docker_inside: bool,
+    /// `guest`.
+    pub guest: LibraryGuest,
+    /// `isPinned`.
+    #[serde(rename = "isPinned")]
+    pub is_pinned: bool,
+    /// `labels`.
+    pub labels: Vec<String>,
+    /// `platform`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    /// `runtime`.
+    pub runtime: RuntimeId,
+    /// `script`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
+    /// `tools`.
+    pub tools: Vec<String>,
+}
+
+/// `LibraryRecipeState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum LibraryRecipeState {
+    /// `absent`.
+    Absent,
+    /// `current`.
+    Current,
+    /// `outdated`.
+    Outdated,
+    /// `changed`.
+    Changed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl LibraryRecipeState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Absent, Self::Current, Self::Outdated, Self::Changed];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Absent => "absent",
+            Self::Current => "current",
+            Self::Outdated => "outdated",
+            Self::Changed => "changed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for LibraryRecipeState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "absent" => Self::Absent,
+            "current" => Self::Current,
+            "outdated" => Self::Outdated,
+            "changed" => Self::Changed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<LibraryRecipeState> for String {
+    fn from(value: LibraryRecipeState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `LibraryRefusal`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryRefusal {
+    /// `findings`.
+    pub findings: Vec<String>,
+    /// `latestVersion`.
+    #[serde(rename = "latestVersion", skip_serializing_if = "Option::is_none")]
+    pub latest_version: Option<i64>,
+    /// `reason`.
+    pub reason: LibraryRefusalReason,
+}
+
+/// `LibraryRefusalReason`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum LibraryRefusalReason {
+    /// `secrets`.
+    Secrets,
+    /// `apple_software`.
+    AppleSoftware,
+    /// `conflict`.
+    Conflict,
+    /// `storage_full`.
+    StorageFull,
+    /// `changed`.
+    Changed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl LibraryRefusalReason {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[
+        Self::Secrets,
+        Self::AppleSoftware,
+        Self::Conflict,
+        Self::StorageFull,
+        Self::Changed,
+    ];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Secrets => "secrets",
+            Self::AppleSoftware => "apple_software",
+            Self::Conflict => "conflict",
+            Self::StorageFull => "storage_full",
+            Self::Changed => "changed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for LibraryRefusalReason {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "secrets" => Self::Secrets,
+            "apple_software" => Self::AppleSoftware,
+            "conflict" => Self::Conflict,
+            "storage_full" => Self::StorageFull,
+            "changed" => Self::Changed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<LibraryRefusalReason> for String {
+    fn from(value: LibraryRefusalReason) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `LibraryReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryReply {
+    /// `account`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<LibraryAccount>,
+    /// `images`.
+    pub images: Vec<LibraryLocalImage>,
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `recipes`.
+    pub recipes: Vec<LibraryRecipe>,
+    /// `server`.
+    pub server: String,
+    /// `signedIn`.
+    #[serde(rename = "signedIn")]
+    pub signed_in: bool,
+    /// `usage`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<LibraryUsage>,
+    /// `workspace`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<String>,
+}
+
+/// `LibraryRequest`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct LibraryRequest {
+    /// `workspace`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<String>,
+}
+
+/// `LibrarySavePlanReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibrarySavePlanReply {
+    /// `canUpload`.
+    #[serde(rename = "canUpload")]
+    pub can_upload: bool,
+    /// `content`.
+    pub content: LibraryRecipeContent,
+    /// `image`.
+    pub image: String,
+    /// `notes`.
+    pub notes: Vec<String>,
+    /// `secrets`.
+    pub secrets: Vec<String>,
+}
+
+/// `LibrarySavePlanRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibrarySavePlanRequest {
+    /// `guest`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guest: Option<LibraryGuest>,
+    /// `source`.
+    pub source: LibraryImageSource,
+}
+
+/// `LibrarySaveRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibrarySaveRequest {
+    /// `allowSecrets`.
+    #[serde(rename = "allowSecrets")]
+    pub allow_secrets: bool,
+    /// `force`.
+    pub force: bool,
+    /// `guest`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guest: Option<LibraryGuest>,
+    /// `name`.
+    pub name: String,
+    /// `source`.
+    pub source: LibraryImageSource,
+    /// `withImage`.
+    #[serde(rename = "withImage")]
+    pub with_image: bool,
+    /// `workspace`.
+    pub workspace: String,
+}
+
+/// `LibrarySignInReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibrarySignInReply {
+    /// `code`.
+    pub code: String,
+    /// `page`.
+    pub page: String,
+    /// `seconds`.
+    pub seconds: i64,
+}
+
+/// `LibrarySignInState`.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(from = "String", into = "String")]
+pub enum LibrarySignInState {
+    /// `idle`.
+    Idle,
+    /// `waiting`.
+    Waiting,
+    /// `signed_in`.
+    SignedIn,
+    /// `failed`.
+    Failed,
+    /// A value this version does not know, as it was read.
+    Unknown(String),
+}
+
+impl LibrarySignInState {
+    /// Every value this version knows.
+    pub const KNOWN: &[Self] = &[Self::Idle, Self::Waiting, Self::SignedIn, Self::Failed];
+
+    /// The value as it is written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Idle => "idle",
+            Self::Waiting => "waiting",
+            Self::SignedIn => "signed_in",
+            Self::Failed => "failed",
+            Self::Unknown(raw) => raw,
+        }
+    }
+}
+
+impl From<String> for LibrarySignInState {
+    fn from(raw: String) -> Self {
+        match raw.as_str() {
+            "idle" => Self::Idle,
+            "waiting" => Self::Waiting,
+            "signed_in" => Self::SignedIn,
+            "failed" => Self::Failed,
+            _ => Self::Unknown(raw),
+        }
+    }
+}
+
+impl From<LibrarySignInState> for String {
+    fn from(value: LibrarySignInState) -> Self {
+        value.as_str().to_owned()
+    }
+}
+
+/// `LibrarySignInStatusReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibrarySignInStatusReply {
+    /// `problem`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// `state`.
+    pub state: LibrarySignInState,
+}
+
+/// `LibrarySignOutReply`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct LibrarySignOutReply {
+    /// `warning`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
+}
+
+/// `LibraryUsage`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryUsage {
+    /// `limitBytes`.
+    #[serde(rename = "limitBytes")]
+    pub limit_bytes: i64,
+    /// `usedBytes`.
+    #[serde(rename = "usedBytes")]
+    pub used_bytes: i64,
+}
+
+/// `LibraryUsePlanReply`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryUsePlanReply {
+    /// `config`.
+    pub config: LibraryChange,
+    /// `configFile`.
+    #[serde(rename = "configFile")]
+    pub config_file: String,
+    /// `configText`.
+    #[serde(rename = "configText", skip_serializing_if = "Option::is_none")]
+    pub config_text: Option<String>,
+    /// `confirmation`.
+    pub confirmation: String,
+    /// `content`.
+    pub content: LibraryRecipeContent,
+    /// `entry`.
+    pub entry: String,
+    /// `image`.
+    pub image: String,
+    /// `imageChange`.
+    #[serde(rename = "imageChange", skip_serializing_if = "Option::is_none")]
+    pub image_change: Option<LibraryChange>,
+    /// `notes`.
+    pub notes: Vec<String>,
+    /// `script`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script: Option<LibraryChange>,
+    /// `scriptFile`.
+    #[serde(rename = "scriptFile", skip_serializing_if = "Option::is_none")]
+    pub script_file: Option<String>,
+    /// `version`.
+    pub version: LibraryVersion,
+}
+
+/// `LibraryUsePlanRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryUsePlanRequest {
+    /// `download`.
+    pub download: bool,
+    /// `localName`.
+    #[serde(rename = "localName", skip_serializing_if = "Option::is_none")]
+    pub local_name: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+    /// `workspace`.
+    pub workspace: String,
+}
+
+/// `LibraryUseRequest`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryUseRequest {
+    /// `build`.
+    pub build: bool,
+    /// `confirmation`.
+    pub confirmation: String,
+    /// `download`.
+    pub download: bool,
+    /// `localName`.
+    #[serde(rename = "localName", skip_serializing_if = "Option::is_none")]
+    pub local_name: Option<String>,
+    /// `name`.
+    pub name: String,
+    /// `version`.
+    pub version: i64,
+    /// `workspace`.
+    pub workspace: String,
+}
+
+/// `LibraryVersion`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryVersion {
+    /// `image`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<LibraryFinishedImage>,
+    /// `savedAt`.
+    #[serde(rename = "savedAt", skip_serializing_if = "Option::is_none")]
+    pub saved_at: Option<Iso8601Date>,
+    /// `savedBy`.
+    #[serde(rename = "savedBy")]
+    pub saved_by: String,
+    /// `version`.
+    pub version: i64,
+}
+
+/// `LibraryWorkspace`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LibraryWorkspace {
+    /// `id`.
+    pub id: String,
+    /// `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `role`.
+    pub role: String,
 }
 
 /// `LogEntries`.
@@ -2824,6 +3582,10 @@ pub enum MachineJobKind {
     TestWorkflow,
     /// `make_video`.
     MakeVideo,
+    /// `use_library_image`.
+    UseLibraryImage,
+    /// `save_library_image`.
+    SaveLibraryImage,
     /// `benchmark`.
     Benchmark,
     /// A value this version does not know, as it was read.
@@ -2841,6 +3603,8 @@ impl MachineJobKind {
         Self::Reset,
         Self::TestWorkflow,
         Self::MakeVideo,
+        Self::UseLibraryImage,
+        Self::SaveLibraryImage,
         Self::Benchmark,
     ];
 
@@ -2856,6 +3620,8 @@ impl MachineJobKind {
             Self::Reset => "reset",
             Self::TestWorkflow => "test_workflow",
             Self::MakeVideo => "make_video",
+            Self::UseLibraryImage => "use_library_image",
+            Self::SaveLibraryImage => "save_library_image",
             Self::Benchmark => "benchmark",
             Self::Unknown(raw) => raw,
         }
@@ -2873,6 +3639,8 @@ impl From<String> for MachineJobKind {
             "reset" => Self::Reset,
             "test_workflow" => Self::TestWorkflow,
             "make_video" => Self::MakeVideo,
+            "use_library_image" => Self::UseLibraryImage,
+            "save_library_image" => Self::SaveLibraryImage,
             "benchmark" => Self::Benchmark,
             _ => Self::Unknown(raw),
         }
@@ -3398,6 +4166,24 @@ pub enum RpcMethod {
     JobStart,
     /// `job_status`.
     JobStatus,
+    /// `library`.
+    Library,
+    /// `library_delete`.
+    LibraryDelete,
+    /// `library_image`.
+    LibraryImage,
+    /// `library_save_plan`.
+    LibrarySavePlan,
+    /// `library_sign_in`.
+    LibrarySignIn,
+    /// `library_sign_in_cancel`.
+    LibrarySignInCancel,
+    /// `library_sign_in_status`.
+    LibrarySignInStatus,
+    /// `library_sign_out`.
+    LibrarySignOut,
+    /// `library_use_plan`.
+    LibraryUsePlan,
     /// `pin_image`.
     PinImage,
     /// `runtimes_status`.
@@ -3506,6 +4292,15 @@ impl RpcMethod {
         Self::JobCancel,
         Self::JobStart,
         Self::JobStatus,
+        Self::Library,
+        Self::LibraryDelete,
+        Self::LibraryImage,
+        Self::LibrarySavePlan,
+        Self::LibrarySignIn,
+        Self::LibrarySignInCancel,
+        Self::LibrarySignInStatus,
+        Self::LibrarySignOut,
+        Self::LibraryUsePlan,
         Self::PinImage,
         Self::RuntimesStatus,
         Self::SetupStatus,
@@ -3590,6 +4385,15 @@ impl RpcMethod {
             Self::JobCancel => "job_cancel",
             Self::JobStart => "job_start",
             Self::JobStatus => "job_status",
+            Self::Library => "library",
+            Self::LibraryDelete => "library_delete",
+            Self::LibraryImage => "library_image",
+            Self::LibrarySavePlan => "library_save_plan",
+            Self::LibrarySignIn => "library_sign_in",
+            Self::LibrarySignInCancel => "library_sign_in_cancel",
+            Self::LibrarySignInStatus => "library_sign_in_status",
+            Self::LibrarySignOut => "library_sign_out",
+            Self::LibraryUsePlan => "library_use_plan",
             Self::PinImage => "pin_image",
             Self::RuntimesStatus => "runtimes_status",
             Self::SetupStatus => "setup_status",
@@ -3676,6 +4480,15 @@ impl From<String> for RpcMethod {
             "job_cancel" => Self::JobCancel,
             "job_start" => Self::JobStart,
             "job_status" => Self::JobStatus,
+            "library" => Self::Library,
+            "library_delete" => Self::LibraryDelete,
+            "library_image" => Self::LibraryImage,
+            "library_save_plan" => Self::LibrarySavePlan,
+            "library_sign_in" => Self::LibrarySignIn,
+            "library_sign_in_cancel" => Self::LibrarySignInCancel,
+            "library_sign_in_status" => Self::LibrarySignInStatus,
+            "library_sign_out" => Self::LibrarySignOut,
+            "library_use_plan" => Self::LibraryUsePlan,
             "pin_image" => Self::PinImage,
             "runtimes_status" => Self::RuntimesStatus,
             "setup_status" => Self::SetupStatus,
@@ -6074,6 +6887,60 @@ pub const METHODS: &[MethodSpec] = &[
         gated: false,
         request: Some(PayloadSpec::optional("JobStatusRequest")),
         response: Some(PayloadSpec::optional("JobStatusReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::Library,
+        gated: false,
+        request: Some(PayloadSpec::optional("LibraryRequest")),
+        response: Some(PayloadSpec::required("LibraryReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::LibraryDelete,
+        gated: false,
+        request: Some(PayloadSpec::required("LibraryDeleteRequest")),
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::LibraryImage,
+        gated: false,
+        request: Some(PayloadSpec::required("LibraryImageRequest")),
+        response: Some(PayloadSpec::required("LibraryImageReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::LibrarySavePlan,
+        gated: false,
+        request: Some(PayloadSpec::required("LibrarySavePlanRequest")),
+        response: Some(PayloadSpec::required("LibrarySavePlanReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::LibrarySignIn,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("LibrarySignInReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::LibrarySignInCancel,
+        gated: false,
+        request: None,
+        response: None,
+    },
+    MethodSpec {
+        method: RpcMethod::LibrarySignInStatus,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("LibrarySignInStatusReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::LibrarySignOut,
+        gated: false,
+        request: None,
+        response: Some(PayloadSpec::required("LibrarySignOutReply")),
+    },
+    MethodSpec {
+        method: RpcMethod::LibraryUsePlan,
+        gated: false,
+        request: Some(PayloadSpec::required("LibraryUsePlanRequest")),
+        response: Some(PayloadSpec::required("LibraryUsePlanReply")),
     },
     MethodSpec {
         method: RpcMethod::Logs,

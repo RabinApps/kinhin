@@ -41,7 +41,7 @@ const QUOTED: [&str; 2] = ["`kinhin ", "`sudo kinhin "];
 /// What stands before one without them, such as in "Fix: kinhin auth set".
 const BARE: &str = ": kinhin ";
 /// The commands that messages name without backticks. Elsewhere the word after "kinhin" is just the next one.
-const COMMANDS: [&str; 6] = ["auth", "daemon", "image", "setup", "start", "stop"];
+const COMMANDS: [&str; 7] = ["auth", "daemon", "image", "recipe", "setup", "start", "stop"];
 /// Where a part of a sentence begins. The last one that comes before the command counts.
 const BEGINS: [&str; 6] = [" — ", "; ", ". ", " (", ", then ", "\n"];
 /// Where it ends.
@@ -141,6 +141,10 @@ mod tests {
     #[test]
     fn a_message_keeps_what_happened_and_loses_what_to_type() {
         for (text, expected) in [
+            (
+                "The workspace has no room. Make room by deleting a finished image nobody needs with: kinhin recipe delete NAME --image",
+                "The workspace has no room",
+            ),
             (
                 "account 'main' has no token stored — run: kinhin auth set --account main",
                 "account 'main' has no token stored",

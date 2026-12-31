@@ -4,6 +4,7 @@
 mod config_edit;
 mod container;
 mod job;
+mod library;
 mod task;
 mod video;
 
@@ -28,6 +29,7 @@ use crate::wire::describe;
 pub use config_edit::ConfigChange;
 pub use container::{ContainerAction, ContainerCall};
 pub use job::MachineJob;
+pub use library::LibraryCall;
 pub use task::TaskChange;
 pub use video::VideoCall;
 
@@ -108,6 +110,8 @@ pub enum Call {
     },
     /// Something about videos and their music.
     Video(VideoCall),
+    /// Something about the image library of Kinhin Pro.
+    Library(LibraryCall),
     /// Runs a task once, saved or not, to see whether it can run here. Answers a `TaskCheckReply` once that has started.
     TaskCheck(Box<TaskChange>),
     /// Says what a check found. Answers a `TaskCheckReportReply`, which is empty while the check goes on.
@@ -361,7 +365,7 @@ const NEEDS_TEXT: Undecodable = Undecodable::Payload(r#"expected {"text": "..."}
 const NEEDS_CHANGE: Undecodable =
     Undecodable::Payload(r#"expected {"revision": "...", "edits": [...]} or {"revision": "...", "text": "..."}"#);
 const NEEDS_WORK: Undecodable = Undecodable::Payload(
-    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."}, {"kind": "test_workflow", "path": "...", "job"?: "..."} or {"kind": "make_video", "repository": "...", "video": "...", "fast"?: false}"#,
+    r#"expected {"kind": "install", "runtime": "docker", "method"?: "..."}, {"kind": "start_container_service"}, {"kind": "prepare_image", "runtime": "docker", "image"?: "..."}, {"kind": "install_sandbox", "part"?: "engine"}, {"kind": "run_command", "arguments": ["..."], "timeoutSeconds"?: 1800}, {"kind": "reset", "scope": "config", "confirmation"?: "..."}, {"kind": "test_workflow", "path": "...", "job"?: "..."}, {"kind": "make_video", "repository": "...", "video": "...", "fast"?: false}, {"kind": "save_library_image", "save": {...}} or {"kind": "use_library_image", "use": {...}}"#,
 );
 const NEEDS_PLACE: Undecodable = Undecodable::Payload(r#"expected {"id"?: "...", "afterLine"?: 0}"#);
 /// The `eta_*` methods have no parameters yet, but Swift wants to see that.
@@ -467,7 +471,7 @@ pub(crate) fn decode(request: &RpcRequest, log: &Log) -> Result<Decoded, Undecod
         RpcMethod::Doctor => Ok(Call::Doctor {
             check_tokens: payload.read::<DoctorRequest>().and_then(|asked| asked.check_tokens) == Some(true),
         }),
-        RpcMethod::Unknown(_) => Err(Undecodable::Method),
+        _ => payload.about_library().map(Call::Library),
     };
     call.map(Decoded::Call)
 }

@@ -7,6 +7,8 @@ use kinhin_schema::rpc::{
 };
 
 use super::Call;
+use super::library;
+use crate::library::{SaveAsked, UseAsked};
 use crate::{InstallableTool, ResetScope, SandboxPart};
 
 /// Work on this machine that takes longer than a call may. It says what to do by names that the daemon knows, never by an
@@ -64,6 +66,17 @@ pub enum MachineJob {
         /// Which video, and how.
         options: Box<BuildOptions>,
     },
+    /// Saves an image of the config in the image library.
+    SaveLibraryImage(Box<SaveAsked>),
+    /// Sets up a recipe of the image library on this machine.
+    UseLibraryImage {
+        /// Which one, and how.
+        asked: Box<UseAsked>,
+        /// Whether to make the image right away.
+        build: bool,
+        /// What `library_use_plan` answered. When something else would happen by now, nothing does.
+        confirmation: String,
+    },
     /// Something with this name, which this version cannot do.
     Unknown(String),
 }
@@ -113,6 +126,8 @@ pub(super) fn start(asked: JobStartRequest) -> Option<Call> {
                 ..BuildOptions::of(&asked.video?)
             }),
         },
+        MachineJobKind::SaveLibraryImage => library::save(asked.save?)?,
+        MachineJobKind::UseLibraryImage => library::use_image(asked.r#use?)?,
         // Its options are those of `bench_start`.
         MachineJobKind::Benchmark => MachineJob::Unknown(asked.kind.as_str().to_owned()),
         MachineJobKind::Unknown(kind) => MachineJob::Unknown(kind),
