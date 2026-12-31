@@ -53,6 +53,7 @@ struct ConfigSchema {
                 .init(
                     PartialConfig.PartialTask.CodingKeys.self,
                     ["schedule": .object(.init(PartialConfig.PartialTaskSchedule.CodingKeys.self))])),
+            "job_resources": .object(.init(PartialConfig.PartialJobResources.CodingKeys.self)),
             "placement": .object(
                 .init(
                     PartialConfig.PartialPlacement.CodingKeys.self,

@@ -155,6 +155,7 @@ extension FleetEngine {
             probe.runtime = stored?.runtime
             probe.image = stored?.image
             probe.pool = stored?.pool
+            probe.requested = stored?.requested
             let recordRuntime = runtime(for: probe)
             // Never register (or boot) an instance built with less isolation than its jobs need.
             if let stored, !satisfiesIsolation(stored, account: stored.platform) {

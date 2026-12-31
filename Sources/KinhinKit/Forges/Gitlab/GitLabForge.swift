@@ -272,7 +272,12 @@ struct GitLabForge: Forge {
     /// untagged jobs).
     func isOurs(_ job: GitLabJob) -> Bool {
         let served = Set((poolLabels.isEmpty ? labels : poolLabels).map { $0.lowercased() })
-        return !job.tags.isEmpty && job.tags.allSatisfy { served.contains($0.lowercased()) }
+        // A size the fleet does not serve is still its own job, which the queue then explains.
+        let sizes = JobResources.areServed(in: served)
+        return !job.tags.isEmpty
+            && job.tags.allSatisfy {
+                served.contains($0.lowercased()) || (sizes && JobResources.isSizeLabel($0))
+            }
     }
 }
 

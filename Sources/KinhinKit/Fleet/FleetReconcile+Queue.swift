@@ -38,7 +38,8 @@ extension FleetEngine {
             let waiting = jobs.filter { !$0.isAssigned }
             byForge[account] = waiting.count
             // A job no image can run (see `unservable`) is shown but is no demand, so it has no place in the dates.
-            let counted = jobs.filter { unservable(account, $0) == nil }
+            // One with a size of its own is planned by itself (`ScalePlan.SizedJob`).
+            let counted = jobs.filter { $0.resources == nil && unservable(account, $0) == nil }
             // Per runtime, since an instance only serves jobs routed to its own runtime.
             let byRuntime = orderedDates(counted) { runtime($0) }
             if !byRuntime.isEmpty { dates[account] = byRuntime }
@@ -51,7 +52,8 @@ extension FleetEngine {
                     FleetJobsReport.Entry(
                         name: job.name, repo: job.repository, forge: account,
                         enqueuedAt: job.correlation?.enqueuedAt, id: id, pool: runtime(job).rawValue,
-                        image: image(account, job), unservable: unservable(account, job)))
+                        image: image(account, job), unservable: unservable(account, job),
+                        resources: job.resources?.asked))
             }
         }
         let ordered = FleetJobsReport.fifo(entries)
@@ -149,7 +151,8 @@ extension FleetEngine {
         queue.entries = Array((pinned + rest).prefix(FleetStatus.queuedJobsLimit))
         // A pin no image can serve starts nothing, so it must not make its runtime the priority either.
         var pools: [RuntimeID] = []
-        for entry in pinned where entry.unservable == nil {
+        // Nor does a job with a size of its own, which goes first by itself.
+        for entry in pinned where entry.unservable == nil && entry.resources == nil {
             if let pool = entry.pool.flatMap(RuntimeID.init(rawValue:)), !pools.contains(pool) { pools.append(pool) }
         }
         return pools
@@ -164,7 +167,7 @@ extension FleetEngine {
         var images: [String] = []
         for id in pins {
             guard let entry = byID[id], entry.pool == RuntimeID.tart.rawValue, entry.unservable == nil,
-                let image = entry.image
+                entry.resources == nil, let image = entry.image
             else { continue }
             let key = image == baseImage ? "" : image
             if !images.contains(key) { images.append(key) }
@@ -188,11 +191,15 @@ extension FleetEngine {
             poolLabels: (routerState.model.pools[.tart]?.labels ?? []) + base)
     }
 
-    /// The jobs that count toward this pass's demand: all but the pinned ones no image can run, which start no VM.
+    /// The jobs that count toward this pass's demand: all but the pinned ones no image can run, which start no VM, and
+    /// those with a size of their own, which are planned one by one.
     static func countedJobs(
         _ jobs: [ForgeJob], account: String, routerState: Router.Snapshot, pinned: Set<String>
     ) -> [ForgeJob] {
-        jobs.filter { pinnedUnservableReason($0, account: account, routerState: routerState, pinned: pinned) == nil }
+        jobs.filter {
+            $0.resources == nil
+                && pinnedUnservableReason($0, account: account, routerState: routerState, pinned: pinned) == nil
+        }
     }
 }
 
@@ -203,7 +210,9 @@ extension ForgeJob {
     /// but ask for different images, so a pin cannot map one of them to the other's image.
     func queueKey(account: String) -> String {
         if let jobID = correlation?.jobID { return "\(account)#\(jobID)" }
-        let labelPart = (labels ?? []).sorted().joined(separator: ",")
+        var asked = labels ?? []
+        if case .valid(let size) = resources { asked += size.labels }
+        let labelPart = asked.sorted().joined(separator: ",")
         return "\(account)/\(repository ?? "-")/\(name)" + (labelPart.isEmpty ? "" : "[\(labelPart)]")
     }
 }

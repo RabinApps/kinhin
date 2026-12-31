@@ -65,6 +65,8 @@ public struct RepoRoute: Sendable, Equatable {
     public let isolation: IsolationPolicy
     /// Its runner stays on this Mac and gets a fresh VM per step (`OutsideRunner`).
     let outsideRunner: Bool
+    /// The size its job asked for (`job_resources:`); nil = the runtime's configured one.
+    var size: RuntimeCapacity.Budget?
 
     /// What the runner gets of the toolchain cache: nothing unless `cacheMount` asks and the policy allows.
     var cacheAccess: CacheAccess { cacheMount ? isolation.cache : .off }

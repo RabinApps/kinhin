@@ -143,6 +143,8 @@ public struct KinhinConfig: Sendable, Equatable {
     public var tasks: [TaskDefinition] = []
     /// General `runs-on:` names (`placement:`): off unless `enabled: true`.
     public var placement: PlacementConfig = .off
+    /// Jobs choosing the size of their VM or container (`job_resources:`): off unless `enabled: true`.
+    public var jobResources: JobResourcesConfig = .off
     /// What `image prepare` bakes into the default `image:` (the top-level `toolchains:`). nil = none.
     public var toolchains: ToolchainsConfig? = nil
     /// Shared ETA datastore and estimator settings (`eta:`).
@@ -418,6 +420,7 @@ public struct KinhinConfig: Sendable, Equatable {
         case imageUpdates = "image_updates"
         case tasks
         case placement
+        case jobResources = "job_resources"
         case toolchains
         case isolation
     }

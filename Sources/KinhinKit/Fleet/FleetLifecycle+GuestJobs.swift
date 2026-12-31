@@ -39,7 +39,8 @@ extension FleetEngine {
     /// will replace it (no floor asks for one, or there is no room), and once a start should long have succeeded.
     func awaitsReplacement(_ id: String, forge: Forge, since: Date) async throws -> Bool {
         guard forge is any ForgeWithGuestJobs, !runState.withLock({ $0.paused || $0.draining }),
-            let record = store.all.first(where: { $0.id == id })
+            // An instance for one job's size has no successor.
+            let record = store.all.first(where: { $0.id == id }), record.requested == nil
         else { return false }
         let limit = TimeInterval(config.vmBootTimeout) + watchdog.registrationGrace.timeInterval
         guard Date().timeIntervalSince(since) < limit else {
@@ -54,7 +55,8 @@ extension FleetEngine {
         let key = ScalePlan.idleKey(of: record, input: input)
         let others = store.all.filter {
             $0.id != id && $0.phase.isActive && $0.phase != .warm && $0.pooled != true && $0.retiring != true
-                && $0.platform == record.platform && ScalePlan.idleKey(of: $0, input: input) == key
+                && $0.requested == nil && $0.platform == record.platform
+                && ScalePlan.idleKey(of: $0, input: input) == key
         }
         if !others.isEmpty {
             do {

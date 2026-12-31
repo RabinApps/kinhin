@@ -33,11 +33,14 @@ public struct FleetJobsReport: Codable, Sendable, Equatable {
         /// Queued only: why no configured image can run this pinned job, so no VM is started for it. Nil when it can
         /// be served (and from a daemon predating it).
         public var unservable: String?
+        /// Queued only: the CPUs and memory it asked for in its labels. Nil when it takes the configured size.
+        public var resources: JobResources?
 
         public init(
             name: String, repo: String? = nil, forge: String, vm: String? = nil, runner: String? = nil,
             enqueuedAt: Date? = nil, startedAt: Date? = nil, position: Int? = nil, id: String? = nil,
-            pool: String? = nil, pinned: Bool? = nil, image: String? = nil, unservable: String? = nil
+            pool: String? = nil, pinned: Bool? = nil, image: String? = nil, unservable: String? = nil,
+            resources: JobResources? = nil
         ) {
             self.name = name
             self.repo = repo
@@ -52,6 +55,7 @@ public struct FleetJobsReport: Codable, Sendable, Equatable {
             self.pinned = pinned
             self.image = image
             self.unservable = unservable
+            self.resources = resources
         }
     }
 

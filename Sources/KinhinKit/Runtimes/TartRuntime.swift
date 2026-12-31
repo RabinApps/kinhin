@@ -115,6 +115,7 @@ struct TartRuntime: Runtime {
     func provision(id: String, route: RepoRoute) async throws {
         if route.outsideRunner { return try await provisionOutside(id: id, route: route) }
         if route.isolation.mode == .strict { requireVerifiedConnections(to: id) }
+        let size = size(for: route)
         // A failed list must not read as "no VMs": cloning over an existing
         // one would fail later with a far less useful error.
         let existing = try await tart.list()
@@ -126,7 +127,7 @@ struct TartRuntime: Runtime {
             // Recovery for a clone that died before its first boot: apply the
             // sizing (a stopped clone may predate `vm.cpu`/`vm.memory_gb` or a
             // failed `tart set`) and start it, like a fresh clone would have.
-            try await tart.set(name: id, cpu: cpuCount(), memoryMB: memoryMB())
+            try await tart.set(name: id, cpu: size.cpu, memoryMB: size.memoryMB)
             try await growDiskIfNeeded(id: id)
             // Teardown only cancels this task without waiting for it, so a VM
             // whose stop lands in this window must not be started again.
@@ -138,13 +139,18 @@ struct TartRuntime: Runtime {
         try await ImageSwapGate.shared.waitUntilClear(route.image)
         Log.info(id, "cloning from \(route.image)")
         try await tart.clone(source: route.image, to: id)
-        try await tart.set(name: id, cpu: cpuCount(), memoryMB: memoryMB())
+        try await tart.set(name: id, cpu: size.cpu, memoryMB: size.memoryMB)
         try await growDiskIfNeeded(id: id)
         // Same window as the recovery path: cancelled between `tart.set` and
         // `tart.run`, the fresh clone stays a stopped VM for teardown's stop
         // instead of outliving it.
         try Task.checkCancellation()
         try await boot(id: id, route: route)
+    }
+
+    /// The CPUs and memory a VM for `route` boots with.
+    func size(for route: RepoRoute) -> (cpu: Int, memoryMB: Int) {
+        (route.size?.cpu ?? cpuCount(), route.size.map { $0.memoryGB * 1024 } ?? memoryMB())
     }
 
     private func boot(id: String, route: RepoRoute) async throws {

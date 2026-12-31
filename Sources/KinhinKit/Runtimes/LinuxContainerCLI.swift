@@ -68,7 +68,10 @@ struct LinuxContainerCLI: Sendable {
 
     private var cacheLayers: ToolchainCacheLayers { cacheLayerStore ?? ToolchainCacheLayers(shell: shell) }
 
-    var memoryLabel: String { "\(memoryBytes / 1_048_576)M" }
+    /// The CPUs and memory a container for `route` gets: what its job asked for, else this pool's.
+    func sized(for route: RepoRoute) -> (cpus: Int, memoryBytes: Int64) {
+        (route.size?.cpu ?? cpus, route.size.map { Int64($0.memoryGB) * 1_073_741_824 } ?? memoryBytes)
+    }
 
     // MARK: - Provision
 
@@ -85,6 +88,7 @@ struct LinuxContainerCLI: Sendable {
             if isStrict { try await enforceFirewall(id) }
             return
         }
+        let (cpus, memoryBytes) = sized(for: route)
         let shape = ["\(cpus) vCPU", "\(memoryBytes / 1_073_741_824) GB"] + [dialect.shapeNote].compactMap { $0 }
         Log.info(id, "starting Linux container from \(image) (\(shape.joined(separator: ", ")))")
         var argv = [bin, "run", "--detach"]
@@ -102,7 +106,9 @@ struct LinuxContainerCLI: Sendable {
             let layer = try await cacheLayers.prepare(id: id, scope: route.cacheScope, origin: route.isolation.origin)
             argv += ["--volume", ToolchainCacheMount.volumeSpec(host: layer.path)]
         }
-        argv += ["--name", id, "--cpus", String(cpus), "--memory", memoryLabel] + dialect.runFlags + poolRunFlags
+        argv +=
+            ["--name", id, "--cpus", String(cpus), "--memory", "\(memoryBytes / 1_048_576)M"] + dialect.runFlags
+            + poolRunFlags
         argv += extraRunFlags
         if route.runnerSandbox { argv += dialect.sandboxFlags }
         if isStrict, let sandbox { argv += sandbox.runFlags }

@@ -26,6 +26,8 @@ struct ScalePlan: Equatable {
         var pool: String? = nil
         /// A `min_idle` top-up rather than queued demand (see `ScalePlan+MinIdle`).
         var idle = false
+        /// The size its job asked for (`ScalePlan+Sized`); nil = the configured one.
+        var size: SlotSize? = nil
     }
 
     struct Input {
@@ -97,6 +99,13 @@ struct ScalePlan: Equatable {
         /// The Tart images the pinned jobs need, in pin order ("" = the base image). A new Tart instance clones the
         /// first one that still has unmet demand, so a pinned job's image is not outbid by a larger image's queue.
         var priorityImages: [String] = []
+        /// Queued jobs that ask for their own size (`ScalePlan+Sized`); they are in none of the figures above.
+        var sizedJobs: [SizedJob] = []
+        /// What each runtime's sized instances may use, and its own share, which the first excludes only when it borrows.
+        var jobBudgets: [RuntimeID: RuntimeCapacity.Budget] = [:]
+        var jobShares: [RuntimeID: RuntimeCapacity.Budget] = [:]
+        /// `docker.max_slots`, for sized Docker jobs.
+        var dockerMaxSlots: Int?
         var now = Date()
     }
 
@@ -120,7 +129,8 @@ struct ScalePlan: Equatable {
     /// A surplus exists but an unreadable queue holds the scale-down.
     var scaleDownHeld: Bool
 
-    static func make(_ input: Input) -> ScalePlan {
+    /// The plan for the jobs that take the configured size (`make` adds the others).
+    static func ordinary(_ input: Input) -> ScalePlan {
         let cap = min(input.maxRunners, input.capacityCap)
         let desired = desiredCount(input)
         // Warm instances serve no demand by themselves (they have no account and are not
@@ -203,13 +213,15 @@ struct ScalePlan: Equatable {
         // The in-flight pooled clones still booting toward `.warm` occupy a slot when they land, so they count here too.
         // Warm VMs are Tart VMs, so the Tart partition must hold them as well (on most Macs it is Apple's limit of two
         // macOS VMs): the live Tart instances, the Tart slots, the warm VMs that stay and the in-flight clones.
-        var overflow = live + plan.slots.count + unclaimed.count + inFlight.count - cap
+        let oversized = oversizedSlots(
+            input.records.filter { $0.phase.isActive && $0.phase != .warm && $0.pooled != true }, input: input)
+        var overflow = live + plan.slots.count + unclaimed.count + inFlight.count + oversized - cap
         if let tartCap = input.poolCaps[.tart] {
             let tartLive = input.records.count {
                 $0.phase.isActive && $0.phase != .warm && $0.pooled != true && pool(of: $0, input: input) == .tart
             }
             let tartSlots = plan.slots.count { $0.runtime == .tart }
-            overflow = max(overflow, tartLive + tartSlots + unclaimed.count + inFlight.count - tartCap)
+            overflow = max(overflow, tartLive + tartSlots + unclaimed.count + inFlight.count + oversized - tartCap)
         }
         overflow = max(overflow, borrowedWarmOverflow(unclaimed: unclaimed.count, slots: plan.slots, input: input))
         var dropped = Set<String>()
@@ -231,8 +243,8 @@ struct ScalePlan: Equatable {
         let inFlightCount = inFlight.count
         let tartRunning = input.records.count { $0.phase.isActive && ($0.runtimeID ?? input.defaultRuntime) == tart }
         var room = min(
-            cap - max(plan.target, live) - kept.values.reduce(0, +) - inFlightCount,
-            (input.poolCaps[tart] ?? Int.max) - tartRunning)
+            cap - max(plan.target, live) - kept.values.reduce(0, +) - inFlightCount - oversized,
+            (input.poolCaps[tart] ?? Int.max) - tartRunning - oversized)
         room = min(room, borrowedWarmRoom(input: input))
         // The base image first (its key sorts first), then named images in name order.
         for image in input.warmPool.keys.sorted() {

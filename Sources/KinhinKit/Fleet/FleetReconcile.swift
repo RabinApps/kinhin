@@ -284,6 +284,9 @@ extension FleetEngine {
         var pinnedPools: [RuntimeID] = []
         /// The Tart images the servable pinned jobs need, in pin order ("" = base): see `pinnedImages(of:baseImage:)`.
         var pinnedImages: [String] = []
+        /// The queued jobs that ask for their own size and can have it (`ScalePlan.SizedJob`); in no count above but
+        /// `queueDepth` and `byForge`.
+        var sizedJobs: [ScalePlan.SizedJob] = []
     }
 
     /// Polls every attached forge's queue (and running work) into `Demand`
@@ -321,15 +324,13 @@ extension FleetEngine {
         let answers =
             try await boundedMap(ordered, limit: 4) { forge -> ForgeAnswer in
                 do {
-                    let jobs = try await forge.queuedJobs()
+                    let jobs = Self.readingResources(try await forge.queuedJobs(), routerState: routerState)
                     // With placement on, images are resolved once the jobs have their targets.
                     let images =
                         routerState.placement.enabled || refused.contains(forge.account)
                         ? ProjectImageDemand()
-                        : await self.resolveProjectImages(
-                            for: Self.countedJobs(
-                                jobs, account: forge.account, routerState: routerState, pinned: pinned),
-                            forge: forge, routerState: routerState)
+                        : await self.projectImages(
+                            of: jobs, forge: forge, routerState: routerState, pinned: pinned)
                     return .answered(jobs: jobs, images: images)
                 } catch is CancellationError {
                     // A cancelled pass is not a failed forge: no queue alert.
@@ -354,9 +355,8 @@ extension FleetEngine {
             for (index, forge) in ordered.enumerated() where !refused.contains(forge.account) {
                 guard case .answered = answers[index] else { continue }
                 let jobs = placed.jobs[index]
-                let images = await resolveProjectImages(
-                    for: Self.countedJobs(jobs, account: forge.account, routerState: routerState, pinned: pinned),
-                    forge: forge, routerState: routerState)
+                let images = await projectImages(
+                    of: jobs, forge: forge, routerState: routerState, pinned: pinned)
                 resolved[index] = .answered(jobs: jobs, images: images)
             }
         }
@@ -412,6 +412,13 @@ extension FleetEngine {
                 await statusBox.modify { $0.setAlert("queue:\(forge.account)", message) }
             }
         }
+        let sized = sizedDemand(queueOrder, refused: refused, routerState: routerState, imageOfJob: imageOfJob)
+        demand.sizedJobs = sized.jobs
+        demand.imageNotices.formUnion(sized.notices)
+        func unservable(_ account: String, _ job: ForgeJob) -> String? {
+            sized.refusals[job.queueKey(account: account)]
+                ?? Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned)
+        }
         // A Tart job's image: the one its toolchains or named entry chose, else the base image. None for an
         // unservable job (no image can run it).
         var queue = Self.queueSnapshot(
@@ -419,14 +426,12 @@ extension FleetEngine {
             member: { Self.queueMember($1, account: $0, model: routerState.model, imageOfJob: imageOfJob) },
             image: { account, job in
                 guard routerState.model.runtime(for: job) == .tart,
-                    Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned) == nil
+                    unservable(account, job) == nil
                 else { return nil }
                 let name = imageOfJob[job.queueKey(account: account)] ?? ""
                 return name.isEmpty ? routerState.baseImage : name
             },
-            unservable: { account, job in
-                Self.pinnedUnservableReason(job, account: account, routerState: routerState, pinned: pinned)
-            })
+            unservable: unservable)
         demand.queueDatesByForge = queue.datesByForge
         demand.queueDatesByMember = queue.datesByMember
         demand.pinnedPools = applyPins(to: &queue, failedForges: demand.failedForges)
@@ -549,6 +554,7 @@ extension FleetEngine {
                 demandByAccount: demand.byForgeContainerPool)
         }
         excludeStrictRefusals(from: &input)
+        addSizedJobs(demand.sizedJobs, to: &input)
         return input
     }
 
@@ -654,6 +660,7 @@ extension FleetEngine {
             record.stampShape(from: config)
             await readGuestKindIfNeeded(of: record)
             stampIsolation(&record)
+            record.take(slot.size)
             guard await admitToSharedSlots(record, queueing: true, pass: &shared) else {
                 decisions?.skip([slot], keeping: [], because: .shared)
                 continue

@@ -105,6 +105,9 @@ public struct VMRecord: Codable, Sendable, Identifiable, Equatable {
     /// Nil on older records and adopted instances, which count at the current configured size.
     public var cpus: Int?
     public var memoryGB: Int?
+    /// The size its job asked for in its labels, which its runner registers with (`job_resources:`); `cpus` and
+    /// `memoryGB` are then that size for good. Nil on every instance of the configured size.
+    public var requested: JobResources?
     /// The `isolation:` mode the instance was built with (see `FleetEngine+Isolation`). Nil on older records.
     public var isolation: String?
     /// Its runner stays on this Mac and gets a fresh VM, under this id, for each step (`OutsideRunner`): between steps no

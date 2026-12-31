@@ -26,7 +26,8 @@ extension FleetEngine {
             let image = runtime == .tart ? ImageRouting.image(for: job.labels, in: routerState.images)?.name : nil
             let pool = runtime == .appleContainer ? routerState.model.containerPools.pool(for: job.labels)?.name : nil
             _ = room.claim(
-                .init(runtime: runtime, image: image == routerState.baseImage ? nil : image, pool: pool))
+                .init(runtime: runtime, image: image == routerState.baseImage ? nil : image, pool: pool),
+                size: job.resources?.asked)
         }
         var notices: Set<String> = []
         let placed = zip(accounts, perAccount).map { account, jobs in
@@ -36,8 +37,22 @@ extension FleetEngine {
                 ? targets.filter {
                     strictRefusal(runtime: $0.runtime, pool: $0.pool, image: $0.image, account: account) == nil
                 } : targets
-            let result = Placement.resolve(jobs, targets: usable, sizes: placement.sizes) { target, job in
-                job.isAssigned || room.claim(.init(runtime: target.runtime, image: target.image, pool: target.pool))
+            // A job that asks for its own CPUs and memory goes to a target that can ever give it them.
+            func canServe(_ target: Placement.Target, _ job: ForgeJob) -> Bool {
+                guard let request = job.resources, let sizing = routerState.sizing else { return true }
+                let landed = JobSizing.Target(
+                    runtime: target.runtime, configured: .init(cpu: target.cpus, memoryGB: target.memoryGB),
+                    isMacOS: target.os == .macOS)
+                if case .size = sizing.outcome(of: request, on: landed) { return true }
+                return false
+            }
+            let result = Placement.resolve(
+                jobs, targets: usable, sizes: placement.sizes, canServe: canServe
+            ) { target, job in
+                job.isAssigned
+                    || room.claim(
+                        .init(runtime: target.runtime, image: target.image, pool: target.pool),
+                        size: job.resources?.asked)
             }
             for job in result.unplaceable {
                 let asked = (job.labels ?? []).joined(separator: ", ")

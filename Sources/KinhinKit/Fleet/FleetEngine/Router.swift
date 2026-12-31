@@ -42,6 +42,8 @@ final class Router: Sendable {
         /// `placement:` and the targets its general names may use (none while it is off).
         var placement: KinhinConfig.PlacementConfig = .off
         var placementTargets: [Placement.Target] = []
+        /// `job_resources:`; nil while it is off.
+        var sizing: JobSizing? = nil
 
         /// The union of the labels every pool (every named container pool and
         /// every named image included) registers runners with, de-duplicated
@@ -55,7 +57,7 @@ final class Router: Sendable {
             // meets must still be seen to be reported.
             let general = placement.enabled ? Placement.allNames(sizes: placement.sizes).sorted() : []
             for label in pools.flatMap(\.labels) + containerPools + images.flatMap({ $0.advertisedLabels ?? [] })
-                + general
+                + general + (sizing?.servedLabels ?? [])
             where seen.insert(label.lowercased()).inserted {
                 union.append(label)
             }
@@ -80,6 +82,7 @@ final class Router: Sendable {
                     uniquingKeysWith: { first, _ in first }),
                 dockerMinIdle: config.activeDocker?.minIdle ?? 0)
             snapshot.borrow = RuntimeCapacity.borrow(for: config, host: host)
+            snapshot.sizing = JobSizing.make(config: config, host: host)
             snapshot.placement = config.placement
             snapshot.placementTargets = placementTargets(for: config, snapshot: snapshot)
             return snapshot
