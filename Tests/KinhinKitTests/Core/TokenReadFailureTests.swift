@@ -137,22 +137,24 @@ final class TokenReadFailureTests: XCTestCase {
 
     func testEngineExplainsAKeychainFailureInLastError() async {
         let engine = makeEngine()
-        let token = await engine.storedToken(missing: "no token stored — run: kinhin auth set") {
+        let token = await engine.storedToken(account: "work", missing: "no token stored — run: kinhin auth set") {
             throw KeychainDown()
         }
         XCTAssertNil(token)
         let error = await engine.status().lastError
-        XCTAssertEqual(error, "the login keychain is locked")
+        XCTAssertEqual(error, "account 'work': the login keychain is locked")
     }
 
     func testEngineExplainsAMissingTokenAndReturnsAFoundOne() async {
         let engine = makeEngine()
-        let missing = await engine.storedToken(missing: "no token stored — run: kinhin auth set") { nil }
+        let missing = await engine.storedToken(account: "work", missing: "no token stored — run: kinhin auth set") {
+            nil
+        }
         XCTAssertNil(missing)
         let lastError = await engine.status().lastError
         XCTAssertEqual(lastError, "no token stored — run: kinhin auth set")
 
-        let found = await engine.storedToken(missing: "unused") { "tok" }
+        let found = await engine.storedToken(account: "work", missing: "unused") { "tok" }
         XCTAssertEqual(found, "tok")
     }
 }

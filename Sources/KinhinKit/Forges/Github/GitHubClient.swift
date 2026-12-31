@@ -329,12 +329,13 @@ public struct GitHubClient: GitHubServing {
     /// Up to `limit` runs to inspect, each run once. Half the slots are
     /// reserved for each status and either side may use the other's unused
     /// slots, so a backlog of unrelated queued runs cannot starve the
-    /// in-progress runs (and their queued siblings), or the reverse.
+    /// in-progress runs (and their queued siblings), or the reverse. Within
+    /// a status, the repositories share the slots (`sharedRuns`).
     static func selectRuns(queued: [RunRef], active: [RunRef], limit: Int) -> [RunRef] {
         let queuedIDs = Set(queued.map(\.id))
         let active = active.filter { !queuedIDs.contains($0.id) }
         let queuedTake = min(queued.count, max(limit / 2, limit - active.count))
-        return Array(queued.prefix(queuedTake)) + Array(active.prefix(limit - queuedTake))
+        return sharedRuns(queued, limit: queuedTake) + sharedRuns(active, limit: limit - queuedTake)
     }
 
     /// Fetch jobs currently executing on this scope's runners. `runnerName`

@@ -41,6 +41,7 @@ extension FleetEngine {
         for account in detachedAccounts() {
             guard
                 let token = await storedToken(
+                    account: account.name,
                     missing:
                         "account '\(account.name)' has no token stored — run: kinhin auth set --account \(account.name)",
                     load: { try tokenLoader(account.forge, account.name) })
@@ -55,6 +56,7 @@ extension FleetEngine {
         // A token swapped in over the daemon socket never passed through the
         // Keychain loader that registers it; mask it from here on either way.
         LogRedactor.registerSecret(token)
+        await statusBox.modify { $0.setAlert("credentials:\(account.name)", nil) }
         if account.allowInsecureHTTP == true, account.sendsTokenOverPlainHTTP, let instance = account.instance {
             Log.warn(
                 "engine",

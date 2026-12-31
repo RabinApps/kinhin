@@ -20,7 +20,7 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
         for value in hostile {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = ["-c", "printf %s \(RunnerBootstrap.shellQuote(value))"]
+            process.arguments = ["-c", "printf %s \(ShellWord.singleQuoted(value))"]
             let pipe = Pipe()
             process.standardOutput = pipe
             try process.runWithClearSignalMask()
@@ -45,9 +45,9 @@ final class RunnerBootstrapQuotingTests: XCTestCase {
             RunnerBootstrap.linuxGiteaRegistrationScript(instance: url, token: "tok'en", labels: labels, name: name),
         ]
         for script in scripts {
-            XCTAssertTrue(script.contains(RunnerBootstrap.shellQuote("tok'en")), script)
-            XCTAssertTrue(script.contains(RunnerBootstrap.shellQuote(url)), script)
-            XCTAssertTrue(script.contains(RunnerBootstrap.shellQuote("self-hosted,x y")), script)
+            XCTAssertTrue(script.contains(ShellWord.singleQuoted("tok'en")), script)
+            XCTAssertTrue(script.contains(ShellWord.singleQuoted(url)), script)
+            XCTAssertTrue(script.contains(ShellWord.singleQuoted("self-hosted,x y")), script)
             XCTAssertFalse(script.contains("--token 'tok'en'"), "unescaped quote in token")
             XCTAssertFalse(script.contains("--name runner $(id)"), "unquoted name")
         }

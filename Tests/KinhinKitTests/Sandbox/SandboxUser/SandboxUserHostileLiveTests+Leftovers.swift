@@ -108,8 +108,8 @@ extension SandboxUserHostileLiveTests {
         let darwin = try await darwinTempFolders()
         let output = try await attack(
             """
-            for folder in \(darwin.map(SrtLauncher.quoted).joined(separator: " ")); do
-              rm -rf "$folder"; ln -s \(SrtLauncher.quoted(decoy.path)) "$folder" && echo "LINKED IN $folder"
+            for folder in \(darwin.map(ShellWord.singleQuoted).joined(separator: " ")); do
+              rm -rf "$folder"; ln -s \(ShellWord.singleQuoted(decoy.path)) "$folder" && echo "LINKED IN $folder"
               [ -L "$folder" ] && echo "REPLACED $folder"
               ls -ld "$folder"
             done

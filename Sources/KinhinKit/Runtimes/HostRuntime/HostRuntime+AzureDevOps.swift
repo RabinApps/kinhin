@@ -17,8 +17,8 @@ extension HostRuntime {
             organization: forge.registrationURL(), token: token, pool: forge.scope,
             runnerNames: FleetEngine.runnerNames(for: name, count: runnerCount),
             capabilities: AzureDevOpsForge.capabilityEnvironment(forge.labels, poolLabels: labels),
-            template: RunnerBootstrap.shellQuote(azureAgentTemplate.path),
-            baseDir: RunnerBootstrap.shellQuote(workDirectory(for: name).path), copy: .apfsClone)
+            template: ShellWord.singleQuoted(azureAgentTemplate.path),
+            baseDir: ShellWord.singleQuoted(workDirectory(for: name).path), copy: .apfsClone)
     }
 
     /// Stops this instance's Azure agents that have not finished their job (a

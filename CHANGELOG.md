@@ -23,6 +23,7 @@
 - Bitbucket under `strict`: the runner on the Mac reaches only port 443 of public addresses, through an HTTPS relay in kinhin's helper. On macOS 26 its sandbox let it reach port 443 of this Mac and of your local network, because macOS 26 ignores sandbox rules about the Mac's own addresses. The sandbox now allows one random port, the relay's, which refuses this Mac, private, link-local, CGNAT and multicast addresses whatever name leads there. Another machine of your network listening on that port number could still be reached. No Bitbucket step has run through the relay yet ([how it works](docs/forges/bitbucket.md#how-strict-runs-a-step)).
 - kinhin can delete what a job or task leaves in folders nested deeper than a path can name. Such files stayed on the disk.
 - No GitHub, Gitea or Forgejo registration token or scale-set JIT config is in a process's arguments any more, where `ps` showed it to every user of the machine and printed it into the log of a job that ran `ps`. A single runner in a Tart VM or container, and every host runner, passed the GitHub token to `config.sh` as `--token` and kept a scale-set runner's JIT config in `run.sh`'s arguments for as long as it ran; host-mode Gitea and Forgejo passed the token to `register` as `--token`. They now use an environment variable or an owner-only file, as runner users already did. A job of the same user can still read them ([Security](docs/security.md#known-limits)).
+- A quote mark followed by a combining accent, in a value kinhin puts into a shell command or script, can no longer end the quoting and run the rest of the value.
 
 **Added**
 
@@ -133,6 +134,10 @@
 
 **Fixed**
 
+- One busy repository no longer hides the queued jobs of the others in an organization. kinhin reads up to 50 workflow runs per poll and took them from the most recently pushed repositories first, so a long backlog there kept the other repositories' jobs out of the queue. The repositories now share the 50.
+- A Keychain error at startup no longer stays in `kinhin status` and the app after kinhin has read the token on a later try. The message now names the account, and each account has its own.
+- A fleet that could not start because no forge answered, for example because GitHub's API rate limit was used up, now tries again by itself: after 30 seconds, then with growing pauses of up to five minutes, until it runs or you stop it. It used to stay down until someone ran `kinhin start`.
+- Cleaning a sandbox user after a task no longer runs out of time when the task left very many folders. The clean-up unlocked every folder on its own before it deleted anything, so it hit its five-minute limit each time and the user stayed out of use. It now deletes first and unlocks only what is left.
 - A slow or broken Tart is no longer reported as killed by Gatekeeper. When `tart --version` failed for any reason, kinhin searched the macOS log for signs of a kill and found its own search there, so `kinhin doctor`, the setup checklist and the Runtimes page told people to reinstall a healthy Tart. A launch that runs out of time is now its own state (`timedOut` in `kinhin doctor --json`), with no reinstall advice.
 - A starting daemon no longer takes over, and then deletes, a container or VM that kinhin did not create but whose name starts with `kinhin-`, such as a Gitea server in a container called `kinhin-gitea`. Without a record of an instance, it now takes over only names of the form kinhin generates (`kinhin-<time>-<hex>`).
 - The Stop Fleet action in Shortcuts now says that it cancels running jobs. Its description said that they finish first.

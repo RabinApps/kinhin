@@ -47,7 +47,7 @@ struct SandboxHostileFixture {
     func url(_ path: String) -> URL { base.appendingPathComponent(path) }
 
     /// `url(path)` as a shell word.
-    func word(_ path: String) -> String { SrtLauncher.quoted(url(path).path) }
+    func word(_ path: String) -> String { ShellWord.singleQuoted(url(path).path) }
 
     func write(_ text: String, to path: String) throws {
         try Data(text.utf8).write(to: url(path))

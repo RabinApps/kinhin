@@ -290,7 +290,7 @@ public struct SandboxUserTaskExecutor: TaskExecutor {
         let prefix = SandboxUserScripts.guardLines(account).joined(separator: "\n") + "\n"
         return try await VMTaskExecution.collect(
             matching: patterns, into: destination,
-            directory: SandboxUserScripts.quoted(SandboxUserScripts.workDirectory(account))
+            directory: ShellWord.singleQuoted(SandboxUserScripts.workDirectory(account))
         ) { script, limit in
             let result = try await Shell.$outputLimit.withValue(limit) {
                 try await runAs(account, "{\n\(prefix)\(script)\n} </dev/null\n", timeout: 600, argv: argv)

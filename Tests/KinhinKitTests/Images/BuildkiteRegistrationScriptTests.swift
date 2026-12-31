@@ -85,8 +85,8 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
         let binary = workDir.appendingPathComponent("buildkite-agent").path
         return RunnerBootstrap.buildkiteRegistrationScript(
             token: token, tags: tags, runnerNames: names, ephemeral: ephemeral,
-            binary: RunnerBootstrap.shellQuote(binary),
-            baseDir: RunnerBootstrap.shellQuote(workDir.appendingPathComponent("agents").path), settleSeconds: 1)
+            binary: ShellWord.singleQuoted(binary),
+            baseDir: ShellWord.singleQuoted(workDir.appendingPathComponent("agents").path), settleSeconds: 1)
     }
 
     // MARK: - Registration
@@ -183,7 +183,7 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
         try FileManager.default.moveItem(
             at: try stubAgent(agentBody), to: baked.appendingPathComponent("buildkite-agent"))
 
-        let q = RunnerBootstrap.shellQuote
+        let q = ShellWord.singleQuoted
         let script = RunnerBootstrap.isolatedBuildkiteRegistrationScript(
             token: "bkct-s'ecret", tags: ["queue=kinhin", "os=linux"], runnerNames: ["kinhin-1-r1", "kinhin-1-r2"],
             ephemeral: ephemeral, agentSource: "~/buildkite-agent/buildkite-agent",
@@ -346,7 +346,7 @@ final class BuildkiteRegistrationScriptTests: XCTestCase {
             "echo \"${BUILDKITE_AGENT_ACQUIRE_JOB:-unset}\" > \"$PWD/job-seen\"\nexec sleep 60")
         let script = RunnerBootstrap.buildkiteRegistrationScript(
             token: "bkjat_one", tags: ["queue=kinhin"], runnerNames: ["kinhin-1"],
-            binary: RunnerBootstrap.shellQuote(agent.path), baseDir: RunnerBootstrap.shellQuote(workDir.path),
+            binary: ShellWord.singleQuoted(agent.path), baseDir: ShellWord.singleQuoted(workDir.path),
             acquireJob: job, settleSeconds: 2)
 
         let result = try await run(script)

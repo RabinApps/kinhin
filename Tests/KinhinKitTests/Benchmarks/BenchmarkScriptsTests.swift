@@ -44,7 +44,7 @@ final class BenchmarkScriptsTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kb-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let wrapped = "export TMPDIR=\(BenchmarkScripts.quote(dir.path))\n" + BenchmarkScripts.isolatingStdin("true")
+        let wrapped = "export TMPDIR=\(ShellWord.singleQuoted(dir.path))\n" + BenchmarkScripts.isolatingStdin("true")
         _ = try await runAsGuestWould(wrapped)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), [])
     }

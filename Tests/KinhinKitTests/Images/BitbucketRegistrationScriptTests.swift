@@ -139,8 +139,8 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         let script = RunnerBootstrap.bitbucketRegistrationScript(
             runners: [("kinhin-1", "{ws}||{r}|cli|sec")], runtime: "macos",
-            runnerCommand: RunnerBootstrap.shellQuote(url.path),
-            baseDir: RunnerBootstrap.shellQuote(scratch.appendingPathComponent("runners").path), startupGrace: 1)
+            runnerCommand: ShellWord.singleQuoted(url.path),
+            baseDir: ShellWord.singleQuoted(scratch.appendingPathComponent("runners").path), startupGrace: 1)
         let outcome = try run(script)
         XCTAssertEqual(outcome.status, 0, outcome.output)
         XCTAssertEqual(value(after: "--runtime", in: try recordedArgv(runner: "kinhin-1")), "macos")
@@ -236,9 +236,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
             to: start, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: start.path)
 
-        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: RunnerBootstrap.shellQuote(root.path))
-        XCTAssertEqual(try run("cd \(RunnerBootstrap.shellQuote(root.path))\n\(launcher)").status, 0)
-        let result = try run("\(RunnerBootstrap.shellQuote(root.appendingPathComponent("runner.sh").path)) --a 'b c'")
+        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: ShellWord.singleQuoted(root.path))
+        XCTAssertEqual(try run("cd \(ShellWord.singleQuoted(root.path))\n\(launcher)").status, 0)
+        let result = try run("\(ShellWord.singleQuoted(root.appendingPathComponent("runner.sh").path)) --a 'b c'")
         XCTAssertEqual(result.status, 0, result.output)
         XCTAssertTrue(result.output.contains("JAVA_HOME=\(root.path)/jdk/Contents/Home"), result.output)
         XCTAssertTrue(result.output.contains("ARGS=--a b c"), result.output)
@@ -257,9 +257,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
             to: start, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: start.path)
 
-        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: RunnerBootstrap.shellQuote(root.path))
-        XCTAssertEqual(try run("cd \(RunnerBootstrap.shellQuote(root.path))\n\(launcher)").status, 0)
-        let result = try run("cd /\n\(RunnerBootstrap.shellQuote(root.appendingPathComponent("runner.sh").path))")
+        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: ShellWord.singleQuoted(root.path))
+        XCTAssertEqual(try run("cd \(ShellWord.singleQuoted(root.path))\n\(launcher)").status, 0)
+        let result = try run("cd /\n\(ShellWord.singleQuoted(root.appendingPathComponent("runner.sh").path))")
         XCTAssertEqual(result.status, 0, result.output)
     }
 
@@ -273,9 +273,9 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
         try "#!/bin/bash\necho \"JAVA_HOME=$JAVA_HOME\"\n".write(to: start, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: start.path)
 
-        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: RunnerBootstrap.shellQuote(root.path))
-        XCTAssertEqual(try run("cd \(RunnerBootstrap.shellQuote(root.path))\n\(launcher)").status, 0)
-        let result = try run(RunnerBootstrap.shellQuote(root.appendingPathComponent("runner.sh").path))
+        let launcher = RunnerBootstrap.bitbucketLauncherScript(root: ShellWord.singleQuoted(root.path))
+        XCTAssertEqual(try run("cd \(ShellWord.singleQuoted(root.path))\n\(launcher)").status, 0)
+        let result = try run(ShellWord.singleQuoted(root.appendingPathComponent("runner.sh").path))
         XCTAssertTrue(result.output.contains("JAVA_HOME=\(root.path)/jdk\n"), result.output)
     }
 
@@ -325,7 +325,7 @@ final class BitbucketRegistrationScriptTests: XCTestCase {
             of: "kinhin_h=\"$(eval \"printf '%s' ~$1\")\"", with: "kinhin_h=\"$KTEST_HOME/homes/$1\""
         )
         .replacingOccurrences(of: "$kinhin_sudo mkdir -p /Users/", with: "$kinhin_sudo mkdir -p $KTEST_HOME/homes/")
-        let q = RunnerBootstrap.shellQuote
+        let q = ShellWord.singleQuoted
         let home = q(scratch.appendingPathComponent("home").path)
         let path = q(scratch.appendingPathComponent("stubs").path)
         let outcome = try run("export HOME=\(home) PATH=\(path):/usr/bin:/bin\n" + script)

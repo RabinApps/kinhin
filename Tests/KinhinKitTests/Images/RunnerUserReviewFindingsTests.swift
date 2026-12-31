@@ -21,7 +21,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
     private func prelude(os: String, home: String) -> String {
         """
         set -euo pipefail
-        HOME=\(RunnerBootstrap.shellQuote(home))
+        HOME=\(ShellWord.singleQuoted(home))
         \(RunnerBootstrap.runnerUserPrelude)
         kinhin_sudo=""
         kinhin_flutter_sdk=/nonexistent-kinhin-flutter
@@ -48,8 +48,8 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
             atPath: home.appendingPathComponent(".local/share").path, withDestinationPath: "/etc")
         let script = """
             \(prelude(os: "Darwin", home: dir.path))
-            kinhin_no_symlink \(RunnerBootstrap.shellQuote(home.path)) .config/mise
-            if kinhin_no_symlink \(RunnerBootstrap.shellQuote(home.path)) .local/share/mise 2>/dev/null; then
+            kinhin_no_symlink \(ShellWord.singleQuoted(home.path)) .config/mise
+            if kinhin_no_symlink \(ShellWord.singleQuoted(home.path)) .local/share/mise 2>/dev/null; then
               echo "a symlinked parent was accepted" >&2; exit 1
             fi
             """
@@ -107,7 +107,7 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         try fileManager.createDirectory(at: runnerHome, withIntermediateDirectories: true)
         let script = """
             \(prelude(os: "Darwin", home: template.path))
-            kinhin_home_of() { printf '%s' \(RunnerBootstrap.shellQuote(runnerHome.path)); }
+            kinhin_home_of() { printf '%s' \(ShellWord.singleQuoted(runnerHome.path)); }
             kinhin_as() { shift; "$@"; }
             runner_group="$(id -gn)"
             \(RunnerBootstrap.toolchainHomeCopyScript(user: .init(index: 2)))
@@ -142,8 +142,8 @@ final class RunnerUserReviewFindingsTests: XCTestCase {
         // `sudo` (and so `kinhin_as`) only prints its arguments.
         let script = """
             \(prelude(os: "Darwin", home: dir.path))
-            KINHIN_CACHE_MOUNT=\(RunnerBootstrap.shellQuote(dir.appendingPathComponent("cache").path))
-            GRADLE_USER_HOME=\(RunnerBootstrap.shellQuote(gradle.path))
+            KINHIN_CACHE_MOUNT=\(ShellWord.singleQuoted(dir.appendingPathComponent("cache").path))
+            GRADLE_USER_HOME=\(ShellWord.singleQuoted(gradle.path))
             KINHIN_FORWARD_ENV="$KINHIN_FORWARD_ENV GRADLE_USER_HOME"
             kinhin_cache_dirs "$(id -un)"
             kinhin_as "$(id -un)" true

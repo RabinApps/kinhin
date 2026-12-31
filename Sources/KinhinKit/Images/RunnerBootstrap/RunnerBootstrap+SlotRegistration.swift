@@ -11,7 +11,7 @@ extension RunnerBootstrap {
     static func slotRegistrationScript(
         index: Int, runnerName: String, register: String, registered: String = ""
     ) -> String {
-        let note = shellQuote("\(skippedSlotNote) \(runnerName): config.sh failed with exit ")
+        let note = ShellWord.singleQuoted("\(skippedSlotNote) \(runnerName): config.sh failed with exit ")
         return """
             runner_slot_\(index)=
             if \(register); then

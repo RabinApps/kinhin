@@ -77,17 +77,17 @@ extension RunnerBootstrap {
         for (index, runner) in runners.enumerated() {
             blocks += """
                 # GitLab runner \(index + 1) of \(runners.count)
-                mkdir -p \(baseDir)/\(shellQuote(runner.name))
-                cd \(baseDir)/\(shellQuote(runner.name))
+                mkdir -p \(baseDir)/\(ShellWord.singleQuoted(runner.name))
+                cd \(baseDir)/\(ShellWord.singleQuoted(runner.name))
                 \(revokeBeforeJob ? gitlabRevokingShellSetup : "")
-                printf '%s' \(shellQuote(runner.token)) | nohup /bin/bash -c '
+                printf '%s' \(ShellWord.singleQuoted(runner.token)) | nohup /bin/bash -c '
                   IFS= read -r CI_SERVER_TOKEN || true
                   export CI_SERVER_TOKEN
                   export CI_SERVER_URL="$1"\(shellPath)
                   "$0" run-single --description "$2" --executor shell \\
                     --builds-dir "$PWD/builds" --cache-dir "$PWD/cache" --max-builds 1\(shellFlags) < /dev/null
                   \(gitlabDeregisterScript.replacingOccurrences(of: "\n", with: "\n  "))
-                ' \(binary) \(shellQuote(url)) \(shellQuote(runner.name)) > runner.log 2>&1 &
+                ' \(binary) \(ShellWord.singleQuoted(url)) \(ShellWord.singleQuoted(runner.name)) > runner.log 2>&1 &
                 echo $! > runner.pid
 
                 """
@@ -118,7 +118,7 @@ extension RunnerBootstrap {
         let command = """
             export CI_SERVER_URL="$1"
             kinhin_status=0
-            \(shellQuote(binary)) run-single --description "$2" --executor shell \\
+            \(ShellWord.singleQuoted(binary)) run-single --description "$2" --executor shell \\
               --builds-dir "$PWD/builds" --cache-dir "$PWD/cache" --max-builds 1 || kinhin_status=$?
             \(gitlabDeregisterScript)
             exit "$kinhin_status"

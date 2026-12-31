@@ -191,7 +191,7 @@ enum BootBenchmark {
                     let address = try await runtime.awaitReady(id: name, timeout: ctx.bootTimeout)
                     return try await runtime.execRegistration(
                         name, ip: address,
-                        "cd \(BenchmarkScripts.quote(Paths.appSupport.appendingPathComponent("host-instances/\(name)").path)) && true",
+                        "cd \(ShellWord.singleQuoted(Paths.appSupport.appendingPathComponent("host-instances/\(name)").path)) && true",
                         timeout: 120)
                 }
                 guard first.value.succeeded else {

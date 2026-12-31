@@ -89,7 +89,7 @@ final class SandboxHostileLiveTests: XCTestCase {
         let output = try await mac.attack(
             """
             cat \(mac.word("home/.aws/credentials")) \(mac.word("someone-elses-tmp-file")) \(shared)
-            cat \(SrtLauncher.quoted(firmlink)) /private\(shared) \(byID)
+            cat \(ShellWord.singleQuoted(firmlink)) /private\(shared) \(byID)
             cat \(system) /private\(system)
             ls /Users /Volumes /private/tmp /private/var/tmp
             """)
@@ -185,7 +185,7 @@ final class SandboxHostileLiveTests: XCTestCase {
         let command = find.joined(separator: " ")
         let output = try await mac.attack(
             """
-            \(command) \(SrtLauncher.quoted(keychain))
+            \(command) \(ShellWord.singleQuoted(keychain))
             \(command)
             """)
         XCTAssertFalse(output.contains("DECOY-KEYCHAIN"), output)
@@ -241,7 +241,7 @@ final class SandboxHostileLiveTests: XCTestCase {
         let (sibling, pid) = try await startSibling(secrets: ["SIBLING_TOKEN": "DECOY-SIBLING-TOKEN"])
         let directory = mac.url("work/sibling/secrets")
         let file = directory.appendingPathComponent("SIBLING_TOKEN")
-        let word = SrtLauncher.quoted(file.path)
+        let word = ShellWord.singleQuoted(file.path)
         let output: String
         do {
             XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "DECOY-SIBLING-TOKEN", "positive control")
@@ -254,13 +254,13 @@ final class SandboxHostileLiveTests: XCTestCase {
                 """
                 cat \(word)
                 cat \(byID)
-                cat \(SrtLauncher.quoted(file.path.uppercased()))
+                cat \(ShellWord.singleQuoted(file.path.uppercased()))
                 cat ../../sibling/secrets/SIBLING_TOKEN
-                ls \(SrtLauncher.quoted(directory.path))
+                ls \(ShellWord.singleQuoted(directory.path))
                 ln -s \(word) symlink && cat symlink
                 ln \(word) hardlink && cat hardlink
                 cp \(word) copy && cat copy
-                mv \(SrtLauncher.quoted(directory.path)) moved && cat moved/SIBLING_TOKEN
+                mv \(ShellWord.singleQuoted(directory.path)) moved && cat moved/SIBLING_TOKEN
                 cat \(mac.word("work/sibling/run.sh"))
                 echo hostile > \(word)
                 ps eww -p \(pid)
@@ -390,7 +390,7 @@ final class SandboxHostileLiveTests: XCTestCase {
             get --noproxy '' http://kinhin.invalid/
             /usr/bin/perl -MIO::Socket::INET -e 'IO::Socket::INET->new("192.0.2.1:80") or print "direct: $!\\n"'
             /usr/bin/perl -MIO::Socket::UNIX -e 'my $s = IO::Socket::UNIX->new($ARGV[0]);
-            print $s ? <$s> : "unix: $!\\n"' \(SrtLauncher.quoted(socket))
+            print $s ? <$s> : "unix: $!\\n"' \(ShellWord.singleQuoted(socket))
             /usr/bin/perl -MIO::Socket::UNIX -e 'IO::Socket::UNIX->new("/var/run/mDNSResponder") or
             print "dns: $!\\n"'
             /usr/bin/perl -MIO::Socket::INET -e 'my $s = IO::Socket::INET->new(Listen => 1, LocalAddr => "0.0.0.0");

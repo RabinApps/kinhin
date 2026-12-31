@@ -134,12 +134,12 @@ final class HostRuntime: Runtime {
         let pidPaths = runnerDirs.map { workDir.appendingPathComponent($0).appendingPathComponent(pidFile).path }
             .filter { fm.fileExists(atPath: $0) }
         guard !pidPaths.isEmpty else { return }
-        let pidList = pidPaths.map(RunnerBootstrap.shellQuote).joined(separator: " ")
+        let pidList = pidPaths.map(ShellWord.singleQuoted).joined(separator: " ")
         let script = """
             for f in \(pidList); do
               [ -f "$f" ] || continue
               pid="$(cat "$f")"
-              if ps -p "$pid" -o command= | grep -qF -e \(RunnerBootstrap.shellQuote(command)); then
+              if ps -p "$pid" -o command= | grep -qF -e \(ShellWord.singleQuoted(command)); then
                 pkill -TERM -P "$pid" || true
                 kill "$pid" || true
                 rm -f "$f"

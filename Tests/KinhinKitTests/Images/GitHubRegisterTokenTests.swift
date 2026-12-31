@@ -9,7 +9,7 @@ import XCTest
 final class GitHubRegisterTokenTests: XCTestCase {
     private let token = "tok'en$(id)"
 
-    private var assignment: String { "ACTIONS_RUNNER_INPUT_TOKEN=\(RunnerBootstrap.shellQuote(token)) ./config.sh" }
+    private var assignment: String { "ACTIONS_RUNNER_INPUT_TOKEN=\(ShellWord.singleQuoted(token)) ./config.sh" }
 
     /// A single runner in a Tart VM, and the shared layout host mode uses for one runner or several.
     func testVMAndHostScriptsKeepTheTokenOutOfArgv() throws {

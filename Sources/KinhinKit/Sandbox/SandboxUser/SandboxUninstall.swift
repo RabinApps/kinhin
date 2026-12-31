@@ -52,7 +52,7 @@ public enum SandboxUninstall {
     ) -> [String] {
         if effectiveUID == 0 { return [executable] + subcommand }
         if !interactive, bundledApp {
-            let line = ([singleQuoted(executable)] + subcommand).joined(separator: " ")
+            let line = ([ShellWord.singleQuoted(executable)] + subcommand).joined(separator: " ")
             return [
                 "/usr/bin/osascript", "-e", "on run argv",
                 "-e", "do shell script (item 1 of argv) with administrator privileges",
@@ -93,9 +93,5 @@ public enum SandboxUninstall {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return false }
         return Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().lastPathComponent
             == "MacOS"
-    }
-
-    private static func singleQuoted(_ word: String) -> String {
-        "'" + word.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

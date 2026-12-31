@@ -163,7 +163,7 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         let first = try XCTUnwrap(pool.accounts.first)
         shell.scriptedResponses.append(
             ScriptedResponse(
-                whenContains: "\(SandboxUserScripts.quoted(first.home)) -mindepth 1 -delete",
+                whenContains: "\(ShellWord.singleQuoted(first.home)) -mindepth 1 -delete",
                 ShellResult(exitCode: 95, stdout: "", stderr: "left behind")))
         let execution = try await executor().start(request())
         _ = try await execution.wait()
@@ -182,6 +182,22 @@ final class SandboxUserTaskExecutorTests: XCTestCase {
         XCTAssertEqual(scripts.map(\.user), ["_kinhinsb2", "_kinhinsb2"])
         XCTAssertEqual(scripts.map { kind($0.script) }, ["end", "clean"])
         XCTAssertFalse(SandboxUserSlot.isDirty(accounts[1]))
+    }
+
+    /// What the daemon runs. Its runs get a user of their own now, but the pool can still hold what a run of an earlier
+    /// version left.
+    func testTheDaemonsSweepCleansThePoolWhicheverUsersItsRunsGet() async throws {
+        try pool.install(users: 1)
+        let account = try XCTUnwrap(pool.accounts.first)
+        let ephemeral = EphemeralUserTaskExecutor(
+            pool: executor(), provisioner: EphemeralUserProvisioner(shell: shell))
+        for sandboxUser: any TaskExecutor in [executor(), ephemeral] {
+            try Data(SandboxUserSlot.dirtyMarker.utf8).write(to: URL(fileURLWithPath: account.lockFile))
+            let other = HostTaskExecutor(shell: shell)
+            await DefaultTaskExecutor(host: other, sandbox: other, sandboxUser: sandboxUser, virtualMachine: other)
+                .sweepLeftovers()
+            XCTAssertFalse(SandboxUserSlot.isDirty(account), "\(type(of: sandboxUser))")
+        }
     }
 
     func testASweepLeavesAUserARunHolds() async throws {

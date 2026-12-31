@@ -34,11 +34,11 @@ final class RunnerDownloadVerificationTests: XCTestCase {
         try publishedDigest.write(to: digestFile, atomically: true, encoding: .utf8)
         let script = RunnerBootstrap.verifiedDownloadScript(
             url: source.absoluteString, file: "runner.bin",
-            expectedDigestCommand: "cat \(RunnerBootstrap.shellQuote(digestFile.path))")
+            expectedDigestCommand: "cat \(ShellWord.singleQuoted(digestFile.path))")
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-c", "set -euo pipefail\ncd \(RunnerBootstrap.shellQuote(dir.path))\n" + script]
+        process.arguments = ["-c", "set -euo pipefail\ncd \(ShellWord.singleQuoted(dir.path))\n" + script]
         let errPipe = Pipe()
         process.standardError = errPipe
         try process.runWithClearSignalMask()

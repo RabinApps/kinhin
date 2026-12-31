@@ -58,7 +58,7 @@ extension RunnerBootstrap {
         return """
             # runners_per_vm: no runner user may become the guest's admin user with a known password.
             kinhin_admin="$(id -un)"
-            if ! sudo -n sh -c \(shellQuote(inner)) sh "$kinhin_admin"; then
+            if ! sudo -n sh -c \(ShellWord.singleQuoted(inner)) sh "$kinhin_admin"; then
               echo "kinhin: could not replace the password of $kinhin_admin; refusing to share this guest between runners" >&2
               exit 1
             fi
@@ -175,7 +175,7 @@ extension RunnerBootstrap {
             """
         return """
             # runners_per_vm: \(name)'s job is over; nothing of it stays beside its siblings.
-            sudo -n sh -c \(shellQuote(inner)) sh \(name)
+            sudo -n sh -c \(ShellWord.singleQuoted(inner)) sh \(name)
             """
     }
 }

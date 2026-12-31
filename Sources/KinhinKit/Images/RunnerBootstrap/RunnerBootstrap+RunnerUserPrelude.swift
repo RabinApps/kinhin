@@ -161,7 +161,7 @@ extension RunnerBootstrap {
           kinhin_stage="$2.kinhin-partial"
           $kinhin_sudo rm -rf "$kinhin_stage"
           if kinhin_copy_tree "$1" "$kinhin_stage" && $kinhin_sudo chown -R "$3" "$kinhin_stage" \\
-            && { [ -z "${4:-}" ] || kinhin_as "${3%%:*}" sh -c \(shellQuote(privateCopyRelinkScript)) sh "$kinhin_stage" "$4" "$5"; }; then
+            && { [ -z "${4:-}" ] || kinhin_as "${3%%:*}" sh -c \(ShellWord.singleQuoted(privateCopyRelinkScript)) sh "$kinhin_stage" "$4" "$5"; }; then
             if [ "$(uname -s)" = Linux ]; then
               $kinhin_sudo mv -T "$kinhin_stage" "$2" && return 0
             else

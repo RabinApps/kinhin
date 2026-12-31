@@ -89,6 +89,38 @@ final class MultiAccountEngineTests: XCTestCase {
         await engine.stop()
     }
 
+    /// macOS can refuse the Keychain for a moment, at login for example. Each account has its own message, which goes
+    /// once its token is there.
+    func testATokenThatCouldNotBeReadIsNoLongerReportedOnceItIs() async throws {
+        struct Refused: LocalizedError {
+            var errorDescription: String? { "User interaction is not allowed." }
+        }
+        let refused = Mutex<Set<String>>(["work", "side"])
+        let engine = FleetEngine(
+            config: try config(), pat: "legacy", tart: FakeTart(), store: makeTestStore(), ssh: FakeSSH(),
+            host: testHost, githubFactory: GitHubClientFactory { _ in FakeGitHub() },
+            dependencies: .init(tokenLoader: { _, name in
+                if refused.withLock({ $0.contains(name) }) { throw Refused() }
+                return name
+            }))
+        await engine.attachAccountsIfNeeded()
+        var alerts = await engine.status().alerts ?? []
+        XCTAssertEqual(
+            alerts.map(\.message),
+            ["account 'work': User interaction is not allowed.", "account 'side': User interaction is not allowed."])
+        XCTAssertEqual(alerts.map { AlertEventKind.of(source: $0.source) }, [.credentials, .credentials])
+
+        _ = refused.withLock { $0.remove("work") }
+        await engine.attachAccountsIfNeeded()
+        alerts = await engine.status().alerts ?? []
+        XCTAssertEqual(alerts.map(\.message), ["account 'side': User interaction is not allowed."])
+
+        // A token handed over by the app or the CLI, not read from the Keychain.
+        await engine.replaceToken(account: "side", token: "new")
+        let error = await engine.status().lastError
+        XCTAssertNil(error)
+    }
+
     func testNewVMGoesToTheAccountWithTheMostUnmetDemand() async throws {
         let clients = Clients()
         clients.client(for: "w").queueDepth = 3

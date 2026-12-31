@@ -107,7 +107,7 @@ extension RunnerBootstrap {
         }
 
         if !selection.brewTaps.isEmpty {
-            let taps = selection.brewTaps.map(shellQuote).joined(separator: " ")
+            let taps = selection.brewTaps.map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # Homebrew taps
@@ -118,7 +118,7 @@ extension RunnerBootstrap {
         }
 
         if !selection.brewFormulas.isEmpty {
-            let formulas = selection.brewFormulas.map(\.name).map(shellQuote).joined(separator: " ")
+            let formulas = selection.brewFormulas.map(\.name).map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # Homebrew formulas (casks included; guarded so re-runs no-op)
@@ -136,7 +136,7 @@ extension RunnerBootstrap {
         let rustSpecs = selection.miseSpecs.filter { ToolchainCatalog.rootTool(of: $0) == "rust" }
         let otherSpecs = selection.miseSpecs.filter { ToolchainCatalog.rootTool(of: $0) != "rust" }
         if !otherSpecs.isEmpty {
-            let specs = otherSpecs.map(shellQuote).joined(separator: " ")
+            let specs = otherSpecs.map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # mise pins — installed AND set globally so every runner shell sees them
@@ -144,7 +144,7 @@ extension RunnerBootstrap {
                 """)
         }
         if !rustSpecs.isEmpty {
-            let specs = rustSpecs.map(shellQuote).joined(separator: " ")
+            let specs = rustSpecs.map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # rust: guest-local mise cache (see above)
@@ -157,7 +157,8 @@ extension RunnerBootstrap {
             // version the install would accept, so a version change reinstalls and a re-run still no-ops.
             lines.append("# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)")
             for package in selection.npmPackages {
-                let spec = shellQuote(package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
+                let spec = ShellWord.singleQuoted(
+                    package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
                 lines.append(
                     """
                     if ! npm ls -g --depth=0 \(spec) >/dev/null 2>&1; then
@@ -171,7 +172,7 @@ extension RunnerBootstrap {
         }
 
         if !selection.gems.isEmpty {
-            let gems = selection.gems.map(shellQuote).joined(separator: " ")
+            let gems = selection.gems.map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # Ruby gems (user install; guarded so re-runs no-op)
@@ -203,7 +204,7 @@ extension RunnerBootstrap {
     /// Fails the helper's step when a formula still has to be installed and this user cannot write Homebrew's
     /// prefix. A formula already there needs no write, so a tool added with `kinhin toolchains add` passes.
     private static func homebrewWritableCheck(formulas: [String]) -> String {
-        let list = formulas.map(shellQuote).joined(separator: " ")
+        let list = formulas.map(ShellWord.singleQuoted).joined(separator: " ")
         return """
             # Homebrew belongs to the guest's own user: runner users can run its tools but not install them.
             if command -v brew >/dev/null 2>&1; then
@@ -271,7 +272,7 @@ extension RunnerBootstrap {
                     cacheEnvs: selection.cacheEnvs, mountPath: mountPath, onlyIfWritable: runsAsRoot == nil))
         }
         if !selection.aptPackages.isEmpty {
-            let packages = selection.aptPackages.map(shellQuote).joined(separator: " ")
+            let packages = selection.aptPackages.map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # apt packages (guarded so re-runs no-op). "a|b" is one package by alternatives: the first name this
@@ -307,7 +308,7 @@ extension RunnerBootstrap {
             let rustSpecs = selection.miseSpecs.filter { ToolchainCatalog.rootTool(of: $0) == "rust" }
             let otherSpecs = selection.miseSpecs.filter { ToolchainCatalog.rootTool(of: $0) != "rust" }
             if !otherSpecs.isEmpty {
-                let specs = otherSpecs.map(shellQuote).joined(separator: " ")
+                let specs = otherSpecs.map(ShellWord.singleQuoted).joined(separator: " ")
                 lines.append(
                     """
                     # mise pins — installed AND set globally so every runner shell sees them
@@ -315,7 +316,7 @@ extension RunnerBootstrap {
                     """)
             }
             if !rustSpecs.isEmpty {
-                let specs = rustSpecs.map(shellQuote).joined(separator: " ")
+                let specs = rustSpecs.map(ShellWord.singleQuoted).joined(separator: " ")
                 lines.append(
                     """
                     # rust: guest-local mise cache (see above)
@@ -328,7 +329,8 @@ extension RunnerBootstrap {
             // version the install would accept, so a version change reinstalls and a re-run still no-ops.
             lines.append("# npm globals (guarded by the pinned spec, so re-runs no-op and a version change installs)")
             for package in selection.npmPackages {
-                let spec = shellQuote(package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
+                let spec = ShellWord.singleQuoted(
+                    package.version.isEmpty ? package.name : "\(package.name)@\(package.version)")
                 lines.append(
                     """
                     if ! npm ls -g --depth=0 \(spec) >/dev/null 2>&1; then
@@ -338,7 +340,7 @@ extension RunnerBootstrap {
             }
         }
         if !selection.gems.isEmpty {
-            let gems = selection.gems.map(shellQuote).joined(separator: " ")
+            let gems = selection.gems.map(ShellWord.singleQuoted).joined(separator: " ")
             lines.append(
                 """
                 # Ruby globals (guarded so re-runs no-op)

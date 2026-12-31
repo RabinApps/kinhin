@@ -63,7 +63,7 @@ enum TaskSecretFiles {
         ]
         for (name, value) in secrets.sorted(by: { $0.key < $1.key }) {
             lines.append(
-                "printf '%s' \(HostTaskExecutor.singleQuoted(value)) > \"$kinhin_secrets/\(name)\" || exit 1")
+                "printf '%s' \(ShellWord.singleQuoted(value)) > \"$kinhin_secrets/\(name)\" || exit 1")
         }
         lines += [
             ") || exit 125",

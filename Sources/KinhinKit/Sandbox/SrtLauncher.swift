@@ -142,13 +142,13 @@ public struct SrtLauncher: Sendable {
         if hasSecrets { environment[TaskSecretFiles.variable] = directory.secrets.path }
 
         // Before the run's own variables, which win.
-        var lines = ["exec 2>&1", "export GIT_TEMPLATE_DIR=\(Self.quoted(directory.gitTemplate.path))"]
+        var lines = ["exec 2>&1", "export GIT_TEMPLATE_DIR=\(ShellWord.singleQuoted(directory.gitTemplate.path))"]
         if profile == .xcode {
-            let modules = Self.quoted(directory.derivedData.appendingPathComponent("ModuleCache").path)
+            let modules = ShellWord.singleQuoted(directory.derivedData.appendingPathComponent("ModuleCache").path)
             lines += [
                 // Foundation takes the home folder from the account, not from `HOME`; `xcodebuild` keeps its manifest
                 // cache and preferences there.
-                "export CFFIXED_USER_HOME=\(Self.quoted(directory.home.path))",
+                "export CFFIXED_USER_HOME=\(ShellWord.singleQuoted(directory.home.path))",
                 "export CLANG_MODULE_CACHE_PATH=\(modules)",
                 "export SWIFTPM_MODULECACHE_OVERRIDE=\(modules)",
             ]
@@ -157,10 +157,13 @@ public struct SrtLauncher: Sendable {
         let identity = detaches ? identity ?? .current() : nil
         if let identity {
             // `getpwuid` answers nothing without `launchd`; programs that fall back to these still get a name.
-            lines += ["export USER=\(Self.quoted(identity.user))", "export LOGNAME=\(Self.quoted(identity.user))"]
+            lines += [
+                "export USER=\(ShellWord.singleQuoted(identity.user))",
+                "export LOGNAME=\(ShellWord.singleQuoted(identity.user))",
+            ]
         }
         for (name, value) in environment.sorted(by: { $0.key < $1.key }) {
-            lines.append("export \(name)=\(Self.quoted(value))")
+            lines.append("export \(name)=\(ShellWord.singleQuoted(value))")
         }
         lines.append(script)
         var shims = profile == .xcode ? shims(for: directory, detached: host.detached) : []
@@ -199,11 +202,11 @@ public struct SrtLauncher: Sendable {
         if tools.bubblewrap != nil {
             argv.append("TMPDIR=\(directory.sockets.path)")  // `srt`'s own
         } else {
-            program += " \(Self.quoted(directory.supervisor.path))"
+            program += " \(ShellWord.singleQuoted(directory.supervisor.path))"
         }
         let command =
-            "export TMPDIR=\(Self.quoted(directory.temporary.path)); cd \(Self.quoted(directory.work.path)) && "
-            + "exec \(program) \(Self.quoted(directory.script.path))"
+            "export TMPDIR=\(ShellWord.singleQuoted(directory.temporary.path)); cd \(ShellWord.singleQuoted(directory.work.path)) && "
+            + "exec \(program) \(ShellWord.singleQuoted(directory.script.path))"
         // On a Mac `srt` starts through kinhin's launcher, which takes the same arguments and adds Seatbelt rules.
         let srt = tools.bubblewrap == nil && host.isMacOS ? [tools.node, directory.launcher.path] : []
         let run = argv + srt + [tools.srt, "--settings", directory.settingsFile.path, "-c", command]
@@ -243,7 +246,9 @@ public struct SrtLauncher: Sendable {
     /// `srt` separates processes and network but not System V and POSIX shared memory, through which a run could read
     /// another program's and talk to another run.
     static func bubblewrapShim(_ bubblewrap: String) -> Shim {
-        Shim(name: "bwrap", contents: Data("#!/bin/sh\nexec \(quoted(bubblewrap)) --unshare-ipc \"$@\"\n".utf8))
+        Shim(
+            name: "bwrap",
+            contents: Data("#!/bin/sh\nexec \(ShellWord.singleQuoted(bubblewrap)) --unshare-ipc \"$@\"\n".utf8))
     }
 
     /// `swift` and `xcodebuild` wrappers early on PATH. Both tools start a sandbox of their own, which cannot nest
@@ -251,10 +256,10 @@ public struct SrtLauncher: Sendable {
     private func shims(for directory: SandboxTaskDirectory, detached: Bool) -> [Shim] {
         // Without `launchd`, `xcodebuild` crashes while it looks for devices.
         let devices = detached ? "-DVTDisableCoreDeviceLocator=YES " : ""
-        let derived = Self.quoted(directory.derivedData.path)
-        let packages = Self.quoted(directory.derivedData.appendingPathComponent("SourcePackages").path)
+        let derived = ShellWord.singleQuoted(directory.derivedData.path)
+        let packages = ShellWord.singleQuoted(directory.derivedData.appendingPathComponent("SourcePackages").path)
         let spm = { (name: String) in
-            Self.quoted(directory.derivedData.appendingPathComponent("swiftpm/\(name)").path)
+            ShellWord.singleQuoted(directory.derivedData.appendingPathComponent("swiftpm/\(name)").path)
         }
         let swift = """
             #!/bin/sh
@@ -282,9 +287,5 @@ public struct SrtLauncher: Sendable {
 
             """
         return [("swift", swift), ("xcodebuild", xcodebuild)].map { Shim(name: $0.0, contents: Data($0.1.utf8)) }
-    }
-
-    static func quoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

@@ -107,9 +107,9 @@ final class RunnerUserHardeningTests: XCTestCase {
             \(RunnerBootstrap.runnerUserPrelude)
             kinhin_sudo=""
             uname() { echo Darwin; }
-            kinhin_copy_private \(RunnerBootstrap.shellQuote(src.path)) \(RunnerBootstrap.shellQuote(ok)) "$(id -un)"
+            kinhin_copy_private \(ShellWord.singleQuoted(src.path)) \(ShellWord.singleQuoted(ok)) "$(id -un)"
             kinhin_copy_tree() { mkdir -p "$2"; echo partial > "$2/half"; return 1; }
-            if kinhin_copy_private \(RunnerBootstrap.shellQuote(src.path)) \(RunnerBootstrap.shellQuote(bad)) "$(id -un)"; then
+            if kinhin_copy_private \(ShellWord.singleQuoted(src.path)) \(ShellWord.singleQuoted(bad)) "$(id -un)"; then
               echo "a failed copy reported success" >&2; exit 1
             fi
             """
@@ -170,7 +170,7 @@ final class RunnerUserHardeningTests: XCTestCase {
                 HOME=/home/admin
                 PATH=\(initial)
                 \(RunnerBootstrap.runnerUserPrelude)
-                kinhin_flutter_sdk=\(RunnerBootstrap.shellQuote(sdk))
+                kinhin_flutter_sdk=\(ShellWord.singleQuoted(sdk))
                 uname() { echo \(os); }
                 kinhin_home_of() { printf '%s' "/home/$1"; }
                 id() { echo 601; }
@@ -245,14 +245,14 @@ final class RunnerUserHardeningTests: XCTestCase {
         let secret = "s3cr'et$(id)"
         let script = """
             set -euo pipefail
-            HOME=\(RunnerBootstrap.shellQuote(dir.path))
+            HOME=\(ShellWord.singleQuoted(dir.path))
             \(RunnerBootstrap.runnerUserPrelude)
             uname() { echo Darwin; }
             kinhin_home_of() { printf '%s' "$HOME"; }
             id() { echo 601; }
             launchctl() { shift 2; "$@"; }
             sudo() { while [ "$1" != -- ]; do shift; done; shift; "$@"; }
-            \(RunnerBootstrap.secretFileScript(value: secret, path: RunnerBootstrap.shellQuote(target), user: .init(index: 2)))
+            \(RunnerBootstrap.secretFileScript(value: secret, path: ShellWord.singleQuoted(target), user: .init(index: 2)))
             """
         let result = try await bash(script)
         XCTAssertTrue(result.succeeded, result.stderr)

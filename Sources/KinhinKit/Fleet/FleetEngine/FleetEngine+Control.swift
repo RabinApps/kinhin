@@ -13,6 +13,7 @@ extension FleetEngine {
         guard !alreadyRunning else { return }
         guard await prepareStart() else {
             await alertStartupFailure()
+            scheduleStartRetry()
             return
         }
         // A stop() that landed while the forges were being verified wins:
@@ -123,6 +124,7 @@ extension FleetEngine {
             $0.running = false
             $0.stopped = true
         }
+        cancelStartRetry()
         Log.info("engine", "stopping fleet engine")
         healing.stopLoop()
         stopAlerting()

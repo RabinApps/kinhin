@@ -264,7 +264,7 @@ actor AtlassianTartFrontEnd {
         let script =
             booted.system == .macOS && boot.name == cloning && sharedInodes["build"] != nil
             ? OutsideRunnerClone.script(command: command)
-            : "exec /bin/zsh -c \(RunnerBootstrap.shellQuote(command)) </dev/null\n"
+            : "exec /bin/zsh -c \(ShellWord.singleQuoted(command)) </dev/null\n"
         // Its own task, so that ending the step ends it too: a VM that is gone does not hang up.
         let environment = environment
         let id = UUID()

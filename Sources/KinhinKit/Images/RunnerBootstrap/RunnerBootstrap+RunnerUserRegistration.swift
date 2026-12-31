@@ -56,13 +56,13 @@ extension RunnerBootstrap {
                 cd \(guestPathWord(dir))
                 \(secretFileScript(value: token, path: tokenFile, user: user))
                 if [ -f .runner ]; then
-                  kinhin_as \(user.name) sh -c \(shellQuote(remove)) sh \(tokenFile) >/dev/null 2>&1 || true
+                  kinhin_as \(user.name) sh -c \(ShellWord.singleQuoted(remove)) sh \(tokenFile) >/dev/null 2>&1 || true
                 fi
                 \(slotRegistrationScript(
                     index: index, runnerName: runnerName,
                     register: """
-                        kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(configureURL)) \(tokenFile) \\
-                          \(shellQuote(labelList)) \(shellQuote(runnerName)) \(shellQuote(work)) >/dev/null
+                        kinhin_as \(user.name) sh -c \(ShellWord.singleQuoted(register)) sh \(ShellWord.singleQuoted(configureURL)) \(tokenFile) \\
+                          \(ShellWord.singleQuoted(labelList)) \(ShellWord.singleQuoted(runnerName)) \(ShellWord.singleQuoted(work)) >/dev/null
                         """,
                     registered: credentialLockdownScript(user: user)))
 
@@ -153,13 +153,13 @@ extension RunnerBootstrap {
         let inner = jitConfigFileRunBody
         let pidSetup =
             runner.pidFile.map {
-                "mkdir -p \(shellQuote(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(shellQuote($0))"
+                "mkdir -p \(ShellWord.singleQuoted(URL(fileURLWithPath: $0).deletingLastPathComponent().path)); echo $! > \(ShellWord.singleQuoted($0))"
             } ?? ""
         return """
             cd \(guestPathWord(runner.directory))
             \(secretFileScript(value: runner.encodedJitConfig, path: configFile, user: runner.user))
             # JIT runners are already registered by the scale-set API; config.sh does not take a JIT config.
-            \(startCommand(runner.sandbox)) \(runner.user.name) sh -c \(shellQuote(inner)) sh \(configFile) >/dev/null 2>&1 </dev/null &
+            \(startCommand(runner.sandbox)) \(runner.user.name) sh -c \(ShellWord.singleQuoted(inner)) sh \(configFile) >/dev/null 2>&1 </dev/null &
             runner_pid=$!
             \(pidSetup)
             sleep 2
@@ -199,8 +199,8 @@ extension RunnerBootstrap {
         if agentDirectory != base {
             copyBinary = """
                 $kinhin_sudo mkdir -p \(base)
-                $kinhin_sudo cp "\(agentDirectory)/gitea-runner" \(shellQuote(binary))
-                $kinhin_sudo chmod 0755 \(shellQuote(binary))
+                $kinhin_sudo cp "\(agentDirectory)/gitea-runner" \(ShellWord.singleQuoted(binary))
+                $kinhin_sudo chmod 0755 \(ShellWord.singleQuoted(binary))
 
                 """
         }
@@ -222,15 +222,15 @@ extension RunnerBootstrap {
                 + "--labels \"$4\" --name \"$5\" \(output); rc=$?; rm -f \"$3\"; exit $rc"
             let registerCommand = giteaRegisterCommand(
                 """
-                kinhin_as \(user.name) sh -c \(shellQuote(register)) sh \(shellQuote(binary)) \(shellQuote(instance)) \\
-                    \(tokenFile) \(shellQuote(labelList)) \(shellQuote(runnerName))
+                kinhin_as \(user.name) sh -c \(ShellWord.singleQuoted(register)) sh \(ShellWord.singleQuoted(binary)) \(ShellWord.singleQuoted(instance)) \\
+                    \(tokenFile) \(ShellWord.singleQuoted(labelList)) \(ShellWord.singleQuoted(runnerName))
                 """, ephemeral: ephemeral)
             blocks += """
                 # Gitea/Forgejo runner \(index) of \(runnerCount), as \(user.name).
                 \(setup)
-                kinhin_as \(user.name) mkdir -p \(shellQuote(dir + "/joblogs"))
-                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' \(shellQuote(dir)) | kinhin_as \(user.name) sh -c \(shellQuote(writeStdin)) sh \(shellQuote(dir + "/config.yaml"))
-                cd \(shellQuote(dir))
+                kinhin_as \(user.name) mkdir -p \(ShellWord.singleQuoted(dir + "/joblogs"))
+                printf 'log:\\n  job:\\n    dir: "%s/joblogs"\\n' \(ShellWord.singleQuoted(dir)) | kinhin_as \(user.name) sh -c \(ShellWord.singleQuoted(writeStdin)) sh \(ShellWord.singleQuoted(dir + "/config.yaml"))
+                cd \(ShellWord.singleQuoted(dir))
                 \(secretFileScript(value: token, path: tokenFile, user: user))
                 $kinhin_sudo rm -f .runner
                 \(registerCommand)
@@ -238,9 +238,9 @@ extension RunnerBootstrap {
 
                 """
             starts += """
-                cd \(shellQuote(dir))
+                cd \(ShellWord.singleQuoted(dir))
                 # Keep a copy of each task's log in joblogs/ as the job runs (the Gitea API has no log).
-                \(startCommand(sandbox)) \(user.name) sh -c \(shellQuote("trap '' HUP; \(binary) daemon --config config.yaml > daemon.log 2>&1 </dev/null")) \\
+                \(startCommand(sandbox)) \(user.name) sh -c \(ShellWord.singleQuoted("trap '' HUP; \(binary) daemon --config config.yaml > daemon.log 2>&1 </dev/null")) \\
                     >/dev/null 2>&1 </dev/null &
 
                 """

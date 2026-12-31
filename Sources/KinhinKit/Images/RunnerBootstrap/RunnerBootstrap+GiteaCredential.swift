@@ -70,11 +70,12 @@ extension RunnerBootstrap {
         let ldflags = "-s -w -X gitea.com/gitea/runner/internal/pkg/ver.version=v\(version)"
         let download = verifiedDownloadScript(
             url: goURL, file: "go.tar.gz",
-            expectedDigestCommand: "curl --proto-redir '=https' --tlsv1.2 -fsSL \(shellQuote(goURL + ".sha256"))")
+            expectedDigestCommand:
+                "curl --proto-redir '=https' --tlsv1.2 -fsSL \(ShellWord.singleQuoted(goURL + ".sha256"))")
         let commitCheck =
             giteaRunnerCommits[version].map { commit in
                 """
-                  if [ "$(git -C "$kinhin_src" rev-parse HEAD)" != \(shellQuote(commit)) ]; then
+                  if [ "$(git -C "$kinhin_src" rev-parse HEAD)" != \(ShellWord.singleQuoted(commit)) ]; then
                     echo "error: gitea-runner v\(version) is not at commit \(commit); refusing to build it" >&2
                     exit 1
                   fi
@@ -84,7 +85,7 @@ extension RunnerBootstrap {
         return """
             set -euo pipefail
             \(linuxPrerequisitesScript(tools: [("curl", "curl"), ("git", "git")]))
-            if [ ! -x /opt/gitea-runner/gitea-runner ] || [ ! -f \(shellQuote(marker)) ]; then
+            if [ ! -x /opt/gitea-runner/gitea-runner ] || [ ! -f \(ShellWord.singleQuoted(marker)) ]; then
               mkdir -p /opt/gitea-runner
               cd /opt/gitea-runner
               rm -f gitea-runner .kinhin-nodump-v*
@@ -103,20 +104,20 @@ extension RunnerBootstrap {
                 rm go.tar.gz
               fi
               kinhin_src="$(mktemp -d)"
-              git -c advice.detachedHead=false clone --quiet --depth 1 --branch \(shellQuote("v" + version)) \\
+              git -c advice.detachedHead=false clone --quiet --depth 1 --branch \(ShellWord.singleQuoted("v" + version)) \\
                 https://gitea.com/gitea/runner.git "$kinhin_src"
             \(commitCheck)  cat > "$kinhin_src/kinhin_nodump_linux.go" <<'KINHIN_GO'
             \(kinhinNoDumpSource)KINHIN_GO
               (cd "$kinhin_src" && GOTOOLCHAIN=auto GOFLAGS=-mod=readonly CGO_ENABLED=0 \\
                 GOPATH="$kinhin_cache/gopath" GOMODCACHE="$kinhin_cache/mod" GOCACHE="$kinhin_cache/build" \\
-                "$kinhin_go/bin/go" build -trimpath -ldflags \(shellQuote(ldflags)) -o /opt/gitea-runner/gitea-runner .)
+                "$kinhin_go/bin/go" build -trimpath -ldflags \(ShellWord.singleQuoted(ldflags)) -o /opt/gitea-runner/gitea-runner .)
               rm -rf "$kinhin_src"
               if [ -n "$kinhin_temporary" ]; then
                 chmod -R u+w "$kinhin_temporary"
                 rm -rf "$kinhin_temporary"
               fi
               /opt/gitea-runner/gitea-runner --version
-              touch \(shellQuote(marker))
+              touch \(ShellWord.singleQuoted(marker))
             fi
             echo "linux gitea-runner v\(version) installed (built by kinhin, non-dumpable)"
             """
@@ -154,7 +155,7 @@ extension RunnerBootstrap {
           if [ "$kinhin_one_job_fallback" = 1 ]; then
             kill -9 "$kinhin_daemon" 2>/dev/null || true
             rm -f .runner
-            echo \(shellQuote(giteaReadableRunnerNote)) >&2
+            echo \(ShellWord.singleQuoted(giteaReadableRunnerNote)) >&2
             exit 1
           fi
           echo "kinhin: warning: this image's gitea-runner is readable by its job; run kinhin image prepare again" >&2

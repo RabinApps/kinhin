@@ -16,9 +16,9 @@ extension HostRuntime {
             allowRoot: false, cacheDirectory: request.route.relay?.cacheRun?.path)
         let pidFile = runnerDir.appendingPathComponent("relay.pid").path
         return """
-            mkdir -p \(RunnerBootstrap.shellQuote(runnerDir.path))
+            mkdir -p \(ShellWord.singleQuoted(runnerDir.path))
             \(base)
-            cp "$state"/\(RunnerBootstrap.shellQuote(request.name)).pid \(RunnerBootstrap.shellQuote(pidFile))
+            cp "$state"/\(ShellWord.singleQuoted(request.name)).pid \(ShellWord.singleQuoted(pidFile))
             """
     }
 

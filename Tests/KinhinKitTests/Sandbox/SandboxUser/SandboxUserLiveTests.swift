@@ -37,7 +37,7 @@ final class SandboxUserLiveTests: XCTestCase {
                 sleep 1
                 echo "own=$(\(count) $! 'KINHIN_CONTROL=kinhin-own')"
                 echo "yours=$(\(count) \(bystander.processIdentifier) 'KINHIN_MARKER=kinhin-live')"
-                ls \(SrtLauncher.quoted(NSHomeDirectory())) >/dev/null 2>&1 && echo home-readable || echo home-denied
+                ls \(ShellWord.singleQuoted(NSHomeDirectory())) >/dev/null 2>&1 && echo home-readable || echo home-denied
                 cat "$KINHIN_SECRETS_DIR/TOKEN"; echo
                 echo "clipboard=$(pbpaste 2>/dev/null | wc -c | tr -d ' ')"
                 echo kept > report.txt

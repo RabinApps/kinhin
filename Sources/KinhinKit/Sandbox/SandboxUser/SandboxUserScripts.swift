@@ -8,12 +8,10 @@ enum SandboxUserScripts {
     static func workDirectory(_ account: SandboxUserAccount) -> String { "\(runDirectory(account))/work" }
     static func runDirectory(_ account: SandboxUserAccount) -> String { "\(account.home)/run" }
 
-    static func quoted(_ value: String) -> String { SrtLauncher.quoted(value) }
-
     static func guardLines(_ account: SandboxUserAccount) -> [String] {
         [
-            "[ \"$(/usr/bin/id -u)\" = \(quoted(String(account.uid))) ] && "
-                + "[ \"$(/usr/bin/id -un)\" = \(quoted(account.name)) ] || "
+            "[ \"$(/usr/bin/id -u)\" = \(ShellWord.singleQuoted(String(account.uid))) ] && "
+                + "[ \"$(/usr/bin/id -un)\" = \(ShellWord.singleQuoted(account.name)) ] || "
                 + "{ echo 'kinhin: not the sandbox user' >&2; exit 97; }",
             "cd / || exit 96",
             // `sudo` is started with an empty environment.
@@ -31,13 +29,20 @@ enum SandboxUserScripts {
     }
 
     /// Removes what is in `directory`, leaving it. Links are removed, never followed: `-P` throughout, and `find`
-    /// without `-L`. A run may have set flags, ACLs and modes to keep a file, so those are taken off first, the
-    /// folders' before `find` goes into them.
-    static func emptyLines(_ directory: String) -> [String] { emptyLines(word: quoted(directory)) }
+    /// without `-L`. What a plain delete removes goes first: a run can leave a great many folders, and unlocking them
+    /// one at a time takes longer than the whole clean-up may. A run may have set flags, ACLs and modes to keep a file,
+    /// so those are then taken off what is left: flags and modes of the whole tree at once, and last each folder's
+    /// before `find` goes into it.
+    static func emptyLines(_ directory: String) -> [String] { emptyLines(word: ShellWord.singleQuoted(directory)) }
 
     /// `path` is a shell word, already quoted.
     private static func emptyLines(word path: String) -> [String] {
-        [
+        let delete = "/usr/bin/find -P \(path) -mindepth 1 -delete"
+        return [
+            "\(delete) 2>/dev/null",
+            "/usr/bin/chflags -R -P nouchg,nouappnd \(path) 2>/dev/null",
+            "/bin/chmod -R -P u+rwX \(path) 2>/dev/null",
+            "\(delete) 2>/dev/null",
             "/usr/bin/find -P \(path) -type d -exec /usr/bin/chflags nouchg,nouappnd {} \\; "
                 + "-exec /bin/chmod -N {} \\; -exec /bin/chmod u+rwx {} \\;",
             "/usr/bin/chflags -R -P nouchg,nouappnd \(path) 2>/dev/null",
@@ -45,7 +50,7 @@ enum SandboxUserScripts {
             "/usr/bin/find -P \(path) -type l -exec /bin/chmod -h u+rwx {} + -exec /bin/chmod -h -N {} + 2>/dev/null",
             "/usr/bin/find -P \(path) ! -type l -exec /bin/chmod -N {} + 2>/dev/null",
             "/bin/chmod -R -P u+rwX \(path) 2>/dev/null",
-            "/usr/bin/find -P \(path) -mindepth 1 -delete",
+            delete,
         ]
     }
 
@@ -69,14 +74,16 @@ enum SandboxUserScripts {
             "/usr/bin/find -P /private/tmp /private/var/tmp /Users/Shared -mindepth 1 "
                 + "-user \(account.uid) -delete 2>/dev/null")
         lines += darwinLines()
-        lines += [requireEmptyLine(word: quoted(account.home), name: "the sandbox user's home"), "exit 0"]
+        lines += [
+            requireEmptyLine(word: ShellWord.singleQuoted(account.home), name: "the sandbox user's home"), "exit 0",
+        ]
         return program(lines)
     }
 
     /// Removes the folders an `xcode` run may make outside its own (`SandboxPolicy.detachedLinkerScratch`), locked or
     /// not. Only this user's: others, you among them, have folders by that name too.
     static func linkerScratchLines(in folder: String = "/private/tmp") -> [String] {
-        ["for dir in \(quoted(folder))/TemporaryDirectory.*; do"]
+        ["for dir in \(ShellWord.singleQuoted(folder))/TemporaryDirectory.*; do"]
             + [
                 // `-O` looks through a link, and there is nothing to empty in one.
                 "  if [ -L \"$dir\" ]; then \(removeLinkOrFile) 2>/dev/null; continue; fi",
@@ -95,10 +102,10 @@ enum SandboxUserScripts {
     static func darwinLines(
         getconf: String = "/usr/bin/getconf", roots: [String] = ["/var/folders", "/private/var/folders"]
     ) -> [String] {
-        let expected = roots.map { "\(quoted($0))/?*/?*/[TC]" }.joined(separator: "|")
+        let expected = roots.map { "\(ShellWord.singleQuoted($0))/?*/?*/[TC]" }.joined(separator: "|")
         return [
             "for name in DARWIN_USER_TEMP_DIR DARWIN_USER_CACHE_DIR; do",
-            "  dir=\"$(\(quoted(getconf)) \"$name\")\"",
+            "  dir=\"$(\(ShellWord.singleQuoted(getconf)) \"$name\")\"",
             "  dir=\"${dir%/}\"",
             "  case \"$dir\" in *//*|*/./*|*/../*) continue ;; \(expected)) ;; *) continue ;; esac",
             // The sandbox keeps a run from replacing the directory itself. Were one to, its link is not followed.
@@ -128,7 +135,7 @@ enum SandboxUserScripts {
     /// complaint counts as something found.
     static func requireEmptyLine(word path: String, name: String) -> String {
         "[ -z \"$(/usr/bin/find -P \(path) -mindepth 1 -print -quit 2>&1)\" ] || "
-            + "{ echo \(quoted("kinhin: \(name) is not empty")) >&2; exit 95; }"
+            + "{ echo \(ShellWord.singleQuoted("kinhin: \(name) is not empty")) >&2; exit 95; }"
     }
 
     /// The Darwin temp directory `clean` printed, without a trailing slash, when it looks like one.
@@ -154,23 +161,26 @@ enum SandboxUserScripts {
         _ account: SandboxUserAccount, plan: SrtLauncher.Plan, directory: SandboxTaskDirectory,
         secrets: [String: String], allowRead: [String], helper: String, launchctl: String = "/bin/launchctl"
     ) -> String {
-        let detach = ([helper] + SandboxDetach.arguments + shell).map(quoted).joined(separator: " ")
+        let detach = ([helper] + SandboxDetach.arguments + shell).map(ShellWord.singleQuoted).joined(separator: " ")
         var lines = ["exec 2>&1"] + guardLines(account) + ["umask 077"]
         lines.append(
-            "if \(quoted(launchctl)) managername >/dev/null 2>&1; then "
+            "if \(ShellWord.singleQuoted(launchctl)) managername >/dev/null 2>&1; then "
                 + "echo 'kinhin: the run can still reach launchd; nothing was run' >&2; exit 98; fi")
         for path in allowRead {
             let message =
                 "kinhin: the sandbox user cannot read the allow_read path \(path); it can read no home "
                 + "folder. Move the files, or use isolation: shared"
-            lines.append("[ -r \(quoted(path)) ] || { printf '%s\\n' \(quoted(message)); exit 125; }")
+            lines.append(
+                "[ -r \(ShellWord.singleQuoted(path)) ] || { printf '%s\\n' \(ShellWord.singleQuoted(message)); exit 125; }"
+            )
         }
         let folders =
             [
                 directory.root, directory.work, directory.home, directory.temporary, directory.derivedData,
                 directory.shims, directory.gitTemplate,
             ] + (secrets.isEmpty ? [] : [directory.secrets])
-        lines.append("/bin/mkdir -p \(folders.map { quoted($0.path) }.joined(separator: " ")) || exit 125")
+        lines.append(
+            "/bin/mkdir -p \(folders.map { ShellWord.singleQuoted($0.path) }.joined(separator: " ")) || exit 125")
         var files = [(directory.settingsFile, plan.settings), (directory.script, plan.script)]
         files.append((directory.supervisor, plan.supervisor))
         if let launcher = plan.launcher { files.append((directory.launcher, launcher)) }
@@ -180,12 +190,15 @@ enum SandboxUserScripts {
         }
         for (url, contents) in files {
             let text = String(decoding: contents, as: UTF8.self)
-            lines.append("printf '%s' \(quoted(text)) > \(quoted(url.path)) || exit 125")
+            lines.append(
+                "printf '%s' \(ShellWord.singleQuoted(text)) > \(ShellWord.singleQuoted(url.path)) || exit 125")
         }
         for shim in plan.shims {
-            lines.append("/bin/chmod 700 \(quoted(directory.shims.appendingPathComponent(shim.name).path)) || exit 125")
+            lines.append(
+                "/bin/chmod 700 \(ShellWord.singleQuoted(directory.shims.appendingPathComponent(shim.name).path)) || exit 125"
+            )
         }
-        lines.append(plan.argv.map(quoted).joined(separator: " "))
+        lines.append(plan.argv.map(ShellWord.singleQuoted).joined(separator: " "))
         lines.append("exit $?")
         // The first shell reads no further than this `exec`; the new one reads what follows.
         return program(["exec 2>&1"] + guardLines(account)) + "exec \(detach) || exit 98\n" + program(lines)

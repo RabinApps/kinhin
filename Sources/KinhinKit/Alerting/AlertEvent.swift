@@ -25,7 +25,7 @@ public struct AlertEvent: Codable, Sendable, Equatable {
         case firing, resolved
     }
 
-    /// The raising subsystem (`"disk"`, `"credentials"`, `"queue:<account>"`…). Also the dedupe key.
+    /// The raising subsystem (`"disk"`, `"credentials:<account>"`, `"queue:<account>"`…). Also the dedupe key.
     public var source: String
     public var severity: AlertSeverity
     public var state: State

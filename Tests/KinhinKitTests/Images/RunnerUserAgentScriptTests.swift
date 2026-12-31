@@ -23,7 +23,7 @@ final class RunnerUserAgentScriptTests: XCTestCase {
         let script = """
             set -euo pipefail
             kinhin_sudo=""
-            kinhin_template_home=\(RunnerBootstrap.shellQuote(root.path))
+            kinhin_template_home=\(ShellWord.singleQuoted(root.path))
             kinhin_as() { shift; printf '%s\\n' "$@" >> "$kinhin_template_home/argv"; "$@"; }
             \(body)
             """

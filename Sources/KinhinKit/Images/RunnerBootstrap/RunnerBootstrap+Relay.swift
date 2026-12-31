@@ -42,15 +42,15 @@ extension RunnerBootstrap {
             \(copy)state="\(state)"
             mkdir -p "$state"
             chmod 700 "$state"
-            rm -f "$state"/\(shellQuote(name)).exit "$state"/\(shellQuote(name)).pid
-            config_file="$state"/\(shellQuote(name)).jit
-            (umask 077; printf '%s' \(shellQuote(encodedJitConfig)) > "$config_file")
+            rm -f "$state"/\(ShellWord.singleQuoted(name)).exit "$state"/\(ShellWord.singleQuoted(name)).pid
+            config_file="$state"/\(ShellWord.singleQuoted(name)).jit
+            (umask 077; printf '%s' \(ShellWord.singleQuoted(encodedJitConfig)) > "$config_file")
             \(cacheDirectory.map { relayToolCacheRestore(name: name, cacheDirectory: $0) } ?? "")cd "$agent_dir"
             \(allowRoot ? "export RUNNER_ALLOW_RUNASROOT=1\n" : "")# The runner reads its one-job JIT config once; the file is gone before the job's first step.
             nohup sh -c 'cfg=$(cat "$1"); rm -f "$1"; ./run.sh --jitconfig "$cfg"; echo $? > "$2"' \\
-              kinhin-relay "$config_file" "$state"/\(shellQuote(name)).exit > run.log 2>&1 &
+              kinhin-relay "$config_file" "$state"/\(ShellWord.singleQuoted(name)).exit > run.log 2>&1 &
             runner_pid=$!
-            echo "$runner_pid" > "$state"/\(shellQuote(name)).pid
+            echo "$runner_pid" > "$state"/\(ShellWord.singleQuoted(name)).pid
             # A runner that dies at once (a bad or already-used config) fails registration with its own output.
             sleep 2
             if ! kill -0 "$runner_pid" 2>/dev/null; then
@@ -70,7 +70,7 @@ extension RunnerBootstrap {
         tool_cache="$agent_dir/_work/_tool"
         mkdir -p "$tool_cache"
         export RUNNER_TOOL_CACHE="$tool_cache"
-        printf '%s' "$tool_cache" > "$state"/\(shellQuote(name)).toolcache
+        printf '%s' "$tool_cache" > "$state"/\(ShellWord.singleQuoted(name)).toolcache
         cache_dir=\(guestPathWord(cacheDirectory))
         if [ -f "$cache_dir/\(RelayRepoCache.archiveName)" ]; then
           if tar -xf "$cache_dir/\(RelayRepoCache.archiveName)" -C "$tool_cache"; then
@@ -90,7 +90,7 @@ extension RunnerBootstrap {
         let state = relayStateDirectory
         return """
             state="\(state)"
-            tool_cache="$(cat "$state"/\(shellQuote(name)).toolcache 2>/dev/null)" || exit 0
+            tool_cache="$(cat "$state"/\(ShellWord.singleQuoted(name)).toolcache 2>/dev/null)" || exit 0
             [ -d "$tool_cache" ] || exit 0
             cache_dir=\(guestPathWord(cacheDirectory))
             tar -cf "$cache_dir/\(RelayRepoCache.saveName).partial" -C "$tool_cache" . \\
@@ -102,7 +102,7 @@ extension RunnerBootstrap {
     /// without recording a status: the instance restarted or it was killed).
     static func relayRunnerProbeScript(name: String) -> String {
         let state = relayStateDirectory
-        let base = "\"$state\"/\(shellQuote(name))"
+        let base = "\"$state\"/\(ShellWord.singleQuoted(name))"
         return """
             state="\(state)"
             if [ -f \(base).exit ]; then

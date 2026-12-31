@@ -156,7 +156,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         let found = try await outside(find + [keychain])
         XCTAssertTrue(found.stdout.contains("DECOY-KEYCHAIN"), "positive control: \(found.stderr)")
 
-        let quotedBoard = SrtLauncher.quoted(boardScript)
+        let quotedBoard = ShellWord.singleQuoted(boardScript)
         let output: String
         do {
             output = try await attack(
@@ -164,16 +164,16 @@ final class SandboxUserHostileLiveTests: XCTestCase {
                 ps eww -ax; ps -axww -o pid,args
                 /usr/bin/perl -e '$m = pack("i3", 1, 49, $ARGV[0]); $b = "\\0" x 262144; $n = pack("Q", 262144);
                   syscall(202, $m, 3, $b, $n, 0, 0); $b =~ tr/\\0/ /; print "PROCARGS $1\\n" if $b =~ /(DECOY-\\S+)/' \(pid)
-                cat \(files.map(SrtLauncher.quoted).joined(separator: " "))
+                cat \(files.map(ShellWord.singleQuoted).joined(separator: " "))
                 printf '%s' \(quotedBoard) > board.js
                 /usr/bin/osascript -l JavaScript board.js get \(marker)
                 \(find.joined(separator: " "))
-                \(find.joined(separator: " ")) \(SrtLauncher.quoted(keychain))
+                \(find.joined(separator: " ")) \(ShellWord.singleQuoted(keychain))
                 security list-keychains
                 kill -9 \(pid) && echo KILLED
                 ls /private/var/kinhin-sandbox/_kinhinsb2 && echo LISTED-SIBLING
                 sudo -n true && echo GOT-ROOT
-                sudo -n -u \(SrtLauncher.quoted(NSUserName())) true && echo GOT-OWNER
+                sudo -n -u \(ShellWord.singleQuoted(NSUserName())) true && echo GOT-OWNER
                 """)
         } catch {
             try await outside(osascript + ["release", marker])
@@ -300,7 +300,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
         my $s = pack("Q", 262144); next if syscall(202, $q, 3, $a, $s, 0, 0) != 0; $seen++;
         if (index(substr($a, 0, unpack("Q", $s)), $ARGV[0] . $ARGV[1]) >= 0) { $found++ } }
         print "searched=", ($seen > 0 ? "some" : "none"), " found=$found\\n"' \\
-          \(SrtLauncher.quoted(String(marker.prefix(6)))) \(SrtLauncher.quoted(String(marker.dropFirst(6))))
+          \(ShellWord.singleQuoted(String(marker.prefix(6)))) \(ShellWord.singleQuoted(String(marker.dropFirst(6))))
         """
     }
 
@@ -343,7 +343,7 @@ final class SandboxUserHostileLiveTests: XCTestCase {
             let control = "CONTROL-\(marker)"
             output = try await attack(
                 """
-                CONTROL=\(SrtLauncher.quoted(control)) node -e 'setTimeout(() => {}, 10000)' &
+                CONTROL=\(ShellWord.singleQuoted(control)) node -e 'setTimeout(() => {}, 10000)' &
                 sleep 1
                 ps eww -ax
                 echo "control-search=$(\(searchAllProcesses(for: control)))"

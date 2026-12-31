@@ -35,11 +35,11 @@ final class SandboxHostileBoundaryLiveTests: XCTestCase {
             argv, input: Data(input.utf8), cwd: URL(fileURLWithPath: "/"), timeout: 30)
         XCTAssertEqual(control.stdout, "GOT-42 \(account.name)\n", "positive control: \(control.stderr)")
 
-        let command = argv.map(SrtLauncher.quoted).joined(separator: " ")
+        let command = argv.map(ShellWord.singleQuoted).joined(separator: " ")
         let output = try await mac.attack(
             """
-            printf '%s' \(SrtLauncher.quoted(input)) | \(command) || echo SUDO-REFUSED
-            printf '%s' \(SrtLauncher.quoted(input)) | \(argv.dropFirst(2).map(SrtLauncher.quoted).joined(separator: " "))
+            printf '%s' \(ShellWord.singleQuoted(input)) | \(command) || echo SUDO-REFUSED
+            printf '%s' \(ShellWord.singleQuoted(input)) | \(argv.dropFirst(2).map(ShellWord.singleQuoted).joined(separator: " "))
             """)
         XCTAssertTrue(output.contains("SUDO-REFUSED"), output)
         XCTAssertFalse(output.contains("GOT-42"), output)
