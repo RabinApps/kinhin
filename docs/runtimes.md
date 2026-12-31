@@ -669,6 +669,10 @@ jobs stay on macOS runners. `image_labels:` follows the same rules as a named en
 outside the fleet `labels:`, and no label set shared with a named entry); the top-level `warm_pool:` keeps covering
 these runners.
 
+When `runtimes.default` is not `tart`, a job that asks for a Tart image's label still goes to Tart, without a route.
+The image's runners must have every label the job asks for, and no runner of the default runtime may have them all. A
+route or a pool marker such as `kinhin-container` still decides first.
+
 ## Instance size
 
 Show or change the CPUs and memory each instance gets:

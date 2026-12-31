@@ -11,16 +11,7 @@ extension Router.Snapshot {
         // macOS strip) ride the synthesized default entry — an unlabeled clone resolves to `image:`'s name.
         guard runtime == .tart, let labels, let entry = images.first(where: { $0.name == (image ?? baseImage) })
         else { return labels }
-        var base = labels
-        var extra = entry.labels ?? []
-        // A Linux Tart VM must not advertise macOS-only fleet labels — otherwise it would attract macOS jobs it
-        // cannot run. Only a curated Linux base can be reliably identified; custom names keep the fleet labels. The
-        // image's own labels are user config: they must not reintroduce what the Linux base took off.
-        if TartBaseImage.isLinux(entry.baseImage) {
-            base = base.filter { $0.lowercased() != "macos" }
-            extra = extra.filter { $0.lowercased() != "macos" }
-        }
-        return base + extra.filter { label in !base.contains { $0.caseInsensitiveCompare(label) == .orderedSame } }
+        return entry.registeredLabels(onPool: labels)
     }
 
     /// `placementTargets` with each named Tart image at the disk size `tart list` reports for it: a clone keeps its
