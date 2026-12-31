@@ -106,7 +106,10 @@ struct RuntimePool: Sendable, Equatable {
 ///    marker ("kinhin-container", or a named container pool's
 ///    "kinhin-container-<name>") routes to that pool even without a config
 ///    route (per-workflow `runs-on:` opt-in).
-/// 4. The default runtime for unmatched jobs.
+/// 4. Architecture: an `x64` job goes to a runtime whose runners have that label.
+/// 5. Image label: a job that asks for a Tart image's label goes to Tart when the default runtime's runners could
+///    never take it (`RuntimeConfigModel.needsTartImage`).
+/// 6. The default runtime for unmatched jobs.
 enum RuntimeRouter {
     struct Decision: Sendable, Equatable {
         let pool: RuntimePool
@@ -212,7 +215,12 @@ enum RuntimeRouter {
             }
         }
 
-        // 5. Default.
+        // 5. Image label: `runs-on: xcode` on a fleet whose default runtime is not Tart.
+        if let tart = pools[.tart], config.needsTartImage(job.labels) {
+            return Decision(pool: tart, via: "image-label")
+        }
+
+        // 6. Default.
         return Decision(pool: defaultPool, via: "default")
     }
 }
@@ -227,6 +235,9 @@ public struct RuntimeConfigModel: Sendable {
     /// The named Apple container pools within the Apple container runtime (empty without `container.pools:`, or
     /// without an Apple container pool at all).
     let containerPools: ContainerPoolRouting
+    /// The Tart images whose labels route a job (`KinhinConfig.effectiveImages`), and the name of the base one.
+    private(set) var images: [KinhinConfig.ImageConfig] = []
+    private(set) var baseImage = ""
 
     init(
         config: KinhinConfig.RuntimeConfig?, fleetLabels: [String], containerLabels: [String]? = nil,
@@ -315,6 +326,26 @@ public struct RuntimeConfigModel: Sendable {
         return counts
     }
 
+    /// Whether a job with `jobLabels` asks for a Tart image's label, that image's runners have every label it asks
+    /// for, and no runner of the default runtime does. A forge gives a job only to a runner with all its labels, so
+    /// such a job would wait for ever in the default runtime's queue.
+    func needsTartImage(_ jobLabels: [String]?) -> Bool {
+        guard defaultRuntime != .tart, let tart = pools[.tart], let jobLabels, !jobLabels.isEmpty else { return false }
+        // A job no named image matches runs on the base image, whichever of its labels it names.
+        guard
+            let image = ImageRouting.image(for: jobLabels, in: images)
+                ?? images.first(where: { $0.name == baseImage })
+        else { return false }
+        let requested = Set(jobLabels.map { $0.lowercased() })
+        func serves(_ labels: [String]) -> Bool { requested.isSubset(of: labels.map { $0.lowercased() }) }
+        guard !requested.isDisjoint(with: (image.advertisedLabels ?? []).map { $0.lowercased() }),
+            serves(image.registeredLabels(onPool: tart.labels))
+        else { return false }
+        let named = defaultRuntime == .appleContainer ? containerPools.entries.map(\.labels) : []
+        let served = named.isEmpty ? [pools[defaultRuntime]?.labels ?? []] : named
+        return !served.contains(where: serves)
+    }
+
     /// The runtime whose pool a queued job routes to.
     func runtime(for job: ForgeJob) -> RuntimeID {
         let defaultPool = pools[defaultRuntime] ?? RuntimePool(runtime: .tart, labels: [])
@@ -378,73 +409,23 @@ extension RuntimeConfigModel {
             containerPools: config.container?.pools.filter(\.enabled) ?? [],
             tartEnabled: routing?.tartEnabled ?? true
         )
+        images = config.effectiveImages()
+        baseImage = config.image
     }
 }
 
-// MARK: - Weighted capacity partition
-
-/// Splits the host's usable budget between runtimes by configured weights.
-/// The default runtime receives the remainder when weights sum below 1.
-enum RuntimeCapacity {
-    struct Partition: Sendable, Equatable {
-        /// Per-runtime caps (in VMs/containers of that runtime's shape).
-        let caps: [RuntimeID: Int]
-        /// Human summary for status/doctor lines.
-        let summary: String
-    }
-
-    /// CPU and memory: a runtime's share of the host, or one instance's shape.
-    struct Budget: Sendable, Equatable {
-        var cpu: Int
-        var memoryGB: Int
-
-        /// How many instances of `cpu` cores and `memoryGB` fit (0 for a shape without CPU).
-        func count(cpu shapeCPU: Int, memoryGB shapeMemory: Int) -> Int {
-            guard shapeCPU > 0 else { return 0 }
-            return max(0, min(cpu / shapeCPU, shapeMemory > 0 ? memoryGB / shapeMemory : Int.max))
+extension KinhinConfig.ImageConfig {
+    /// The labels a Tart runner of this image registers with, before general names: `poolLabels` (the Tart pool's)
+    /// plus the image's own. A Linux Tart VM must not advertise macOS-only fleet labels, or it would attract macOS
+    /// jobs it cannot run. Only a curated Linux base can be reliably identified; custom names keep the fleet labels.
+    /// The image's own labels are user config: they must not reintroduce what the Linux base took off.
+    func registeredLabels(onPool poolLabels: [String]) -> [String] {
+        var base = poolLabels
+        var extra = labels ?? []
+        if TartBaseImage.isLinux(baseImage) {
+            base = base.filter { $0.lowercased() != "macos" }
+            extra = extra.filter { $0.lowercased() != "macos" }
         }
-    }
-
-    /// Each weighted runtime's share of the usable host (rounded down), and the remainder for the default runtime.
-    static func shares(
-        hostUsableCPU: Int, hostUsableMemoryGB: Int, weights: [String: Double], defaultRuntime: RuntimeID
-    ) -> [RuntimeID: Budget] {
-        var shares: [RuntimeID: Budget] = [:]
-        var allocatedCPU = 0
-        var allocatedMem = 0
-        for (name, weight) in weights.sorted(by: { $0.key < $1.key }) {
-            guard let runtime = RuntimeID(rawValue: name), name != defaultRuntime.rawValue else { continue }
-            let cpuShare = Int((Double(hostUsableCPU) * weight).rounded(.down))
-            let memShare = Int((Double(hostUsableMemoryGB) * weight).rounded(.down))
-            shares[runtime] = Budget(cpu: cpuShare, memoryGB: memShare)
-            allocatedCPU += cpuShare
-            allocatedMem += memShare
-        }
-        // Default runtime gets the remainder.
-        shares[defaultRuntime] = Budget(
-            cpu: max(0, hostUsableCPU - allocatedCPU), memoryGB: max(0, hostUsableMemoryGB - allocatedMem))
-        return shares
-    }
-
-    static func partition(
-        hostUsableCPU: Int,
-        hostUsableMemoryGB: Int,
-        weights: [String: Double],
-        defaultRuntime: RuntimeID,
-        shape: (RuntimeID) -> (cpu: Int, memoryGB: Int)
-    ) -> Partition {
-        let split = shares(
-            hostUsableCPU: hostUsableCPU, hostUsableMemoryGB: hostUsableMemoryGB, weights: weights,
-            defaultRuntime: defaultRuntime)
-        var caps: [RuntimeID: Int] = [:]
-        for (runtime, share) in split {
-            let shapeFor = shape(runtime)
-            caps[runtime] = share.count(cpu: shapeFor.cpu, memoryGB: shapeFor.memoryGB)
-        }
-
-        let summary = caps.keys.sorted { $0.rawValue < $1.rawValue }
-            .map { "\($0.rawValue): \(caps[$0] ?? 0)" }
-            .joined(separator: " · ")
-        return Partition(caps: caps, summary: summary.isEmpty ? "none" : summary)
+        return base + extra.filter { label in !base.contains { $0.caseInsensitiveCompare(label) == .orderedSame } }
     }
 }

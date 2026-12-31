@@ -109,7 +109,7 @@ prints the cap and which constraint binds.
 ## Runtimes and routes
 
 Runtimes: `tart` (default), `appleContainer`, `docker`, `host`. Route precedence: workflow route, repo route,
-`runs-on:` label, default.
+`runs-on:` label (a pool marker, then a Tart image's label the default runtime does not serve), default.
 
 ```yaml
 runtimes:

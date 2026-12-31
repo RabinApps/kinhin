@@ -131,6 +131,7 @@
 
 **Fixed**
 
+- A job that asks for a Tart image's label (`image_labels:`, or `labels:` under `images:`) now goes to Tart when `runtimes.default` is another runtime. kinhin counted it for the default runtime, whose runners could never take it, so it waited until a VM started for another job.
 - One busy repository no longer hides the queued jobs of the others in an organization. kinhin reads up to 50 workflow runs per poll and took them from the most recently pushed repositories first, so a long backlog there kept the other repositories' jobs out of the queue. The repositories now share the 50.
 - A Keychain error at startup no longer stays in `kinhin status` and the app after kinhin has read the token on a later try. The message now names the account, and each account has its own.
 - A fleet that could not start because no forge answered, for example because GitHub's API rate limit was used up, now tries again by itself: after 30 seconds, then with growing pauses of up to five minutes, until it runs or you stop it. It used to stay down until someone ran `kinhin start`.
