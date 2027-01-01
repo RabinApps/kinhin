@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinhin_domain::{RuntimeId, Timestamp, VmPhase, VmRecord};
+use kinhin_domain::{JobResources, RuntimeId, Timestamp, VmPhase, VmRecord};
 use kinhin_plan::scale::{
     Borrow, Bounds, Budget, ContainerPool, ContainerPools, IdleKey, Input, MacosVms, OutsideRunners, PerAccount, Pins,
-    SingleRunnerTargets, WarmPool,
+    SingleRunnerTargets, SizedJob, SizedJobs, SlotSize, WarmPool,
 };
 use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option;
@@ -248,6 +248,62 @@ pub fn input() -> impl Strategy<Value = Input> {
             borrow,
             outside,
             refused,
+            sized: SizedJobs::default(),
         }
+    })
+}
+
+/// A size that few jobs differ in, so that instances and jobs match often.
+fn slot_size() -> impl Strategy<Value = SlotSize> {
+    let sizes = vec![(1, 2, true), (4, 4, true), (4, 8, false), (8, 16, true)];
+    select(sizes).prop_map(|(cpu, memory_gb, names_memory)| SlotSize {
+        request: JobResources {
+            cpus: Some(cpu),
+            memory_gb: names_memory.then_some(memory_gb),
+        },
+        budget: Budget::new(cpu, memory_gb),
+    })
+}
+
+fn sized_job() -> impl Strategy<Value = SizedJob> {
+    let date = option::weighted(0.9, 0_u32..50);
+    let pin = option::weighted(0.1, 0_usize..5);
+    (name(&ACCOUNTS), key(), slot_size(), date, pin).prop_map(|(account, key, size, age, pin)| SizedJob {
+        account,
+        key,
+        size,
+        enqueued_at: age.map(|age| at(f64::from(age))),
+        pin,
+    })
+}
+
+/// Any input, with jobs and instances that have a size of their own.
+pub fn with_sizes() -> impl Strategy<Value = Input> {
+    let budgets = || {
+        let budget = (0_i64..30, 0_i64..60).prop_map(|(cpu, memory_gb)| Budget::new(cpu, memory_gb));
+        btree_map(runtime(), budget, 0..=8)
+    };
+    let sized = (
+        vec(sized_job(), 1..6),
+        budgets(),
+        budgets(),
+        btree_map(runtime(), 0_i64..5, 0..2),
+    );
+    let sized = sized.prop_map(|(jobs, budgets, shares, most)| SizedJobs {
+        jobs,
+        budgets,
+        shares,
+        most,
+    });
+    let of_records = vec(option::weighted(0.3, slot_size()), 10);
+    (input(), sized, of_records).prop_map(|(mut input, sized, of_records)| {
+        for (record, size) in input.records.iter_mut().zip(of_records) {
+            // Warm instances have the configured size.
+            if let Some(size) = size.filter(|_| record.phase != VmPhase::Warm && record.pooled != Some(true)) {
+                size.stamp(record);
+            }
+        }
+        input.sized = sized;
+        input
     })
 }

@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use kinhin_domain::{Forge, ForgeError, ForgeJob, RuntimeId, Timestamp, ToolchainsConfig};
 use kinhin_images::{CacheOwner, ProjectBake};
-use kinhin_plan::scale::{IdleKey, Pins as PlannedPins};
+use kinhin_plan::scale::{IdleKey, Pins as PlannedPins, SizedJob};
 use tokio_util::sync::CancellationToken;
 
 use super::general::no_target;
-use super::queue::{Answer, Place, by_repo, merge, planned_date, queue_key, unassigned, waiting};
+use super::queue::{Answer, Place, by_repo, enqueued_at, merge, planned_date, queue_key, unassigned, waiting};
 use crate::fleet::{Fleet, Forges};
 use crate::pins::Pins;
 use crate::project_files::FileKey;
@@ -30,6 +30,8 @@ pub(super) struct Demand {
     pub(super) by_pool: BTreeMap<String, BTreeMap<IdleKey, (i64, Vec<Timestamp>)>>,
     /// The accounts whose queue could not be read. That is not "no jobs", so nothing is scaled down meanwhile.
     pub(super) failed: BTreeSet<String>,
+    /// The ones that ask for their own size, which are in no count but `depth`.
+    pub(super) sized: Vec<SizedJob>,
     /// Why some of them can run nowhere.
     pub(super) unservable: BTreeSet<String>,
     /// Where the jobs run that the user wants to run next, in their order.
@@ -55,6 +57,7 @@ impl Places<'_> {
             runtime,
             image: None,
             unservable: Some(why),
+            size: None,
         };
         let asked = job.labels.as_deref().unwrap_or_default();
         if self.nowhere.contains(&queue_key(account, job)) {
@@ -64,9 +67,13 @@ impl Places<'_> {
             Ok(runtime) => runtime,
             Err(why) => return nowhere(pools.default().runtime, why),
         };
-        if self.settings.key_for(job, runtime).is_none() {
+        let Some(key) = self.settings.key_for(job, runtime) else {
             return nowhere(runtime, no_runner(asked));
-        }
+        };
+        let size = match self.settings.size_for(job, &key) {
+            Ok(size) => size,
+            Err(why) => return nowhere(runtime, why),
+        };
         let is_vm = runtime == RuntimeId::Tart;
         let is_checked = is_vm && !job.is_assigned && self.pins.has(&queue_key(account, job));
         if let Some(why) = is_checked.then(|| pools.unservable(asked)).flatten() {
@@ -78,6 +85,7 @@ impl Places<'_> {
             runtime,
             image: project.cloned().or_else(|| image.map(|pool| pool.image.clone())),
             unservable: None,
+            size,
         }
     }
 
@@ -89,7 +97,8 @@ impl Places<'_> {
     fn planned(&self, jobs: Vec<QueuedJob>) -> PlannedPins {
         let mut pins = PlannedPins::default();
         for job in jobs {
-            if job.unservable.is_some() || !self.settings.runs(job.pool) {
+            // One with a size of its own goes first by itself.
+            if job.unservable.is_some() || job.resources.is_some() || !self.settings.runs(job.pool) {
                 continue;
             }
             pins.runtimes.push(job.pool);
@@ -123,7 +132,10 @@ impl Demand {
                 let runtime = place.runtime;
                 if let Some(why) = place.unservable {
                     // It gets no runner, which would only stand idle beside it.
-                    demand.unservable.insert(why);
+                    demand.unservable.insert(match job.resources {
+                        Some(_) => format!("{} cannot run: {why}", job.name),
+                        None => why,
+                    });
                     continue;
                 }
                 let project = places.project_image(account, job).map(IdleKey::image);
@@ -136,6 +148,16 @@ impl Demand {
                 let Some(key) = key.filter(is_open) else {
                     continue;
                 };
+                if let Some(size) = place.size {
+                    demand.sized.push(SizedJob {
+                        account: account.clone(),
+                        key,
+                        size,
+                        enqueued_at: enqueued_at(job),
+                        pin: places.pins.position(&queue_key(account, job)),
+                    });
+                    continue;
+                }
                 count(by_runtime.entry(runtime).or_default(), job);
                 let by_pool = demand.by_pool.entry(account.clone()).or_default();
                 count(by_pool.entry(key).or_default(), job);
@@ -270,7 +292,10 @@ impl Fleet {
         for (account, answer) in read {
             let source = format!("queue:{account}");
             match answer {
-                Ok(jobs) => {
+                Ok(mut jobs) => {
+                    if self.parts.settings.sizing.is_some() {
+                        jobs.iter_mut().for_each(ForgeJob::read_resources);
+                    }
                     self.board.alert(&source, None);
                     let forge = forges.get(&account);
                     let server = forge.map(|forge| forge.credentials().server());

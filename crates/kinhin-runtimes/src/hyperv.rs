@@ -23,7 +23,7 @@ use base64::prelude::BASE64_STANDARD;
 use kinhin_core::command::Command;
 use kinhin_core::executable::find;
 use kinhin_domain::{
-    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, RegistrationGuest,
+    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceSize, InstanceState, IsolationMode, RegistrationGuest,
     RegistrationRequest, RepoRoute, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret, ShellResult, Timestamp,
 };
 use serde::Deserialize;
@@ -227,13 +227,12 @@ impl HyperVMachines {
     async fn start(
         &self,
         id: &InstanceId,
+        size: InstanceSize,
         closed: Option<BTreeSet<String>>,
         cancel: &CancellationToken,
     ) -> Result<(), RuntimeError> {
-        let HyperVSettings {
-            image, cpus, memory_gb, ..
-        } = &self.settings;
-        let image = image.display();
+        let InstanceSize { cpus, memory_gb } = size;
+        let image = self.settings.image.display();
         let text = format!("starting Hyper-V VM from {image} ({cpus} vCPU, {memory_gb} GB)");
         self.services.log.info(id.as_str(), &text);
         let request = [
@@ -378,7 +377,8 @@ impl Runtime for HyperVMachines {
         } else {
             None
         };
-        self.start(id, closed, cancel).await
+        let size = route.size_or(self.settings.cpus, self.settings.memory_gb);
+        self.start(id, size, closed, cancel).await
     }
 
     async fn await_ready(

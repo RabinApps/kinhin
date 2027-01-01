@@ -143,18 +143,22 @@ enum JobsCommand {
         let showsID = report.queued.contains { $0.id != nil }
         // The IMAGE column (the Tart image a job clones) shows from a daemon that reports it.
         let showsImage = report.queued.contains { $0.image != nil }
+        // The SIZE column shows while a waiting job asks for its own CPUs and memory (`job_resources:`).
+        let showsSize = report.queued.contains { $0.resources != nil }
         var rows = [
-            ["#", "JOB", "REPO", "FORGE"] + (showsImage ? ["IMAGE"] : []) + ["WAITING"] + (showsID ? ["ID"] : [])
+            ["#", "JOB", "REPO", "FORGE"] + (showsImage ? ["IMAGE"] : []) + (showsSize ? ["SIZE"] : []) + ["WAITING"]
+                + (showsID ? ["ID"] : [])
         ]
         for job in report.queued {
             let place = job.pinned == true ? "▲ next" : (job.position.map { "#\($0)" } ?? "-")
             rows.append(
                 [place, job.name, job.repo ?? "-", job.forge] + (showsImage ? [job.image ?? "-"] : [])
+                    + (showsSize ? [job.resources?.summary ?? "-"] : [])
                     + [job.enqueuedAt.map { duration(now.timeIntervalSince($0)) } ?? "-"]
                     + (showsID ? [job.id ?? "-"] : []))
         }
         var lines = [heading] + table(rows)
-        // A pinned job no image can run starts no VM: say why, so the pin is not mistaken for working.
+        // A pinned job no image can run, or one whose size cannot be had, starts nothing: say why.
         for job in report.queued {
             guard let reason = job.unservable else { continue }
             lines.append("  unservable: \(job.name) (\(job.id ?? job.forge)): \(reason)")

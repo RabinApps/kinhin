@@ -22,7 +22,7 @@ struct QueueTrace: Encodable {
             id = job.correlation?.jobID
             repo = job.repository
             workflow = job.correlation?.workflow
-            labels = job.labels
+            labels = job.sizeLabels.isEmpty ? job.labels : (job.labels ?? []) + job.sizeLabels
             enqueuedAt = job.correlation?.enqueuedAt
             hint = job.runtimeHint?.rawValue
             assigned = job.isAssigned ? true : nil
@@ -86,6 +86,8 @@ struct SlotTrace: Encodable {
     var pool: String?
     var claim: String?
     var idle: Bool?
+    /// The size its job asked for.
+    var size: ScalePlan.SlotSize?
 
     init(_ slot: ScalePlan.Slot) {
         account = slot.account
@@ -94,6 +96,7 @@ struct SlotTrace: Encodable {
         pool = slot.pool
         claim = slot.claim
         idle = slot.idle ? true : nil
+        size = slot.size
     }
 }
 

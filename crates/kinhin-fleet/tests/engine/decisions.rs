@@ -125,6 +125,8 @@ struct Place {
     image: Option<String>,
     pool: Option<String>,
     refused: Option<String>,
+    /// Why the size it asks for cannot be had.
+    unservable: Option<String>,
 }
 
 impl Place {
@@ -381,13 +383,17 @@ async fn replay(pass: &Pass) -> Outcome {
         outcome.compare(
             "which job is next",
             &(&place.account, &place.id),
-            &(&rust.account, &rust.id),
+            // The fixture leaves out the architecture of the machine.
+            &(&rust.account, &rust.id.replace("[arm64,", "[")),
         );
         let mut accounts = queue.accounts.iter();
         let account = accounts.find(|account| account.name == place.account).unwrap();
         let job = account.jobs.iter().find(|job| place.is_of(job)).unwrap();
         let is_in_pool = rust.pool == RuntimeId::AppleContainer && job.asks_for(&of_pools);
-        if rust.unservable.is_some() || job.asks_for(&off) || (is_in_pool && place.runtime == "tart") {
+        if place.unservable.is_some() {
+            let swift = (place.runtime.as_str(), &place.unservable);
+            outcome.compare("what has no size", &swift, &(rust.pool.as_str(), &rust.unservable));
+        } else if rust.unservable.is_some() || job.asks_for(&off) || (is_in_pool && place.runtime == "tart") {
             hopeless.push((place, job.labels.clone().unwrap_or_default()));
         } else {
             let swift = (place.runtime.as_str(), &place.image);
@@ -466,7 +472,11 @@ async fn rust_does_what_swift_did() {
     let expected = BTreeMap::from([
         (
             Deviation::ThirdMacosVm,
-            BTreeSet::from(["more than two macos vms", "the machine itself"]),
+            BTreeSet::from([
+                "more than two macos vms",
+                "sizes and general names",
+                "the machine itself",
+            ]),
         ),
         (
             Deviation::RunnerThatCannotTakeTheJob,

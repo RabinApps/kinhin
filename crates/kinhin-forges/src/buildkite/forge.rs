@@ -7,7 +7,7 @@ use kinhin_bootstrap::buildkite_tags;
 use kinhin_domain::{
     AccountName, FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId,
     ForgeJob, ForgeRegistration, ForgeRunner, JobAcquisition, JobAcquisitionForge, JobCorrelation, JobOutcome,
-    PipelineDetail, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, Secret, Timestamp,
+    PipelineDetail, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, Secret, Timestamp, is_size_label,
 };
 
 use super::claims::JobClaims;
@@ -28,6 +28,8 @@ pub struct BuildkiteSettings {
     pub account: AccountName,
     /// The tags of its agents, `key=value`. A job whose rules they satisfy is the fleet's.
     pub labels: Vec<String>,
+    /// `job_resources:` is on: a job can ask for the size of its instance with `kinhin-cpu=8`.
+    pub serves_sizes: bool,
     /// The process that uses the account.
     pub engine: EngineProcess,
 }
@@ -38,6 +40,7 @@ pub struct BuildkiteForge {
     client: BuildkiteClient,
     account: AccountName,
     labels: Vec<String>,
+    serves_sizes: bool,
     /// The id of the cluster.
     cluster: String,
     /// The queue of jobs and agents that name none.
@@ -63,6 +66,7 @@ impl BuildkiteForge {
         let BuildkiteSettings {
             account,
             labels,
+            serves_sizes,
             engine,
         } = settings;
         client.check_scopes().await?;
@@ -90,6 +94,7 @@ impl BuildkiteForge {
             client,
             account,
             labels,
+            serves_sizes,
             cluster: cluster.id,
             default_queue,
             agent_token,
@@ -101,7 +106,12 @@ impl BuildkiteForge {
     async fn jobs(&self) -> Result<impl Iterator<Item = BuildJob>, Error> {
         let is_ours = |job: &BuildJob| {
             let rules = job.rules_in(&self.cluster);
-            rules.is_some_and(|rules| satisfies(&self.labels, rules, &self.default_queue))
+            rules.is_some_and(|rules| {
+                // The size is for the agent of its own instance to satisfy.
+                let is_size = |rule: &&String| self.serves_sizes && is_size_label(rule);
+                let rules: Vec<_> = rules.iter().filter(|rule| !is_size(rule)).cloned().collect();
+                satisfies(&self.labels, &rules, &self.default_queue)
+            })
         };
         let jobs = self.client.builds().await?.into_iter().flat_map(Build::into_jobs);
         Ok(jobs.filter(is_ours))
@@ -273,7 +283,10 @@ impl JobAcquisitionForge for BuildkiteForge {
     ) -> Result<Option<JobAcquisition>, ForgeError> {
         let tags = buildkite_tags(&self.labels, labels.unwrap_or_default());
         let queue = queue_of(&tags, &self.default_queue);
-        let can_take = |rules: &[String]| satisfies(&tags, rules, &self.default_queue);
+        let has_size = |tags: &[String]| tags.iter().any(|tag| is_size_label(tag));
+        // An instance that was made for the size of one job is left to a job that asks for it.
+        let can_take =
+            |rules: &[String]| satisfies(&tags, rules, &self.default_queue) && (!has_size(&tags) || has_size(rules));
         Ok(self.claims.acquire(runner_name, queue, can_take).await?)
     }
 

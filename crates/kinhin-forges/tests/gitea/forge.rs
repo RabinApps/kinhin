@@ -202,6 +202,27 @@ async fn a_job_that_no_runner_fits_is_no_demand() {
     assert_eq!(connected.requests().await, [QUEUE; 3]);
 }
 
+/// The fleet says why it cannot run such a job, so it has to hear of it.
+#[tokio::test]
+async fn a_job_with_a_size_that_is_not_served_is_still_listed() {
+    let connected = Connected::new(GiteaServer::Gitea, "acme/web", "1.26.4", |request| {
+        let jobs = r#"{"total_count":4,"jobs":[{"id":1,"labels":["linux","kinhin-cpu-64"]},
+            {"id":2,"labels":["linux","kinhin-memory-2"]},{"id":3,"labels":["gpu","kinhin-cpu-1"]},
+            {"id":4,"labels":["linux","kinhin-cpu-1"]}]}"#;
+        route(&[(QUEUE, 200, jobs), (WAITING, 200, r#"{"total_count":0}"#)], request)
+    })
+    .await;
+    for (served, expected) in [
+        (&["linux"][..], &[][..]),
+        (&["linux", "kinhin-cpu-1"], &["1", "2", "4"]),
+    ] {
+        let forge = connected.forge.relabeled(&[], &owned(served)).unwrap();
+        let jobs = forge.queued_jobs().await.unwrap().into_iter();
+        let ids: Vec<_> = jobs.map(|job| job.correlation.unwrap().job_id.unwrap()).collect();
+        assert_eq!(ids, expected, "{served:?}");
+    }
+}
+
 /// A page of waiting jobs: `others` for another runner, then `own`, numbered from `first`.
 fn waiting_page(total: &str, others: usize, own: usize, first: usize) -> (u16, String) {
     let others_of = entries(others, first, r#"{"id":#,"labels":["gpu"]}"#);

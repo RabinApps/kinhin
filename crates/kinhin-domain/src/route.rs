@@ -37,6 +37,17 @@ pub struct RepoRoute {
     pub outside_runner: bool,
     /// The named Apple container pool that the instance belongs to; `None` for the default one.
     pub container_pool: Option<String>,
+    /// The size its job asked for; `None` for the configured one of the runtime.
+    pub size: Option<InstanceSize>,
+}
+
+/// The CPUs and memory of one instance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InstanceSize {
+    /// The CPUs.
+    pub cpus: u32,
+    /// The memory in GB.
+    pub memory_gb: u32,
 }
 
 impl RepoRoute {
@@ -56,7 +67,14 @@ impl RepoRoute {
             isolation: IsolationPolicy::default(),
             outside_runner: false,
             container_pool: None,
+            size: None,
         }
+    }
+
+    /// The size of the instance, or `cpus` and `memory_gb` when its job asked for none.
+    #[must_use]
+    pub fn size_or(&self, cpus: u32, memory_gb: u32) -> InstanceSize {
+        self.size.unwrap_or(InstanceSize { cpus, memory_gb })
     }
 
     /// What the runner gets of the toolchain cache: nothing unless `cache_mount` asks and the policy allows.
@@ -74,6 +92,15 @@ impl RepoRoute {
 mod tests {
     use super::*;
     use crate::{IsolationMode, JobOrigin};
+
+    #[test]
+    fn a_size_that_a_job_asked_for_replaces_the_configured_one() {
+        let mut route = RepoRoute::new("acme/web", "tahoe-base", true, Duration::from_mins(5));
+        let size = |cpus, memory_gb| InstanceSize { cpus, memory_gb };
+        assert_eq!(route.size_or(2, 4), size(2, 4));
+        route.size = Some(size(8, 16));
+        assert_eq!(route.size_or(2, 4), size(8, 16));
+    }
 
     #[test]
     fn the_cache_needs_both_the_project_and_the_policy() {

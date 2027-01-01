@@ -16,7 +16,9 @@ before(async () => {
   await daemon.start();
   await until(async () => {
     const status = await daemon.status({ includeUsage: false });
-    return status.queuedJobs?.length === 2 && status.records.find((r) => r.id === BUSY)?.job;
+    // The pass over the fleet names the job and the watch of the instance sets the phase, in either order.
+    const busy = status.records.find((r) => r.id === BUSY);
+    return status.queuedJobs?.length === 2 && busy?.job && busy.phase === "busy";
   }, "the seeded fleet");
 });
 after(() => daemon.close());

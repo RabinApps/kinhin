@@ -53,7 +53,7 @@ fn place(asked: &[&str], room: &[&str]) -> String {
     let (targets, sizes) = (targets(), sizes());
     let placement = Placement::new(&targets, &sizes);
     let asked = owned(asked);
-    let placed = placement.place(&asked, |target| room.contains(&&*target.key.to_string()));
+    let placed = placement.place(&asked, |_| true, |target| room.contains(&&*target.key.to_string()));
     assert_eq!(placement.is_general(&asked), placed != Placed::AsLabeled, "{asked:?}");
     match placed {
         Placed::AsLabeled => "as labeled".to_owned(),
@@ -130,4 +130,20 @@ fn every_name_is_known_whether_a_target_has_it_or_not() {
         "kinhin-macos-large",
     ];
     assert_eq!(names, expected);
+}
+
+/// Swift: `JobResourcesEngineTests`, a job that asks for a size goes to a target that can ever give it.
+#[test]
+fn a_job_with_a_size_goes_where_that_can_be_had() {
+    let (targets, sizes) = (targets(), sizes());
+    let placement = Placement::new(&targets, &sizes);
+    let asked = owned(&["kinhin-linux"]);
+    // Where nobody can give it, the queue of the first target says why it does not run.
+    for (able, expected) in [("docker", "docker"), ("none", "appleContainer/small")] {
+        let place = placement.place(&asked, |target| target.key.to_string() == able, |_| true);
+        assert!(
+            matches!(place, Placed::On(target) if target.key.to_string() == expected),
+            "{able}: {place:?}"
+        );
+    }
 }

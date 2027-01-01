@@ -13,6 +13,14 @@ struct PlacementRoom {
     private var records: [VMRecord]
     /// Unclaimed job slots on live instances.
     private var free: [Key: Int] = [:]
+    /// The live instances made for a job's own size that no job claimed yet.
+    private var started: [Started: Int] = [:]
+
+    private struct Started: Hashable {
+        var account: String
+        var key: Key
+        var size: JobResources
+    }
 
     /// `input` is read for its records, caps, held runtimes and container pool shapes; its demand is not used.
     init(input: ScalePlan.Input) {
@@ -23,6 +31,10 @@ struct PlacementRoom {
         }
         for record in records where record.phase != .busy {
             let key = self.key(of: record)
+            if let size = record.requested {
+                started[Started(account: record.platform ?? "", key: key, size: size), default: 0] += 1
+                continue
+            }
             free[key, default: 0] += input.jobsPerInstance(key.runtime, image: key.image)
         }
     }
@@ -34,9 +46,18 @@ struct PlacementRoom {
             runtime: runtime, image: runtime == .tart ? record.image : nil, pool: pool.isEmpty ? nil : pool)
     }
 
-    /// Takes one job slot of `key`; false when there is none.
-    mutating func claim(_ key: Key) -> Bool {
-        if let count = free[key], count > 0 {
+    /// Takes the instance that an earlier pass started for a job of `account` that asks for `size`; false when there is
+    /// none. Its room is taken already, so such a job looks for it before it claims room.
+    mutating func claimStarted(_ key: Key, size: JobResources, account: String) -> Bool {
+        let started = Started(account: account, key: key, size: size)
+        guard let count = self.started[started], count > 0 else { return false }
+        self.started[started] = count - 1
+        return true
+    }
+
+    /// Takes one job slot of `key`; false when there is none. A job with a size of its own shares no instance.
+    mutating func claim(_ key: Key, size: JobResources? = nil) -> Bool {
+        if size == nil, let count = free[key], count > 0 {
             free[key] = count - 1
             return true
         }
@@ -52,7 +73,11 @@ struct PlacementRoom {
         record.runtime = key.runtime.rawValue
         record.image = key.image
         record.pool = key.pool
+        record.requested = size
+        record.cpus = size?.cpus
+        record.memoryGB = size?.memoryGB
         records.append(record)
+        guard size == nil else { return true }
         free[key, default: 0] += input.jobsPerInstance(key.runtime, image: key.image) - 1
         return true
     }

@@ -28,8 +28,8 @@ use kinhin_core::log::{Log, LogOptions};
 use kinhin_core::os::{Os, SystemOs};
 use kinhin_core::redact::LogRedactor;
 use kinhin_domain::{
-    ErrorCategory, HostOs, InstanceId, InstanceNaming, IsolationMode, IsolationPolicy, JobOrigin, LinuxPlatform,
-    RepoRoute, RuntimeError,
+    ErrorCategory, HostOs, InstanceId, InstanceNaming, InstanceSize, IsolationMode, IsolationPolicy, JobOrigin,
+    LinuxPlatform, RepoRoute, RuntimeError,
 };
 use kinhin_runtimes::{DockerRuntime, DockerSettings, Error, Host, Services};
 use kinhin_testkit::os::FaultyOs;
@@ -125,6 +125,15 @@ fn make_executable(path: &std::path::Path) {
 
 fn id(name: &str) -> InstanceId {
     InstanceNaming::default().instance_id(name).unwrap()
+}
+
+/// For a job that asked for 6 CPUs and 12 GB of memory.
+fn sized(route: RepoRoute) -> RepoRoute {
+    let size = InstanceSize { cpus: 6, memory_gb: 12 };
+    RepoRoute {
+        size: Some(size),
+        ..route
+    }
 }
 
 fn route(mode: IsolationMode) -> RepoRoute {

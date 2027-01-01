@@ -70,6 +70,9 @@ pub struct Config {
     /// `isolation`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub isolation: Option<String>,
+    /// `job_resources`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job_resources: Option<ConfigJobResources>,
     /// `labels`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels: Option<Vec<Option<Scalar>>>,
@@ -947,6 +950,20 @@ impl From<ConfigImageUpdatesMode> for String {
     fn from(value: ConfigImageUpdatesMode) -> Self {
         value.as_str().to_owned()
     }
+}
+
+/// `job_resources`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct ConfigJobResources {
+    /// `enabled`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<Toggle>,
+    /// `max_cpus`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_cpus: Option<i64>,
+    /// `max_memory_gb`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_memory_gb: Option<i64>,
 }
 
 /// `placement`.

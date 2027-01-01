@@ -15,6 +15,7 @@ mod healing;
 mod hyperv;
 mod images;
 mod isolation;
+mod job_resources;
 mod machine;
 mod migrate;
 mod min_idle;

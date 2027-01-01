@@ -85,6 +85,7 @@ mod tests {
             claim,
             waits: false,
             reason: SlotReason::Fleet,
+            size: None,
         }
     }
 

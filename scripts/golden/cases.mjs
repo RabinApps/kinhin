@@ -47,6 +47,7 @@ const host = { keys: ["memoryGB"] }; // `doctor --json` reports the Mac's
 const show = (file) => ({ show: file });
 
 // The contract config is JSON; the commands that edit a config rewrite lines, so they get block-style YAML.
+// `disk_gb: 0` keeps the host's free disk out of the capacity: unset, a Tart VM counts as 50 GB.
 const editable = (extra = "") => (box) =>
   writeFileSync(
     join(box.support, "config.yaml"),
@@ -62,6 +63,7 @@ max_runners: 1
 vm:
   cpu: 1
   memory_gb: 2
+disk_gb: 0
 ${extra}`
   );
 

@@ -63,19 +63,19 @@ impl TartRuntime {
         let now = Instant::now();
         let mut counters = self.cpu.lock().unwrap_or_else(PoisonError::into_inner);
         let before = std::mem::take(&mut *counters);
-        let limit = i64::from(self.settings.memory_gb) * 1024;
+        let shapes = self.sizes.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let mut usage = BTreeMap::new();
         for (id, disk_used_gb) in sizes {
             // An older macOS runs the VM in `tart run` itself.
             let Some(process) = hosts.get(id.as_str()).or_else(|| clients.get(id.as_str())) else {
                 continue;
             };
+            let size = shapes.get(&id).copied().unwrap_or_else(|| self.size());
+            let limit = i64::from(size.memory_gb) * 1024;
             let sample = (process.cpu_seconds, now);
             let used = memory.remove(&id).flatten().unwrap_or(process.memory_kb / 1024);
             let measured = ResourceUsage {
-                cpu_percent: before
-                    .get(&id)
-                    .and_then(|before| percent(*before, sample, self.settings.cpus)),
+                cpu_percent: before.get(&id).and_then(|before| percent(*before, sample, size.cpus)),
                 // The process has more than the VM.
                 memory_used_mb: Some(used.min(limit)),
                 memory_limit_mb: Some(limit),

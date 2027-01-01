@@ -407,6 +407,10 @@ public struct ForgeJob: Sendable, Equatable {
     /// holds jobs a runner already took. True for those (and for demand the listener could not name): they count
     /// toward demand but are not waiting in the queue.
     public let isAssigned: Bool
+    /// The size its labels asked for, once read (`readingResources`); nil = the configured one.
+    var resources: JobResources.Request?
+    /// Those labels as the workflow has them, for the record of the decisions.
+    var sizeLabels: [String] = []
 
     public init(
         name: String, runnerName: String?, repository: String?, labels: [String]? = nil, ref: String? = nil,

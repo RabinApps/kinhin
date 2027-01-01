@@ -25,6 +25,7 @@ final class Config {
     this.imageUpdates,
     this.images,
     this.isolation,
+    this.jobResources,
     this.labels,
     this.maxProjectImages,
     this.maxRunners,
@@ -79,6 +80,7 @@ final class Config {
       imageUpdates: readOptional(object, 'image_updates', ConfigImageUpdates.fromJson),
       images: readOptional(object, 'images', listOf(ConfigImage.fromJson)),
       isolation: readOptional(object, 'isolation', readString),
+      jobResources: readOptional(object, 'job_resources', ConfigJobResources.fromJson),
       labels: readOptional(object, 'labels', listOf(nullable(Scalar.fromJson))),
       maxProjectImages: readOptional(object, 'max_project_images', readInt),
       maxRunners: readOptional(object, 'max_runners', readInt),
@@ -164,6 +166,9 @@ final class Config {
 
   /// `isolation`.
   final String? isolation;
+
+  /// `job_resources`.
+  final ConfigJobResources? jobResources;
 
   /// `labels`.
   final List<Scalar?>? labels;
@@ -272,6 +277,7 @@ final class Config {
     'image_updates': ?imageUpdates,
     'images': ?images,
     'isolation': ?isolation,
+    'job_resources': ?jobResources,
     'labels': ?labels,
     'max_project_images': ?maxProjectImages,
     'max_runners': ?maxRunners,
@@ -1354,6 +1360,43 @@ extension type const ConfigImageUpdatesMode(String raw) {
 
   /// Whether this version knows the value.
   bool get isKnown => known.contains(this);
+}
+
+/// `job_resources`.
+final class ConfigJobResources {
+  /// Creates the value from its fields.
+  const ConfigJobResources({
+    this.enabled,
+    this.maxCpus,
+    this.maxMemoryGb,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory ConfigJobResources.fromJson(Object? json) {
+    final object = readObject(json);
+    return ConfigJobResources(
+      enabled: readOptional(object, 'enabled', Toggle.fromJson),
+      maxCpus: readOptional(object, 'max_cpus', readInt),
+      maxMemoryGb: readOptional(object, 'max_memory_gb', readInt),
+    );
+  }
+
+  /// `enabled`.
+  final Toggle? enabled;
+
+  /// `max_cpus`.
+  final int? maxCpus;
+
+  /// `max_memory_gb`.
+  final int? maxMemoryGb;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'enabled': ?enabled,
+    'max_cpus': ?maxCpus,
+    'max_memory_gb': ?maxMemoryGb,
+  };
 }
 
 /// `placement`.

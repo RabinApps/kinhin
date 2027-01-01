@@ -133,6 +133,37 @@ extension DecisionDice {
         return input
     }
 
+    /// The same with jobs, and instances, that have a size of their own.
+    mutating func sizedInput() -> ScalePlan.Input {
+        var input = scaleInput()
+        let sizes = (0..<3).map { _ in RuntimeCapacity.Budget(cpu: roll(1..<9), memoryGB: roll(1..<17)) }
+        for index in input.records.indices where chance(30) {
+            let request = request(for: pick(sizes))
+            input.records[index].take(.init(request: request.0, of: request.1))
+        }
+        input.sizedJobs = (0..<roll(0..<6)).map { index in
+            let runtime = pick(Self.runtimes.filter { $0 != .host })
+            let (request, size) = request(for: pick(sizes))
+            return .init(
+                account: pick(Self.accounts), runtime: runtime,
+                image: runtime == .tart && chance(50) ? pick(["mac", "xcode"]) : nil,
+                pool: runtime == .appleContainer && !input.containerPools.isEmpty ? pick(Self.pools) : nil,
+                request: request, size: size,
+                enqueuedAt: chance(90) ? Self.epoch.addingTimeInterval(TimeInterval(roll(0..<50))) : nil,
+                pin: chance(15) ? index : nil)
+        }
+        for runtime in Self.runtimes where chance(85) {
+            input.jobBudgets[runtime] = .init(cpu: roll(0..<30), memoryGB: roll(0..<60))
+            input.jobShares[runtime] = .init(cpu: roll(0..<20), memoryGB: roll(0..<40))
+        }
+        if chance(40) { input.dockerMaxSlots = roll(0..<5) }
+        return input
+    }
+
+    private mutating func request(for size: RuntimeCapacity.Budget) -> (JobResources, RuntimeCapacity.Budget) {
+        (JobResources(cpus: size.cpu, memoryGB: chance(80) ? size.memoryGB : nil), size)
+    }
+
     private mutating func addMembers(to input: inout ScalePlan.Input) {
         input.perAccount = .init(
             containerPools: table(Self.accounts, most: 3) { dice in

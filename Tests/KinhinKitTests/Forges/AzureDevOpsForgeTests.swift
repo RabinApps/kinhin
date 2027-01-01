@@ -72,6 +72,9 @@ final class AzureDevOpsForgeTests: XCTestCase {
             ["kinhin", "kinhin_docker -equals true", "xcode", "kinhin-docker"])
         XCTAssertEqual(AzureDevOpsForge.routingLabels(["kinhin_host"]), ["kinhin_host", "kinhin-host"])
         XCTAssertEqual(AzureDevOpsForge.routingLabels(["kinhin"]), ["kinhin"])
+        XCTAssertEqual(
+            AzureDevOpsForge.routingLabels(["kinhin_cpu_8 -equals true", "kinhin_memory_16gb"]),
+            ["kinhin-cpu-8", "kinhin-memory-16gb"], "sizes")
     }
 
     func testOnlyOperatingSystemsWithAGuestCountAsDemand() {

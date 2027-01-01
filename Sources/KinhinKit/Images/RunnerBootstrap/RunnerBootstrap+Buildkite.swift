@@ -182,7 +182,8 @@ extension RunnerBootstrap {
     /// The agents' tags: the account's labels, plus the pool's `key=value`
     /// labels whose key the account does not set already, plus the pool's
     /// runtime marker (`kinhin-docker`, ...) as a `kinhin-runtime=docker` tag,
-    /// the only form an agent query rule can target. Other pool labels
+    /// the only form an agent query rule can target, and the size labels
+    /// (`kinhin-cpu-8`) as `kinhin-cpu=8`. Other pool labels
     /// without a key are GitHub-style and mean nothing here.
     static func buildkiteTags(accountLabels: [String], poolLabels: [String]?) -> [String] {
         var tags = accountLabels
@@ -190,6 +191,10 @@ extension RunnerBootstrap {
         for label in poolLabels ?? [] {
             if let tag = BuildkiteForge.runtimeTag(forMarker: label) {
                 if keys.insert(BuildkiteForge.runtimeTagKey).inserted { tags.append(tag) }
+                continue
+            }
+            if let tag = JobResources.keyValueTag(forLabel: label) {
+                tags.append(tag)
                 continue
             }
             guard let key = BuildkiteForge.split(label)?.key, keys.insert(key).inserted else { continue }

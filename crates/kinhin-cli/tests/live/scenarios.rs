@@ -64,6 +64,70 @@ async fn a_job_that_no_runner_fits_starts_none() {
     host.finish(daemon).await;
 }
 
+/// What a job reads of its own container: the limits of cgroup v2, or those of v1. `cpus` is in 100,000 parts.
+fn expects_limits(cpus: u32, memory_gb: u64) -> String {
+    format!(
+        "cd /sys/fs/cgroup
+quota=$(cut -d' ' -f1 cpu.max 2>/dev/null || cat cpu/cpu.cfs_quota_us)
+memory=$(cat memory.max 2>/dev/null || cat memory/memory.limit_in_bytes)
+echo \"quota $quota, memory $memory\"
+test \"$quota\" = {} && test \"$memory\" = {}",
+        cpus * 100_000,
+        memory_gb << 30
+    )
+}
+
+/// `job_resources:`. Every other job has what the config says: 1 CPU and 1 GB.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "scripts/rust/live-test.sh runs it"]
+async fn a_job_gets_the_size_it_asks_for() {
+    let host = TestHost::new("sizes", 2).await;
+    host.add_config("job_resources: {enabled: true, max_cpus: 2}\n");
+    for (name, labels, cpus, memory_gb) in [
+        ("plain", "kinhin-docker", 1, 1),
+        ("both", "[kinhin-docker, kinhin-cpu-2, kinhin-memory-2gb]", 2, 2),
+        ("memory", "[kinhin-docker, kinhin-memory-3gb]", 1, 3),
+    ] {
+        let script = expects_limits(cpus, memory_gb);
+        host.repository.commit_for(labels, "", name, &[(name, &script)]);
+    }
+    for (name, label) in [("large", "kinhin-cpu-3"), ("misspelled", "kinhin-memory-2")] {
+        let labels = format!("[kinhin-docker, {label}]");
+        host.repository.commit_for(&labels, "", name, &[(name, "echo never")]);
+    }
+    let daemon = host.daemon().await;
+    for name in ["both", "memory"] {
+        host.repository.dispatch(name);
+    }
+    let both = host.until_ended("both", "success").await;
+    let memory = host.until_ended("memory", "success").await;
+    assert_ne!(both.runner, memory.runner);
+    host.until_empty().await;
+
+    host.repository.dispatch("large");
+    host.repository.dispatch("misspelled");
+    // Forgejo only tells about the jobs whose labels it is asked for.
+    if host.repository.forge() == "gitea" {
+        host.until("both refusals are told", async || {
+            let alerts = host.alerts().await;
+            alerts.contains("it asks for 3 CPUs, more than job_resources.max_cpus (2)")
+                && alerts.contains("'kinhin-memory-2' is not a size")
+        })
+        .await;
+    } else {
+        sleep(Duration::from_secs(12)).await;
+    }
+    // They hold up no other job.
+    host.repository.dispatch("plain");
+    host.until("the next job runs", async || !host.containers().is_empty())
+        .await;
+    host.until_empty().await;
+    for name in ["large", "misspelled"] {
+        assert_eq!(host.repository.job(name).runner, "", "{name}");
+    }
+    host.finish(daemon).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "scripts/rust/live-test.sh runs it"]
 async fn a_job_outlives_its_daemon_and_the_records() {

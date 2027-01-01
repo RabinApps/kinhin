@@ -5,8 +5,9 @@
 mod found;
 
 use kinhin_daemon::{Client, Error};
+use kinhin_domain::JobResources;
 use kinhin_schema::Timestamp;
-use kinhin_schema::rpc::FleetJobsReportEntry;
+use kinhin_schema::rpc::{self, FleetJobsReportEntry};
 use serde::Serialize;
 use tokio::time::sleep;
 
@@ -132,6 +133,8 @@ fn queued(found: &Found, now: Timestamp) -> String {
     }
     // Older daemons send neither the image nor the id.
     let image = jobs.iter().any(|job| job.image.is_some()).then_some("IMAGE");
+    // Only while a waiting job asks for its own (`job_resources:`).
+    let size = jobs.iter().any(|job| job.resources.is_some()).then_some("SIZE");
     let id = jobs.iter().any(|job| job.id.is_some()).then_some("ID");
     let titles = [
         Some("#"),
@@ -139,6 +142,7 @@ fn queued(found: &Found, now: Timestamp) -> String {
         Some("REPO"),
         Some("FORGE"),
         image,
+        size,
         Some("WAITING"),
         id,
     ];
@@ -171,9 +175,16 @@ fn queued_row(job: &FleetJobsReportEntry, now: Timestamp) -> Vec<String> {
         or_dash(job.repo.as_deref()),
         job.forge.clone(),
         or_dash(job.image.as_deref()),
+        or_dash(job.resources.as_ref().map(size).as_deref()),
         or_dash(job.enqueued_at.map(|enqueued| duration(age(now, enqueued))).as_deref()),
         or_dash(job.id.as_deref()),
     ]
+}
+
+/// `8 CPUs and 16 GB of memory`.
+fn size(asked: &rpc::JobResources) -> String {
+    let &rpc::JobResources { cpus, memory_gb } = asked;
+    JobResources { cpus, memory_gb }.summary()
 }
 
 fn or_dash(text: Option<&str>) -> String {

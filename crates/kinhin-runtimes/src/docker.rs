@@ -29,9 +29,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_core::executable::{find, installer_directories};
 use kinhin_domain::{
-    CacheAccess, DockerPlatform, InstanceId, InstanceNaming, InstanceState, OutputSink, RegistrationGuest,
-    RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
-    ShellResult,
+    CacheAccess, DockerPlatform, InstanceId, InstanceNaming, InstanceSize, InstanceState, OutputSink,
+    RegistrationGuest, RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId,
+    Secret, ShellResult,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -61,6 +61,11 @@ pub struct DockerSettings {
 }
 
 impl DockerSettings {
+    /// What a container for `route` gets: the size its job asked for, or the configured one.
+    pub(crate) fn size_for(&self, route: &RepoRoute) -> InstanceSize {
+        route.size_or(self.cpus, self.memory_gb)
+    }
+
     /// The defaults: 2 CPUs, 4 GB, the host's kernel.
     #[must_use]
     pub fn new(image: impl Into<String>, platform: impl Into<DockerPlatform>) -> Self {

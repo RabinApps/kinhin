@@ -120,7 +120,7 @@ impl ForgeConnector for HttpConnector {
             ForgeId::Forgejo => self.gitea(GiteaServer::Forgejo, account, settings, token).await,
             ForgeId::GitHub => self.github(account, settings, token).await,
             ForgeId::GitLab => self.gitlab(account, settings, token).await,
-            ForgeId::Buildkite => self.buildkite(account, token).await,
+            ForgeId::Buildkite => self.buildkite(account, settings, token).await,
             ForgeId::AzureDevOps => self.azure_devops(account, token).await,
             ForgeId::Bitbucket => self.bitbucket(account, settings, token).await,
             ForgeId::Gitea => self.gitea(GiteaServer::Gitea, account, settings, token).await,
@@ -187,12 +187,18 @@ impl HttpConnector {
         Ok(Arc::new(GitLabForge::connect(client, forge_settings).await?))
     }
 
-    async fn buildkite(&self, account: &Account, token: Secret<String>) -> Result<Arc<dyn Forge>, ConnectError> {
+    async fn buildkite(
+        &self,
+        account: &Account,
+        settings: &Settings,
+        token: Secret<String>,
+    ) -> Result<Arc<dyn Forge>, ConnectError> {
         let credentials = BuildkiteCredentials::new(token, account.scope.clone(), self.hosted.as_deref());
         let client = credentials.and_then(|it| BuildkiteClient::new(self.http.clone(), it))?;
         let forge_settings = BuildkiteSettings {
             account: account.name.clone(),
             labels: account.labels.clone().unwrap_or_else(BuildkiteForge::default_labels),
+            serves_sizes: settings.sizing.is_some(),
             engine: EngineProcess {
                 host: host::name(),
                 pid: std::process::id(),

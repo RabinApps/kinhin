@@ -6,7 +6,7 @@ pub use install::buildkite_agent_install_script;
 
 use std::collections::BTreeSet;
 
-use kinhin_domain::{RUNTIME_TAG, RegistrationRequest, split_agent_tag};
+use kinhin_domain::{RUNTIME_TAG, RegistrationRequest, size_tag, split_agent_tag};
 
 use crate::BootstrapError;
 use crate::guest::Guest;
@@ -139,7 +139,7 @@ pub fn buildkite_tags(account_labels: &[String], pool_labels: &[String]) -> Vec<
     for label in pool_labels {
         let tag = match label.strip_prefix("kinhin-") {
             Some(runtime @ ("docker" | "container" | "host")) => format!("{RUNTIME_TAG}={runtime}"),
-            _ => label.clone(),
+            _ => size_tag(label).unwrap_or_else(|| label.clone()),
         };
         if key_of(&tag).is_some_and(|key| keys.insert(key)) {
             tags.push(tag);
@@ -162,6 +162,11 @@ mod tests {
                 vec!["queue=kinhin", "os=linux"],
                 vec!["self-hosted", "x64", "os=macos", "node=22", "node=20", "kinhin-docker"],
                 vec!["queue=kinhin", "os=linux", "node=22", "kinhin-runtime=docker"],
+            ),
+            (
+                vec!["queue=a"],
+                vec!["kinhin-cpu-8", "kinhin-memory-16gb"],
+                vec!["queue=a", "kinhin-cpu=8", "kinhin-memory=16gb"],
             ),
             (
                 vec!["queue=a", "kinhin-runtime=mine"],

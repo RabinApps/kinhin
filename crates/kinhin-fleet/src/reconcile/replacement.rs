@@ -33,6 +33,8 @@ impl Fleet {
             other.id != record.id
                 && other.phase.is_active()
                 && other.retiring != Some(true)
+                // Its runner is for one job.
+                && other.requested.is_none()
                 && other.platform == record.platform
                 && runtime_of(other) == runtime
                 && pool_name(other) == pool_name(record)

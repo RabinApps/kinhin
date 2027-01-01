@@ -48,6 +48,10 @@ struct BuildkiteForge: Forge {
     /// The jobs reserved for `strict` runners (`BuildkiteForge+Acquisition`).
     let jobClaims: BuildkiteJobClaims
 
+    /// `job_resources:` is on: an agent for a job's size carries it as tags (`kinhin-cpu=8`), so such rules are the
+    /// fleet's to satisfy.
+    var servesSizes = false
+
     /// Labels for an account that sets none: the `kinhin` queue.
     static let defaultLabels = ["queue=kinhin"]
 
@@ -295,10 +299,12 @@ struct BuildkiteForge: Forge {
 
     /// A job is this fleet's when it is not in another cluster and the
     /// account's labels satisfy its agent query rules. A `kinhin-runtime`
-    /// rule is the pool's to satisfy (the router picks it), not the account's.
+    /// rule is the pool's to satisfy (the router picks it), not the account's, and so is a size.
     func isOurs(_ job: BuildkiteJob) -> Bool {
         if let clusterID = job.clusterID, clusterID != cluster.id { return false }
-        let rules = job.agentQueryRules.filter { Self.split($0)?.key != Self.runtimeTagKey }
+        let rules = job.agentQueryRules.filter { rule in
+            Self.split(rule)?.key != Self.runtimeTagKey && !(servesSizes && JobResources.isSizeLabel(rule))
+        }
         return Self.tags(labels, satisfy: rules, defaultQueue: defaultQueue)
     }
 

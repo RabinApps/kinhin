@@ -164,6 +164,7 @@ extension ScalePlan {
         record.runtimeID = slot.runtime
         record.image = slot.image
         record.pool = slot.pool
+        record.take(slot.size)
         return record
     }
 
@@ -173,6 +174,7 @@ extension ScalePlan {
     /// instances the plan's own scale-down would remove, so the fleet keeps `min_runners` and every pool or image
     /// keeps its `min_idle` floor. Without this the reclaim deleted the floor and the next pass cloned it again.
     static func idleReclaimable(_ input: Input) -> [String] {
+        let (input, sized) = withoutSized(input)
         let all = input.records.filter { $0.phase.isActive }
         let warm = all.filter { $0.phase == .warm }.sorted { $0.createdAt < $1.createdAt }
         // Counted like `make` counts them: pooled clones still in flight belong to the warm pool, not the fleet.
@@ -180,6 +182,6 @@ extension ScalePlan {
         let desired = desiredCount(input) + active.count { $0.retiring == true }
         let ready =
             active.count > desired ? scaleDown(active: active, surplus: active.count - desired, input: input) : []
-        return warm.map(\.id) + ready
+        return warm.map(\.id) + ready + sized
     }
 }

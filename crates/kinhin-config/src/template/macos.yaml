@@ -238,6 +238,13 @@ reserve:
 #   check_interval_hours: 24          # 1-168
 #   quiet_minutes: 10                 # auto only, 1-1440
 
+# Job sizes: a job asks for its own CPUs and memory with labels, runs-on: [..., kinhin-cpu-8, kinhin-memory-16gb].
+# Off by default, because anyone who can edit a workflow can then use that much. See docs/scaling.md.
+# job_resources:
+#   enabled: true
+#   max_cpus: 8                       # most one job may ask for; default: all its runtime may use
+#   max_memory_gb: 32
+
 # Optional: outbound alerts. The daemon POSTs each webhook when a problem is raised or clears, so you hear
 # about it with the menu bar app closed. Off by default. The token never goes in this file: name a Keychain
 # item (headers_keychain). Each webhook can pick the event types it wants. See docs/alerts.md.

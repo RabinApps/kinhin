@@ -495,6 +495,9 @@
         "repo" : {
           "type" : "string"
         },
+        "resources" : {
+          "$ref" : "#/$defs/JobResources"
+        },
         "runner" : {
           "type" : "string"
         },
@@ -872,6 +875,17 @@
       "description" : "UTC, whole seconds. Used only by the bench_status payload.",
       "pattern" : "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
       "type" : "string"
+    },
+    "JobResources" : {
+      "properties" : {
+        "cpus" : {
+          "type" : "integer"
+        },
+        "memoryGB" : {
+          "type" : "integer"
+        }
+      },
+      "type" : "object"
     },
     "LogEntries" : {
       "items" : {
@@ -1578,6 +1592,9 @@
             "type" : "string"
           },
           "type" : "array"
+        },
+        "requested" : {
+          "$ref" : "#/$defs/JobResources"
         },
         "retiring" : {
           "type" : "boolean"

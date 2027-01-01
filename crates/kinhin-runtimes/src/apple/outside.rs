@@ -2,7 +2,7 @@
 //! `AppleContainerRuntime+OutsideRunner.swift`, and the part of `AppleContainerStepEnvironment.swift` that is about
 //! containers; `kinhin-outside` does the rest.
 
-use kinhin_domain::{InstanceId, RepoRoute, RuntimeError, StepEnvironmentKind};
+use kinhin_domain::{InstanceId, InstanceSize, RepoRoute, RuntimeError, StepEnvironmentKind};
 use tokio_util::sync::CancellationToken;
 
 use super::{AppleContainerRuntime, strict_refusal};
@@ -55,11 +55,12 @@ impl AppleContainerRuntime {
             let reason = format!("there is no container image '{}': kinhin image prepare", pool.image);
             return Err(unavailable(&reason));
         }
+        let InstanceSize { cpus, memory_gb } = route.size_or(pool.cpus, pool.memory_gb);
         let plan = OutsidePlan {
             environment: StepEnvironmentKind::AppleContainer,
             image: pool.image.clone(),
-            cpus: pool.cpus,
-            memory_gb: pool.memory_gb,
+            cpus,
+            memory_gb,
             disk_gb: outside.disk_gb,
             reserve_disk_gb: outside.reserve_disk_gb,
             boot_timeout: route.boot_timeout,

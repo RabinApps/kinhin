@@ -81,6 +81,29 @@ async fn it_shows_what_runs_and_what_waits() {
     }
 }
 
+// JobsCommandTests, the SIZE column
+#[tokio::test]
+async fn a_job_that_asks_for_a_size_shows_it() {
+    let mut fleet = fleet();
+    fleet["records"] = json!([]);
+    fleet["queueDepth"] = json!(3);
+    fleet["queueByForge"] = json!({"gitea": 3});
+    fleet["queuedJobs"] = json!([
+        {"name": "lint", "forge": "gitea", "position": 1},
+        {"name": "build", "forge": "gitea", "position": 2, "resources": {"cpus": 8, "memoryGB": 16}},
+        {"name": "docs", "forge": "gitea", "position": 3, "resources": {"cpus": 1}},
+    ]);
+    let outcome = world(fleet).run(&["queue"]).await;
+    let expected = "\
+queued (3) · oldest first
+  #   JOB    REPO  FORGE  SIZE                        WAITING
+  #1  lint   -     gitea  -                           -
+  #2  build  -     gitea  8 CPUs and 16 GB of memory  -
+  #3  docs   -     gitea  1 CPU                       -
+";
+    assert_eq!(outcome.stdout, expected);
+}
+
 #[tokio::test]
 async fn one_account_is_enough() {
     let world = world(fleet());

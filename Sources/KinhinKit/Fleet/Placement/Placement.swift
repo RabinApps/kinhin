@@ -60,7 +60,7 @@ enum Placement {
             lowered.contains("\(baseName)-\(OS.linux.rawValue)") || lowered.contains("\(baseName)-\(OS.macOS.rawValue)")
         else { return [] }
         let markers = ["container", "docker", "host"]
-        return lowered.filter { label in
+        return lowered.filter { !JobResources.isSizeLabel($0) }.filter { label in
             label == baseName
                 || label.hasPrefix("\(baseName)-")
                     && !markers.contains {
@@ -99,10 +99,12 @@ enum Placement {
     /// Rewrites each job asking for general names to one target: its runtime hint and routing labels. `claim` is asked
     /// in job order and takes the slot it grants. A job whose eligible targets are all full goes to the most preferred
     /// one, so it still counts as demand and is placed again next pass. A job no target can serve is returned apart,
-    /// so it never starts a runner that could not take it.
+    /// so it never starts a runner that could not take it. `isStarted` takes the instance a target has for the job already,
+    /// which comes before any room.
     static func resolve(
         _ jobs: [ForgeJob], targets: [Target], sizes: [String: KinhinConfig.PlacementConfig.Size],
-        claim: (Target, ForgeJob) -> Bool
+        canServe: (Target, ForgeJob) -> Bool = { _, _ in true },
+        isStarted: (Target, ForgeJob) -> Bool = { _, _ in false }, claim: (Target, ForgeJob) -> Bool
     ) -> (jobs: [ForgeJob], unplaceable: [ForgeJob]) {
         let general = allNames(sizes: sizes)
         let ordered = preferred(targets)
@@ -116,15 +118,18 @@ enum Placement {
             }
             // The job's other labels (`self-hosted`, an architecture, a tool) must all be on the target's runners.
             let others = Set((job.labels ?? []).map { $0.lowercased() }).subtracting(general)
-            let eligible = ordered.filter {
+            let named = ordered.filter {
                 asked.isSubset(of: Set($0.names(sizes: sizes)))
                     && others.isSubset(of: Set($0.routingLabels.map { $0.lowercased() }))
             }
+            // With no target for its size it still goes to one, where the queue says why it cannot run.
+            let able = named.filter { canServe($0, job) }
+            let eligible = able.isEmpty ? named : able
             guard let first = eligible.first else {
                 unplaceable.append(job)
                 continue
             }
-            let target = eligible.first { claim($0, job) } ?? first
+            let target = eligible.first { isStarted($0, job) } ?? eligible.first { claim($0, job) } ?? first
             placed.append(job.placed(runtime: target.runtime, labels: target.routingLabels))
         }
         return (placed, unplaceable)
@@ -133,9 +138,6 @@ enum Placement {
 
 extension ForgeJob {
     func placed(runtime: RuntimeID, labels: [String]) -> ForgeJob {
-        ForgeJob(
-            name: name, runnerName: runnerName, repository: repository, labels: labels, ref: ref, sha: sha,
-            isFork: isFork, forkKnown: forkKnown, runtimeHint: runtime, correlation: correlation,
-            isAssigned: isAssigned)
+        replacing(labels: labels, runtimeHint: runtime)
     }
 }

@@ -156,6 +156,7 @@ pub const RPC_TYPES: &[(&str, RoundTrip)] = &[
     ("IsolationUser", round_trip::<rpc::IsolationUser>),
     ("IsolationUsers", round_trip::<rpc::IsolationUsers>),
     ("JobCancelRequest", round_trip::<rpc::JobCancelRequest>),
+    ("JobResources", round_trip::<rpc::JobResources>),
     ("JobStartReply", round_trip::<rpc::JobStartReply>),
     ("JobStartRequest", round_trip::<rpc::JobStartRequest>),
     ("JobStatusReply", round_trip::<rpc::JobStatusReply>),

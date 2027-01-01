@@ -911,3 +911,27 @@ runtimes: {default: tart}
     // Without a pool of the architecture nothing starts, and the reason is said.
     assert_eq!(find("gitea", PLAIN, &["linux", "x64"]), none("x64"));
 }
+
+/// `JobSizingTests`: a container that borrows may be as large as all there is, and a VM only as its share.
+#[test]
+fn a_job_may_ask_for_what_its_runtime_may_use() {
+    use RuntimeId::{AppleContainer, Tart};
+    let sizing = |borrows: bool| {
+        let runtimes = format!("{{default: tart, budget: {{appleContainer: 0.5}}, borrow_idle: {borrows}}}");
+        settings(&format!(
+            "{PLAIN}runtimes: {runtimes}\njob_resources: {{enabled: true}}"
+        ))
+        .sizing
+    };
+    let (half, all) = (Budget::new(4, 16), Budget::new(8, 32));
+    let shares = BTreeMap::from([(Tart, half), (AppleContainer, half)]);
+    for (borrows, container) in [(false, half), (true, all)] {
+        let sizing = sizing(borrows).unwrap();
+        assert_eq!(sizing.shares, shares);
+        assert_eq!(
+            sizing.budgets,
+            BTreeMap::from([(Tart, half), (AppleContainer, container)])
+        );
+    }
+    assert_eq!(settings(PLAIN).sizing, None);
+}

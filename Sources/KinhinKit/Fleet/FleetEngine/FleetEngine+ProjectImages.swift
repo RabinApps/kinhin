@@ -79,8 +79,14 @@ extension FleetEngine {
     /// image, or the derived image it was bound to at spawn.
     func route(forRecord id: String) -> RepoRoute {
         guard let stored = store.all.first(where: { $0.id == id }) else { return RepoRoute.from(config: config) }
+        var route = route(to: stored)
+        route.size = stored.requestedSize
+        return route
+    }
+
+    private func route(to stored: VMRecord) -> RepoRoute {
         let isolation = Self.policy(of: stored)
-        let ephemeral = isEphemeral(id)
+        let ephemeral = isEphemeral(stored.id)
         let outside = stored.outsideRunner == true
         guard let image = stored.image, let record = projectStore.record(named: image) else {
             return RepoRoute.from(

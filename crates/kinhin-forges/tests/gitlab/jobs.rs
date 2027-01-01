@@ -87,6 +87,24 @@ async fn a_job_is_the_fleets_when_it_serves_every_tag() {
     assert_eq!(names(&pools).await.len(), 3);
 }
 
+// GitLabForge.swift, a size that the fleet does not serve
+#[tokio::test]
+async fn a_size_over_the_limit_is_still_a_job_of_the_fleet() {
+    let answer = |_: &str| {
+        let jobs = [
+            r#""macos","kinhin-cpu-1""#,
+            r#""macos","kinhin-cpu-999""#,
+            r#""macos","gpu""#,
+        ];
+        let jobs: Vec<_> = jobs.iter().enumerate().map(|(id, tags)| job(id, tags)).collect();
+        (200, format!("[{}]", jobs.join(",")))
+    };
+    let sizes = Connected::new("acme/api", &["macos", "kinhin-cpu-1"], answer).await;
+    assert_eq!(names(&sizes).await, ["job-0", "job-1"]);
+    let none = Connected::new("acme/api", &["macos"], answer).await;
+    assert_eq!(names(&none).await, [""; 0]);
+}
+
 // GitLabClientTests.testJobOriginComesFromThePipelineSourceAndEitherRef and testMergeRequestPipelinesAreFlagged
 #[tokio::test]
 async fn the_ref_of_a_merge_request_may_hold_a_forks_code() {

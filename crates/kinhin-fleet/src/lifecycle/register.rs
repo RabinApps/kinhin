@@ -28,10 +28,10 @@ impl Worker {
     pub(super) async fn register(&self, ip: Option<&str>) -> Result<(), LifecycleError> {
         let names = self.fleet.runner_names(&self.record);
         let labels = self.fleet.parts.settings.labels_of(&self.record);
-        let claim = self.claim(labels).await?;
+        let claim = self.claim(&labels).await?;
         self.enter(VmPhase::Registering);
         // Waiting for a job to claim is no part of it.
-        let work = self.register_for(claim, &names, labels, ip);
+        let work = self.register_for(claim, &names, &labels, ip);
         self.timed(Phase::Registration, work).await
     }
 

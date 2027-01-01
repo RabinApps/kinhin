@@ -330,6 +330,14 @@ static ROOT: Schema = Schema(&[
     ("tasks", List(TASK)),
     ("placement", Object(PLACEMENT)),
     (
+        "job_resources",
+        Object(Schema(&[
+            ("enabled", Value),
+            ("max_cpus", Value),
+            ("max_memory_gb", Value),
+        ])),
+    ),
+    (
         "eta",
         Object(Schema(&[
             ("enabled", Value),

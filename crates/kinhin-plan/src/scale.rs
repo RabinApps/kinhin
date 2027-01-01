@@ -25,6 +25,7 @@ mod min_idle;
 mod plan;
 mod removal;
 mod room;
+mod sized;
 mod spawn;
 mod tart_image;
 mod warm;
@@ -38,6 +39,7 @@ pub use input::{ByAccount, Input, MacosVms, OutsideRunners, PerAccount, Pins, Si
 pub use member::IdleKey;
 pub use plan::{Plan, ScaleDown, Slot, SlotReason};
 pub use room::Room;
+pub use sized::{SizedJob, SizedJobs, SlotSize};
 pub use warm::{WarmPool, is_resized};
 
 /// How many there are.

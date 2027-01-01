@@ -260,6 +260,54 @@ any runner carrying its labels. A job that needs `apt-get`, `services:` or `xcod
 Supported for GitHub (without `scale_set:`), Gitea, Forgejo and GitLab. GitHub scale sets, Azure Pipelines, Buildkite
 and Bitbucket are not covered yet.
 
+## Job sizes: a workflow picks its CPUs and memory
+
+By default every VM and container has the size its pool sets. With `job_resources:` turned on, a job can ask for its own.
+
+```yaml
+job_resources:
+  enabled: true # default false: nothing below applies
+  max_cpus: 8 # most one job may ask for; default: all its runtime may use
+  max_memory_gb: 32
+```
+
+```yaml
+jobs:
+  build:
+    runs-on: [self-hosted, macos, arm64, kinhin-cpu-8, kinhin-memory-16gb]
+```
+
+`kinhin-cpu-<n>` asks for CPUs and `kinhin-memory-<n>gb` for GB of memory, in whole numbers. Write both or one: the other
+stays at the configured size. kinhin starts one VM or container of that size for the job, with a single runner, and
+deletes it afterwards. Steps cannot have a size of their own.
+
+- **Limits.** A job gets at most `max_cpus` and `max_memory_gb`, and never more than its runtime's share of the host
+  ([Capacity](#capacity)), or the whole host minus `reserve` for a container with `borrow_idle`. The least is 4 CPUs and
+  4 GB for a macOS VM (or the configured size, if smaller), 2 GB for a Linux VM or Apple container and 1 GB for Docker.
+- **A size that cannot be had starts nothing.** kinhin cannot fail a job on the forge, so it waits there until you cancel
+  it. `kinhin queue` and `kinhin status` say why: over a limit, too small, or a misspelled label such as `kinhin-memory-16`.
+- **Order.** First in, first out with the other jobs. A sized job at the front of the line that does not fit yet keeps its
+  room free, and idle `min_runners` and `min_idle` runners give way to it. One that needs more than its runtime's own
+  share (`borrow_idle`) holds nothing back, so it can wait long on a busy host.
+- **Warm VMs** have the configured size, so a sized job always starts a new one.
+- With `placement:`, `runs-on: [kinhin-linux, kinhin-cpu-8]` picks a target that can give 8 CPUs.
+- A forge may hand the sized runner to another job, since it carries every label that job asks for. The sized job then
+  gets a new instance on the next pass.
+- In Docker the limits are cgroup limits: a tool that counts the host's CPUs still sees them all.
+- Host mode has no sizes, and a disk has no label: use `vm.disk_gb`.
+
+Forges spell the labels their own way:
+
+| Forge                                                 | Write                                                                              |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| GitHub (without `scale_set:`), Gitea, Forgejo, GitLab | `kinhin-cpu-8`, `kinhin-memory-16gb` in `runs-on:` or `tags:`                      |
+| Bitbucket                                             | `kinhin.cpu.8`, `kinhin.memory.16gb`                                               |
+| Azure Pipelines                                       | `demands: [kinhin_cpu_8, kinhin_memory_16gb]`                                      |
+| Buildkite                                             | `agents: { kinhin-cpu: 8, kinhin-memory: 16gb }`                                   |
+
+GitHub scale sets have fixed labels and are not covered. Forgejo lists only jobs whose labels kinhin serves, so a size over
+the limit, a misspelled one, or one above 64 that is not a multiple of 8 waits there without a word from kinhin.
+
 ## Warm pool
 
 `warm_pool: N` keeps `N` Tart VMs cloned, booted and SSH-ready but **not registered** with any forge. When a job

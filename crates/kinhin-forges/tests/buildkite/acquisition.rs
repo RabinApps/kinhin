@@ -257,6 +257,20 @@ async fn a_runner_gets_only_what_it_can_run() {
     assert_eq!(found.unwrap().job_id, id(2));
 }
 
+#[tokio::test]
+async fn an_instance_that_was_made_for_a_size_takes_only_a_job_that_asks_for_it() {
+    let (connected, _) = connected(vec![
+        Waiting::new(1, None, RULES),
+        Waiting::new(2, None, &["queue=kinhin", "kinhin-cpu=8"]),
+    ])
+    .await;
+    let acquisition = connected.forge.job_acquisition().unwrap();
+    for (labels, expected) in [(&["kinhin-cpu-8"][..], 2), (&["kinhin-docker"], 1)] {
+        let found = acquisition.acquire_job("kinhin-1", Some(&owned(labels))).await.unwrap();
+        assert_eq!(found.unwrap().job_id, id(expected), "{labels:?}");
+    }
+}
+
 // BuildkiteAcquisitionTests.testAJobThatCannotBeReservedOrGetsNoTokenIsPassedOver
 #[tokio::test]
 async fn a_job_that_somebody_else_gets_is_passed_over() {

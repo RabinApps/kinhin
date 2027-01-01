@@ -7,8 +7,8 @@ use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    HostFacts, HostOs, InstanceId, RegistrationRequest, RepoRoute, ResourceUsage, RuntimeError, Secret, ShellResult,
-    Timestamp,
+    HostFacts, HostOs, InstanceId, InstanceSize, RegistrationRequest, RepoRoute, ResourceUsage, RuntimeError, Secret,
+    ShellResult, Timestamp,
 };
 
 raw_enum! {
@@ -201,6 +201,10 @@ pub trait Runtime: Send + Sync {
             .map(|id| (id.clone(), state_from_listing(id, &present)))
             .collect())
     }
+
+    /// Says which instances have another size than the configured one, for a runtime that measures
+    /// [`usage`](Runtime::usage) against it. `sizes` are all of them, also those that an earlier kinhin started.
+    fn know_sizes(&self, _sizes: BTreeMap<InstanceId, InstanceSize>) {}
 
     /// The CPU and memory in use by this fleet's running instances, in one answer. One that is missing could not be
     /// measured. Nothing by default, as on the host itself, whose jobs count as the machine's own use.

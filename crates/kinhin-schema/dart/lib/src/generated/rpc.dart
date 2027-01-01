@@ -3676,6 +3676,7 @@ final class FleetJobsReportEntry {
     this.pool,
     this.position,
     this.repo,
+    this.resources,
     this.runner,
     this.startedAt,
     this.unservable,
@@ -3696,6 +3697,7 @@ final class FleetJobsReportEntry {
       pool: readOptional(object, 'pool', readString),
       position: readOptional(object, 'position', readInt),
       repo: readOptional(object, 'repo', readString),
+      resources: readOptional(object, 'resources', JobResources.fromJson),
       runner: readOptional(object, 'runner', readString),
       startedAt: readOptional(object, 'startedAt', ReferenceDate.fromJson),
       unservable: readOptional(object, 'unservable', readString),
@@ -3730,6 +3732,9 @@ final class FleetJobsReportEntry {
   /// `repo`.
   final String? repo;
 
+  /// `resources`.
+  final JobResources? resources;
+
   /// `runner`.
   final String? runner;
 
@@ -3753,6 +3758,7 @@ final class FleetJobsReportEntry {
     'pool': ?pool,
     'position': ?position,
     'repo': ?repo,
+    'resources': ?resources,
     'runner': ?runner,
     'startedAt': ?startedAt,
     'unservable': ?unservable,
@@ -5127,6 +5133,37 @@ final class JobCancelRequest {
   /// The JSON form, for `jsonEncode`. A null field is left out.
   Map<String, Object?> toJson() => {
     'id': id,
+  };
+}
+
+/// `JobResources`.
+final class JobResources {
+  /// Creates the value from its fields.
+  const JobResources({
+    this.cpus,
+    this.memoryGb,
+  });
+
+  /// Reads the JSON form, ignoring keys it does not know. Throws a [FormatException] when a key is missing
+  /// or has the wrong type.
+  factory JobResources.fromJson(Object? json) {
+    final object = readObject(json);
+    return JobResources(
+      cpus: readOptional(object, 'cpus', readInt),
+      memoryGb: readOptional(object, 'memoryGB', readInt),
+    );
+  }
+
+  /// `cpus`.
+  final int? cpus;
+
+  /// `memoryGB`.
+  final int? memoryGb;
+
+  /// The JSON form, for `jsonEncode`. A null field is left out.
+  Map<String, Object?> toJson() => {
+    'cpus': ?cpus,
+    'memoryGB': ?memoryGb,
   };
 }
 
@@ -8994,6 +9031,7 @@ final class VmRecord {
     this.pool,
     this.pooled,
     this.repos,
+    this.requested,
     this.retiring,
     this.runnerName,
     this.runnerSudo,
@@ -9028,6 +9066,7 @@ final class VmRecord {
       pool: readOptional(object, 'pool', readString),
       pooled: readOptional(object, 'pooled', readBool),
       repos: readOptional(object, 'repos', listOf(readString)),
+      requested: readOptional(object, 'requested', JobResources.fromJson),
       retiring: readOptional(object, 'retiring', readBool),
       runnerName: readOptional(object, 'runnerName', readString),
       runnerSudo: readOptional(object, 'runnerSudo', readBool),
@@ -9090,6 +9129,9 @@ final class VmRecord {
   /// `repos`.
   final List<String>? repos;
 
+  /// `requested`.
+  final JobResources? requested;
+
   /// `retiring`.
   final bool? retiring;
 
@@ -9141,6 +9183,7 @@ final class VmRecord {
     'pool': ?pool,
     'pooled': ?pooled,
     'repos': ?repos,
+    'requested': ?requested,
     'retiring': ?retiring,
     'runnerName': ?runnerName,
     'runnerSudo': ?runnerSudo,

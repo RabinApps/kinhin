@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::Mac;
 use crate::fake::{Answer, failure, ok};
-use crate::{id, provider, route};
+use crate::{id, provider, route, sized};
 
 const DOWN: &str = "Error: interrupted: XPC connection error: Connection invalid";
 
@@ -280,6 +280,7 @@ async fn a_route_picks_its_pool() {
         ..route(IsolationMode::Shared)
     };
     provision(&mac, "kinhin-a", &in_pool("large")).await.unwrap();
+
     assert_eq!(
         mac.lines()[1],
         "run --detach --name kinhin-a --cpus 8 --memory 8192M --platform linux/amd64 --rm big /bin/bash -lc"
@@ -288,6 +289,12 @@ async fn a_route_picks_its_pool() {
     assert_eq!(
         logged,
         ["kinhin-a: starting Linux container from big (8 vCPU, 8 GB, linux/amd64)"]
+    );
+    // The size that a job asked for comes before the pool's.
+    provision(&mac, "kinhin-b", &sized(in_pool("large"))).await.unwrap();
+    assert_eq!(
+        mac.lines().last().unwrap(),
+        "run --detach --name kinhin-b --cpus 6 --memory 12288M --platform linux/amd64 --rm big /bin/bash -lc"
     );
     let error = provision(&mac, "kinhin-b", &in_pool("gone")).await.unwrap_err();
     assert_eq!(

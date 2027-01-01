@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use kinhin_core::command::Command;
-use kinhin_domain::{HostOs, InstanceId, RuntimeError, RuntimeHealth, ShellResult};
+use kinhin_domain::{HostOs, InstanceId, RepoRoute, RuntimeError, RuntimeHealth, ShellResult};
 
 use super::DockerSettings;
 use super::health::{broken, start_advice};
@@ -37,9 +37,10 @@ pub(super) fn check_container_kind(os: HostOs, kind: Result<ShellResult, Runtime
 
 /// The arguments of `docker run`. Windows has no limit on processes, no capabilities and no `no-new-privileges`, and its
 /// daemon refuses those flags.
-pub(super) fn run_arguments(settings: &DockerSettings, id: &InstanceId) -> Vec<String> {
-    let cpus = settings.cpus.to_string();
-    let memory = format!("{}M", u64::from(settings.memory_gb) * 1024);
+pub(super) fn run_arguments(settings: &DockerSettings, id: &InstanceId, route: &RepoRoute) -> Vec<String> {
+    let size = settings.size_for(route);
+    let cpus = size.cpus.to_string();
+    let memory = format!("{}M", u64::from(size.memory_gb) * 1024);
     let arguments = [
         "run",
         "--detach",

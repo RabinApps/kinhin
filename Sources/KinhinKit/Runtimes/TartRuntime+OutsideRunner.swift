@@ -18,9 +18,10 @@ extension TartRuntime: OutsideRunnerHost {
             }
         }
         try Task.checkCancellation()
+        let size = size(for: route)
         try outside.prepare(
             OutsideRunner.Spec(
-                id: id, image: route.image, cpu: cpuCount(), memoryMB: memoryMB(), diskGB: diskGB(),
+                id: id, image: route.image, cpu: size.cpu, memoryMB: size.memoryMB, diskGB: diskGB(),
                 reserveDiskGB: reserveDiskGB(), tartPath: tartPath, bootTimeout: route.bootTimeout,
                 program: LiveOutsideRunners.program().path))
     }

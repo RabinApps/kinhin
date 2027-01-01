@@ -1,0 +1,5 @@
+# Jobs choose the CPUs and memory of their VM or container with labels.
+job_resources:
+  enabled: true
+  max_cpus: 8
+  max_memory_gb: 32

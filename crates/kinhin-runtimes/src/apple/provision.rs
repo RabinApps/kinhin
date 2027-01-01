@@ -1,6 +1,8 @@
 //! Making a runner container.
 
-use kinhin_domain::{CacheAccess, InstanceId, IsolationMode, LinuxPlatform, RepoRoute, Runtime, RuntimeError};
+use kinhin_domain::{
+    CacheAccess, InstanceId, InstanceSize, IsolationMode, LinuxPlatform, RepoRoute, Runtime, RuntimeError,
+};
 use tokio_util::sync::CancellationToken;
 
 use super::{AppleContainerRuntime, ApplePool, COMMAND_TIMEOUT, strict_refusal};
@@ -62,13 +64,8 @@ impl AppleContainerRuntime {
         if route.cache_access() != CacheAccess::Off {
             return Err(Error::CacheUnsupported(id.clone()).into());
         }
-        let ApplePool {
-            image,
-            cpus,
-            memory_gb,
-            platform,
-            ..
-        } = pool;
+        let ApplePool { image, platform, .. } = pool;
+        let InstanceSize { cpus, memory_gb } = route.size_or(pool.cpus, pool.memory_gb);
         let platform = match platform {
             LinuxPlatform::Arm64 => String::new(),
             LinuxPlatform::Amd64 => format!(", {}", platform.as_str()),
@@ -132,8 +129,9 @@ impl AppleContainerRuntime {
 
 /// The arguments of `container run`, in Swift's order. `strict` are those that only a strict container has.
 fn run_arguments(pool: &ApplePool, id: &InstanceId, route: &RepoRoute, strict: &[String]) -> Vec<String> {
-    let cpus = pool.cpus.to_string();
-    let memory = format!("{}M", u64::from(pool.memory_gb) * 1024);
+    let size = route.size_or(pool.cpus, pool.memory_gb);
+    let cpus = size.cpus.to_string();
+    let memory = format!("{}M", u64::from(size.memory_gb) * 1024);
     let mut arguments = vec![
         "run",
         "--detach",

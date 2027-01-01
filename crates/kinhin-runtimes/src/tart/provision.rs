@@ -7,7 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use kinhin_core::storage::{StoragePlace, require_storage};
-use kinhin_domain::{InstanceId, IsolationMode, RepoRoute, RuntimeError};
+use kinhin_domain::{InstanceId, InstanceSize, IsolationMode, RepoRoute, RuntimeError};
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -51,7 +51,8 @@ impl TartRuntime {
         } else {
             self.clone_from(&route.image, id, &vms, cancel).await?;
         }
-        self.resize(id, cancel).await?;
+        let size = route.size_or(self.settings.cpus, self.settings.memory_gb);
+        self.resize(id, size, cancel).await?;
         let share = self.cache_share(id, route, cancel).await;
         let shares: Vec<_> = share.iter().flat_map(|share| share_arguments(share)).collect();
         self.boot(tart.program(), id, &network, &shares, cancel).await
@@ -88,9 +89,23 @@ impl TartRuntime {
         Ok(checked.map_err(Error::Storage)?)
     }
 
-    pub(super) async fn resize(&self, id: &InstanceId, cancel: &CancellationToken) -> Result<(), RuntimeError> {
-        let cpus = self.settings.cpus.to_string();
-        let memory = (u64::from(self.settings.memory_gb) * 1024).to_string();
+    /// The configured size.
+    pub(super) fn size(&self) -> InstanceSize {
+        InstanceSize {
+            cpus: self.settings.cpus,
+            memory_gb: self.settings.memory_gb,
+        }
+    }
+
+    /// Gives the VM of `id` the CPUs and memory of `size`, and the disk of the config.
+    pub(super) async fn resize(
+        &self,
+        id: &InstanceId,
+        size: InstanceSize,
+        cancel: &CancellationToken,
+    ) -> Result<(), RuntimeError> {
+        let cpus = size.cpus.to_string();
+        let memory = (u64::from(size.memory_gb) * 1024).to_string();
         let size = ["set", id.as_str(), "--cpu", &cpus, "--memory", &memory];
         self.change(size, COMMAND, cancel).await?;
         let Some(wanted) = self.settings.disk_gb else {

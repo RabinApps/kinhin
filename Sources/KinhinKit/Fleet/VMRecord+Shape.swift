@@ -15,13 +15,28 @@ extension VMRecord {
         cpus = shape.cpu
         memoryGB = shape.memoryGB
     }
+
+    /// Gives this record the size a job asked for: its runner then serves that job alone.
+    mutating func take(_ size: ScalePlan.SlotSize?) {
+        guard let size else { return }
+        requested = size.request
+        cpus = size.cpus
+        memoryGB = size.memoryGB
+        runners = 1
+    }
+
+    /// The size its job asked for; nil = the configured one, whatever it is by now.
+    var requestedSize: RuntimeCapacity.Budget? {
+        guard requested != nil, let cpus, let memoryGB else { return nil }
+        return .init(cpu: cpus, memoryGB: memoryGB)
+    }
 }
 
 extension FleetEngine {
     /// Recovering a stopped Tart VM applies the configured size (`TartRuntime.provision`), so a record stamped with
     /// another size takes the new one. A running VM, and a container, keep the size they started with.
     func restampRecoveredVM(id: String) async throws {
-        guard let record = store.all.first(where: { $0.id == id }), record.runtimeID == .tart,
+        guard let record = store.all.first(where: { $0.id == id }), record.runtimeID == .tart, record.requested == nil,
             ScalePlan.isResized(record, shape: .init(cpu: config.vm.cpuCount, memoryGB: config.vm.memoryGB))
         else { return }
         // Its next VM is built to the size just written for the helper.

@@ -144,7 +144,15 @@ impl<'a> Placement<'a> {
 
     /// Where a job with the labels `asked` goes. `claim` takes a job slot of a target, and is false when it has none. When
     /// all are full that is the target to try first: there it counts as demand, and the next pass places it again.
-    pub fn place(&self, asked: &[String], claim: impl FnMut(&&'a Target) -> bool) -> Placed<'a> {
+    ///
+    /// `can_serve` says whether a target can ever give the job the size that it asks for. When none can, it still goes to
+    /// one, where the queue says why it does not run.
+    pub fn place(
+        &self,
+        asked: &[String],
+        can_serve: impl Fn(&Target) -> bool,
+        claim: impl FnMut(&&'a Target) -> bool,
+    ) -> Placed<'a> {
         let asked: BTreeSet<_> = asked.iter().map(|label| label.to_lowercase()).collect();
         // The others (`self-hosted`, an architecture, a tool) have to be on the runners too.
         let (general, others): (BTreeSet<_>, BTreeSet<_>) =
@@ -157,7 +165,9 @@ impl<'a> Placement<'a> {
             let labels: BTreeSet<_> = target.labels.iter().map(|label| label.to_lowercase()).collect();
             general.is_subset(&names) && others.is_subset(&labels)
         };
-        let mut able = self.targets.iter().filter(serves).copied();
+        let named: Vec<_> = self.targets.iter().filter(serves).copied().collect();
+        let has_size = named.iter().any(|target| can_serve(target));
+        let mut able = named.into_iter().filter(|target| !has_size || can_serve(target));
         let Some(first) = able.clone().next() else {
             return Placed::Nowhere;
         };

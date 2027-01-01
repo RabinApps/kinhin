@@ -4,15 +4,15 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::time::Duration;
 
-use kinhin_domain::{ForgeRateLimit, RedactedText, Timestamp};
+use kinhin_domain::{ForgeRateLimit, RedactedText, RuntimeId, Timestamp};
 use kinhin_plan::backoff::SpawnBackoff;
 use kinhin_plan::cadence::{Activity, PollCadence, Slowdown};
 use kinhin_plan::scale::{
     Borrow, Bounds, Budget, ContainerPool, ContainerPools, Disk, DiskAdmission, DiskShortage, Input, OutsideRunners,
-    PerAccount, Pins, Plan, ScaleDown, SingleRunnerTargets, Slot, WarmPool, admit_by_disk,
+    PerAccount, Pins, Plan, ScaleDown, SingleRunnerTargets, SizedJob, SizedJobs, Slot, WarmPool, admit_by_disk,
 };
 
-use crate::trace::{BackoffTrace, CadenceTrace, Decision, DiskTrace, InputTrace, Member, PlanTrace, QueueDate};
+use crate::trace::{BackoffTrace, CadenceTrace, Decision, DiskTrace, InputTrace, Member, PlanTrace, QueueDate, Size};
 
 /// How many decisions were made again.
 #[derive(Clone, Copy, Debug, Default)]
@@ -195,11 +195,7 @@ fn input(trace: InputTrace) -> Input {
         runtimes: trace.runtimes,
         runtime_caps: trace.runtime_caps,
         held_runtimes: trace.held_runtimes,
-        shapes: trace
-            .shapes
-            .into_iter()
-            .map(|(runtime, size)| (runtime, size.into()))
-            .collect(),
+        shapes: sizes(trace.shapes),
         min_idle: trace.min_idle.into_iter().map(Member::into_entry).collect(),
         warm: WarmPool {
             targets: trace.warm_pool,
@@ -223,11 +219,7 @@ fn input(trace: InputTrace) -> Input {
         },
         borrow: trace.borrow.map(|borrow| Borrow {
             usable: borrow.usable.into(),
-            shapes: borrow
-                .shapes
-                .into_iter()
-                .map(|(runtime, size)| (runtime, size.into()))
-                .collect(),
+            shapes: sizes(borrow.shapes),
             docker_max_slots: borrow.docker_max_slots,
         }),
         outside: OutsideRunners {
@@ -235,8 +227,25 @@ fn input(trace: InputTrace) -> Input {
             in_containers: outside.in_containers,
             on_docker: outside.on_docker,
         },
+        sized: SizedJobs {
+            jobs: trace.sized_jobs.into_iter().map(SizedJob::from).collect(),
+            budgets: sizes(trace.job_budgets),
+            shares: sizes(trace.job_shares),
+            most: trace
+                .docker_max_slots
+                .map(|most| (RuntimeId::Docker, most))
+                .into_iter()
+                .collect(),
+        },
         ..Input::new(trace.now.timestamp(), trace.default_runtime)
     }
+}
+
+fn sizes(sizes: BTreeMap<RuntimeId, Size>) -> BTreeMap<RuntimeId, Budget> {
+    sizes
+        .into_iter()
+        .map(|(runtime, size)| (runtime, size.into()))
+        .collect()
 }
 
 fn by_account<T, U>(values: BTreeMap<String, T>, change: impl Fn(T) -> U) -> BTreeMap<String, U> {

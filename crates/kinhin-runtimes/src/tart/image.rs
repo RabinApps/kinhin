@@ -227,7 +227,7 @@ impl ImageWork<'_> {
         let tart = self.tart;
         let network = tart.network(&IsolationPolicy::default())?;
         tart.change(["clone", source, id.as_str()], CLONE, cancel).await?;
-        tart.resize(id, cancel).await?;
+        tart.resize(id, tart.size(), cancel).await?;
         let share = cache.map(|key| tart.cache_folder(key)).transpose();
         let share = share.unwrap_or_else(|error| {
             tart.note("sharing the toolchain cache", Err(error));

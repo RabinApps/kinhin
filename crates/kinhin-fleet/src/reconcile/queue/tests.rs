@@ -98,6 +98,7 @@ fn on(runtime: RuntimeId) -> Place {
         runtime,
         image: None,
         unservable: None,
+        size: None,
     }
 }
 

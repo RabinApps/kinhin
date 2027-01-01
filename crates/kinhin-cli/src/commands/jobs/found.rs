@@ -105,6 +105,7 @@ fn running_on(record: &VmRecord) -> Vec<FleetJobsReportEntry> {
         pool: None,
         position: None,
         repo,
+        resources: None,
         runner: Some(runner.clone()),
         started_at: None,
         unservable: None,

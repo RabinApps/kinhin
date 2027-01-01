@@ -20,13 +20,15 @@ extension FleetEngine {
         // The caps and pool shapes exactly as the scale plan sees them.
         var room = PlacementRoom(
             input: scalePlanInput(demand: Demand(), attached: [], unpreparedContainerPools: unbuilt))
-        for job in perAccount.joined()
+        for (account, job) in zip(accounts, perAccount).flatMap({ account, jobs in jobs.map { (account, $0) } })
         where !job.isAssigned && Set((job.labels ?? []).map { $0.lowercased() }).isDisjoint(with: general) {
             let runtime = routerState.model.runtime(for: job)
             let image = runtime == .tart ? ImageRouting.image(for: job.labels, in: routerState.images)?.name : nil
             let pool = runtime == .appleContainer ? routerState.model.containerPools.pool(for: job.labels)?.name : nil
-            _ = room.claim(
-                .init(runtime: runtime, image: image == routerState.baseImage ? nil : image, pool: pool))
+            let key = PlacementRoom.Key(
+                runtime: runtime, image: image == routerState.baseImage ? nil : image, pool: pool)
+            if let size = job.resources?.asked, room.claimStarted(key, size: size, account: account) { continue }
+            _ = room.claim(key, size: job.resources?.asked)
         }
         var notices: Set<String> = []
         let placed = zip(accounts, perAccount).map { account, jobs in
@@ -36,9 +38,24 @@ extension FleetEngine {
                 ? targets.filter {
                     strictRefusal(runtime: $0.runtime, pool: $0.pool, image: $0.image, account: account) == nil
                 } : targets
-            let result = Placement.resolve(jobs, targets: usable, sizes: placement.sizes) { target, job in
-                job.isAssigned || room.claim(.init(runtime: target.runtime, image: target.image, pool: target.pool))
+            // A job that asks for its own CPUs and memory goes to a target that can ever give it them.
+            func canServe(_ target: Placement.Target, _ job: ForgeJob) -> Bool {
+                guard let request = job.resources, let sizing = routerState.sizing else { return true }
+                let landed = JobSizing.Target(
+                    runtime: target.runtime, configured: .init(cpu: target.cpus, memoryGB: target.memoryGB),
+                    isMacOS: target.os == .macOS)
+                if case .size = sizing.outcome(of: request, on: landed) { return true }
+                return false
             }
+            func key(_ target: Placement.Target) -> PlacementRoom.Key {
+                .init(runtime: target.runtime, image: target.image, pool: target.pool)
+            }
+            let result = Placement.resolve(
+                jobs, targets: usable, sizes: placement.sizes, canServe: canServe,
+                isStarted: { target, job in
+                    job.resources?.asked.map { room.claimStarted(key(target), size: $0, account: account) } ?? false
+                },
+                claim: { target, job in job.isAssigned || room.claim(key(target), size: job.resources?.asked) })
             for job in result.unplaceable {
                 let asked = (job.labels ?? []).joined(separator: ", ")
                 notices.insert(

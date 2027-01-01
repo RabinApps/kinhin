@@ -1687,6 +1687,11 @@
             }
           ],
           "isolation": "text / \"quoted\" 🦀",
+          "job_resources": {
+            "enabled": true,
+            "max_cpus": -3,
+            "max_memory_gb": -3
+          },
           "labels": [
             "text / \"quoted\" 🦀"
           ],
@@ -2257,6 +2262,17 @@
             }
           ],
           "isolation": "text / \"quoted\" 🦀",
+          "job_resources": {
+            "enabled": true,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "max_cpus": -3,
+            "max_memory_gb": -3
+          },
           "keyFromTheFuture": {
             "nested": [
               1,
@@ -2833,6 +2849,11 @@
             }
           ],
           "isolation": "text / \"quoted\" 🦀",
+          "job_resources": {
+            "enabled": true,
+            "max_cpus": -3,
+            "max_memory_gb": -3
+          },
           "labels": [
             "text / \"quoted\" 🦀"
           ],
@@ -3518,6 +3539,11 @@
           }
         ],
         "isolation": "text / \"quoted\" 🦀",
+        "job_resources": {
+          "enabled": true,
+          "max_cpus": -3,
+          "max_memory_gb": -3
+        },
         "labels": [
           "text / \"quoted\" 🦀"
         ],
@@ -4084,6 +4110,17 @@
           }
         ],
         "isolation": "text / \"quoted\" 🦀",
+        "job_resources": {
+          "enabled": true,
+          "keyFromTheFuture": {
+            "nested": [
+              1,
+              null
+            ]
+          },
+          "max_cpus": -3,
+          "max_memory_gb": -3
+        },
         "keyFromTheFuture": {
           "nested": [
             1,
@@ -4650,6 +4687,11 @@
           }
         ],
         "isolation": "text / \"quoted\" 🦀",
+        "job_resources": {
+          "enabled": true,
+          "max_cpus": -3,
+          "max_memory_gb": -3
+        },
         "labels": [
           "text / \"quoted\" 🦀"
         ],
@@ -8176,6 +8218,10 @@
       "pool": "text / \"quoted\" 🦀",
       "position": -3,
       "repo": "text / \"quoted\" 🦀",
+      "resources": {
+        "cpus": -3,
+        "memoryGB": -3
+      },
       "runner": "text / \"quoted\" 🦀",
       "startedAt": 800000000.5,
       "unservable": "text / \"quoted\" 🦀",
@@ -8197,6 +8243,16 @@
       "pool": "text / \"quoted\" 🦀",
       "position": -3,
       "repo": "text / \"quoted\" 🦀",
+      "resources": {
+        "cpus": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "memoryGB": -3
+      },
       "runner": "text / \"quoted\" 🦀",
       "startedAt": 800000000.5,
       "unservable": "text / \"quoted\" 🦀",
@@ -8212,6 +8268,10 @@
       "pool": "text / \"quoted\" 🦀",
       "position": -3,
       "repo": "text / \"quoted\" 🦀",
+      "resources": {
+        "cpus": -3,
+        "memoryGB": -3
+      },
       "runner": "text / \"quoted\" 🦀",
       "startedAt": 800000000.5,
       "unservable": "text / \"quoted\" 🦀",
@@ -8305,6 +8365,10 @@
           "pool": "text / \"quoted\" 🦀",
           "position": -3,
           "repo": "text / \"quoted\" 🦀",
+          "resources": {
+            "cpus": -3,
+            "memoryGB": -3
+          },
           "runner": "text / \"quoted\" 🦀",
           "startedAt": 800000000.5,
           "unservable": "text / \"quoted\" 🦀",
@@ -8332,6 +8396,10 @@
           "repos": [
             "text / \"quoted\" 🦀"
           ],
+          "requested": {
+            "cpus": -3,
+            "memoryGB": -3
+          },
           "retiring": true,
           "runnerName": "text / \"quoted\" 🦀",
           "runnerSudo": true,
@@ -8503,6 +8571,16 @@
           "pool": "text / \"quoted\" 🦀",
           "position": -3,
           "repo": "text / \"quoted\" 🦀",
+          "resources": {
+            "cpus": -3,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "memoryGB": -3
+          },
           "runner": "text / \"quoted\" 🦀",
           "startedAt": 800000000.5,
           "unservable": "text / \"quoted\" 🦀",
@@ -8536,6 +8614,16 @@
           "repos": [
             "text / \"quoted\" 🦀"
           ],
+          "requested": {
+            "cpus": -3,
+            "keyFromTheFuture": {
+              "nested": [
+                1,
+                null
+              ]
+            },
+            "memoryGB": -3
+          },
           "retiring": true,
           "runnerName": "text / \"quoted\" 🦀",
           "runnerSudo": true,
@@ -8665,6 +8753,10 @@
           "pool": "text / \"quoted\" 🦀",
           "position": -3,
           "repo": "text / \"quoted\" 🦀",
+          "resources": {
+            "cpus": -3,
+            "memoryGB": -3
+          },
           "runner": "text / \"quoted\" 🦀",
           "startedAt": 800000000.5,
           "unservable": "text / \"quoted\" 🦀",
@@ -8692,6 +8784,10 @@
           "repos": [
             "text / \"quoted\" 🦀"
           ],
+          "requested": {
+            "cpus": -3,
+            "memoryGB": -3
+          },
           "retiring": true,
           "runnerName": "text / \"quoted\" 🦀",
           "runnerSudo": true,
@@ -9821,6 +9917,27 @@
     "minimal": {
       "id": "text / \"quoted\" 🦀"
     }
+  },
+  "JobResources": {
+    "filled": {
+      "cpus": -3,
+      "memoryGB": -3
+    },
+    "future": {
+      "cpus": -3,
+      "keyFromTheFuture": {
+        "nested": [
+          1,
+          null
+        ]
+      },
+      "memoryGB": -3
+    },
+    "futureRead": {
+      "cpus": -3,
+      "memoryGB": -3
+    },
+    "minimal": {}
   },
   "JobStartReply": {
     "filled": {
@@ -15181,6 +15298,10 @@
       "repos": [
         "text / \"quoted\" 🦀"
       ],
+      "requested": {
+        "cpus": -3,
+        "memoryGB": -3
+      },
       "retiring": true,
       "runnerName": "text / \"quoted\" 🦀",
       "runnerSudo": true,
@@ -15231,6 +15352,16 @@
       "repos": [
         "text / \"quoted\" 🦀"
       ],
+      "requested": {
+        "cpus": -3,
+        "keyFromTheFuture": {
+          "nested": [
+            1,
+            null
+          ]
+        },
+        "memoryGB": -3
+      },
       "retiring": true,
       "runnerName": "text / \"quoted\" 🦀",
       "runnerSudo": true,
@@ -15287,6 +15418,10 @@
       "repos": [
         "text / \"quoted\" 🦀"
       ],
+      "requested": {
+        "cpus": -3,
+        "memoryGB": -3
+      },
       "retiring": true,
       "runnerName": "text / \"quoted\" 🦀",
       "runnerSudo": true,

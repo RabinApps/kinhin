@@ -57,6 +57,29 @@ struct PlanTrace: Encodable {
         var onDocker: Bool
     }
 
+    /// A queued job that asks for its own CPUs and memory.
+    struct SizedJob: Encodable {
+        var account: String
+        var runtime: String
+        var image: String?
+        var pool: String?
+        var request: JobResources
+        var size: Size
+        var enqueuedAt: Date?
+        var pin: Int?
+
+        init(_ job: ScalePlan.SizedJob) {
+            account = job.account
+            runtime = job.runtime.rawValue
+            image = job.image
+            pool = job.pool
+            request = job.request
+            size = .init(job.size)
+            enqueuedAt = job.enqueuedAt
+            pin = job.pin
+        }
+    }
+
     struct Input: Encodable {
         var now: Date
         var records: [VMRecord]?
@@ -92,6 +115,10 @@ struct PlanTrace: Encodable {
         var outside: Outside?
         var pinnedRuntimes: [String]?
         var pinnedImages: [String]?
+        var sizedJobs: [SizedJob]?
+        var jobBudgets: [String: Size]?
+        var jobShares: [String: Size]?
+        var dockerMaxSlots: Int?
     }
 
     struct Plan: Encodable {
@@ -186,6 +213,12 @@ extension PlanTrace.Input {
                 inContainers: input.outsideRunnersInContainers, onDocker: input.outsideRunnersOnDocker)
         pinnedRuntimes = present(input.priorityPools.map(\.rawValue))
         pinnedImages = present(input.priorityImages)
+        sizedJobs = present(input.sizedJobs.map(PlanTrace.SizedJob.init))
+        // They only count for jobs with a size.
+        guard sizedJobs != nil else { return }
+        jobBudgets = named(input.jobBudgets)?.mapValues(PlanTrace.Size.init)
+        jobShares = named(input.jobShares)?.mapValues(PlanTrace.Size.init)
+        dockerMaxSlots = input.dockerMaxSlots
     }
 }
 

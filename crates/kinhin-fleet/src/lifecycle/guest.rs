@@ -111,7 +111,8 @@ impl Worker {
     /// Whether the instance, whose job was seen to be done at `since`, stays online until its replacement is. Not when
     /// another runner does its work already, when nothing will replace it, or once a start should long have succeeded.
     async fn awaits_replacement(&self, since: Instant) -> bool {
-        if self.fleet.is_held_back() {
+        // One for the size of a single job has no successor.
+        if self.fleet.is_held_back() || self.record.requested.is_some() {
             return false;
         }
         let limit = self.fleet.parts.settings.boot_timeout + self.fleet.parts.timings.registration;

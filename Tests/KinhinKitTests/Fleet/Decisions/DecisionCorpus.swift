@@ -31,6 +31,11 @@ enum DecisionCorpus {
                 recorder.backoff(runtime, failures: failures, holdSeconds: hold)
             }
         }
+        // Last, so that they change none of the others.
+        for _ in 0..<count / 2 {
+            let input = dice.sizedInput()
+            recorder.plan(input, ScalePlan.make(input))
+        }
         return try String(contentsOf: recorder.url, encoding: .utf8)
     }
 

@@ -337,6 +337,13 @@
     "tart_home": "/Volumes/ssd/tart",
     "toolchain_cache_path": "/Volumes/ssd/toolchains"
   },
+  "job-resources.yaml": {
+    "job_resources": {
+      "enabled": true,
+      "max_cpus": 8,
+      "max_memory_gb": 32
+    }
+  },
   "legacy-webhook.yaml": {
     "accounts": [
       {

@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use kinhin_domain::{InstanceId, InstanceState, Runtime as _, RuntimeError, Secret, Timestamp};
+use kinhin_domain::{InstanceId, InstanceSize, InstanceState, Runtime as _, RuntimeError, Secret, Timestamp};
 use serde_json::json;
 use tokio::time::{Instant, sleep};
 use tokio_util::sync::CancellationToken;
@@ -91,7 +91,11 @@ impl HyperVMachines {
     ) -> Result<(), RuntimeError> {
         self.unpack(disk, cancel).await?;
         self.say(id, "Windows starts for the first time, which takes some minutes");
-        self.start(id, None, cancel).await?;
+        let size = InstanceSize {
+            cpus: self.settings.cpus,
+            memory_gb: self.settings.memory_gb,
+        };
+        self.start(id, size, None, cancel).await?;
         self.await_ready(id, STARTING, cancel).await?;
         let agent = kinhin_bootstrap::windows_image::github_agent_script();
         self.step(id, "setting up Windows", FIRST_START, cancel).await?;

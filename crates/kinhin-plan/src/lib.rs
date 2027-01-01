@@ -8,3 +8,4 @@ pub mod healing;
 pub mod labels;
 pub mod placement;
 pub mod scale;
+pub mod sizing;

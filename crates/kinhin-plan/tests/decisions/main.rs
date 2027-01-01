@@ -51,7 +51,7 @@ fn rust_decides_what_swift_decided() {
     let (counts, differences) = replay(&fixture);
     assert_same(&differences);
     // An empty or cut fixture would pass without a look at anything.
-    assert!(counts.plans >= 400, "{counts:?}");
+    assert!(counts.plans >= 700, "{counts:?}");
     assert!(counts.disks >= 40, "{counts:?}");
     assert!(counts.cadences >= 40, "{counts:?}");
     assert!(counts.backoffs >= 40, "{counts:?}");
