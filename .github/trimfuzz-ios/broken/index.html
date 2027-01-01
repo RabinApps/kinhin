@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>kinhin</title>
+  </head>
+  <body style="font-size: 24px; padding: 120px 24px">
+    <!-- The Capacitor example with a bug on purpose: Pay throws once two things are in the cart. -->
+    <p id="count">In the cart: 0</p>
+    <p><input aria-label="Note" placeholder="Note" /></p>
+    <p><button onclick="set(items + 1)">Add</button></p>
+    <p><button onclick="set(0)">Clear</button></p>
+    <p><button onclick="pay()">Pay</button></p>
+    <script>
+      let items = 0;
+      function set(n) {
+        items = n;
+        document.getElementById('count').textContent = 'In the cart: ' + n;
+      }
+      function pay() {
+        if (items >= 2) undefined.toFixed(2);
+      }
+    </script>
+  </body>
+</html>

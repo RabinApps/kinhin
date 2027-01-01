@@ -1,0 +1,58 @@
+# Tries trimfuzz's iOS engine on the example apps in Apple's simulator. An experiment on one branch, not for develop.
+# What trimfuzz finds is encrypted at the end of the log, because this repository is public.
+name: trimfuzz-ios
+
+on:
+  push:
+    branches: [claude/project-thread-3wfqnx]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: native, runner: macos-26 }
+          - { app: RnApp, runner: macos-26 }
+          - { app: flutter, runner: macos-26 }
+          - { app: capacitor, runner: macos-26 }
+          # The same on a macOS VM of kinhin's own fleet.
+          - { app: native, runner: kinhin-xcode }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      OUT: ${{ github.workspace }}/results
+      TRIMFUZZ: ${{ github.workspace }}/trimtest/trimfuzz/target/debug/trimfuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RabinApps/trimtest
+          ref: b975624ac18027fb39a35737f4071b021a363912
+          path: trimtest
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.app == 'RnApp' || matrix.app == 'capacitor'
+        with:
+          node-version: 24
+      - name: Build trimfuzz
+        working-directory: trimtest/trimfuzz
+        run: |
+          command -v cargo >/dev/null || brew install rust
+          cargo build --locked
+      - name: Fuzz in the simulator
+        run: bash .github/trimfuzz-ios/run.sh ${{ matrix.app }}
+      - name: Results (encrypted)
+        if: always()
+        run: |
+          tar czf results.tgz --exclude '*.app' --exclude '*.png' results
+          openssl smime -encrypt -binary -aes256 -outform DER -in results.tgz -out results.der .github/trimfuzz-ios/results-cert.pem
+          echo BEGIN-RESULTS
+          base64 -i results.der | fold -w 2000
+          echo END-RESULTS
