@@ -92,5 +92,10 @@ build
 fuzz as-it-is 90
 cp "$here/broken/$broken" "$source"
 build
+since=$(date +%s)
 fuzz broken 180
+# What the app really wrote to the log, to compare with what trimfuzz read.
+xcrun simctl spawn booted log show --style ndjson --info --debug --start "@$since" --predicate "process == \"$(basename "$built" .app)\"" > "$OUT/all.ndjson" 2>&1 || true
+grep -iE "exception|RangeError|flutter" "$OUT/all.ndjson" | head -200 > "$OUT/app-log.ndjson" || true
+gzip -f "$OUT/all.ndjson"
 note "done"

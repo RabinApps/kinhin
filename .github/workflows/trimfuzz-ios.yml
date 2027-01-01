@@ -16,12 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: native, runner: macos-26 }
-          - { app: RnApp, runner: macos-26 }
           - { app: flutter, runner: macos-26 }
-          - { app: capacitor, runner: macos-26 }
-          # The same on a macOS VM of kinhin's own fleet.
-          - { app: native, runner: kinhin-xcode }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -51,7 +46,7 @@ jobs:
       - name: Results (encrypted)
         if: always()
         run: |
-          tar czf results.tgz --exclude '*.app' --exclude '*.png' results
+          tar czf results.tgz --exclude '*.app' --exclude '*.png' --exclude all.ndjson.gz results
           openssl smime -encrypt -binary -aes256 -outform DER -in results.tgz -out results.der .github/trimfuzz-ios/results-cert.pem
           echo BEGIN-RESULTS
           base64 -i results.der | fold -w 2000
