@@ -10,6 +10,13 @@ impl Input {
     /// queue, `min_runners` and the `min_idle` floors keep.
     #[must_use]
     pub fn idle_reclaimable(&self) -> Vec<String> {
+        let (_, sized) = self.match_sized();
+        let mut ids = self.without_sized_jobs().ordinary_reclaimable();
+        ids.extend(sized);
+        ids
+    }
+
+    fn ordinary_reclaimable(&self) -> Vec<String> {
         let fleet = self.fleet();
         let surplus = super::count(&fleet.active) - self.desired() - fleet.retiring();
         let mut ids: Vec<String> = fleet.warm.iter().map(|warm| warm.id.to_owned()).collect();
@@ -45,7 +52,12 @@ impl Input {
     /// Whether the queued jobs on `runtime` are no worse served by `without` than by `remaining`. Where members are told
     /// apart, a job may wait before and after: an idle runner of another image or pool cannot take it, and removing that
     /// runner makes room. Elsewhere no job may be left waiting.
-    fn keeps_demand(&self, runtime: RuntimeId, remaining: &[Instance<'_>], without: &[Instance<'_>]) -> bool {
+    pub(super) fn keeps_demand(
+        &self,
+        runtime: RuntimeId,
+        remaining: &[Instance<'_>],
+        without: &[Instance<'_>],
+    ) -> bool {
         let unmet = |instances| self.unmet(instances).get(&runtime).copied().unwrap_or(0);
         let has_pools = runtime == RuntimeId::AppleContainer && !self.containers.pools.is_empty();
         let before = if has_pools || self.tells_images_apart() {

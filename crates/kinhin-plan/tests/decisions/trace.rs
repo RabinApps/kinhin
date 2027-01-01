@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinhin_domain::{ReferenceDate, RuntimeId, Timestamp, VmRecord};
-use kinhin_plan::scale::{Budget, IdleKey, Slot, SlotReason};
+use kinhin_domain::{JobResources, ReferenceDate, RuntimeId, Timestamp, VmRecord};
+use kinhin_plan::scale::{Budget, IdleKey, SizedJob, Slot, SlotReason, SlotSize};
 use serde::de::value::Error;
 use serde::de::{IgnoredAny, IntoDeserializer};
 use serde::{Deserialize, Deserializer};
@@ -183,6 +183,55 @@ pub struct InputTrace {
     pub pinned_runtimes: Vec<RuntimeId>,
     #[serde(default)]
     pub pinned_images: Vec<String>,
+    #[serde(default)]
+    pub sized_jobs: Vec<SizedJobTrace>,
+    #[serde(default)]
+    pub job_budgets: BTreeMap<RuntimeId, Size>,
+    #[serde(default)]
+    pub job_shares: BTreeMap<RuntimeId, Size>,
+    pub docker_max_slots: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SizedJobTrace {
+    account: String,
+    runtime: RuntimeId,
+    image: Option<String>,
+    pool: Option<String>,
+    request: JobResources,
+    size: Size,
+    enqueued_at: Option<QueueDate>,
+    pin: Option<usize>,
+}
+
+impl From<SizedJobTrace> for SizedJob {
+    fn from(job: SizedJobTrace) -> Self {
+        Self {
+            account: job.account,
+            key: match (job.image, job.pool) {
+                (Some(image), None) => IdleKey::image(image),
+                (None, Some(pool)) => IdleKey::container_pool(pool),
+                _ => IdleKey::runtime(job.runtime),
+            },
+            size: SlotSize {
+                request: job.request,
+                budget: job.size.into(),
+            },
+            enqueued_at: job.enqueued_at.map(|date| date.0),
+            pin: job.pin,
+        }
+    }
+}
+
+/// `ScalePlan.SlotSize`.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SlotSizeTrace {
+    request: JobResources,
+    cpus: i64,
+    #[serde(rename = "memoryGB")]
+    memory_gb: i64,
 }
 
 #[derive(Clone, Deserialize)]
@@ -195,6 +244,7 @@ pub struct SlotTrace {
     claim: Option<String>,
     #[serde(default)]
     idle: bool,
+    size: Option<SlotSizeTrace>,
 }
 
 impl From<SlotTrace> for Slot {
@@ -212,6 +262,10 @@ impl From<SlotTrace> for Slot {
             } else {
                 SlotReason::Fleet
             },
+            size: slot.size.map(|size| SlotSize {
+                request: size.request,
+                budget: Budget::new(size.cpus, size.memory_gb),
+            }),
         }
     }
 }

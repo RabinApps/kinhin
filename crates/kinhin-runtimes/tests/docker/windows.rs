@@ -12,7 +12,7 @@ use kinhin_testkit::forge::FakeForge;
 use tokio_util::sync::CancellationToken;
 
 use crate::fake::{Answer, failure, ok};
-use crate::{Bench, id, provider, route};
+use crate::{Bench, id, provider, route, sized};
 
 fn bench(os: HostOs) -> Bench {
     let mut bench = Bench::new(os);
@@ -67,6 +67,9 @@ async fn a_container_has_a_kernel_of_its_own_and_no_flag_that_windows_refuses() 
     );
     runtime.teardown(&id).await.unwrap();
     assert_eq!(bench.docker.containers(), [""; 0]);
+    runtime.provision(&id, &sized(route), &cancel).await.unwrap();
+    let line = bench.docker.calls().last().unwrap().line();
+    assert!(line.contains(" --cpus 6 --memory 12288M "), "{line}");
 }
 
 #[tokio::test]

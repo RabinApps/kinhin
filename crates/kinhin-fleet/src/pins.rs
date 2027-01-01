@@ -42,6 +42,11 @@ impl Pins {
         self.0.iter().any(is_one)
     }
 
+    /// The place among the pins of the job with the key `key`.
+    pub(crate) fn position(&self, key: &str) -> Option<usize> {
+        self.0.iter().position(|pin| pin == key)
+    }
+
     /// Forgets the pins of jobs that are not among `jobs`, which are all that wait.
     pub(crate) fn keep_only(&mut self, jobs: &[QueuedJob]) {
         self.0.retain(|pin| jobs.iter().any(|job| job.id == *pin));

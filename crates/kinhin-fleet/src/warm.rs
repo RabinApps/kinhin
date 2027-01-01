@@ -190,6 +190,7 @@ impl Fleet {
             claim: None,
             waits: false,
             reason: SlotReason::Fleet,
+            size: None,
         };
         let wanted = plan.warm_spawn.iter();
         let wanted = wanted.flat_map(|(image, count)| (0..*count).map(move |_| slot(image)));

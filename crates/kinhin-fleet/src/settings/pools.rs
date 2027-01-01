@@ -5,12 +5,15 @@
 use std::collections::BTreeMap;
 use std::iter::once;
 
-use kinhin_config::{Config, Container, Docker, HyperV, Image, MACOS_VMS, ToolchainPlatform, tool_labels};
+use kinhin_config::{
+    Config, Container, Docker, HyperV, Image, JobResourceLimits, MACOS_VMS, ToolchainPlatform, tool_labels,
+};
 use kinhin_core::host::HostResources;
 use kinhin_domain::{HostOs, LinuxPlatform, RuntimeId, ToolchainsConfig};
 use kinhin_images::{TartBase, project_image_base};
 use kinhin_plan::labels::{Target, best_target, unservable_reason};
 use kinhin_plan::scale::{Borrow, Budget, IdleKey};
+use kinhin_plan::sizing::JobSizing;
 use kinhin_runtimes::{HYPERV_NOT_STRICT, WINDOWS_CONTAINERS_NOT_STRICT, strict_refusal};
 
 use super::{General, labels};
@@ -431,6 +434,10 @@ pub(crate) struct Shares {
     pub(crate) borrow: Option<Borrow>,
     /// How many instances there may be in all.
     pub(crate) total: i64,
+    /// What each runtime may use, without what it may borrow.
+    parts: BTreeMap<RuntimeId, Budget>,
+    /// What all of them may use.
+    usable: Budget,
 }
 
 impl Shares {
@@ -487,7 +494,24 @@ impl Shares {
             }),
             shapes,
             total,
+            parts,
+            usable,
         }
+    }
+
+    /// What jobs may ask for with `limits`, while `job_resources:` is on. `JobSizing.make`.
+    pub(super) fn sizing(&self, limits: &JobResourceLimits) -> Option<JobSizing> {
+        let budget = |(runtime, part): (&RuntimeId, &Budget)| {
+            // VMs only lend.
+            let borrows = self.borrow.is_some() && matches!(runtime, RuntimeId::AppleContainer | RuntimeId::Docker);
+            (*runtime, if borrows { self.usable } else { *part })
+        };
+        limits.enabled.then(|| JobSizing {
+            budgets: self.parts.iter().map(budget).collect(),
+            shares: self.parts.clone(),
+            max_cpus: limits.max_cpus,
+            max_memory_gb: limits.max_memory_gb,
+        })
     }
 }
 

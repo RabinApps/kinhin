@@ -6,7 +6,8 @@ use std::sync::Arc;
 use kinhin_config::MACOS_VMS;
 use kinhin_domain::{Forge, ForgeRunner, HostOs, InstanceId, RuntimeId, Timestamp, VmPhase, VmRecord};
 use kinhin_plan::scale::{
-    Disk, IdleKey, Input, MacosVms, OutsideRunners, Plan, ScaleDown, SingleRunnerTargets, Slot, admit_by_disk,
+    Disk, IdleKey, Input, MacosVms, OutsideRunners, Plan, ScaleDown, SingleRunnerTargets, SizedJobs, Slot,
+    admit_by_disk,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -95,6 +96,7 @@ impl Fleet {
         self.plan_pools(&mut input, demand);
         self.plan_images(&mut input, demand);
         self.plan_warm(&mut input, &refusals);
+        self.plan_sized(&mut input, demand);
         input.refused = refusals.pairs();
         // Which runtimes they may use is among those pairs.
         input.outside = OutsideRunners {
@@ -117,6 +119,25 @@ impl Fleet {
         let mut held = lock(&self.backoff).held(now);
         held.extend(self.unbuilt_runtime());
         held
+    }
+
+    /// Tells the plan about the jobs that ask for their own size. One without its image holds no room.
+    fn plan_sized(&self, input: &mut Input, demand: &Demand) {
+        let settings = &self.parts.settings;
+        let Some(sizing) = &settings.sizing else {
+            return;
+        };
+        let slots = |runtime| Some((runtime, settings.pools.on(runtime).next()?.max?));
+        let jobs = demand.sized.iter().filter(|job| self.has_image(&job.key));
+        input.sized = SizedJobs {
+            jobs: jobs.cloned().collect(),
+            budgets: sizing.budgets.clone(),
+            shares: sizing.shares.clone(),
+            most: [RuntimeId::Docker, RuntimeId::HyperV]
+                .into_iter()
+                .filter_map(slots)
+                .collect(),
+        };
     }
 
     /// Tells the plan about the named container pools, if there are any.
@@ -348,6 +369,9 @@ impl Fleet {
         settings.stamp(&mut record, pool, account, &self.systems());
         let project = settings.pools.project_image(slot.image.as_deref());
         record.image = project.map(str::to_owned).or(record.image);
+        if let Some(size) = &slot.size {
+            size.stamp(&mut record);
+        }
         if slot.runtime != RuntimeId::Host && !self.takes_slot(&record, Some(place)).await {
             return;
         }

@@ -7,8 +7,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use kinhin_domain::{
     AccountName, FinishedJob, FinishedJobsForge, Forge, ForgeCredentials, ForgeError, ForgeExitSemantics, ForgeId,
-    ForgeJob, ForgeRateLimit, ForgeRegistration, ForgeRunner, JobCorrelation, JobOutcome, PipelineDetail,
+    ForgeJob, ForgeRateLimit, ForgeRegistration, ForgeRunner, JobCorrelation, JobOutcome, JobResources, PipelineDetail,
     PipelineGranularity, PipelineJob, PipelineLog, PipelineLogScope, PipelineStep, RedactedText, Secret, Timestamp,
+    is_size_label,
 };
 
 use super::GitLabClient;
@@ -92,7 +93,11 @@ impl GitLabForge {
             labels, pool_labels, ..
         } = &self.settings;
         let served = if pool_labels.is_empty() { labels } else { pool_labels };
-        let is_served = |tag: &String| served.iter().any(|label| label.to_lowercase() == tag.to_lowercase());
+        // A size that the fleet does not serve is still its own job, and its status says why it waits.
+        let has_sizes = JobResources::are_served(served);
+        let is_served = |tag: &String| {
+            served.iter().any(|label| label.to_lowercase() == tag.to_lowercase()) || has_sizes && is_size_label(tag)
+        };
         !job.tags.is_empty() && job.tags.iter().all(is_served)
     }
 

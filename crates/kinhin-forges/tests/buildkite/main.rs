@@ -67,6 +67,10 @@ struct Connected {
 impl Connected {
     /// Connects to `acme/Mac Fleet` on a server that answers everything else from `table`.
     async fn new(labels: &[&str], table: &'static [Route]) -> Self {
+        Self::with(settings(labels), table).await
+    }
+
+    async fn with(settings: BuildkiteSettings, table: &'static [Route]) -> Self {
         let server = server(move |request| {
             let known = route(ACCOUNT, request);
             if known.0 == 404 { route(table, request) } else { known }
@@ -74,7 +78,7 @@ impl Connected {
         .await;
         let rig = Rig::new();
         let client = rig.client("acme/Mac Fleet", &server.uri());
-        let forge = BuildkiteForge::connect(client, settings(labels)).await.unwrap();
+        let forge = BuildkiteForge::connect(client, settings).await.unwrap();
         let while_connecting = requests(&server).await.len();
         Self {
             rig,
@@ -94,6 +98,7 @@ fn settings(labels: &[&str]) -> BuildkiteSettings {
     BuildkiteSettings {
         account: AccountName::new("ci").unwrap(),
         labels: owned(labels),
+        serves_sizes: false,
         engine: EngineProcess {
             host: "mac-1".to_owned(),
             pid: 300,

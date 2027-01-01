@@ -2,7 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kinhin_domain::{ForgeJob, RuntimeId, Timestamp};
+use kinhin_domain::{ForgeJob, JobResources, RuntimeId, SizeRequest, Timestamp};
+use kinhin_plan::scale::SlotSize;
 
 use crate::status::QueuedJob;
 
@@ -77,6 +78,8 @@ pub(super) struct Place {
     pub(super) image: Option<String>,
     /// Why it cannot.
     pub(super) unservable: Option<String>,
+    /// The size of its instance, if it asks for one.
+    pub(super) size: Option<SlotSize>,
 }
 
 /// The jobs in the queue, the oldest first and those without a date last. `place_of` says where one will run. No two of
@@ -110,6 +113,7 @@ pub(super) fn waiting(answers: &[Answer], place_of: impl Fn(&str, &ForgeJob) -> 
             pool: place.runtime,
             image: place.image,
             unservable: place.unservable,
+            resources: job.resources.as_ref().and_then(SizeRequest::asked),
             pinned: false,
         }
     };
@@ -127,6 +131,8 @@ pub(super) fn queue_key(account: &str, job: &ForgeJob) -> String {
     }
     let repository = job.repository.as_deref().unwrap_or("-");
     let mut labels = job.labels.clone().unwrap_or_default();
+    let size = job.resources.as_ref().and_then(SizeRequest::asked);
+    labels.extend(size.iter().flat_map(JobResources::labels));
     labels.sort();
     let labels = if labels.is_empty() {
         String::new()

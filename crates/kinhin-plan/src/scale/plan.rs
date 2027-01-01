@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use kinhin_domain::RuntimeId;
 
 use super::instance::Planned;
-use super::{Input, at_least_none, count};
+use super::{Input, SlotSize, at_least_none, count};
 
 /// The scaling decision for one pass.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +45,8 @@ pub struct Slot {
     pub waits: bool,
     /// What it is for.
     pub reason: SlotReason,
+    /// The size its job asked for. `None` for the configured one.
+    pub size: Option<SlotSize>,
 }
 
 /// What a new instance is for.
@@ -66,9 +68,8 @@ pub enum ScaleDown {
 }
 
 impl Plan {
-    /// Decides what to start and what to delete.
-    #[must_use]
-    pub fn make(input: &Input) -> Self {
+    /// The plan for the jobs that take the configured size. [`make`](Self::make) adds the others.
+    pub(super) fn ordinary(input: &Input) -> Self {
         let fleet = input.fleet();
         let active = count(&fleet.active);
         // In-flight VMs of the warm pool cannot be evicted, so their room is taken before anything starts.

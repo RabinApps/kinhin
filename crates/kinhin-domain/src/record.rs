@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{RedactedText, ReferenceDate, ResourceUsage, RuntimeId, Timestamp};
+use crate::{JobResources, RedactedText, ReferenceDate, ResourceUsage, RuntimeId, Timestamp};
 
 raw_enum! {
     /// Lifecycle phases of a single runner VM.
@@ -117,6 +117,10 @@ pub struct VmRecord {
     /// The memory it was started with, as for `cpus`.
     #[serde(rename = "memoryGB", skip_serializing_if = "Option::is_none")]
     pub memory_gb: Option<i64>,
+    /// The size its job asked for in its labels, which its runner registers with; `cpus` and `memory_gb` are then that size
+    /// for good. `None` on every instance of the configured size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub requested: Option<JobResources>,
     /// The `isolation:` mode it was built with. `None` on older records.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub isolation: Option<String>,
@@ -181,6 +185,7 @@ impl VmRecord {
             pool: None,
             cpus: None,
             memory_gb: None,
+            requested: None,
             isolation: None,
             outside_runner: None,
             runners: None,

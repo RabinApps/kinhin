@@ -13,7 +13,7 @@ use kinhin_domain::{HostUsage, ResourceUsage, RuntimeError, RuntimeId, VmRecord}
 use tokio::sync::watch;
 
 use crate::fleet::{Fleet, supervised};
-use crate::isolation::runtime_of;
+use crate::isolation::{requested_size, runtime_of};
 use crate::lock::lock;
 
 /// How long a sample is new.
@@ -116,6 +116,18 @@ impl Fleet {
             if !records.iter().any(is_there) {
                 continue;
             }
+            let naming = &self.parts.naming;
+            let size_of = |record: &VmRecord| {
+                let id = naming.existing_instance_id(&record.id).ok()?;
+                Some((id, requested_size(record)?))
+            };
+            instances.know_sizes(
+                records
+                    .iter()
+                    .filter(|record| is_there(record))
+                    .filter_map(size_of)
+                    .collect(),
+            );
             let problem = match instances.usage(&run).await {
                 Ok(usage) => {
                     by_instance.extend(usage.into_iter().map(|(id, usage)| (id.to_string(), usage)));

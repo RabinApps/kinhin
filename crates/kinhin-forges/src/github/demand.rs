@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use kinhin_domain::LinuxPlatform;
+use kinhin_domain::{LinuxPlatform, is_size_label};
 
 /// Labels only this fleet's runners have, so that a job can ask for one of them alone.
 const MARKERS: [&str; 2] = ["kinhin-container", "kinhin-docker"];
@@ -24,7 +24,7 @@ fn general_names(served: &BTreeSet<String>) -> impl Iterator<Item = &String> {
     let is_on = served.contains(GENERAL) && SYSTEMS.iter().any(|system| served.contains(*system));
     let is_general = |label: &&String| {
         let mut markers = MARKERS.iter().chain([&HOST]);
-        has_marker(label, GENERAL) && !markers.any(|marker| has_marker(label, marker))
+        has_marker(label, GENERAL) && !is_size_label(label) && !markers.any(|marker| has_marker(label, marker))
     };
     served.iter().filter(move |label| is_on && is_general(label))
 }
@@ -124,6 +124,9 @@ mod tests {
             // Labels that look like it, while `placement:` is off.
             ("kinhin kinhin-large", "kinhin", false),
             ("kinhin-linux", "kinhin-linux", false),
+            // A size is no place.
+            ("kinhin kinhin-linux kinhin-cpu-8", "kinhin-cpu-8", false),
+            ("kinhin kinhin-linux kinhin-cpu-8", "kinhin kinhin-cpu-8", true),
         ] {
             let demand = Demand::new(&owned(fleet), &owned(served));
             assert_eq!(demand.includes(&owned(job)), expected, "{served:?} {job:?}");

@@ -1,7 +1,7 @@
 //! What a job asks of its agent. Azure gives a job to an agent that has every capability the job demands, by name or with
 //! a value, in whatever case.
 
-use kinhin_domain::capability_value;
+use kinhin_domain::{capability_value, is_size_label};
 
 /// The operating systems of kinhin's guests: a container and a Linux VM are Linux, a macOS VM and the Mac itself Darwin.
 const GUEST_SYSTEMS: [&str; 2] = ["darwin", "linux"];
@@ -61,6 +61,8 @@ pub(super) fn routing_labels(demands: Vec<String>) -> Vec<String> {
         .map(|name| name.replace('_', "-"))
         .collect();
     let mut labels = demands;
+    // A size reads from its mark alone: `kinhin_cpu_8 -equals true` is no number.
+    labels.retain(|demand| !is_size_label(demand));
     for mark in marks {
         if !labels.contains(&mark) {
             labels.push(mark);
@@ -126,6 +128,10 @@ mod tests {
                 &["kinhin_host", "kinhin_host -equals true", "kinhin-host"],
             ),
             (&["kinhin"], &["kinhin"]),
+            (
+                &["kinhin_cpu_8 -equals true", "kinhin_memory_16gb"],
+                &["kinhin-cpu-8", "kinhin-memory-16gb"],
+            ),
         ] {
             assert_eq!(routing_labels(owned(demands)), owned(labels));
         }

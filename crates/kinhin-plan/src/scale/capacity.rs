@@ -71,7 +71,7 @@ impl Input {
     }
 
     /// How many slots of the configured size the instances on `runtime` take: at least one each.
-    fn occupied_slots(&self, runtime: RuntimeId, instances: &[Instance<'_>]) -> i64 {
+    pub(super) fn occupied_slots(&self, runtime: RuntimeId, instances: &[Instance<'_>]) -> i64 {
         let running = count_on(runtime, instances);
         let sized = |shape: &&Budget| shape.cpu > 0 && shape.memory_gb > 0;
         self.shapes.get(&runtime).filter(sized).map_or(running, |shape| {

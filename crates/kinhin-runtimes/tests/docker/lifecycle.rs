@@ -14,7 +14,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::fake::{Answer, failure, ok};
-use crate::{Bench, id, provider, route};
+use crate::{Bench, id, provider, route, sized};
 
 const DAEMON_DOWN: &str = "Cannot connect to the Docker daemon at unix:///var/run/docker.sock.";
 const HOSTS: [HostOs; 3] = [HostOs::MacOs, HostOs::Linux, HostOs::Windows];
@@ -374,4 +374,24 @@ async fn a_removal_that_failed_is_an_error_and_one_with_nothing_to_remove_is_not
         runtime.teardown(&id).await.unwrap_err().to_string(),
         "docker: removing container kinhin-a failed: removal of container kinhin-a is already in progress"
     );
+}
+
+/// Swift: `JobResourcesEngineTests`, what the container is started with.
+#[tokio::test]
+async fn a_container_gets_the_size_its_job_asked_for() {
+    let bench = Bench::new(HostOs::Linux);
+    let cancel = CancellationToken::new();
+    let route = sized(route(IsolationMode::Shared));
+    bench
+        .runtime()
+        .provision(&id("kinhin-abc"), &route, &cancel)
+        .await
+        .unwrap();
+    let line = bench.docker.calls()[1].line();
+    assert!(
+        line.starts_with("run --detach --name kinhin-abc --cpus 6 --memory 12288M "),
+        "{line}"
+    );
+    let logged = bench.logged();
+    assert!(logged[0].contains("(6 vCPU, 12 GB"), "{logged:?}");
 }

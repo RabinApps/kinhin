@@ -6,7 +6,7 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use kinhin_core::command::Command;
-use kinhin_domain::{InstanceId, RepoRoute, RuntimeError, StepEnvironmentKind};
+use kinhin_domain::{InstanceId, InstanceSize, RepoRoute, RuntimeError, StepEnvironmentKind};
 use tokio_util::sync::CancellationToken;
 
 use super::TartRuntime;
@@ -50,11 +50,12 @@ impl TartRuntime {
             let reason = format!("there is no image '{image}': kinhin image prepare");
             return Err(unavailable(&reason));
         }
+        let InstanceSize { cpus, memory_gb } = route.size_or(self.settings.cpus, self.settings.memory_gb);
         let plan = OutsidePlan {
             environment: StepEnvironmentKind::TartVm,
             image: image.clone(),
-            cpus: self.settings.cpus,
-            memory_gb: self.settings.memory_gb,
+            cpus,
+            memory_gb,
             disk_gb: self.settings.disk_gb,
             reserve_disk_gb: outside.reserve_disk_gb,
             boot_timeout: route.boot_timeout,
@@ -80,7 +81,7 @@ impl TartRuntime {
         self.pins.require(id);
         let vms = self.vms(cancel).await?;
         self.clone_from(image, id, &vms, cancel).await?;
-        self.resize(id, cancel).await
+        self.resize(id, self.size(), cancel).await
     }
 
     /// Starts the VM of a step on the network of a `strict` one, with `shares`, each a name and a folder of this Mac, and

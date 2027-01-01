@@ -2171,6 +2171,37 @@
         "null"
       ]
     },
+    "job_resources" : {
+      "additionalProperties" : false,
+      "properties" : {
+        "enabled" : {
+          "pattern" : "^([Yy][Ee][Ss]|[Nn][Oo]|[Oo][Nn]|[Oo][Ff][Ff])$",
+          "type" : [
+            "boolean",
+            "string",
+            "null"
+          ]
+        },
+        "max_cpus" : {
+          "minimum" : 1,
+          "type" : [
+            "integer",
+            "null"
+          ]
+        },
+        "max_memory_gb" : {
+          "minimum" : 1,
+          "type" : [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type" : [
+        "object",
+        "null"
+      ]
+    },
     "labels" : {
       "items" : {
         "type" : [

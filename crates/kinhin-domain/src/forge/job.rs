@@ -1,6 +1,6 @@
 //! Snapshots of a forge's runners and jobs.
 
-use crate::{JobCorrelation, JobOrigin, RuntimeId};
+use crate::{JobCorrelation, JobOrigin, RuntimeId, SizeRequest};
 
 /// Forge-agnostic runner snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +56,8 @@ pub struct ForgeJob {
     /// A scale-set listener counts a job from the moment GitHub offers it until it completes. True for the jobs a runner
     /// already took: they count toward demand but do not wait in the queue.
     pub is_assigned: bool,
+    /// The size its labels ask for, once [read](Self::read_resources). `None` for the configured one.
+    pub resources: Option<SizeRequest>,
 }
 
 impl ForgeJob {
@@ -74,6 +76,7 @@ impl ForgeJob {
             correlation: None,
             runtime_hint: None,
             is_assigned: false,
+            resources: None,
         }
     }
 

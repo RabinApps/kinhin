@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use kinhin_domain::{ResourceUsage, Runtime, RuntimeError};
+use kinhin_domain::{InstanceSize, ResourceUsage, Runtime, RuntimeError};
 use tokio_util::sync::CancellationToken;
 
 use super::Mac;
@@ -69,6 +69,13 @@ async fn a_vm_is_measured_by_the_process_that_has_its_disk() {
         ..measured(8192)
     };
     assert_eq!(second[&id("kinhin-a")], expected);
+    // It was made for a job that asked for more.
+    let size = InstanceSize { cpus: 8, memory_gb: 32 };
+    runtime.know_sizes([(id("kinhin-a"), size)].into());
+    mac.tool().next("-axo", [Answer::Result(ok(&table(1)))]);
+    mac.tool().next("-Fpn", [Answer::Missing]);
+    let third = &runtime.usage(&cancel).await.unwrap()[&id("kinhin-a")];
+    assert_eq!(third.memory_limit_mb, Some(32_768));
 }
 
 #[tokio::test(start_paused = true)]

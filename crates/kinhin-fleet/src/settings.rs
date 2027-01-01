@@ -23,9 +23,10 @@ use kinhin_domain::{
 };
 use kinhin_images::{AppleBake, Candidate, ProjectImageLimits};
 use kinhin_plan::scale::Bounds;
+use kinhin_plan::sizing::JobSizing;
 
 use crate::image_updates::Followed;
-use crate::isolation::{is_strict, policy, pool_name, runtime_of};
+use crate::isolation::{is_strict, policy, pool_name, requested_size, runtime_of};
 
 pub(crate) use density::{Density, Systems};
 pub(crate) use fitting::no_runner;
@@ -84,6 +85,8 @@ pub struct Settings {
     pub(crate) pools: Pools,
     /// How many of them there may be.
     pub(crate) shares: Shares,
+    /// What jobs may ask for with their labels (`job_resources:`), when it is on.
+    pub(crate) sizing: Option<JobSizing>,
     /// The runners on the machine itself, if a route sends jobs to them.
     pub(crate) host: Option<HostPool>,
     routes: Vec<Route>,
@@ -190,6 +193,7 @@ impl Settings {
                 max_age_days: u32::try_from(config.toolchain_cache.max_age_days).unwrap_or_default(),
             },
             notes: notes(config, &pools, &shares, host.arch),
+            sizing: shares.sizing(&config.job_resources),
             accounts,
             pools,
             shares,
@@ -234,6 +238,7 @@ impl Settings {
     pub(crate) fn route_of(&self, record: &VmRecord) -> RepoRoute {
         let route = RepoRoute {
             ephemeral: !self.reuses(record),
+            size: requested_size(record),
             ..self.route(policy(record), self.pool_of(record))
         };
         match self.pools.project_image(pool_name(record)) {

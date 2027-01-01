@@ -20,6 +20,8 @@ pub(super) struct Instance<'a> {
     pub(super) is_pooled: bool,
     /// Its job is done, and it only waits for its replacement.
     pub(super) is_retiring: bool,
+    /// Started for one job that asked for its size.
+    pub(super) is_sized: bool,
     pub(super) cpus: Option<i64>,
     pub(super) memory_gb: Option<i64>,
 }
@@ -70,6 +72,7 @@ impl Planned<'_> {
             claim: self.claim.map(str::to_owned),
             waits: self.waits,
             reason: self.reason,
+            size: None,
         }
     }
 }
@@ -120,6 +123,7 @@ impl Input {
             image,
             is_pooled: record.pooled == Some(true),
             is_retiring: record.retiring == Some(true),
+            is_sized: record.requested.is_some(),
             cpus: record.cpus,
             memory_gb: record.memory_gb,
         }
@@ -142,6 +146,7 @@ impl Input {
             image,
             is_pooled: false,
             is_retiring: false,
+            is_sized: false,
             cpus: None,
             memory_gb: None,
         }

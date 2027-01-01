@@ -29,7 +29,7 @@ extension ScalePlan {
     }
 
     /// The size a slot's instance starts with, when a job asked for one.
-    struct SlotSize: Equatable {
+    struct SlotSize: Equatable, Encodable {
         var request: JobResources
         var cpus: Int
         var memoryGB: Int
@@ -204,7 +204,8 @@ extension ScalePlan {
         guard canStart(on: job.runtime, input: input), records.count < input.maxRunners else { return false }
         let mine = records.filter { pool(of: $0, input: input) == job.runtime }
         if job.runtime == .docker, let slots = input.dockerMaxSlots, mine.count >= slots { return false }
-        if job.runtime == .appleContainer, let name = job.pool {
+        if job.runtime == .appleContainer, !input.containerPools.isEmpty {
+            let name = containerPool(of: simulated(job.slot, id: ""), input: input)
             if input.unavailableContainerPools.contains(name) { return false }
             let running = mine.count { containerPool(of: $0, input: input) == name }
             if let max = input.containerPools[name]?.max, running >= max { return false }

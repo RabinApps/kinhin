@@ -23,7 +23,7 @@ extension DecisionScenario {
     ]
 
     /// Every way a config can send a job somewhere, on a Mac and on Linux.
-    static let all: [DecisionScenario] = docker + vms + containers + mixed + refused
+    static let all: [DecisionScenario] = docker + vms + containers + mixed + refused + sized
 
     private static let docker: [DecisionScenario] = [
         .init(
@@ -186,5 +186,37 @@ extension DecisionScenario {
             name: "bitbucket in docker", config: "max_runners: 4\ndocker: {image: ci, max_slots: 4}",
             accounts: ["{name: main, forge: bitbucket, scope: acme/api}", twoAccounts[1]],
             os: .linux, labels: ["kinhin"], repositories: ["acme/api", "acme/web"]),
+    ]
+
+    /// `job_resources:`: jobs that ask for their own CPUs and memory, also in the spellings of other forges.
+    private static let sized: [DecisionScenario] = [
+        .init(
+            name: "sizes in docker",
+            config: "max_runners: 6\ndocker: {image: ci, max_slots: 6, cpus: 2, memory_gb: 4}\n"
+                + "job_resources: {enabled: true, max_cpus: 40}",
+            accounts: twoAccounts, os: .linux,
+            labels: [
+                "kinhin", "kinhin kinhin-cpu-8 kinhin-memory-16gb", "kinhin kinhin_cpu_1", "kinhin kinhin.memory.32gb",
+                "kinhin kinhin-cpu-32", "kinhin kinhin-cpu-41", "kinhin kinhin-cpu-8 kinhin-cpu-4",
+                "kinhin kinhin-memory-16",
+            ], repositories: ["acme/api", "acme/web"]),
+        .init(
+            name: "sizes in vms and containers",
+            config: "isolation: shared\nimage: base\n\(halfVM)\nmax_runners: 6\n\(pools)\n"
+                + "runtimes: {default: tart, budget: {appleContainer: 0.5}}\njob_resources: {enabled: true}",
+            labels: [
+                "kinhin", "kinhin kinhin-cpu-4", "kinhin kinhin-cpu-2", "kinhin kinhin-memory-24gb",
+                "kinhin-container-small kinhin-cpu-4 kinhin-memory-8gb", "kinhin-container-big kinhin-cpu-30",
+                "kinhin-container-big kinhin-memory-1gb", "kinhin-container-big",
+            ]),
+        .init(
+            name: "sizes and general names",
+            config: "isolation: shared\nimage: base\n\(halfVM)\nmax_runners: 6\n\(pools)\n"
+                + "runtimes: {default: tart, budget: {appleContainer: 0.5}}\n"
+                + "placement: {enabled: true}\njob_resources: {enabled: true}",
+            labels: [
+                "kinhin", "kinhin kinhin-cpu-6", "kinhin-linux kinhin-cpu-2 kinhin-memory-4gb",
+                "kinhin-macos kinhin-memory-16gb", "kinhin kinhin-cpu-60",
+            ]),
     ]
 }

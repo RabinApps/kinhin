@@ -133,6 +133,7 @@ extension ForgeJob {
         let (request, others) = JobResources.read(labels)
         var job = replacing(labels: others, runtimeHint: runtimeHint)
         job.resources = request
+        job.sizeLabels = labels.filter(JobResources.isSizeLabel)
         return job
     }
 
@@ -143,6 +144,7 @@ extension ForgeJob {
             isFork: isFork, forkKnown: forkKnown, runtimeHint: runtimeHint, correlation: correlation,
             isAssigned: isAssigned)
         job.resources = resources
+        job.sizeLabels = sizeLabels
         return job
     }
 }

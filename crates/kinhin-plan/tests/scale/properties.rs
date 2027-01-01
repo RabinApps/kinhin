@@ -180,4 +180,54 @@ proptest! {
         prop_assert_eq!(&Plan::make(&other), &plan);
         prop_assert_eq!(&Plan::make(&input), &plan);
     }
+
+    #[test]
+    fn sized_slots_have_room_and_a_job_each(input in fleets::with_sizes()) {
+        let plan = Plan::make(&input);
+        let sized: Vec<_> = plan.slots.iter().filter(|slot| slot.size.is_some()).collect();
+        prop_assert!(sized.len() <= input.sized.jobs.len());
+        if !sized.is_empty() {
+            prop_assert!(len(&occupying(&input)) + len(&plan.slots) <= input.bounds.max_runners);
+        }
+        for runtime in RuntimeId::ALL {
+            let mine: Vec<_> = sized.iter().filter(|slot| slot.runtime == *runtime).collect();
+            let used: Budget = mine.iter().filter_map(|slot| Some(slot.size?.budget)).sum();
+            prop_assert!(mine.is_empty() || !input.held_runtimes.contains(runtime));
+            if input.borrow.is_none() && !mine.is_empty() {
+                prop_assert!(input.sized.budgets[runtime].holds(used));
+            }
+        }
+        for slot in sized {
+            prop_assert!(slot.claim.is_none());
+            let mut jobs = input.sized.jobs.iter();
+            prop_assert!(jobs.any(|job| job.account == slot.account && Some(job.size) == slot.size));
+        }
+    }
+
+    #[test]
+    fn sized_jobs_never_lead_to_a_third_macos_vm(input in fleets::with_sizes()) {
+        let plan = Plan::make(&input);
+        let limit = input.macos_vms.clone().unwrap_or_default();
+        let is_macos = |image: Option<&str>| !limit.linux_images.contains(image.unwrap_or_default());
+        let slots = plan.slots.iter().filter(|slot| slot.runtime == RuntimeId::Tart);
+        let now = slots.filter(|slot| !slot.waits && is_macos(slot.image.as_deref())).count();
+        let mut running = occupying(&input);
+        running.retain(|record| input.runtime_of(record) == RuntimeId::Tart && is_macos(record.image.as_deref()));
+        if input.macos_vms.is_some() && now > 0 {
+            prop_assert!(len(&running) + i64::try_from(now).unwrap() <= limit.most);
+        }
+    }
+
+    #[test]
+    fn with_sizes_only_idle_instances_are_deleted_and_each_one_once(input in fleets::with_sizes()) {
+        let plan = Plan::make(&input);
+        let idle = ids(&input, |record| record.phase == VmPhase::Ready);
+        let deleted = deleted(&plan);
+        let distinct: BTreeSet<&str> = deleted.iter().copied().collect();
+        prop_assert_eq!(distinct.len(), deleted.len());
+        prop_assert!(distinct.is_subset(&idle));
+        prop_assert!(input.failed_accounts.is_empty() || deleted.is_empty());
+        let reclaimable = input.idle_reclaimable();
+        prop_assert_eq!(reclaimable.iter().collect::<BTreeSet<_>>().len(), reclaimable.len());
+    }
 }

@@ -4,8 +4,10 @@ use std::time::Duration;
 
 use kinhin_domain::{Forge as _, ForgeRunner, JobCorrelation, JobOutcome, JobResult, Timestamp};
 
+use kinhin_forges::buildkite::BuildkiteSettings;
+
 use crate::support::Route;
-use crate::{Connected, TOKEN};
+use crate::{Connected, TOKEN, settings};
 
 const AGENTS: &str = "GET /v2/organizations/acme/agents?per_page=100";
 const BUILDS: &str =
@@ -199,5 +201,28 @@ async fn a_finished_job_has_an_outcome() {
     assert_eq!(connected.requests().await, [BUILD; 3]);
     for unknown in [correlation("j-1", "13", "ios app"), correlation("j-1", "12", "..")] {
         assert!(connected.forge.job_outcome(&unknown).await.is_err());
+    }
+}
+
+// BuildkiteForge+Acquisition.swift: a size is for the agent of its own instance to satisfy.
+#[tokio::test]
+async fn a_job_that_asks_for_a_size_is_ours_while_sizes_are_served() {
+    const SIZED: &[Route] = &[(
+        BUILDS,
+        200,
+        r#"[{"number":12,"state":"running","pipeline":{"slug":"app"},"jobs":[
+          {"id":"j-1","type":"script","name":"Big","state":"scheduled",
+           "agent_query_rules":["queue=kinhin","kinhin-cpu=8","kinhin-memory=16gb"]}]}]"#,
+    )];
+    for serves_sizes in [true, false] {
+        let settings = BuildkiteSettings {
+            serves_sizes,
+            ..settings(&["queue=kinhin"])
+        };
+        let connected = Connected::with(settings, SIZED).await;
+        assert_eq!(
+            connected.forge.queued_jobs().await.unwrap().len(),
+            usize::from(serves_sizes)
+        );
     }
 }

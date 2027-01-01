@@ -115,6 +115,7 @@ final Map<String, Object? Function(Object?)> rpcTypes = {
   'IsolationUser': IsolationUser.fromJson,
   'IsolationUsers': IsolationUsers.fromJson,
   'JobCancelRequest': JobCancelRequest.fromJson,
+  'JobResources': JobResources.fromJson,
   'JobStartReply': JobStartReply.fromJson,
   'JobStartRequest': JobStartRequest.fromJson,
   'JobStatusReply': JobStatusReply.fromJson,

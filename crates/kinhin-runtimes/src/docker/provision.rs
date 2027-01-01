@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use kinhin_domain::{CacheAccess, HostOs, InstanceId, IsolationMode, RepoRoute, RuntimeError};
+use kinhin_domain::{CacheAccess, HostOs, InstanceId, InstanceSize, IsolationMode, RepoRoute, RuntimeError};
 use tokio_util::sync::CancellationToken;
 
 use super::{COMMAND_TIMEOUT, DockerRuntime, DockerSettings, windows};
@@ -46,19 +46,14 @@ impl DockerRuntime {
             if route.cache_access() != CacheAccess::Off {
                 return Err(Error::CacheUnsupported(id.clone()).into());
             }
-            let DockerSettings {
-                image,
-                cpus,
-                memory_gb,
-                platform,
-                ..
-            } = &self.settings;
+            let DockerSettings { image, platform, .. } = &self.settings;
+            let InstanceSize { cpus, memory_gb } = self.settings.size_for(route);
             let kind = if platform.is_windows() { "Windows" } else { "Linux" };
             let platform = platform.as_str();
             let text = format!("starting {kind} container from {image} ({cpus} vCPU, {memory_gb} GB, {platform})");
             self.services.log.info(id.as_str(), &text);
             let run = if self.settings.platform.is_windows() {
-                windows::run_arguments(&self.settings, id)
+                windows::run_arguments(&self.settings, id, route)
             } else {
                 run_arguments(&self.settings, id, route, &[])
             };
@@ -138,8 +133,9 @@ pub(super) fn run_arguments(
     route: &RepoRoute,
     mounts: &[String],
 ) -> Vec<String> {
-    let cpus = settings.cpus.to_string();
-    let memory = format!("{}M", u64::from(settings.memory_gb) * 1024);
+    let size = settings.size_for(route);
+    let cpus = size.cpus.to_string();
+    let memory = format!("{}M", u64::from(size.memory_gb) * 1024);
     let mut arguments = vec![
         "run",
         "--detach",

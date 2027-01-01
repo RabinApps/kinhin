@@ -2,7 +2,7 @@
 //!
 //! A forge gives a job to any runner whose labels fit, so an instance is built for the strictest job it could get.
 
-use kinhin_domain::{IsolationMode, IsolationPolicy, JobOrigin, RuntimeId, VmRecord};
+use kinhin_domain::{InstanceSize, IsolationMode, IsolationPolicy, JobOrigin, RuntimeId, VmRecord};
 
 use crate::refusals::Refusals;
 use crate::settings::{AccountSettings, Pool, Settings, Systems};
@@ -62,6 +62,15 @@ pub(crate) fn policy(record: &VmRecord) -> IsolationPolicy {
     } else {
         policy
     }
+}
+
+/// The size that the job of `record`'s instance asked for. `None` for the configured one, whatever that is by now.
+pub(crate) fn requested_size(record: &VmRecord) -> Option<InstanceSize> {
+    record.requested?;
+    Some(InstanceSize {
+        cpus: u32::try_from(record.cpus?).ok()?,
+        memory_gb: u32::try_from(record.memory_gb?).ok()?,
+    })
 }
 
 /// The names of the runners in `record`'s instance: its own, or `<id>-r1` and so on when there are several.

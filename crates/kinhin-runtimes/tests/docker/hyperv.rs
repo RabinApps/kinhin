@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::fake::{Answer, Call, FakeDocker, State, failure, ok};
-use crate::{Bench, id, provider, route, services};
+use crate::{Bench, id, provider, route, services, sized};
 
 const PASSWORD: &str = "it's $ecret";
 
@@ -262,6 +262,10 @@ async fn a_vm_gets_the_settings() {
         pc.bench.logged(),
         ["kinhin-a: starting Hyper-V VM from base disk.vhdx (3 vCPU, 6 GB)"]
     );
+    let pc = Pc::new();
+    provision(&pc, &sized(shared())).await.unwrap();
+    let (_, request) = &pc.requests()[0];
+    assert_eq!((&request["cpus"], &request["memory_gb"]), (&json!(6), &json!(12)));
 }
 
 #[tokio::test]

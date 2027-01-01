@@ -13,5 +13,6 @@ mod properties;
 mod queue;
 mod retiring;
 mod room;
+mod sized;
 mod support;
 mod warm_pool;

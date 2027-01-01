@@ -107,6 +107,9 @@ The plan for ordinary jobs is `ScalePlan.ordinary`, untouched; `ScalePlan.make` 
 - **Idle `min_runners` and `min_idle` runners** give way to a sized job at the front of the line, once removing them
   makes it fit. They would otherwise hold it out for ever. The floor fills again when there is room.
 
+While a job waits for its runner, its instance already takes the room of the target that `placement:` picked. So the next
+pass looks for that instance first, and the job stays where it is instead of starting a second one elsewhere.
+
 A forge may hand a sized runner to an ordinary job, since that runner has all its labels. The sized job then stays queued
 and gets a new instance in the next pass. The same is true of `placement.sizes` today.
 

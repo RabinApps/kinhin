@@ -100,6 +100,7 @@ enum RPCSchemaSamples {
         record.pool = "linux"
         record.cpus = 4
         record.memoryGB = 8
+        record.requested = JobResources(cpus: 4, memoryGB: 8)
         record.isolation = "strict"
         record.outsideRunner = true
         record.runners = 2
@@ -128,10 +129,14 @@ enum RPCSchemaSamples {
     static let healingSnapshot = HealingSnapshot(
         enabled: true, automatic: true, advisor: "on-device", events: [healingEvent])
 
-    static let queuedJob = FleetJobsReport.Entry(
-        name: "build", repo: "acme/api", forge: "work", vm: "kinhin-1", runner: "kinhin-1", enqueuedAt: when,
-        startedAt: when, position: 1, id: "github:42", pool: "tart", pinned: true, image: "tahoe-base",
-        unservable: "no image has the label")
+    static let queuedJob: FleetJobsReport.Entry = {
+        var entry = FleetJobsReport.Entry(
+            name: "build", repo: "acme/api", forge: "work", vm: "kinhin-1", runner: "kinhin-1", enqueuedAt: when,
+            startedAt: when, position: 1, id: "github:42", pool: "tart", pinned: true, image: "tahoe-base",
+            unservable: "no image has the label")
+        entry.resources = JobResources(cpus: 8, memoryGB: 16)
+        return entry
+    }()
 
     static let fleetStatus: FleetStatus = {
         var status = FleetStatus(

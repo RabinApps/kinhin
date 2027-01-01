@@ -1700,6 +1700,9 @@ pub struct FleetJobsReportEntry {
     /// `repo`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
+    /// `resources`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resources: Option<JobResources>,
     /// `runner`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runner: Option<String>,
@@ -2680,6 +2683,17 @@ pub struct IsolationUsers {
 pub struct JobCancelRequest {
     /// `id`.
     pub id: String,
+}
+
+/// `JobResources`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct JobResources {
+    /// `cpus`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpus: Option<i64>,
+    /// `memoryGB`.
+    #[serde(rename = "memoryGB", skip_serializing_if = "Option::is_none")]
+    pub memory_gb: Option<i64>,
 }
 
 /// `JobStartReply`.
@@ -5554,6 +5568,9 @@ pub struct VmRecord {
     /// `repos`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repos: Option<Vec<String>>,
+    /// `requested`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub requested: Option<JobResources>,
     /// `retiring`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retiring: Option<bool>,

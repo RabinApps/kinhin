@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kinhin_domain::{RuntimeId, Timestamp, VmRecord};
 
 use super::member::Member;
-use super::{Borrow, Bounds, Budget, ContainerPools, IdleKey, WarmPool, count};
+use super::{Borrow, Bounds, Budget, ContainerPools, IdleKey, SizedJobs, WarmPool, count};
 
 /// Something for each account, by its name.
 pub type ByAccount<T> = BTreeMap<String, T>;
@@ -64,6 +64,8 @@ pub struct Input {
     pub outside: OutsideRunners,
     /// Where an account gets no runner, by its name. Its jobs there are not in the demand.
     pub refused: BTreeSet<(String, RuntimeId)>,
+    /// The queued jobs that ask for their own size. No other field counts them.
+    pub sized: SizedJobs,
 }
 
 /// The queue by account and member. Empty when it is not known in that detail.
@@ -181,6 +183,7 @@ impl Input {
             borrow: None,
             outside: OutsideRunners::default(),
             refused: BTreeSet::new(),
+            sized: SizedJobs::default(),
         }
     }
 

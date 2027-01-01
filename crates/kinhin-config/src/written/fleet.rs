@@ -60,6 +60,7 @@ record! {
         image_updates: ImageUpdates = "image_updates",
         tasks: Vec<Task> = "tasks",
         placement: Placement = "placement",
+        job_resources: JobResources = "job_resources",
         eta: Eta = "eta",
         tart_home: String = "tart_home",
         container_app_root: String = "container_app_root",
@@ -154,6 +155,15 @@ record! {
         cpus: i64 = "cpus",
         memory_gb: i64 = "memory_gb",
         disk_gb: i64 = "disk_gb",
+    }
+}
+
+record! {
+    /// `job_resources:`.
+    struct JobResources {
+        enabled: bool = "enabled",
+        max_cpus: i64 = "max_cpus",
+        max_memory_gb: i64 = "max_memory_gb",
     }
 }
 

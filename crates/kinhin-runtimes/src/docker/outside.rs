@@ -1,7 +1,7 @@
 //! Instances whose runner stays on this machine, in a sandbox of its own, and gets a new container for each step.
 //! `DockerRuntime+OutsideRunner.swift`.
 
-use kinhin_domain::{HostOs, InstanceId, RepoRoute, RuntimeError, StepEnvironmentKind};
+use kinhin_domain::{HostOs, InstanceId, InstanceSize, RepoRoute, RuntimeError, StepEnvironmentKind};
 use tokio_util::sync::CancellationToken;
 
 use super::{COMMAND_TIMEOUT, DockerRuntime};
@@ -46,11 +46,12 @@ impl DockerRuntime {
             let reason = format!("there is no Docker image '{image}': kinhin image prepare --docker");
             return Err(unavailable(&reason));
         }
+        let InstanceSize { cpus, memory_gb } = self.settings.size_for(route);
         let plan = OutsidePlan {
             environment: StepEnvironmentKind::Docker,
             image: image.to_owned(),
-            cpus: self.settings.cpus,
-            memory_gb: self.settings.memory_gb,
+            cpus,
+            memory_gb,
             disk_gb: outside.disk_gb,
             reserve_disk_gb: outside.reserve_disk_gb,
             boot_timeout: route.boot_timeout,

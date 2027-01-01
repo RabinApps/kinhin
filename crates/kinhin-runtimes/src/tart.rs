@@ -40,7 +40,7 @@ pub use owner::OwnerExecError;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -49,9 +49,9 @@ use kinhin_bootstrap::vm::{LOGIN_PATH, remove_runner_script, shared_guest_script
 use kinhin_core::executable::find;
 use kinhin_core::state_file::read_bounded;
 use kinhin_domain::{
-    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceState, IsolationMode, OutputSink, RegistrationGuest,
-    RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId, Secret,
-    ShellResult,
+    CacheAccess, HostOs, InstanceId, InstanceNaming, InstanceSize, InstanceState, IsolationMode, OutputSink,
+    RegistrationGuest, RegistrationRequest, RepoRoute, ResourceUsage, Runtime, RuntimeError, RuntimeHealth, RuntimeId,
+    Secret, ShellResult,
 };
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -135,6 +135,8 @@ pub struct TartRuntime {
     swaps: SwapGate,
     /// The CPU time each VM had used when it was last measured, in seconds. Held only to compare and replace it.
     cpu: Mutex<BTreeMap<InstanceId, (f64, Instant)>>,
+    /// The VMs with another size than the configured one.
+    sizes: Mutex<BTreeMap<InstanceId, InstanceSize>>,
     /// The runners that stay outside the VMs, where there can be some.
     outside: Outside,
 }
@@ -150,6 +152,7 @@ impl TartRuntime {
             runs: Runs::new(launcher, settings.state.join("tart-runs")),
             swaps: SwapGate::default(),
             cpu: Mutex::new(BTreeMap::new()),
+            sizes: Mutex::new(BTreeMap::new()),
             outside: Outside::none(),
             services: common,
             settings,
@@ -444,6 +447,10 @@ impl Runtime for TartRuntime {
             states.insert(id.clone(), state);
         }
         Ok(states)
+    }
+
+    fn know_sizes(&self, sizes: BTreeMap<InstanceId, InstanceSize>) {
+        *self.sizes.lock().unwrap_or_else(PoisonError::into_inner) = sizes;
     }
 
     async fn usage(&self, cancel: &CancellationToken) -> Result<BTreeMap<InstanceId, ResourceUsage>, RuntimeError> {

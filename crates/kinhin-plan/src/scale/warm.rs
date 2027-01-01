@@ -137,13 +137,15 @@ impl Input {
     fn warm_overflow(&self, fleet: &Fleet<'_>, slots: &[Planned<'_>], unclaimed: i64) -> i64 {
         let mut staying: Vec<Instance<'_>> = fleet.active.iter().chain(&fleet.in_flight).copied().collect();
         staying.extend(slots.iter().map(|slot| self.started(slot)));
-        let overall = count(&staying) + unclaimed - self.bounds.cap();
+        // A large VM that a job asked for takes the room of several.
+        let oversized = self.oversized_vms(&fleet.active);
+        let overall = count(&staying) + unclaimed + oversized - self.bounds.cap();
         // Every VM of the warm pool is a Tart VM. On most Macs Tart's cap is Apple's limit of two macOS VMs.
         let tart_caps = self.runtime_caps.get(&RuntimeId::Tart);
         let in_tart = tart_caps.map(|cap| {
             let live = count_on(RuntimeId::Tart, &fleet.active) + count(&fleet.in_flight);
             let planned = slots.iter().filter(|slot| slot.member.runtime == RuntimeId::Tart);
-            live + count(planned) + unclaimed - cap
+            live + count(planned) + unclaimed + oversized - cap
         });
         let in_host = self.tart_vms_that_fit(&staying).map(|fitting| unclaimed - fitting);
         [in_tart, in_host].into_iter().flatten().fold(overall, i64::max)
@@ -159,8 +161,12 @@ impl Input {
         }
         // Evicted VMs still hold their room in this pass.
         let present = self.active_instances();
-        let fleet_size = target.max(count(&fleet.active)) + count(kept) + count(&fleet.in_flight);
-        let in_tart = self.runtime_caps.get(&tart).map(|cap| cap - count_on(tart, &present));
+        let oversized = self.oversized_vms(&present);
+        let fleet_size = target.max(count(&fleet.active)) + count(kept) + count(&fleet.in_flight) + oversized;
+        let in_tart = self
+            .runtime_caps
+            .get(&tart)
+            .map(|cap| cap - count_on(tart, &present) - oversized);
         let mut room = [in_tart, self.tart_vms_that_fit(&present)]
             .into_iter()
             .flatten()

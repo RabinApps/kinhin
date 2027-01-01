@@ -17,7 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Mac, Run, provision, ready};
 use crate::fake::{Answer, failure, ok};
-use crate::{id, provider, route};
+use crate::{id, provider, route, sized};
 
 const LIST: &str = "list --format json";
 const SIZE: &str = "set kinhin-a --cpu 4 --memory 8192";
@@ -116,6 +116,14 @@ async fn a_vm_is_cloned_sized_and_started_and_an_old_one_only_started() {
     assert_eq!(mac.started().len(), 2);
     let clones = mac.lines().iter().filter(|line| line.starts_with("clone")).count();
     assert_eq!(clones, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_vm_gets_the_size_its_job_asked_for() {
+    let mac = Mac::new();
+    provision(&mac.runtime(), "kinhin-a", &sized(shared())).await.unwrap();
+    let size = "set kinhin-a --cpu 6 --memory 12288".to_owned();
+    assert!(mac.lines().contains(&size), "{:?}", mac.lines());
 }
 
 // TartDiskGrowTests: the fake's disks have 50 GB.

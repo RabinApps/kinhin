@@ -2,9 +2,10 @@
 //! `KinhinConfig.hostSandboxMode`.
 
 use kinhin_config::{Config, Route};
-use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, RuntimeId, VmRecord};
+use kinhin_domain::{ForgeJob, HostSandboxMode, IsolationMode, JobResources, RuntimeId, VmRecord};
 use kinhin_plan::placement::all_names;
-use kinhin_plan::scale::IdleKey;
+use kinhin_plan::scale::{IdleKey, SlotSize};
+use kinhin_plan::sizing::{JobSizing, SizingTarget};
 
 use super::{Pool, Settings, labels};
 use crate::isolation::{pool_name, runtime_of};
@@ -90,9 +91,11 @@ impl Settings {
         self.pools.runtimes().chain(host)
     }
 
-    /// The labels the runners of `record`'s instance register with.
-    pub(crate) fn labels_of(&self, record: &VmRecord) -> &[String] {
-        self.labels_on(runtime_of(record), pool_name(record))
+    /// The labels the runners of `record`'s instance register with. One that was started for a size has that too.
+    pub(crate) fn labels_of(&self, record: &VmRecord) -> Vec<String> {
+        let mut labels = self.labels_on(runtime_of(record), pool_name(record)).to_vec();
+        labels.extend(record.requested.iter().flat_map(JobResources::labels));
+        labels
     }
 
     /// The labels the runners on `runtime` register with, in the container pool or from the image `pool` if it has such.
@@ -109,7 +112,8 @@ impl Settings {
         let mut labels = Vec::new();
         let general = self.general.iter().flat_map(|general| all_names(&general.sizes));
         let labeled = pools.flat_map(|pool| &pool.labels).chain(host).cloned();
-        for label in labeled.chain(general) {
+        let sizes = self.sizing.iter().flat_map(JobSizing::served_labels);
+        for label in labeled.chain(general).chain(sizes) {
             if !labels.contains(&label) {
                 labels.push(label);
             }
@@ -170,6 +174,27 @@ impl Settings {
             .into_iter()
             .filter(|(runtime, marker)| is_there(*runtime) && asked.iter().any(|label| label == marker));
         places.next().map(|(runtime, _)| runtime)
+    }
+
+    /// The size of an instance for `job` at `key`; `None` when it takes the configured one.
+    ///
+    /// # Errors
+    /// Why nothing starts for it: its labels are no size, or not one that it can have there.
+    pub(crate) fn size_for(&self, job: &ForgeJob, key: &IdleKey) -> Result<Option<SlotSize>, String> {
+        let Some((sizing, asked)) = self.sizing.as_ref().zip(job.resources.as_ref()) else {
+            return Ok(None);
+        };
+        let runtime = key.on();
+        // On the machine itself no job has a size, whatever pool this is.
+        let pool = self.pools.of(runtime, key.name());
+        let target = SizingTarget {
+            runtime,
+            configured: pool.shape,
+            is_macos: pool.is_macos,
+        };
+        let budget = sizing.size(asked, &target)?;
+        let request = asked.asked().unwrap_or_default();
+        Ok(Some(SlotSize { request, budget }))
     }
 
     /// What the plan counts `job` by on `runtime`: its container pool, its image, or the runtime itself. `None` for a job

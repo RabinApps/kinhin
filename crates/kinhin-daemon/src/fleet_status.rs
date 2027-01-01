@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use kinhin_domain::{ResourceUsage, Timestamp};
+use kinhin_domain::{JobResources, ResourceUsage, Timestamp};
 use kinhin_fleet::{Alert, AttachedForge, FleetStatus, QueuedJob, Usage};
 use kinhin_plan::cadence::Slowdown;
 use kinhin_schema::rpc;
@@ -172,8 +172,16 @@ fn queued_job(job: QueuedJob) -> rpc::FleetJobsReportEntry {
         repo: job.repo,
         runner: None,
         started_at: None,
+        resources: job.resources.map(job_resources),
         unservable: job.unservable,
         vm: None,
+    }
+}
+
+fn job_resources(asked: JobResources) -> rpc::JobResources {
+    rpc::JobResources {
+        cpus: asked.cpus,
+        memory_gb: asked.memory_gb,
     }
 }
 
@@ -198,6 +206,7 @@ fn record(record: kinhin_domain::VmRecord) -> rpc::VmRecord {
         memory_gb: record.memory_gb,
         outside_runner: record.outside_runner,
         phase: record.phase.as_str().to_owned().into(),
+        requested: record.requested.map(job_resources),
         platform: record.platform,
         pool: record.pool,
         pooled: record.pooled,
@@ -236,7 +245,7 @@ mod tests {
         json!({
             "id": "kinhin-1-deadbeef", "phase": "busy", "createdAt": 1.0, "updatedAt": 2.0, "runnerName": "a runner",
             "ip": "10.0.0.2", "platform": "gitea", "runtime": "docker", "job": "build", "pooled": true,
-            "awaitingJob": false, "retiring": true, "image": "an image", "pool": "a pool", "cpus": 3, "memoryGB": 4,
+            "awaitingJob": false, "retiring": true, "image": "an image", "pool": "a pool", "cpus": 3, "memoryGB": 4, "requested": {"cpus": 3, "memoryGB": 4},
             "isolation": "shared", "outsideRunner": false, "runners": 2, "softnet": true, "sandbox": false,
             "runnerSudo": true, "repos": ["acme/api"],
             "runningJobs": [{
@@ -272,6 +281,10 @@ mod tests {
                 pool: RuntimeId::Docker,
                 image: Some("xcode".to_owned()),
                 unservable: Some("no image".to_owned()),
+                resources: Some(JobResources {
+                    cpus: Some(8),
+                    memory_gb: None,
+                }),
                 pinned: true,
             }],
             running_by_repo: Some(counts(14)),
@@ -314,7 +327,7 @@ mod tests {
             "queuedJobs": [{
                 "id": "gitea-1", "name": "test", "repo": "acme/api", "forge": "gitea", "enqueuedAt": 5.0,
                 "position": 2, "pool": "docker", "image": "xcode",
-                "unservable": "no image", "pinned": true,
+                "unservable": "no image", "pinned": true, "resources": {"cpus": 8},
             }],
             "runningByRepo": {"acme/api": 14}, "desired": 15, "capacityCap": 16, "jobCapacity": 17,
             "capacityByRuntime": {"appleContainer": "19", "docker": "18"}, "runtime": "docker",

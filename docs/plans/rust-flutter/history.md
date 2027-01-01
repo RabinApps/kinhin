@@ -268,3 +268,11 @@ The entries up to the morning of 2026-12-25 were written afterwards, from the co
 - **The contract suite's first full run with the Rust daemon on a Mac waited in vain for its fleet** ([PR 356](https://github.com/RabinApps/kinhin/pull/356) had been tried on Linux only). The test setup was
   wrong, not the daemon: the stand-in Tart had no base image, no VM of the default size fits on GitHub's Macs, and the queued jobs asked for a label that no runner has.
 - *Learned:* a wait that runs out has to say what the daemon said. The suite now prints its last status and its log, which showed all three causes.
+
+### 2027-01-01: a job can choose its CPUs and memory
+
+- **A workflow asks with labels, such as `kinhin-cpu-8` and `kinhin-memory-16gb`, and gets an instance of that size**, in Swift and in Rust ([plan](../job-resources.md)). `job_resources:` turns it on. Rust
+  also does it for Hyper-V VMs and Windows containers.
+- *Found by replaying Swift's decisions, and fixed in both:* while such a job waited for its runner, its own instance filled the target that `placement:` had picked, so the next pass could start a second one
+  elsewhere.
+- *Not tried yet:* on a real Mac or Windows PC. The [test plan](macos-windows-test-plan.md) has the steps, M80 and W66.

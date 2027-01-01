@@ -16,6 +16,7 @@ fn jobs(ids: &[&str]) -> Vec<QueuedJob> {
         pool: RuntimeId::Docker,
         image: None,
         unservable: None,
+        resources: None,
         pinned: false,
     };
     (1..).zip(ids).map(job).collect()

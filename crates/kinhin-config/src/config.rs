@@ -16,6 +16,7 @@ use crate::healing::{self, Healing};
 use crate::hyperv::{self, HyperV};
 use crate::image_updates::{self, ImageUpdates};
 use crate::images::{self, DEFAULT_IMAGE, Image};
+use crate::job_resources::{self, JobResourceLimits};
 use crate::placement::{self, Placement};
 use crate::projects::{self, Project};
 use crate::runtimes::{self, Runtimes, Sections};
@@ -77,6 +78,8 @@ pub struct Config {
     pub tasks: Vec<Task>,
     /// `placement:`.
     pub placement: Placement,
+    /// `job_resources:`.
+    pub job_resources: JobResourceLimits,
     /// `eta:`.
     pub eta: Eta,
     /// Where the large folders are.
@@ -265,6 +268,7 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
     };
     let runtimes = read_runtimes(written, sections, host, findings);
     let has_tart = RuntimeId::Tart.is_available(host);
+    let job_resources = job_resources::read(written.job_resources.as_ref());
     let config = Config {
         accounts,
         fleet,
@@ -297,6 +301,7 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
             tasks::read(written.tasks.as_deref().unwrap_or_default(), facts),
         ),
         placement: findings.keep(&written.placement, placement::read(written.placement.as_ref())),
+        job_resources: findings.keep(&written.job_resources, job_resources),
         eta: findings.keep(&written.eta, eta::read(written.eta.as_ref())),
         storage: findings.keep(
             &(
@@ -306,11 +311,17 @@ fn read(written: &written::Config, facts: &Facts, findings: &mut Findings) -> Co
             storage::read(written),
         ),
     };
-    config.check_host_scopes(host.os, findings);
+    check(&config, host.os, findings);
+    config
+}
+
+/// The rules about several sections.
+fn check(config: &Config, os: HostOs, findings: &mut Findings) {
+    config.check_host_scopes(os, findings);
     config.check_ephemeral(findings);
     findings.keep(&(), config.check_shared_vms());
-    min_idle::check(&config, findings);
-    config
+    min_idle::check(config, findings);
+    job_resources::check(config, findings);
 }
 
 /// `runtimes:`, as far as this host can have them. It can only name what `sections` have.
