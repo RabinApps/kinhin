@@ -43,7 +43,9 @@ build() {
     case $app in
         native) xcode -project IosNativeApp.xcodeproj -scheme IosNativeApp -configuration Debug -derivedDataPath build ;;
         RnApp) xcode -workspace ios/RnApp.xcworkspace -scheme RnApp -configuration Release -derivedDataPath ios/build ;;
-        flutter) flutter build ios --simulator --debug ;;
+        flutter)
+            # Without the define, Flutter sends errors to its debugger only, and the log that trimfuzz reads stays empty.
+            flutter build ios --simulator --debug --dart-define=flutter.inspector.structuredErrors=false ;;
         capacitor) npm run build; npx cap sync ios; xcode -project ios/App/App.xcodeproj -scheme App -configuration Debug -derivedDataPath ios/App/build ;;
     esac
 }
@@ -96,6 +98,6 @@ since=$(date +%s)
 fuzz broken 180
 # What the app really wrote to the log, to compare with what trimfuzz read.
 xcrun simctl spawn booted log show --style ndjson --info --debug --start "@$since" --predicate "process == \"$(basename "$built" .app)\"" > "$OUT/all.ndjson" 2>&1 || true
-grep -iE "exception|RangeError|flutter" "$OUT/all.ndjson" | head -200 > "$OUT/app-log.ndjson" || true
+grep -E "flutter: |Unhandled Exception" "$OUT/all.ndjson" | head -200 > "$OUT/app-log.ndjson" || true
 gzip -f "$OUT/all.ndjson"
 note "done"
