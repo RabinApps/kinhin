@@ -76,7 +76,8 @@ impl Fleet {
             keys.extend(named.filter_map(|job| {
                 let runtime = settings.runtime_for(account, job).ok()?;
                 let size = job.resources.as_ref().and_then(SizeRequest::asked);
-                Some((account.clone(), settings.key_for(job, runtime)?, size))
+                let key = settings.key_for(job, runtime);
+                key.map(|key| (account.clone(), key, size))
             }));
         }
         keys

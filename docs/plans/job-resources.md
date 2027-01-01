@@ -135,7 +135,8 @@ Same keys, labels, checks, order of checks and messages, tested with the same ta
 - Unit: label parsing, config loading and collisions, every row of the validation table, planning (room, order, reservation,
   pins, warm VMs, borrowing, pools), the arguments each runtime passes, record round trips, each forge's spelling.
 - Engine: a queued job through to a registered runner with fake runtimes and forges, an unservable one, and a restart.
-- Real: a job on a throwaway Gitea in Docker on Linux that reads its own cgroup limits.
+- Real (Rust): `scripts/rust/live-test.sh a_job_gets_the_size` runs jobs on a throwaway Gitea in Docker on Linux. Each reads its
+  own cgroup limits, and a size that is refused is explained and holds up nobody.
 - Needs a Mac: Tart and Apple container. Needs Windows: Hyper-V.
 
 ## Out of scope

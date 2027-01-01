@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::ops::ControlFlow;
 
-use kinhin_domain::{ForgeId, ForgeJob};
+use kinhin_domain::{ForgeId, ForgeJob, JobResources};
 use percent_encoding::{AsciiSet, utf8_percent_encode};
 use serde::Deserialize;
 
@@ -70,6 +70,7 @@ impl GiteaClient {
     /// so that those for other runners do not hide them.
     async fn gitea_queue(&self, served: &[String]) -> Result<Option<Vec<QueuedJob>>, Error> {
         let path = format!("{}/jobs", self.actions);
+        let has_sizes = JobResources::are_served(served);
         let served: BTreeSet<_> = served.iter().map(|label| name_of(label)).collect();
         let (mut fitting, mut seen, mut read) = (Vec::new(), BTreeSet::new(), 0);
         for page in pagination::PAGES {
@@ -86,7 +87,7 @@ impl GiteaClient {
             read += count;
             // Pages shift when a job starts, so one can be on two of them.
             let new = jobs.into_iter().filter(|job| job.id.is_none_or(|id| seen.insert(id)));
-            fitting.extend(new.filter(|job| job.fits(&served)));
+            fitting.extend(new.filter(|job| job.fits(&served, has_sizes)));
             let is_last = answer.total_count.map_or(count < PAGE_SIZE, |total| total <= read);
             if is_last || count == 0 || fitting.len() >= PAGE_SIZE {
                 break;

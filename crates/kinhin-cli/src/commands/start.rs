@@ -29,7 +29,7 @@ pub(super) async fn run(machine: Machine, output: &mut Output) -> Result<u8, Fai
         daemon: client,
         version: super::VERSION.to_owned(),
     };
-    let result = terminal.run(ended, |text| output.print(text)).await;
+    let result = Box::pin(terminal.run(ended, |text| output.print(text))).await;
     result.map_err(|error| not_started(error, &config))?;
     Ok(0)
 }

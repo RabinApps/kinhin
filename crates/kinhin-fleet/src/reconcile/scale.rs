@@ -127,7 +127,10 @@ impl Fleet {
         let Some(sizing) = &settings.sizing else {
             return;
         };
-        let slots = |runtime| Some((runtime, settings.pools.on(runtime).next()?.max?));
+        let slots = |runtime| {
+            let most = settings.pools.on(runtime).next().and_then(|pool| pool.max);
+            most.map(|most| (runtime, most))
+        };
         let jobs = demand.sized.iter().filter(|job| self.has_image(&job.key));
         input.sized = SizedJobs {
             jobs: jobs.cloned().collect(),

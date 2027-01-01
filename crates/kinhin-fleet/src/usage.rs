@@ -118,8 +118,8 @@ impl Fleet {
             }
             let naming = &self.parts.naming;
             let size_of = |record: &VmRecord| {
-                let id = naming.existing_instance_id(&record.id).ok()?;
-                Some((id, requested_size(record)?))
+                let id = naming.existing_instance_id(&record.id).ok();
+                id.zip(requested_size(record))
             };
             instances.know_sizes(
                 records

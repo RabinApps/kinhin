@@ -66,11 +66,10 @@ pub(crate) fn policy(record: &VmRecord) -> IsolationPolicy {
 
 /// The size that the job of `record`'s instance asked for. `None` for the configured one, whatever that is by now.
 pub(crate) fn requested_size(record: &VmRecord) -> Option<InstanceSize> {
-    record.requested?;
-    Some(InstanceSize {
-        cpus: u32::try_from(record.cpus?).ok()?,
-        memory_gb: u32::try_from(record.memory_gb?).ok()?,
-    })
+    let count = |recorded: Option<i64>| recorded.and_then(|count| u32::try_from(count).ok());
+    let recorded = count(record.cpus).zip(count(record.memory_gb));
+    let size = recorded.map(|(cpus, memory_gb)| InstanceSize { cpus, memory_gb });
+    record.requested.and(size)
 }
 
 /// The names of the runners in `record`'s instance: its own, or `<id>-r1` and so on when there are several.

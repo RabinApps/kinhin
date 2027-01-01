@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use kinhin_domain::{
     FinishedJob, ForgeJob, JobCorrelation, JobOutcome, JobResult, PipelineStep, PipelineStepState, Timestamp,
+    is_size_label,
 };
 use percent_encoding::percent_decode_str;
 use serde::Deserialize;
@@ -215,10 +216,11 @@ impl QueuedJob {
         self.status.as_deref().is_none_or(|status| status == "waiting")
     }
 
-    /// Whether a runner with the labels `served` can take it. The server wants every label, written exactly alike.
-    pub(super) fn fits(&self, served: &BTreeSet<&str>) -> bool {
+    /// Whether a runner with the labels `served` can take it. The server wants every label, written exactly alike. With
+    /// `has_sizes`, one that asks for a size the fleet does not serve is still its own job: its status says why it waits.
+    pub(super) fn fits(&self, served: &BTreeSet<&str>, has_sizes: bool) -> bool {
         let mut asked = self.labels.iter().chain(&self.runs_on).flatten();
-        asked.all(|label| served.contains(label.as_str()))
+        asked.all(|label| served.contains(label.as_str()) || has_sizes && is_size_label(label))
     }
 
     /// `scope` is the repository all jobs of the account belong to, when it serves only one: Forgejo names none.

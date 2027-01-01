@@ -138,11 +138,12 @@ fn a_job_with_a_size_goes_where_that_can_be_had() {
     let (targets, sizes) = (targets(), sizes());
     let placement = Placement::new(&targets, &sizes);
     let asked = owned(&["kinhin-linux"]);
-    let place = |able: &str| match placement.place(&asked, |target| target.key.to_string() == able, |_| true) {
-        Placed::On(target) => target.key.to_string(),
-        other => panic!("{other:?}"),
-    };
-    assert_eq!(place("docker"), "docker");
-    // Where the queue says why it does not run.
-    assert_eq!(place("none"), "appleContainer/small");
+    // Where nobody can give it, the queue of the first target says why it does not run.
+    for (able, expected) in [("docker", "docker"), ("none", "appleContainer/small")] {
+        let place = placement.place(&asked, |target| target.key.to_string() == able, |_| true);
+        assert!(
+            matches!(place, Placed::On(target) if target.key.to_string() == expected),
+            "{able}: {place:?}"
+        );
+    }
 }
