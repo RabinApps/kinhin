@@ -99,10 +99,12 @@ enum Placement {
     /// Rewrites each job asking for general names to one target: its runtime hint and routing labels. `claim` is asked
     /// in job order and takes the slot it grants. A job whose eligible targets are all full goes to the most preferred
     /// one, so it still counts as demand and is placed again next pass. A job no target can serve is returned apart,
-    /// so it never starts a runner that could not take it.
+    /// so it never starts a runner that could not take it. `isStarted` takes the instance a target has for the job already,
+    /// which comes before any room.
     static func resolve(
         _ jobs: [ForgeJob], targets: [Target], sizes: [String: KinhinConfig.PlacementConfig.Size],
-        canServe: (Target, ForgeJob) -> Bool = { _, _ in true }, claim: (Target, ForgeJob) -> Bool
+        canServe: (Target, ForgeJob) -> Bool = { _, _ in true },
+        isStarted: (Target, ForgeJob) -> Bool = { _, _ in false }, claim: (Target, ForgeJob) -> Bool
     ) -> (jobs: [ForgeJob], unplaceable: [ForgeJob]) {
         let general = allNames(sizes: sizes)
         let ordered = preferred(targets)
@@ -127,7 +129,7 @@ enum Placement {
                 unplaceable.append(job)
                 continue
             }
-            let target = eligible.first { claim($0, job) } ?? first
+            let target = eligible.first { isStarted($0, job) } ?? eligible.first { claim($0, job) } ?? first
             placed.append(job.placed(runtime: target.runtime, labels: target.routingLabels))
         }
         return (placed, unplaceable)

@@ -155,4 +155,19 @@ final class JobResourcesEngineTests: XCTestCase {
         XCTAssertEqual(record.runtimeID, .tart, "Docker's quarter has too few CPUs, though it is preferred")
         XCTAssertEqual(record.cpus, 5)
     }
+
+    /// Its own instance fills Docker, which must not send the job on to Tart while it waits for its runner.
+    func testASizedJobStaysWhereItsInstanceIs() async throws {
+        let shell = DockerFakingShell()
+        let engine = makeEngine(queue("kinhin", "kinhin-cpu-2"), shell: shell) {
+            $0.placement = .init(enabled: true)
+            $0.docker?.maxSlots = 1
+        }
+        try await engine.reconcileOnce()
+        let first = try await ready(engine)
+        XCTAssertEqual(first.runtimeID, .docker)
+        try await engine.reconcileOnce()
+        let after = await engine.status().records.filter { $0.phase != .deleting }
+        XCTAssertEqual(after.map(\.id), [first.id])
+    }
 }
