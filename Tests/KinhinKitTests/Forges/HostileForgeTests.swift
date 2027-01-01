@@ -16,6 +16,17 @@ final class HostileForgeTests: XCTestCase {
         super.tearDown()
     }
 
+    private static let token = "hostile-forge-tests"
+
+    /// Counts the requests of this class and returns how many there were. The handler is shared by the whole test process, so
+    /// what an earlier test left running can ask it too.
+    private static func count(_ request: URLRequest, in requests: Locked<Int>) -> Int {
+        requests.withLock {
+            if request.value(forHTTPHeaderField: "Authorization")?.contains(token) == true { $0 += 1 }
+            return $0
+        }
+    }
+
     private var session: URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
@@ -23,12 +34,12 @@ final class HostileForgeTests: XCTestCase {
     }
 
     private func github(scope: String) -> GitHubClient {
-        GitHubClient(credentials: GitHubCredentials(token: "t", scope: scope), session: session)
+        GitHubClient(credentials: GitHubCredentials(token: Self.token, scope: scope), session: session)
     }
 
     private func gitea(scope: String = "acme/api") -> GiteaClient {
         GiteaClient(
-            credentials: GiteaCredentials(token: "gt", scope: scope, instance: "https://gitea.example.com"),
+            credentials: GiteaCredentials(token: Self.token, scope: scope, instance: "https://gitea.example.com"),
             session: session)
     }
 
@@ -39,10 +50,8 @@ final class HostileForgeTests: XCTestCase {
     func testRunsSurviveAnyServerTotal() async throws {
         for total in [Int.max, Int.max - 50, Int.min, -5, 0] {
             let requests = Locked<Int>(0)
-            StubProtocol.handler = { _ in
-                let n = requests.withLock {
-                    $0 += 1; return $0
-                }
+            StubProtocol.handler = { request in
+                let n = Self.count(request, in: requests)
                 return (
                     200, Data("{\"total_count\":\(total),\"workflow_runs\":[\(HostileForgeTests.run(n))]}".utf8), [:]
                 )
@@ -56,10 +65,8 @@ final class HostileForgeTests: XCTestCase {
     func testRunnersSurviveAnyServerTotal() async throws {
         for total in [Int.max, Int.min, -5] {
             let requests = Locked<Int>(0)
-            StubProtocol.handler = { _ in
-                let n = requests.withLock {
-                    $0 += 1; return $0
-                }
+            StubProtocol.handler = { request in
+                let n = Self.count(request, in: requests)
                 return (
                     200,
                     Data(
@@ -90,70 +97,60 @@ final class HostileForgeTests: XCTestCase {
 
     func testRunsStopAtThePageCapWhenEveryPageIsFull() async throws {
         let requests = Locked<Int>(0)
-        StubProtocol.handler = { _ in
-            let n = requests.withLock {
-                $0 += 1; return $0
-            }
+        StubProtocol.handler = { request in
+            let n = Self.count(request, in: requests)
             let items = (0..<100).map { HostileForgeTests.run(n * 1000 + $0) }.joined(separator: ",")
             return (200, Data("{\"total_count\":1000000,\"workflow_runs\":[\(items)]}".utf8), [:])
         }
         _ = try await github(scope: "acme/widgets").fetchRuns(status: "queued")
-        XCTAssertLessThanOrEqual(requests.withLock { $0 }, ForgePagination.maxPages)
+        XCTAssertEqual(requests.withLock { $0 }, ForgePagination.maxPages)
     }
 
     func testRepositoryListStopsAtThePageCapWhenEveryPageIsFull() async throws {
         let requests = Locked<Int>(0)
-        StubProtocol.handler = { _ in
-            let n = requests.withLock {
-                $0 += 1; return $0
-            }
+        StubProtocol.handler = { request in
+            let n = Self.count(request, in: requests)
             let items = (0..<100).map { "{\"full_name\":\"acme/r\(n)-\($0)\",\"private\":false}" }
             return (200, Data("[\(items.joined(separator: ","))]".utf8), [:])
         }
         _ = try await github(scope: "acme").listRepositories()
-        XCTAssertLessThanOrEqual(requests.withLock { $0 }, ForgePagination.maxPages)
+        XCTAssertEqual(requests.withLock { $0 }, ForgePagination.maxPages)
     }
 
     func testScopeRepositoryNamesStopAtThePageCapWhenEveryPageIsFull() async throws {
         let requests = Locked<Int>(0)
-        StubProtocol.handler = { _ in
-            let n = requests.withLock {
-                $0 += 1; return $0
-            }
+        StubProtocol.handler = { request in
+            let n = Self.count(request, in: requests)
             let items = (0..<100).map { "{\"full_name\":\"acme/r\(n)-\($0)\"}" }
             return (200, Data("[\(items.joined(separator: ","))]".utf8), [:])
         }
         let names = try await github(scope: "acme").pagedRepoNames(path: "/orgs/acme/repos")
-        XCTAssertLessThanOrEqual(requests.withLock { $0 }, ForgePagination.maxPages)
+        XCTAssertEqual(requests.withLock { $0 }, ForgePagination.maxPages)
         XCTAssertLessThanOrEqual(names.count, ForgePagination.maxPages * 100)
     }
 
     func testGiteaRepositoryListStopsAtThePageCapWhenEveryPageIsFull() async throws {
         let requests = Locked<Int>(0)
-        StubProtocol.handler = { _ in
-            let n = requests.withLock {
-                $0 += 1; return $0
-            }
+        StubProtocol.handler = { request in
+            let n = Self.count(request, in: requests)
             let items = (0..<50).map { "{\"full_name\":\"acme/r\(n)-\($0)\",\"private\":false}" }
             return (200, Data("{\"ok\":true,\"data\":[\(items.joined(separator: ","))]}".utf8), [:])
         }
         _ = try await gitea().listRepositories()
-        XCTAssertLessThanOrEqual(requests.withLock { $0 }, ForgePagination.maxPages)
+        XCTAssertEqual(requests.withLock { $0 }, ForgePagination.maxPages)
     }
 
     func testRunnerListStopsAtThePageCapWhenEveryPageIsFull() async throws {
         let requests = Locked<Int>(0)
-        StubProtocol.handler = { _ in
-            let n = requests.withLock {
-                $0 += 1; return $0
-            }
+        StubProtocol.handler = { request in
+            let n = Self.count(request, in: requests)
             let items = (0..<100).map {
                 "{\"id\":\(n * 1000 + $0),\"name\":\"r\",\"status\":\"online\",\"busy\":false}"
             }
             return (200, Data("{\"total_count\":1000000,\"runners\":[\(items.joined(separator: ","))]}".utf8), [:])
         }
         _ = try await github(scope: "acme/widgets").fetchRunners()
-        XCTAssertLessThanOrEqual(requests.withLock { $0 }, ForgePagination.maxPages)
+        XCTAssertEqual(requests.withLock { $0 }, ForgePagination.maxPages)
     }
 
     // MARK: - Hostile repository names
