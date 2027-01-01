@@ -351,7 +351,8 @@ struct AzureDevOpsForge: Forge {
     /// runtime marker a `kinhin_docker` capability demand was translated from
     /// (`kinhin-docker`), which is what the router and image routing look for.
     static func routingLabels(_ demands: [String]) -> [String] {
-        var labels = demands
+        // A size reads from its marker alone: `kinhin_cpu_8 -equals true` is no number.
+        var labels = demands.filter { !JobResources.isSizeLabel($0) }
         for demand in demands {
             let name = parse(demand).name
             guard name.lowercased().hasPrefix("kinhin_") else { continue }

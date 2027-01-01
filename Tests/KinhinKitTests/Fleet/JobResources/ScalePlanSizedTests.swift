@@ -230,4 +230,15 @@ final class ScalePlanSizedTests: XCTestCase {
         XCTAssertTrue(room.claim(.init(runtime: .tart, image: nil, pool: nil), size: .init(cpus: 4, memoryGB: 8)))
         XCTAssertFalse(room.claim(.init(runtime: .tart, image: nil, pool: nil)))
     }
+
+    func testPlacementFindsTheInstanceOfASizedJobOnce() {
+        var started = record("s", .ready, sized: job(12, 8))
+        started.platform = "a"
+        var room = PlacementRoom(input: input([started], max: 4))
+        let (key, size) = (PlacementRoom.Key(runtime: .tart, image: nil, pool: nil), job(12, 8).request)
+        XCTAssertFalse(room.claimStarted(key, size: .init(cpus: 1), account: "a"))
+        XCTAssertFalse(room.claimStarted(key, size: size, account: "b"))
+        XCTAssertTrue(room.claimStarted(key, size: size, account: "a"))
+        XCTAssertFalse(room.claimStarted(key, size: size, account: "a"))
+    }
 }
